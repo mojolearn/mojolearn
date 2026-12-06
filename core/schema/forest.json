@@ -595,17 +595,17 @@
               "type": "truthy",
               "default": false,
               "kind_texts": [
+                "feature_importances must be a boolean fit-output request",
+                "feature_importances must be a boolean fit-output request",
                 "",
-                "",
-                "",
-                "",
-                "",
-                ""
+                "feature_importances must be a boolean fit-output request",
+                "feature_importances must be a boolean fit-output request",
+                "feature_importances must be a boolean fit-output request"
               ],
               "pack": {
                 "option": 0
               },
-              "stage": "fit",
+              "stage": "fit_xy",
               "value": "bool",
               "doc": "Also compute `feature_importances_` during this fit."
             }
@@ -666,6 +666,21 @@
           "shape": "[c]",
           "dtype": "labels",
           "doc": "Class labels in sorted order (numbers by value, strings by code point)."
+        },
+        {
+          "name": "oob_score_",
+          "block": "FAMILY+6",
+          "at": 0,
+          "shape": "scalar",
+          "dtype": "F64",
+          "doc": "Out-of-bag score; present when `oob_score=True`."
+        },
+        {
+          "name": "oob_decision_function_",
+          "block": "FAMILY+5",
+          "shape": "[n,c]",
+          "dtype": "F64",
+          "doc": "Out-of-bag class probabilities, `(n_samples, n_classes)` float64; present when `oob_score=True`."
         }
       ]
     },
@@ -1239,17 +1254,17 @@
               "type": "truthy",
               "default": false,
               "kind_texts": [
+                "feature_importances must be a boolean fit-output request",
+                "feature_importances must be a boolean fit-output request",
                 "",
-                "",
-                "",
-                "",
-                "",
-                ""
+                "feature_importances must be a boolean fit-output request",
+                "feature_importances must be a boolean fit-output request",
+                "feature_importances must be a boolean fit-output request"
               ],
               "pack": {
                 "option": 0
               },
-              "stage": "fit",
+              "stage": "fit_xy",
               "value": "bool",
               "doc": "Also compute `feature_importances_` during this fit."
             }
@@ -1278,6 +1293,21 @@
           "shape": "[d]",
           "dtype": "F32",
           "doc": "Impurity importances, float32; present when `fit` was called with `feature_importances=True`."
+        },
+        {
+          "name": "oob_score_",
+          "block": "FAMILY+6",
+          "at": 0,
+          "shape": "scalar",
+          "dtype": "F64",
+          "doc": "Out-of-bag score; present when `oob_score=True`."
+        },
+        {
+          "name": "oob_prediction_",
+          "block": "FAMILY+5",
+          "shape": "[n]",
+          "dtype": "F64",
+          "doc": "Out-of-bag predictions, float64; present when `oob_score=True`."
         }
       ]
     }
