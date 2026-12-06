@@ -183,182 +183,195 @@ comptime XD_MV_TAKE_ROWS = 0
 comptime XD_MV_TAKE_COLS = 4
 
 
-def xd_schema(op: Int) raises -> Tuple[Int, Int, Int]:
-    """(addresses, integers, floats) each operation takes, exactly."""
+def xd_schema(op: Int) -> Int:
+    """The counts each operation takes, exactly, packed in one word: addresses | integers << 16 | floats << 32
+    (each written beside its return); -1 for an unknown operation.
+
+    One word and no raise on purpose (2026-12-06). This table returned Tuple[Int, Int, Int] from a raising
+    function; in the core C library (mojo build --emit shared-lib) `xd_validate_call` then read a third element of
+    2 for operations whose row says 0 (operation 22 "takes 5, 2 and 2 floats", operation 33 "takes 0, 0 and 2
+    floats (got 0, 0, 0)"), in some builds and not in others of nearly the same source, refusing every
+    LinearRegression / Ridge fit through C. The same table in an executable and in the Python images read right.
+    Evidence: ~/mojolearn-evidence/build-20261205/fam1-integ-f049f32821/capi-smoke.log, integ-edeac8bf1e/."""
     if op == XD_MODE or op == XD_CAPABILITIES:
-        return (0, 0, 0)
+        return 0  # (0, 0, 0)
     if op == XD_EW:
-        return (4, 7, 1)
+        return 4295426052  # (4, 7, 1)
     if op == XD_GEMM:
-        return (3, 5, 0)
+        return 327683  # (3, 5, 0)
     if op == XD_COLSUM or op == XD_ROWSUM:
-        return (2, 2, 0)
+        return 131074  # (2, 2, 0)
     if op == XD_SQDIST:
-        return (3, 4, 1)
+        return 4295229443  # (3, 4, 1)
     if op == XD_MOVE:
-        return (3, 10, 0)
+        return 655363  # (3, 10, 0)
     if op == XD_DEV_ALLOC or op == XD_DEV_FREE:
-        return (0, 1, 0)
+        return 65536  # (0, 1, 0)
     if op == XD_DEV_UPLOAD or op == XD_DEV_DOWNLOAD or op == XD_DEV_UPLOAD_FINITE:
-        return (1, 2, 0)
+        return 131073  # (1, 2, 0)
     if op == XD_DEV_EW:
-        return (0, 11, 1)
+        return 4295688192  # (0, 11, 1)
     if op == XD_DEV_GEMM:
-        return (0, 8, 0)
+        return 524288  # (0, 8, 0)
     if op == XD_DEV_COLSUM or op == XD_DEV_ROWSUM:
-        return (0, 4, 0)
+        return 262144  # (0, 4, 0)
     if op == XD_DEV_SQDIST:
-        return (0, 7, 1)
+        return 4295426048  # (0, 7, 1)
     if op == XD_DEV_MOVE:
-        return (0, 13, 0)
+        return 851968  # (0, 13, 0)
     if op == XD_DEV_ISO_GATHER_MIN:
-        return (0, 9, 0)
+        return 589824  # (0, 9, 0)
     if op == XD_FLAGS or op == XD_VENDOR:
-        return (0, 0, 0)
+        return 0  # (0, 0, 0)
     if op == XD_TSQR_R or op == XD_ORGQR:
-        return (3, 4, 0)
+        return 262147  # (3, 4, 0)
     if op == XD_OLS_TSQR_R:
-        return (5, 2, 0)
+        return 131077  # (5, 2, 0)
     if op == XD_ORDER:
-        return (2, 1, 0)
+        return 65538  # (2, 1, 0)
     if op == XD_DEV_REDUCE:
-        return (0, 4, 0)
+        return 262144  # (0, 4, 0)
     if op == XD_DEV_ORDER:
-        return (0, 7, 0)
+        return 458752  # (0, 7, 0)
     if op == XD_SVD:
-        return (3, 2, 0)
+        return 131075  # (3, 2, 0)
     if op == XD_DEV_SVD:
-        return (2, 3, 0)
+        return 196610  # (2, 3, 0)
     if op == XD_RANK:
-        return (1, 1, 1)
+        return 4295032833  # (1, 1, 1)
     if op == XD_ORTH_DIAG or op == XD_GEQRF:
-        return (2, 2, 0)
+        return 131074  # (2, 2, 0)
     if op == XD_DEV_ORTH_DIAG:
-        return (1, 4, 0)
+        return 262145  # (1, 4, 0)
     if op == XD_RAND:
-        return (1, 4, 0)
+        return 262145  # (1, 4, 0)
     if op == XD_LU:
-        return (3, 1, 0)
+        return 65539  # (3, 1, 0)
     if op == XD_LU_SOLVE:
-        return (3, 3, 0)
+        return 196611  # (3, 3, 0)
     if op == XD_EIGH:
-        return (3, 2, 0)
+        return 131075  # (3, 2, 0)
     if op == XD_LASSO_ROWS:
-        return (4, 4, 2)
+        return 8590196740  # (4, 4, 2)
     if op == XD_LARS_ROWS:
-        return (4, 4, 0)
+        return 262148  # (4, 4, 0)
     if op == XD_OMP_ROWS:
-        return (4, 3, 0)
+        return 196612  # (4, 3, 0)
     if op == XD_LU_AUX:
-        return (6, 2, 0)
+        return 131078  # (6, 2, 0)
     if op == XD_ABSMAX_SIGN:
-        return (2, 3, 0)
+        return 196610  # (2, 3, 0)
     if op == XD_REDUCE:
-        return (2, 2, 0)
+        return 131074  # (2, 2, 0)
     if op == XD_SELECT_SMALLEST:
-        return (3, 2, 0)
+        return 131075  # (3, 2, 0)
     if op == XD_ARGMIN_ALL:
-        return (2, 1, 0)
+        return 65538  # (2, 1, 0)
     if op == XD_LU_RESID:
-        return (4, 2, 0)
+        return 131076  # (4, 2, 0)
     if op == XD_S_FLAGS or op == XD_QFIX_FLAGS:
-        return (0, 0, 0)
+        return 0  # (0, 0, 0)
     if op == XD_DEV_RAND or op == XD_DEV_ABSMAX:
-        return (0, 5, 0)
+        return 327680  # (0, 5, 0)
     if op == XD_DEV_LU:
-        return (2, 3, 0)
+        return 196610  # (2, 3, 0)
     if op == XD_DEV_LU_AUX:
-        return (5, 3, 0)
+        return 196613  # (5, 3, 0)
     if op == XD_DEV_CODE_ROWS:
-        return (0, 8, 2)
+        return 8590458880  # (0, 8, 2)
     if op == XD_DEV_EIGH_TO:
-        return (0, 5, 0)
+        return 327680  # (0, 5, 0)
     if op == XD_DEV_ARGMIN_ALL:
-        return (0, 4, 0)
+        return 262144  # (0, 4, 0)
     if op == XD_DEV_SELECT_SMALLEST:
-        return (0, 5, 0)
+        return 327680  # (0, 5, 0)
     if op == XD_ALS_FIT:
-        return (5, 7, 1)
+        return 4295426053  # (5, 7, 1)
     if op == XD_TOPN_DESC:
-        return (3, 2, 0)
+        return 131075  # (3, 2, 0)
     if op == XD_GATHER:
-        return (3, 1, 0)
+        return 65539  # (3, 1, 0)
     if op == XD_DICT_LEARNING:
-        return (5, 11, 2)
+        return 8590655493  # (5, 11, 2)
     if op == XD_DICT_MINIBATCH:
-        return (2, 13, 2)
+        return 8590786562  # (2, 13, 2)
     if op == XD_MCD:
-        return (5, 11, 0)
+        return 720901  # (5, 11, 0)
     if op == XD_CONSISTENCY_FACTOR:
-        return (1, 0, 3)
+        return 12884901889  # (1, 0, 3)
     if op == XD_CHI2_QUANTILE:
-        return (1, 0, 2)
+        return 8589934593  # (1, 0, 2)
     if op == XD_PLS_FIT:
-        return (10, 11, 1)  # int words 9 / 10: the centred X / Y pool ids, -1 none (lane vdf-scope-pls)
+        return 4295688202  # (10, 11, 1)  # int words 9 / 10: the centred X / Y pool ids, -1 none (lane vdf-scope-pls)
     if op == XD_LU_GESV:
-        return (3, 2, 0)
+        return 131075  # (3, 2, 0)
     if op == XD_DEV_LU_FACTOR:
-        return (4, 4, 0)
+        return 262148  # (4, 4, 0)
     if op == XD_DEV_LU_SOLVE:
-        return (2, 6, 0)
+        return 393218  # (2, 6, 0)
     if op == XD_RANDOMIZED_SVD:
-        return (4, 14, 0)
+        return 917508  # (4, 14, 0)
     if op == XD_ORDER_SMALL:
-        return (2, 1, 0)
+        return 65538  # (2, 1, 0)
     if op == XD_DEV_ORDER_SMALL:
-        return (0, 3, 0)
+        return 196608  # (0, 3, 0)
     if op == XD_DEV_GEQRF:
-        return (0, 5, 0)
+        return 327680  # (0, 5, 0)
     if op == XD_DEV_ORGQR:
-        return (0, 7, 0)
+        return 458752  # (0, 7, 0)
     if op == XD_DEV_TRIU:
-        return (0, 4, 0)
+        return 262144  # (0, 4, 0)
     if op == XD_DEV_FROM_TRAIN or op == XD_DEV_TO_TRAIN:
-        return (0, 3, 0)
+        return 196608  # (0, 3, 0)
     if op == XD_DEV_TSQR_R:
-        return (1, 7, 0)
+        return 458753  # (1, 7, 0)
     if op == XD_DEV_TSQR_Q:
-        return (1, 6, 0)
+        return 393217  # (1, 6, 0)
     if op == XD_DEV_FINITE:
-        return (0, 2, 0)
+        return 131072  # (0, 2, 0)
     if op == XD_DEV_R_SIGNS:
-        return (0, 3, 0)
+        return 196608  # (0, 3, 0)
     if op == XD_DEV_LU_GESV:
-        return (1, 5, 0)
+        return 327681  # (1, 5, 0)
     if op == XD_DEV_LU_FACTOR_IN:
-        return (1, 4, 0)
+        return 262145  # (1, 4, 0)
     if op == XD_DEV_LU_SOLVE_IN:
-        return (0, 8, 0)
+        return 524288  # (0, 8, 0)
     if op == XD_TSQR_Q:
-        return (2, 4, 0)
+        return 262146  # (2, 4, 0)
     if op == XD_R_SIGNS:
-        return (2, 1, 0)
+        return 65538  # (2, 1, 0)
     # The last int word of ICA_FIT, ICA_PROJECT, FA_FIT and FA_QUERY (lane vdf-scope-neural3): X's resident pool
     # id (a fold the XDecomp member took on the device), -1: X is a[0].
     if op == XD_ICA_FIT:
-        return (8, 10, 2)
+        return 8590589960  # (8, 10, 2)
     if op == XD_ICA_PROJECT:
-        return (4, 6, 0)
+        return 393220  # (4, 6, 0)
     if op == XD_FA_FIT:
-        return (7, 6, 1)
+        return 4295360519  # (7, 6, 1)
     if op == XD_FA_QUERY:
-        return (6, 5, 0)
+        return 327686  # (6, 5, 0)
     if op == XD_LDA:
-        return (9, 14, 7)  # int word 13: X's resident pool id, -1 none (lane vdf-scope-neural3)
+        return 30065688585  # (9, 14, 7)  # int word 13: X's resident pool id, -1 none (lane vdf-scope-neural3)
     if op == XD_RP_FIT:
-        return (3, 7, 1)
+        return 4295426051  # (3, 7, 1)
     if op == XD_RP_PROJECT:
-        return (3, 6, 0)
+        return 393219  # (3, 6, 0)
     if xd_is_mani_op(op):
         return xd_mani_schema(op)
-    raise Error("x_decomp native ABI: unknown operation " + String(op))
+    return -1
 
 
 def xd_validate_call(op: Int, na: Int, ni: Int, nf: Int, result: Int) raises:
     var want = xd_schema(op)
-    if na != want[0] or ni != want[1] or nf != want[2]:
-        raise Error("x_decomp native ABI: operation " + String(op) + " takes " + String(want[0])
-                    + " addresses, " + String(want[1]) + " integers and " + String(want[2]) + " floats"
+    if want < 0:
+        raise Error("x_decomp native ABI: unknown operation " + String(op))
+    var want_a = want & 65535
+    var want_i = (want >> 16) & 65535
+    var want_f = (want >> 32) & 65535
+    if na != want_a or ni != want_i or nf != want_f:
+        raise Error("x_decomp native ABI: operation " + String(op) + " takes " + String(want_a)
+                    + " addresses, " + String(want_i) + " integers and " + String(want_f) + " floats"
                     + " (got " + String(na) + ", " + String(ni) + ", " + String(nf) + ")")
     if result == 0:
         raise Error("x_decomp native ABI: null result address")

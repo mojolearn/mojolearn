@@ -63,50 +63,51 @@ def xd_is_mani_op(op: Int) -> Bool:
     return op >= XD_TRISOLVE and op < XD_MANI_OPERATION_END
 
 
-def xd_mani_schema(op: Int) raises -> Tuple[Int, Int, Int]:
-    """(addresses, integers, floats) of each manifold operation, exactly."""
+def xd_mani_schema(op: Int) -> Int:
+    """Each manifold operation's counts, packed: addresses | integers << 16 | floats << 32; -1 for an operation
+    this table does not have. One word, no raise: see `xd_schema`."""
     if op == XD_TRISOLVE:
-        return (4, 3, 0)
+        return 196612  # (4, 3, 0)
     if op == XD_LLE_APPLY:
-        return (4, 4, 0)
+        return 262148  # (4, 4, 0)
     if op == XD_DSUM_SQ:
-        return (2, 1, 0)
+        return 65538  # (2, 1, 0)
     if op == XD_BARYCENTER:
-        return (5, 4, 1)
+        return 4295229445  # (5, 4, 1)
     if op == XD_LLE_LOCAL:
-        return (3, 5, 1)
+        return 4295294979  # (3, 5, 1)
     if op == XD_LLE_ITERATE:
-        return (9, 6, 3)
+        return 12885295113  # (9, 6, 3)
     if op == XD_MDS_FIT:
-        return (4, 6, 1)
+        return 4295360516  # (4, 6, 1)
     if op == XD_LANCZOS:
-        return (3, 4, 0)
+        return 262147  # (3, 4, 0)
     if op == XD_EIGH_TRIDIAG:
-        return (3, 2, 0)
+        return 131075  # (3, 2, 0)
     if op == XD_GRAPH_KNN:
-        return (3, 4, 0)
+        return 262147  # (3, 4, 0)
     if op == XD_GRAPH_KNN_DENSE or op == XD_GRAPH_LLE_IW:
-        return (3, 2, 0)
+        return 131075  # (3, 2, 0)
     if op == XD_GRAPH_RADIUS:
-        return (2, 1, 1)
+        return 4295032834  # (2, 1, 1)
     if op == XD_GRAPH_RADIUS_GEO:
-        return (3, 2, 1)
+        return 4295098371  # (3, 2, 1)
     if op == XD_GRAPH_COMPONENTS or op == XD_GRAPH_DIJKSTRA:
-        return (2, 1, 0)
+        return 65538  # (2, 1, 0)
     if op == XD_GRAPH_JOIN:
-        return (3, 2, 0)
+        return 131075  # (3, 2, 0)
     if op == XD_DEV_TRISOLVE or op == XD_DEV_LANCZOS or op == XD_DEV_GRAPH_KNN:
-        return (0, 7, 0)
+        return 458752  # (0, 7, 0)
     if op == XD_DEV_DSUM_SQ or op == XD_DEV_GRAPH_COMPONENTS or op == XD_DEV_GRAPH_DIJKSTRA:
-        return (0, 3, 0)
+        return 196608  # (0, 3, 0)
     if op == XD_DEV_EIGH_TRIDIAG or op == XD_DEV_GRAPH_KNN_DENSE or op == XD_DEV_GRAPH_LLE_IW or op == XD_DEV_GRAPH_JOIN:
-        return (0, 5, 0)
+        return 327680  # (0, 5, 0)
     if op == XD_DEV_GRAPH_RADIUS:
-        return (0, 3, 1)
+        return 4295163904  # (0, 3, 1)
     if op == XD_DEV_GRAPH_RADIUS_GEO:
-        return (0, 5, 1)
+        return 4295294976  # (0, 5, 1)
     if op == XD_LLE_GEMM_ORDERED:
-        return (3, 5, 0)
+        return 327683  # (3, 5, 0)
     if op == XD_LLE_LU_ORDERED:
-        return (3, 1, 0)
-    raise Error("x_decomp native ABI: unknown operation " + String(op))
+        return 65539  # (3, 1, 0)
+    return -1
