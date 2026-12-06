@@ -68,8 +68,10 @@ def _m_predict_tree_file(m, rows):
 
 @lane("agglomerative-fit-predict")
 def _(ml, X, yc, yr, Xh=None):
+    # linkage='single' explicit since the default became 'ward' (2026-12-06): this lane is the linkage binding's
+    # (SUPPORT_MATRIX.md, the solver route); ward is the x-cluster-agglo-* lanes'.
     return _fit(dict(fit_predict=_m_predict_h(
-        ml.AgglomerativeClustering(n_clusters=4).fit_predict(np.ascontiguousarray(X[:2000, :4])))))
+        ml.AgglomerativeClustering(n_clusters=4, linkage="single").fit_predict(np.ascontiguousarray(X[:2000, :4])))))
 
 
 @lane("dbscan-fit-predict")

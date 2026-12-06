@@ -4261,11 +4261,13 @@ def _(ml, X, yc, yr, Xh=None):
 def _(ml, X, yc, yr, Xh=None):
     # prediction_data=True (2026-09-15) keeps the training rows and moves no
     # train byte; infer is predict on 256 held-out rows, the single-linkage
-    # rule (DEVIATION 2740).
-    m = ml.AgglomerativeClustering(n_clusters=4, prediction_data=True).fit(X[:2000, :4])
+    # rule (DEVIATION 2740). linkage='single' is explicit since the default
+    # became 'ward' (2026-12-06): this lane is the single-linkage solver
+    # route and its predict, which ward has no rule for.
+    m = ml.AgglomerativeClustering(n_clusters=4, linkage="single", prediction_data=True).fit(X[:2000, :4])
     # Rows 0, v, 2v of _fold_order_rows: the two MST edge weights order the
     # merges, and their order is the dot products' features-ascending fold.
-    f = ml.AgglomerativeClustering(n_clusters=2).fit(np.ascontiguousarray(_fold_order_rows()[:3]))
+    f = ml.AgglomerativeClustering(n_clusters=2, linkage="single").fit(np.ascontiguousarray(_fold_order_rows()[:3]))
     return _fit(dict(labels=_h(m.labels_), fold_order=_h(f.children_, f.labels_)), m,
                 lambda e: (e.predict(Xh[:256, :4]),))
 

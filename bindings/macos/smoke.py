@@ -221,7 +221,8 @@ def _solver():                                            # _mojolearn_solver
 
 
 def _linkage():                                           # _mojolearn_linkage
-    mojolearn.AgglomerativeClustering(n_clusters=2).fit(xs)
+    # linkage='single': the default is 'ward' (x_cluster); this smoke is the linkage binding's (the solver route)
+    mojolearn.AgglomerativeClustering(n_clusters=2, linkage="single").fit(xs)
 
 
 def _svm():                                               # _mojolearn_svm
