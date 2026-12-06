@@ -58,8 +58,12 @@ def test_reads_after_steps_see_the_last_steps(tmp_path):
     assert m.params_.tobytes() == expected
     m.train_step(x[0], y[0])
     reference.train_step(x[0], y[0])
-    weights = np.concatenate([np.asarray(v).ravel() for v in m.state_dict().values()])
-    assert weights.tobytes() == reference.params_.tobytes()
+    # state_dict is in torch's layouts (98234a70a3: a Linear weight is (out, in)), not params_' order, so the
+    # steps' model is compared with the reference's own state_dict, tensor by tensor (lane tfix2-misc: the
+    # concatenation against params_ differed in the transposed weights, not in the values the steps wrote)
+    mine, theirs = m.state_dict(), reference.state_dict()
+    assert list(mine) == list(theirs)
+    assert all(np.asarray(mine[k]).tobytes() == np.asarray(theirs[k]).tobytes() for k in mine)
     m.train_step(x[1], y[1])
     reference.train_step(x[1], y[1])
     path = tmp_path / "steps.ckpt"
