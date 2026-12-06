@@ -120,6 +120,22 @@ def static_all(init_text):
     return []
 
 
+def lazy_expansion_names(init_text):
+    """The names bindings/mojolearn/__init__.py adds to `__all__` from `_LAZY_NAMES` (those routed to an
+    `._expansion_*` door), read statically (ast; no import)."""
+    tree = ast.parse(init_text)
+    for node in tree.body:
+        if isinstance(node, ast.Assign) and any(isinstance(t, ast.Name) and t.id == "_LAZY_NAMES"
+                                                for t in node.targets) and isinstance(node.value, ast.Dict):
+            out = []
+            for k, v in zip(node.value.keys, node.value.values):
+                if isinstance(k, ast.Constant) and isinstance(v, ast.Constant) and isinstance(v.value, str) \
+                        and v.value.startswith("._expansion_"):
+                    out.append(k.value)
+            return out
+    return []
+
+
 # ---- the lanes (spec section 7)
 
 
@@ -413,6 +429,8 @@ def describe(rows, manifest, source, lanes):
     const_paths = {("%s.%s" % (c["module"], c["name"]) if c["module"] else c["name"]) for c in constants}
     modules = {f["module"].split(".")[0] for f in functions if f["module"]} | {
         c["module"].split(".")[0] for c in constants if c["module"]}
+    # lane AUDIT-A3-PYTHON: a public submodule holding an offered estimator is laid out too (generated MODULES)
+    modules |= {m for m, names in python_template.public_layout(manifest).items() if set(names) & set(by_offered)}
     reasons = {}
     for est, member, why in left:
         reasons.setdefault(est, []).append((member, why))
@@ -440,6 +458,15 @@ def describe(rows, manifest, source, lanes):
         elif kind == "MOD":
             served = "yes (module)" if name in modules else "namespace: each adapter lays out its own; nothing in it " \
                                                             "is served yet"
+            if name in modules:
+                # lane AUDIT-A3-PYTHON: a module counts as whole only when every name the old module holds is laid out
+                # in the generated one (never "yes" with nothing lacking because ONE of its names is served)
+                laid = {f["name"] for f in functions if f["module"] == name} | {
+                    c["name"] for c in constants if c["module"] == name} | (
+                    set(python_template.public_layout(manifest).get(name, ())) & set(by_offered))
+                missing = sorted(set(python_template.old_layout().get(name, ())) - laid)
+                if missing:
+                    lacks.append("names not laid out in it: %s" % ", ".join(missing))
         elif kind == "AO":
             served = "adapter-only: a Python idiom kept in the Python adapter (spec 1.2 AO)"
         else:
@@ -598,10 +625,18 @@ def build():
     manifest = json.loads(MANIFEST.read_text())
     rows = inventory(spec_text)
     known = {r[0] for r in rows}
-    for name in static_all(INIT.read_text()):
+    init_text = INIT.read_text()
+    # lane AUDIT-A3-PYTHON: the whole public __all__, its static list AND what it extends with (the doors' names,
+    # `__all__.extend(name for name, where in _LAZY_NAMES.items() if where.startswith("._expansion_"))`): 65 public
+    # functions of spec groups with no kind column (chi2, the medimg / neuralops / scorecard names) had no row
+    for name in static_all(init_text) + lazy_expansion_names(init_text):
         if name not in known:
             rows.append((name, "?", "not in the spec's inventory", None, None))
             known.add(name)
+    # a "?" row naming a public module of the old package (parallel_classical, metrics, ...) is a module row: served
+    # when the generated package lays out a module of that name, never "not in C" for ever
+    rows = [(n, "MOD" if k == "?" and ((PKG / (n + ".py")).is_file() or (PKG / n / "__init__.py").is_file()) else k,
+             g, p, l) for n, k, g, p, l in rows]
     return render(describe(rows, manifest, Source(), lane_table(spec_text)))
 
 
