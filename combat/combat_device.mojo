@@ -33,8 +33,8 @@ from combat.combat_body import (
     delta_body, prior_body, eb_step_body, eb_change_body, eb_mean_only_body, nonparam_body, adjust_body,
 )
 from combat.combat_work import (
-    CombatSpec, CombatDesign, CombatWork, combat_factor, combat_fix_zero_variance, combat_varpool_rows,
-    combat_batch_counts, COMBAT_MAX_ITERATIONS,
+    CombatSpec, CombatDesign, CombatWork, combat_factor, combat_rank_check, combat_fix_zero_variance,
+    combat_varpool_rows, combat_batch_counts, COMBAT_MAX_ITERATIONS,
 )
 
 comptime CB_TPB = 256
@@ -241,6 +241,9 @@ def combat_fit_device_steps(des: CombatDesign, spec: CombatSpec, mean_only: Bool
     var gram_h = List[UInt64](length=max(q * q, 1), fill=0)
     _down(ctx, gram, q * q, gram_h)
     var lower_h = combat_factor(gram_h, q)
+    var overlap = combat_rank_check(gram_h, lower_h, q, b, spec.has_ref, ref, n)
+    work.overlap = overlap[0]
+    work.overlap_col = overlap[1]
     var lower = _up(ctx, lower_h, q * q)
     var b_hat = _new(ctx, q * d)
     ctx.enqueue_function[k_cb_solve](lower.unsafe_ptr(), cross.unsafe_ptr(), Int32(q), Int32(d), b_hat.unsafe_ptr(),
@@ -343,7 +346,7 @@ def combat_fit_device_steps(des: CombatDesign, spec: CombatSpec, mean_only: Bool
                                             Int32(d), gamma_hat.unsafe_ptr(), delta_hat.unsafe_ptr(), dw(2.0 * pi),
                                             gamma_star.unsafe_ptr(), delta_star.unsafe_ptr(),
                                             grid_dim=(_grid(b * d), 1, 1), block_dim=(CB_TPB, 1, 1))
-    if spec.has_ref and spec.eb:
+    if spec.has_ref:  # every form (combat/combat.mojo `_host_fit`)
         ctx.enqueue_function[k_cb_ref](gamma_star.unsafe_ptr(), delta_star.unsafe_ptr(), Int32(ref), Int32(d),
                                        grid_dim=(_grid(d), 1, 1), block_dim=(CB_TPB, 1, 1))
     # the fitted words down once

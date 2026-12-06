@@ -191,6 +191,8 @@
         {"name": "n_batches_", "block": "SCALARS", "at": 1, "shape": "scalar", "dtype": "F64", "as": "I64", "doc": "Number of sites."},
         {"name": "n_iter_", "block": "SCALARS", "at": 10, "shape": "scalar", "dtype": "F64", "as": "I64", "doc": "Iterations of the parametric empirical Bayes solve (0 otherwise)."},
         {"name": "mean_only_", "block": "SCALARS", "at": 9, "shape": "scalar", "dtype": "F64", "as": "BOOL", "doc": "The mean_only the fit used (True also when a site had one subject)."},
+        {"name": "site_covariate_r2_", "block": "SCALARS", "at": 11, "shape": "scalar", "dtype": "F64", "doc": "Partial confounding of sites and covariates: the largest share (0 to 1) of a covariate column's spread explained by the site indicators and the covariates before it (0 without covariates). Near 1, the preserved covariate effect rests on little overlap between sites; full confounding is refused at fit."},
+        {"name": "site_covariate_column_", "block": "SCALARS", "at": 12, "shape": "scalar", "dtype": "F64", "as": "I64", "doc": "The design column (a row of B_hat_) of that covariate, or -1 without covariates."},
         {"name": "batches_", "block": "FAMILY", "shape": "[b]", "dtype": "F64", "doc": "The site labels, ascending (neuroCombat's estimates['batches'])."},
         {"name": "var_pooled_", "block": "FAMILY+1", "shape": "[d]", "dtype": "F64", "doc": "Pooled residual variance of each feature (estimates['var.pooled'])."},
         {"name": "grand_mean_", "block": "FAMILY+2", "shape": "[d]", "dtype": "F64", "doc": "Grand mean of each feature (estimates['stand.mean'] without the covariates)."},

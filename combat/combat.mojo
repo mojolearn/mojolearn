@@ -21,24 +21,33 @@ mean; the pooled variance (a feature whose pooled variance is exactly 0 takes th
 step's documented intent: neuroCombat's code takes the median of the boolean mask `var_pooled != 0`, which is 1.0);
 the standardized data; gamma_hat, delta_hat; the priors; the empirical Bayes estimates (parametric `it_sol` or
 non-parametric `int_eprior`), or with eb=False the least-squares ones; with ref_batch the reference batch's
-gamma* = 0 and delta* = 1 (eb only, as neuroCombat) and its rows are returned unchanged.
-A batch with a single subject has no within-batch variance: neuroCombat (and R's sva ComBat) then set mean_only;
-so does this fit (the fitted scalars record the mean_only that was used).
+gamma* = 0 and delta* = 1 in every form (neuroCombat's three adjustment functions all set them) and its rows are
+returned unchanged. A delta_hat of exactly 0 becomes 1 (neuroCombat's `convert_zeroes`). Empirical Bayes needs at
+least two features (the priors are moments over the features; neuroCombat returns NaN with one): refused in words.
+A batch with a single subject has no within-batch variance: R's sva ComBat then sets mean_only (neuroCombat has no
+such rule and returns NaN variances); so does this fit (the fitted scalars record the mean_only that was used).
 
 TRANSFORM (`combat_transform`): the held-out subjects' table in the fit's layout. Each row's batch must be one of the
 fitted batches (refused otherwise, in neuroCombatFromTraining's words: a site never seen at fit has no fitted
 parameters) and each categorical value one of the fitted levels. The row's covariates enter through the FITTED
 coefficients (its own mod mean, neuroHarmonize's harmonizationApply; neuroCombatFromTraining instead adds the
-training subjects' average covariate effect, which ignores the new subjects' covariates); then the row is
-standardized with the fitted grand mean and pooled variance and adjusted with its site's fitted gamma* and delta*.
-Transforming the training table gives the fit's own output word for word.
+training subjects' average covariate effect, which ignores the new subjects' covariates; without covariates the two
+agree, and the oracle's held-out case is that one); then the row is standardized with the fitted grand mean and
+pooled variance and adjusted with its site's fitted gamma* and delta*. Nothing is re-estimated from the new rows:
+B_hat, the grand mean, var_pooled, gamma* and delta* are the fit's. A row's result depends on that row only, so
+transforming the training table gives the fit's own output word for word, and one training row alone gives its row.
 
 CONFOUNDING. When the sites and a covariate are confounded (a site holds only one level of a categorical covariate
 that no other site holds, or a covariate is a combination of site indicators), the design is not of full rank and
 the fit is refused in words: the site effect and the covariate effect cannot be told apart, and no harmonization can
-preserve the covariate. Partial confounding (sites differing in age or diagnosis mix) is estimable, but the
-estimates rest on the overlap between sites: a covariate range present at one site only is harmonized by
-extrapolating the linear covariate model.
+preserve the covariate. The test (combat/combat_work.mojo `combat_rank_check`) is each covariate column's residual
+after the site indicators and the covariates before it, relative to its spread, against a rounding-sized bound (an
+exact deficiency leaves a pivot of ~1e-16, which a plain Cholesky accepts). Partial confounding (sites differing in
+age or diagnosis mix) is estimable, but the estimates rest on the overlap between sites: a covariate range present
+at one site only is harmonized by extrapolating the linear covariate model. It is not refused; the fit publishes
+the largest share of a covariate explained by the sites (`site_covariate_r2_`, with its design column
+`site_covariate_column_`): a value near 1 is the warning that the preserved covariate effect, and so the site
+effect, rests on little overlap.
 
 PARALLEL: every step is one cell per task item over (rows x features), (design columns x features), features or
 (batches x features); the host steps are the q x q and b x b Cholesky factors and the d-sized median (each once per
@@ -56,13 +65,13 @@ from combat.combat_body import (
     delta_body, prior_body, eb_step_body, eb_change_body, eb_mean_only_body, nonparam_body, adjust_body,
 )
 from combat.combat_work import (
-    CombatSpec, CombatDesign, CombatWork, cw, ci, combat_factor, combat_fix_zero_variance, combat_varpool_rows,
-    combat_batch_counts, COMBAT_MAX_ITERATIONS, COMBAT_CONFOUNDED_TEXT,
+    CombatSpec, CombatDesign, CombatWork, cw, ci, combat_factor, combat_rank_check, combat_fix_zero_variance,
+    combat_varpool_rows, combat_batch_counts, COMBAT_MAX_ITERATIONS, COMBAT_CONFOUNDED_TEXT,
 )
 from combat.combat_device import combat_fit_device_steps, combat_transform_device_steps
 
 #: the fitted scalars (EXPORT block SCALARS)
-comptime COMBAT_SCALAR_WORDS = 11
+comptime COMBAT_SCALAR_WORDS = 13
 comptime COMBAT_S_FEATURES = 0
 comptime COMBAT_S_BATCHES = 1
 comptime COMBAT_S_DESIGN = 2
@@ -74,6 +83,10 @@ comptime COMBAT_S_EB = 7
 comptime COMBAT_S_PARAMETRIC = 8
 comptime COMBAT_S_MEAN_ONLY = 9
 comptime COMBAT_S_ITERATIONS = 10
+#: combat/combat_work.mojo `combat_rank_check`: the largest share of a covariate explained by the sites, its design
+#: column (-1: no covariate)
+comptime COMBAT_S_OVERLAP = 11
+comptime COMBAT_S_OVERLAP_COL = 12
 
 
 struct CombatModel(Movable):
@@ -406,6 +419,9 @@ def _host_fit(des: CombatDesign, spec: CombatSpec, mean_only: Bool, ref: Int, mu
 
     host_parallelize(crosses, c_units)
     var lower = combat_factor(gram, q)
+    var overlap = combat_rank_check(gram, lower, q, b, spec.has_ref, ref, n)
+    work.overlap = overlap[0]
+    work.overlap_col = overlap[1]
     var lp = cw(lower)
     var bp_ = cw(work.b_hat)
     var f_par = _par(d, d * q * q)
@@ -562,7 +578,9 @@ def _host_fit(des: CombatDesign, spec: CombatSpec, mean_only: Bool, ref: Int, mu
                 nonparam_body(cell, sp, op, bnp, d, ghp, dhp, two_pi, gsp, dsp)
 
         host_parallelize(nonparams, bc_units)
-    if spec.has_ref and spec.eb:
+    if spec.has_ref:
+        # every form, eb=False included (neuroCombat's find_non_eb_adjustments sets them too): the reference column
+        # is all ones, so a non-reference row's adjustment adds gamma*_ref, which must be 0
         for f in range(d):  # small-loop(d features: the reference batch's gamma* = 0, delta* = 1)
             work.gamma_star[ref * d + f] = dw(0.0)
             work.delta_star[ref * d + f] = dw(1.0)
@@ -639,8 +657,11 @@ def _host_adjust(des: CombatDesign, work: CombatWork, has_ref: Bool, ref: Int, d
 def _ref_index(spec: CombatSpec, batches: List[Float64]) raises -> Int:
     if not spec.has_ref:
         return -1
+    # the labels are the float32 table's values widened; the reference label is compared as the table holds it (a
+    # ref_batch of 0.1 names the site column's float32(0.1), never refused for the rounding)
+    var want = Float64(Float32(spec.ref_label))
     for j in range(len(batches)):  # small-loop(batches)
-        if batches[j] == spec.ref_label:
+        if batches[j] == want:
             return j
     raise Error("ValueError: ComBat: ref_batch is not one of the batches of the table")
 
@@ -691,8 +712,12 @@ def combat_fit(table: Int, n: Int, c: Int, spec: CombatSpec, host: Bool) raises 
     if b < 2:
         raise Error("ValueError: ComBat: the table holds one batch; harmonization needs at least two")
     var ref = _ref_index(spec, batches)
+    if spec.eb and len(layout.features) < 2:
+        raise Error("ValueError: ComBat: empirical Bayes pools each site's effects over the features and needs at least"
+            + " two feature columns (the table has " + String(len(layout.features)) + "); use eb=False")
     var des = combat_design(table, n, layout, batches, labels[1], labels[2], spec.has_ref, ref)
-    # a batch of one subject has no within-batch variance: mean_only (neuroCombat's and R's rule)
+    # a batch of one subject has no within-batch variance: mean_only (R sva ComBat's rule; neuroCombat has none and
+    # returns NaN variances there)
     var mean_only = spec.mean_only
     for j in range(b):  # small-loop(batches)
         if Int(des.bounds[j + 1]) - Int(des.bounds[j]) < 2:
@@ -721,6 +746,8 @@ def combat_fit(table: Int, n: Int, c: Int, spec: CombatSpec, host: Bool) raises 
     m.scalars[COMBAT_S_PARAMETRIC] = 1.0 if spec.parametric else 0.0
     m.scalars[COMBAT_S_MEAN_ONLY] = 1.0 if mean_only else 0.0
     m.scalars[COMBAT_S_ITERATIONS] = Float64(work.iterations)
+    m.scalars[COMBAT_S_OVERLAP] = work.overlap
+    m.scalars[COMBAT_S_OVERLAP_COL] = Float64(work.overlap_col)
     m.batches = batches^
     m.var_pooled = _f64_of(work.var_pooled, d)
     m.grand_mean = _f64_of(work.grand, d)

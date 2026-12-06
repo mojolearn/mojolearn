@@ -13,6 +13,10 @@ from combat.combat_body import DP, IP
 #: `it_sol` has no iteration bound; this one only stops a batch that would never converge (a NaN-free cycle)
 comptime COMBAT_MAX_ITERATIONS = 100000
 
+#: `combat_rank_check`'s relative pivot bound: a covariate whose residual after the sites is at most this share of its
+#: spread is confounded (float64 rounding leaves ~1e-16 of an exact deficiency; six orders of margin)
+comptime COMBAT_RANK_TOL = 1.0e-10
+
 comptime COMBAT_CONFOUNDED_TEXT = "ValueError: ComBat: the design is not of full rank: the batches are confounded with a covariate (a categorical covariate whose levels coincide with the sites, or a covariate that is a combination of the site indicators), so a site effect cannot be told apart from the covariate's effect; remove that covariate or the confounded sites"
 
 
@@ -79,6 +83,10 @@ struct CombatWork(Movable):
     var gamma_star: List[UInt64]
     var delta_star: List[UInt64]
     var iterations: Int
+    #: `combat_rank_check`: the largest share of a covariate column explained by the sites (and the covariates before
+    #: it), and that column's design index (-1: no covariate)
+    var overlap: Float64
+    var overlap_col: Int
 
     def __init__(out self, n: Int, d: Int, q: Int, b: Int):
         self.b_hat = List[UInt64](length=max(q * d, 1), fill=0)
@@ -95,6 +103,8 @@ struct CombatWork(Movable):
         self.gamma_star = List[UInt64](length=max(b * d, 1), fill=0)
         self.delta_star = List[UInt64](length=max(b * d, 1), fill=0)
         self.iterations = 0
+        self.overlap = 0.0
+        self.overlap_col = -1
 
 
 @always_inline
@@ -123,6 +133,44 @@ def combat_factor(gram: List[UInt64], m: Int) raises -> List[UInt64]:
     for i in range(m * m):  # small-loop(m x m words)
         out[i] = dw(lower[i])
     return out^
+
+
+def combat_rank_check(gram: List[UInt64], lower: List[UInt64], q: Int, b: Int, has_ref: Bool, ref: Int,
+                      n: Int) raises -> Tuple[Float64, Int]:
+    """The design's confounding, from the q x q Gram matrix and its Cholesky factor (once per fit, q-sized; both
+    columns call it on the same words). The batch columns come first and span the intercept (the indicators sum to
+    one per row; with ref_batch the reference column is all ones), so for a covariate column k >= b the squared pivot
+    L_kk^2 is its residual sum of squares after the site indicators and the covariates before it, and
+    SS_k = G_kk - s_k^2 / n its sum of squares about its mean (s_k its column sum: G[k, ref] with ref_batch, else
+    sum_{j < b} G[k, j]). r2_k = 1 - L_kk^2 / SS_k is the share of the covariate explained by the sites.
+
+    REFUSED (COMBAT_CONFOUNDED_TEXT) when some covariate has L_kk^2 <= COMBAT_RANK_TOL SS_k (or SS_k is 0: a covariate
+    constant over the table is the sum of the site indicators): full confounding. An exact rank deficiency leaves a
+    pivot of float64 rounding size (on the order of 1e-16 SS_k; the plain Cholesky only refuses a pivot <= 0, and
+    3 - (3 / sqrt 3)^2 is +4.4e-16), so the test is relative, with a margin of six orders over rounding.
+    RETURNED otherwise: the largest r2_k and its design column (-1 and 0.0 without covariates): PARTIAL confounding,
+    published as the fit's `site_covariate_r2_` diagnostic (a value near 1 means the covariate is nearly determined by
+    the site and its preserved effect rests on little overlap between sites)."""
+    var best = 0.0
+    var best_col = -1
+    for k in range(b, q):  # small-loop(the covariate columns of the design)
+        var gkk = dv(gram[k * q + k])
+        var s = 0.0
+        if has_ref:
+            s = dv(gram[k * q + ref])
+        else:
+            for j in range(b):  # small-loop(the batch columns)
+                s += dv(gram[k * q + j])
+        var ss = gkk - s * s / Float64(n)
+        var piv = dv(lower[k * q + k])
+        var resid = piv * piv
+        if not (ss > 0.0) or resid <= COMBAT_RANK_TOL * ss:
+            raise Error(COMBAT_CONFOUNDED_TEXT)
+        var r2 = 1.0 - resid / ss
+        if best_col < 0 or r2 > best:
+            best = r2
+            best_col = k
+    return (max(best, 0.0), best_col)
 
 
 def combat_fix_zero_variance(mut var_pooled: List[UInt64], d: Int):
