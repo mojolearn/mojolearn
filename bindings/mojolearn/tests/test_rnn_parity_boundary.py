@@ -267,7 +267,11 @@ REGRESSORS = [mojolearn.GRURegressor, mojolearn.LSTMRegressor, mojolearn.RNNRegr
 def test_classifier_refuses_a_y_of_another_length(device, cls, count):
     x, _, ys = _data()
     y = np.resize(ys[:, -1], count)
-    with pytest.raises(ValueError, match=f"y must hold {N} labels, got {count}"):
+    # The public lifecycle's X / y row check (bindings/xseq_public_lifecycle_pyapi_door.mojo, since fca8424d3a,
+    # 2026-10-27) runs before the recurrent door and answers in scikit-learn's words (check_consistent_length);
+    # the door's own "y must hold N labels" stays behind it for a per-step target. Lane tfix2-misc: this test,
+    # added 2026-12-02 without a run, named the door's text, which this call never reaches.
+    with pytest.raises(ValueError, match=rf"inconsistent numbers of samples: \[{N}, {count}\]"):
         _side(cls, device).fit(x, y)
 
 
