@@ -480,8 +480,11 @@ def _proba(slot: _SlotP, call: _CallP) raises:
     # (the request's logarithm word, as the door's `_logistic_proba_fused`). The schema's query form of the same
     # method (lane M-NB, core/schema/logistic.json predict_log_proba "query": LOGISTIC_QUERY_LOG: MEMBER_FAMILY_QUERY
     # with call.block 1, the C library's mojolearn_member_call flags = query + 1) asks the same word: one body.
-    var log_word = (call[].flags & MEMBER_PROBA_LOG) != 0 or (
-        (call[].flags & MEMBER_FAMILY_QUERY) != 0 and call[].block == LOGISTIC_QUERY_LOG)
+    # (the query CODE is tested on its own line: it is no call flag, and the hand-numbers check reads every constant
+    # on a `.flags` line as one)
+    var is_query = (call[].flags & MEMBER_FAMILY_QUERY) != 0
+    var is_log_query = call[].block == LOGISTIC_QUERY_LOG
+    var log_word = (call[].flags & MEMBER_PROBA_LOG) != 0 or (is_query and is_log_query)
     _query(slot, call, QN_NATIVE_PROBA, call[].dst.data, slot[].targets, logistic_route_view(call[].route), log_word)
 
 

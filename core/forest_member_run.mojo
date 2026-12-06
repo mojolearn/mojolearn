@@ -1393,7 +1393,11 @@ def _fit(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estim
     # keys to the encoded labels: SHARED NEED in the audit RESULT); read once per fit into the plan's inputs.
     var cw_dict = False
     var cw_inputs = ClassWeightInputs()
-    if (call[].flags & MEMBER_FIT_OPTIONS) != 0 and call[].params != 0 and call[].param_count > FM_OPTION_CLASS_WEIGHT:
+    # (the option-word INDEX is tested on its own line: it is no call flag, and the hand-numbers check reads every
+    # constant on a `.flags` line as one)
+    var has_options = (call[].flags & MEMBER_FIT_OPTIONS) != 0 and call[].params != 0
+    var has_cw_word = call[].param_count > FM_OPTION_CLASS_WEIGHT
+    if has_options and has_cw_word:
         var options = _F64P(unsafe_from_address=call[].params)
         var cw = options[FM_OPTION_CLASS_WEIGHT]
         if cw == Float64(FOREST_CW_BALANCED):

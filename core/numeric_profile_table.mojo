@@ -43,14 +43,14 @@ comptime NP_USE_TRAINING = 1
 comptime NP_USES_REPR = "('inference', 'training')"
 #: Python's repr of FAMILIES, for the family refusal (the door's `_family`).
 comptime NP_FAMILIES_REPR = "('transformer', 'mamba1', 'mamba2', 'transformer_block')"
-comptime NP_PROFILE_COUNT = 2
-comptime NP_FAMILY_COUNT = 4
+comptime NP_N_PROFILES = 2
+comptime NP_N_FAMILIES = 4
 comptime NP_FAMILY_TRANSFORMER = 0
 comptime NP_FAMILY_MAMBA1 = 1
 comptime NP_FAMILY_MAMBA2 = 2
 comptime NP_FAMILY_TRANSFORMER_BLOCK = 3
 #: MEASURED's vendors, in its key order.
-comptime NP_MEASURED_VENDOR_COUNT = 3
+comptime NP_N_MEASURED_VENDORS = 3
 
 
 # ---- the rows (PROFILES, in their order: the baseline first)
@@ -63,7 +63,7 @@ def np_profile_name(i: Int) -> String:
 
 def np_profile_index(name: String) -> Int:
     """The row of registered profile `name`, -1 when it is not registered."""
-    for i in range(NP_PROFILE_COUNT):  # small-loop(the two registered profiles)
+    for i in range(NP_N_PROFILES):  # small-loop(the two registered profiles)
         if np_profile_name(i) == name:
             return i
     return -1
@@ -72,7 +72,7 @@ def np_profile_index(name: String) -> Int:
 def np_registered() -> String:
     """`_registered`: the names joined by ", "."""
     var out = String("")
-    for i in range(NP_PROFILE_COUNT):  # small-loop(the two registered profiles)
+    for i in range(NP_N_PROFILES):  # small-loop(the two registered profiles)
         if i > 0:
             out += ", "
         out += np_profile_name(i)
@@ -157,7 +157,7 @@ def np_family_name(f: Int) -> String:
 
 def np_family_index(name: String) -> Int:
     """The index of `name` in FAMILIES, -1 when it is not one."""
-    for f in range(NP_FAMILY_COUNT):  # small-loop(the four families)
+    for f in range(NP_N_FAMILIES):  # small-loop(the four families)
         if np_family_name(f) == name:
             return f
     return -1
@@ -191,7 +191,7 @@ def np_row_families_text(i: Int, computes: Bool) -> String:
     """The families of a row's `computes` (or `default_for`) joined by ", " (the door's refusal lists them so);
     "" for None."""
     var out = String("")
-    for f in range(NP_FAMILY_COUNT):  # small-loop(the four families)
+    for f in range(NP_N_FAMILIES):  # small-loop(the four families)
         var on = np_row_computes(i, f) if computes else np_row_default_for(i, f)
         if on:
             if out.byte_length() > 0:
@@ -455,7 +455,7 @@ def _measured_row_json(row: NpMeasured) -> String:
 def _measured_all(i: Int) -> String:
     """MEASURED.get(name, {}) as a JSON object, in MEASURED's vendor order."""
     var dst = String("{")
-    for k in range(NP_MEASURED_VENDOR_COUNT):  # small-loop(the three measured vendors)
+    for k in range(NP_N_MEASURED_VENDORS):  # small-loop(the three measured vendors)
         var vendor = np_measured_vendor(k)
         var row = _measured_row_json(np_measured(i, vendor))
         if row.byte_length() == 0:
@@ -485,7 +485,7 @@ def _families_json(i: Int, computes: Bool) -> String:
     if every:
         return String("null")
     var dst = String("[")
-    for f in range(NP_FAMILY_COUNT):  # small-loop(the four families)
+    for f in range(NP_N_FAMILIES):  # small-loop(the four families)
         var on = np_row_computes(i, f) if computes else np_row_default_for(i, f)
         if on:
             if dst.byte_length() > 1:
@@ -500,7 +500,7 @@ def np_profiles_json() -> String:
     training_default, the row's keys: status, products, inference, training, computes, default_for, quality,
     quality_note, note; then measured)."""
     var dst = String("[")
-    for i in range(NP_PROFILE_COUNT):  # small-loop(the two registered profiles)
+    for i in range(NP_N_PROFILES):  # small-loop(the two registered profiles)
         var name = np_profile_name(i)
         if i > 0:
             dst += ", "
