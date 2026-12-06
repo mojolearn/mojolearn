@@ -1,0 +1,590 @@
+# SPDX-License-Identifier: Apache-2.0
+"""THE MEMBER FORM OF THE INDEX KINDS (lane M-NBR, pass 3; docs/plans/C_LIBRARY_PASS3_SPEC.md 2.1 "IVFIndex", 5.1
+"NEIGHBORS (11) new kinds"): the fitted state, fit, search, extend and fitted-array exports of `IVFIndex` and of the
+four ANN indexes (`IVFPQIndex`, `IVFSQIndex`, `IVFRaBitQIndex`, `CagraIndex`) as kinds of the neighbors member
+(core/neighbors_member.mojo, kinds 6 to 10), for a state made through the C library (the member form: the state OWNS
+every fitted array; the Python doors keep theirs in the estimator and are not changed).
+
+ONE BODY: every numerical step is the SAME table call the Python door makes, through the entry the state's route
+holds (`route.third`: the IVF-Flat operations table, core/ivf_entry_table.mojo, or the ANN operations table,
+core/neighbors_entry_table_ann.mojo; filled by core/member_route_rows_p3nbr.mojo), with the door's words in the
+door's order: the builds of x_ann/neighbors_ann_fit_run.mojo (bindings/neighbors_ann_native_door.mojo `_pq_fit`,
+`_sq_fit`, `_rabitq_fit`, `_cagra_fit`, `_ivf_fit`), the search plan of x_ann/neighbors_ann_query_run.mojo
+(bindings/neighbors_ann_query_native_door.mojo `neighbors_ann_search`: the resident index on a device column, minted
+at the first search; the per-call search with an all-ones filter on the CPU column), the IVF search, export and
+extend of core/ivf_entry_table.mojo (bindings/neighbor_query_native_door.mojo `_ivf_search`, `_ivf_extend`). The
+refusals are the door's typed checks (x_ann/neighbors_ann_run.mojo, x_ann/neighbors_ann_query_run.mojo) in the
+door's order. No kernel, word or order changes: the bits are the door's on the same column.
+
+What the member form does not take (refused by the schema in words, core/schema/ann.json, neighbors.json): a search
+`filter` (a boolean array keyword: the C call form has no array keyword for a member method yet).
+
+THREADS: one state one thread (the C library's THREADS paragraph); the device entries hold the core's device-work
+lock around their bodies, which serializes the resident registries the Python doors serialize with the GIL.
+Serial by nature here: one table call per operation (each a parallel or device kernel inside); the all-ones filter of
+a CPU search is one pass over the indexed rows, as the door's `_mask`.
+"""
+from core.native_descriptor_abi import NativeDescriptorCall
+from core.member_abi import MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32
+from core.ivf_entry_table import (
+    IvfIndexSpans, IvfIndexWords, ivf_build_call, ivf_build_resident_call, ivf_index_prepare_call,
+    ivf_index_search_call, ivf_index_release_call, ivf_index_export_call, ivf_extend_call,
+)
+from core.neighbors_entry_table_ann import (
+    ANN_OP_IVF_PQ_SEARCH, ANN_OP_IVF_SQ_SEARCH, ANN_OP_IVF_RABITQ_SEARCH, ANN_OP_CAGRA_SEARCH,
+    ann_index_prepare_call, ann_index_search_call, ann_index_release_call, ann_index_export_codes_call,
+    ann_search_call,
+)
+from x_ann.neighbors_ann_fit_run import (
+    AnnPqFitRequest, AnnSqFitRequest, AnnRabitqFitRequest, AnnCagraFitRequest, ANN_NO_TICKET, ann_pq_fit_run,
+    ann_pq_fit_resident_run, ann_pq_register_run, ann_sq_fit_run, ann_rabitq_fit_run, ann_cagra_fit_run,
+)
+from x_ann.neighbors_ann_query_run import (
+    ANN_SEARCH_PQ, ANN_SEARCH_SQ, ANN_SEARCH_RABITQ, ANN_SEARCH_CAGRA, AnnSearchRequest, ann_search_plan,
+    ann_handle_addresses, ann_full_addresses, ann_search_operation, ann_check_search_dims,
+    ann_check_query_features, cagra_check_search, ivf_check_search, pq_check_search, ann_mask_fill_ones,
+    ann_search_owner,
+)
+from x_ann.neighbors_ann_run import (
+    pq_fit_plan, ann_check_n_lists, sq_check_train_per_list, rabitq_code_words, cagra_degrees, cagra_copy_dataset,
+    ivf_check_n_lists, ivf_fit_plan,
+)
+
+#: The kind of an `AnnFitted`: the ANN search kinds (ANN_SEARCH_PQ .. ANN_SEARCH_CAGRA, 0 .. 3) and the IVF-Flat
+#: index; -1 not fitted.
+comptime ANN_FITTED_NONE = -1
+comptime ANN_FITTED_IVF = 4
+#: The exports of a fitted index, as offsets from MEMBER_BLOCK_FAMILY (the schemas' "FAMILY+k"); MEMBER_BLOCK_SCALARS
+#: holds the fitted words (ANN_SCALAR_*).
+comptime ANN_BLOCK_CENTERS = 0
+comptime ANN_BLOCK_OFFSETS = 1
+comptime ANN_BLOCK_INDICES = 2
+comptime ANN_BLOCK_CODEBOOKS = 3
+comptime ANN_BLOCK_CODES = 4
+comptime ANN_BLOCK_CANDIDATES = 5
+comptime ANN_BLOCK_VMIN = 6
+comptime ANN_BLOCK_DELTA = 7
+comptime ANN_BLOCK_NORMS = 8
+comptime ANN_BLOCK_IPS = 9
+comptime ANN_BLOCK_DATASET = 10
+comptime ANN_BLOCK_GRAPH = 11
+comptime ANN_BLOCK_LIST_DATA = 13
+comptime ANN_BLOCK_LABELS = 14
+#: SCALARS words (float64): n_rows_, n_lists_, pq_dim_, pq_bits_, pq_len_, seed_, graph_degree_, metric_code_.
+comptime ANN_SCALAR_COUNT = 8
+
+
+struct AnnFitted(Copyable, Movable, Defaultable):
+    """The fitted state of one index kind, owned (the member form copies nothing the caller keeps): its dimensions,
+    its arrays in the layouts of the door's fitted attributes, the last search's candidate counts and the last
+    extend's labels, and the SCALARS words its attributes read."""
+    var kind: Int
+    var n: Int
+    var dim: Int
+    var n_lists: Int
+    var metric: Int
+    var pq_dim: Int
+    var pq_bits: Int
+    var pq_len: Int
+    var seed: Int
+    var graph_degree: Int
+    # IVF-PQ's resident fit: the codes live in the resident handle only (exported on demand, as `codes_` is)
+    var device_codes: Bool
+    # IVF-Flat's resident build: the list vectors live in the resident handle only (exported on demand)
+    var data_on_device: Bool
+    var centers: List[Float32]
+    var norms: List[Float32]       # IVF-Flat: the centres' squared norms; RaBitQ: the rows' norms
+    var offsets: List[Int32]
+    var indices: List[Int32]
+    var codebooks: List[Float32]
+    var codes: List[Int32]
+    var vmin: List[Float32]
+    var delta: List[Float32]
+    var ips: List[Float32]
+    var dataset: List[Float32]     # CagraIndex: the indexed rows; IVF-Flat: the list vectors
+    var graph: List[Int32]
+    var candidates: List[Int32]
+    var candidates_rows: Int       # -1: no search since the fit
+    var labels: List[Int32]
+    var labels_rows: Int           # -1: no extend since the fit
+    var scalars: List[Float64]
+
+    def __init__(out self):
+        self.kind = ANN_FITTED_NONE
+        self.n = 0
+        self.dim = 0
+        self.n_lists = 0
+        self.metric = 0
+        self.pq_dim = 0
+        self.pq_bits = 0
+        self.pq_len = 0
+        self.seed = 0
+        self.graph_degree = 0
+        self.device_codes = False
+        self.data_on_device = False
+        self.centers = List[Float32]()
+        self.norms = List[Float32]()
+        self.offsets = List[Int32]()
+        self.indices = List[Int32]()
+        self.codebooks = List[Float32]()
+        self.codes = List[Int32]()
+        self.vmin = List[Float32]()
+        self.delta = List[Float32]()
+        self.ips = List[Float32]()
+        self.dataset = List[Float32]()
+        self.graph = List[Int32]()
+        self.candidates = List[Int32]()
+        self.candidates_rows = -1
+        self.labels = List[Int32]()
+        self.labels_rows = -1
+        self.scalars = List[Float64](length=ANN_SCALAR_COUNT, fill=0.0)
+
+
+@always_inline
+def _f32(count: Int) -> List[Float32]:
+    return List[Float32](length=max(count, 1), fill=Float32(0.0))
+
+
+@always_inline
+def _i32(count: Int) -> List[Int32]:
+    return List[Int32](length=max(count, 1), fill=Int32(0))
+
+
+def ann_member_owner(kind: Int) -> String:
+    """The public class name of a fitted kind (the refusals' owner)."""
+    if kind == ANN_FITTED_IVF:
+        return String("IVFIndex")
+    try:
+        return ann_search_owner(kind)
+    except:
+        return String("an ANN index")
+
+
+def _scalars(mut f: AnnFitted):
+    """The SCALARS words of the fitted attributes (n_rows_, n_lists_, pq_dim_, pq_bits_, pq_len_, seed_,
+    graph_degree_, metric_code_), after every fit and extend."""
+    f.scalars[0] = Float64(f.n)
+    f.scalars[1] = Float64(f.n_lists)
+    f.scalars[2] = Float64(f.pq_dim)
+    f.scalars[3] = Float64(f.pq_bits)
+    f.scalars[4] = Float64(f.pq_len)
+    f.scalars[5] = Float64(f.seed)
+    f.scalars[6] = Float64(f.graph_degree)
+    f.scalars[7] = Float64(f.metric)
+
+
+# ---------------------------------------------------------------- the four ANN indexes
+
+
+def ann_member_fit(mut f: AnnFitted, entry: NativeDescriptorCall, on_device: Bool, kind: Int,
+                   words: List[Float64], x: Int, n: Int, dim: Int) raises -> Int:
+    """`fit(X)` of ANN kind `kind` (ANN_SEARCH_*) over the admitted float32 rows at `x` (n x dim), with the state's
+    NEW words (`words`, core/schema/ann.json's layout: [1] n_lists (CAGRA graph_degree), [2] n_probes (CAGRA
+    intermediate_graph_degree), [3] n_neighbors, then per kind: IVF-PQ [4] pq_dim, [5] pq_bits, [6] kmeans_n_iters,
+    [7] pq_kmeans_n_iters, [8] random_state; IVF-SQ [4] kmeans_n_iters, [5] random_state, [6]
+    max_train_points_per_cluster (-1 None); IVF-RaBitQ [4] kmeans_n_iters, [5] random_state; CAGRA [4] itopk_size,
+    [5] search_width, [6] max_iterations, [7] n_seeds, [8] random_state, [9] 1 when random_state is given), through
+    the ANN table `entry`: the door's fit, its
+    checks in its order, the build's arrays into `f` (replaced whole). IVF-PQ on a device column takes the resident
+    fit (the codes stay in its handle) when the image keeps one, as the door does. Returns that resident handle, else
+    0 (the other kinds' resident index is prepared at the first search)."""
+    var owner = ann_member_owner(kind)
+    var fitted = AnnFitted()
+    fitted.kind = kind
+    fitted.n = n
+    fitted.dim = dim
+    var handle = 0
+    if kind == ANN_SEARCH_PQ:
+        # [1] n_lists, [4] pq_dim, [5] pq_bits, [6] kmeans_n_iters, [7] pq_kmeans_n_iters, [8] random_state
+        var n_lists = Int(words[1])
+        var pq_dim = Int(words[4])
+        var pq_bits = Int(words[5])
+        var plan = pq_fit_plan(n, dim, n_lists, pq_dim, pq_bits)  # pq_dim, pq_bits, n_lists: the door's order
+        fitted.centers = _f32(plan.centers)
+        fitted.offsets = _i32(plan.offsets)
+        fitted.indices = _i32(plan.indices)
+        fitted.codebooks = _f32(plan.codebooks)
+        var request = AnnPqFitRequest(x, Int(fitted.centers.unsafe_ptr()), Int(fitted.offsets.unsafe_ptr()),
+            Int(fitted.indices.unsafe_ptr()), Int(fitted.codebooks.unsafe_ptr()), 0, n, dim, n_lists,
+            Int(words[6]), Int(words[8]), pq_dim, pq_bits, Int(words[7]))
+        if on_device:
+            var ticket = ann_pq_fit_resident_run(entry, request)
+            if ticket != ANN_NO_TICKET:
+                handle = ann_pq_register_run(entry, ticket)
+                fitted.device_codes = True
+        if not fitted.device_codes:
+            fitted.codes = _i32(plan.codes)
+            request.codes = Int(fitted.codes.unsafe_ptr())
+            ann_pq_fit_run(entry, request)
+        fitted.n_lists = n_lists
+        fitted.pq_dim = pq_dim
+        fitted.pq_bits = pq_bits
+        fitted.pq_len = plan.pq_len
+    elif kind == ANN_SEARCH_SQ:
+        # [1] n_lists, [4] kmeans_n_iters, [5] random_state, [6] max_train_points_per_cluster (-1: None)
+        var n_lists = Int(words[1])
+        ann_check_n_lists(owner, n, n_lists)
+        var train = 0  # the image's default training rows
+        if words[6] >= 0.0:
+            train = Int(words[6])
+            sq_check_train_per_list(train)
+        fitted.centers = _f32(n_lists * dim)
+        fitted.offsets = _i32(n_lists + 1)
+        fitted.indices = _i32(n)
+        fitted.vmin = _f32(dim)
+        fitted.delta = _f32(dim)
+        fitted.codes = _i32(n * dim)
+        ann_sq_fit_run(entry, AnnSqFitRequest(x, Int(fitted.centers.unsafe_ptr()), Int(fitted.offsets.unsafe_ptr()),
+            Int(fitted.indices.unsafe_ptr()), Int(fitted.vmin.unsafe_ptr()), Int(fitted.delta.unsafe_ptr()),
+            Int(fitted.codes.unsafe_ptr()), n, dim, n_lists, Int(words[4]), Int(words[5]), train))
+        fitted.n_lists = n_lists
+    elif kind == ANN_SEARCH_RABITQ:
+        # [1] n_lists, [4] kmeans_n_iters, [5] random_state
+        var n_lists = Int(words[1])
+        ann_check_n_lists(owner, n, n_lists)
+        var code_words = rabitq_code_words(dim)
+        fitted.centers = _f32(n_lists * dim)
+        fitted.offsets = _i32(n_lists + 1)
+        fitted.indices = _i32(n)
+        fitted.codes = _i32(n * code_words)
+        fitted.norms = _f32(n)
+        fitted.ips = _f32(n)
+        ann_rabitq_fit_run(entry, AnnRabitqFitRequest(x, Int(fitted.centers.unsafe_ptr()),
+            Int(fitted.offsets.unsafe_ptr()), Int(fitted.indices.unsafe_ptr()), Int(fitted.codes.unsafe_ptr()),
+            Int(fitted.norms.unsafe_ptr()), Int(fitted.ips.unsafe_ptr()), n, dim, n_lists, Int(words[4]),
+            Int(words[5])))
+        fitted.n_lists = n_lists
+        fitted.seed = Int(words[5])
+    elif kind == ANN_SEARCH_CAGRA:
+        # [1] graph_degree, [2] intermediate_graph_degree
+        var degrees = cagra_degrees(n, Int(words[2]), Int(words[1]))
+        var kdeg = degrees[0]
+        var deg = degrees[1]
+        fitted.graph = _i32(n * deg)
+        ann_cagra_fit_run(entry, AnnCagraFitRequest(x, Int(fitted.graph.unsafe_ptr()), n, dim, kdeg, deg))
+        # the index keeps X: an owned snapshot, never the caller's buffer (the door's rule)
+        fitted.dataset = _f32(n * dim)
+        cagra_copy_dataset(Int(fitted.dataset.unsafe_ptr()), x, n * dim)
+        fitted.graph_degree = deg
+    else:
+        raise Error("member ABI: unknown ANN index kind " + String(kind))
+    _scalars(fitted)
+    f = fitted^
+    return handle
+
+
+def _stored(f: AnnFitted) -> List[Int]:
+    """The fitted arrays' addresses in the search plan's schema order (x_ann/neighbors_ann_query_run.mojo
+    `ann_search_plan`): CAGRA dataset, graph; the IVF kinds centers, offsets, indices, then IVF-PQ's codebooks and
+    (host codes only) codes, IVF-SQ's vmin, delta, codes, IVF-RaBitQ's codes, norms, ip factors."""
+    var stored = List[Int](capacity=6)
+    if f.kind == ANN_SEARCH_CAGRA:
+        stored.append(Int(f.dataset.unsafe_ptr()))
+        stored.append(Int(f.graph.unsafe_ptr()))
+        return stored^
+    stored.append(Int(f.centers.unsafe_ptr()))
+    stored.append(Int(f.offsets.unsafe_ptr()))
+    stored.append(Int(f.indices.unsafe_ptr()))
+    if f.kind == ANN_SEARCH_PQ:
+        stored.append(Int(f.codebooks.unsafe_ptr()))
+        if not f.device_codes:
+            stored.append(Int(f.codes.unsafe_ptr()))
+    elif f.kind == ANN_SEARCH_SQ:
+        stored.append(Int(f.vmin.unsafe_ptr()))
+        stored.append(Int(f.delta.unsafe_ptr()))
+        stored.append(Int(f.codes.unsafe_ptr()))
+    else:
+        stored.append(Int(f.codes.unsafe_ptr()))
+        stored.append(Int(f.norms.unsafe_ptr()))
+        stored.append(Int(f.ips.unsafe_ptr()))
+    return stored^
+
+
+def ann_cagra_seed(value: Float64, given: Bool) raises -> Int:
+    """CagraIndex's search seed word (bindings/neighbors_ann_query_native_door.mojo `_cagra_seed` with
+    x_ann/neighbors_ann_query_run.mojo `cagra_seed_word`): 0 for None; a negative random_state refused in its words;
+    else r mod (2^31 - 2) + 1 (the same int31 fold of the exact integer, for an int the float64 word holds exactly)."""
+    if not given:
+        return 0
+    var r = Int(value)
+    if r < 0:
+        raise Error("ValueError: mojolearn CagraIndex: random_state must be None or >= 0")
+    return r % 2147483646 + 1
+
+
+def ann_member_search(mut f: AnnFitted, entry: NativeDescriptorCall, on_device: Bool, mut handle: Int,
+                      words: List[Float64], queries: Int, m: Int, query_features: Int, distances: Int,
+                      ids: Int) raises:
+    """`search(queries)` of a fitted ANN kind: the door's checks in its order (the dimensions and n_neighbors, the
+    queries' width, then CAGRA's search words or the IVF kinds' n_lists / n_probes and IVF-PQ's fitted words), the
+    door's search plan, then ONE table call: on a device column the state's resident index (`handle`, prepared from
+    the fitted arrays at the first search; IVF-PQ's resident fit made it already), else the per-call search with an
+    all-ones filter. `distances` float32 and `ids` int32, m x n_neighbors each; the IVF kinds' candidate counts are
+    kept for `n_candidates_`. The queries were admitted finite by the caller (no status word)."""
+    var owner = ann_member_owner(f.kind)
+    if f.kind == ANN_FITTED_NONE:
+        raise Error("ValueError: mojolearn " + owner + ": call fit before search")
+    var cagra = f.kind == ANN_SEARCH_CAGRA
+    var k = Int(words[3])  # n_neighbors: word [3] of every ANN kind
+    ann_check_search_dims(f.n, f.dim, k)
+    ann_check_query_features(owner, query_features, f.dim)
+    var request = AnnSearchRequest(f.kind, f.n, f.dim, k, m, 0, False, f.device_codes, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                                   0, 0)
+    if cagra:
+        # [4] itopk_size, [5] search_width, [6] max_iterations, [7] n_seeds, [8] random_state, [9] it is given
+        request.graph_degree = f.graph_degree
+        request.itopk = Int(words[4])
+        request.width = Int(words[5])
+        request.iterations = Int(words[6])
+        request.seeds = Int(words[7])
+        cagra_check_search(request.graph_degree, request.itopk, request.width, request.iterations, request.seeds)
+        request.seed = ann_cagra_seed(words[8], words[9] != 0.0)
+    else:
+        request.n_lists = f.n_lists
+        request.probes = Int(words[2])  # n_probes: word [2] of every IVF kind
+        ivf_check_search(f.n, request.n_lists, request.probes)
+        if f.kind == ANN_SEARCH_PQ:
+            request.pq_dim = f.pq_dim
+            request.pq_bits = f.pq_bits
+            request.pq_len = f.pq_len
+            pq_check_search(f.dim, request.pq_dim, request.pq_bits, request.pq_len)
+        elif f.kind == ANN_SEARCH_RABITQ:
+            request.seed = f.seed
+    var plan = ann_search_plan(request)
+    var candidates = _i32(m)
+    var stored = _stored(f)
+    if on_device:
+        if handle == 0:
+            if f.device_codes:
+                raise Error("RuntimeError: mojolearn IVFPQIndex: the resident index was released before its codes "
+                    + "were read")
+            handle = ann_index_prepare_call(entry, f.kind, stored, plan.prepare_params)
+        var addresses = ann_handle_addresses(f.kind, queries, distances, ids, Int(candidates.unsafe_ptr()), 0, False)
+        _ = ann_index_search_call(entry, handle, addresses, plan.search_params)
+    else:
+        var mask = List[Int32]()
+        var mask_address = 0
+        if not cagra:
+            mask = _i32(f.n)
+            mask_address = Int(mask.unsafe_ptr())
+            ann_mask_fill_ones(mask_address, f.n)
+        var addresses = ann_full_addresses(f.kind, stored, mask_address, queries, distances, ids,
+                                           Int(candidates.unsafe_ptr()))
+        var operation = ann_search_operation(f.kind, ANN_OP_IVF_PQ_SEARCH, ANN_OP_IVF_SQ_SEARCH,
+                                             ANN_OP_IVF_RABITQ_SEARCH, ANN_OP_CAGRA_SEARCH)
+        _ = ann_search_call(entry, operation, addresses, plan.full_params)
+        _ = len(mask)  # read by the search through its address
+    _ = len(stored)
+    if not cagra:
+        f.candidates = candidates^
+        f.candidates_rows = m
+
+
+def ann_member_codes(mut f: AnnFitted, entry: NativeDescriptorCall, handle: Int) raises:
+    """IVF-PQ's `codes_` of a resident fit, exported from the handle once (bindings/neighbors_ann_query_native_door.mojo
+    `_export_codes`): the state keeps them and its handle (every later search uses the handle)."""
+    if not f.device_codes:
+        return
+    if handle == 0:
+        raise Error("RuntimeError: mojolearn IVFPQIndex: the resident index was released before its codes were read")
+    var codes = _i32(f.n * f.pq_dim)
+    ann_index_export_codes_call(entry, handle, Int(codes.unsafe_ptr()), f.n * f.pq_dim)
+    f.codes = codes^
+    f.device_codes = False
+
+
+# ---------------------------------------------------------------- IVFIndex (IVF-Flat)
+
+
+def ivf_member_fit(mut f: AnnFitted, entry: NativeDescriptorCall, on_device: Bool, words: List[Float64], x: Int,
+                   n: Int, dim: Int) raises -> Int:
+    """`IVFIndex.fit(X)` (bindings/neighbors_ann_native_door.mojo `_ivf_fit`): fit option words [2] n_lists, [3] the
+    metric code, [4] kmeans_n_iters, [5] random_state; `ivf_check_n_lists`; then the image's build: on a device column
+    the resident build (the list vectors stay in its handle, returned), else the build that writes all five arrays
+    (0)."""
+    var n_lists = Int(words[2])
+    ivf_check_n_lists(n_lists)
+    var plan = ivf_fit_plan(n, dim, n_lists)
+    var fitted = AnnFitted()
+    fitted.kind = ANN_FITTED_IVF
+    fitted.n = n
+    fitted.dim = dim
+    fitted.n_lists = n_lists
+    fitted.metric = Int(words[3])
+    fitted.centers = _f32(plan.centers)
+    fitted.norms = _f32(plan.norms)
+    fitted.offsets = _i32(plan.offsets)
+    fitted.indices = _i32(plan.indices)
+    var handle = 0
+    if on_device:
+        handle = ivf_build_resident_call(entry, x, IvfIndexSpans(Int(fitted.centers.unsafe_ptr()),
+            Int(fitted.norms.unsafe_ptr()), Int(fitted.offsets.unsafe_ptr()), Int(fitted.indices.unsafe_ptr()), 0),
+            n, dim, n_lists, Int(words[4]), fitted.metric, Int(words[5]))
+        fitted.data_on_device = True
+    else:
+        fitted.dataset = _f32(plan.data)
+        ivf_build_call(entry, x, _ivf_spans(fitted), n, dim, n_lists, Int(words[4]), fitted.metric, Int(words[5]))
+    _scalars(fitted)
+    f = fitted^
+    return handle
+
+
+@always_inline
+def _ivf_spans(f: AnnFitted) -> IvfIndexSpans:
+    return IvfIndexSpans(Int(f.centers.unsafe_ptr()), Int(f.norms.unsafe_ptr()), Int(f.offsets.unsafe_ptr()),
+                         Int(f.indices.unsafe_ptr()), Int(f.dataset.unsafe_ptr()))
+
+
+def ivf_member_search(mut f: AnnFitted, entry: NativeDescriptorCall, mut handle: Int, k: Int, n_probes: Int,
+                      queries: Int, m: Int, query_features: Int, distances: Int, ids: Int) raises:
+    """`IVFIndex.search(queries)` (bindings/neighbor_query_native_door.mojo `_ivf_search`): fitted, the queries' width
+    in the door's words, n_neighbors positive, then the state's resident index (prepared from the five arrays at the
+    first search after a host build or an extend; the resident build made it already) and its search: `distances`
+    float32, `ids` int32 (m x k), the candidate counts kept for `n_candidates_`."""
+    if f.kind != ANN_FITTED_IVF:
+        raise Error("ValueError: call fit or load before search")
+    if query_features != f.dim:
+        raise Error("ValueError: mojolearn IVFIndex: queries have " + String(query_features)
+            + " features, the index has " + String(f.dim))
+    if k < 1:
+        raise Error("ValueError: n_neighbors must be positive")
+    var index = IvfIndexWords(f.n, f.dim, f.n_lists, f.metric)
+    if handle == 0:
+        handle = ivf_index_prepare_call(entry, _ivf_spans(f), index.copy(), False)
+    var candidates = _i32(m)
+    ivf_index_search_call(entry, handle, queries, distances, ids, Int(candidates.unsafe_ptr()), 0, index, m, k,
+                          n_probes, False)
+    f.candidates = candidates^
+    f.candidates_rows = m
+
+
+def ivf_member_list_data(mut f: AnnFitted, entry: NativeDescriptorCall, handle: Int) raises:
+    """`list_data_` of a resident build, exported from the handle once (the door's `ivf_held_materialize`); the
+    state keeps them and its handle."""
+    if not f.data_on_device:
+        return
+    if handle == 0:
+        raise Error("RuntimeError: resident IVF index was released before its list data was read")
+    var data = _f32(f.n * f.dim)
+    ivf_index_export_call(entry, handle, Int(data.unsafe_ptr()), f.n * f.dim)
+    f.dataset = data^
+    f.data_on_device = False
+
+
+def ivf_member_extend(mut f: AnnFitted, entry: NativeDescriptorCall, mut handle: Int, x: Int, m: Int,
+                      x_features: Int) raises:
+    """`IVFIndex.extend(X)` (bindings/neighbor_query_native_door.mojo `_ivf_extend`): fitted, X's width, the list
+    vectors on the host (exported once from a resident build), the image's extend (each new row joins its nearest
+    list; the centres do not move), then the extended arrays replace the state's and its resident index is released
+    (the next search prepares the extended arrays once, as the door's). `extend_labels_` keeps each new row's list."""
+    if f.kind != ANN_FITTED_IVF:
+        raise Error("ValueError: mojolearn IVFIndex: call fit (or load) before extend")
+    if x_features != f.dim:
+        raise Error("ValueError: mojolearn IVFIndex: X has " + String(x_features) + " features, the index has "
+            + String(f.dim))
+    ivf_member_list_data(f, entry, handle)
+    var total = f.n + m
+    var offsets = _i32(f.n_lists + 1)
+    var indices = _i32(total)
+    var data = _f32(total * f.dim)
+    var labels = _i32(m)
+    ivf_extend_call(entry, _ivf_spans(f), x, Int(offsets.unsafe_ptr()), Int(indices.unsafe_ptr()),
+                    Int(data.unsafe_ptr()), Int(labels.unsafe_ptr()), IvfIndexWords(f.n, f.dim, f.n_lists, f.metric),
+                    m)
+    if handle != 0:
+        var old = handle
+        handle = 0
+        try:
+            ivf_index_release_call(entry, old)
+        except:
+            pass  # quiet, as the door's release of a handle the image already dropped
+    f.offsets = offsets^
+    f.indices = indices^
+    f.dataset = data^
+    f.labels = labels^
+    f.labels_rows = m
+    f.n = total
+    f.candidates = List[Int32]()
+    f.candidates_rows = -1
+    _scalars(f)
+
+
+# ---------------------------------------------------------------- exports
+
+
+def ann_member_export(mut f: AnnFitted, entry: NativeDescriptorCall, handle: Int, offset: Int) raises -> MemberMatrix:
+    """A view of fitted block MEMBER_BLOCK_FAMILY + `offset` (ANN_BLOCK_*), or of SCALARS (`offset` -1), owned by the
+    state until its next fit, extend or free. The device-only arrays (IVF-PQ's codes, IVF-Flat's list vectors) are
+    exported from the handle once, on first read, as the doors make them. A block the kind does not hold, or one
+    read before its operation ran, is refused in words."""
+    var owner = ann_member_owner(f.kind)
+    if f.kind == ANN_FITTED_NONE:
+        raise Error("NotFittedError: mojolearn " + owner + ": call fit before reading its fitted arrays")
+    if offset < 0:
+        return MemberMatrix(Int(f.scalars.unsafe_ptr()), 1, ANN_SCALAR_COUNT, MEMBER_F64)
+    var ivf = f.kind == ANN_FITTED_IVF
+    var cagra = f.kind == ANN_SEARCH_CAGRA
+    if offset == ANN_BLOCK_CANDIDATES and not cagra:
+        if f.candidates_rows < 0:
+            raise Error("AttributeError: '" + owner + "' object has no attribute 'n_candidates_'")
+        return MemberMatrix(Int(f.candidates.unsafe_ptr()), 1, f.candidates_rows, MEMBER_I32)
+    if offset == ANN_BLOCK_LABELS and ivf:
+        if f.labels_rows < 0:
+            raise Error("AttributeError: 'IVFIndex' object has no attribute 'extend_labels_'")
+        return MemberMatrix(Int(f.labels.unsafe_ptr()), 1, f.labels_rows, MEMBER_I32)
+    if not cagra:
+        if offset == ANN_BLOCK_CENTERS:
+            return MemberMatrix(Int(f.centers.unsafe_ptr()), f.n_lists, f.dim)
+        if offset == ANN_BLOCK_OFFSETS:
+            return MemberMatrix(Int(f.offsets.unsafe_ptr()), 1, f.n_lists + 1, MEMBER_I32)
+        if offset == ANN_BLOCK_INDICES:
+            return MemberMatrix(Int(f.indices.unsafe_ptr()), 1, f.n, MEMBER_I32)
+    if ivf:
+        if offset == ANN_BLOCK_NORMS:
+            return MemberMatrix(Int(f.norms.unsafe_ptr()), 1, f.n_lists)
+        if offset == ANN_BLOCK_LIST_DATA:
+            ivf_member_list_data(f, entry, handle)
+            return MemberMatrix(Int(f.dataset.unsafe_ptr()), f.n, f.dim)
+    elif f.kind == ANN_SEARCH_PQ:
+        if offset == ANN_BLOCK_CODEBOOKS:
+            # (pq_dim, 2^pq_bits, pq_len) row-major, read as its first two axes by its last
+            return MemberMatrix(Int(f.codebooks.unsafe_ptr()), f.pq_dim * (1 << f.pq_bits), f.pq_len)
+        if offset == ANN_BLOCK_CODES:
+            ann_member_codes(f, entry, handle)
+            return MemberMatrix(Int(f.codes.unsafe_ptr()), f.n, f.pq_dim, MEMBER_I32)
+    elif f.kind == ANN_SEARCH_SQ:
+        if offset == ANN_BLOCK_VMIN:
+            return MemberMatrix(Int(f.vmin.unsafe_ptr()), 1, f.dim)
+        if offset == ANN_BLOCK_DELTA:
+            return MemberMatrix(Int(f.delta.unsafe_ptr()), 1, f.dim)
+        if offset == ANN_BLOCK_CODES:
+            return MemberMatrix(Int(f.codes.unsafe_ptr()), f.n, f.dim, MEMBER_I32)
+    elif f.kind == ANN_SEARCH_RABITQ:
+        if offset == ANN_BLOCK_CODES:
+            return MemberMatrix(Int(f.codes.unsafe_ptr()), f.n, rabitq_code_words(f.dim), MEMBER_I32)
+        if offset == ANN_BLOCK_NORMS:
+            return MemberMatrix(Int(f.norms.unsafe_ptr()), 1, f.n)
+        if offset == ANN_BLOCK_IPS:
+            return MemberMatrix(Int(f.ips.unsafe_ptr()), 1, f.n)
+    else:
+        if offset == ANN_BLOCK_DATASET:
+            return MemberMatrix(Int(f.dataset.unsafe_ptr()), f.n, f.dim)
+        if offset == ANN_BLOCK_GRAPH:
+            return MemberMatrix(Int(f.graph.unsafe_ptr()), f.n, f.graph_degree, MEMBER_I32)
+    raise Error("member ABI: a fitted " + owner + " holds no block FAMILY+" + String(offset))
+
+
+def ann_member_release(mut handle: Int, entry: NativeDescriptorCall, ivf: Bool):
+    """Release the state's resident index through the entry that minted it (its route's table): quiet, as the
+    doors' releases of a handle the image already dropped."""
+    if handle == 0:
+        return
+    var old = handle
+    handle = 0
+    try:
+        if ivf:
+            ivf_index_release_call(entry, old)
+        else:
+            ann_index_release_call(entry, old)
+    except:
+        pass

@@ -184,6 +184,13 @@ from ivf.ivf_query_run import (
     IVF_NO_HANDLE, IvfBuildRequest, IvfSearchRequest, ivf_build_run, ivf_export_run, ivf_prepare_run,
     ivf_release_run, ivf_search_run,
 )
+# THE INDEX KINDS' MEMBER FORM (lane M-NBR, pass 3): IVFIndex (kind 6) and the four ANN indexes (kinds 7 to 10) made
+# through the C library own their fitted arrays (x_ann/ann_member_form.mojo), over the tables of the route's `third`.
+from x_ann.ann_member_form import (
+    AnnFitted, ANN_FITTED_IVF, ann_member_owner, ann_member_fit, ann_member_search, ann_member_export,
+    ann_member_release, ivf_member_fit, ivf_member_search, ivf_member_extend,
+)
+from core.member_abi import MEMBER_OP_PARTIAL_FIT, MEMBER_CAN_PARTIAL_FIT, MEMBER_BLOCK_SCALARS
 
 comptime _CHUNK = 256
 # ---------------------------------------------------------------- THE DOOR ROUTE
@@ -331,6 +338,15 @@ comptime NB_VOTE_OUTLIER = 256
 #: kind is refused: no meta caller reaches them (their classes carry no `_mojolearn_member` mark).
 comptime NB_KIND_RADIUS_CLASSIFIER = 4
 comptime NB_KIND_RADIUS_REGRESSOR = 5
+#: THE ANN KINDS (lane M-NBR, pass 3; C_LIBRARY_PASS3_SPEC.md 5.1 "NEIGHBORS (11) new kinds"): IVFPQIndex 7,
+#: IVFSQIndex 8, IVFRaBitQIndex 9, CagraIndex 10 (after IVFIndex's 6), the member form only (x_ann/ann_member_form.mojo;
+#: their Python doors keep their own state). NEW: ten words, [0] the kind, [1 ..] the constructor's words in
+#: core/schema/ann.json's layout (kind - 7 is the x_ann search kind, ANN_SEARCH_*).
+comptime NB_KIND_ANN_PQ = 7
+comptime NB_KIND_ANN_SQ = 8
+comptime NB_KIND_ANN_RABITQ = 9
+comptime NB_KIND_ANN_CAGRA = 10
+comptime NB_ANN_WORDS = 10
 #: The scope cache's family prefix of the k-NN folds (on model selection's fold store, the KMeans fold store's
 #: transport entry: core/kmeans_fold_transport.mojo).
 comptime NB_FOLD_PREFIX = "neighbors_fold"
@@ -464,6 +480,12 @@ struct NeighborsMemberSlot(Copyable, Movable, Defaultable):
     var class_values: List[Int32]
     var outlier_values: List[Int32]
     var outlier_cols: List[Int]
+    # THE INDEX KINDS' MEMBER FORM (IVFIndex made through the C library, the ANN kinds): the state was made from the
+    # member form's NEW words; the fitted index it owns (`handle` its resident copy, minted through `handle_entry`,
+    # the route's `third`); the ANN kinds' NEW words, read by their fit and search.
+    var member_form: Bool
+    var ann: AnnFitted
+    var ann_words: List[Float64]
 
     def __init__(out self):
         self.generation = 0
@@ -526,6 +548,9 @@ struct NeighborsMemberSlot(Copyable, Movable, Defaultable):
         self.class_values = List[Int32]()
         self.outlier_values = List[Int32]()
         self.outlier_cols = List[Int]()
+        self.member_form = False
+        self.ann = AnnFitted()
+        self.ann_words = List[Float64]()
 
 
 struct NeighborsMemberStore(Defaultable, Movable):
@@ -639,6 +664,9 @@ def _mint(words: MutPointer[Float64, MutUntrackedOrigin], algorithm: Int, radius
         slot[].rbc_metric = Int(words[2]) if slot[].kind >= 3 else _rbc_code(Int(words[2]))
         slot[].radius = radius
         slot[].outlier = Int(words[5]) if member_form and slot[].kind == NB_KIND_RADIUS_CLASSIFIER else 0
+        slot[].member_form = member_form
+        slot[].ann = AnnFitted()
+        slot[].ann_words = List[Float64]()
         _reports_reset(slot)
         _csr_drop(slot)
         return slot[].generation * _INDEX_SPAN + index + 1
@@ -679,6 +707,8 @@ def _lookup(handle: Int, release: Bool) raises -> Int:
             slot[].index_scanned = False
             slot[].fp = False
             _csr_drop(slot)
+            slot[].ann = AnnFitted()  # lane M-NBR: the index kinds' owned arrays go with the state
+            slot[].ann_words = List[Float64]()
             store[].free.append(index)
         return address
     finally:
@@ -741,6 +771,11 @@ def _release_index(slot: _SlotPtr):
     if slot[].handle == 0:
         return
     var handle = slot[].handle
+    if slot[].member_form and (slot[].kind == NB_KIND_IVF or slot[].kind >= NB_KIND_ANN_PQ):
+        # THE INDEX KINDS' MEMBER FORM (lane M-NBR): released through the route's table that minted it
+        ann_member_release(slot[].handle, slot[].handle_entry.call, slot[].kind == NB_KIND_IVF)
+        slot[].handle_entry = entry_ref_unresolved()
+        return
     slot[].handle = 0
     if slot[].kind == NB_KIND_IVF:
         # THE IVF KIND: the IVF image's registry pop through the table of the image that minted it (the
@@ -2643,6 +2678,103 @@ def _ivf_member(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
         member_unsupported(String("IVFIndex"), operation)
 
 
+def _index_member(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
+    """THE INDEX KINDS' MEMBER FORM (lane M-NBR, pass 3): every operation on IVFIndex made through the C library
+    (kind 6, member form) and on the four ANN indexes (kinds 7 to 10), over x_ann/ann_member_form.mojo's bodies and
+    the table of the route's `third` (core/member_route_rows_p3nbr.mojo; on a device column the image's resident
+    index, minted through it and released at refit and FREE). FIT: X (dense float32 host, admitted by the caller);
+    IVFIndex reads its fit option words (MEMBER_FIT_OPTIONS: [2] n_lists, [3] metric, [4] kmeans_n_iters,
+    [5] random_state; the schema's fit_option words), the ANN kinds their NEW words. PARTIAL_FIT (IVFIndex only):
+    `extend(X)`. MEMBER_OP_PREDICT + MEMBER_FAMILY_QUERY, block NB_QUERY_IVF_SEARCH: `search(queries)` into `dst`
+    (float32 distances) and `y` (the second output: int32 ids), m x n_neighbors (IVFIndex: option words [0]
+    n_neighbors, [1] n_probes, the schema's call_option words; the ANN kinds: their NEW words). EXPORT: the fitted
+    arrays by name (MEMBER_BLOCK_FAMILY + ANN_BLOCK_*, MEMBER_BLOCK_SCALARS)."""
+    var ivf = slot[].kind == NB_KIND_IVF
+    var kind = ANN_FITTED_IVF if ivf else slot[].kind - NB_KIND_ANN_PQ
+    var owner = ann_member_owner(kind)
+    if operation == MEMBER_OP_EXPORT:
+        var offset = -1 if call[].block == MEMBER_BLOCK_SCALARS else call[].block - MEMBER_BLOCK_FAMILY
+        if offset < -1:
+            raise Error("member ABI: a " + owner + " member has no fitted block " + String(call[].block))
+        call[].dst = ann_member_export(slot[].ann, slot[].handle_entry.call, slot[].handle, offset)
+        return
+    if not call[].route.has_third:
+        raise Error("NotImplementedError: mojolearn core: this library's route holds no " + owner + " operations "
+            + "table (core/member_route_rows_p3nbr.mojo)")
+    var entry = call[].route.third.call
+    var on_device = call[].route.vendor != 0
+    if operation == MEMBER_OP_FIT or operation == MEMBER_OP_PARTIAL_FIT:
+        _whole(call, owner)
+        if call[].weights.rows > 0:
+            raise Error("TypeError: a " + owner + " member fits no sample_weight")
+        _dense(call[].x, MEMBER_F32, "X", owner)
+        var x = call[].x
+        if operation == MEMBER_OP_PARTIAL_FIT:
+            if not ivf:
+                member_unsupported(owner, operation)
+            if not slot[].fitted:
+                raise Error("ValueError: mojolearn IVFIndex: call fit (or load) before extend")
+            ivf_member_extend(slot[].ann, slot[].handle_entry.call if slot[].handle != 0 else entry, slot[].handle,
+                              x.data, x.rows, x.cols)
+            slot[].rows = slot[].ann.n
+            return
+        _release_index(slot)  # a refit replaces the index: the previous resident copy goes
+        slot[].fitted = False
+        var handle = 0
+        if ivf:
+            if (call[].flags & MEMBER_FIT_OPTIONS) == 0 or call[].param_count < 6 or call[].params == 0:
+                raise Error("member ABI: an IVFIndex member's fit takes its six fit option words")
+            var given = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)
+            var options = List[Float64](capacity=6)
+            for i in range(6):  # small-loop(the six fit option words, once per fit)
+                options.append(given[i])
+            handle = ivf_member_fit(slot[].ann, entry, on_device, options, x.data, x.rows, x.cols)
+        else:
+            handle = ann_member_fit(slot[].ann, entry, on_device, kind, slot[].ann_words, x.data, x.rows, x.cols)
+        slot[].handle = handle
+        slot[].handle_entry = call[].route.third
+        slot[].rows = x.rows
+        slot[].features = x.cols
+        slot[].fitted = True
+        return
+    if (operation == MEMBER_OP_PREDICT and (call[].flags & MEMBER_FAMILY_QUERY) != 0
+            and call[].block == NB_QUERY_IVF_SEARCH):
+        if not slot[].fitted:
+            # the doors' first check of a search (bindings/neighbor_query_native_door.mojo:326-327,
+            # bindings/neighbors_ann_query_native_door.mojo:417-418)
+            if ivf:
+                raise Error("ValueError: call fit or load before search")
+            raise Error("ValueError: mojolearn " + owner + ": call fit before search")
+        _whole(call, owner)
+        _dense(call[].x, MEMBER_F32, "the queries", owner)
+        var q = call[].x
+        var k = 0
+        if ivf:
+            if (call[].flags & MEMBER_FIT_OPTIONS) == 0 or call[].param_count < 2 or call[].params == 0:
+                raise Error("member ABI: an IVFIndex member's search takes its two option words")
+            k = Int(MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)[0])
+        else:
+            k = Int(slot[].ann_words[3])
+        if not call[].dst.dense_host(MEMBER_F32) or call[].dst.rows != q.rows or call[].dst.cols != k:
+            raise Error("ValueError: search writes its distances into the call's output, float32 n_queries x "
+                + "n_neighbors (" + String(q.rows) + " x " + String(k) + ")")
+        if not call[].y.dense_host(MEMBER_I32) or call[].y.rows != q.rows or call[].y.cols != k:
+            raise Error("ValueError: search writes its indices into the second output, int32 n_queries x "
+                + "n_neighbors (" + String(q.rows) + " x " + String(k) + ")")
+        var minted = slot[].handle == 0
+        if ivf:
+            var probes = Int(MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)[1])
+            ivf_member_search(slot[].ann, entry, slot[].handle, k, probes, q.data, q.rows, q.cols, call[].dst.data,
+                              call[].y.data)
+        else:
+            ann_member_search(slot[].ann, entry, on_device, slot[].handle, slot[].ann_words, q.data, q.rows, q.cols,
+                              call[].dst.data, call[].y.data)
+        if minted and slot[].handle != 0:
+            slot[].handle_entry = call[].route.third  # the resident index this search prepared
+        return
+    member_unsupported(owner, operation)
+
+
 def _out_dtype(regressor: Bool, asked: Int) -> Int:
     """The element type of `dst` for the asked operation: the classifier's
     predict writes int32 codes, every other output float32."""
@@ -2690,6 +2822,12 @@ def _neighbors_member(operation: Int, address: Int) raises -> Int:
         if call[].state == 0:
             return _CLASSIFIER | folds
         var kind = _SlotPtr(unsafe_from_address=_lookup(call[].state, False))
+        if kind[].kind == NB_KIND_IVF and kind[].member_form:
+            # lane M-NBR: IVFIndex's member form: fit, search, extend (PARTIAL_FIT) and its fitted arrays
+            return MEMBER_CAN_FIT | MEMBER_CAN_PREDICT | MEMBER_CAN_PARTIAL_FIT | MEMBER_CAN_EXPORT
+        if kind[].kind >= NB_KIND_ANN_PQ:
+            # lane M-NBR: the ANN kinds (member form only): fit, search and their fitted arrays; nothing borrowed
+            return MEMBER_CAN_FIT | MEMBER_CAN_PREDICT | MEMBER_CAN_EXPORT
         if kind[].kind == NB_KIND_IVF:
             # THE IVF KIND (lane IVF): its door-form fit and family queries only; nothing is borrowed after
             # FIT; the GIL rule is the image key's (see THE IVF KIND), so no MEMBER_GIL_* bit is claimed.
@@ -2708,6 +2846,24 @@ def _neighbors_member(operation: Int, address: Int) raises -> Int:
             raise Error("member ABI: a k-NN member takes six parameters (kind, n_neighbors, metric, "
                 + "metric argument, weights, query_tile)")
         var words = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)
+        if words[0] >= Float64(NB_KIND_ANN_PQ) and words[0] <= Float64(NB_KIND_ANN_CAGRA):
+            # THE ANN KINDS (lane M-NBR): the member form only, ten words in core/schema/ann.json's layout, kept for
+            # their fit and search (no k-NN word is read)
+            if call[].param_count != NB_ANN_WORDS or words[0] != Float64(Int(words[0])):
+                raise Error("member ABI: an ANN index member takes " + String(NB_ANN_WORDS) + " parameters")
+            var zero = List[Float64](length=8, fill=0.0)
+            zero[0] = words[0]
+            zero[3] = 2.0
+            zero[6] = -1.0
+            call[].state = _mint(MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=Int(zero.unsafe_ptr())),
+                                 0, 0.0, True)
+            _ = len(zero)  # read by `_mint` through its address
+            var minted = _SlotPtr(unsafe_from_address=_lookup(call[].state, False))
+            var kept = List[Float64](capacity=NB_ANN_WORDS)
+            for i in range(NB_ANN_WORDS):  # small-loop(the ten NEW words, once per construction)
+                kept.append(words[i])
+            minted[].ann_words = kept^
+            return 0
         # Kinds 4 / 5 (lane L4f): the radius estimators' door-route states.
         # Kind 6 (lane IVF): THE IVF KIND (its words [1..5] are unread: 0, 0, 2.0, 0, 0).
         if words[0] != 0.0 and words[0] != 1.0 and words[0] != 2.0 and words[0] != 3.0 and words[0] != Float64(
@@ -2762,8 +2918,8 @@ def _neighbors_member(operation: Int, address: Int) raises -> Int:
             raise Error("member ABI: NearestNeighbors has no predict")
         if words[0] == 3.0:
             raise Error("member ABI: RadiusNeighbors has no predict")
-        if words[0] == Float64(NB_KIND_IVF):
-            raise Error("member ABI: IVFIndex has no predict")
+        if words[0] >= Float64(NB_KIND_IVF):
+            raise Error("member ABI: IVFIndex and the ANN indexes have no predict (their search is a query)")
         # The radius estimators (lane M-NBR): their member form answers as the k-NN kinds' (one column, or the class
         # count; several outputs as below)
         var regressing = words[0] == 1.0 or words[0] == Float64(NB_KIND_RADIUS_REGRESSOR)
@@ -2783,9 +2939,12 @@ def _neighbors_member(operation: Int, address: Int) raises -> Int:
         call[].out_dtype = _out_dtype(regressing, call[].flags)
         return 0
     var slot = _SlotPtr(unsafe_from_address=_lookup(call[].state, False))
-    if slot[].kind == NB_KIND_IVF:
-        # THE IVF KIND (lane IVF): one compare for every other kind.
-        _ivf_member(slot, call, operation)
+    if slot[].kind >= NB_KIND_IVF:
+        # THE IVF KIND (lane IVF) and the ANN kinds (lane M-NBR): one compare for every other kind.
+        if slot[].member_form:
+            _index_member(slot, call, operation)
+        else:
+            _ivf_member(slot, call, operation)
         return 0
     if operation == MEMBER_OP_PREDICT and (call[].flags & MEMBER_FAMILY_QUERY) != 0 and not slot[].door_route:
         # THE MEMBER FORM's family queries (lane M-NBR): a state fitted through the member's own fit, whose method
