@@ -821,7 +821,7 @@ _STR_KIND = _VALUE["str"]
 
 
 def _is_bool(x):
-    return x is True or x is False or type(x).__name__ == "bool_"
+    return x is True or x is False or (_np is not None and isinstance(x, _np.bool_))
 
 
 def _is_int(x):
