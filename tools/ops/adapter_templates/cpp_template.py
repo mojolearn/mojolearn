@@ -290,6 +290,9 @@ def params_struct(owner, params, struct, indent, scope, lend=False, kwargs=False
         field = cpp_name(p["name"], "parameter")
         claim("%s::%s" % (scope, struct), names, field, "parameter %s" % p["name"])
         doc = "%s, %s: %s%s" % (value_doc(p), default_doc(p), comment(p.get("doc", "")), column_doc(owner, p))
+        if p.get("datetime_word") is not None:
+            # ABI 11 (audit-p3-n-prophet X3): its times may be datetimes, passed as MOJOLEARN_VALUE_DATETIMES
+            doc += " Datetimes: Value::datetimes(time points)."
         out.append("%s    /// %s" % (indent, comment(doc)))
         if reading(p) == "param_grid":
             out.append("%s    std::optional<Grid> %s;" % (indent, field))
