@@ -1,13 +1,14 @@
 # SPDX-License-Identifier: Apache-2.0
-"""THE IMAGE FUNCTIONS' TYPED ENTRY (lane P3-F4 FN-SIGNAL, 2026-12-06; docs/plans/C_LIBRARY_PASS3_SPEC.md 4.4 "a RUN
-the door sequences"): the work bindings/x_image_door.mojo does between its UNPACK (Python objects to words) and the
-image table "mojolearn.image.v1" (image/image_plan.mojo), moved into core, Python-free: the refusals in the door's
-words and order, every length, scale, order and mode word, and the ONE table operation. The generic C function call
-(core/function_call.mojo) reaches it through core/function_rows_f4.mojo; the Python door keeps its own sequence until
-the Python pass, which switches `_img_resize`, `_img_rescale`, `_skimage_zoom`, `_img_zoom`, `_img_map_coordinates`,
-`_img_spline_filter` and `_img_resample_to_spacing` to this entry (with an allocator that makes the new Array) and
-deletes them. The plan rules the door already calls are core's (image/image_plan.mojo: `img_zoom_out_dims`,
-`img_zoom_ints`, `img_skimage_mode`, `img_separate_z`, ...): called here, never copied.
+"""THE IMAGE FUNCTIONS' TYPED ENTRY (lane P3-F4 FN-SIGNAL, 2026-12-06; rewritten by audit P3-F4 onto the function
+surface's settled mechanisms; docs/plans/C_LIBRARY_PASS3_SPEC.md 4.4 "a RUN the door sequences"): the work
+bindings/x_image_door.mojo does between its UNPACK (Python objects to words) and the image table "mojolearn.image.v1"
+(image/image_plan.mojo), moved into core, Python-free: the refusals in the door's words and order, every length,
+scale, order and mode word, and the ONE table operation. The generic C function call (core/function_call.mojo)
+reaches it through core/function_rows_f4.mojo; the Python door keeps its own sequence until the Python pass, which
+switches `_img_resize`, `_img_rescale`, `_skimage_zoom`, `_img_zoom`, `_img_map_coordinates`, `_img_spline_filter`
+and `_img_resample_to_spacing` to this entry and deletes them. The plan rules the door already calls are core's
+(image/image_plan.mojo: `img_zoom_out_dims`, `img_zoom_ints`, `img_skimage_mode`, `img_separate_z`, ...): called
+here, never copied.
 
   IMAGE_FN_RESIZE (0)            resize: conventions 'skimage' (scipy zoom with skimage's defaults), 'pil' (Pillow's
                                  passes, with reducing_gap's reduce), 'area'
@@ -20,37 +21,48 @@ deletes them. The plan rules the door already calls are core's (image/image_plan
 
 THE REQUEST (descriptor; every word borrowed until return):
   addresses (IMAGE_FN_ADDRESSES):
-    0 the image / input / data, as the caller gave it (any of float32, float64, int32, int64, uint8; its dtype in
+    0 the image / input / data, as the caller gave it (float32, float64, int32, int64, uint8, uint32; its dtype in
       int 9): the door's skimage rules read the input's integer kind and item size
     1 map_coordinates' coordinates, as given (dtype in int 19)
     2 the image table of this library's column (the route row's companion: a `NativeDescriptorCall`)
-    3 the output allocator (core/function_output_alloc.mojo; the one sized output "out", float32)
-    4 list A (float64 words, count in int 34): resize output_shape | rescale scale | zoom zoom |
-      resample_to_spacing current_spacing (a scalar arrives as one word)
-    5 list B (count in int 35): resize / rescale anti_aliasing_sigma | resample_to_spacing new_spacing
-    6 list C (count in int 36): resize box
-    7 reserved (0)
-  ints (IMAGE_FN_INTS): 0..8 the input's shape pack, 9 its dtype, 10..18 the coordinates' shape pack, 19 their
-    dtype, 20 order (FN_NONE_INT: None), 21 mode (resize / rescale: 0 constant, 1 edge, 2 symmetric, 3 reflect,
-    4 wrap; the scipy functions: the IMG_MODE_* word), 22 clip, 23 preserve_range, 24 anti_aliasing (-1 None,
-    else its truth), 25 convention (0 skimage, 1 pil, 2 area), 26 resample (-1 None; Pillow's codes 0..5 and 6 / 7
-    as given; 106 / 107 the names 'mks2013' / 'mks2021'), 27 prefilter, 28 grid_mode, 29 axis, 30 channel_axis
-    (FN_NONE_INT: None), 31 is_seg, 32 order_z, 33 force_separate_z (-1 None, else its truth), 34 35 36 the lists'
-    counts
-  floats (IMAGE_FN_FLOATS): 0 cval, 1 reducing_gap (NaN: None), 2 separate_z_anisotropy_threshold, 3 reserved
-THE RESULT: 0. The output is the sized output 0 ("out", float32, the shape the function computes).
+    3 not lent by the call: the entry's OWN copy of the address words holds its FnResult's address here
+      (core/fn_entry_kit.mojo `fn_own_addresses`; the precedent of core/graph_fn_entry.mojo)
+    4 list L1 (float64 words, count in int 34): resize output_shape | rescale scale | zoom zoom |
+      resample_to_spacing current_spacing (a list form only; a number form's value is float 5)
+    5 list L2 (count in int 35): resize / rescale anti_aliasing_sigma | resample_to_spacing new_spacing (a list
+      form only; a number form's value is float 6)
+    6 list L3 (count in int 36): resize box
+    7 resize / rescale mode, its UTF-8 text (the layout's `texts`; its byte count in int 44): read by the door's own
+      `img_skimage_mode`
+  ints (IMAGE_FN_INTS): 0 the input's rank (rank_pack), 1..8 its extents (extents_pack), 9 its dtype (dtype_pack),
+    10 / 11..18 the coordinates' rank / extents, 19 their dtype, 20 order, 21 the scipy functions' mode
+    (IMG_MODE_*), 22 clip, 23 preserve_range, 24 anti_aliasing's absent-value flag (none_flag_word; its truth is
+    float 3), 25 convention (0 skimage, 1 pil, 2 area), 26 resample's code (a form word: read with fn_word_int),
+    27 prefilter, 28 grid_mode, 29 axis, 30 channel_axis, 31 is_seg, 32 order_z, 33 force_separate_z's
+    absent-value flag (its truth is float 4), 34 35 36 the lists' counts, 37 order's absent-value flag (resize /
+    rescale), 38 channel_axis's absent-value flag, 39 resample's FORM (0 None, 1 a name, 2 an int), 40
+    reducing_gap's absent-value flag, 41 L1's FORM (1 a number, 2 a sequence), 42 L2's FORM (0 None, 1 a number,
+    2 a sequence, 3 a str, 4 a bool: anti_aliasing_sigma is read only when anti-aliasing applies, as the door
+    reads it), 43 box's FORM (0 None, 1 not a sequence, 2 a sequence), 44 mode's text length
+  floats (IMAGE_FN_FLOATS): 0 cval, 1 reducing_gap, 2 separate_z_anisotropy_threshold, 3 anti_aliasing's value,
+    4 force_separate_z's value, 5 L1's number, 6 L2's number
+  The union FORM words (ints 39, 41, 42, 43) tell the caller's VALUE KIND (a number, a sequence, None), never its
+  length: scipy's `_normalize_sequence` broadcasts a scalar and refuses a one-element sequence for a rank above 1.
+THE RESULT WORD: a RESULT this entry mints (`entry_result`: core/fn_entry_kit.mojo FnResult) holding the one field
+"out", float32, of the shape the function computes (the door's new float32 Array).
 
 CARE: per call, as the door: the input cast once to float32 (borrowed when it is float32), a few per-axis words, ONE
-table operation (its kernels split the work over the column), one output allocation. State: none.
+table operation (its kernels split the work over the column), one output allocation, one copy of the eight address
+words. State: none.
 """
-from std.math import isnan
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.fn_entry_kit import (
     FnArray, fn_array, fn_as_f32, fn_numbers, fn_table_call, fn_shape_text, fn_is_integer, fn_item_bytes,
-    FN_U8, FN_NONE_INT, FnIntPtr, FnF64Ptr,
+    fn_cast_kind, fn_given, fn_word_int, fn_text, FnResult, fn_result_alloc, fn_own_addresses,
+    FN_F32, FnIntPtr, FnF64Ptr,
 )
-from core.function_output_alloc import fn_output_alloc
+from core.cast_in import CAST_KIND_UNSIGNED
 from image.resample_body import (
     IMG_MAX_RANK, IMG_MODE_NEAREST, IMG_FMODE_NEAREST, IMG_RULE_GRID, IMG_PIL_NEAREST, IMG_PIL_BICUBIC, IMG_PIL_MAX_TAPS,
     img_pil_support,
@@ -73,16 +85,17 @@ comptime IMAGE_FN_RESAMPLE = 6
 comptime IMAGE_FN_OPERATION_COUNT = 7
 comptime IMAGE_FN_OPERATIONS = "0 resize -;1 rescale -;2 zoom -;3 map_coordinates -;4 spline_filter -;5 spline_filter1d -;6 resample_to_spacing -"
 comptime IMAGE_FN_ADDRESSES = 8
-comptime IMAGE_FN_INTS = 37
-comptime IMAGE_FN_FLOATS = 4
+comptime IMAGE_FN_INTS = 45
+comptime IMAGE_FN_FLOATS = 7
 
 comptime _A_X = 0
 comptime _A_COORDS = 1
 comptime _A_TABLE = 2
-comptime _A_ALLOC = 3
+comptime _A_FIELDS = 3
 comptime _A_L1 = 4
 comptime _A_L2 = 5
 comptime _A_L3 = 6
+comptime _A_MODE = 7
 comptime _Q_X = 0
 comptime _Q_X_DTYPE = 9
 comptime _Q_C = 10
@@ -91,7 +104,7 @@ comptime _Q_ORDER = 20
 comptime _Q_MODE = 21
 comptime _Q_CLIP = 22
 comptime _Q_PRESERVE = 23
-comptime _Q_AA = 24
+comptime _Q_AA_GIVEN = 24
 comptime _Q_CONVENTION = 25
 comptime _Q_RESAMPLE = 26
 comptime _Q_PREFILTER = 27
@@ -100,15 +113,34 @@ comptime _Q_AXIS = 29
 comptime _Q_CHANNEL = 30
 comptime _Q_IS_SEG = 31
 comptime _Q_ORDER_Z = 32
-comptime _Q_FORCE_Z = 33
+comptime _Q_FORCE_Z_GIVEN = 33
 comptime _Q_N1 = 34
 comptime _Q_N2 = 35
 comptime _Q_N3 = 36
+comptime _Q_ORDER_GIVEN = 37
+comptime _Q_CHANNEL_GIVEN = 38
+comptime _Q_RESAMPLE_FORM = 39
+comptime _Q_GAP_GIVEN = 40
+comptime _Q_L1_FORM = 41
+comptime _Q_L2_FORM = 42
+comptime _Q_BOX_FORM = 43
+comptime _Q_MODE_LENGTH = 44
 comptime _F_CVAL = 0
 comptime _F_GAP = 1
 comptime _F_THR = 2
-#: resize / rescale's skimage mode codes (the schema's spellings), in this order
-comptime _SK_REFLECT = 3
+comptime _F_AA = 3
+comptime _F_FORCE_Z = 4
+comptime _F_L1 = 5
+comptime _F_L2 = 6
+#: the union forms' words (module note)
+comptime _FORM_NONE = 0
+comptime _FORM_NUMBER = 1
+comptime _FORM_SEQUENCE = 2
+comptime _FORM_STR = 3
+comptime _FORM_BOOL = 4
+#: resample's forms: a name (its code in int 26: Pillow's 0..5, or 106 / 107 for 'mks2013' / 'mks2021'), an int
+comptime _RESAMPLE_NAME = 1
+comptime _RESAMPLE_INT = 2
 #: The kernels index with 32-bit words (bindings/x_image_door.mojo IMG_MAX_ELEMENTS).
 comptime _MAX_ELEMENTS = 2147483647
 
@@ -117,24 +149,16 @@ def _where(name: String) -> String:
     return "mojolearn.image." + name
 
 
-def _skimage_mode_name(code: Int) raises -> String:
-    """The skimage mode spelling of the schema's code (0 constant, 1 edge, 2 symmetric, 3 reflect, 4 wrap)."""
-    if code == 0:
-        return String("constant")
-    if code == 1:
-        return String("edge")
-    if code == 2:
-        return String("symmetric")
-    if code == 3:
-        return String("reflect")
-    if code == 4:
-        return String("wrap")
-    raise Error("RuntimeError: mojolearn core: image function entry: mode code " + String(code))
+def _fields() -> FnResult:
+    """The RESULT of every image function: the one float32 field "out" (image.json's "entry" output)."""
+    var names: List[String] = [String("out")]
+    var dtypes: List[Int] = [FN_F32]
+    return FnResult(names^, dtypes^)
 
 
 def _admit(x: FnArray, what: String, where: String) raises:
-    """bindings/x_image_door.mojo `_img_admit`'s refusals: rank 1..IMG_MAX_RANK, at least one element, at most the
-    32-bit word count (the numeric-dtype rule is the call's: every C array is numeric)."""
+    """bindings/x_image_door.mojo `_img_admit`'s refusals (:224-233): rank 1..IMG_MAX_RANK, at least one element, at
+    most the 32-bit word count (the numeric-dtype rule is the call's: every C array is numeric)."""
     var rank = x.rank()
     if rank < 1 or rank > IMG_MAX_RANK:
         raise Error("ValueError: " + where + ": " + what + " must have 1 to " + String(IMG_MAX_RANK)
@@ -147,41 +171,54 @@ def _admit(x: FnArray, what: String, where: String) raises:
                     + String(_MAX_ELEMENTS) + " are supported")
 
 
-def _out(allocator: Int, shape: List[Int], where: String) raises -> Int:
-    """`_img_out`: the output's element bound, then the float32 output (sized output 0)."""
+def _out(a: FnIntPtr, shape: List[Int], where: String) raises -> Int:
+    """`_img_out` (:240-245): the output's element bound, then the float32 field "out"."""
     var n = img_count(shape, len(shape))
     if n > _MAX_ELEMENTS:
         raise Error("ValueError: " + where + ": the output would have " + String(n) + " elements; at most "
                     + String(_MAX_ELEMENTS) + " are supported")
-    return fn_output_alloc(allocator, 0, shape)
+    return fn_result_alloc(a[_A_FIELDS], 0, shape)
 
 
 def _scipy_order(order: Int, lo: Int, where: String) raises -> Int:
+    """`_scipy_order` (:596-601)."""
     if order < lo or order > 5:
         raise Error("RuntimeError: " + where + ": spline order not supported (" + String(lo) + "..5), got "
                     + String(order))
     return order
 
 
-def _reals(values: List[Float64], n: Int, what: String, where: String) raises -> List[Float64]:
-    """`_img_reals`: one value broadcast to `n` axes, or one value per axis (scipy `_normalize_sequence`). A C
-    scalar arrives as a one-word list (the schema's scalar_as_list), so a one-word list broadcasts."""
-    var out = List[Float64]()
-    if len(values) == 1:
+def _reals(form: Int, scalar: Float64, values: List[Float64], n: Int, what: String,
+           where: String) raises -> List[Float64]:
+    """`_img_reals` (:150-164, scipy `_normalize_sequence`): a NUMBER broadcast to `n` axes, or a SEQUENCE of exactly
+    `n` values (a one-element sequence for n > 1 is refused, as Python refuses it). The value kind decides (the
+    union's form word), never the length (audit P3-F4: the lane broadcast any one-element list)."""
+    var found = List[Float64]()
+    if form == _FORM_NUMBER:
         for _ in range(n):  # small-loop(rank <= IMG_MAX_RANK)
-            out.append(values[0])
-        return out^
+            found.append(scalar)
+        return found^
     if len(values) != n:
         raise Error("RuntimeError: " + where + ": " + what + " must have length equal to the input rank " + String(n)
                     + ", got " + String(len(values)))
     for i in range(n):  # small-loop(rank <= IMG_MAX_RANK)
-        out.append(values[i])
-    return out^
+        found.append(values[i])
+    return found^
+
+
+def _items(form: Int, scalar: Float64, address: Int, count: Int) -> List[Float64]:
+    """`_img_items` (:137-147): a number is one item, a sequence its items (rescale's scale and anti_aliasing_sigma,
+    whose door rules read the item count)."""
+    if form == _FORM_NUMBER:
+        var one: List[Float64] = [scalar]
+        return one^
+    return fn_numbers(address, count)
 
 
 def _channel_axis(q: FnIntPtr, rank: Int, what: String, where: String) raises -> Int:
-    """channel_axis (None -1), normalised, refused out of bounds in the door's words."""
-    if q[_Q_CHANNEL] == FN_NONE_INT:
+    """channel_axis (None: -1, its absent-value flag), normalised, refused out of bounds in the door's words
+    (:558-564, :716-722)."""
+    if not fn_given(q, _Q_CHANNEL_GIVEN):
         return -1
     var ch = q[_Q_CHANNEL]
     if ch < -rank or ch >= rank:
@@ -198,18 +235,17 @@ def _run(a: FnIntPtr, op: Int, var addresses: List[Int], ints: List[Int], floats
 
 
 def _skimage_zoom(in_d: List[Int], out_d: List[Int], dtype: Int, x_address: Int, a: FnIntPtr, q: FnIntPtr,
-                  f: FnF64Ptr, where: String) raises:
-    """`_skimage_zoom`: skimage resize after the output shape is known (resize and rescale)."""
+                  f: FnF64Ptr, mode_name: String, where: String) raises:
+    """`_skimage_zoom` (:271-376): skimage resize after the output shape is known (resize and rescale)."""
     var rank = len(in_d)
     var is_int = fn_is_integer(dtype)
     var item = fn_item_bytes(dtype)
     # _validate_interpolation_order (a C array is never bool: its order None is 1)
     var order = 1
-    if q[_Q_ORDER] != FN_NONE_INT:
+    if fn_given(q, _Q_ORDER_GIVEN):
         order = q[_Q_ORDER]
         if order < 0 or order > 5:
             raise Error("ValueError: " + where + ": Spline interpolation order has to be in the range 0-5.")
-    var mode_name = _skimage_mode_name(q[_Q_MODE])
     var fmode = 0
     var mode = img_skimage_mode(mode_name, where, fmode)
     var cval = f[_F_CVAL]
@@ -220,19 +256,24 @@ def _skimage_zoom(in_d: List[Int], out_d: List[Int], dtype: Int, x_address: Int,
         if out_d[k] < in_d[k]:
             down = True
     var aa: Bool
-    if q[_Q_AA] == -1:
+    if not fn_given(q, _Q_AA_GIVEN):
         aa = not (is_int and order == 0) and down
     else:
-        aa = q[_Q_AA] != 0
+        aa = f[_F_AA] != Float64(0)  # Python's bool(): a NaN is True
     var sigma = List[Float64](length=IMG_MAX_RANK, fill=Float64(0))
     if aa:
-        if a[_A_L2] == 0:
+        var form = q[_Q_L2_FORM]
+        if form == _FORM_NONE:
             for k in range(rank):  # small-loop(rank <= IMG_MAX_RANK)
                 var factor = Float64(in_d[k]) / Float64(out_d[k])
                 var s = (factor - Float64(1)) / Float64(2)
                 sigma[k] = s if s > Float64(0) else Float64(0)
         else:
-            var given = fn_numbers(a[_A_L2], q[_Q_N2])
+            if form == _FORM_STR or form == _FORM_BOOL:
+                # the door reads anti_aliasing_sigma only here (:316-321): a str / bool is refused only now
+                raise Error("TypeError: " + where + ": anti_aliasing_sigma must be a real number, got "
+                            + ("str" if form == _FORM_STR else "bool"))
+            var given = _items(form, f[_F_L2], a[_A_L2], q[_Q_N2])
             if len(given) != 1 and len(given) != rank:
                 raise Error("ValueError: " + where + ": anti_aliasing_sigma must be a scalar or have one value per"
                             + " axis (" + String(rank) + "), got " + String(len(given)))
@@ -253,7 +294,7 @@ def _skimage_zoom(in_d: List[Int], out_d: List[Int], dtype: Int, x_address: Int,
         for _ in range(8 * item):  # small-loop(the item's bits, at most 64)
             span = span * Float64(2)
         span = span - Float64(1)
-        if dtype == FN_U8:
+        if fn_cast_kind(dtype) == CAST_KIND_UNSIGNED:
             in_scale = Float64(1) / span
         else:
             in_scale = Float64(2) / span
@@ -287,36 +328,36 @@ def _skimage_zoom(in_d: List[Int], out_d: List[Int], dtype: Int, x_address: Int,
     floats.append(in_offset)
     for k in range(IMG_MAX_RANK):  # small-loop(IMG_MAX_RANK words)
         floats.append(sigma[k] if aa else Float64(0))
-    var y = _out(a[_A_ALLOC], out_d, where)
+    var y = _out(a, out_d, where)
     _run(a, IMG_OP_ZOOM, [x_address, y], ints, floats)
 
 
 def _output_shape(values: List[Float64], rank: Int, mut in_d: List[Int], mut k_out: Int,
                   where: String) raises -> List[Int]:
-    """`_img_output_shape` (skimage `_preprocess_resize_output_shape`)."""
+    """`_img_output_shape` (:379-405, skimage `_preprocess_resize_output_shape`)."""
     var k = len(values)
     k_out = k
-    var out = List[Int]()
+    var found = List[Int]()
     for i in range(k):  # small-loop(the output's axes)
         var n = Int(values[i])
         if n < 1:
             raise Error("ValueError: " + where + ": output_shape lengths must be positive, got " + String(n))
-        out.append(n)
+        found.append(n)
     if k > IMG_MAX_RANK:
         raise Error("ValueError: " + where + ": output_shape may have at most " + String(IMG_MAX_RANK) + " axes")
     if k > rank:
         for _ in range(k - rank):  # small-loop(at most IMG_MAX_RANK axes)
             in_d.append(1)
     elif k == rank - 1:
-        out.append(in_d[rank - 1])
+        found.append(in_d[rank - 1])
     elif k < rank:
         raise Error("ValueError: " + where + ": output_shape length cannot be smaller than the image number of"
                     + " dimensions")
-    return out^
+    return found^
 
 
 def _resize(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises:
-    """`_img_resize`."""
+    """`_img_resize` (:408-545)."""
     var where = _where("resize")
     var convention = q[_Q_CONVENTION]
     var x = fn_array(a, q, _A_X, _Q_X, _Q_X_DTYPE)
@@ -325,17 +366,21 @@ def _resize(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises:
     var spatial = 0
     var out_d = _output_shape(fn_numbers(a[_A_L1], q[_Q_N1]), len(in_d), in_d, spatial, where)
     var rank = len(out_d)
+    var mode_name = fn_text(a[_A_MODE], q[_Q_MODE_LENGTH])
     var xf = fn_as_f32(x)
-    var pil_set = q[_Q_RESAMPLE] != -1 or a[_A_L3] != 0 or not isnan(f[_F_GAP])
+    # :424 / :438: resample, box or reducing_gap given (not None)
+    var pil_set = q[_Q_RESAMPLE_FORM] != _FORM_NONE or q[_Q_BOX_FORM] != _FORM_NONE or fn_given(q, _Q_GAP_GIVEN)
     if convention == 0:
         if pil_set:
             raise Error("ValueError: " + where + ": resample, box and reducing_gap apply to convention='pil' only")
-        _skimage_zoom(in_d, out_d, x.dtype, xf.address, a, q, f, where)
+        _skimage_zoom(in_d, out_d, x.dtype, xf.address, a, q, f, mode_name, where)
         _ = len(xf.held)  # read through its address above
         return
-    # the skimage-only options must keep their defaults under the other conventions
-    var skimage_set = (q[_Q_ORDER] != FN_NONE_INT or q[_Q_AA] != -1 or a[_A_L2] != 0 or q[_Q_MODE] != _SK_REFLECT
-                       or f[_F_CVAL] != Float64(0) or q[_Q_CLIP] == 0 or q[_Q_PRESERVE] != 0)
+    # the skimage-only options must keep their defaults under the other conventions (:429-436: any mode text but
+    # 'reflect', a known spelling or not, is "set")
+    var skimage_set = (fn_given(q, _Q_ORDER_GIVEN) or fn_given(q, _Q_AA_GIVEN) or q[_Q_L2_FORM] != _FORM_NONE
+                       or mode_name != "reflect" or f[_F_CVAL] != Float64(0) or q[_Q_CLIP] == 0
+                       or q[_Q_PRESERVE] != 0)
     if skimage_set:
         raise Error("ValueError: " + where + ": order, mode, cval, clip, preserve_range, anti_aliasing and"
                     + " anti_aliasing_sigma apply to convention='skimage' only")
@@ -346,29 +391,32 @@ def _resize(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises:
         ints.append(rank)
         img_dims_words(ints, in_d)
         img_dims_words(ints, out_d)
-        var y = _out(a[_A_ALLOC], out_d, where)
+        var y = _out(a, out_d, where)
         _run(a, IMG_OP_AREA, [xf.address, y], ints, List[Float64]())
         _ = len(xf.held)
         return
     # Pillow (PIL/Image.py:2401: the reducing_gap check comes before the box)
-    var gap = f[_F_GAP]
-    var has_gap = not isnan(gap)
+    var has_gap = fn_given(q, _Q_GAP_GIVEN)
+    var gap = f[_F_GAP] if has_gap else Float64(0)
     if has_gap and not (gap >= Float64(1)):
         raise Error("ValueError: " + where + ": reducing_gap must be 1.0 or greater")
-    var filt = _pil_filter(q[_Q_RESAMPLE], where)
+    var filt = _pil_filter(q, where)
     var box0 = List[Float64](length=IMG_MAX_RANK, fill=Float64(0))
     var box1 = List[Float64](length=IMG_MAX_RANK, fill=Float64(0))
     for k in range(rank):  # small-loop(rank <= IMG_MAX_RANK)
         box1[k] = Float64(in_d[k])
-    if a[_A_L3] != 0:
-        var items = fn_numbers(a[_A_L3], q[_Q_N3])
-        if spatial == 2 and len(items) == 4:
+    var box_form = q[_Q_BOX_FORM]
+    if box_form != _FORM_NONE:
+        # :463-482; a value that is not a sequence is one item (`_img_items`), which no box rule takes
+        var items = fn_numbers(a[_A_L3], q[_Q_N3]) if box_form == _FORM_SEQUENCE else List[Float64]()
+        var count = len(items) if box_form == _FORM_SEQUENCE else 1
+        if spatial == 2 and count == 4:
             # Pillow's (left, upper, right, lower): axis 1 is x, axis 0 is y
             box0[1] = items[0]
             box0[0] = items[1]
             box1[1] = items[2]
             box1[0] = items[3]
-        elif len(items) == 2 * spatial:
+        elif count == 2 * spatial and box_form == _FORM_SEQUENCE:
             for k in range(spatial):  # small-loop(rank <= IMG_MAX_RANK)
                 box0[k] = items[2 * k]
                 box1[k] = items[2 * k + 1]
@@ -434,19 +482,24 @@ def _resize(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises:
         floats.append(box0[k])
     for k in range(IMG_MAX_RANK):  # small-loop(IMG_MAX_RANK words)
         floats.append(box1[k])
-    var y = _out(a[_A_ALLOC], out_d, where)
+    var y = _out(a, out_d, where)
     _run(a, IMG_OP_PIL_REDUCED if reduce else IMG_OP_PIL, [xf.address, y], ints, floats)
     _ = len(xf.held)
 
 
-def _pil_filter(code: Int, where: String) raises -> Int:
-    """`_pil_filter` over the schema's packed code: -1 None (bicubic), Pillow's int codes as given, the names'
-    codes (106 / 107: the names 'mks2013' / 'mks2021', refused in the door's str words)."""
-    if code == -1:
+def _pil_filter(q: FnIntPtr, where: String) raises -> Int:
+    """`_pil_filter` (:178-206) over the union's form: None (bicubic), a name (its code; 'mks2013' / 'mks2021'
+    refused in the door's str words), an int (Pillow's code, refused in the door's int words). The form word says
+    which: an int 106 is Pillow's unknown filter, never the name 'mks2013' (audit P3-F4: the lane's in-band codes)."""
+    var form = q[_Q_RESAMPLE_FORM]
+    if form == _FORM_NONE:
         return IMG_PIL_BICUBIC  # Pillow's default
-    if code == 106 or code == 107:
-        raise Error("ValueError: " + where + ": Pillow's MKS2013 and MKS2021 filters (PIL/Image.py:153-164) are"
-                    + " not supported; use 'lanczos' or 'bicubic'")
+    var code = fn_word_int(q, _Q_RESAMPLE)
+    if form == _RESAMPLE_NAME:
+        if code == 106 or code == 107:
+            raise Error("ValueError: " + where + ": Pillow's MKS2013 and MKS2021 filters (PIL/Image.py:153-164) are"
+                        + " not supported; use 'lanczos' or 'bicubic'")
+        return code
     if code == 6 or code == 7:
         raise Error("ValueError: " + where + ": Pillow's MKS2013 and MKS2021 filters (codes 6 and 7) are not"
                     + " supported; use 'lanczos' or 'bicubic'")
@@ -456,7 +509,7 @@ def _pil_filter(code: Int, where: String) raises -> Int:
 
 
 def _rescale(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises:
-    """`_img_rescale`."""
+    """`_img_rescale` (:548-590)."""
     var where = _where("rescale")
     var x = fn_array(a, q, _A_X, _Q_X, _Q_X_DTYPE)
     _admit(x, "image", where)
@@ -464,7 +517,8 @@ def _rescale(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises:
     var rank = len(in_d)
     var ch = _channel_axis(q, rank, "an image", where)
     var spatial = rank - (1 if ch >= 0 else 0)
-    var items = fn_numbers(a[_A_L1], q[_Q_N1])
+    # :566-576: the door counts the items (`_img_items`): a number and a one-item sequence both broadcast
+    var items = _items(q[_Q_L1_FORM], f[_F_L1], a[_A_L1], q[_Q_N1])
     var scales = List[Float64]()
     if len(items) == 1:
         for _ in range(spatial):  # small-loop(rank <= IMG_MAX_RANK)
@@ -486,8 +540,9 @@ def _rescale(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises:
             raise Error("ValueError: " + where + ": scale must be positive, got " + String(s))
         var n = img_round_half_even(s * Float64(in_d[ax]))
         out_d.append(n if n > 1 else 1)
+    var mode_name = fn_text(a[_A_MODE], q[_Q_MODE_LENGTH])
     var xf = fn_as_f32(x)
-    _skimage_zoom(in_d, out_d, x.dtype, xf.address, a, q, f, where)
+    _skimage_zoom(in_d, out_d, x.dtype, xf.address, a, q, f, mode_name, where)
     _ = len(xf.held)
 
 
@@ -495,14 +550,14 @@ def _rescale(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises:
 
 
 def _zoom(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises:
-    """`_img_zoom`."""
+    """`_img_zoom` (:609-631)."""
     var where = _where("zoom")
     var order = _scipy_order(q[_Q_ORDER], 0, where)
     var x = fn_array(a, q, _A_X, _Q_X, _Q_X_DTYPE)
     _admit(x, "input", where)
     var in_d = x.dims.copy()
     var rank = len(in_d)
-    var zooms = _reals(fn_numbers(a[_A_L1], q[_Q_N1]), rank, "zoom", where)
+    var zooms = _reals(q[_Q_L1_FORM], f[_F_L1], fn_numbers(a[_A_L1], q[_Q_N1]), rank, "zoom", where)
     var mode = q[_Q_MODE]
     var cval = f[_F_CVAL]
     var prefilter = q[_Q_PREFILTER] != 0
@@ -511,13 +566,13 @@ def _zoom(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises:
     var ints = img_zoom_ints(in_d, out_d, order, mode, grid, prefilter)
     var floats = img_zoom_floats(cval)
     var xf = fn_as_f32(x)
-    var y = _out(a[_A_ALLOC], out_d, where)
+    var y = _out(a, out_d, where)
     _run(a, IMG_OP_ZOOM, [xf.address, y], ints, floats)
     _ = len(xf.held)
 
 
 def _map_coordinates(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises:
-    """`_img_map_coordinates`."""
+    """`_img_map_coordinates` (:634-666)."""
     var where = _where("map_coordinates")
     var order = _scipy_order(q[_Q_ORDER], 0, where)
     var x = fn_array(a, q, _A_X, _Q_X, _Q_X_DTYPE)
@@ -540,14 +595,14 @@ def _map_coordinates(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises:
     var ints = img_map_ints(x.dims, npts, order, mode, prefilter)
     var xf = fn_as_f32(x)
     var cf = fn_as_f32(c)
-    var y = _out(a[_A_ALLOC], out_shape, where)
+    var y = _out(a, out_shape, where)
     _run(a, IMG_OP_MAP_COORDINATES, [xf.address, cf.address, y], ints, [cval])
     _ = len(cf.held)
     _ = len(xf.held)
 
 
 def _spline_filter(a: FnIntPtr, q: FnIntPtr, one_axis: Bool) raises:
-    """`_img_spline_filter` (spline_filter and spline_filter1d)."""
+    """`_img_spline_filter` (:669-700) (spline_filter and spline_filter1d)."""
     var where = _where("spline_filter1d" if one_axis else "spline_filter")
     var order = _scipy_order(q[_Q_ORDER], 0, where)
     var x = fn_array(a, q, _A_X, _Q_X, _Q_X_DTYPE)
@@ -565,7 +620,7 @@ def _spline_filter(a: FnIntPtr, q: FnIntPtr, one_axis: Bool) raises:
     var mode = q[_Q_MODE]
     var ints = img_spline_ints(x.dims, order, mode, mask)
     var xf = fn_as_f32(x)
-    var y = _out(a[_A_ALLOC], x.dims, where)
+    var y = _out(a, x.dims, where)
     _run(a, IMG_OP_SPLINE_FILTER, [xf.address, y], ints, List[Float64]())
     _ = len(xf.held)
 
@@ -574,7 +629,7 @@ def _spline_filter(a: FnIntPtr, q: FnIntPtr, one_axis: Bool) raises:
 
 
 def _resample(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises:
-    """`_img_resample_to_spacing`."""
+    """`_img_resample_to_spacing` (:706-822)."""
     var where = _where("resample_to_spacing")
     var x = fn_array(a, q, _A_X, _Q_X, _Q_X_DTYPE)
     _admit(x, "data", where)
@@ -582,8 +637,8 @@ def _resample(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises:
     var rank = len(in_d)
     var ch = _channel_axis(q, rank, "data", where)
     var spatial = rank - (1 if ch >= 0 else 0)
-    var cur = _reals(fn_numbers(a[_A_L1], q[_Q_N1]), spatial, "current_spacing", where)
-    var target = _reals(fn_numbers(a[_A_L2], q[_Q_N2]), spatial, "new_spacing", where)
+    var cur = _reals(q[_Q_L1_FORM], f[_F_L1], fn_numbers(a[_A_L1], q[_Q_N1]), spatial, "current_spacing", where)
+    var target = _reals(q[_Q_L2_FORM], f[_F_L2], fn_numbers(a[_A_L2], q[_Q_N2]), spatial, "new_spacing", where)
     for k in range(spatial):  # small-loop(the spatial axes)
         if not (cur[k] > Float64(0)) or not (target[k] > Float64(0)):
             raise Error("ValueError: " + where + ": spacings must be positive")
@@ -601,12 +656,14 @@ def _resample(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises:
     var out_d = in_d.copy()
     for k in range(spatial):  # small-loop(the spatial axes)
         out_d[sp[k]] = img_spacing_length(cur[k], target[k], in_d[sp[k]])
-    var forced_given = q[_Q_FORCE_Z] != -1
-    var forced = q[_Q_FORCE_Z] == 1
+    # force_separate_z: its absent-value flag, then Python's bool() of the value (a float 0.5 is True; audit P3-F4:
+    # the lane packed the value as an int, truncating it, and read -1 as None)
+    var forced_given = fn_given(q, _Q_FORCE_Z_GIVEN)
+    var forced = forced_given and f[_F_FORCE_Z] != Float64(0)
     var z = img_separate_z(forced_given, forced, cur, target, thr, spatial)
     var sep = z >= 0
     var xf = fn_as_f32(x)
-    var y = _out(a[_A_ALLOC], out_d, where)
+    var y = _out(a, out_d, where)
     var same = True
     for k in range(rank):  # small-loop(rank <= IMG_MAX_RANK)
         if in_d[k] != out_d[k]:
@@ -675,12 +732,15 @@ def _resample(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises:
 
 def image_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int,
                       result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
-    """The image functions' typed entry (module note). One call per public call; the column's table does the work."""
+    """The image functions' typed entry (module note). One call per public call; the column's table does the work;
+    the result word is the RESULT this entry mints (field "out")."""
     try:
         if (na != IMAGE_FN_ADDRESSES or np != IMAGE_FN_INTS or nf != IMAGE_FN_FLOATS or not aa or not pp or not ff
                 or not result):
             raise Error("RuntimeError: image function entry: the request layout differs")
-        var a = FnIntPtr(unsafe_from_address=aa)
+        var fields = _fields()
+        var own = fn_own_addresses(aa, na, _A_FIELDS, Int(MutPointer(to=fields)))
+        var a = FnIntPtr(unsafe_from_address=Int(own.unsafe_ptr()))
         var q = FnIntPtr(unsafe_from_address=pp)
         var f = FnF64Ptr(unsafe_from_address=ff)
         if operation == IMAGE_FN_RESIZE:
@@ -699,7 +759,8 @@ def image_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: In
             _resample(a, q, f)
         else:
             raise Error("RuntimeError: unknown image function " + String(operation))
-        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = 0
+        _ = len(own)  # read through its address above
+        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = fields.mint()
         return 0
     except problem:
         native_descriptor_report(problem, context, sink)
