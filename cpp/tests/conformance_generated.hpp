@@ -1434,7 +1434,7 @@ struct FunctionCase {
 
 struct FunctionEntry {
     const char *function;  // the public path
-    const char *skip;      // "c_pending": not served through the C library; nullptr: served
+    const char *skip;      // why the C++ runner does not call it (c_pending, not offered); nullptr: replayed
     bool owes_case;
     const char *unknown_keyword;
     bool has_refusal;
@@ -1442,6 +1442,7 @@ struct FunctionEntry {
     mojolearn::Value refusal_value;
     const char *refusal_text;
     bool twice;
+    std::int64_t required_arrays;  // the manifest's non-optional arrays
     std::vector<FunctionCase> cases;
 };
 
