@@ -729,8 +729,9 @@ int64_t mojolearn_estimator_attribute_item(const char *estimator, int64_t state,
 
 /* scikit-learn's set_params on a state made by name, before its fit: the n named values (as
  * mojolearn_estimator_new_with_handles takes them) replace or join the state's own and the state is made again from
- * them (its construct-stage checks run again). The handle stays the same. Refused in words: a fitted state (set
- * the parameters before fit, or make the estimator again) and a nested estimator's `a__b` key. */
+ * them (its construct-stage checks run again). The handle stays the same. A key that is not a parameter is refused
+ * as scikit-learn refuses it ("ValueError: Invalid parameter ..."). Refused in words: a fitted state (set the
+ * parameters before fit, or make the estimator again) and a nested estimator's `a__b` key. */
 int64_t mojolearn_estimator_set_params(int64_t state, int64_t n, const char *const *keys, const int64_t *kinds,
                                        const double *numbers, const int64_t *integers, const char *const *texts,
                                        const double *const *tuples, const int64_t *const *handles);

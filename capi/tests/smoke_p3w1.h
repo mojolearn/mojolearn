@@ -132,6 +132,13 @@ static void w1_params_case(void) {
             "get_param of an unknown key");
     EXPECT_TEXT("KeyError: 'no_such_param'");
     double one[1] = {1.0};
+    /* an unknown key: scikit-learn's set_params ValueError, in the Python package's words
+       (bindings/mojolearn/tests/test_native_full_reset_params.py:97) */
+    const char *unknown[1] = {"no_such_param"};
+    REFUSED(mojolearn_estimator_set_params(state, 1, unknown, kk, one, NULL, NULL, NULL, NULL),
+            "set_params of an unknown key");
+    CHECK(strstr(last_error(), "ValueError: Invalid parameter 'no_such_param' for estimator StandardScaler. Valid "
+                 "parameters are: [") != NULL, "set_params unknown key words: %s", last_error());
     OK(mojolearn_estimator_set_params(state, 1, k, kk, one, NULL, NULL, NULL, NULL));
     OK(mojolearn_estimator_get_param(state, "with_mean", &kind, &number, NULL, NULL, 0, NULL));
     CHECK(number == 1.0, "set_params(with_mean=True) then get_param answers %g", number);

@@ -1306,6 +1306,33 @@ def _entry_here(state: Int, what: String) raises -> MemberStatePtr:
     return entry
 
 
+def _has_param(e: SchemaEstimator, name: String) -> Bool:
+    """Whether `name` is one of `e`'s parameters. Once per set_params key."""
+    for j in range(len(e.params)):  # small-loop(the estimator's parameters)
+        if e.params[j].name == name:
+            return True
+    return False
+
+
+def _sorted_param_names(e: SchemaEstimator) -> String:
+    """Python's repr of sorted(get_params()) ("['a', 'b']"), for set_params' refusal only."""
+    var names = List[String](capacity=len(e.params))
+    for j in range(len(e.params)):  # small-loop(the estimator's parameters, once per refusal)
+        var name = e.params[j].name.copy()
+        var at = len(names)
+        names.append(name.copy())
+        while at > 0 and name < names[at - 1]:  # small-loop(insertion sort of a handful of names)
+            names[at] = names[at - 1].copy()
+            at -= 1
+        names[at] = name^
+    var text = String("[")
+    for j in range(len(names)):  # small-loop(the sorted names)
+        if j > 0:
+            text += ", "
+        text += "'" + names[j] + "'"
+    return text + "]"
+
+
 @export
 def mojolearn_estimator_set_params(state: Int, n: Int, keys: Int, kinds: Int, numbers: Int, integers: Int,
                                    texts: Int, tuples: Int, handles: Int) abi("C") -> Int:
@@ -1325,8 +1352,17 @@ def mojolearn_estimator_set_params(state: Int, n: Int, keys: Int, kinds: Int, nu
         if not entry[].record.named():
             raise Error("ValueError: mojolearn core C API: set_params reads the schema: the state was made by "
                 + "mojolearn_member_new, not by name")
+        var schema = schema_estimator(entry[].record.index)
         for i in range(len(given.keys)):  # small-loop(the given parameters, once per call)
-            if given.keys[i].find("__") >= 0:
+            # scikit-learn's BaseEstimator.set_params: the name before "__" must be a parameter, else its ValueError
+            # (the Python package's words, bindings/mojolearn/tests/test_native_full_reset_params.py:97; audit
+            # P3-W1-AUDIT: the constructor's TypeError words reached the caller)
+            var cut = given.keys[i].find("__")
+            var head = String(given.keys[i][byte=0:cut]) if cut >= 0 else given.keys[i].copy()
+            if not _has_param(schema, head):
+                raise Error("ValueError: Invalid parameter '" + head + "' for estimator " + schema.name
+                    + ". Valid parameters are: " + _sorted_param_names(schema) + ".")
+            if cut >= 0:
                 raise Error("NotImplementedError: mojolearn core C API: set_params of a nested estimator's parameter ("
                     + given.keys[i] + ") is not served by the C path yet (c_pending: the meta-estimators' kind lanes);"
                     + " make the nested estimator with the value and the meta-estimator again")
