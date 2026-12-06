@@ -65,10 +65,10 @@ from core.member_abi import (
     MEMBER_OP_INVERSE_TRANSFORM, MEMBER_OP_PREDICT_STD, MEMBER_OP_SCORE_SAMPLES, MEMBER_OP_EXPORT,
     MEMBER_BORROWS_FIT, MEMBER_EXPORT_OWN, MEMBER_BLOCK_BY_INDEX, MEMBER_F32, MEMBER_F64, MEMBER_OP_IMPORT,
     MEMBER_IMPORT_DONE, MEMBER_FAMILY_QUERY, MEMBER_OP_PARTIAL_FIT, MEMBER_CAN_NOTICES, MEMBER_I64,
-    MEMBER_HOME_HOST,
+    MEMBER_HOME_HOST, MEMBER_BLOCK_FITTED_SHAPE,
 )
 from core.member_labels import MEMBER_CLASSES_LABELS
-from core.member_host_surface import member_host_defaults, member_host_shape
+from core.member_host_surface import member_host_defaults, member_host_shape, member_host_shape_from_fit
 from core.member_host_door import (
     member_host_fit, member_host_apply, member_host_new_named, member_host_outputs_sized, member_host_labels_restore,
     member_host_named_refusal, member_host_partial_fit, member_host_record, MemberNamed,
@@ -102,7 +102,7 @@ from core.member_schema_types import (
     SchemaValue, SchemaEstimator, SchemaNested, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_INT, SCHEMA_VALUE_NUMBERS,
     SCHEMA_VALUE_ARRAY, SCHEMA_VALUE_DICT, SCHEMA_VALUE_NONE, SCHEMA_VALUE_ESTIMATOR, SCHEMA_VALUE_ESTIMATOR_LIST,
     SCHEMA_HANDLE_DROP, SCHEMA_HANDLE_PASSTHROUGH, SCHEMA_STAGE_CONSTRUCT, SCHEMA_DTYPE_TEXT, SCHEMA_OUTPUT_SELF,
-    SCHEMA_OUTPUT_SCALAR, SCHEMA_ATTR_STATE,
+    SCHEMA_OUTPUT_SCALAR, SCHEMA_ATTR_STATE, SCHEMA_OP_NAMES,
 )
 from core.member_schema_run import (
     schema_method_find, schema_attribute_find, schema_attribute_read, schema_attribute_copy, schema_attribute_items,
@@ -407,7 +407,7 @@ def mojolearn_member_fit(family: Int, state: Int, x: Int, rows: Int, cols: Int, 
     # (lane AUDIT-W1B: the dtype part of the word, 255, as the core reads it, core/member_labels.mojo _LAYOUT_MASK: a
     # TEXT y with a layout bit took the core's TEXT path past this check)
     if bad.byte_length() == 0 and y_rows > 0 and (y_dtype & 255) == SCHEMA_DTYPE_TEXT and (
-            classes != MEMBER_CLASSES_LABELS or y_cols != 1):
+            classes != MEMBER_CLASSES_LABELS or y_cols < 1):
         # TEXT labels (lane P3-W1B): y_rows NUL-ended UTF-8 values packed in one buffer, encoded by the core
         bad = ("a TEXT y (MOJOLEARN_DTYPE_TEXT) is y_rows labels x 1 column with classes = MOJOLEARN_CLASSES_LABELS "
             + "(the core encodes them), got classes " + String(classes) + " and y_cols " + String(y_cols))
@@ -429,6 +429,11 @@ def mojolearn_member_fit(family: Int, state: Int, x: Int, rows: Int, cols: Int, 
             + String(fit_output))
     try:
         var entry = _entry(family, state)
+        if y_rows > 0 and (y_dtype & 255) == SCHEMA_DTYPE_TEXT and y_cols != 1 and not entry[].record.y_raw:
+            # lane SFIX-CORE (sfix-misc 2): n x c TEXT columns only for a fit whose y is taken as given (Harmony's
+            # batch, SCHEMA_INPUT_Y_RAW); every other TEXT y is one label column. One compare per TEXT-y fit
+            return _arguments("mojolearn_member_fit: a TEXT y (MOJOLEARN_DTYPE_TEXT) is y_rows labels x 1 column "
+                + "(n x c TEXT columns only for a y taken as given: Harmony's batch), got y_cols " + String(y_cols))
         ref plan = entry[].plan
         var made = entry[].state
         var call = MemberCall(plan.route, made)
@@ -612,18 +617,19 @@ def mojolearn_member_call_named(family: Int, state: Int, op: Int, x: Int, rows: 
         _put(result, 0)
     if (op != MEMBER_OP_PREDICT and op != MEMBER_OP_PREDICT_PROBA and op != MEMBER_OP_DECISION
             and op != MEMBER_OP_SCORE and op != MEMBER_OP_TRANSFORM and op != MEMBER_OP_INVERSE_TRANSFORM
-            and op != MEMBER_OP_PREDICT_STD and op != MEMBER_OP_SCORE_SAMPLES and op != MEMBER_OP_FIT):
+            and op != MEMBER_OP_PREDICT_STD and op != MEMBER_OP_SCORE_SAMPLES and op != MEMBER_OP_FIT
+            and op != SCHEMA_OP_NAMES):
+        # lane SFIX-CORE (sfix-misc 1): NAMES (get_feature_names_out, decision (a)) is answered by the core's door
+        # (core/member_host_door.mojo `member_host_call`); this check refused it, so no adapter reached it
         return _arguments("mojolearn_member_call_named: operation " + String(op)
             + " is not PREDICT, PREDICT_PROBA, DECISION, SCORE, TRANSFORM, INVERSE_TRANSFORM, PREDICT_STD,"
-            + " SCORE_SAMPLES or FIT (FIT only for a fit method whose outputs are a RESULT; any other fit, with its"
-            + " keywords, is mojolearn_member_fit)")
+            + " SCORE_SAMPLES, FIT (FIT only for a fit method whose outputs are a RESULT; any other fit, with its"
+            + " keywords, is mojolearn_member_fit) or NAMES (64: get_feature_names_out, its names in a RESULT)")
     if op == MEMBER_OP_FIT and result == 0:
         return _arguments("mojolearn_member_call_named: a FIT through this call answers its outputs in a RESULT: "
             + "result must not be NULL")
     if state == 0:
         return _arguments("mojolearn_member_call_named: state is 0 (make one with mojolearn_estimator_new_named)")
-    if op == MEMBER_OP_SCORE and value == 0:
-        return _arguments("mojolearn_member_call_named: SCORE needs value (a double*)")
     if n_arrays != 0:
         return _arguments("mojolearn_member_call_named: n_arrays is " + String(n_arrays) + ": no method of this "
             + "library reads an array block yet (the neural surface's methods do); pass X, y and the weights")
@@ -659,6 +665,13 @@ def mojolearn_member_call_named(family: Int, state: Int, op: Int, x: Int, rows: 
         if n_dst > 1:
             second = _member_dst(1, dsts, dst_ranks, dst_shapes, dst_dtypes)
         var entry = _entry(family, state)
+        if op == MEMBER_OP_SCORE and value == 0 and (
+                result == 0 or not entry[].record.returns_result(MEMBER_OP_SCORE, query - 1 if query > 0 else -1)):
+            # a SCORE answered as a RESULT (a splitter's get_n_splits: one exact int64 `n_splits`, lane
+            # AUDIT-N-SPLIT) needs only *result; every other SCORE still needs its double* (lane SFIX-SPLIT, applied
+            # by SFIX-CORE). One record lookup over 0-3 RESULT methods, only on a SCORE without value
+            return _arguments("mojolearn_member_call_named: SCORE needs value (a double*), or result for a SCORE "
+                + "method whose answer is a RESULT (a splitter's get_n_splits)")
         ref plan = entry[].plan
         var order = List[String]()
         if keywords == 0 and n_keywords > 0:
@@ -765,6 +778,66 @@ def mojolearn_member_outputs(family: Int, state: Int, op: Int, flags: Int, rows:
         return _refused(String(error))
 
 
+def _shape_carried(entry: MemberStatePtr) -> Bool:
+    """The state's SAVE walk carries its fitted shape as block MEMBER_BLOCK_FITTED_SHAPE (lane SFIX-CORE): its family
+    has no fitted-shape reading of its own (core/member_host_surface.mojo `member_host_shape_from_fit`: the shape its
+    last fit saw, kept in its record) and its record holds one. One compare chain and one length test per export."""
+    return len(entry[].record.fitted_shape) == 3 and member_host_shape_from_fit(entry[].plan.family)
+
+
+def _export_shape(entry: MemberStatePtr, dst: Int, dst_bytes: Int, rows: Int, cols: Int, dtype: Int, name: Int,
+                  count: Int) raises -> Int:
+    """Block MEMBER_BLOCK_FITTED_SHAPE of a carried state: int64 1 x 3 [features, outputs, classes] from its record,
+    answered as mojolearn_member_export answers a member block (sized with dst NULL; a short dst refused, nothing
+    written). *count the member's blocks plus this one (one export of the member's index 0 asks it, only when count is
+    asked). Once per SAVE."""
+    _put(rows, 1)
+    _put(cols, 3)
+    _put(dtype, MEMBER_I64)
+    if name != 0:
+        _put(name, MEMBER_BLOCK_FITTED_SHAPE)
+    if count != 0:
+        var first = MemberCall(entry[].plan.route, entry[].state)
+        first.block = 0
+        first.flags = MEMBER_BLOCK_BY_INDEX
+        _ = member_call(entry[].plan.member, MEMBER_OP_EXPORT, first)
+        _put(count, first.out_cols + 1)
+    if dst == 0:
+        return CAPI_OK
+    if dst_bytes < 24:
+        return _arguments("mojolearn_member_export: the fitted-shape block needs 24 bytes, dst holds "
+            + String(dst_bytes))
+    var words = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=dst)
+    for k in range(3):  # small-loop(the three fitted-shape words)
+        words[k] = Int64(entry[].record.fitted_shape[k])
+    return CAPI_OK
+
+
+def _import_shape(entry: MemberStatePtr, flags: Int, src: Int, rows: Int, cols: Int, dtype: Int) raises:
+    """IMPORT of block MEMBER_BLOCK_FITTED_SHAPE (lane SFIX-CORE): the three int64 words a SAVE exported become the
+    state's fitted shape, kept by the RESTORE's member blocks that follow (`shape_imported`). Never sent to the member.
+    Refused in words: a state whose family reads its own shape (the walk never carries it there), the last block of a
+    RESTORE (it is index 0 of the walk), any other shape or dtype. Once per RESTORE."""
+    if not member_host_shape_from_fit(entry[].plan.family):
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_import: block " + String(MEMBER_BLOCK_FITTED_SHAPE)
+            + " (the fitted shape) belongs to a family without a fitted-shape reading of its own; this state reads "
+            + "its shape from its blocks")
+    if flags == MEMBER_IMPORT_DONE:
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_import: the fitted-shape block (index 0 of the "
+            + "SAVE walk) is never the last block: import the member's blocks after it, the last with "
+            + "MOJOLEARN_IMPORT_DONE")
+    if rows * cols != 3 or dtype != MEMBER_I64 or src == 0:
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_import: the fitted-shape block is 1 x 3 int64 "
+            + "words (features, outputs, classes) as mojolearn_member_export gave it, got " + String(rows) + " x "
+            + String(cols) + " of dtype " + String(dtype))
+    var words = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=src)
+    var shape = List[Int](length=3, fill=0)
+    for k in range(3):  # small-loop(the three fitted-shape words)
+        shape[k] = Int(words[k])
+    entry[].record.fitted_shape = shape^
+    entry[].record.shape_imported = True
+
+
 @export
 def mojolearn_member_export(family: Int, state: Int, block: Int, flags: Int, dst: Int, dst_bytes: Int,
                             rows: Int, cols: Int, dtype: Int, name: Int, count: Int) abi("C") -> Int:
@@ -776,8 +849,15 @@ def mojolearn_member_export(family: Int, state: Int, block: Int, flags: Int, dst
         return _arguments("mojolearn_member_export: state is 0 (make one with mojolearn_member_new)")
     try:
         var entry = _entry(family, state)
+        # lane SFIX-CORE: THE FITTED SHAPE travels with the blocks (core/member_abi.mojo MEMBER_BLOCK_FITTED_SHAPE): a
+        # state whose family keeps the shape its last fit saw answers it as index 0 of the walk by index (or by its
+        # name); the member's own blocks follow at 1 .. count-1. Every other state: one compare and one length test.
+        var carried = _shape_carried(entry)
+        var by_index = flags == MEMBER_BLOCK_BY_INDEX
+        if carried and ((by_index and block == 0) or (not by_index and block == MEMBER_BLOCK_FITTED_SHAPE)):
+            return _export_shape(entry, dst, dst_bytes, rows, cols, dtype, name, count)
         var call = MemberCall(entry[].plan.route, entry[].state)
-        call.block = block
+        call.block = block - 1 if (carried and by_index) else block
         call.flags = flags
         _ = member_call(entry[].plan.member, MEMBER_OP_EXPORT, call)
         var view = call.dst
@@ -787,7 +867,7 @@ def mojolearn_member_export(family: Int, state: Int, block: Int, flags: Int, dst
         if name != 0:
             _put(name, call.block)
         if count != 0:
-            _put(count, call.out_cols)
+            _put(count, call.out_cols + 1 if carried else call.out_cols)
         if dst == 0:
             return CAPI_OK
         if view.stride != view.cols or view.offset != 0:
@@ -817,6 +897,10 @@ def mojolearn_member_import(family: Int, state: Int, block: Int, flags: Int, src
         return _arguments("mojolearn_member_import: " + bad)
     try:
         var entry = _entry(family, state)
+        if block == MEMBER_BLOCK_FITTED_SHAPE:
+            # lane SFIX-CORE: the fitted shape a SAVE carried (index 0 of its walk), the core's, never the member's
+            _import_shape(entry, flags, src, rows, cols, dtype)
+            return CAPI_OK
         var made = entry[].state
         var call = MemberCall(entry[].plan.route, made)
         call.block = block
@@ -831,6 +915,8 @@ def mojolearn_member_import(family: Int, state: Int, block: Int, flags: Int, src
         entry[].record.forget_fit()
         # the imported state is fitted at its last block (audit-p3-m-xcl X1: a later partial_fit step is not the first)
         entry[].record.fitted = flags == MEMBER_IMPORT_DONE
+        if flags == MEMBER_IMPORT_DONE:
+            entry[].record.shape_imported = False  # the RESTORE is complete: a later import forgets the shape again
         return CAPI_OK
     except error:
         return _refused(String(error))

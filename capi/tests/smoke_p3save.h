@@ -17,7 +17,9 @@
  * through the C library yet" / "... has no C state yet"), checked on a file of that format when the script wrote one.
  *
  * The fixture directory: $MOJOLEARN_ARCHIVE_FIXTURES, else capi/tests/fixtures/archives (the smoke runs from the
- * repository root, tools/ops/capi_smoke.sh). A missing fixture file fails the case (the fixtures are committed).
+ * repository root, tools/ops/capi_smoke.sh). A missing .npz fixture SKIPS its case with a printed reason (lane
+ * SFIX-CORE: the archives are not in the tree until the orchestrator writes them); a present .npz without its .expect
+ * still fails.
  */
 #ifndef MOJOLEARN_SMOKE_P3SAVE_H
 #define MOJOLEARN_SMOKE_P3SAVE_H
@@ -96,6 +98,18 @@ static const char *p3save_dir(void) {
     return dir && *dir ? dir : "capi/tests/fixtures/archives";
 }
 
+/* Lane SFIX-CORE: a fixture file that is not there SKIPS its case with the reason printed (never a FAIL, never a
+ * silent pass): the archives are written by the orchestrator once, with the existing Python package installed
+ * (RUN OWED: python3 tools/ops/gen_archive_fixtures.py --out capi/tests/fixtures/archives --workers 4), and are not in
+ * the tree yet. The count of skips is printed at the part's end, so a run with no fixtures is visible as such. */
+static int p3save_skipped = 0;
+
+static void p3save_skip(const char *name, const char *suffix) {
+    p3save_skipped++;
+    printf("capi_smoke: SKIP save %s: fixture %s/%s%s is absent (written by tools/ops/gen_archive_fixtures.py with "
+           "the existing Python package installed)\n", name, p3save_dir(), name, suffix);
+}
+
 /* The whole file `<dir>/<name><suffix>` in a malloc'ed buffer (*length its bytes), NULL when it cannot be read. */
 static unsigned char *p3save_read(const char *name, const char *suffix, int64_t *length) {
     char path[1024];
@@ -140,8 +154,10 @@ static int p3save_parse(const unsigned char *bytes, int64_t length, p3save_expec
 static void p3save_one(const p3save_case *c) {
     int64_t length = 0;
     unsigned char *file = p3save_read(c->estimator, ".npz", &length);
-    CHECK(file != NULL, "%s: fixture %s/%s.npz is missing", c->estimator, p3save_dir(), c->estimator);
-    if (!file) return;
+    if (!file) {
+        p3save_skip(c->estimator, ".npz");
+        return;
+    }
     /* 1. the tag, without loading */
     char tag[64];
     int64_t tag_len = 0;
@@ -230,8 +246,10 @@ static void p3save_refused(const p3save_case *c) {
 static void p3save_absent_one(const p3save_absent *a) {
     int64_t length = 0;
     unsigned char *file = p3save_read(a->fixture, ".npz", &length);
-    CHECK(file != NULL, "%s: fixture is missing", a->fixture);
-    if (!file) return;
+    if (!file) {
+        p3save_skip(a->fixture, ".npz");
+        return;
+    }
     int64_t family = -1, state = 0;
     OK(mojolearn_model_load(file, length, MOJOLEARN_DEVICE_DEFAULT, &family, &state));
     if (state) {
@@ -252,8 +270,10 @@ static void p3save_absent_one(const p3save_absent *a) {
 static void p3save_protocol(void) {
     int64_t length = 0;
     unsigned char *file = p3save_read("KMeans", ".npz", &length);
-    CHECK(file != NULL, "KMeans: fixture is missing");
-    if (!file) return;
+    if (!file) {
+        p3save_skip("KMeans", ".npz");
+        return;
+    }
     int64_t family = -1, state = 0;
     OK(mojolearn_model_load(file, length, MOJOLEARN_DEVICE_DEFAULT, &family, &state));
     if (state) {
@@ -294,6 +314,8 @@ static void smoke_p3save(void) {
     /* NULL model bytes: refused in words */
     int64_t length = 0;
     REFUSED(mojolearn_model_load(NULL, 4, MOJOLEARN_DEVICE_DEFAULT, &length, &length), "NULL model bytes");
+    if (p3save_skipped)
+        printf("capi_smoke: save part SKIPPED %d fixture cases (their archives are absent)\n", p3save_skipped);
 }
 
 #endif

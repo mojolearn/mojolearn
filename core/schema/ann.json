@@ -13,7 +13,7 @@
       "signature": ["n_lists", "n_probes", "pq_dim", "pq_bits", "n_neighbors", "kmeans_n_iters", "pq_kmeans_n_iters", "random_state", "*", "device"],
       "words": 10,
       "fixed": {"0": 7.0},
-      "conformance_construct": {"n_lists": 2, "n_probes": 1, "pq_dim": 3},
+      "conformance_construct": {"n_lists": 2, "n_probes": 1, "pq_dim": 3, "pq_bits": 2},
       "params": [
         {"name": "n_lists", "type": "number", "required": true, "default": null, "pack": {"word": 1}, "kind_texts": ["", "TypeError: mojolearn IVFPQIndex: n_lists must be an int, got {type}", "TypeError: mojolearn IVFPQIndex: n_lists must be an int, got {type}", "TypeError: mojolearn IVFPQIndex: n_lists must be an int, got {type}", "TypeError: mojolearn IVFPQIndex: n_lists must be an int, got {type}"], "stage": "fit_xy", "value": "int", "doc": "Number of inverted lists (k-means clusters); in [1, n_samples], checked at `fit`."},
         {"name": "pq_dim", "type": "number", "default": 4, "pack": {"word": 4}, "kind_texts": ["", "TypeError: mojolearn IVFPQIndex: pq_dim must be an int, got {type}", "TypeError: mojolearn IVFPQIndex: pq_dim must be an int, got {type}", "TypeError: mojolearn IVFPQIndex: pq_dim must be an int, got {type}", "TypeError: mojolearn IVFPQIndex: pq_dim must be an int, got {type}"], "stage": "fit_xy", "value": "int", "doc": "Number of sub-vectors a row is split into; in [1, n_features]."},

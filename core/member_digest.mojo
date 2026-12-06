@@ -42,7 +42,8 @@ that silently skips a field it should hold.
 THE NAMES (the meaning of `bindings/mojolearn/_digest_fields.py` TRAINING and NOT_STATE, which the existing Python
 `digest_` uses; written here once for the core, plus the member schemas' own training records that list lacks:
 elbo_, sweeps_, test_loss_curve_, validation_loss_, reconstruction_error_, and the run records numeric_mode_ /
-numerical_profile_): a TRAINING name records how the model was trained (counters, losses, histories, convergence,
+numerical_profile_ and GaussianProcessRegressor's clamped_ / n_clamped_ (the last predict_std call's clamp flags)):
+a TRAINING name records how the model was trained (counters, losses, histories, convergence,
 optimizer state); a RUN name records how a call ran (whether the input was copied, the fit loop's time, the route's
 round count). Neither decides an answer, so `digest_` hashes neither; `training_digest_` hashes the first.
 
@@ -104,7 +105,11 @@ def _run_names() -> String:
     read (`_name_order`)."""
     return (String("|input_copied_|fortran_copied_|last_shards_|used_query_tile_|n_candidate_distances_")
         + "|grad_weight_|grad_bias_|grad_weight_r_|scorer_|fit_loop_|h_last_|k_last_|v_last_|theta_last_"
-        + "|n_boruvka_rounds_|numeric_mode_|numerical_profile_|")
+        + "|n_boruvka_rounds_|numeric_mode_|numerical_profile_"
+        # lane SFIX-CORE: GaussianProcessRegressor's clamp record of its LAST predict(return_std=True) call
+        # (core/schema/gp.json clamped_ / n_clamped_: set by a call, absent before one): a fit, then a predict_std,
+        # then a digest gave another digest than the same fit digested at once (smoke_fam2b.h:95)
+        + "|clamped_|n_clamped_|")
 
 
 def _refused(est: String, why: String) -> Error:
@@ -304,7 +309,14 @@ def _admit(plan: MemberPlan, record: MemberSchemaRecord, state: Int) raises:
     if not record.named():
         raise _refused(record.name, "a state made by mojolearn_member_new has no schema estimator, whose fitted "
             + "attributes the digest hashes; make it with mojolearn_estimator_new_named")
-    # an unfitted state: refused by its export, in the member's words
+    # a state whose record says it holds a fit (a fit, a restore ending with MEMBER_IMPORT_DONE, a loaded model file:
+    # core/member_schema_state.mojo `fitted`) is not probed (lane SFIX-CORE: the probe below exports block 0 BY INDEX,
+    # which a member that exports its blocks by name only, SelfOrganizingMap / Harmony / FlowSOM, or has no block 0,
+    # the four ANN indexes, refuses for a FITTED state: every digest of those seven was refused). The attribute reads
+    # below go by each attribute's schema block, as mojolearn_estimator_attribute does. One Bool read.
+    if record.fitted:
+        return
+    # an unfitted state (or one fitted at NEW, HostGBDT): refused by its export, in the member's words
     var probe = MemberCall(plan.route, state)
     probe.block = 0
     probe.flags = MEMBER_BLOCK_BY_INDEX

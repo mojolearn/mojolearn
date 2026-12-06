@@ -51,6 +51,8 @@ the state, so no call looks it up:
   keyword_*          the non-fit methods with keywords (their defaults packed on a call given none)
   call_scoped_*      the CALL-stage refusals of params scoped to some methods (SchemaParam.call_ops)
   aux_eval_x         the aux words are lent in `call.eval_x` (UMAP's init array)
+  shape_imported     (lane SFIX-CORE) fitted_shape came in by the C import of MEMBER_BLOCK_FITTED_SHAPE: the RESTORE's
+                     member blocks keep it
   `carry_given`      set_params keeps the grid and folds (they are not named values)
 
 THE CHANGE (lane CAPI-STATE): until now the record, the named values and the labels each lived in a process-wide
@@ -135,6 +137,10 @@ struct MemberSchemaRecord(Copyable, Movable, Defaultable):
     # audit-p3-m-xcl X3: the fit hands y to the member AS GIVEN (its fit method's input "y:batch[n,c]",
     # SCHEMA_INPUT_Y_RAW): no float32 cast, no label encoding
     var y_raw: Bool
+    # lane SFIX-CORE: the fitted shape came in by the C import of block MEMBER_BLOCK_FITTED_SHAPE (index 0 of the SAVE
+    # walk): the member blocks' imports that follow keep it (`forget_fit`) until the block that ends the RESTORE
+    # (MEMBER_IMPORT_DONE) or a fit
+    var shape_imported: Bool
 
     def __init__(out self):
         """The record of no state (a released table entry): empty lists allocate nothing."""
@@ -187,6 +193,7 @@ struct MemberSchemaRecord(Copyable, Movable, Defaultable):
         self.aux_eval_x = False
         self.call_stage_unfitted = False
         self.y_raw = False
+        self.shape_imported = False
 
     def named(self) -> Bool:
         """The state was made by name (it has a schema estimator)."""
@@ -200,6 +207,7 @@ struct MemberSchemaRecord(Copyable, Movable, Defaultable):
             swap(self.labels, kept.labels)
         if kept.shape_set:
             swap(self.fitted_shape, kept.shape)
+            self.shape_imported = False
         if kept.refusal_set:
             swap(self.call_refusal, kept.refusal)
             swap(self.call_scoped_texts, kept.scoped_texts)
@@ -270,10 +278,12 @@ struct MemberSchemaRecord(Copyable, Movable, Defaultable):
 
     def forget_fit(mut self):
         """At an IMPORT (the imported blocks replace the fit): the fit's labels, its call-stage refusal and its
-        fitted shape go; what the construction kept stays. Once per import."""
+        fitted shape go (but a shape the same RESTORE brought in as its block MEMBER_BLOCK_FITTED_SHAPE: lane SFIX-CORE,
+        `shape_imported`); what the construction kept stays. Once per import."""
         self.labels = List[MemberLabels]()
         self.call_refusal = String("")
-        self.fitted_shape = List[Int]()
+        if not self.shape_imported:
+            self.fitted_shape = List[Int]()
         self.call_scoped_texts = List[String]()
         self.call_scoped_ops = List[List[Int]]()
         self.fitted = False  # the C import sets it again when its last block carries MEMBER_IMPORT_DONE

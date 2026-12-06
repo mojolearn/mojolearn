@@ -146,7 +146,12 @@ static void w1_params_case(void) {
     CHECK(number == 1.0, "set_params(with_mean=True) then get_param answers %g", number);
     OK(mojolearn_member_fit(family, state, W1_X, W1N, W1D, MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0, NULL, 0,
                             MOJOLEARN_DTYPE_F32, 0, 0, 0, NULL, 0, 0, 0, 0, NULL, NULL, NULL, NULL, NULL, NULL));
-    REFUSED(mojolearn_estimator_set_params(state, 1, k, kk, nn, NULL, NULL, NULL, NULL), "set_params of a fitted state");
+    /* ABI 10 (lane W1C-CAPI, audit-a-python SHARED NEED; capi/mojolearn_core.h mojolearn_estimator_set_params): a
+       FITTED state keeps its fit, as scikit-learn's BaseEstimator.set_params does (it sets the attributes and checks
+       no fitted state); ABI 9 refused it, and this check still expected that refusal (lane SFIX-CORE) */
+    OK(mojolearn_estimator_set_params(state, 1, k, kk, nn, NULL, NULL, NULL, NULL));
+    OK(mojolearn_estimator_get_param(state, "with_mean", &kind, &number, NULL, NULL, 0, NULL, NULL));
+    CHECK(number == 0.0, "set_params(with_mean=False) of a fitted state, then get_param answers %g", number);
     OK(mojolearn_member_free(family, state));
 }
 

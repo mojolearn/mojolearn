@@ -1562,6 +1562,13 @@ def _export(slot: _SlotP, call: _CallP) raises:
     for i in range(count):  # driver-loop: over the state's few block names
         held = held or names[i] == block
     if not held:
+        if (block == XL_MEMBER_BLOCK_CV_RESULTS and _kind(slot) == XL_MEMBER_RIDGE_CV
+                and (call[].flags & MEMBER_BLOCK_BY_INDEX) == 0):
+            # a fit without store_cv_results keeps no cv_results_: Python's RidgeCV then has no such attribute
+            # (scikit-learn sets it only when store_cv_results=True), so the read answers AttributeError's words and
+            # the core's digest leaves it out (core/member_digest.mojo `_absent`; lane SFIX-CORE: the training
+            # digest of every RidgeCV fitted with the default was refused in this member's words). Once per refusal.
+            raise Error("AttributeError: '" + _name(slot) + "' object has no attribute 'cv_results_'")
         raise Error("member ABI: this " + _name(slot) + " member state holds no fitted block " + String(block))
     if block == XL_MEMBER_BLOCK_ALPHAS:
         call[].dst = MemberMatrix(Int(slot[].record.unsafe_ptr()), Int(slot[].params[9]), Int(slot[].params[7]))

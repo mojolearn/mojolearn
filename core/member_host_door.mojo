@@ -1789,18 +1789,54 @@ def member_host_fit_outputs_sized(plan: MemberPlan, record: MemberSchemaRecord, 
     clone (`member_host_clone`), freed after. The C library calls it for a sizing ask it knows is a fit output. Once
     per such sizing call; a fitted state pays one NEW and one FREE of a twin."""
     if not record.fitted or not record.named():
-        return member_host_outputs_sized(plan, record, state, operation, -1, rows, features, targets)
+        try:
+            return member_host_outputs_sized(plan, record, state, operation, -1, rows, features, targets)
+        except error:
+            return _fit_outputs_before_state(plan, record, operation, rows, features, targets, error^)
     var twin = member_host_clone(record)
     var answer = List[Int]()
+    var refused = False
+    var why = Error("")
     try:
         answer = member_host_outputs_sized(twin.plan, twin.record, twin.state, operation, -1, rows, features, targets)
-    finally:
-        var free = MemberCall(twin.plan.route, twin.state)
-        try:
-            _ = member_call(twin.plan.member, MEMBER_OP_FREE, free)
-        except:
-            pass  # best effort: the sizing answer (or its refusal) is the caller's
+    except error:
+        refused = True
+        why = error^
+    var free = MemberCall(twin.plan.route, twin.state)
+    try:
+        _ = member_call(twin.plan.member, MEMBER_OP_FREE, free)
+    except:
+        pass  # best effort: the sizing answer (or its refusal) is the caller's
+    if refused:
+        return _fit_outputs_before_state(plan, record, operation, rows, features, targets, why^)
     return answer^
+
+
+def _fit_outputs_before_state(plan: MemberPlan, record: MemberSchemaRecord, operation: Int, rows: Int, features: Int,
+                              targets: Int, var why: Error) raises -> List[Int]:
+    """A FIT OUTPUT's size where the unfitted state's OUTPUTS refuses ("... output width is known after its fit": a
+    scaler, an imputer, a selector, whose width follows the X it is fitted on; lane SFIX-CORE, smoke_w1c.h:74 refused
+    StandardScaler's fit_transform sizing): the member asked BEFORE ANY STATE (`call.state` 0, `call.params` the
+    state's NEW words, `call.x.cols` the coming X's width), the form every member's OUTPUTS documents as "the width of
+    the X it will be fitted on, as a fitted state answers" (core/scaler_member.mojo, core/select_member.mojo's k).
+    A member that refuses that ask too: the first refusal, in its words. Only a refusal that says the width waits for a
+    fit is asked again (any other, an operation the member does not serve, stays the answer). Once per such sizing call."""
+    var said = String(why)
+    if not (said.startswith("NotFittedError") or said.find("known after its fit") >= 0):
+        raise why^
+    var call = MemberCall(plan.route, 0)
+    call.flags = operation
+    call.x.cols = features
+    call.y.cols = targets
+    call.params = Int(record.words.unsafe_ptr())
+    call.param_count = len(record.words)
+    try:
+        _ = member_call(plan.member, MEMBER_OP_OUTPUTS, call)
+    except:
+        raise why^
+    # (the NEW words the member read through call.params are the borrowed record's: alive for the whole call)
+    var sized: List[Int] = [rows, call.out_cols, call.out_dtype]
+    return sized^
 
 
 def member_host_attribute_state(plan: MemberPlan, record: MemberSchemaRecord, state: Int, e: SchemaEstimator,

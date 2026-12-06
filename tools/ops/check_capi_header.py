@@ -126,7 +126,10 @@ def mojo_name(define):
              "MOJOLEARN_VALUE_INTEGERS": ("capi", "CAPI_VALUE_INTEGERS"),
              "MOJOLEARN_VALUE_TEXTS": ("capi", "CAPI_VALUE_TEXTS"),
              "MOJOLEARN_SIZE_FIT_OUTPUT": ("capi", "CAPI_SIZE_FIT_OUTPUT"),
-             "MOJOLEARN_LAYOUT_SPARSE": ("csr", "MEMBER_LAYOUT_SPARSE")}
+             "MOJOLEARN_LAYOUT_SPARSE": ("csr", "MEMBER_LAYOUT_SPARSE"),
+             # lane SFIX-CORE (sfix-misc FOR SFIX-CORE 1): get_feature_names_out's operation is the schema's (decision
+             # (a)), never sent to a member
+             "MOJOLEARN_OP_NAMES": ("schema", "SCHEMA_OP_NAMES")}
     if define in named:
         return named[define]
     for prefix, key, target in (("MOJOLEARN_VENDOR_", "device", "VENDOR_"),("MOJOLEARN_FAMILY_", "families", "MEMBER_FAMILY_"),

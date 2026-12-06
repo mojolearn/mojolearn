@@ -592,6 +592,11 @@ def _import(slot: _SlotP, call: _CallP) raises:
         var source = _F64P(unsafe_from_address=call[].x.data)
         slot[].fitted = False
         slot[].scalars = [source[0], source[1], source[2], source[3], source[4]]
+    elif call[].block == MEMBER_BLOCK_COEF or call[].block == MEMBER_BLOCK_INTERCEPT:
+        # derived from the weight block (published again after DONE); the RESTORE walk imports every exported block
+        # (audit-p3-e0b SHARED NEED K, applied by lane SFIX-CORE: this IMPORT refused its own exported coef_ /
+        # intercept_ blocks, so every generic C save / restore of LogisticRegression failed at its first block)
+        pass
     elif call[].block != 0 or (call[].flags & MEMBER_IMPORT_DONE) == 0:
         raise Error("member ABI: a logistic member imports its scalars and weight blocks, not block "
             + String(call[].block))

@@ -213,6 +213,10 @@ def schema_attribute_read(plan: MemberPlan, record: MemberSchemaRecord, state: I
         # the state's NEW words (lane M-XNB SN1: LogisticRegressionCV's Cs_, the grid core/xlinear_schema.mojo
         # `xlinear_schema_finish` wrote once at construction, which the door publishes from the same words), present
         # after a fit as Python publishes them: an unfitted state is refused by its shape read, in the member's words
+        if not record.fitted:
+            # Python publishes NEW-word attributes at fit (LogisticRegressionCV.Cs_): absent before it (sfix-misc 3,
+            # applied by SFIX-CORE: the XLinear shape read answered "NotImplementedError ... no fitted-shape reading")
+            raise Error("AttributeError: '" + e.name + "' object has no attribute '" + a.name + "'")
         _ = member_host_shape(plan, state, mask, record.fitted_shape)
         var count = Int(record.words[a.arg1]) if a.arg1 >= 0 and a.arg1 < len(record.words) else -1
         if count < 0 or a.arg0 + count > len(record.words):

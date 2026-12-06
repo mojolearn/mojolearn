@@ -295,6 +295,13 @@ comptime MEMBER_BLOCK_FEATURE_IMPORTANCES = 3  # float32, 1 x features
 comptime MEMBER_BLOCK_SCALARS = 4              # float64 words in the family's documented order
 comptime MEMBER_BLOCK_NOTICES = 5              # float64 notices x MEMBER_NOTICE_WORDS (core/member_notices.mojo); rows 0: none
 comptime MEMBER_BLOCK_FAMILY = 64
+#: THE FITTED SHAPE as a block (lane SFIX-CORE, 2026-12-06): int64 1 x 3 [features, outputs, classes] of a state made by
+#: name whose family has no fitted-shape reading of its own (core/member_host_surface.mojo `member_host_shape_from_fit`:
+#: the shape its last fit saw, kept in its record). Served by the C library's export / import entries
+#: (capi/mojolearn_core_capi.mojo `_shape_carried`), NEVER sent to a member: index 0 of such a state's walk by index, so
+#: a SAVE carries the shape and a RESTORE gives it back (an imported state of those families had no shape:
+#: n_features_in_, the labels' restore and every shape read were refused in words). No member uses this name.
+comptime MEMBER_BLOCK_FITTED_SHAPE = 63
 
 #: `call.flags` of MEMBER_OP_EXPORT: `call.block` is an index 0 .. count-1
 #: (the block's name comes back in `call.block`), for a PACK that walks them.

@@ -254,6 +254,11 @@ ESTIMATOR_KEYS = {"name", "kind", "role", "python", "doc", "signature", "words",
                   "classes_option", "unlabeled",
                   # spec C29 (lane cfix-shared): the values the generic conformance cases construct with
                   "conformance_construct",
+                  # lane SFIX-CORE (audit-p3-n-surv SN-CONF, audit-p3-n-autoarima C): THE ESTIMATOR'S CONFORMANCE
+                  # FIT, one mechanism for "the generic fit needs something the fixture alone does not give":
+                  # "conformance_fit": {"keywords": {name: value}, "form": "y_column" | "y_pairs"} (both optional)
+                  # and "conformance_before_fit": "<method>" (an X-less, keyword-free PARTIAL_FIT run first)
+                  "conformance_fit", "conformance_before_fit",
                   # (spec C45's "digest" key is gone: lane M-DIGEST made the core's one digest rule; its owed deletion,
                   # done by W1C-GEN with the nine schema blocks, the table types are CORE's to delete)
                   # audit-p3-m-gp R2-4: a SPEC value Python spells as an operator ("Kernel.__add__"): no class whose
@@ -291,6 +296,9 @@ PARAM_KEYS = {
     # pass 3 wave 1 (wired by W1C-GEN): an ARRAY given as a vector refused (audit-p3-m-xnb SN2); a constructor param
     # fit checks and partial_fit does not (audit-p3-m-xdec S1)
     "ndim_text", "fit_only",
+    # sfix-gbdt (applied by SFIX-CORE): a hook that also VALIDATES its parameter's default (a cross-parameter
+    # validator: GBDT's learner)
+    "hook_default",
     # W1C-CORE's (audit-p3-m-nbr 5): a call-stage param read only by the named methods (SchemaParam.call_ops)
     "call_methods",
     # spec C39 (afam1-e2 A4)
@@ -1503,6 +1511,15 @@ def check_estimator(e, file_doc):
         problem(where, "fixture \"series\" is the forecasters' (role forecaster) and theirs only (C29)")
     if "conformance_construct" in e:
         check_conformance_construct(e, where)
+    if "conformance_fit" in e:
+        check_conformance_fit(e, where)
+    if "conformance_before_fit" in e:
+        # audit-p3-n-autoarima C: the method a generic fit runs first is an X-less PARTIAL_FIT with no required keyword
+        before = next((m for m in e.get("methods", []) if isinstance(m, dict)
+                       and m.get("name") == e["conformance_before_fit"]), None)
+        if (before is None or before.get("op") != "PARTIAL_FIT" or before.get("inputs") != []
+                or any(isinstance(q, dict) and q.get("required") for q in before.get("params", []))):
+            problem(where, "conformance_before_fit names an X-less PARTIAL_FIT method with no required keyword")
     # fit options (C21): the constructor's fit_option words and the fit method's own option words differ
     fit_words = {k[1] for q in e["params"] if isinstance(q, dict) for k in param_packs(q) if k[0] == "fit_option"}
     if e.get("classes_option") in fit_words:
@@ -2642,7 +2659,8 @@ def mojo_param(lines, p, v, e, j, texts, target, hooks):
                        ("text_of_any", "text_of_any"), ("int_code", "int_code"),
                        ("truthy_otherwise", "truthy_otherwise"), ("required", "required"),
                        ("python_pending", "python_pending"),
-                       ("fit_only", "fit_only")):  # audit-p3-m-xdec S1 (SchemaParam.fit_only, W1C-CORE)
+                       ("fit_only", "fit_only"),  # audit-p3-m-xdec S1 (SchemaParam.fit_only, W1C-CORE)
+                       ("hook_default", "hook_default")):  # sfix-gbdt (SchemaParam.hook_default)
         if p.get(key):
             lines.append("    %s.%s = True" % (v, field))
     if "_alias" in e and "_method" not in p and p["name"] in e["_alias"]["fixed"]:
@@ -3755,6 +3773,68 @@ def check_conformance_construct(e, where):
             problem(w, "%s = %r is not one of its value types %r" % (name, value, p.get("value")))
 
 
+#: lane SFIX-CORE: the fit forms an estimator may name in conformance_fit "form" (audit-p3-n-surv SN-CONF): "y_column"
+#: no X, y the fixture's float y as rows x 1 (one value per subject: KaplanMeierFitter); "y_pairs" X and y rows x 2
+#: float32 (the fixture's code, its y) (RandomSurvivalForest's (event, time)). Every other form is read from the fit
+#: method's inputs (`fit_cases`).
+CONFORMANCE_FIT_FORMS = ("y_column", "y_pairs")
+
+
+def _fit_method(e):
+    return next((m for m in e.get("methods", []) if isinstance(m, dict) and m.get("name") == "fit"), None)
+
+
+def check_conformance_fit(e, where):
+    """THE ESTIMATOR'S CONFORMANCE FIT (lane SFIX-CORE; audit-p3-n-surv SN-CONF): `conformance_fit` is {"keywords":
+    {name: value}, "form": word}, both optional, at least one given. Each keyword is a param of the estimator's fit
+    method, its value one the param's value types take (`_construct_kind`: a number, a bool, a text, a list of
+    numbers for a list / tuple / array keyword), at most CONSTRUCT_MAX of them; "form" one of CONFORMANCE_FIT_FORMS.
+    Every generic case's fit (the refusal case at its fit stage, the unknown keyword, the labels / targets fits, the
+    digest's fixture fit) passes these keywords, so an estimator whose fit REQUIRES a keyword (OrderedRMSE's
+    permutation) is replayed, never skipped."""
+    cf = e["conformance_fit"]
+    w = where + " conformance_fit"
+    if not isinstance(cf, dict) or not cf or not set(cf) <= {"keywords", "form"}:
+        problem(w, "is {\"keywords\": {name: value}, \"form\": %s}, at least one of them" % " | ".join(
+            CONFORMANCE_FIT_FORMS))
+        return
+    if "form" in cf and cf["form"] not in CONFORMANCE_FIT_FORMS:
+        problem(w, "form %r is not one of %s" % (cf["form"], " | ".join(CONFORMANCE_FIT_FORMS)))
+    keywords = cf.get("keywords", {})
+    if not isinstance(keywords, dict) or ("keywords" in cf and not keywords):
+        problem(w, "keywords is a nonempty {name: value}")
+        return
+    if len(keywords) > CONSTRUCT_MAX:
+        problem(w, "gives %d keywords; at most %d" % (len(keywords), CONSTRUCT_MAX))
+    fit = _fit_method(e)
+    if fit is None and keywords:
+        problem(w, "gives fit keywords, but %s has no fit method" % e.get("name"))
+        return
+    by_name = {q.get("name"): q for q in (fit or {}).get("params", []) if isinstance(q, dict)}
+    for name, value in keywords.items():
+        q = by_name.get(name)
+        if q is None:
+            problem(w, "names %r, not a keyword of %s.fit" % (name, e.get("name")))
+            continue
+        if _construct_kind(q, value) is None:
+            problem(w, "%s = %r is not one of its value types %r" % (name, value, q.get("value")))
+
+
+def fit_keyword_values(e):
+    """The estimator's conformance_fit keywords as the cases pass them (lane SFIX-CORE), in the JSON's order, in
+    `construct_values`' form: [{"param", "kind", "value"} (+ "cols" for an ARRAY)]."""
+    fit = _fit_method(e)
+    by_name = {q["name"]: q for q in (fit or {}).get("params", [])}
+    out = []
+    for name, value in ((e.get("conformance_fit") or {}).get("keywords") or {}).items():
+        kind = _construct_kind(by_name[name], value)
+        item = {"param": name, "kind": kind, "value": value}
+        if kind == "array":
+            item["cols"] = len(value[0]) if isinstance(value[0], list) else 0
+        out.append(item)
+    return out
+
+
 def construct_values(e):
     """The estimator's conformance_construct values as the cases pass them, in the JSON's order: [{"param", "kind"
     (CONSTRUCT_KINDS), "value"} (+ "cols" for an ARRAY: 0 a vector)]. An alias's fixed parameter is left out (its
@@ -3792,19 +3872,25 @@ def skip_reason(e):
         return "c_pending"
     if not e["_routed"]:
         return "unrouted"
+    given = set(e.get("conformance_construct") or {})
+    missing = any(p.get("required") and p.get("name") not in given for p in e.get("params", []))
     if e.get("role") in NO_FIT_ROLES:
-        return "spec"  # pass 3 (5.1): no fit to replay; made by name, passed as an ESTIMATOR value
+        # pass 3 (5.1): no fit to replay; made by name (with its conformance_construct values: LeavePOut's p),
+        # passed as an ESTIMATOR value. Lane SFIX-CORE: a SPEC whose required value the generic case cannot give (a
+        # kernel operand: Sum / Product's k1, k2; a dict: ParameterSampler's param_distributions) is its lane's own
+        # smoke's (p3gp, p3split); the generic construction refused it in Python's TypeError words
+        return "own_smoke" if missing else "spec"
     if any(nested_param(p) for p in e.get("params", [])):
         # pass 3 (lanes E1a SHARED NEED 2 / E1c SHARED NEED 3, one text serving both): a META made from nested
         # state handles (its smoke_p3*.h covers it)
         return "nested"
-    fit = next((m for m in e.get("methods", []) if m.get("name") == "fit"), None)
-    given = set(e.get("conformance_construct") or {})
-    if (fit is None
-            or any(p.get("required") and p.get("name") not in given for p in e.get("params", []))
-            or any(q.get("required") for q in fit.get("params", []))):
-        # lane W1C-GEN: no fit to replay (HostGBDT), or a required value the generic case has no form for
-        # (ExperimentalTwoLevelFeatureFreq's sources, OrderedRMSE.fit's permutation)
+    fit = _fit_method(e)
+    keywords = set(((e.get("conformance_fit") or {}).get("keywords") or {}))
+    if (fit is None or missing
+            or any(q.get("required") and q.get("name") not in keywords for q in fit.get("params", []))):
+        # lane W1C-GEN: no fit to replay (HostGBDT, fitted at NEW from a saved model's fields), or a required value
+        # neither conformance_construct nor conformance_fit gives (lane SFIX-CORE: ExperimentalTwoLevelFeatureFreq's
+        # sources and OrderedRMSE.fit's permutation are given now, so both are replayed)
         return "own_smoke"
     return None
 
@@ -3863,8 +3949,20 @@ def conformance_entry(e):
     entry = {"name": e["name"], "fixture": e.get("fixture", "shared")}
     if skip:
         entry["skip"] = skip
+        if skip == "spec":
+            # lane SFIX-CORE: a SPEC case is its construction by name: with its construct values (LeavePOut's p,
+            # PredefinedSplit's test_fold); before, every SPEC was made with none and one with a required value was
+            # refused in Python's TypeError words
+            entry["construct"] = construct_values(e)
         return entry
     entry["construct"] = construct_values(e)
+    # lane SFIX-CORE: the conformance fit (`check_conformance_fit`): every fit of the generic cases passes these
+    # keywords, after the X-less PARTIAL_FIT method a fit needs first (conformance_before_fit)
+    fit_keywords = fit_keyword_values(e)
+    if fit_keywords:
+        entry["fit_keywords"] = fit_keywords
+    if "conformance_before_fit" in e:
+        entry["before_fit"] = "PARTIAL_FIT"
     try:
         refusal = refusal_case(e)
     except SchemaError:
@@ -3888,7 +3986,11 @@ def conformance_entry(e):
 #: y (every estimator before); "y_only" no X, y the fixture's codes (a label-only transformer: LabelEncoder,
 #: LabelBinarizer: its fit inputs name no X); "label_counts" X one column of ONES, each row's label count, and y the
 #: fixture's codes, one label a row (a ragged label input: MultiLabelBinarizer's "X:F32[n,1]" beside "y:labels[m]")
-FIT_FORMS = {"xy": 0, "y_only": 1, "label_counts": 2}
+FIT_FORMS = {"xy": 0, "y_only": 1, "label_counts": 2,
+             # lane SFIX-CORE (audit-p3-n-surv SN-CONF), named by an estimator's conformance_fit "form" only:
+             # "y_column" no X, y the fixture's float y rows x 1; "y_pairs" the fixture's X, y rows x 2 float32
+             # (each row's class code, its float y)
+             "y_column": 3, "y_pairs": 4}
 
 
 def fit_cases(e):
@@ -3905,6 +4007,8 @@ def fit_cases(e):
     elif ("X" in by and "y" in by and by["X"]["shape"] == "[n,1]"
           and by["y"]["shape"].strip("[]").split(",")[0] != "n"):
         form = "label_counts"
+    # lane SFIX-CORE: an estimator's conformance_fit "form" names a form its inputs alone do not say
+    form = (e.get("conformance_fit") or {}).get("form", form)
     return {"fit_form": form, "gpu_only": "cpu" not in e["_devices"]}
 
 
@@ -3971,6 +4075,18 @@ def conformance_c_text(estimators, digest):
            "                                  Y_ONLY: no X, y the codes; 2 LABEL_COUNTS: X a column of ones, y the codes) */",
            "    int64_t gpu_only;          /* lane W1C-GEN: 1 when the estimator's devices exclude the CPU (IVFIndex):",
            "                                  on a CPU library it constructs and its fit is refused (nothing after) */",
+           "    int64_t before_fit;        /* lane SFIX-CORE (audit-p3-n-autoarima): 0, or MOJOLEARN_OP_PARTIAL_FIT: an",
+           "                                  X-less, keyword-free partial fit every fit of the cases runs first",
+           "                                  (schema conformance_before_fit: AutoARIMA's search) */",
+           "    int64_t fit_keyword_count; /* lane SFIX-CORE (audit-p3-n-surv SN-CONF): conformance_fit's keywords, which",
+           "                                  EVERY fit of the cases passes (beside the case's own keyword), in the",
+           "                                  form mojolearn_member_fit takes them (the construct values' form) */",
+           "    const char *const *fit_keyword_keys;",
+           "    const int64_t *fit_keyword_kinds;",
+           "    const double *fit_keyword_numbers;",
+           "    const int64_t *fit_keyword_integers;",
+           "    const char *const *fit_keyword_texts;",
+           "    const double *const *fit_keyword_tuples;",
            "} mojolearn_conformance_case;", "",
            "typedef struct {             /* C29: one fixture (row-major float32 X, float32 y, int32 class codes) */",
            "    const char *name;",
@@ -4003,6 +4119,7 @@ def conformance_c_text(estimators, digest):
     entries = [conformance_entry(e) for e in estimators]
     for i, entry in enumerate(entries):
         out += construct_c_lines(i, entry.get("construct", []))
+        out += construct_c_lines(i, entry.get("fit_keywords", []), "FK")
     out += ["", "static const mojolearn_conformance_case MOJOLEARN_CONFORMANCE[] = {"]
     for i, (e, entry) in enumerate(zip(estimators, entries)):
         fixture_code = FIXTURES[entry["fixture"]]
@@ -4013,6 +4130,12 @@ def conformance_c_text(estimators, digest):
         tail += (", MOJOLEARN_CC%d_KEYS, MOJOLEARN_CC%d_KINDS, MOJOLEARN_CC%d_NUMBERS, MOJOLEARN_CC%d_INTEGERS, "
                  "MOJOLEARN_CC%d_TEXTS, MOJOLEARN_CC%d_TUPLES" % ((i,) * 6) if construct else ", 0, 0, 0, 0, 0, 0")
         tail += ", %d, %d" % (FIT_FORMS[entry.get("fit_form", "xy")], 1 if entry.get("gpu_only") else 0)
+        # lane SFIX-CORE: the conformance fit (before_fit, then the fit keywords' count and arrays)
+        tail += ", MOJOLEARN_OP_PARTIAL_FIT" if entry.get("before_fit") else ", 0"
+        fit_keywords = entry.get("fit_keywords", [])
+        tail += ", %d" % len(fit_keywords)
+        tail += (", MOJOLEARN_FK%d_KEYS, MOJOLEARN_FK%d_KINDS, MOJOLEARN_FK%d_NUMBERS, MOJOLEARN_FK%d_INTEGERS, "
+                 "MOJOLEARN_FK%d_TEXTS, MOJOLEARN_FK%d_TUPLES" % ((i,) * 6) if fit_keywords else ", 0, 0, 0, 0, 0, 0")
         if skip_kind in tuple(SKIP_KINDS[k] for k in WHOLE_SKIPS):
             out.append("    {%s, 0, 0, 0.0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, %s}," % (
                 c_string(e["name"]), tail))
@@ -4074,11 +4197,12 @@ def fixture_c_lines(fx):
     return out + ["static const mojolearn_conformance_fixture MOJOLEARN_CONFORMANCE_FIXTURES[] = {"] + rows + ["};"]
 
 
-def construct_c_lines(i, construct):
+def construct_c_lines(i, construct, prefix="CC"):
     """Case `i`'s conformance_construct values as the arrays mojolearn_estimator_new_named takes (lane cfix-shared):
     an INT its integer (and its number), a FLOAT its number, a BOOL 1 / 0, a TEXT its text, a NUMBERS tuple its
     elements with their count in `integers`, an ARRAY its elements row-major with their count in `integers` and its
-    columns in `numbers` (0: a vector), as capi/mojolearn_core.h reads them."""
+    columns in `numbers` (0: a vector), as capi/mojolearn_core.h reads them. `prefix` "FK" (lane SFIX-CORE): the
+    case's conformance_fit keywords, the same arrays as mojolearn_member_fit's keywords take them."""
     if not construct:
         return []
     out, kinds, numbers, integers, texts, tuples = [], [], [], [], [], []
@@ -4096,7 +4220,7 @@ def construct_c_lines(i, construct):
             text = c_string(v)
         elif kind in ("numbers", "array"):
             flat = [x for row in v for x in row] if kind == "array" and c["cols"] else list(v)
-            tup = "MOJOLEARN_CC%d_T%d" % (i, j)
+            tup = "MOJOLEARN_%s%d_T%d" % (prefix, i, j)
             out.append("static const double %s[] = {%s};" % (tup, ", ".join(c_double(x) for x in flat)))
             integer = "%dLL" % len(flat)
             if kind == "array":
@@ -4105,13 +4229,13 @@ def construct_c_lines(i, construct):
         integers.append(integer)
         texts.append(text)
         tuples.append(tup)
-    out += ["static const char *const MOJOLEARN_CC%d_KEYS[] = {%s};" % (i, ", ".join(c_string(c["param"])
-                                                                                     for c in construct)),
-            "static const int64_t MOJOLEARN_CC%d_KINDS[] = {%s};" % (i, ", ".join(kinds)),
-            "static const double MOJOLEARN_CC%d_NUMBERS[] = {%s};" % (i, ", ".join(numbers)),
-            "static const int64_t MOJOLEARN_CC%d_INTEGERS[] = {%s};" % (i, ", ".join(integers)),
-            "static const char *const MOJOLEARN_CC%d_TEXTS[] = {%s};" % (i, ", ".join(texts)),
-            "static const double *const MOJOLEARN_CC%d_TUPLES[] = {%s};" % (i, ", ".join(tuples))]
+    out += ["static const char *const MOJOLEARN_%s%d_KEYS[] = {%s};" % (prefix, i, ", ".join(c_string(c["param"])
+                                                                                          for c in construct)),
+            "static const int64_t MOJOLEARN_%s%d_KINDS[] = {%s};" % (prefix, i, ", ".join(kinds)),
+            "static const double MOJOLEARN_%s%d_NUMBERS[] = {%s};" % (prefix, i, ", ".join(numbers)),
+            "static const int64_t MOJOLEARN_%s%d_INTEGERS[] = {%s};" % (prefix, i, ", ".join(integers)),
+            "static const char *const MOJOLEARN_%s%d_TEXTS[] = {%s};" % (prefix, i, ", ".join(texts)),
+            "static const double *const MOJOLEARN_%s%d_TUPLES[] = {%s};" % (prefix, i, ", ".join(tuples))]
     return out
 
 
