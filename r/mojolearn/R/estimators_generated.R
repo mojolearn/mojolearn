@@ -34,9 +34,9 @@
 #   BernoulliNB.partial_fit: C path: NotImplementedError: mojolearn core C API: partial_fit of a naive Bayes classifier is not served yet (its classes= argument, the classes every batch is coded against, has no C form: a partial fit takes class codes only)
 #   ComplementNB.partial_fit: C path: NotImplementedError: mojolearn core C API: partial_fit of a naive Bayes classifier is not served yet (its classes= argument, the classes every batch is coded against, has no C form: a partial fit takes class codes only)
 #   CategoricalNB.partial_fit: C path: NotImplementedError: mojolearn core C API: partial_fit of a naive Bayes classifier is not served yet (its classes= argument, the classes every batch is coded against, has no C form: a partial fit takes class codes only)
-#   NearestNeighbors.kneighbors: C path: NotImplementedError: mojolearn core C API: kneighbors is not served yet (its second output, the neighbor indices I64[n,k]: NB_QUERY_KNEIGHBORS writes two arrays)
-#   KNeighborsClassifier.kneighbors: C path: NotImplementedError: mojolearn core C API: kneighbors is not served yet (its second output, the neighbor indices I64[n,k]: NB_QUERY_KNEIGHBORS writes two arrays)
-#   KNeighborsRegressor.kneighbors: C path: NotImplementedError: mojolearn core C API: kneighbors is not served yet (its second output, the neighbor indices I64[n,k]: NB_QUERY_KNEIGHBORS writes two arrays)
+#   NearestNeighbors.kneighbors: C path: NotImplementedError: mojolearn core C API: kneighbors is not served yet: the neighbors member answers its query (NB_QUERY_KNEIGHBORS) only on a state fitted in the Python door's form, from the door's query words, with 32-bit ids on the brute and ball-cover routes; a state fitted through the C library needs the member's own kneighbors (n_neighbors from the call or the state, int64 ids, its two outputs distances and indices)
+#   KNeighborsClassifier.kneighbors: C path: NotImplementedError: mojolearn core C API: kneighbors is not served yet: the neighbors member answers its query (NB_QUERY_KNEIGHBORS) only on a state fitted in the Python door's form, from the door's query words, with 32-bit ids on the brute and ball-cover routes; a state fitted through the C library needs the member's own kneighbors (n_neighbors from the call or the state, int64 ids, its two outputs distances and indices)
+#   KNeighborsRegressor.kneighbors: C path: NotImplementedError: mojolearn core C API: kneighbors is not served yet: the neighbors member answers its query (NB_QUERY_KNEIGHBORS) only on a state fitted in the Python door's form, from the door's query words, with 32-bit ids on the brute and ball-cover routes; a state fitted through the C library needs the member's own kneighbors (n_neighbors from the call or the state, int64 ids, its two outputs distances and indices)
 #   RadiusNeighbors: C path: NotImplementedError: mojolearn core C API: RadiusNeighbors is not served yet (its member's NEW word 2 is the metric input check, -1 for this class, where the schema packs the metric code; radius, metric and p are not member words; its radius_neighbors queries write ragged outputs: member work)
 #   RadiusNeighborsClassifier: C path: NotImplementedError: mojolearn core C API: RadiusNeighborsClassifier is not served yet (its member kind fits and votes on the Python door's route only: NEW words for radius, weights, metric, p and outlier_label, a staged fit, the radius vote as a member predict and its outputs without state are member work)
 #   RadiusNeighborsRegressor: C path: NotImplementedError: mojolearn core C API: RadiusNeighborsRegressor is not served yet (its member kind fits and votes on the Python door's route only: NEW words for radius, weights, metric and p, a staged fit, the radius vote as a member predict and its outputs without state are member work)
@@ -104,11 +104,11 @@
 #   KNNImputer.fit_transform: R runtime: a training output of shape [n,c] cannot be sized before the fit
 
 # The schema the wrappers were made from: R/model.R .onLoad refuses a library built from another.
-.ml_schema_hash <- "944799813528532527"
+.ml_schema_hash <- "231369801489402573"
 .ml_abi_version <- 9L
 # The core's words (capi/mojolearn_core.h MOJOLEARN_VALUE_* / _INPUT_* / _OUTPUT_* / _ROLE_*).
 .ml_value_kinds <- c(int = 0L, float = 1L, bool = 2L, str = 3L, None = 4L, tuple = 5L, list = 5L, array = 6L, dict = 7L, estimator = 8L, estimator_list = 9L)
-.ml_inputs <- c(X = 1L, y = 2L, y_codes = 4L, sample_weight = 8L, y_labels = 16L, classes = 32L, exog = 64L, lengths = 128L, no_x = 256L, x3 = 512L, scalars = 1024L)
+.ml_inputs <- c(X = 1L, y = 2L, y_codes = 4L, sample_weight = 8L, y_labels = 16L, classes = 32L, exog = 64L, lengths = 128L, no_x = 256L, x3 = 512L, scalars = 1024L, y_optional = 2048L)
 .ml_outputs <- c(self = 0L, rows = 1L, scalar = 2L, result = 3L)
 .ml_roles <- c(values = 0L, class_codes = 1L, cluster_labels = 2L)
 # `classes` of a fit whose y holds numeric labels the core encodes (MOJOLEARN_CLASSES_LABELS).
