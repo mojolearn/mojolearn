@@ -534,6 +534,7 @@ def member_host_digest(plan: MemberPlan, state: Int) raises -> String:
     _ = member_call(plan.member, MEMBER_OP_EXPORT, probe)  # refuses an unfitted state in the member's words
     var count = probe.out_cols
     var names = List[String]()
+    var words = List[Int]()
     var views = List[MemberMatrix]()
     for i in range(count):  # driver-loop: over the state's fitted blocks (a handful)
         var call = MemberCall(plan.route, state)
@@ -546,15 +547,19 @@ def member_host_digest(plan: MemberPlan, state: Int) raises -> String:
             raise Error("RuntimeError: mojolearn core: " + est + " exports block " + String(call.block)
                 + " off the host; its digest reads host words")
         names.append(_digest_block_name(call.block))
+        words.append(call.block)
         views.append(call.dst)
     var classes = _labels_of(plan, state, mask)
-    # the members in NAME order: a handful, ordered by an insertion of indices
+    # the members in NAME order, which is the block words' numeric order (`_digest_block_name` pads six digits):
+    # a handful, ordered by an insertion on the Int words (lane AUDIT-CAPIDEV: no String ordering, no List.insert)
     var order = List[Int]()
-    for i in range(len(names)):  # small-loop(the state's blocks: insertion by name)
-        var at = len(order)
-        while at > 0 and names[order[at - 1]] > names[i]:
+    for i in range(len(names)):  # small-loop(the state's blocks: insertion by block word)
+        order.append(i)
+        var at = len(order) - 1
+        while at > 0 and words[order[at - 1]] > words[i]:
+            order[at] = order[at - 1]
             at -= 1
-        order.insert(at, i)
+        order[at] = i
     var members = List[NativeArchiveMember]()
     for k in range(len(order)):  # small-loop(the state's blocks, in name order)
         var view = views[order[k]]
