@@ -49,7 +49,7 @@ from core.xlinear_schema import xlinear_schema_finish
 
 comptime SCHEMA_ESTIMATOR_COUNT = 160
 # The schema hash (tools/ops/gen_member_schema.py `schema_hash`; capi mojolearn_core_schema_hash).
-comptime SCHEMA_HASH = 977659718731499254
+comptime SCHEMA_HASH = 312068079616331631
 # The fit flags an estimator or a union form ORs into a staged fit's call.flags (C19), read from the
 # files the JSON names.
 comptime SCHEMA_FIT_FLAG_MANIFOLD_FIT_CURVE = 4503599627370496
@@ -12695,6 +12695,9 @@ def _estimator_4() -> SchemaEstimator:
     e.methods.append(m0^)
     var m1 = SchemaMethod("predict", 4, 0, 1, 1, 1, 0)
     e.methods.append(m1^)
+    var m2 = SchemaMethod("score", 7, 0, 11, 2, 1, 0)
+    m2.score = SCHEMA_SCORE_R2_WEIGHTED
+    e.methods.append(m2^)
     var a0 = SchemaAttribute("n_features_in_", 3, 0, 0, 0, 3)
     e.attributes.append(a0^)
     var a1 = SchemaAttribute("init_score_", 2, 4, 4, 0, 1)
@@ -15275,6 +15278,9 @@ def _estimator_13() -> SchemaEstimator:
     e.methods.append(m0^)
     var m1 = SchemaMethod("predict", 4, 0, 1, 1, 0, 0)
     e.methods.append(m1^)
+    var m2 = SchemaMethod("score", 7, 0, 11, 2, 1, 0)
+    m2.score = SCHEMA_SCORE_R2_WEIGHTED
+    e.methods.append(m2^)
     var a0 = SchemaAttribute("n_features_in_", 3, 0, 0, 0, 3)
     e.attributes.append(a0^)
     return e^
@@ -17475,6 +17481,9 @@ def _estimator_23() -> SchemaEstimator:
     e.methods.append(m0^)
     var m1 = SchemaMethod("predict", 4, 0, 1, 1, 0, 0)
     e.methods.append(m1^)
+    var m2 = SchemaMethod("score", 7, 0, 11, 2, 1, 0)
+    m2.score = SCHEMA_SCORE_R2_WEIGHTED
+    e.methods.append(m2^)
     var a0 = SchemaAttribute("n_features_in_", 3, 0, 0, 0, 3)
     e.attributes.append(a0^)
     var a1 = SchemaAttribute("feature_importances_", 0, 3, 0, 1, 0)
@@ -19763,6 +19772,9 @@ def _estimator_26() -> SchemaEstimator:
     e.methods.append(m0^)
     var m1 = SchemaMethod("predict", 4, 0, 1, 1, 0, 0)
     e.methods.append(m1^)
+    var m2 = SchemaMethod("score", 7, 0, 11, 2, 1, 0)
+    m2.score = SCHEMA_SCORE_R2_WEIGHTED
+    e.methods.append(m2^)
     var a0 = SchemaAttribute("n_features_in_", 3, 0, 0, 0, 3)
     e.attributes.append(a0^)
     var a1 = SchemaAttribute("feature_importances_", 0, 3, 0, 1, 0)
@@ -27913,6 +27925,9 @@ def _estimator_62() -> SchemaEstimator:
     e.methods.append(m2^)
     var m3 = SchemaMethod("inverse_transform", 10, 0, 1, 1, 0, 0)
     e.methods.append(m3^)
+    var m4 = SchemaMethod("score", 7, 0, 11, 2, 1, 0)
+    m4.score = SCHEMA_SCORE_R2_WEIGHTED
+    e.methods.append(m4^)
     var a0 = SchemaAttribute("coef_", 0, 1, 0, 2, 0)
     e.attributes.append(a0^)
     var a1 = SchemaAttribute("intercept_", 0, 2, 0, 1, 0)
@@ -28068,6 +28083,9 @@ def _estimator_63() -> SchemaEstimator:
     e.methods.append(m2^)
     var m3 = SchemaMethod("inverse_transform", 10, 0, 1, 1, 0, 0)
     e.methods.append(m3^)
+    var m4 = SchemaMethod("score", 7, 0, 11, 2, 1, 0)
+    m4.score = SCHEMA_SCORE_R2_WEIGHTED
+    e.methods.append(m4^)
     var a0 = SchemaAttribute("coef_", 0, 1, 0, 2, 0)
     e.attributes.append(a0^)
     var a1 = SchemaAttribute("intercept_", 0, 2, 0, 1, 0)
@@ -28201,6 +28219,9 @@ def _estimator_64() -> SchemaEstimator:
     e.methods.append(m2^)
     var m3 = SchemaMethod("inverse_transform", 10, 0, 1, 1, 0, 0)
     e.methods.append(m3^)
+    var m4 = SchemaMethod("score", 7, 0, 11, 2, 1, 0)
+    m4.score = SCHEMA_SCORE_R2_WEIGHTED
+    e.methods.append(m4^)
     var a0 = SchemaAttribute("coef_", 0, 1, 0, 2, 0)
     e.attributes.append(a0^)
     var a1 = SchemaAttribute("intercept_", 0, 2, 0, 1, 0)
@@ -38611,6 +38632,9 @@ def _estimator_107() -> SchemaEstimator:
     e.methods.append(m0^)
     var m1 = SchemaMethod("predict", 4, 0, 1, 1, 0, 0)
     e.methods.append(m1^)
+    var m2 = SchemaMethod("score", 7, 0, 11, 2, 1, 0)
+    m2.score = SCHEMA_SCORE_R2_WEIGHTED
+    e.methods.append(m2^)
     var a0 = SchemaAttribute("n_features_in_", 3, 0, 0, 0, 3)
     e.attributes.append(a0^)
     return e^
@@ -47395,6 +47419,9 @@ def _estimator_148() -> SchemaEstimator:
     e.methods.append(m2^)
     var m3 = SchemaMethod("fit_transform", 3, 9, 11, 1, 0, 0)
     e.methods.append(m3^)
+    var m4 = SchemaMethod("score", 7, 0, 11, 2, 1, 0)
+    m4.score = SCHEMA_SCORE_R2_WEIGHTED
+    e.methods.append(m4^)
     var a0 = SchemaAttribute("increasing_", 2, 4, 0, 0, 1)
     e.attributes.append(a0^)
     var a1 = SchemaAttribute("X_min_", 2, 4, 1, 0, 1)

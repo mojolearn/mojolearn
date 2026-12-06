@@ -104,7 +104,7 @@
 #   KNNImputer.fit_transform: R runtime: a training output of shape [n,c] cannot be sized before the fit
 
 # The schema the wrappers were made from: R/model.R .onLoad refuses a library built from another.
-.ml_schema_hash <- "977659718731499254"
+.ml_schema_hash <- "312068079616331631"
 .ml_abi_version <- 8L
 # The core's words (capi/mojolearn_core.h MOJOLEARN_VALUE_* / _INPUT_* / _OUTPUT_* / _ROLE_*).
 .ml_value_kinds <- c(int = 0L, float = 1L, bool = 2L, str = 3L, None = 4L, tuple = 5L, list = 5L, array = 6L, dict = 7L)
@@ -135,7 +135,7 @@
     attributes = c("classes_", "loss_curve_", "losses_", "fit_loop_", "n_features_in_")),
   DARTRegressor = list(r_class = "mojolearn_dart_regressor", role = "regressor", devices = c("cpu", "gpu"), modes = c("identical", "fast"),
     values = c(n_estimators = "int", learning_rate = "float", num_leaves = "int", max_depth = "int|None", min_child_samples = "int", reg_lambda = "float", max_bin = "int", drop_rate = "float", max_drop = "int", skip_drop = "float", xgboost_dart_mode = "bool", uniform_drop = "bool", drop_seed = "int|None", random_state = "int|None", reg_alpha = "float", max_delta_step = "float", colsample_bytree = "float", subsample = "float", subsample_freq = "int", feature_fraction_seed = "int|None", bagging_seed = "int|None", numeric_mode = "str|None", device = "str|None"),
-    methods = list(fit = list(output = "self", shape = NULL), predict = list(output = "rows", shape = "[n]")),
+    methods = list(fit = list(output = "self", shape = NULL), predict = list(output = "rows", shape = "[n]"), score = list(output = "scalar", shape = NULL)),
     attributes = c("n_features_in_", "init_score_", "tree_weights_")),
   DARTClassifier = list(r_class = "mojolearn_dart_classifier", role = "classifier", devices = c("cpu", "gpu"), modes = c("identical", "fast"),
     values = c(n_estimators = "int", learning_rate = "float", num_leaves = "int", max_depth = "int|None", min_child_samples = "int", reg_lambda = "float", max_bin = "int", drop_rate = "float", max_drop = "int", skip_drop = "float", xgboost_dart_mode = "bool", uniform_drop = "bool", drop_seed = "int|None", random_state = "int|None", reg_alpha = "float", max_delta_step = "float", colsample_bytree = "float", subsample = "float", subsample_freq = "int", feature_fraction_seed = "int|None", bagging_seed = "int|None", numeric_mode = "str|None", device = "str|None"),
@@ -171,7 +171,7 @@
     attributes = c("n_features_in_", "n_classes_", "classes_")),
   ExtraTreesRegressor = list(r_class = "mojolearn_extra_trees_regressor", role = "regressor", devices = c("cpu", "gpu"), modes = c("identical", "fast"),
     values = c(n_estimators = "int", criterion = "str", max_depth = "int|None", min_samples_split = "int", min_samples_leaf = "int", min_weight_fraction_leaf = "float", max_features = "str|int|float|None", max_leaf_nodes = "int|None", min_impurity_decrease = "float", bootstrap = "bool", oob_score = "bool", n_jobs = "None", random_state = "int|None", verbose = "int", warm_start = "bool", ccp_alpha = "float", max_samples = "int|float|None", monotonic_cst = "None", device = "str|None", inference_engine = "str", numeric_mode = "str|None"),
-    methods = list(fit = list(output = "self", shape = NULL), predict = list(output = "rows", shape = "[n]")),
+    methods = list(fit = list(output = "self", shape = NULL), predict = list(output = "rows", shape = "[n]"), score = list(output = "scalar", shape = NULL)),
     attributes = c("n_features_in_")),
   RandomForestClassifier = list(r_class = "mojolearn_random_forest_classifier", role = "classifier", devices = c("cpu", "gpu"), modes = c("identical", "fast"),
     values = c(n_estimators = "int", criterion = "str", max_depth = "int|None", min_samples_split = "int", min_samples_leaf = "int", min_weight_fraction_leaf = "float", max_features = "str|int|float|None", max_leaf_nodes = "None", min_impurity_decrease = "float", bootstrap = "bool", oob_score = "bool", n_jobs = "None", random_state = "int|None", verbose = "int", warm_start = "bool", class_weight = "str|dict|None", ccp_alpha = "float", max_samples = "float|None", monotonic_cst = "None", max_leaves = "int", n_bins = "int", n_streams = "int", max_batch_size = "int", device = "str|None", inference_engine = "str"),
@@ -179,7 +179,7 @@
     attributes = c("n_features_in_", "feature_importances_", "n_classes_", "classes_", "oob_score_", "oob_decision_function_")),
   RandomForestRegressor = list(r_class = "mojolearn_random_forest_regressor", role = "regressor", devices = c("cpu", "gpu"), modes = c("identical", "fast"),
     values = c(n_estimators = "int", criterion = "str", max_depth = "int|None", min_samples_split = "int", min_samples_leaf = "int", min_weight_fraction_leaf = "float", max_features = "str|int|float|None", max_leaf_nodes = "None", min_impurity_decrease = "float", bootstrap = "bool", oob_score = "bool", n_jobs = "None", random_state = "int|None", verbose = "int", warm_start = "bool", ccp_alpha = "float", max_samples = "float|None", monotonic_cst = "None", max_leaves = "int", n_bins = "int", n_streams = "int", max_batch_size = "int", device = "str|None", inference_engine = "str"),
-    methods = list(fit = list(output = "self", shape = NULL, params = c(feature_importances = "bool")), predict = list(output = "rows", shape = "[n]")),
+    methods = list(fit = list(output = "self", shape = NULL, params = c(feature_importances = "bool")), predict = list(output = "rows", shape = "[n]"), score = list(output = "scalar", shape = NULL)),
     attributes = c("n_features_in_", "feature_importances_", "oob_score_", "oob_prediction_")),
   GaussianProcessRegressor = list(r_class = "mojolearn_gaussian_process_regressor", role = "regressor", devices = c("cpu", "gpu"), modes = c("identical", "fast"),
     values = c(kernel = "None", alpha = "float", optimizer = "str|None", n_restarts_optimizer = "int", normalize_y = "bool", copy_X_train = "bool", n_targets = "None", random_state = "int|None", numeric_mode = "str|None", device = "str|None"),
@@ -295,15 +295,15 @@
     attributes = c("n_samples_fit_", "n_features_in_")),
   PLSRegression = list(r_class = "mojolearn_pls_regression", role = "regressor", devices = c("cpu", "gpu"), modes = c("identical", "fast"),
     values = c(n_components = "int", scale = "bool", max_iter = "int", tol = "float", copy = "bool", numeric_mode = "str|None", device = "str|None"),
-    methods = list(fit = list(output = "self", shape = NULL, y_targets = TRUE), predict = list(output = "rows", shape = "[n,t]"), transform = list(output = "rows", shape = "[n,c]"), inverse_transform = list(output = "rows", shape = "[n,d]")),
+    methods = list(fit = list(output = "self", shape = NULL, y_targets = TRUE), predict = list(output = "rows", shape = "[n,t]"), transform = list(output = "rows", shape = "[n,c]"), inverse_transform = list(output = "rows", shape = "[n,d]"), score = list(output = "scalar", shape = NULL, y_targets = TRUE)),
     attributes = c("coef_", "intercept_", "x_weights_", "y_weights_", "x_loadings_", "y_loadings_", "x_rotations_", "y_rotations_", "x_scores_", "y_scores_", "n_iter_", "n_features_in_")),
   PLSCanonical = list(r_class = "mojolearn_pls_canonical", role = "regressor", devices = c("cpu", "gpu"), modes = c("identical", "fast"),
     values = c(n_components = "int", scale = "bool", algorithm = "str", max_iter = "int", tol = "float", copy = "bool", numeric_mode = "str|None", device = "str|None"),
-    methods = list(fit = list(output = "self", shape = NULL, y_targets = TRUE), predict = list(output = "rows", shape = "[n,t]"), transform = list(output = "rows", shape = "[n,c]"), inverse_transform = list(output = "rows", shape = "[n,d]")),
+    methods = list(fit = list(output = "self", shape = NULL, y_targets = TRUE), predict = list(output = "rows", shape = "[n,t]"), transform = list(output = "rows", shape = "[n,c]"), inverse_transform = list(output = "rows", shape = "[n,d]"), score = list(output = "scalar", shape = NULL, y_targets = TRUE)),
     attributes = c("coef_", "intercept_", "x_weights_", "y_weights_", "x_loadings_", "y_loadings_", "x_rotations_", "y_rotations_", "n_iter_", "n_features_in_")),
   CCA = list(r_class = "mojolearn_cca", role = "regressor", devices = c("cpu", "gpu"), modes = c("identical", "fast"),
     values = c(n_components = "int", scale = "bool", max_iter = "int", tol = "float", copy = "bool", numeric_mode = "str|None", device = "str|None"),
-    methods = list(fit = list(output = "self", shape = NULL, y_targets = TRUE), predict = list(output = "rows", shape = "[n,t]"), transform = list(output = "rows", shape = "[n,c]"), inverse_transform = list(output = "rows", shape = "[n,d]")),
+    methods = list(fit = list(output = "self", shape = NULL, y_targets = TRUE), predict = list(output = "rows", shape = "[n,t]"), transform = list(output = "rows", shape = "[n,c]"), inverse_transform = list(output = "rows", shape = "[n,d]"), score = list(output = "scalar", shape = NULL, y_targets = TRUE)),
     attributes = c("coef_", "intercept_", "x_weights_", "y_weights_", "x_loadings_", "y_loadings_", "x_rotations_", "y_rotations_", "n_iter_", "n_features_in_")),
   RobustScaler = list(r_class = "mojolearn_robust_scaler", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"),
     values = c(with_centering = "bool", with_scaling = "bool", quantile_range = "tuple", copy = "bool", unit_variance = "bool", numeric_mode = "str|None", device = "str|None"),
@@ -431,7 +431,7 @@
     attributes = c("n_features_in_", "n_classes_", "classes_")),
   DecisionTreeRegressor = list(r_class = "mojolearn_decision_tree_regressor", role = "regressor", devices = c("cpu", "gpu"), modes = c("identical", "fast"),
     values = c(criterion = "str", splitter = "str", max_depth = "int|None", min_samples_split = "int", min_samples_leaf = "int", min_weight_fraction_leaf = "float", max_features = "str|int|float|None", random_state = "int|None", max_leaf_nodes = "int|None", min_impurity_decrease = "float", ccp_alpha = "float", monotonic_cst = "None", n_bins = "int|None", device = "str|None", inference_engine = "str", numeric_mode = "str|None"),
-    methods = list(fit = list(output = "self", shape = NULL), predict = list(output = "rows", shape = "[n]")),
+    methods = list(fit = list(output = "self", shape = NULL), predict = list(output = "rows", shape = "[n]"), score = list(output = "scalar", shape = NULL)),
     attributes = c("n_features_in_")),
   TSNE = list(r_class = "mojolearn_tsne", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"),
     values = c(n_components = "int", perplexity = "float", early_exaggeration = "float", learning_rate = "float|str", max_iter = "int", init = "str|array", random_state = "int", post_exaggeration_learning_rate_factor = "float", verbose = "int", n_jobs = "int|None", device = "str|None", numeric_mode = "str|None"),
@@ -595,7 +595,7 @@
     attributes = c("coef_", "intercept_", "C_", "n_iter_", "classes_", "n_features_in_", "scores_", "Cs_")),
   IsotonicRegression = list(r_class = "mojolearn_isotonic_regression", role = "regressor", devices = c("cpu", "gpu"), modes = c("identical", "fast"),
     values = c(y_min = "float|None", y_max = "float|None", increasing = "bool|str", out_of_bounds = "str", numeric_mode = "str|None"),
-    methods = list(fit = list(output = "self", shape = NULL), predict = list(output = "rows", shape = "[n]"), transform = list(output = "rows", shape = "[n]"), fit_transform = list(output = "rows", shape = "[n]")),
+    methods = list(fit = list(output = "self", shape = NULL), predict = list(output = "rows", shape = "[n]"), transform = list(output = "rows", shape = "[n]"), fit_transform = list(output = "rows", shape = "[n]"), score = list(output = "scalar", shape = NULL)),
     attributes = c("increasing_", "X_min_", "X_max_", "n_features_in_", "X_thresholds_", "y_thresholds_")),
   NearestCentroid = list(r_class = "mojolearn_nearest_centroid", role = "classifier", devices = c("cpu", "gpu"), modes = c("identical", "fast"),
     values = c(metric = "str", shrink_threshold = "float|None", priors = "str|array", device = "str|None"),

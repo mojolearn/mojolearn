@@ -1,7 +1,7 @@
 {
   "generated": "tools/ops/gen_member_schema.py from core/schema/*.json; do not edit",
   "abi_version": 8,
-  "schema_hash": 977659718731499254,
+  "schema_hash": 312068079616331631,
   "value_kinds": {
     "int": 0,
     "float": 1,
@@ -1254,6 +1254,44 @@
             "shape": "[n]",
             "role": "values"
           }
+        },
+        {
+          "name": "score",
+          "op": "SCORE",
+          "fit_output": null,
+          "inputs": [
+            {
+              "name": "X",
+              "dtype": "F32",
+              "shape": "[n,d]",
+              "optional": false,
+              "class_codes": false,
+              "labels": false
+            },
+            {
+              "name": "y",
+              "dtype": "F32",
+              "shape": "[n]",
+              "optional": false,
+              "class_codes": false,
+              "labels": false
+            },
+            {
+              "name": "sample_weight",
+              "dtype": "F32",
+              "shape": "[n]",
+              "optional": true,
+              "class_codes": false,
+              "labels": false
+            }
+          ],
+          "output": {
+            "form": "scalar",
+            "dtype": "F64",
+            "shape": null,
+            "role": "values"
+          },
+          "score": "r2_weighted"
         }
       ],
       "attributes": [
@@ -3923,6 +3961,44 @@
             "shape": "[n]",
             "role": "values"
           }
+        },
+        {
+          "name": "score",
+          "op": "SCORE",
+          "fit_output": null,
+          "inputs": [
+            {
+              "name": "X",
+              "dtype": "F32",
+              "shape": "[n,d]",
+              "optional": false,
+              "class_codes": false,
+              "labels": false
+            },
+            {
+              "name": "y",
+              "dtype": "F32",
+              "shape": "[n]",
+              "optional": false,
+              "class_codes": false,
+              "labels": false
+            },
+            {
+              "name": "sample_weight",
+              "dtype": "F32",
+              "shape": "[n]",
+              "optional": true,
+              "class_codes": false,
+              "labels": false
+            }
+          ],
+          "output": {
+            "form": "scalar",
+            "dtype": "F64",
+            "shape": null,
+            "role": "values"
+          },
+          "score": "r2_weighted"
         }
       ],
       "attributes": [
@@ -6074,6 +6150,44 @@
             "shape": "[n]",
             "role": "values"
           }
+        },
+        {
+          "name": "score",
+          "op": "SCORE",
+          "fit_output": null,
+          "inputs": [
+            {
+              "name": "X",
+              "dtype": "F32",
+              "shape": "[n,d]",
+              "optional": false,
+              "class_codes": false,
+              "labels": false
+            },
+            {
+              "name": "y",
+              "dtype": "F32",
+              "shape": "[n]",
+              "optional": false,
+              "class_codes": false,
+              "labels": false
+            },
+            {
+              "name": "sample_weight",
+              "dtype": "F32",
+              "shape": "[n]",
+              "optional": true,
+              "class_codes": false,
+              "labels": false
+            }
+          ],
+          "output": {
+            "form": "scalar",
+            "dtype": "F64",
+            "shape": null,
+            "role": "values"
+          },
+          "score": "r2_weighted"
         }
       ],
       "attributes": [
@@ -7846,6 +7960,44 @@
             "shape": "[n]",
             "role": "values"
           }
+        },
+        {
+          "name": "score",
+          "op": "SCORE",
+          "fit_output": null,
+          "inputs": [
+            {
+              "name": "X",
+              "dtype": "F32",
+              "shape": "[n,d]",
+              "optional": false,
+              "class_codes": false,
+              "labels": false
+            },
+            {
+              "name": "y",
+              "dtype": "F32",
+              "shape": "[n]",
+              "optional": false,
+              "class_codes": false,
+              "labels": false
+            },
+            {
+              "name": "sample_weight",
+              "dtype": "F32",
+              "shape": "[n]",
+              "optional": true,
+              "class_codes": false,
+              "labels": false
+            }
+          ],
+          "output": {
+            "form": "scalar",
+            "dtype": "F64",
+            "shape": null,
+            "role": "values"
+          },
+          "score": "r2_weighted"
         }
       ],
       "attributes": [
@@ -17617,6 +17769,44 @@
             "shape": "[n,d]",
             "role": "values"
           }
+        },
+        {
+          "name": "score",
+          "op": "SCORE",
+          "fit_output": null,
+          "inputs": [
+            {
+              "name": "X",
+              "dtype": "F32",
+              "shape": "[n,d]",
+              "optional": false,
+              "class_codes": false,
+              "labels": false
+            },
+            {
+              "name": "y",
+              "dtype": "F32",
+              "shape": "[n,t]",
+              "optional": false,
+              "class_codes": false,
+              "labels": false
+            },
+            {
+              "name": "sample_weight",
+              "dtype": "F32",
+              "shape": "[n]",
+              "optional": true,
+              "class_codes": false,
+              "labels": false
+            }
+          ],
+          "output": {
+            "form": "scalar",
+            "dtype": "F64",
+            "shape": null,
+            "role": "values"
+          },
+          "score": "r2_weighted"
         }
       ],
       "attributes": [
@@ -17892,6 +18082,44 @@
             "shape": "[n,d]",
             "role": "values"
           }
+        },
+        {
+          "name": "score",
+          "op": "SCORE",
+          "fit_output": null,
+          "inputs": [
+            {
+              "name": "X",
+              "dtype": "F32",
+              "shape": "[n,d]",
+              "optional": false,
+              "class_codes": false,
+              "labels": false
+            },
+            {
+              "name": "y",
+              "dtype": "F32",
+              "shape": "[n,t]",
+              "optional": false,
+              "class_codes": false,
+              "labels": false
+            },
+            {
+              "name": "sample_weight",
+              "dtype": "F32",
+              "shape": "[n]",
+              "optional": true,
+              "class_codes": false,
+              "labels": false
+            }
+          ],
+          "output": {
+            "form": "scalar",
+            "dtype": "F64",
+            "shape": null,
+            "role": "values"
+          },
+          "score": "r2_weighted"
         }
       ],
       "attributes": [
@@ -18141,6 +18369,44 @@
             "shape": "[n,d]",
             "role": "values"
           }
+        },
+        {
+          "name": "score",
+          "op": "SCORE",
+          "fit_output": null,
+          "inputs": [
+            {
+              "name": "X",
+              "dtype": "F32",
+              "shape": "[n,d]",
+              "optional": false,
+              "class_codes": false,
+              "labels": false
+            },
+            {
+              "name": "y",
+              "dtype": "F32",
+              "shape": "[n,t]",
+              "optional": false,
+              "class_codes": false,
+              "labels": false
+            },
+            {
+              "name": "sample_weight",
+              "dtype": "F32",
+              "shape": "[n]",
+              "optional": true,
+              "class_codes": false,
+              "labels": false
+            }
+          ],
+          "output": {
+            "form": "scalar",
+            "dtype": "F64",
+            "shape": null,
+            "role": "values"
+          },
+          "score": "r2_weighted"
         }
       ],
       "attributes": [
@@ -28524,6 +28790,44 @@
             "shape": "[n]",
             "role": "values"
           }
+        },
+        {
+          "name": "score",
+          "op": "SCORE",
+          "fit_output": null,
+          "inputs": [
+            {
+              "name": "X",
+              "dtype": "F32",
+              "shape": "[n,d]",
+              "optional": false,
+              "class_codes": false,
+              "labels": false
+            },
+            {
+              "name": "y",
+              "dtype": "F32",
+              "shape": "[n]",
+              "optional": false,
+              "class_codes": false,
+              "labels": false
+            },
+            {
+              "name": "sample_weight",
+              "dtype": "F32",
+              "shape": "[n]",
+              "optional": true,
+              "class_codes": false,
+              "labels": false
+            }
+          ],
+          "output": {
+            "form": "scalar",
+            "dtype": "F64",
+            "shape": null,
+            "role": "values"
+          },
+          "score": "r2_weighted"
         }
       ],
       "attributes": [
@@ -39113,6 +39417,44 @@
             "shape": "[n]",
             "role": "values"
           }
+        },
+        {
+          "name": "score",
+          "op": "SCORE",
+          "fit_output": null,
+          "inputs": [
+            {
+              "name": "X",
+              "dtype": "F32",
+              "shape": "[n,d]",
+              "optional": false,
+              "class_codes": false,
+              "labels": false
+            },
+            {
+              "name": "y",
+              "dtype": "F32",
+              "shape": "[n]",
+              "optional": false,
+              "class_codes": false,
+              "labels": false
+            },
+            {
+              "name": "sample_weight",
+              "dtype": "F32",
+              "shape": "[n]",
+              "optional": true,
+              "class_codes": false,
+              "labels": false
+            }
+          ],
+          "output": {
+            "form": "scalar",
+            "dtype": "F64",
+            "shape": null,
+            "role": "values"
+          },
+          "score": "r2_weighted"
         }
       ],
       "attributes": [
