@@ -117,7 +117,8 @@ RUNTIME_NAMES = {
     "SCHEMA_HASH", "Libdl"}
 # The fields of the runtime's `Estimator` (src/runtime.jl): an attribute of the same name cannot be a property
 # (`model.name`); it stays readable as attribute(model, :name).
-MODEL_FIELDS = ("handle", "family", "mask", "session", "params", "label_dtype", "y_matrix", "fitted", "text_classes")
+MODEL_FIELDS = ("handle", "family", "mask", "session", "params", "label_dtype", "y_matrix", "fitted", "text_classes",
+                "state_lock")
 # a method generic's documentation by its Python name (any other: GENERIC_DOC)
 METHOD_DOCS = {
     "fit": ("model, X[, y]; sample_weight = nothing, kwargs...",

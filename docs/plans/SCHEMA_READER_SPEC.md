@@ -836,6 +836,18 @@ NOT this pass: gp_kernel, split_constraints, index_list, numbers_any (4.2).
   param is truthy).
 
 ### C45 The digest's members (lane CAPI-STATE, 2026-12-06: ONE digest for C and Python)
+- SUPERSEDED (lane M-DIGEST, 2026-12-06; Andrew: "the digest is the core's", it need not equal today's Python
+  `digest_`): core/member_digest.mojo defines ONE rule for every estimator from the schema itself, with no per-class
+  "digest" data. `digest_` hashes, under the class name, every served fitted attribute the state has (an
+  AttributeError read is absent) less the training records and the run records, in name order (a list attribute
+  item by item, `name[i]`), then the settings as the schema packs the named values (`~settings.words` less the mode
+  word, never the words the route writes after the packing; `~settings.fit_options`, `~settings.call_options`,
+  `~settings.aux`, `~settings.aux_parts`); `training_digest_` hashes the training-record
+  attributes under "<class>#training". So the "digest" spelling below, its table fields (SchemaDigestMember /
+  SchemaDigestItem / SchemaDigestGuard, SchemaEstimator.digest / .digest_guards / .digest_refused /
+  .digest_refuse_text, SCHEMA_DIGEST_*) and the 9 schema files' "digest" blocks are read by nothing and are owed
+  deletions (R2 the generator, R1 the types, each schema's owner its block; listed in p3-m-digest-RESULT.md SHARED
+  NEEDS); a conformance case's `"digest"` is true for every served estimator. The text below is the record.
 - Why: `mojolearn_member_digest` must be the SAME 64 hex digits as Python's `model.digest_` for the same fit, so
   identity can be checked from any language. Python's digest_ (bindings/fitted_digest_door.mojo) hashes, under the
   class name and in NAME order, either the save schema's answer members (bindings/mojolearn/_digest_fields.py

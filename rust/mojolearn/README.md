@@ -114,7 +114,9 @@ word as `ErrorKind` (`ValueError`, `TypeError`, `AttributeError`, ...). Nothing 
 An estimator may move to another thread (`Send`) and is used from one thread at a time (never `Sync`). Families the
 core marks as free-threaded run on several threads at once; the calls of any other family are serialized by the crate,
 one family at a time (two families run at once). Constructions, drops, attribute and method lookups and reading a
-function's description run on any thread at once; calls of the public functions are serialized.
+function's description run on any thread at once; calls of the public functions are serialized. An estimator given to
+another as a nested value may be fitted, called or dropped on another thread meanwhile: the crate makes the two wait
+for each other.
 
 ## Devices and modes
 
