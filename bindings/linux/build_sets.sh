@@ -23,13 +23,19 @@
 # target) or disagree with each other fails this script rather than producing
 # a set under a label somebody typed.
 #
-# MOJOLEARN_BUILD_JOBS extension builds run at a time (default 4; DEVIATION
-# 2501). Concurrent compilers once multiplied worker counts and memory
-# pressure, so the caps are per build, not per box: every build keeps two
-# compiler workers and one BLAS/OpenMP thread, and the affinity is 2 x jobs
-# CPUs out of the inherited set (never widened beyond it). Each build writes
-# its own log; a failure names the script and its first error as before.
-# A partial timed-out build is retained as partial, never release-qualified.
+# ONE COMPILER THREAD PER UNIT, UNITS SIDE BY SIDE (AGENTS.md "Compiles",
+# Andrew 2026-12-06). Every build (unit) compiles with ONE compiler thread
+# (MOJOLEARN_COMPILE_JOBS, default 1, for every vendor and the host set: a
+# build at the compiler's default thread count came out with wrong constants,
+# ~/mojolearn-evidence/CAPI_LIBRARY_WRONG_CONSTANTS_2026-12-06.md), and
+# MOJOLEARN_BUILD_JOBS units run at a time. Unset or `auto`, the unit count is
+# tools/build_sizing.py's: every core this process may use (cgroup quota
+# respected), bounded by the measured memory per unit (merged groups: their
+# recorded peak). One BLAS/OpenMP thread per build; the affinity is
+# threads x units CPUs out of the inherited set (never widened beyond it).
+# Each build writes its own log; a failure names the script and its first
+# error as before. A partial timed-out build is retained as partial, never
+# release-qualified.
 #
 # THE BUILD SCRIPTS ARE THE EXISTING ONES. bindings/build_*.sh already know
 # the tier define and the tier directory; this file runs them with the gates
@@ -57,13 +63,24 @@ if [[ "${MOJOLEARN_GPU_ARCHS:-}" == gfx* ]] && ! python3 "$REPO/bindings/linux/h
     || { echo 'REFUSING: no llvm-objdump with the amdgcn target for the AMD IDENTICAL audit (set MOJOLEARN_LLVM_OBJDUMP)' >&2; exit 2; }
 fi
 PIXI_ENV="${MOJOLEARN_BUILD_PIXI_ENV:-gbmbench}"
-JOBS="${MOJOLEARN_BUILD_JOBS:-4}"
+# Compiler threads per unit: MOJOLEARN_COMPILE_JOBS (the override), else 1.
+COMPILE_JOBS="${MOJOLEARN_COMPILE_JOBS:-1}"
+[[ "$COMPILE_JOBS" =~ ^[1-9][0-9]?$ && "$COMPILE_JOBS" -le 32 ]] || { echo 'MOJOLEARN_COMPILE_JOBS must be 1..32' >&2; exit 2; }
+export MOJOLEARN_COMPILE_JOBS=$COMPILE_JOBS
+# Units at once: MOJOLEARN_BUILD_JOBS, else (unset or auto) sized from this box
+# by tools/build_sizing.py once this is known to be the Linux build host (below).
 # 1..128: a sanity range, not a sizing cap (tools/build_sizing.py MAX_JOBS; a rented
 # box runs every core, Andrew 2026-11-05).
-[[ "$JOBS" =~ ^[1-9][0-9]{0,2}$ && "$JOBS" -le 128 ]] || { echo 'MOJOLEARN_BUILD_JOBS must be 1..128' >&2; exit 2; }
-export MOJOLEARN_COMPILE_JOBS=2 MAX_JOBS=2 CMAKE_BUILD_PARALLEL_LEVEL=2
-# AMD GPU COMPILER WORKERS ARE A CHOICE, NOT A FIXED ONE (lane/amd-compile-speed,
-# 2026-10-20). History: the Mojo compiler's gfx942 output varies run to run with
+JOBS="${MOJOLEARN_BUILD_JOBS:-auto}"
+[[ "$JOBS" = auto || ( "$JOBS" =~ ^[1-9][0-9]{0,2}$ && "$JOBS" -le 128 ) ]] \
+  || { echo 'MOJOLEARN_BUILD_JOBS must be 1..128 (or auto)' >&2; exit 2; }
+export MAX_JOBS=2 CMAKE_BUILD_PARALLEL_LEVEL=2
+# AMD GPU COMPILER WORKERS (lane/amd-compile-speed, 2026-10-20; superseded
+# 2026-12-06): every vendor now compiles with COMPILE_JOBS (one thread) unless
+# MOJOLEARN_AMD_COMPILE_JOBS overrides the AMD sets alone. The history below
+# is kept for the record. NOTE: the 2026-10-20 run's merged identical tier at
+# -j 1 crashed (rc=139) at 515 s; that was the whole-tier merged compile,
+# split into groups since 0.8.59. The Mojo compiler's gfx942 output varies run to run with
 # a cold cache, a few register numbers or two swapped instructions inside some
 # embedded AMDGPU code objects (gemm_identical, holtwinters). Measured at
 # d181d9792 on RunPod CPU pods, the Mojo cache wiped before every build:
@@ -91,37 +108,46 @@ export MOJOLEARN_COMPILE_JOBS=2 MAX_JOBS=2 CMAKE_BUILD_PARALLEL_LEVEL=2
 #                     (one build). No merged j1/j8 equivalence or speed ratio
 #                     is established by the empty 0-of-0 canonical comparison.
 # Evidence: bench/results/amd_compile_variance/2026-10-20/summary.json.
-# The supported default follows the successful eight-worker build and the
-# repeated GMM result comparison; other estimator results remain outside that
-# experiment's scope. MOJOLEARN_AMD_COMPILE_JOBS=1 keeps the old
-# one-worker path selectable for the A/B; tools/release_reuse.py reads this
-# line and the same variable, so a release's identity names the worker count.
-# NVIDIA sets and the host bindings (CPU codegen) keep two workers: every pair
-# of cold builds compared matched (the H100 and L40S legs against the CPU box
-# at d181d9792, two cold CPU boxes at 4756f57a9: 264 of 264 NVIDIA binaries,
-# the host bindings on every box). The host bindings in an AMD set also keep
-# two, so they stay byte-identical to the NVIDIA sets' copies (pack_wheel.py
-# compares them).
-AMD_COMPILE_JOBS_DEFAULT=8
-GPU_COMPILE_JOBS=2
+# The 2026-10-20 default (eight AMD workers, two elsewhere) followed the
+# successful eight-worker build and the repeated GMM result comparison. Since
+# 2026-12-06 every set (NVIDIA, AMD, and the host bindings, which therefore
+# stay byte-identical across the NVIDIA and AMD sets for pack_wheel.py) uses
+# COMPILE_JOBS. tools/release_reuse.py amd_compile_jobs reads this line and
+# the same variables, so a release's identity names the worker count.
+AMD_COMPILE_JOBS_DEFAULT=1
+GPU_COMPILE_JOBS=$COMPILE_JOBS
+HOST_COMPILE_JOBS=$COMPILE_JOBS
 # (an if and no nested ${..:-$X}, not a case: tools/release_reuse.py shell_view
 # models neither and would then see every later list line whole)
 if [[ "${MOJOLEARN_GPU_ARCHS:-}" == gfx* ]]; then
   GPU_COMPILE_JOBS="${MOJOLEARN_AMD_COMPILE_JOBS:-}"
-  [[ -n "$GPU_COMPILE_JOBS" ]] || GPU_COMPILE_JOBS=$AMD_COMPILE_JOBS_DEFAULT
+  [[ -n "$GPU_COMPILE_JOBS" ]] || GPU_COMPILE_JOBS=$COMPILE_JOBS
 fi
 [[ "$GPU_COMPILE_JOBS" =~ ^[1-9][0-9]?$ && "$GPU_COMPILE_JOBS" -le 32 ]] \
   || { echo 'MOJOLEARN_AMD_COMPILE_JOBS must be 1..32' >&2; exit 2; }
-# The CPU cap covers the widest compile: JOBS scripts at once, each with up to
-# max(2, GPU_COMPILE_JOBS) compiler workers (still never beyond the inherited set).
-CORES_PER_JOB=$(( GPU_COMPILE_JOBS > 2 ? GPU_COMPILE_JOBS : 2 ))
-BUILD_CORES=$((CORES_PER_JOB * JOBS))
+CORES_PER_JOB=$(( GPU_COMPILE_JOBS > HOST_COMPILE_JOBS ? GPU_COMPILE_JOBS : HOST_COMPILE_JOBS ))
 export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1
 export NUMEXPR_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1
 if [[ "$(uname -s)" != Linux ]]; then
     echo 'Linux vendor builds must run on the remote Linux GPU host' >&2
     exit 2
 fi
+if [[ "$JOBS" = auto ]]; then
+  # The box sizes the unit count: every core this process may use (cgroup quota
+  # respected) at CORES_PER_JOB threads a unit, bounded by the measured memory
+  # per unit of this layout (tools/build_sizing.py, the one helper).
+  sizing_layout=per-binding
+  [[ "$(python3 "$REPO/bindings/linux/merged_layout.py" enabled 2>/dev/null)" = 1 ]] && sizing_layout=merged
+  sizing=$(MOJOLEARN_COMPILE_JOBS=$CORES_PER_JOB python3 "$REPO/tools/build_sizing.py" --jobs auto --layout "$sizing_layout" --shell) \
+    || { echo 'Build sizing refused (tools/build_sizing.py); nothing was built' >&2; exit 2; }
+  BUILD_JOBS=
+  eval "$sizing"
+  JOBS=$BUILD_JOBS
+  [[ "$JOBS" =~ ^[1-9][0-9]{0,2}$ && "$JOBS" -le 128 ]] || { echo 'MOJOLEARN_BUILD_JOBS must be 1..128 (or auto)' >&2; exit 2; }
+fi
+# The CPU cap covers the widest compile: JOBS units at once, each with up to
+# max(HOST_COMPILE_JOBS, GPU_COMPILE_JOBS) compiler threads (still never beyond the inherited set).
+BUILD_CORES=$((CORES_PER_JOB * JOBS))
 command -v taskset >/dev/null || { echo 'taskset required for CPU cap' >&2; exit 2; }
 BUILD_CPUS=$(python3 -c 'import os, sys; print(",".join(map(str, sorted(os.sched_getaffinity(0))[:int(sys.argv[1])])))' "$BUILD_CORES") || exit 2
 [[ -n "$BUILD_CPUS" ]] || { echo 'Empty CPU affinity' >&2; exit 2; }
@@ -131,7 +157,7 @@ taskset -pc "$BUILD_CPUS" $$ || exit 2
 # named as a FINDING while the rest of the pool carries on.
 . "$REPO/bindings/linux/binding_timeout.sh"
 BINDING_TIMEOUT=$(binding_timeout_seconds) || exit 2
-python3 -c 'import os, sys; assert 1 <= len(os.sched_getaffinity(0)) <= int(sys.argv[1]), "build affinity exceeds max(2, gpu compile workers) x jobs"' "$BUILD_CORES" || exit 2
+python3 -c 'import os, sys; assert 1 <= len(os.sched_getaffinity(0)) <= int(sys.argv[1]), "build affinity exceeds compiler threads per unit x units"' "$BUILD_CORES" || exit 2
 TIERS="${MOJOLEARN_BUILD_TIERS:-fast identical}"
 # THE TWO LISTS BELOW ARE THE LINUX WHEEL'S CONTENTS AND THEY GO STALE
 # SILENTLY. A binding missing from them is not a build error -- it is a wheel
@@ -256,7 +282,7 @@ if [[ "$MERGED" = 1 ]]; then
 fi
 say() { echo "[$(date +%T) build_sets] $*"; }
 
-say "repo $REPO, dest $DEST, tiers: $TIERS, jobs: $JOBS, gpu compile workers: $GPU_COMPILE_JOBS, per-binding bound: ${BINDING_TIMEOUT}s"
+say "repo $REPO, dest $DEST, tiers: $TIERS, units at once: $JOBS (MOJOLEARN_BUILD_JOBS=${MOJOLEARN_BUILD_JOBS:-auto}), compiler threads per unit: gpu $GPU_COMPILE_JOBS host $HOST_COMPILE_JOBS, per-binding bound: ${BINDING_TIMEOUT}s"
 say "pixi env: $PIXI_ENV"
 if [[ "$MERGED" = 1 ]]; then
   BINDING_TIMEOUT_MERGED=$(merged_timeout_seconds) || exit 2
@@ -380,15 +406,15 @@ build_one() {
     # the planning peak of this group (tools/release_github_build.py
     # UNIT_PEAK_GIB, per group since the 0.8.59 split).
     local cj=$GPU_COMPILE_JOBS
-    if [[ "$tier" = host ]]; then cj=2; fi
+    if [[ "$tier" = host ]]; then cj=$HOST_COMPILE_JOBS; fi
     say "merged $tier build of $group: MOJOLEARN_COMPILE_JOBS=$cj, bound ${bound}s"
     # ONE MERGED COMPILE PER GROUP, under its own larger bound. Same
     # environment as the per-binding builds of that set: GPU tiers keep the
     # vendor's GPU_COMPILE_JOBS (AMD: MOJOLEARN_AMD_COMPILE_JOBS, see the top), the host set
-    # two workers, the CPU column and no accelerator target, exactly as the
+    # HOST_COMPILE_JOBS, the CPU column and no accelerator target, exactly as the
     # host branch below.
     if [[ "$tier" = host ]]; then
-      MOJOLEARN_NUMERIC_MODE=identical MOJOLEARN_SKIP_BUILD_GATE=1 MOJOLEARN_TARGET_COLUMN=cpu MOJOLEARN_COMPILE_JOBS=2 \
+      MOJOLEARN_NUMERIC_MODE=identical MOJOLEARN_SKIP_BUILD_GATE=1 MOJOLEARN_TARGET_COLUMN=cpu MOJOLEARN_COMPILE_JOBS=$HOST_COMPILE_JOBS \
         MOJOLEARN_PACKAGE_BYTE_LM="$PACKAGE_BYTE_LM" MOJOLEARN_MERGED_KEY="$MERGED_KEY" \
         with_binding_timeout "$BINDING_TIMEOUT_MERGED" "$log" \
         run_binding host "$job" env -u MOJOLEARN_GPU_ARCHS -u MOJOLEARN_HOST_OUTDIR || rc=$?
@@ -412,7 +438,7 @@ build_one() {
     # nvidia is refused", so the column is pinned to cpu for every host build.
     local fam="${s#build_}"; fam="${fam%_host.sh}"
     local FAM; FAM=$(printf '%s' "$fam" | tr 'a-z' 'A-Z')
-    MOJOLEARN_NUMERIC_MODE=$tier MOJOLEARN_SKIP_BUILD_GATE=1 MOJOLEARN_TARGET_COLUMN=cpu MOJOLEARN_COMPILE_JOBS=2 \
+    MOJOLEARN_NUMERIC_MODE=$tier MOJOLEARN_SKIP_BUILD_GATE=1 MOJOLEARN_TARGET_COLUMN=cpu MOJOLEARN_COMPILE_JOBS=$HOST_COMPILE_JOBS \
       with_binding_timeout "$BINDING_TIMEOUT" "$log" \
       run_binding "$tier" "$s" env -u MOJOLEARN_GPU_ARCHS -u MOJOLEARN_HOST_OUTDIR -u "MOJOLEARN_${FAM}_HOST_OUTDIR" \
       || rc=$?

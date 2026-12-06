@@ -1055,7 +1055,7 @@ class BuilderViewTests(unittest.TestCase):
         text = real(LINUX_SETS_SH)
         edits = [
             # a flag on the compile line
-            lambda t: t.replace("MOJOLEARN_COMPILE_JOBS=2 \\", "MOJOLEARN_COMPILE_JOBS=3 \\", 1),
+            lambda t: t.replace("MOJOLEARN_COMPILE_JOBS=$HOST_COMPILE_JOBS \\", "MOJOLEARN_COMPILE_JOBS=3 \\", 1),
             # the tier default
             lambda t: t.replace('TIERS="${MOJOLEARN_BUILD_TIERS:-fast identical}"',
                                 'TIERS="${MOJOLEARN_BUILD_TIERS:-identical}"'),
@@ -1074,7 +1074,8 @@ class BuilderViewTests(unittest.TestCase):
             lambda t: t.replace('EXT_NAMES="_mojolearn_gbdt _mojolearn_rf _mojolearn_trees"',
                                 'EXT_NAMES="_mojolearn_gbdt _mojolearn_rf _mojolearn_trees $EXTRA"'),
             # indentation after a continuation line
-            lambda t: t.replace("MOJOLEARN_COMPILE_JOBS=2 \\\n", "MOJOLEARN_COMPILE_JOBS=2 \\\n ", 1),
+            lambda t: t.replace("MOJOLEARN_COMPILE_JOBS=$HOST_COMPILE_JOBS \\\n",
+                                "MOJOLEARN_COMPILE_JOBS=$HOST_COMPILE_JOBS \\\n ", 1),
             # the shebang
             lambda t: ("#!/bin/sh" + t[len("#!/usr/bin/env bash"):]) if t.startswith("#!/usr/bin/env bash")
             else "#!/bin/sh\n" + t,
