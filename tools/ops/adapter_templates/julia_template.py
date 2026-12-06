@@ -114,7 +114,10 @@ def base_refusal(name, what):
 RUNTIME_NAMES = {
     "Mojolearn", "Estimator", "AbstractEstimator", "MojolearnError", "attribute",
     "fitted_digest", "mojolearn_column", "set_params!", "get_params", "save_state", "restore_state", "SavedState",
-    "SCHEMA_HASH", "Libdl"}
+    "SCHEMA_HASH", "Libdl",
+    # pass 3 wave 1 (W1C-GEN): the functions the new C entries give (reserved before the runtime adds them)
+    "training_digest", "numeric_mode_used", "vendor_used", "save_model", "load_model", "clone_model",
+    "attribute_shape", "result"}
 # The fields of the runtime's `Estimator` (src/runtime.jl): an attribute of the same name cannot be a property
 # (`model.name`); it stays readable as attribute(model, :name).
 MODEL_FIELDS = ("handle", "family", "mask", "session", "params", "label_dtype", "y_matrix", "fitted", "text_classes",
@@ -718,7 +721,7 @@ def functions_jl(manifest):
 
 #: the skip kinds whose estimator the C library refuses by name; with "spec" (no fit) the kinds with no case at all
 REFUSED_BY_NAME = ("c_pending", "unrouted")
-WHOLE_SKIPS = REFUSED_BY_NAME + ("spec",)
+WHOLE_SKIPS = REFUSED_BY_NAME + ("spec", "nested", "own_smoke")  # lanes E1a / W1C-GEN (gen_member_schema.py)
 
 
 def case_value(kind, value, cols=None):

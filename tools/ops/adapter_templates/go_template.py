@@ -98,7 +98,7 @@ GO_PREDECLARED = {"any", "append", "bool", "byte", "cap", "clear", "close", "com
                   "make", "max", "min", "new", "nil", "panic", "print", "println", "real", "recover", "rune",
                   "string", "true", "uint", "opts"}
 # the skip kinds of capi/tests/conformance.json with no case (r_template.py WHOLE_SKIPS)
-WHOLE_SKIPS = ("c_pending", "unrouted", "spec")
+WHOLE_SKIPS = ("c_pending", "unrouted", "spec", "nested", "own_smoke")  # lanes E1a / W1C-GEN
 REFUSED_BY_NAME = ("c_pending", "unrouted")
 
 

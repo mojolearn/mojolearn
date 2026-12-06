@@ -514,7 +514,7 @@ def fixture_r(fx):
 REFUSED_BY_NAME = ("c_pending", "unrouted")
 #: the skip kinds with no case at all: those two and a SPEC value (pass 3: no fit to replay; gen_member_schema.py
 #: WHOLE_SKIPS)
-WHOLE_SKIPS = REFUSED_BY_NAME + ("spec",)
+WHOLE_SKIPS = REFUSED_BY_NAME + ("spec", "nested", "own_smoke")  # lanes E1a / W1C-GEN (gen_member_schema.py)
 
 
 def construct_reason(e):
