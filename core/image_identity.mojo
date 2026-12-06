@@ -212,6 +212,28 @@ def image_identity_words(module: Int, stem: String, mut vendor: String, mut mode
     return found
 
 
+def image_identity_gpu_word(module: Int) -> Int:
+    """1 when the module at address `module` published a record whose vendor is a GPU API ("metal", "cuda",
+    "hip"), 0 when it is "cpu" or "none", -1 when the module published no record. Read once per provider
+    connection (lane device-lock: whether the provider's calls hold the device-work lock); no allocation."""
+    if module == 0:
+        return -1
+    var word = -1
+    try:
+        var slot = _image_identity_registry()
+        var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](slot[].synchronization.unsafe_ptr())
+        shared_slot_lock(lock)
+        for i in range(len(slot[].records)):  # small-loop(published images: one record per loaded image)
+            if slot[].records[i].module == module:
+                ref v = slot[].records[i].vendor
+                word = 1 if (v == "metal" or v == "cuda" or v == "hip") else 0
+                break
+        shared_slot_unlock(lock)
+    except:
+        return -1
+    return word
+
+
 def image_identity_mode(module: Int, stem: String) -> Int:
     """What `<stem>_numeric_mode` of the module at address `module` answers, read in place with no allocation;
     -1 when the module published no record or its record does not answer `stem`."""

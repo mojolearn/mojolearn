@@ -37,6 +37,8 @@ from core.member_abi import (
     MEMBER_I32, MEMBER_I64, MEMBER_DTYPE_UNSAID, MEMBER_CAN_CLASSIFIER,
 )
 from core.trees_public_inputs_run import trees_finite_f32
+from core.device_route import DEVICE_CPU
+from core.device_work_lock import device_work_at, device_work_take, device_work_give
 from bindings.trees_public_inputs_door import trees_table, trees_address, trees_reshape
 from bindings.metrics_native_support_door import metric_is_real
 from bindings.classifier_public_lifecycle_door import classifier_label_list
@@ -411,17 +413,18 @@ def _construct(fields: PythonObject, args: PythonObject, permutation: Bool,
         ev = admitted_vector(k, "<f8", context)
         var ev_at = trees_address(ev)
         var bg_at = trees_address(bg)
+        var work = _shap_work(em, glue_key.vendor != 0)
         if em.lp:
             var lp = AgnLabelProp(em.lp_drivers[0], em.lp_requests[0], em.lp_name, bg_at, nb, d)
-            _expected_with(lp, True, glue, nb, k, logit, ev_at)
+            _expected_with(lp, True, work, glue, nb, k, logit, ev_at)
             _ = lp^
         elif em.meta:
             var meta = AgnMeta(em.meta_plan, bg_at, nb, d, False, glue_key.vendor == 0, _xr(em.meta_xt))
-            _expected_with(meta, em.meta_gil_free, glue, nb, k, logit, ev_at)
+            _expected_with(meta, em.meta_gil_free, work, glue, nb, k, logit, ev_at)
             _ = meta^
         else:
             var handle = _handle_of(em, bg_at, nb, d, k, glue_key.vendor == 0, glue)
-            _expected_with(handle, em.gil_free, glue, nb, k, logit, ev_at)
+            _expected_with(handle, em.gil_free, work, glue, nb, k, logit, ev_at)
             _ = handle^
         _ = s^
     finally:
@@ -750,8 +753,10 @@ def _member_open(mut em: _Member, s: _State, model: PythonObject, x: PythonObjec
                 # one call per chunk on this thread either way (MEMBER_GIL_DOOR:
                 # released as the family's own door releases)
                 gil_free = (kind_mask & (MEMBER_GIL_FREE | MEMBER_GIL_DOOR)) != 0
-                # MEMBER_GIL_FREE alone: safe on parallel workers (the RUN's chunks on the CPU column).
-                parallel = (kind_mask & MEMBER_GIL_FREE) != 0
+                # MEMBER_GIL_FREE on the CPU route: safe on parallel workers (the RUN's chunks on the CPU column).
+                # A member on a GPU route runs its chunks in order (one process DeviceContext; lane TFIX4,
+                # `_meta_take`), whatever the glue column.
+                parallel = (kind_mask & MEMBER_GIL_FREE) != 0 and held.plan.route.device == DEVICE_CPU
         except:
             cols = -1
         # float64 too (lane mf-shaprfe, 2026-11-23): LogisticRegression, SVC, the DART, GP and (on some routes)
@@ -804,7 +809,12 @@ def _meta_take(mut em: _Member, var opened: MemberHeldCall, class_cols: Int, wei
         em.meta_plan.final_tests = opened.tests
     em.meta_gil_free = em.meta_gil_free and opened.gil_free
     var free = False
-    if opened.held.plan.member.can(MEMBER_GIL_FREE):
+    # THE GIL RULE's worker mode is traced for the CPU route only (lane TFIX4, 2026-12-06): a member on a GPU route
+    # enqueues on its image's ONE process DeviceContext, so its chunks never run on parallel workers, whatever the
+    # meta's glue column. KernelExplainer over MultiOutputRegressor(forest) on the Apple GPU (CPU glue, GPU forest
+    # members) ran forest_predict_resident_into_gpu_native on several workers at once and segfaulted
+    # (test_shap_meta_native::test_multioutput_regressor_shap_per_output, exit 139, build 77389f4a07).
+    if opened.host and opened.held.plan.member.can(MEMBER_GIL_FREE):
         var probe = member_call_of(opened.held.plan, opened.held.state)
         free = (member_call(opened.held.plan.member, MEMBER_OP_CAPABILITIES, probe) & MEMBER_GIL_FREE) != 0
     em.meta_free = em.meta_free and free
@@ -1287,13 +1297,36 @@ def _handle_of(mut em: _Member, x: Int, n: Int, d: Int, k: Int, host: Bool, glue
                      host, glue, em.labels_at, em.n_labels, em.ints, cols, len(em.select))
 
 
-def _expected_with[M: AgnModel](mut model: M, gil_free: Bool, glue: EntryRef, nb: Int, k: Int, logit: Bool,
-                                ev: Int) raises:
+def _shap_work(em: _Member, gpu_glue: Bool) raises -> Int:
+    """The process's device-work word for this call's GIL-released RUN (core/device_work_lock.mojo THE RULE; lane
+    audit-tfix4, 2026-12-06), 0 when nothing in it runs on a GPU: `gpu_glue` (the glue image on a GPU vendor, or the
+    device forest), the single member on a GPU route, any meta member on a GPU route (label propagation's query runs
+    on the glue's column). TFIX4 kept a GPU-route member's chunks off the host workers (034e2df220) but the one
+    released RUN still enqueued on the process context while another Python thread's released GPU work did. Read
+    once per public call, GIL held."""
+    var gpu = gpu_glue
+    if em.native and em.held.plan.route.device != DEVICE_CPU:
+        gpu = True
+    if em.meta:
+        for i in range(len(em.meta_opened)):  # driver-loop: over the opened members (one route word each)
+            if not em.meta_opened[i].host:
+                gpu = True
+    # lane device-lock: the per-device re-entrant table (a door-level hold: this door drives the SHAP RUN itself; it
+    # moves to core with the Python pass)
+    return device_work_at(1) if gpu else 0
+
+
+def _expected_with[M: AgnModel](mut model: M, gil_free: Bool, work: Int, glue: EntryRef, nb: Int, k: Int,
+                                logit: Bool, ev: Int) raises:
     """The construction's RUN: the model on the background (`model.explained()`, the GIL released when every
-    member may run without it), its mean and link into `ev`."""
+    member may run without it, holding the device-work word `work` then), its mean and link into `ev`."""
     if gil_free:
         with GILReleased(Python()):
-            agn_expected_run(glue, model.explained(), nb, k, logit, ev)
+            var token = device_work_take(work)
+            try:
+                agn_expected_run(glue, model.explained(), nb, k, logit, ev)
+            finally:
+                device_work_give(token)
     else:
         agn_expected_run(glue, model.explained(), nb, k, logit, ev)
 
@@ -1317,13 +1350,17 @@ def _kernel_values(fields: PythonObject, args: PythonObject, context: PythonObje
     return result
 
 
-def _kernel_with[M: AgnModel](mut model: M, gil_free: Bool, glue: EntryRef, req: AgnRequest, ns: Int, nl: Int,
-                              logit: Bool, wb: Int, wb_link: Int) raises:
+def _kernel_with[M: AgnModel](mut model: M, gil_free: Bool, work: Int, glue: EntryRef, req: AgnRequest, ns: Int,
+                              nl: Int, logit: Bool, wb: Int, wb_link: Int) raises:
     """RUN `agn_kernel_values_run` over `model`, the GIL released once around it when every member may run
-    without it. A member refusal raises its own words."""
+    without it (holding the device-work word `work` then, `_shap_work`). A member refusal raises its own words."""
     if gil_free:
         with GILReleased(Python()):
-            agn_kernel_values_run(glue, req, ns, nl, logit, wb, wb_link, model)
+            var token = device_work_take(work)
+            try:
+                agn_kernel_values_run(glue, req, ns, nl, logit, wb, wb_link, model)
+            finally:
+                device_work_give(token)
     else:
         agn_kernel_values_run(glue, req, ns, nl, logit, wb, wb_link, model)
 
@@ -1379,24 +1416,25 @@ def _kernel_values_over(fields: PythonObject, args: PythonObject, var context: P
     if lin is not None:
         # The model is never called on this route (fx too is the device's linear decision): nothing is opened.
         var unused = _Unevaluated()
-        _kernel_with(unused, True, glue, req, ns, nl, logit, wb, wb_link)
+        _kernel_with(unused, True, _shap_work(em, glue_key.vendor != 0), glue, req, ns, nl, logit, wb, wb_link)
         _ = unused^
     else:
         _open(em, s, x, n, context)
+        var work = _shap_work(em, glue_key.vendor != 0 or req.device_forest())
         if em.meta:
             # The meta's glue, resolved here with the GIL held; the members' plans stay in `em` through the RUN.
             var meta = AgnMeta(em.meta_plan, req.x, n, d, em.meta_parallel, req.host, _xr(em.meta_xt))
-            _kernel_with(meta, em.meta_gil_free, glue, req, ns, nl, logit, wb, wb_link)
+            _kernel_with(meta, em.meta_gil_free, work, glue, req, ns, nl, logit, wb, wb_link)
             _ = meta^
         elif em.native:
             var handle = _handle_of(em, req.x, n, d, k, req.host, glue)
-            _kernel_with(handle, em.gil_free, glue, req, ns, nl, logit, wb, wb_link)
+            _kernel_with(handle, em.gil_free, work, glue, req, ns, nl, logit, wb, wb_link)
             _ = handle^
         else:
             # A label propagation model (`_open` raised for anything it did not serve): the typed query, released
             # as the public predict_proba releases it; the request's buffers stay in `em`.
             var lp = AgnLabelProp(em.lp_drivers[0], em.lp_requests[0], em.lp_name, req.x, n, d)
-            _kernel_with(lp, True, glue, req, ns, nl, logit, wb, wb_link)
+            _kernel_with(lp, True, work, glue, req, ns, nl, logit, wb, wb_link)
             _ = lp^
     _ = lin
     _ = x
@@ -1498,13 +1536,17 @@ def _permutation_values(fields: PythonObject, args: PythonObject, context: Pytho
     return result
 
 
-def _permutation_with[M: AgnModel](mut model: M, gil_free: Bool, glue: EntryRef, req: AgnRequest, npm: Int,
-                                   wb: Int, wb_link: Int) raises:
+def _permutation_with[M: AgnModel](mut model: M, gil_free: Bool, work: Int, glue: EntryRef, req: AgnRequest,
+                                   npm: Int, wb: Int, wb_link: Int) raises:
     """RUN `agn_permutation_values_run` over `model`, the GIL released once around it when every member may run
-    without it. A member refusal raises its own words."""
+    without it (holding the device-work word `work` then, `_shap_work`). A member refusal raises its own words."""
     if gil_free:
         with GILReleased(Python()):
-            agn_permutation_values_run(glue, req, npm, wb, wb_link, model)
+            var token = device_work_take(work)
+            try:
+                agn_permutation_values_run(glue, req, npm, wb, wb_link, model)
+            finally:
+                device_work_give(token)
     else:
         agn_permutation_values_run(glue, req, npm, wb, wb_link, model)
 
@@ -1548,23 +1590,25 @@ def _permutation_values_over(fields: PythonObject, args: PythonObject, var conte
         # Neither route calls the model (the forest and the linear block are evaluated on the device per chunk):
         # nothing is opened (lane mf-shap3: the door's evaluator stood here, never called).
         var unused = _Unevaluated()
-        _permutation_with(unused, True, glue, req, npm, wb, wb_link)
+        _permutation_with(unused, True, _shap_work(em, glue_key.vendor != 0 or req.device_forest()), glue, req, npm,
+                          wb, wb_link)
         _ = unused^
     else:
         # The explained model as a native member, else a meta-estimator over native members.
         _open(em, s, x, n, context)
+        var work = _shap_work(em, glue_key.vendor != 0)
         if em.meta:
             var meta = AgnMeta(em.meta_plan, req.x, n, d, em.meta_parallel, req.host, _xr(em.meta_xt))
-            _permutation_with(meta, em.meta_gil_free, glue, req, npm, wb, wb_link)
+            _permutation_with(meta, em.meta_gil_free, work, glue, req, npm, wb, wb_link)
             _ = meta^
         elif em.native:
             var handle = _handle_of(em, req.x, n, d, k, req.host, glue)
-            _permutation_with(handle, em.gil_free, glue, req, npm, wb, wb_link)
+            _permutation_with(handle, em.gil_free, work, glue, req, npm, wb, wb_link)
             _ = handle^
         else:
             # A label propagation model (`_open` raised for anything it did not serve).
             var lp = AgnLabelProp(em.lp_drivers[0], em.lp_requests[0], em.lp_name, req.x, n, d)
-            _permutation_with(lp, True, glue, req, npm, wb, wb_link)
+            _permutation_with(lp, True, work, glue, req, npm, wb, wb_link)
             _ = lp^
     _ = lin
     _ = x

@@ -79,6 +79,23 @@ def test_propensity_model_and_trim_and_overlap():
     assert np.asarray(r.smd_unweighted)[0] == 3.0
 
 
+def test_device_gpu():
+    # The causal family runs on the GPU since cov-nf-c-gpu-causal (6c949f483b, 2026-12-01: every public causal name
+    # on the GPU image); test_refusals' row that refused device="gpu" everywhere predates it (from 7c1d40bce9, the
+    # host-only family) and failed DID NOT RAISE on the Apple GPU wheel of 77389f4a07 (lane TFIX4). The docstring's
+    # rule: 'gpu' requires a GPU installation. Refused only on a CPU-only installation; elsewhere the GPU column
+    # answers the host column's bits ("Every device returns the same bits").
+    import mojolearn
+    if str(mojolearn.vendor()) == "cpu":
+        with pytest.raises(ValueError, match="gpu|GPU"):
+            causal.IPWEstimator(device="gpu").fit(None, T, Y, p=HALF)
+    else:
+        gpu = causal.IPWEstimator(device="gpu").fit(None, T, Y, p=HALF)
+        cpu = causal.IPWEstimator(device="cpu").fit(None, T, Y, p=HALF)
+        assert gpu.vendor_used() != "cpu" and cpu.vendor_used() == "cpu"
+        assert (gpu.effect_, gpu.stderr_, gpu.mu1_, gpu.mu0_) == (cpu.effect_, cpu.stderr_, cpu.mu1_, cpu.mu0_)
+
+
 def test_refusals():
     with pytest.raises(ValueError, match="binary"):
         causal.IPWEstimator().fit(None, [0, 2, 0, 1], Y, p=HALF)
@@ -94,8 +111,6 @@ def test_refusals():
         causal.IPWEstimator().fit(None, T, Y)
     with pytest.raises(ValueError, match="clip_bounds"):
         causal.IPWEstimator(clip_bounds=(0.0, 1.0)).fit(None, T, Y, p=HALF)
-    with pytest.raises(ValueError):
-        causal.IPWEstimator(device="gpu").fit(None, T, Y, p=HALF)
     with pytest.raises(TypeError, match="propensity_model"):
         causal.IPWEstimator(propensity_model=object()).fit(np.zeros((4, 1), np.float32), T, Y)
     with pytest.raises(NotImplementedError, match="calibrate_p"):

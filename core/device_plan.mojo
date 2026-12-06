@@ -45,6 +45,7 @@ callers not yet moved.
 from std.atomic import Atomic, Ordering
 
 from core.shared_slot import SharedSlot
+from core.device_work_lock import device_work_plan_bind, device_work_plan_unbind
 from std.ffi import external_call
 from std.os import getenv
 
@@ -360,6 +361,10 @@ def device_plan_enter(devices: List[Int], families: Int = DEVICE_PLAN_WORKER) ra
     _words(table[].masks)[slot] = Int64(families)
     _words(table[].depths)[slot] = Int64(1)
     _ = Atomic[Int64].fetch_add(_words(table[].active), Int64(1))
+    # THE DEVICE-WORK LOCK (lane device-lock, core/device_work_lock.mojo): this
+    # thread's device work takes its plan root's lock, not device 0's (once per
+    # driver call; nothing for a thread with no plan)
+    device_work_plan_bind(devices[0])
     _log_plan(devices)
 
 
@@ -377,6 +382,7 @@ def device_plan_exit() raises:
     _words(table[].counts)[slot] = Int64(0)
     _words(table[].masks)[slot] = Int64(0)
     _ = Atomic[Int64].fetch_add(_words(table[].active), Int64(-1))
+    device_work_plan_unbind()
     Atomic.store[ordering=Ordering.RELEASE](_words(table[].owners) + slot, Int64(0))
 
 

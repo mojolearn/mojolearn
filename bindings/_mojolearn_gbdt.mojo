@@ -60,6 +60,9 @@ from std.os import abort
 from std.python import Python, PythonObject
 from std.sys.compile import is_defined
 from std.python._cpython import GILReleased
+# THE DEVICE-WORK LOCK (audit-device-lock; core/device_work_lock.mojo): door-level, inside every GIL release here
+# (an entry reached inside, gbdt/gbdt_entry.mojo, takes it again as one more level)
+from bindings.py_device_work_released import DeviceWorkReleased
 from std.python.bindings import PythonModuleBuilder
 from bindings.py_entry_common import entry_numeric_mode, entry_vendor
 from bindings.image_identity_pack import image_identity_register
@@ -156,7 +159,7 @@ def gbdt_binary_prediction_binding[probabilities: Bool](
     var raw = Int(py=raw_addr)
     var dst = Int(py=out_addr)
     var wrote = 0
-    with GILReleased(Python()):
+    with DeviceWorkReleased():
         wrote = gbdt_binary_native(probabilities, raw, dst, n)
     return PythonObject(wrote)
 
@@ -184,7 +187,7 @@ def gbdt_fit_binding(
     call the fit natively through this image's table entry."""
     var args = gbdt_fit_args_py(x_addr, y_addr, weights_addr, cat_flags_addr, eval_x_addr, eval_y_addr, params, strs)
     var outcome: GbdtFitOutcome
-    with GILReleased(Python()):
+    with DeviceWorkReleased():
         outcome = gbdt_fit_native(False, args)
     return gbdt_fit_outcome_py(outcome^)
 
@@ -207,7 +210,7 @@ def gbdt_fit_rowmajor_binding(
     `params[3]` must be 0); the Python layer asks first."""
     var args = gbdt_fit_args_py(x_addr, y_addr, weights_addr, cat_flags_addr, eval_x_addr, eval_y_addr, params, strs)
     var outcome: GbdtFitOutcome
-    with GILReleased(Python()):
+    with DeviceWorkReleased():
         outcome = gbdt_fit_rowmajor_native(args)
     return gbdt_fit_outcome_py(outcome^)
 
@@ -243,7 +246,7 @@ def gbdt_resident_prepare_binding(model: PythonObject) raises -> PythonObject:
     registry step takes the registry lock word (see `_GbdtRegistryLock`)."""
     var text = String(py=model)
     var handle = 0
-    with GILReleased(Python()):
+    with DeviceWorkReleased():
         handle = gbdt_resident_prepare_native(text)
     return PythonObject(handle)
 
@@ -255,7 +258,7 @@ def gbdt_resident_release_binding(handle: PythonObject) raises -> PythonObject:
     # member's release may run on a thread that holds the GIL
     # (`_GbdtMemberGpuImage.release` at PACK), so no thread may wait for the
     # GIL while it holds the registry lock.
-    with GILReleased(Python()):
+    with DeviceWorkReleased():
         _gbdt_registry_release(h)
     return PythonObject(None)
 
@@ -266,7 +269,7 @@ def gbdt_resident_info_binding(handle: PythonObject) raises -> PythonObject:
     var h = Int(py=handle)
     var info: List[Int]
     # Locked and unlocked with the GIL released, as the release above.
-    with GILReleased(Python()):
+    with DeviceWorkReleased():
         info = _gbdt_registry_info(h)
     return py_list_int(info)
 
@@ -290,7 +293,7 @@ def gbdt_gpu_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
         return gbdt_entry_dispatch[_GbdtGpuImage](operation, aa, na, pp, np, ff, nf, result, context, sink)
     var status = 1
     try:
-        with GILReleased(Python()):
+        with DeviceWorkReleased():
             status = gbdt_entry_dispatch[_GbdtGpuImage](operation, aa, na, pp, np, ff, nf, result, context, sink)
     except problem:
         native_descriptor_report(problem, context, sink)

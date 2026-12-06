@@ -13,6 +13,8 @@ from bindings.py_cpython_table import cpython_table
 
 comptime _TPFLAGS_LIST_SUBCLASS = UInt64(1) << 25  # Py_TPFLAGS_LIST_SUBCLASS
 from std.python._cpython import GILReleased
+# THE DEVICE-WORK LOCK (audit-device-lock; core/device_work_lock.mojo): door-level, inside every GIL release here
+from bindings.py_device_work_released import DeviceWorkReleased
 from std.python.bindings import PythonModuleBuilder
 from bindings.py_entry_common import entry_numeric_mode, entry_vendor
 # TOMBSTONE: MOJOLEARN_NN14_BOUNDED_IM2COL (opt-in arm, default off; record EXP:1943 read) deleted 2026-11-15 by lane/expdel2-25-neural; code recoverable at 9418a556ae.
@@ -123,7 +125,7 @@ def conv_block_forward_r_binding(
     var b = _fp(b_addr)
     var po = _fp(out_addr)
     var pi = _ip(idx_addr)
-    with GILReleased(Python()):
+    with DeviceWorkReleased():
         conv_block_forward_into[True](x, w, b, t[0], t[1], t[2], po, pi, sv[0], sv[1])
     return PythonObject(0)
 
@@ -146,7 +148,7 @@ def conv_block_backward_r_binding(
     var pdx = _fp(dx_addr) if want else _fp(outs[2])
     var pdw = _fp(outs[1])
     var pdb = _fp(outs[2])
-    with GILReleased(Python()):
+    with DeviceWorkReleased():
         conv_block_backward_into[True](x, w, b, g, pi, t[0], t[1], t[2], want, pdx, pdw, pdb, sv[0], sv[1])
     return PythonObject(0)
 
@@ -184,7 +186,7 @@ def linear_forward_binding[resident: Bool = False](x_addr: PythonObject, w_addr:
     var w = _fp(w_addr)
     var b = _fp(b_addr)
     var po = _fp(out_addr)
-    with GILReleased(Python()):
+    with DeviceWorkReleased():
         linear_forward_into[resident](x, w, b, s[0], s[1], s[2], po)
     return PythonObject(s[0] * s[2])
 
@@ -200,7 +202,7 @@ def linear_backward_binding[resident: Bool = False](
     var pdx = _fp(dx_addr)
     var pdw = _fp(dw_addr)
     var pdb = _fp(db_addr)
-    with GILReleased(Python()):
+    with DeviceWorkReleased():
         linear_backward_into[resident](x, w, g, s[0], s[1], s[2], pdx, pdw, pdb)
     return PythonObject(s[0])
 
@@ -222,7 +224,7 @@ def softmax_xent_binding[resident: Bool = False](
     var pg = _fp(grad_addr)
     var pp = _fp(proba_addr)
     var loss = Float32(0)
-    with GILReleased(Python()):
+    with DeviceWorkReleased():
         loss = softmax_xent_into[resident](logits, py_labels, n, k, pg, pp)
     return PythonObject(Float64(loss))
 
@@ -270,14 +272,14 @@ def sgd_binding[resident: Bool = False](w_addr: PythonObject, g_addr: PythonObje
     comptime if resident:
         if _is_list(w_addr):
             var t = _many(w_addr, g_addr, v_addr, params)
-            with GILReleased(Python()):
+            with DeviceWorkReleased():
                 opt_many_resident[False](t[0], t[1], t[2], t[3], h)
             return PythonObject(len(t[3]))
     var n = _count(params)
     var pw = _fp(w_addr)
     var g = _fp(g_addr)
     var pv = _fp(v_addr)
-    with GILReleased(Python()):
+    with DeviceWorkReleased():
         sgd_into[resident](pw, g, pv, h, n)
     return PythonObject(n)
 
@@ -294,14 +296,14 @@ def adam_binding[resident: Bool = False](w_addr: PythonObject, g_addr: PythonObj
     comptime if resident:
         if _is_list(w_addr):
             var t = _many(w_addr, g_addr, mv_addr, params)
-            with GILReleased(Python()):
+            with DeviceWorkReleased():
                 opt_many_resident[True](t[0], t[1], t[2], t[3], h)
             return PythonObject(len(t[3]))
     var n = _count(params)
     var pw = _fp(w_addr)
     var g = _fp(g_addr)
     var pm = _fp(mv_addr)
-    with GILReleased(Python()):
+    with DeviceWorkReleased():
         adam_into[resident](pw, g, pm, h, n)
     return PythonObject(n)
 
@@ -339,7 +341,7 @@ def linear_backward_m_binding(addrs: PythonObject, dev: PythonObject, params: Py
     var s = _lin(params)
     var a = _addrs(addrs, 6)
     var d = Int(py=dev)
-    with GILReleased(Python()):
+    with DeviceWorkReleased():
         linear_backward_m(a, d, s[0], s[1], s[2])
     return PythonObject(s[0])
 
@@ -401,7 +403,7 @@ def _ws(values: PythonObject) raises -> List[Int]:
 def _py_run(op: Int, a: List[Int], p: List[Int]) raises -> PythonObject:
     var f = List[Float64]()
     var r = 0
-    with GILReleased(Python()):
+    with DeviceWorkReleased():
         r = x_cnn_run(op, a, p, f)
     return PythonObject(r)
 
@@ -409,7 +411,7 @@ def _py_run(op: Int, a: List[Int], p: List[Int]) raises -> PythonObject:
 def _py_run_f(op: Int, a: List[Int], p: List[Int], drop_p: PythonObject) raises -> PythonObject:
     var f: List[Float64] = [Float64(py=drop_p)]
     var r = 0
-    with GILReleased(Python()):
+    with DeviceWorkReleased():
         r = x_cnn_run(op, a, p, f)
     return PythonObject(r)
 

@@ -5,7 +5,15 @@ released the GIL around their data-sized work; the table calls in `core/`
 cannot (core is Python-free), so the doors import these same-named wrappers
 instead and CV unit threads and other Python threads keep running during the
 work. Every argument is a plain word: nothing here reads a Python object
-while the GIL is released. The caller holds the GIL on entry."""
+while the GIL is released. The caller holds the GIL on entry.
+
+THE DEVICE-WORK LOCK is the core's (lane device-lock, 2026-12-06;
+core/device_work_lock.mojo): the GPU base helper entry
+(core/base_helpers_device.mojo `base_helpers_device_v1`) holds it around its
+run, for every adapter. These wrappers only release the GIL before the call
+and take it back after it returns (the Python rule: the device lock is never
+waited on by a holder that changes its GIL state). TFIX4's per-wrapper take
+and give (e1aed831b9) moved there."""
 from std.python import Python
 from std.python._cpython import GILReleased
 from core.hotpath_impl import HpStat

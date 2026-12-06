@@ -68,6 +68,7 @@ and, for KMeans and a few pass 2 families, one metadata call of a compiled entry
 from core.device_route import DeviceRoute
 from core.entry_table import EntryRef, entry_ref_word
 from core.member_abi import MemberPlan, MemberRef
+from core.device_work_lock import device_work_at
 from core.member_families import (
     MEMBER_FAMILY_SCALER, MEMBER_FAMILY_KMEANS, MEMBER_FAMILY_LINEAR, MEMBER_FAMILY_FOREST, MEMBER_FAMILY_COUNT,
     MEMBER_FAMILY_GBDT, member_family_name,
@@ -228,7 +229,19 @@ def member_route(family: Int, kind: Int, device: Int, mode: Int, vendor: Int) ra
     `plan.member` (the family's member entry, capabilities 0) and `plan.route` (its kernel entries, the library's mode
     and vendor words, the family's row, the kind's slots); params, devices, scope and pins are the caller's. Raises
     `member_route_refusal`'s words otherwise. The route's mode is the library's (a `fast` an identical library
-    answers runs the identical kernels). ONCE PER STATE, at its construction (module note)."""
+    answers runs the identical kernels). ONCE PER STATE, at its construction (module note).
+
+    THE DEVICE-WORK LOCK (lane device-lock, core/device_work_lock.mojo): a GPU route's member ref gets the
+    device-work table's address here, once per state, so every `member_call` of the state (fit, predict, export,
+    free, a META's nested members) holds the device's lock with no lookup; a CPU route gets 0 (nothing taken). This
+    path runs no Python, so no GIL can be changed by a holder."""
+    var plan = _member_route_rows(family, kind, device, mode, vendor)
+    plan.member.work = device_work_at(plan.route.vendor)
+    return plan^
+
+
+def _member_route_rows(family: Int, kind: Int, device: Int, mode: Int, vendor: Int) raises -> MemberPlan:
+    """`member_route` before the device-work address: the family's route row."""
     if fam2a_route_serves(family):
         return _with_kind(fam2a_route(family, device, mode, vendor), kind)
     if fam2b_route_serves(family):

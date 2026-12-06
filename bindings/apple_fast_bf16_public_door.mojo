@@ -25,6 +25,8 @@ No numerical source or dispatch of the identical tier changes here.
 
 from std.python import Python, PythonObject
 from std.python._cpython import GILReleased
+# THE DEVICE-WORK LOCK (audit-device-lock; core/device_work_lock.mojo): door-level, inside every GIL release here
+from bindings.py_device_work_released import DeviceWorkReleased
 from bindings.py_balanced import py_call, py_setattr, py_setitem, py_type
 
 from gemm.afn_apple_fast import AFN_GEMM_BF16_MMA
@@ -158,7 +160,7 @@ def fast_to_bf16_binding(value: PythonObject) raises -> PythonObject:
     var result = _new_array(source.shape, True)
     var dst_address = Int(py=result._addr)
     try:
-        with GILReleased(Python()):
+        with DeviceWorkReleased():
             # RUN: gemm/apple_fast_bf16_public_run.mojo (upload, bf16_narrow, download, wait)
             afn_to_bf16_run(source.address, dst_address, source.count)
     except released_error:
@@ -179,7 +181,7 @@ def fast_from_bf16_binding(value: PythonObject) raises -> PythonObject:
     var result = _new_array(source.shape, False)
     var dst_address = Int(py=result._addr)
     try:
-        with GILReleased(Python()):
+        with DeviceWorkReleased():
             # RUN: gemm/apple_fast_bf16_public_run.mojo (upload, bf16_widen, download, wait)
             afn_from_bf16_run(source.address, dst_address, source.count)
     except released_error:
@@ -321,7 +323,7 @@ def fast_matmul_bf16_binding(
     var result = out if direct else _new_array(shape, False)
     var dst_address = Int(py=result._addr)
     try:
-        with GILReleased(Python()):
+        with DeviceWorkReleased():
             # RUN: gemm/apple_fast_bf16_public_run.mojo (uploads, the BF16 GEMM, download, waits; the refusal when the
             # native route does not serve the operation, raised there in the same words)
             afn_matmul_bf16_run(left.address, left.count, left.bf16, right.address, right.count, dst_address, m, n, k, op)

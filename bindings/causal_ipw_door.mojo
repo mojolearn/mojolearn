@@ -31,7 +31,8 @@ from causal.propensity import (
 )
 from causal.ipw import ipw, IpwResult, EST_ATE, EST_ATT, W_HORVITZ_THOMPSON, W_HAJEK, W_STABILIZED
 from causal.request import Words, DOP_PREDICT, DOP_TRIM, DOP_OVERLAP, DOP_IPW
-from bindings.causal_members_unpack import CausalHold, logit_member
+from bindings.causal_members_unpack import CausalHold, logit_member, member_on_gpu, causal_work_at
+from core.device_work_lock import device_work_take, device_work_give
 from causal.bodies import IS_M, IS_M1, IS_MU1, IS_MU0, IS_TAU, IS_SE, IS_COUNT
 from std.memory import bitcast
 
@@ -46,11 +47,14 @@ def fit_propensity(xp: F32P, tp: F64P, n: Int, d: Int, spec: LogitSpec) raises -
     var fit = PropensityFit(List[Float32](), 0)
     var failure = String("")
     if spec.release:
+        var work = causal_work_at(member_on_gpu(spec.plan))
         with GILReleased(Python()):
+            var token = device_work_take(work)
             try:
                 fit = propensity_fit(xp, tp, n, d, spec)
             except error:
                 failure = String(error)
+            device_work_give(token)
     else:
         fit = propensity_fit(xp, tp, n, d, spec)
     if failure != "":

@@ -37,6 +37,8 @@ from bindings.native_loaded_module_door import native_loaded_module
 from bindings.p3_lm_tokenizer_cpython_unpack import lm_try_index
 from std.time import perf_counter_ns
 from std.python._cpython import GILReleased
+# THE DEVICE-WORK LOCK (audit-device-lock; core/device_work_lock.mojo): door-level, inside every GIL release here
+from bindings.py_device_work_released import DeviceWorkReleased
 from bindings.py_balanced import py_call
 from std.python.bindings import PythonModuleBuilder
 from bindings.py_entry_common import entry_numeric_mode, entry_vendor
@@ -170,7 +172,7 @@ def _byte_lm_run(addresses: PythonObject, params: PythonObject, shape: ByteConfi
     var addr = _read_addresses(addresses, 11)
     var locked_teardown = byte_lm_teardown_with_gil()
     var result = 0
-    with GILReleased(Python()):
+    with DeviceWorkReleased():
         result = byte_lm_run_native(addr, action, completed, cfg, shape, session, retain, locked_teardown)
     if not retain and locked_teardown:
         byte_lm_run_finalize(session)
@@ -288,7 +290,7 @@ def byte_lm_session_open_binding(session: PythonObject, addresses: PythonObject,
     var cfg = _params_optimizer(params)
     var addr = _read_addresses(addresses, 4)
     var result = completed
-    with GILReleased(Python()):
+    with DeviceWorkReleased():
         result = byte_session_open(owner[], addr, completed, cfg, cfg_shape)
     return PythonObject(result)
 
@@ -310,7 +312,7 @@ def byte_lm_session_step_binding(session: PythonObject, addresses: PythonObject,
     var cfg = _params_optimizer(params)
     var addr = _read_addresses(addresses, 4)
     var result = completed
-    with GILReleased(Python()):
+    with DeviceWorkReleased():
         result = byte_session_step(owner[], addr, completed, cfg, cfg_shape)
     return PythonObject(result)
 
@@ -326,7 +328,7 @@ def byte_lm_session_export_state_binding(session: PythonObject, addresses: Pytho
     var owner = session.downcast_value_ptr[ByteLMSession]()
     var addr = _read_addresses(addresses, 4)
     var result = 0
-    with GILReleased(Python()):
+    with DeviceWorkReleased():
         result = byte_session_export_state(owner[], addr, cfg_shape)
     return PythonObject(result)
 
@@ -338,7 +340,7 @@ def byte_lm_session_rollback_binding(session: PythonObject) raises -> PythonObje
     """
     var owner = session.downcast_value_ptr[ByteLMSession]()
     var result = 0
-    with GILReleased(Python()):
+    with DeviceWorkReleased():
         result = byte_session_rollback(owner[])
     return PythonObject(result)
 
@@ -446,7 +448,7 @@ def byte_lm_logits_binding(addresses: PythonObject, dims: PythonObject,
     var bl = _logits_dims(dims, cfg)
     var addr = _read_addresses(addresses, 3)
     var written = 0
-    with GILReleased(Python()):
+    with DeviceWorkReleased():
         written = byte_lm_stateless_logits_native(addr, bl[0], bl[1], cfg)
     return PythonObject(written)
 
@@ -475,7 +477,7 @@ def byte_lm_session_logits_binding(session: PythonObject, addresses: PythonObjec
     var claimed = _claimed_step(completed)
     var addr = _read_addresses(addresses, 2)
     var result = 0
-    with GILReleased(Python()):
+    with DeviceWorkReleased():
         result = byte_session_logits(owner[], addr, bl[0], bl[1], claimed, cfg_shape, False)
     return PythonObject(result)
 
@@ -511,7 +513,7 @@ def byte_lm_trainer_step_binding(session: PythonObject, addresses: PythonObject,
     var cfg = _params_optimizer(params)
     var addr = _read_address_list(addresses)
     var result = completed
-    with GILReleased(Python()):
+    with DeviceWorkReleased():
         result = byte_owner_step(owner[], addr, completed, cfg, cfg_shape, action == 1)
     return PythonObject(result)
 

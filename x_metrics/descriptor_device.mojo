@@ -16,7 +16,19 @@ from x_metrics.device import run_program_device, run_program_device_out, run_pro
 from x_prep.store_slot import X_PREP_STORE
 
 
+from core.device_work_lock import DeviceWorkHold, device_work_entry
+
+
 def metrics_program_device_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
+    ff: Int, nf: Int, result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
+    """THE DEVICE-WORK LOCK (lane device-lock, core/device_work_lock.mojo): held around the body, for every adapter."""
+    var hold = DeviceWorkHold(device_work_entry())
+    var status = _metrics_program_device_v1_body(operation, aa, na, pp, np, ff, nf, result, context, sink)
+    hold.give()
+    return status
+
+
+def _metrics_program_device_v1_body(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
     ff: Int, nf: Int, result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
     try:
         metrics_check_spans(operation, aa, na, pp, np, nf, result)

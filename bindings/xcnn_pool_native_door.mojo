@@ -19,6 +19,8 @@ were a Python `_Dev` and the `_idx_dev` / `_mask_dev` handle fields).
 from bindings.native_buffer_owner_pack import native_buffer_view
 from std.python import Python, PythonObject
 from std.python._cpython import GILReleased
+# THE DEVICE-WORK LOCK (audit-device-lock; core/device_work_lock.mojo): door-level, inside every GIL release here
+from bindings.py_device_work_released import DeviceWorkReleased
 from bindings.sequential_admission_door import _one_of, sequential_admit_value
 from bindings.mode_metadata_native_door import _fields, _class_fields
 from bindings.sequential_inputs_door import sequential_input
@@ -171,7 +173,7 @@ def xcnn_maxpool_forward(model: PythonObject, x: PythonObject, context: PythonOb
         var addrs: List[Int] = [xcnn_ptr(a), xcnn_ptr(out), xcnn_word(h)]
         var py = Python()
         try:
-            with GILReleased(py):
+            with DeviceWorkReleased():
                 pool_run_max_forward_m(key, 4, addrs[0], addrs[1], addrs[2], prm)
         except released_error:
             # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
@@ -192,7 +194,7 @@ def xcnn_maxpool_forward(model: PythonObject, x: PythonObject, context: PythonOb
     var addrs: List[Int] = [xcnn_ptr(a), xcnn_ptr(out), xcnn_ptr(idx)]
     var py = Python()
     try:
-        with GILReleased(py):
+        with DeviceWorkReleased():
             pool_run_max_forward(key, addrs[0], addrs[1], addrs[2], prm)
     except released_error:
         # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
@@ -252,7 +254,7 @@ def _max_forward_res(mut mods: NativeModules, fields: PythonObject, entries: Pyt
     var out_word = 0
     var py = Python()
     try:
-        with GILReleased(py):
+        with DeviceWorkReleased():
             # RUN (lane FW-CNN, wave 6): the output's allocation, the entry and the
             # free on a raise, one typed call (x_cnn/pool_run.mojo)
             out_word = pool_run_max_forward_new(key, nofill, count, x_word, h_word, prm)   # the pool stores every word
@@ -278,7 +280,7 @@ def _avg_forward_res(fields: PythonObject, entries: PythonObject, x_word: Int, x
     var count = max(xcnn_size(dims), 1)
     var out_word = 0
     var py = Python()
-    with GILReleased(py):
+    with DeviceWorkReleased():
         out_word = pool_run_avg_forward_new(key, nofill, count, x_word, prm)   # the pool stores every word
     var out = xcnn_adopt(entries, dims, out_word, context)
     xcnn_put(fields, XK_XSHAPE, xshape)
@@ -307,7 +309,7 @@ def xcnn_avgpool_forward(model: PythonObject, x: PythonObject, context: PythonOb
     var addrs: List[Int] = [xcnn_ptr(a), xcnn_ptr(out)]
     var py = Python()
     try:
-        with GILReleased(py):
+        with DeviceWorkReleased():
             pool_run_avg_forward(key, addrs[0], addrs[1], prm)
     except released_error:
         # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
@@ -531,7 +533,7 @@ def _pool_backward2d(model: PythonObject, source: PythonObject, context: PythonO
             var out_word = 0
             var py = Python()
             try:
-                with GILReleased(py):
+                with DeviceWorkReleased():
                     # the gather stores every word
                     out_word = pool_run_backward_new(key, nofill, count, maxed, g_word, h_word, prm)
             except released_error:
@@ -550,7 +552,7 @@ def _pool_backward2d(model: PythonObject, source: PythonObject, context: PythonO
         var addrs: List[Int] = [xcnn_ptr(g), xcnn_ptr(out)]
         var py = Python()
         try:
-            with GILReleased(py):
+            with DeviceWorkReleased():
                 pool_run_avg_backward(key, addrs[0], addrs[1], prm)
         except released_error:
             # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
@@ -565,7 +567,7 @@ def _pool_backward2d(model: PythonObject, source: PythonObject, context: PythonO
         var addrs: List[Int] = [xcnn_ptr(g), xcnn_word(h), xcnn_ptr(out)]
         var py = Python()
         try:
-            with GILReleased(py):
+            with DeviceWorkReleased():
                 pool_run_max_backward_m(key, 2, addrs[0], addrs[1], addrs[2], prm)
         except released_error:
             # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
@@ -587,7 +589,7 @@ def _pool_backward2d(model: PythonObject, source: PythonObject, context: PythonO
         var addrs: List[Int] = [xcnn_ptr(g), xcnn_ptr(idx), xcnn_ptr(out)]
         var py = Python()
         try:
-            with GILReleased(py):
+            with DeviceWorkReleased():
                 pool_run_max_backward(key, addrs[0], addrs[1], addrs[2], prm)
         except released_error:
             # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
@@ -694,7 +696,7 @@ def xcnn_dropout_forward(model: PythonObject, x: PythonObject, context: PythonOb
             var addrs: List[Int] = [x_word, xcnn_word(y.h), xcnn_word(h)]
             var py = Python()
             try:
-                with GILReleased(py):
+                with DeviceWorkReleased():
                     pool_run_dropout_m(key, 7, addrs[0], addrs[1], addrs[2], prm, probability)
             except released_error:
                 # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
@@ -722,7 +724,7 @@ def xcnn_dropout_forward(model: PythonObject, x: PythonObject, context: PythonOb
         var addrs: List[Int] = [xcnn_ptr(x4), xcnn_ptr(y), xcnn_word(h)]
         var py = Python()
         try:
-            with GILReleased(py):
+            with DeviceWorkReleased():
                 pool_run_dropout_m(key, 4, addrs[0], addrs[1], addrs[2], prm, probability)
         except released_error:
             # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
@@ -742,7 +744,7 @@ def xcnn_dropout_forward(model: PythonObject, x: PythonObject, context: PythonOb
     var addrs: List[Int] = [xcnn_ptr(x4), xcnn_ptr(y), xcnn_ptr(mask)]
     var py = Python()
     try:
-        with GILReleased(py):
+        with DeviceWorkReleased():
             pool_run_dropout(key, addrs[0], addrs[1], addrs[2], prm, probability)
     except released_error:
         # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
@@ -824,7 +826,7 @@ def _layer_indices(layer: PythonObject, context: PythonObject) raises -> PythonO
         var key = res.unchecked_downcast_value_ptr[XcnnResidentOwner]()[].table.entry
         var py = Python()
         try:
-            with GILReleased(py):
+            with DeviceWorkReleased():
                 pool_run_download(key, handle, dst, xcnn_size(shape))
         except released_error:
             # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
@@ -921,7 +923,7 @@ def xcnn_adaptive_forward(model: PythonObject, x: PythonObject, context: PythonO
                                 xcnn_word(h)]
         var py = Python()
         try:
-            with GILReleased(py):
+            with DeviceWorkReleased():
                 pool_run_adaptive_m(key, bits, addrs[0], addrs[1], addrs[2], prm)
         except released_error:
             # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
@@ -943,7 +945,7 @@ def xcnn_adaptive_forward(model: PythonObject, x: PythonObject, context: PythonO
     var addrs: List[Int] = [xcnn_ptr(value), xcnn_ptr(out), xcnn_ptr(idx)]
     var py = Python()
     try:
-        with GILReleased(py):
+        with DeviceWorkReleased():
             pool_run_adaptive(key, addrs[0], addrs[1], addrs[2], prm)
     except released_error:
         # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
@@ -1015,7 +1017,7 @@ def xcnn_dropout_mask(model: PythonObject, context: PythonObject) raises -> Pyth
         var dst = xcnn_ptr(mask)
         var py = Python()
         try:
-            with GILReleased(py):
+            with DeviceWorkReleased():
                 pool_run_download(key, handle_word, dst, xcnn_size(shape))
         except released_error:
             # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
@@ -1051,7 +1053,7 @@ def xcnn_dropout_backward(model: PythonObject, source: PythonObject, context: Py
                 var addrs: List[Int] = [xcnn_word(source.h), xcnn_res_handle(res, "mask"), xcnn_word(out.h)]
                 var py = Python()
                 try:
-                    with GILReleased(py):
+                    with DeviceWorkReleased():
                         pool_run_mask_m(key, 7, addrs[0], addrs[1], addrs[2], xcnn_size(shape))
                 except released_error:
                     # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
@@ -1075,7 +1077,7 @@ def xcnn_dropout_backward(model: PythonObject, source: PythonObject, context: Py
         var addrs: List[Int] = [xcnn_ptr(g), xcnn_res_handle(res, "mask"), xcnn_ptr(out)]
         var py = Python()
         try:
-            with GILReleased(py):
+            with DeviceWorkReleased():
                 pool_run_mask_m(key, 2, addrs[0], addrs[1], addrs[2], count)
         except released_error:
             # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
@@ -1090,7 +1092,7 @@ def xcnn_dropout_backward(model: PythonObject, source: PythonObject, context: Py
         var addrs: List[Int] = [xcnn_ptr(g), xcnn_ptr(mask), xcnn_ptr(out)]
         var py = Python()
         try:
-            with GILReleased(py):
+            with DeviceWorkReleased():
                 pool_run_mul(key, addrs[0], addrs[1], addrs[2], count)
         except released_error:
             # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
@@ -1243,7 +1245,7 @@ def xcnn_adaptive_backward(model: PythonObject, source: PythonObject, context: P
                             xcnn_word(handle)]
     var py = Python()
     try:
-        with GILReleased(py):
+        with DeviceWorkReleased():
             if mixed:
                 pool_run_adaptive_m(key, (3 if tensor else 0) | hbit, addrs[0], addrs[1], addrs[2], prm)
             else:

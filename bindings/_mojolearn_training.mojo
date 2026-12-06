@@ -56,6 +56,10 @@ DEVIATIONS 1590 through 1599 are this surface's. 1590 is
 """
 
 from core.experiment_guards_neural import NEURAL_GUARDS_OK
+# THE DEVICE-WORK LOCK (lane device-lock, core/device_work_lock.mojo): the exports that drive device work themselves
+# hold the device's lock inside their GIL release (door-level); the primitive exports reach it in core
+# (training/native_primitive_dispatch.mojo `native_primitive_operation`)
+from core.device_work_lock import DeviceWorkHold, device_work_entry
 from std.python import Python,PythonObject
 from std.python._cpython import GILReleased
 from core.hostptr import f32_ptr
@@ -236,11 +240,13 @@ def optimizer_step_binding(
     var max_norm = Float32(Float64(py=params[11]))
     var n_total = 0
     with GILReleased(Python()):
+        var hold = DeviceWorkHold(device_work_entry())
         var ctx = neural_ctx[_NEURAL_CTX]()
         n_total = per_call_step(
             ctx, pp, gp, mp, vp, op, ip, fp, n_tensors, kind, t, nesterov,
             lr, beta1, beta2, eps, weight_decay, momentum, dampening, max_norm, maximize,
         )
+        hold.give()
     return PythonObject(n_total)
 
 
@@ -265,16 +271,20 @@ def train_dev_alloc_binding(n: PythonObject) raises -> PythonObject:
     var count = Int(py=n)
     var h = -1
     with GILReleased(Python()):
+        var hold = DeviceWorkHold(device_work_entry())
         var ctx = neural_ctx[_NEURAL_CTX]()
         h = train_dev_alloc(ctx, count)
+        hold.give()
     return PythonObject(h)
 
 
 def train_dev_free_binding(handle: PythonObject) raises -> PythonObject:
     var h = Int(py=handle)
     with GILReleased(Python()):
+        var hold = DeviceWorkHold(device_work_entry())
         var ctx = neural_ctx[_NEURAL_CTX]()
         train_dev_free(ctx, h)
+        hold.give()
     return PythonObject(h)
 
 
@@ -284,8 +294,10 @@ def train_dev_put_binding(handle: PythonObject, addr: PythonObject, n: PythonObj
     var count = Int(py=n)
     var src = _f32_ptr(Int(py=addr))
     with GILReleased(Python()):
+        var hold = DeviceWorkHold(device_work_entry())
         var ctx = neural_ctx[_NEURAL_CTX]()
         train_dev_put(ctx, h, src, count)
+        hold.give()
     return PythonObject(count)
 
 
@@ -295,8 +307,10 @@ def train_dev_get_binding(handle: PythonObject, addr: PythonObject, n: PythonObj
     var count = Int(py=n)
     var dst = _f32_ptr(Int(py=addr))
     with GILReleased(Python()):
+        var hold = DeviceWorkHold(device_work_entry())
         var ctx = neural_ctx[_NEURAL_CTX]()
         train_dev_get(ctx, h, dst, count)
+        hold.give()
     return PythonObject(count)
 
 
@@ -404,11 +418,13 @@ def ce_loss_binding(
     var label_smoothing = Float32(Float64(py=params[6]))
     var count = 0
     with GILReleased(Python()):
+        var hold = DeviceWorkHold(device_work_entry())
         var ctx = neural_ctx[_NEURAL_CTX]()
         count = identical_ce_loss_host(
             ctx, lp, rp, dp, xp, tp, n_rows, vocab, ignore_index, reduction,
             num_items, want_grad, label_smoothing,
         )
+        hold.give()
     return PythonObject(count)
 
 
@@ -598,10 +614,12 @@ def accumulate_binding(
     var t_tokens = Int(py=params[2])
     var count = 0
     with GILReleased(Python()):
+        var hold = DeviceWorkHold(device_work_entry())
         var ctx = neural_ctx[_NEURAL_CTX]()
         count = parallel_accumulate_host(
             ctx, _f32_ptr(a[0]), _f32_ptr(a[1]), n, steps, t_tokens,
         )
+        hold.give()
     return PythonObject(count)
 
 
@@ -636,11 +654,13 @@ def neural_rng_binding(
     var pb = Float32(Float64(py=params[7]))
     var count = 0
     with GILReleased(Python()):
+        var hold = DeviceWorkHold(device_work_entry())
         var ctx = neural_ctx[_NEURAL_CTX]()
         count = neural_rng_host(
             ctx, _f32_ptr(a[0]), _f32_ptr(a[1]), n, offset, seed_lo, seed_hi,
             stream_id, kind, pa, pb,
         )
+        hold.give()
     return PythonObject(count)
 
 
@@ -673,12 +693,14 @@ def chunked_lm_head_v2_loss_binding(
     var width = Int(py=params[2])
     var count = 0
     with GILReleased(Python()):
+        var hold = DeviceWorkHold(device_work_entry())
         var ctx = neural_ctx[_NEURAL_CTX]()
         count = chunked_lm_head_v2_loss_host(
             ctx, _f32_ptr(a[0]), _f32_ptr(a[1]), _f32_ptr(a[2]),
             _f32_ptr(a[3]), _f32_ptr(a[4]), _i32_ptr(a[5]),
             rows, vocab, width,
         )
+        hold.give()
     return PythonObject(count)
 
 
@@ -693,12 +715,14 @@ def chunked_lm_head_v2_train_binding(
     var width = Int(py=params[2])
     var count = 0
     with GILReleased(Python()):
+        var hold = DeviceWorkHold(device_work_entry())
         var ctx = neural_ctx[_NEURAL_CTX]()
         count = chunked_lm_head_v2_train_host(
             ctx, _f32_ptr(a[0]), _f32_ptr(a[1]), _f32_ptr(a[2]),
             _f32_ptr(a[3]), _f32_ptr(a[4]), _f32_ptr(a[5]),
             _f32_ptr(a[6]), _i32_ptr(a[7]), rows, vocab, width,
         )
+        hold.give()
     return PythonObject(count)
 
 

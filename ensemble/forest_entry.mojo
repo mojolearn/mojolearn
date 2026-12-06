@@ -17,6 +17,7 @@ from checks.numerics import GLOBAL_NUMERIC_MODE
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
 from core.entry_table import entry_op_plain, entry_op_gil_free
 from core.native_descriptor_call import native_descriptor_report
+from core.device_work_lock import DeviceWorkHold, device_work_entry
 from core.shared_slot import SharedSlot
 from core.trees_entry_table import TreesEntryKey
 from core.gbdt_entry_table import gbdt_vendor_word
@@ -297,7 +298,13 @@ def forest_entry_dispatch[I: ForestImage](operation_word: Int, aa: Int, na: Int,
             raise Error("forest entry: invalid request spans")
         if (na > 0 and not aa) or (np > 0 and (not pp or not ff)):
             raise Error("forest entry: null request span")
+        # THE DEVICE-WORK LOCK (lane device-lock, core/device_work_lock.mojo): the dispatch every forest image's
+        # entry runs (the Python image entries after their GIL release, the C library's `*_entry_native`) holds the
+        # device's lock in a binary compiled for a GPU (0, nothing, in a host binary); this body never touches the
+        # GIL, so a holder never changes its GIL state
+        var hold = DeviceWorkHold(device_work_entry())
         var value = _run[I](operation, aa, na, pp, np, ff, free)
+        hold.give()
         MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = value
         return 0
     except problem:

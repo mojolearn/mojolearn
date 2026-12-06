@@ -11,6 +11,8 @@ from bindings.neural_descriptor_pyapi_door import neural_descriptor_capsule
 from std.os import abort
 from std.python import Python, PythonObject
 from std.python._cpython import GILReleased
+# THE DEVICE-WORK LOCK (audit-device-lock; core/device_work_lock.mojo): door-level, inside every GIL release here
+from bindings.py_device_work_released import DeviceWorkReleased
 from std.python.bindings import PythonModuleBuilder
 from bindings.py_entry_common import entry_numeric_mode, entry_vendor
 from std.memory import bitcast
@@ -34,7 +36,7 @@ def run_binding(arena_addr: PythonObject, arena_len: PythonObject, prog_addr: Py
     var s = Int(py=stages)
     if fa == 0 or qa == 0 or n < 0 or s < 0:
         raise Error("x_metrics: invalid program buffers")
-    with GILReleased(Python()):
+    with DeviceWorkReleased():
         run_program_device(fa, n, qa, s)
     return PythonObject(s)
 
@@ -52,7 +54,7 @@ def run_out_binding(arena_addr: PythonObject, arena_len: PythonObject, prog_addr
     var no = Int(py=nouts)
     if fa == 0 or qa == 0 or oa == 0 or n < 0 or s < 0 or no < 0:
         raise Error("x_metrics: invalid program buffers")
-    with GILReleased(Python()):
+    with DeviceWorkReleased():
         run_program_device_out(fa, n, qa, s, oa, no)
     return PythonObject(s)
 
@@ -73,7 +75,7 @@ def run_ranges_binding(arena_addr: PythonObject, prog_addr: PythonObject, sizes:
     var oa = Int(py=outs_addr)
     if fa == 0 or qa == 0 or n < 0 or s < 0 or ni < 0 or no < 0:
         raise Error("x_metrics: invalid program buffers")
-    with GILReleased(Python()):
+    with DeviceWorkReleased():
         run_program_device_ranges(fa, n, qa, s, ia, ni, oa, no)
     return PythonObject(s)
 

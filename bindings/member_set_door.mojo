@@ -103,6 +103,7 @@ from bindings.prep_native_estimator_door import prep_native_context
 from bindings.member_scope_door import member_scope_word, member_pin_take, member_pin_return
 from bindings.py_balanced import py_call, py_type, py_get, py_setitem
 from core.device_route import DEVICE_CPU
+from core.device_work_lock import device_work_at
 from core.member_set_run import (
     MemberSetRun, member_set_run_tests, member_set_run_host, member_set_run_width, member_set_prepare,
     member_set_fit_free, member_set_turn, member_set_first_failure, member_set_run_release, MEMBER_SET_LACKING,
@@ -871,6 +872,16 @@ def _member_held_call(mut opened: MemberHeldCall, x: Int, n: Int, d: Int, contex
     var plan_member = opened.held.plan.member
     var operation = opened.operation
     if opened.gil_free:
+        # THE DEVICE WORK WORD (lane audit-tfix4, 2026-12-06; core/device_work_lock.mojo THE RULE): a member on a GPU
+        # route runs on its image's one process DeviceContext with the GIL released, as the msel fit, the causal
+        # member fits and the base helpers do; those hold the word since lane TFIX4, this call (every meta door's
+        # held predict, SHAP's member, the explainers) did not, so another thread's held GPU work enqueued on the
+        # same context at once. Address read once per call with the GIL held; a CPU route takes nothing.
+        # Lane device-lock: the CORE holds it (core/member_abi.mojo `member_call` on a ref with a work address): this
+        # kind is kind-exactly GIL-free, so its entries never change the GIL state under the hold, and the door only
+        # names the address on its copy of the ref.
+        if not opened.host:
+            plan_member.work = device_work_at(1)
         try:
             with GILReleased(Python()):
                 _ = member_call(plan_member, operation, call)

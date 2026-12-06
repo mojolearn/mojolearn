@@ -15,6 +15,8 @@ from core.experiment_guards_base import BASE_GUARDS_OK
 from std.os import abort
 from std.python import Python, PythonObject
 from std.python._cpython import GILReleased, PyObjectPtr
+# THE DEVICE-WORK LOCK (audit-device-lock; core/device_work_lock.mojo): door-level, inside every GIL release here
+from bindings.py_device_work_released import DeviceWorkReleased
 from std.python.bindings import PythonModuleBuilder
 from bindings.py_entry_common import entry_numeric_mode, entry_vendor
 from bindings.statespace_door import (
@@ -48,7 +50,7 @@ def x_statespace_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> PyOb
             var req = ss_request_read(job.words_addr(), len(job.words))
             var failure = String("")
             try:
-                with GILReleased(Python()):
+                with DeviceWorkReleased():
                     try:
                         ss_run_device(req)
                     except error:

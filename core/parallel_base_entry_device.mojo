@@ -47,7 +47,20 @@ def shard_topk_merge_f32_device_run(ta: Int, s_count: Int, nq: Int, kk: Int, od:
     return device_shard_topk_merge_f32(ctx, tp, s_count, nq, kk, od, oi)
 
 
+from core.device_work_lock import DeviceWorkHold, device_work_entry
+
+
 def parallel_base_device_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
+    ff: Int, nf: Int, result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
+    """THE DEVICE-WORK LOCK (lane device-lock, core/device_work_lock.mojo): held around the body, for every adapter
+    (the calling thread's plan root's lock; rank workers open their own contexts and take nothing)."""
+    var hold = DeviceWorkHold(device_work_entry())
+    var status = _parallel_base_device_v1_body(operation, aa, na, pp, np, ff, nf, result, context, sink)
+    hold.give()
+    return status
+
+
+def _parallel_base_device_v1_body(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
     ff: Int, nf: Int, result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
     try:
         parallel_check_spans(PARALLEL_TABLE_BASE, operation, aa, na, pp, np, nf, result)

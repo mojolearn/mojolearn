@@ -19,6 +19,8 @@ from core.experiment_guards_base import BASE_GUARDS_OK
 from std.os import abort
 from std.python import Python, PythonObject
 from std.python._cpython import GILReleased, PyObjectPtr
+# THE DEVICE-WORK LOCK (audit-device-lock; core/device_work_lock.mojo): door-level, inside every GIL release here
+from bindings.py_device_work_released import DeviceWorkReleased
 from std.python.bindings import PythonModuleBuilder
 from bindings.py_entry_common import entry_numeric_mode, entry_vendor
 from bindings.pde_door import x_pde_prepare, x_pde_finish, x_pde_python_error, x_pde_run_elsewhere
@@ -37,7 +39,7 @@ def x_pde_run_binding(words: PythonObject, count: PythonObject) raises -> Python
     var address = Int(py=words)
     var n = Int(py=count)
     var failure = String("")
-    with GILReleased(Python()):
+    with DeviceWorkReleased():
         try:
             pde_run_device(pde_request_read(address, n))
         except error:
@@ -61,7 +63,7 @@ def x_pde_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> PyObjectPtr
         if job.run_here:
             var request = pde_request_read(job.words_addr(), len(job.words))
             try:
-                with GILReleased(Python()):
+                with DeviceWorkReleased():
                     pde_run_device(request)
             except released_error:
                 # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too

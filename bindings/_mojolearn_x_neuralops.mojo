@@ -20,6 +20,8 @@ from core.experiment_guards_base import BASE_GUARDS_OK
 from std.os import abort
 from std.python import Python, PythonObject
 from std.python._cpython import GILReleased, PyObjectPtr
+# THE DEVICE-WORK LOCK (audit-device-lock; core/device_work_lock.mojo): door-level, inside every GIL release here
+from bindings.py_device_work_released import DeviceWorkReleased
 from std.python.bindings import PythonModuleBuilder
 from bindings.py_entry_common import entry_numeric_mode, entry_vendor
 from bindings.neuralops_door import (
@@ -41,7 +43,7 @@ def x_neuralops_run_binding(words: PythonObject, count: PythonObject) raises -> 
     var address = Int(py=words)
     var n = Int(py=count)
     var failure = String("")
-    with GILReleased(Python()):
+    with DeviceWorkReleased():
         try:
             no_run_device(no_program_read(address, n))
         except error:
@@ -65,7 +67,7 @@ def x_neuralops_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> PyObj
         if job.run_here:
             var program = no_program_read(job.words_addr(), len(job.words))
             try:
-                with GILReleased(Python()):
+                with DeviceWorkReleased():
                     no_run_device(program)
             except released_error:
                 # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too

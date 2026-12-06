@@ -40,6 +40,7 @@ from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.neural_context import process_ctx
 from core.shared_slot import SharedSlot
+from core.device_work_lock import DeviceWorkHold, device_work_entry
 
 #: IDN_HPDEV_FOLDS: the fold and index helpers on the device (see
 #: `bindings/hotpath_device.mojo`, which imports it from here).
@@ -132,10 +133,21 @@ def base_helpers_device_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
     ff: Int, nf: Int, result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
     """The GPU base binding's base helper entry (`BASE_HELPERS_ABI`):
     addresses aa[0:na], Int words pp[0:np], no float words. Writes the run's
-    answer to result; a refusal goes to sink."""
+    answer to result; a refusal goes to sink.
+
+    THE DEVICE-WORK LOCK (lane device-lock, core/device_work_lock.mojo; moved
+    here from the Python wrappers of bindings/base_helpers_released_unpack.mojo,
+    so every adapter's call holds it): the run holds the device's lock, given
+    back on the raising path too (the hold's destructor). This entry touches no
+    Python, so the holder never changes its GIL state. One named-slot read per
+    call (no state carries the address; the TFIX4 wrappers paid the same) plus
+    the take; a nested call (a search's fold check under its fit) is one more
+    level."""
     try:
         base_check_spans(operation, aa, na, pp, np, nf, result)
+        var hold = DeviceWorkHold(device_work_entry())
         var value = base_helpers_device_dispatch(operation, aa, pp)
+        hold.give()
         MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = value
         return 0
     except problem:

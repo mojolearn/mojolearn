@@ -7,6 +7,8 @@ and box the result."""
 from std.memory import bitcast
 from std.python import Python, PythonObject
 from std.python._cpython import GILReleased
+# THE DEVICE-WORK LOCK (audit-device-lock; core/device_work_lock.mojo): door-level, inside every GIL release here
+from bindings.py_device_work_released import DeviceWorkReleased
 
 from svm.impl.svc_rows import (
     EPI_BINARY_CODES,
@@ -84,7 +86,7 @@ def svc_pair_epilogue_device_binding(
         if (ra == 0 and nor != nsr) or (ca == 0 and noc != nsc):
             raise Error("svc gather: an identity axis must keep its length")
         var sa = Int(py=dec_addr)
-        with GILReleased(Python()):
+        with DeviceWorkReleased():
             device_gather(sa, nsr, nsc, ra, nor, ca, noc, dst)
         return PythonObject(nor)
     if mode == GLUE_SELECT:
@@ -96,7 +98,7 @@ def svc_pair_epilogue_device_binding(
         var cb = Int(py=pairs_addr)
         var la = Int(py=ab_addr)
         var count = 0
-        with GILReleased(Python()):
+        with DeviceWorkReleased():
             count = device_select(ca, n, ci, cj, cb, dst, la, cout)
         return PythonObject(count)
     if mode == GLUE_FOLD:
@@ -110,7 +112,7 @@ def svc_pair_epilogue_device_binding(
         var pa2 = Int(py=pairs_addr)
         var la = Int(py=ab_addr)
         var npos = 0
-        with GILReleased(Python()):
+        with DeviceWorkReleased():
             npos = device_fold_split(ia, pa2, la, m, begin, end, dst, lo)
         return PythonObject(npos)
     if mode == GLUE_FOLD_FINISH:
@@ -120,7 +122,7 @@ def svc_pair_epilogue_device_binding(
         var da2 = Int(py=dec_addr)
         var pa2 = Int(py=pairs_addr)
         var la = Int(py=ab_addr)
-        with GILReleased(Python()):
+        with DeviceWorkReleased():
             device_fold_finish(da2, pa2, la, ca, m, dst, lba)
         return PythonObject(m)
     if mode == GLUE_C_ROWS:
@@ -130,7 +132,7 @@ def svc_pair_epilogue_device_binding(
         var swa = Int(py=dec_addr)
         var coa = Int(py=pairs_addr)
         var cwa = Int(py=ab_addr)
-        with GILReleased(Python()):
+        with DeviceWorkReleased():
             device_c_rows(swa, coa, cwa, k, c, n, dst)
         return PythonObject(n)
     var n = _ix(params[1])
@@ -148,7 +150,7 @@ def svc_pair_epilogue_device_binding(
         check_pairs(pa, n_pairs, k)
     var da = Int(py=dec_addr)
     var aa = Int(py=ab_addr) if mode == EPI_PROBA or mode == EPI_LOG_PROBA else 0
-    with GILReleased(Python()):
+    with DeviceWorkReleased():
         device_pair_epilogue(mode, da, n, n_pairs, k, pa, aa, label1, dst)
     return PythonObject(n)
 
@@ -165,7 +167,7 @@ def svc_platt_train_device_binding(
     var la = Int(py=labels_addr)
     if count == 0:
         raise Error("svc_platt_train: no decision values")
-    with GILReleased(Python()):
+    with DeviceWorkReleased():
         device_platt_train(da, la, count, oa)
     return PythonObject(count)
 
@@ -183,7 +185,7 @@ def svc_splitmix_perm_device_binding(
     var lo = _ix(seed_lo)
     var hi = _ix(seed_hi)
     var dst = Int(py=out_addr)
-    with GILReleased(Python()):
+    with DeviceWorkReleased():
         device_splitmix_perm(dst, count, lo, hi)
     return PythonObject(count)
 

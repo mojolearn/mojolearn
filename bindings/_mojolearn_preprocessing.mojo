@@ -7,6 +7,8 @@ from preprocessing.mojolearn_preprocessing_run import ptr
 from std.os import abort
 from std.python import Python, PythonObject
 from std.python._cpython import GILReleased
+# THE DEVICE-WORK LOCK (audit-device-lock; core/device_work_lock.mojo): door-level, inside every GIL release here
+from bindings.py_device_work_released import DeviceWorkReleased
 from std.python.bindings import PythonModuleBuilder
 from bindings.py_entry_common import entry_numeric_mode, entry_vendor
 from bindings.image_identity_pack import image_identity_register
@@ -42,7 +44,7 @@ def fit_binding(x_addr: PythonObject, out_addr: PythonObject, params: PythonObje
     # scan on the device), no host List copy or host walk of X
     var x = ptr(Int(py=x_addr))
     var output = ptr(Int(py=out_addr))
-    with GILReleased(Python()):
+    with DeviceWorkReleased():
         minmax_fit_refusing(x,n,d,lower,upper,output)
     return PythonObject(5*d)
 
@@ -65,7 +67,7 @@ def transform_binding(
     var scale = ptr(Int(py=scale_addr))
     var offset = ptr(Int(py=min_addr))
     var output = ptr(Int(py=out_addr))
-    with GILReleased(Python()):
+    with DeviceWorkReleased():
         minmax_transform_refusing(x,scale,offset,output,n,d,inverse,clip,lower,upper)
     return PythonObject(n*d)
 
@@ -81,7 +83,7 @@ def standard_fit_binding(x_addr: PythonObject, out_addr: PythonObject, params: P
     validate_standard(n,d,with_mean,with_std)
     var x = ptr(Int(py=x_addr))
     var output = ptr(Int(py=out_addr))
-    with GILReleased(Python()):
+    with DeviceWorkReleased():
         standard_fit_refusing(x,n,d,with_mean,with_std,output)
     return PythonObject(3*d)
 
@@ -103,7 +105,7 @@ def standard_transform_binding(
     var mean = ptr(Int(py=mean_addr))
     var scale = ptr(Int(py=scale_addr))
     var output = ptr(Int(py=out_addr))
-    with GILReleased(Python()):
+    with DeviceWorkReleased():
         standard_transform_refusing(x,mean,scale,output,n,d,inverse,with_mean,with_std)
     return PythonObject(n*d)
 
@@ -122,7 +124,7 @@ def fit_direct_binding(x_addr: PythonObject, out_addr: PythonObject, params: Pyt
     var x = ptr(Int(py=x_addr))
     var output = ptr(Int(py=out_addr))
     var ok = 0
-    with GILReleased(Python()):
+    with DeviceWorkReleased():
         ok = minmax_fit_direct(x,n,d,lower,upper,output)
     return PythonObject(ok)
 
@@ -140,7 +142,7 @@ def standard_fit_direct_binding(x_addr: PythonObject, out_addr: PythonObject, pa
     var x = ptr(Int(py=x_addr))
     var output = ptr(Int(py=out_addr))
     var ok = 0
-    with GILReleased(Python()):
+    with DeviceWorkReleased():
         ok = standard_fit_direct(x,n,d,with_mean,with_std,output)
     return PythonObject(ok)
 
@@ -167,7 +169,7 @@ def transform_direct_binding(
     var offset = ptr(Int(py=min_addr))
     var output = ptr(Int(py=out_addr))
     var ok = 0
-    with GILReleased(Python()):
+    with DeviceWorkReleased():
         ok = minmax_transform_direct(x,scale,offset,output,n,d,inverse,clip,lower,upper)
     return PythonObject(ok)
 
@@ -192,7 +194,7 @@ def standard_transform_direct_binding(
     var scale = ptr(Int(py=scale_addr))
     var output = ptr(Int(py=out_addr))
     var ok = 0
-    with GILReleased(Python()):
+    with DeviceWorkReleased():
         ok = standard_transform_direct(x,mean,scale,output,n,d,inverse,with_mean,with_std)
     return PythonObject(ok)
 
@@ -222,7 +224,7 @@ def standard_fit_transform_binding(
     var stats = ptr(Int(py=stats_addr))
     var output = ptr(Int(py=out_addr))
     var ok = 0
-    with GILReleased(Python()):
+    with DeviceWorkReleased():
         ok = standard_fit_transform_direct(x,n,d,with_mean,with_std,stats,output)
     return PythonObject(ok)
 
@@ -247,7 +249,7 @@ def minmax_fit_transform_binding(
     var stats = ptr(Int(py=stats_addr))
     var output = ptr(Int(py=out_addr))
     var ok = 0
-    with GILReleased(Python()):
+    with DeviceWorkReleased():
         ok = minmax_fit_transform_direct(x,n,d,lower,upper,clip,stats,output)
     return PythonObject(ok)
 

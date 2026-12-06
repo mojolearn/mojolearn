@@ -129,6 +129,7 @@ candidates, bagged members) on its own workers, one `MemberCall` per worker.
 """
 from core.device_route import DeviceRoute, DEVICE_CPU
 from core.entry_table import EntryRef, entry_ref_call, entry_ref_unresolved
+from core.device_work_lock import DeviceWorkHold
 from core.member_families import (
     MEMBER_OPERATION_COUNT, MEMBER_FAMILY_COUNT, member_table, member_table_resolve, member_family_name,
 )
@@ -940,13 +941,32 @@ struct MemberCall(Movable):
         return self.route.device == DEVICE_CPU
 
 
-@fieldwise_init
 struct MemberRef(ImplicitlyCopyable, Movable):
     """A family's member entry of one image, resolved once (two words) plus
     its capability mask. The caller's member owner holds it beside the
-    member's `DeviceRoute` and state handle."""
+    member's `DeviceRoute` and state handle.
+
+    `work` (lane device-lock, 2026-12-06): the device-work table address
+    (core/device_work_lock.mojo) `member_call` holds the lock with, resolved
+    ONCE where the route is built (core/member_route_resolve.mojo
+    `member_route`, the C library's and the Mojo API's states); 0 takes
+    nothing (a CPU route, and every ref built with two words: the Python
+    doors' members, whose doors hold the lock themselves after their GIL
+    release, because a kind's union mask cannot promise that its entries never
+    release the GIL inside)."""
     var entry: EntryRef
     var capabilities: Int
+    var work: Int
+
+    def __init__(out self, entry: EntryRef, capabilities: Int):
+        self.entry = entry
+        self.capabilities = capabilities
+        self.work = 0
+
+    def __init__(out self, entry: EntryRef, capabilities: Int, work: Int):
+        self.entry = entry
+        self.capabilities = capabilities
+        self.work = work
 
     def can(self, capability: Int) -> Bool:
         """ONE capability bit is set (with a mask of several: any of them)."""
@@ -1014,9 +1034,16 @@ def member_publish[family: Int](mode: Int, vendor: Int, publisher: Int, entry: N
 def member_call(member: MemberRef, operation: Int, mut call: MemberCall) raises -> Int:
     """One member operation: one indirect call, the `MemberCall` passed by
     address from the caller's frame. No heap allocation, no table read. A
-    refusal of the family is raised here with the family's words."""
+    refusal of the family is raised here with the family's words.
+
+    THE DEVICE-WORK LOCK (lane device-lock; core/device_work_lock.mojo): a ref
+    that carries a work address (a GPU route built by `member_route`) holds the
+    device's lock for the operation, re-entrant for a META's nested member
+    calls; a CPU route pays the one compare inside `device_work_take`."""
     var address: Array[Int, 1] = [Int(MutPointer(to=call))]
+    var hold = DeviceWorkHold(member.work)
     var result = entry_ref_call(member.entry, operation, Int(address.unsafe_ptr()), 1, 0, 0, 0, 0)
+    hold.give()
     # Integer addresses carry no lifetime: keep the envelope past the call.
     _ = address
     return result

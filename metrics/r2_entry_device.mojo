@@ -82,7 +82,19 @@ def _regression_error_value(operation: Int, y: List[Float32], yh: List[Float32],
     return regression_error_host[False, True](y, yh, n)
 
 
+from core.device_work_lock import DeviceWorkHold, device_work_entry
+
+
 def metrics_r2_device_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
+    ff: Int, nf: Int, result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
+    """THE DEVICE-WORK LOCK (lane device-lock, core/device_work_lock.mojo): held around the body, for every adapter."""
+    var hold = DeviceWorkHold(device_work_entry())
+    var status = _metrics_r2_device_v1_body(operation, aa, na, pp, np, ff, nf, result, context, sink)
+    hold.give()
+    return status
+
+
+def _metrics_r2_device_v1_body(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
     ff: Int, nf: Int, result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
     """The R^2 entry of this image's metrics table (`METRICS_R2_ABI`), for
     native callers in other modules; the caller releases the GIL."""

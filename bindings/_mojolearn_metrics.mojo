@@ -43,6 +43,7 @@ wrappers without a leg to point at.
 
 # DEVIATION 2486: shared byte-preserving host copies.
 from core.experiment_guards_base import BASE_GUARDS_OK
+from core.device_work_lock import DeviceWorkHold, device_work_entry
 from bindings.device_plan_binding_pack import device_plan_log_binding, device_plan_native_api_v1_binding
 from metrics.metrics_loads_run import _f32_ptr, _i32_ptr, _load_i32, _load_f32
 # lane FW-MS wave 6: `confusion_matrix_run` is called by metrics/cluster_entry_device.mojo (CLUSTER_OP_CONFUSION)
@@ -115,7 +116,10 @@ def _cluster_export(operation: Int, y_true_addr: PythonObject, y_pred_addr: Pyth
     var dst = ClusterFloatPtr(unsafe_from_address=Int(out.unsafe_ptr()))
     var count = 0
     with GILReleased(Python()):
+        # THE DEVICE-WORK LOCK (lane device-lock, core/device_work_lock.mojo; door-level, no core entry yet)
+        var hold = DeviceWorkHold(device_work_entry())
         count = metrics_cluster_device_run(operation, yt, yp, n, lower, upper, beta, dst)
+        hold.give()
     if count == 3:
         return Python.tuple(PythonObject(out[0]), PythonObject(out[1]), PythonObject(out[2]))
     return PythonObject(out[0])
@@ -405,7 +409,9 @@ def metric_slots_binding(
     var values = List[Float64]()
     var count = 0
     with GILReleased(Python()):
+        var hold = DeviceWorkHold(device_work_entry())
         count = metric_slot_run(o, a, s, i, f, o_words, values)
+        hold.give()
     if o == MS_HCV:
         return Python.tuple(PythonObject(values[0]), PythonObject(values[1]), PythonObject(values[2]))
     if len(values) > 0:
@@ -419,7 +425,9 @@ def metric_slot_create_binding(n_words: PythonObject) raises -> PythonObject:
     var n = Int(py=n_words)
     var id = 0
     with GILReleased(Python()):
+        var hold = DeviceWorkHold(device_work_entry())
         id = metric_slot_create(n)
+        hold.give()
     return PythonObject(id)
 
 

@@ -495,7 +495,19 @@ def msel_helpers_device_dispatch(op: Int, aa: Int, pp: Int) raises -> Int:
     raise Error("model-selection helpers: unknown operation " + String(op))
 
 
+from core.device_work_lock import DeviceWorkHold, device_work_entry
+
+
 def msel_helpers_device_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
+    ff: Int, nf: Int, result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
+    """THE DEVICE-WORK LOCK (lane device-lock, core/device_work_lock.mojo): held around the body, for every adapter."""
+    var hold = DeviceWorkHold(device_work_entry())
+    var status = _msel_helpers_device_v1_body(operation, aa, na, pp, np, ff, nf, result, context, sink)
+    hold.give()
+    return status
+
+
+def _msel_helpers_device_v1_body(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
     ff: Int, nf: Int, result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
     """The GPU base binding's model-selection helper entry
     (`MSEL_HELPERS_ABI`): addresses aa[0:na], Int words pp[0:np], no float

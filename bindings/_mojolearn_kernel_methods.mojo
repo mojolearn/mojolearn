@@ -38,6 +38,8 @@ from core.hostptr import f32_ptr, f64_ptr, i32_ptr, copy_f32, read_f32, read_i32
 from core.device_query_x import QueryFold
 from std.python import Python, PythonObject
 from std.python._cpython import GILReleased
+# THE DEVICE-WORK LOCK (audit-device-lock; core/device_work_lock.mojo): door-level, inside every GIL release here
+from bindings.py_device_work_released import DeviceWorkReleased
 from std.python.bindings import PythonModuleBuilder
 from bindings.py_entry_common import entry_numeric_mode, entry_vendor
 
@@ -174,7 +176,7 @@ def kernel_ridge_fit_binding(
         # of each weight rounded once to float32 (formerly Python's loop)
         sw = km_sqrt_weights(f64_ptr(Int(py=addrs[4])), n)
     var info = 0
-    with GILReleased(Python()):
+    with DeviceWorkReleased():
         info = _kernel_ridge_fit_run(x, y, n, d, t, kp, alpha, dp, sp, sw)
     return PythonObject(info)
 
@@ -238,7 +240,7 @@ def kernel_ridge_predict_binding(
     var model = KernelRidgeModel(
         dual^, x_fit^, n, d, t, kernel, degree, gamma, coef0, alpha, info
     )
-    with GILReleased(Python()):
+    with DeviceWorkReleased():
         _kernel_ridge_predict_run(model, x_new, q, op)
     return PythonObject(0)
 
@@ -299,7 +301,7 @@ def kernel_ridge_fit_ptr_binding(
         # weights (`_krr_sqrt_weights_dev`), not in a host loop
         waddr = Int(f64_ptr(Int(py=addrs[4])))
     var result: Tuple[Int, Int32, Int32]
-    with GILReleased(Python()):
+    with DeviceWorkReleased():
         result = kernel_ridge_fit_ptr_run(
             xaddr, yaddr, n, d, t, kp, alpha, dp, sp, waddr, fold, xfit_addr
         )
@@ -348,7 +350,7 @@ def kernel_ridge_predict_ptr_binding(
     )
     var q = Int(py=params[9])
     var words: Tuple[Int32, Int32]
-    with GILReleased(Python()):
+    with DeviceWorkReleased():
         var trace = IdentityTrace()
         words = kernel_ridge_predict_ptr_into(xfaddr, daddr, xnaddr, n, d, t, kp, q, op, trace, fold)
         _ = xfaddr  # keep the Python object alive through the native call above
@@ -371,7 +373,7 @@ def kernel_ridge_resident_prepare_binding(
     var d = Int(py=params[1])
     var t = Int(py=params[2])
     var handle: Int
-    with GILReleased(Python()):
+    with DeviceWorkReleased():
         handle = kernel_ridge_resident_prepare(xfaddr, daddr, n, d, t)
     return PythonObject(handle)
 
@@ -413,7 +415,7 @@ def kernel_ridge_predict_resident_binding(
     var q = Int(py=params[9])
     var h = Int(py=handle)
     var words: Tuple[Int32, Int32]
-    with GILReleased(Python()):
+    with DeviceWorkReleased():
         var trace = IdentityTrace()
         words = kernel_ridge_predict_resident(h, xnaddr, n, d, t, kp, q, op, trace)
     return Python.list(Int(words[0]), Int(words[1]))
@@ -458,7 +460,7 @@ def nystroem_fit_transform_ptr_binding(
     var q = Int(py=params[6])
     var seed = UInt64(Int(py=params[7]))
     var sweeps = 0
-    with GILReleased(Python()):
+    with DeviceWorkReleased():
         sweeps = km_nystroem_fit_transform_ptr_run(xaddr, n, d, kp, q, seed, cp, ip, np_, evp, ecp, sp, op)
         _ = xaddr  # keep the Python object alive through the native call above
     return PythonObject(sweeps)
@@ -531,7 +533,7 @@ def nystroem_fit_binding(
     var seed = UInt64(Int(py=params[7]))
     var x = read_f32(Int(xp), max(0, n * d))
     var sweeps = 0
-    with GILReleased(Python()):
+    with DeviceWorkReleased():
         sweeps = _nystroem_fit_run(
             x, n, d, kp, q, seed, cp, ip, np_, evp, ecp, sp
         )
@@ -577,7 +579,7 @@ def nystroem_fit_ptr_binding(
     var q = Int(py=params[6])
     var seed = UInt64(Int(py=params[7]))
     var sweeps = 0
-    with GILReleased(Python()):
+    with DeviceWorkReleased():
         sweeps = km_nystroem_fit_ptr_run(xaddr, n, d, kp, q, seed, cp, ip, np_, evp, ecp, sp)
         _ = xaddr  # keep the Python object alive through the native call above
     return PythonObject(sweeps)
@@ -647,12 +649,12 @@ def nystroem_transform_binding(
     comptime if KM_FAST_PTR_IN:
         if xaddr == 0:
             raise Error("nystroem_transform: null X address")
-        with GILReleased(Python()):
+        with DeviceWorkReleased():
             nystroem_transform_ptr_run(model, xaddr, m, op)
             _ = model  # keep the Python object alive through the native call above
     else:
         var x = read_f32(xaddr, max(0, m * d))
-        with GILReleased(Python()):
+        with DeviceWorkReleased():
             _nystroem_transform_run(model, x, m, op)
     return PythonObject(0)
 
@@ -702,7 +704,7 @@ def rbf_sampler_fit_binding(
     var q = Int(py=params[1])
     var gamma = Float32(Float64(py=params[2]))
     var seed = UInt64(Int(py=params[3]))
-    with GILReleased(Python()):
+    with DeviceWorkReleased():
         _rbf_sampler_fit_run(d, q, gamma, seed, wp, bp, sp)
     return PythonObject(0)
 
@@ -760,13 +762,13 @@ def rbf_sampler_transform_binding(
     comptime if KM_FAST_PTR_IN:
         if xaddr == 0:
             raise Error("rbf_sampler_transform: null X address")
-        with GILReleased(Python()):
+        with DeviceWorkReleased():
             var trace = IdentityTrace()
             rbf_sampler_transform_ptr_into(model, xaddr, m, op, trace)
             _ = model  # keep the Python object alive through the native call above
     else:
         var x = read_f32(xaddr, max(0, m * d))
-        with GILReleased(Python()):
+        with DeviceWorkReleased():
             _rbf_sampler_transform_run(model, x, m, op)
     return PythonObject(0)
 

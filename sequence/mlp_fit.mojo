@@ -654,16 +654,23 @@ def mlp_fit[E: Exec](
     else:
         dX = ex.alloc(N * D)
         ex.upload(dX, X, N * D)
-    var dY = ex.alloc(N * O)
+    # THE STORED TARGET WIDTH (lane audit-tfix4, 2026-12-06; autograd/model.mojo model_fit's rule): a classifier's
+    # one-hot rows (y_codes 1, O classes) were made for the whole fit once, N x O words on the device; the fit now
+    # keeps the N codes as float values (YW = 1, OP_ONE_HOT's i1 = 1 words) and expands each batch's gathered codes to
+    # its (B, O) rows in one OP_ONE_HOT launch (i1 = 2): memory N x O -> N + bs x O, one launch a batch more, the same
+    # 0/1 words in the same rows (bits unchanged on every column).
+    var expand = y_codes == 1 and O > 1
+    var YW = 1 if expand else O
+    var dY = ex.alloc(N * YW)
     if y_codes == 1 or (y_codes == 2 and O == 1):
         var dC = ex.alloc(N)
         ex.upload(dC, Y, N)
         var oh = Args()
         oh.p0 = dC
         oh.p1 = dY
-        oh.i0 = O
-        oh.i1 = 1 if y_codes == 2 else 0
-        ex.launch[OP_ONE_HOT](oh, N * O)
+        oh.i0 = YW
+        oh.i1 = 1 if (y_codes == 2 or expand) else 0
+        ex.launch[OP_ONE_HOT](oh, N * YW)
     else:
         ex.upload(dY, Y, N * O)
     var P = ex.alloc(np_)
@@ -690,6 +697,9 @@ def mlp_fit[E: Exec](
     # the gradient seed p - y at the logits (OP_MLP_ROWLOSS / the loss block)
     var dlogits = ex.alloc(bs * O)
     var yb = ex.alloc(bs * O)
+    var yc = dummy_ptr()  # an expanded fit's batch codes (THE STORED TARGET WIDTH)
+    if expand:
+        yc = ex.alloc(bs)
     # Lane ag-pass5-composed (PASS5_IDEAS idea 6), AUTOGRAD_GATHER_EPOCH: when
     # the permuted copy of X and y fits (autograd/data.mojo
     # gather_epoch_fits, a memory rule), one gather per epoch writes it and
@@ -699,10 +709,10 @@ def mlp_fit[E: Exec](
     var Xp = dummy_ptr()
     var Yp = dummy_ptr()
     comptime if AUTOGRAD_GATHER_EPOCH:
-        epoch_gather = gather_epoch_fits(N, D + O)
+        epoch_gather = gather_epoch_fits(N, D + YW)
         if epoch_gather:
             Xp = ex.alloc(N * D)
-            Yp = ex.alloc(N * O)
+            Yp = ex.alloc(N * YW)
     var rowloss = ex.alloc(bs)
     var l2 = ex.alloc(L)
     var n_batches = (N + bs - 1) // bs
@@ -760,29 +770,43 @@ def mlp_fit[E: Exec](
         comptime if AUTOGRAD_GATHER_EPOCH:
             # the order changes only when shuffling: an unshuffled fit keeps epoch 0's copy
             if epoch_gather and (shuffle or it == 0):
-                gather_epoch(ex, dX, dY, didx, N, D, O, Xp, Yp)
+                gather_epoch(ex, dX, dY, didx, N, D, YW, Xp, Yp)
         for bi in range(n_batches):
             var off = bi * bs
             var B = bs if off + bs <= N else N - off
             var gathered = False
+            var codes_at = yc
             comptime if AUTOGRAD_GATHER_EPOCH:
                 if epoch_gather:
                     acts[0] = Xp + off * D
-                    yb = Yp + off * O
+                    if expand:
+                        codes_at = Yp + off
+                    else:
+                        yb = Yp + off * O
                     gathered = True
             if not gathered:
-                # X and y rows in one launch (apple2; the same copies)
+                # X and y rows in one launch (apple2; the same copies; an expanded fit's codes into yc)
                 var gx = Args()
                 gx.p0 = dX
                 gx.p1 = didx
                 gx.p2 = acts[0]
                 gx.p3 = dY
                 gx.p4 = yb
+                if expand:  # an if, never a pointer ternary
+                    gx.p4 = yc
                 gx.i0 = B
                 gx.i1 = D
                 gx.i2 = off
-                gx.i3 = O
-                ex.launch[OP_GATHER_ROWS](gx, B * (D + O))
+                gx.i3 = YW
+                ex.launch[OP_GATHER_ROWS](gx, B * (D + YW))
+            if expand:
+                # the batch's (B, O) one-hot rows from its gathered codes (float values), one launch
+                var bo = Args()
+                bo.p0 = codes_at
+                bo.p1 = yb
+                bo.i0 = O
+                bo.i1 = 2
+                ex.launch[OP_ONE_HOT](bo, B * O)
             # TOMBSTONE: MOJOLEARN_AUTOGRAD_MLP_OFF (DELETED-superseded) deleted 2026-10-19 by 6784245b2; code recoverable at 6784245b2^.
             # Restore: git apply experiments/removed/MOJOLEARN_AUTOGRAD_MLP_OFF.patch
             tape_logits = mlp_forward_autograd(tape, ex, net, P, Gr, acts, B, alpha)

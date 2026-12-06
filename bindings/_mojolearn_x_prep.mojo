@@ -10,6 +10,8 @@ from x_prep.cat_cls2 import CAT_CLS2_PACK, CAT_CLS2_PRESENT
 from std.os import abort
 from std.python import Python, PythonObject
 from std.python._cpython import GILReleased
+# THE DEVICE-WORK LOCK (audit-device-lock; core/device_work_lock.mojo): door-level, inside every GIL release here
+from bindings.py_device_work_released import DeviceWorkReleased
 from std.python.bindings import PythonModuleBuilder
 from bindings.py_entry_common import entry_numeric_mode, entry_vendor
 from bindings.image_identity_pack import image_identity_register
@@ -59,7 +61,7 @@ def run_binding(arena_addr: PythonObject, arena_len: PythonObject, prog_addr: Py
     var s = Int(py=stages)
     if fa == 0 or qa == 0 or n < 0 or s < 0:
         raise Error("x_prep: invalid program buffers")
-    with GILReleased(Python()):
+    with DeviceWorkReleased():
         run_program_device(fa, n, qa, s)
     return PythonObject(s)
 
@@ -74,7 +76,7 @@ def run_scratch_binding(arena_addr: PythonObject, arena_len: PythonObject, scrat
     var s = Int(py=stages)
     if fa == 0 or qa == 0 or n < 0 or sc < 0 or s < 0:
         raise Error("x_prep: invalid program buffers")
-    with GILReleased(Python()):
+    with DeviceWorkReleased():
         run_program_device(fa, n, qa, s, sc)
     return PythonObject(s)
 
@@ -93,7 +95,7 @@ def run_out_binding(arena_addr: PythonObject, prog_addr: PythonObject, out_addr:
     var s = Int(py=sizes[3])
     if fa == 0 or qa == 0 or n < 0 or sc < 0 or on < 0 or s < 0 or (on > 0 and oa == 0):
         raise Error("x_prep: invalid program buffers")
-    with GILReleased(Python()):
+    with DeviceWorkReleased():
         run_program_device(fa, n, qa, s, sc, oa, on)
     return PythonObject(s)
 
@@ -117,7 +119,7 @@ def run_ranges_binding(arena_addr: PythonObject, prog_addr: PythonObject, out_ad
     var no = Int(py=ranges[3])
     if fa == 0 or qa == 0 or n < 0 or sc < 0 or on < 0 or s < 0 or (on > 0 and oa == 0) or ni < 0 or no < 0:
         raise Error("x_prep: invalid program buffers")
-    with GILReleased(Python()):
+    with DeviceWorkReleased():
         run_program_device_ranges(fa, n, qa, s, sc, oa, on, ia, ni, ra, no)
     return PythonObject(s)
 
@@ -127,14 +129,14 @@ def dev_put_binding(addr: PythonObject, n_words: PythonObject) raises -> PythonO
     var a = Int(py=addr)
     var n = Int(py=n_words)
     var id: Int
-    with GILReleased(Python()):
+    with DeviceWorkReleased():
         id = X_PREP_STORE.get_or_create_ptr()[].put(x_prep_ctx(), a, n)
     return PythonObject(id)
 
 
 def dev_free_binding(id: PythonObject) raises -> PythonObject:
     var i = Int(py=id)
-    with GILReleased(Python()):
+    with DeviceWorkReleased():
         X_PREP_STORE.get_or_create_ptr()[].free(x_prep_ctx(), i)
     return PythonObject(None)
 
@@ -150,7 +152,7 @@ def dev_take_rows_binding(
     var a = Int(py=idx_addr)
     var n = Int(py=n_idx)
     var id: Int
-    with GILReleased(Python()):
+    with DeviceWorkReleased():
         id = X_PREP_STORE.get_or_create_ptr()[].take_rows(x_prep_ctx(), s, w, a, n)
     return PythonObject(id)
 
@@ -182,7 +184,7 @@ def maxabs_fit_direct_binding(x_addr: PythonObject, out_addr: PythonObject, ints
     var d = Int(py=ints[1])
     if xa == 0 or oa == 0 or n <= 0 or d <= 0 or n > (2 ** 31 - 1) // d:
         raise Error("x_prep maxabs_fit_direct: invalid buffers or shape")
-    with GILReleased(Python()):
+    with DeviceWorkReleased():
         maxabs_fit_direct(xa, n, d, oa)
     return PythonObject(2 * d)
 

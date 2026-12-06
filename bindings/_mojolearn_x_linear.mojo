@@ -18,6 +18,7 @@ from x_linear.ops_entry_device import (
 from bindings.neural_descriptor_pyapi_door import neural_descriptor_capsule
 from x_linear.tsqr_descriptor_device import X_LINEAR_TSQR_DEVICE_API
 from core.experiment_guards_linear import LINEAR_GUARDS_OK
+from core.device_work_lock import DeviceWorkHold, device_work_entry
 from bindings.device_plan_binding_pack import device_plan_log_binding, device_plan_native_api_v1_binding
 from std.os import abort
 from std.python import Python, PythonObject
@@ -84,7 +85,10 @@ def fit_binding(algo: PythonObject, x_addr: PythonObject, y_addr: PythonObject, 
     var n_fw = Int(py=dims[5])
     var n_iw = Int(py=dims[6])
     with GILReleased(Python()):
+        # THE DEVICE-WORK LOCK (lane device-lock, core/device_work_lock.mojo; door-level, no core entry yet)
+        var hold = DeviceWorkHold(device_work_entry())
         n_out = xl_fit_device_run(a, xa, ya, n, d, n_x, n_y, n_out, n_fw, n_iw, ipl, fpl, oa)
+        hold.give()
     _ = ipl^
     _ = fpl^
     return PythonObject(n_out)
@@ -104,7 +108,9 @@ def decision_binding(x_addr: PythonObject, wb_addr: PythonObject, dims: PythonOb
     var oa = Int(py=out_addr)
     var cells = 0
     with GILReleased(Python()):
+        var hold = DeviceWorkHold(device_work_entry())
         cells = xl_decision_device_run(xa, wa, n, d, k, link, oa, status)
+        hold.give()
     return PythonObject(cells)
 
 

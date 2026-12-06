@@ -2460,6 +2460,19 @@ def _model_fit_state[E: Exec, grouped: Bool, streamed: Bool, adafactor: Bool = F
     elif target_lengths:
         raise Error("ValueError: model fit: target_lengths apply to the ctc loss")
     # nn-losses-2 end
+    # THE STORED TARGET WIDTH (lane audit-tfix4, 2026-12-06). A loss that reads one-hot rows of class codes (nll, the
+    # masked cross_entropy / nll of ignore_index, multi_margin: TARGET_CODES and not the fused cross_entropy) trains on
+    # (B, O) rows, but the array fit made them for the WHOLE fit once, N x O words on the device (and nv x O for
+    # validation): a 63,490-row fit of 63,488 classes asked Metal for 16 GB (test_sequential_native_buffers, from
+    # 8a405c4cf7). Such a fit now keeps the N codes as float values (SW = 1, OP_ONE_HOT's i1 = 1 words) and expands
+    # each batch's gathered codes to its (B, O) rows in one OP_ONE_HOT launch (its i1 = 2 form), as the streamed fit
+    # already did (`one_hot`, `yc`): memory N x O -> N + bs x O, one launch a batch more for those fits only, the same
+    # 0/1 words in the same rows (bits unchanged on every column: the loss reads identical target words). The stepped
+    # instance keeps its caller's batch as it was (model_step_class_targets admits and expands one batch of rows).
+    var expand = False
+    comptime if not streamed and not stepped:
+        expand = cfg.target == TARGET_CODES and not _fused_codes(cfg) and not token and not ctc
+    var SW = 1 if expand else TW
     var dY = dummy_ptr()
     var step_classes = False  # lane care-2-neural: a step's class indices are admitted on the device (flag word)
     comptime if streamed:
@@ -2491,7 +2504,7 @@ def _model_fit_state[E: Exec, grouped: Bool, streamed: Bool, adafactor: Bool = F
             # lane care-2-neural: one more zero-filled word, the class-index flag (model_step_class_targets)
             dY = ex.alloc(N * TW + 1)
         else:
-            dY = ex.alloc(N * TW)
+            dY = ex.alloc(N * SW)
         if no_batch:
             pass  # lane p090n-step: apply_gradients reads no targets (one test a call; False for every fit)
         elif token:
@@ -2523,12 +2536,13 @@ def _model_fit_state[E: Exec, grouped: Bool, streamed: Bool, adafactor: Bool = F
                         raise Error("model fit: the class codes must be N C-contiguous int32")
                     dC = ex.alloc(N)
                     ex.upload(dC, FP(unsafe_from_address=Y.addr), N)
+                # (SW = 1 for an expanded fit: the codes as float values, expanded a batch at a time below)
                 var oh = Args()
                 oh.p0 = dC
                 oh.p1 = dY
-                oh.i0 = TW
-                oh.i1 = 1 if (cfg.target == TARGET_CODE_VALUES or TW == 1) else 0
-                ex.launch[OP_ONE_HOT](oh, N * TW)
+                oh.i0 = SW
+                oh.i1 = 1 if (cfg.target == TARGET_CODE_VALUES or SW == 1) else 0
+                ex.launch[OP_ONE_HOT](oh, N * SW)
         else:
             if Y.rows != N or Y.cols != O:
                 raise Error("model fit: y must have " + String(O) + " outputs per row")
@@ -2631,6 +2645,9 @@ def _model_fit_state[E: Exec, grouped: Bool, streamed: Bool, adafactor: Bool = F
         if cfg.target == TARGET_CODES and not _fused_codes(cfg):
             one_hot = True
             yc = ex.alloc(bs)
+    if expand:
+        # the array fit's expanded targets (THE STORED TARGET WIDTH): the batch's gathered codes, then yb's rows
+        yc = ex.alloc(bs)
     # AUTOGRAD_GATHER_EPOCH (autograd/data.mojo, lane ag-pass5-composed): one
     # gather an epoch into a permuted copy when it fits; each batch is then
     # a slice of it (xb and yb point into the copy). The same words.
@@ -2642,13 +2659,13 @@ def _model_fit_state[E: Exec, grouped: Bool, streamed: Bool, adafactor: Bool = F
         n_batches = stream[].n_batches  # xb, yb (and Lp) receive each batch's upload
     else:
         didx = ex.alloc(N)
-        epoch_gather = gather_epoch_fits(N, D + TW)
+        epoch_gather = gather_epoch_fits(N, D + SW)
         comptime if stepped:
             # lane p090n-step: the one batch is the caller's rows, read in place (no gathered copy)
             epoch_gather = False
         if epoch_gather:
             Xp = ex.alloc(N * D)
-            Yp = ex.alloc(N * TW)
+            Yp = ex.alloc(N * SW)
     # lane nn-optim: a per-step schedule's rates for every step this fit can run, filled once (host scalars)
     var per_step = nn_sched_per_step(cfg.sched)
     var step0 = step
@@ -2676,6 +2693,9 @@ def _model_fit_state[E: Exec, grouped: Bool, streamed: Bool, adafactor: Bool = F
     var nv = 0
     var vx = dummy_ptr()
     var vy = dummy_ptr()
+    var vexpand = False  # the validation codes are expanded a batch at a time into vyb (THE STORED TARGET WIDTH)
+    var VW = TW
+    var vyb = dummy_ptr()
     var vloss = dummy_ptr()
     var vcurve = dummy_ptr()
     var best_p = dummy_ptr()
@@ -2702,7 +2722,13 @@ def _model_fit_state[E: Exec, grouped: Bool, streamed: Bool, adafactor: Bool = F
             vLen = ex.alloc(nv)
             ex.upload(vLen, v.lengths.value(), nv)
         vx = ex.alloc(nv * D)
-        vy = ex.alloc(nv * TW)
+        # THE STORED TARGET WIDTH (above) for the validation rows of every fit, streamed too: nv codes as float
+        # values and one (bs, O) block expanded a validation batch, not nv x O words
+        if cfg.target == TARGET_CODES and not _fused_codes(cfg) and not token:
+            vexpand = True
+            VW = 1
+            vyb = ex.alloc(bs * TW)
+        vy = ex.alloc(nv * VW)
         upload_cast(ex, vx, v.x)
         if token:
             _token_ids(ex, v.y, nv, TW, vy, "validation y")
@@ -2716,9 +2742,9 @@ def _model_fit_state[E: Exec, grouped: Bool, streamed: Bool, adafactor: Bool = F
             var oh = Args()
             oh.p0 = codes
             oh.p1 = vy
-            oh.i0 = TW
-            oh.i1 = 1 if (cfg.target == TARGET_CODE_VALUES or TW == 1) else 0
-            ex.launch[OP_ONE_HOT](oh, nv * TW)
+            oh.i0 = VW
+            oh.i1 = 1 if (cfg.target == TARGET_CODE_VALUES or VW == 1) else 0
+            ex.launch[OP_ONE_HOT](oh, nv * VW)
             ex.free(codes)
         vloss = ex.alloc((nv + bs - 1) // bs)
         vcurve = ex.alloc(cfg.epochs)
@@ -2808,7 +2834,7 @@ def _model_fit_state[E: Exec, grouped: Bool, streamed: Bool, adafactor: Bool = F
         comptime if not streamed:
             # the order changes only when shuffling: an unshuffled fit keeps epoch 0's copy
             if epoch_gather and (cfg.shuffle or e == 0):
-                gather_epoch(ex, dX, dY, didx, N, D, TW, Xp, Yp)
+                gather_epoch(ex, dX, dY, didx, N, D, SW, Xp, Yp)
             if has_lens and (cfg.shuffle or e == 0):
                 # the lengths in this epoch's row order, one launch (op_gather_rows, one word a row)
                 var gl = Args()
@@ -2862,23 +2888,37 @@ def _model_fit_state[E: Exec, grouped: Bool, streamed: Bool, adafactor: Bool = F
                     xb = dX + off * D
                     yb = dY + off * TW
                     gathered = True
+                var codes_at = yc  # an expanded fit's batch codes (THE STORED TARGET WIDTH)
                 if epoch_gather:
                     xb = Xp + off * D
-                    yb = Yp + off * TW
+                    if expand:
+                        codes_at = Yp + off
+                    else:
+                        yb = Yp + off * TW
                     gathered = True
                 if not gathered:
-                    # X and Y rows of the batch in one launch
+                    # X and Y rows of the batch in one launch (an expanded fit's codes into yc)
                     var gx = Args()
                     gx.p0 = dX
                     gx.p1 = didx
                     gx.p2 = xb
                     gx.p3 = dY
                     gx.p4 = yb
+                    if expand:  # an if, never a pointer ternary
+                        gx.p4 = yc
                     gx.i0 = B
                     gx.i1 = D
                     gx.i2 = off
-                    gx.i3 = TW
-                    ex.launch[OP_GATHER_ROWS](gx, B * (D + TW))
+                    gx.i3 = SW
+                    ex.launch[OP_GATHER_ROWS](gx, B * (D + SW))
+                if expand:
+                    # the batch's (B, O) one-hot rows from its gathered codes (float values), one launch
+                    var bo = Args()
+                    bo.p0 = codes_at
+                    bo.p1 = yb
+                    bo.i0 = TW
+                    bo.i1 = 2
+                    ex.launch[OP_ONE_HOT](bo, B * TW)
             var blens = Optional[FP]()
             if has_lens:
                 blens = Optional[FP](Lp + loff)
@@ -3019,7 +3059,17 @@ def _model_fit_state[E: Exec, grouped: Bool, streamed: Bool, adafactor: Bool = F
                 var B = min(bs, nv - off)
                 tape.reset()
                 var x = tape.variable(ex, vx + off * D, B, D, False)
-                var target = tape.variable(ex, vy + off * TW, B, TW, False)
+                var vt = vy + off * VW
+                if vexpand:
+                    # the batch's (B, O) one-hot rows from its codes (float values), one launch
+                    var vo = Args()
+                    vo.p0 = vt
+                    vo.p1 = vyb
+                    vo.i0 = TW
+                    vo.i1 = 2
+                    ex.launch[OP_ONE_HOT](vo, B * TW)
+                    vt = vyb
+                var target = tape.variable(ex, vt, B, TW, False)
                 # lane rnn-parity-c: the validation lengths mask the recurrent layers as the training lengths do
                 var vlens = Optional[FP]()
                 if has_lens:

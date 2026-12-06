@@ -39,7 +39,8 @@ FAMILIES = (
             "x_causal_host_numeric_mode", "x_causal_host_vendor", "x_causal_host_column", "x_causal_host_sabotage",
         ),
         gate="tools/identity_break.py (cpu-identity-gate.yml)",
-        wheel_note="Ships: the causal family (host cores, every installation).",
+        wheel_note="Ships: the causal family (host cores, every installation; the CPU route beside the GPU "
+                   "binding _mojolearn_x_causal, which runs the device column on a GPU installation).",
         ships_in_wheel=True,
     ),
 )

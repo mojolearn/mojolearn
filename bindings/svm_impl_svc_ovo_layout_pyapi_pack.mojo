@@ -8,6 +8,8 @@ result. `ovo_pairs_from_python` is shared with the host column's shell."""
 # the UNPACK half is `bindings/svm_impl_svc_ovo_layout_pyapi_unpack.mojo`.
 from std.python import Python, PythonObject
 from std.python._cpython import GILReleased
+# THE DEVICE-WORK LOCK (audit-device-lock; core/device_work_lock.mojo): door-level, inside every GIL release here
+from bindings.py_device_work_released import DeviceWorkReleased
 from max.gpu.host import DeviceContext
 
 from svm.impl.svc_ovo_layout import (
@@ -43,7 +45,7 @@ def svc_ovo_layout_device_binding(
     if k < 2 or n_bound < 0 or sa == 0 or na == 0 or da == 0:
         raise Error("svc_ovo_layout: needs two classes and three output buffers")
     var n_sv = 0
-    with GILReleased(Python()):
+    with DeviceWorkReleased():
         n_sv = ovo_layout_device(ctx, pairs, k, n_bound, cap, sa, na, da)
     ovo_check_result(n_sv)
     return PythonObject(n_sv)
@@ -67,6 +69,6 @@ def svc_dual_gemv_device_binding(
         return PythonObject(0)
     var dl = Int(py=dual_addr)
     var sl = Int(py=sv_addr)
-    with GILReleased(Python()):
+    with DeviceWorkReleased():
         ovo_dual_gemv_device(ctx, dl, sl, n_sv, d, neg, oa)
     return PythonObject(d)

@@ -37,6 +37,7 @@ from bindings.neural_descriptor_pyapi_door import neural_descriptor_capsule
 
 from max.gpu.host import DeviceContext
 from core.neural_context import process_ctx
+from core.device_work_lock import DeviceWorkHold, device_work_entry
 from checks.numerics import GLOBAL_NUMERIC_MODE as _DEVCTX_MODE, NUMERIC_IDENTICAL
 
 #: The solver binding's process-lifetime DeviceContext slot
@@ -108,11 +109,14 @@ def linkage_fit_binding(
     var use_knn = Int(py=params[4]) != 0
     var rounds = 0
     with GILReleased(Python()):
+        # THE DEVICE-WORK LOCK (lane device-lock, core/device_work_lock.mojo; door-level, no core entry yet)
+        var hold = DeviceWorkHold(device_work_entry())
         var ctx = process_ctx[_DEVCTX_SLOT]()
         rounds = linkage_fit_host(
             ctx, xp, chp, lp, ip, nr, nc, k, metric, use_knn,
         )
         ctx.synchronize()
+        hold.give()
     return PythonObject(rounds)
 
 

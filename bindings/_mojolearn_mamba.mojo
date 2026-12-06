@@ -145,6 +145,8 @@ from std.os import abort, getenv
 from std.python import Python, PythonObject
 from bindings.py_balanced import py_call
 from std.python._cpython import GILReleased, PyObjectPtr
+# THE DEVICE-WORK LOCK (audit-device-lock; core/device_work_lock.mojo): door-level, inside every GIL release here
+from bindings.py_device_work_released import DeviceWorkReleased
 from std.python.bindings import PythonModuleBuilder
 from bindings.py_entry_common import entry_numeric_mode, entry_vendor
 
@@ -320,7 +322,7 @@ def mamba1_backward_binding(addrs: PythonObject, params: PythonObject) raises ->
         if address == 0:
             raise Error("mamba1 backward: null buffer address at slot " + String(i))
         a.append(address)
-    with GILReleased(Python()):
+    with DeviceWorkReleased():
         _mamba1_backward_run(a, b, l, dm)
     return PythonObject(0)
 
@@ -420,7 +422,7 @@ def mamba1_forward_binding(
     var l = Int(py=params[1])
     var dm = Int(py=params[2])
     var position = 0
-    with GILReleased(Python()):
+    with DeviceWorkReleased():
         _ = mamba_state_operation(0, a, [b, l, dm], [])
     return PythonObject(0)
 
@@ -448,7 +450,7 @@ def mamba1_decode_step_binding(
     var b = Int(py=params[0])
     var dm = Int(py=params[1])
     var position = 0
-    with GILReleased(Python()):
+    with DeviceWorkReleased():
         _ = mamba_state_operation(1, a, [b, dm], [])
     return PythonObject(0)
 
@@ -499,7 +501,7 @@ def mamba1_session_open_binding(
     owner[].busy = True
     owner[].usable = False
     try:
-        with GILReleased(Python()):
+        with DeviceWorkReleased():
             _m1_session_open_run(owner[], a, b, dm, position)
     except error:
         owner[].busy = False
@@ -525,7 +527,7 @@ def mamba1_session_step_binding(
     _m1_require_session_open(owner[])
     owner[].busy = True
     try:
-        with GILReleased(Python()):
+        with DeviceWorkReleased():
             _m1_session_step_run(owner[], px, py)
     except error:
         owner[].busy = False
@@ -553,7 +555,7 @@ def mamba1_session_decode_binding(
     _m1_require_session_open(owner[])
     owner[].busy = True
     try:
-        with GILReleased(Python()):
+        with DeviceWorkReleased():
             _m1_session_decode_run(owner[], px, py, n)
     except error:
         owner[].busy = False
@@ -578,7 +580,7 @@ def mamba1_session_export_state_binding(
     _m1_require_session_open(owner[])
     owner[].busy = True
     try:
-        with GILReleased(Python()):
+        with DeviceWorkReleased():
             _m1_session_export_run(owner[], pw, ph)
     except error:
         owner[].busy = False
@@ -604,7 +606,7 @@ def mamba1_session_load_state_binding(
     var position = 0
     owner[].busy = True
     try:
-        with GILReleased(Python()):
+        with DeviceWorkReleased():
             _m1_session_load_run(owner[], pw, ph)
     except error:
         owner[].busy = False
@@ -707,7 +709,7 @@ def mamba2_forward_binding(
     var dt_lo = Float64(py=params[4])
     var dt_hi = Float64(py=params[5])
     var out_len = 0
-    with GILReleased(Python()):
+    with DeviceWorkReleased():
         out_len = mamba_state_operation(2, a, [b, l, dm, q0], [dt_lo, dt_hi])
     return PythonObject(out_len)
 
@@ -739,7 +741,7 @@ def mamba2_decode_step_binding(
     var dt_lo = Float64(py=params[3])
     var dt_hi = Float64(py=params[4])
     var out_len = 0
-    with GILReleased(Python()):
+    with DeviceWorkReleased():
         out_len = mamba_state_operation(3, a, [b, dm, q0], [dt_lo, dt_hi])
     return PythonObject(out_len)
 
@@ -773,7 +775,7 @@ def mamba2_session_open_binding(session: PythonObject, addrs: PythonObject,
         var p2 = Int(py=params[2])
         var p3 = Float32(Float64(py=params[3]))
         var p4 = Float32(Float64(py=params[4]))
-        with GILReleased(Python()):
+        with DeviceWorkReleased():
             _m2_session_open_run(owner[], a, p0, p1, p2, p3, p4)
     except error:
         owner[].busy = False
@@ -795,7 +797,7 @@ def mamba2_session_step_binding(session: PythonObject, addrs: PythonObject) rais
     owner[].busy = True
     var q = 0
     try:
-        with GILReleased(Python()):
+        with DeviceWorkReleased():
             q = _m2_session_step_run(owner[], px, py, ph)
     except error:
         owner[].busy = False
@@ -820,7 +822,7 @@ def mamba2_session_decode_binding(session: PythonObject, addrs: PythonObject, pa
     owner[].busy = True
     var q = 0
     try:
-        with GILReleased(Python()):
+        with DeviceWorkReleased():
             q = _m2_session_decode_run(owner[], px, py, ph, n)
     except error:
         owner[].busy = False
@@ -843,7 +845,7 @@ def mamba2_session_export_state_binding(session: PythonObject, addrs: PythonObje
     owner[].busy = True
     var q = 0
     try:
-        with GILReleased(Python()): q = _m2_session_export_run(owner[], a)
+        with DeviceWorkReleased(): q = _m2_session_export_run(owner[], a)
     except error:
         owner[].busy = False; owner[].usable = False; raise error
     owner[].busy = False
@@ -863,7 +865,7 @@ def mamba2_session_load_state_binding(session: PythonObject, addrs: PythonObject
     _m2_require_session_open(owner[])
     owner[].busy = True
     try:
-        with GILReleased(Python()): _m2_session_load_run(owner[], a, Int(py=params[0]))
+        with DeviceWorkReleased(): _m2_session_load_run(owner[], a, Int(py=params[0]))
     except error:
         owner[].busy = False; owner[].usable = False; raise error
     owner[].busy = False
@@ -897,7 +899,7 @@ def mamba3_forward_fresh_binding(addrs: PythonObject, params: PythonObject) rais
     if b < 1 or l < 1:
         raise Error("mamba3_forward_fresh: B and L must be positive")
     var out_len = 0
-    with GILReleased(Python()):
+    with DeviceWorkReleased():
         out_len = mamba_block_call_abi(3, a, b, l, dm, 0, 0, Float32(0), Float32(0), True)
     return PythonObject(out_len)
 
@@ -919,7 +921,7 @@ def _m3_b_arm(session: PythonObject, op: Int, addrs: PythonObject, params: List[
     _ = mamba_block_operation(0, List[Int](), slot, List[Float64]())
     var result = 0
     try:
-        with GILReleased(Python()):
+        with DeviceWorkReleased():
             result = mamba_block_operation(op, a, words, List[Float64]())
     except error:
         _ = mamba_block_operation(1, List[Int](), slot, List[Float64]())
@@ -965,7 +967,7 @@ def mamba3_forward_tape_binding(addrs: PythonObject, params: PythonObject) raise
     var owner = Mamba3PrefillSession()
     owner.busy = True
     try:
-        with GILReleased(Python()):
+        with DeviceWorkReleased():
             _ = _m3_prefill_run(owner, a, b, l, dm)
     except error:
         owner.busy = False
@@ -997,7 +999,7 @@ def mamba3_backward_tape_binding(tape: PythonObject, addrs: PythonObject) raises
     # a partially mutated stage. The caller may repeat the original forward.
     handle[].consumed = True
     try:
-        with GILReleased(Python()):
+        with DeviceWorkReleased():
             _m3_backward_tape_run(handle[].owner, a)
     except error:
         handle[].owner.busy = False
@@ -1050,7 +1052,7 @@ def mamba3_session_open_binding(session: PythonObject, addrs: PythonObject,
         var p1 = Int(py=params[1])
         var p2 = Int(py=params[2])
         var p3 = Int(py=params[3])
-        with GILReleased(Python()):
+        with DeviceWorkReleased():
             _m3_session_open_run(owner[], a, p0, p1, p2, p3)
     except error:
         owner[].busy = False; owner[].release(); raise error
@@ -1071,7 +1073,7 @@ def mamba3_session_step_binding(session: PythonObject, addrs: PythonObject) rais
     owner[].busy = True
     var q = 0
     try:
-        with GILReleased(Python()): q = _m3_session_step_run(owner[], a)
+        with DeviceWorkReleased(): q = _m3_session_step_run(owner[], a)
     except error:
         owner[].busy = False; owner[].usable = False; raise error
     owner[].busy = False
@@ -1094,7 +1096,7 @@ def mamba3_session_decode_binding(session: PythonObject, addrs: PythonObject, pa
     owner[].busy = True
     var q = 0
     try:
-        with GILReleased(Python()): q = _m3_session_decode_run(owner[], a, n)
+        with DeviceWorkReleased(): q = _m3_session_decode_run(owner[], a, n)
     except error:
         owner[].busy = False; owner[].usable = False; raise error
     owner[].busy = False
@@ -1113,7 +1115,7 @@ def mamba3_session_export_state_binding(session: PythonObject, addrs: PythonObje
     owner[].busy = True
     var q = 0
     try:
-        with GILReleased(Python()): q = _m3_session_export_run(owner[], a)
+        with DeviceWorkReleased(): q = _m3_session_export_run(owner[], a)
     except error:
         owner[].busy = False; owner[].usable = False; raise error
     owner[].busy = False
@@ -1139,7 +1141,7 @@ def mamba3_session_load_state_binding(session: PythonObject, addrs: PythonObject
         # The Python params are read with the GIL held (lane perf-audit-20261111).
         var p0 = Int(py=params[0])
         var p1 = Int(py=params[1])
-        with GILReleased(Python()):
+        with DeviceWorkReleased():
             _m3_session_copy_in(owner[], a, p0, p1)
     except error:
         owner[].busy = False; owner[].usable = False; raise error
@@ -1170,7 +1172,7 @@ def mamba2_backward_binding(addrs: PythonObject, params: PythonObject) raises ->
         a.append(address)
     var dt_lo = Float32(Float64(py=params[3]))
     var dt_hi = Float32(Float64(py=params[4]))
-    with GILReleased(Python()):
+    with DeviceWorkReleased():
         _mamba2_backward_run(a, b, l, dm, dt_lo, dt_hi)
     return PythonObject(0)
 
@@ -1191,7 +1193,7 @@ def mamba3_backward_binding(addrs: PythonObject, params: PythonObject) raises ->
         if address == 0:
             raise Error("mamba3 backward: null buffer address at slot " + String(i))
         a.append(address)
-    with GILReleased(Python()):
+    with DeviceWorkReleased():
         _mamba3_backward_run(a, b, l, dm)
     return PythonObject(0)
 

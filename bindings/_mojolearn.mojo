@@ -185,6 +185,10 @@ from core.store_transport_device import publish_store_transport_device
 
 from max.gpu.host import DeviceContext
 from core.neural_context import process_ctx
+# THE DEVICE-WORK LOCK (lane device-lock, core/device_work_lock.mojo): the GPU base binding's exports below drive
+# device work themselves (no core entry yet): each holds the device's lock inside its GIL release and gives it back
+# before the GIL returns (door-level; they move to core with the Python pass). One named-slot read per call.
+from core.device_work_lock import DeviceWorkHold, device_work_entry
 from core.parallel_base_entry_device import CORE_DEVCTX_SLOT, publish_parallel_base_device
 
 #: This binding's ONE process-lifetime DeviceContext (core/neural_context.mojo,
@@ -363,12 +367,14 @@ def knn_search_binding(
 
     var used: Int
     with GILReleased(Python()):
+        var hold = DeviceWorkHold(device_work_entry())
         var ctx = process_ctx[_DEVCTX_SLOT]()
         used = knn_search(
             ctx, ip, ni, qp, nq, nf, kk, dp, xp, sq, qt, KNN_METHOD_AUTO,
             dt[0], dt[1], True,
         )
         ctx.synchronize()
+        hold.give()
     return PythonObject(used)
 
 
@@ -396,13 +402,19 @@ def knn_index_prepare_binding(
         raise Error("knn_index_prepare: the status address must be a positive int32-aligned address")
     var handle: Int
     with GILReleased(Python()):
+        var hold = DeviceWorkHold(device_work_entry())
         handle = knn_index_prepare(ip, ni, nf, status)
+        hold.give()
     return PythonObject(handle)
 
 
 def knn_index_release_binding(handle: PythonObject) raises -> PythonObject:
     """Drop a resident index (DEVIATION 2921)."""
+    # the device-work lock with the GIL held: the release touches no Python, so the holder never changes its GIL
+    # state (core/device_work_lock.mojo THE GIL)
+    var hold = DeviceWorkHold(device_work_entry())
     knn_index_release(Int(py=handle))
+    hold.give()
     return PythonObject(None)
 
 
@@ -442,10 +454,12 @@ def knn_search_resident_binding(
         raise Error("knn_search_resident: fold queries are taken by the resident classify / regress entries only")
     var used: Int
     with GILReleased(Python()):
+        var hold = DeviceWorkHold(device_work_entry())
         used = knn_index_search(
             h, ip, ni, qp, nq, nf, kk, dp, xp, sq, qt, KNN_METHOD_AUTO,
             dt[0], dt[1], True, status,
         )
+        hold.give()
     return PythonObject(used)
 
 
@@ -518,12 +532,14 @@ def knn_classify_binding(
     # The binding entry reads the neighbors device plan once and passes it down.
     var dplan = neighbors_device_plan()
     with GILReleased(Python()):
+        var hold = DeviceWorkHold(device_work_entry())
         var ctx = process_ctx[_DEVCTX_SLOT]()
         used = knn_classifier_predict(
             dplan, ctx, ip, ni, qp, nq, nf, kk, yp, no, n_classes, lp, pp, up,
             want_proba, qt, dt[0], dt[1], dt[2],
         )
         ctx.synchronize()
+        hold.give()
     return PythonObject(used)
 
 
@@ -572,11 +588,13 @@ def knn_regress_binding(
 
     var used: Int
     with GILReleased(Python()):
+        var hold = DeviceWorkHold(device_work_entry())
         var ctx = process_ctx[_DEVCTX_SLOT]()
         used = knn_regressor_predict(
             ctx, ip, ni, qp, nq, nf, kk, yp, no, op, qt, dt[0], dt[1], dt[2]
         )
         ctx.synchronize()
+        hold.give()
     return PythonObject(used)
 
 
@@ -630,10 +648,12 @@ def knn_classify_resident_binding(
     var fold = _dist_fold(dist_params)
     var used: Int
     with GILReleased(Python()):
+        var hold = DeviceWorkHold(device_work_entry())
         used = knn_index_classify(
             h, ip, ni, qp, nq, nf, kk, yp, no, n_classes, lp, pp, up,
             want_proba, qt, dt[0], dt[1], dt[2], status, fold[0], fold[1], fold[2],
         )
+        hold.give()
     return PythonObject(used)
 
 
@@ -669,9 +689,11 @@ def knn_regress_resident_binding(
     var fold = _dist_fold(dist_params)
     var used: Int
     with GILReleased(Python()):
+        var hold = DeviceWorkHold(device_work_entry())
         used = knn_index_regress(
             h, ip, ni, qp, nq, nf, kk, yp, no, op, qt, dt[0], dt[1], dt[2], status, fold[0], fold[1], fold[2]
         )
+        hold.give()
     return PythonObject(used)
 
 
@@ -756,7 +778,9 @@ def kmeans_fit_binding(
     var sum_scale = Float64(0.0)
     var weight_scale = Float64(0.0)
     with GILReleased(Python()):
+        var hold = DeviceWorkHold(device_work_entry())
         var r = kmeans_fit_run(xp, ns, nf, nc, cp, lp, wp, nw, mi, tl, sd, ninit, ii, mm, ovs, word_addr)
+        hold.give()
         inertia = r.inertia
         n_iter = r.n_iter
         sum_scale = r.sum_scale
@@ -804,9 +828,11 @@ def kmeans_predict_binding(
     var word = List[Int32](length=1, fill=Int32(0))
     var word_addr = Int(word.unsafe_ptr()) if test else 0
     with GILReleased(Python()):
+        var hold = DeviceWorkHold(device_work_entry())
         var ctx = process_ctx[_DEVCTX_SLOT]()
         kmeans_predict(ctx, xp, ns, nf, nc, cp, lp, mm, finite_word=word_addr)
         ctx.synchronize()
+        hold.give()
     if test:
         return PythonObject(Int(word[0]))
     return PythonObject(ns)
@@ -841,9 +867,11 @@ def kmeans_transform_binding(
     var word = List[Int32](length=1, fill=Int32(0))
     var word_addr = Int(word.unsafe_ptr()) if test else 0
     with GILReleased(Python()):
+        var hold = DeviceWorkHold(device_work_entry())
         var ctx = process_ctx[_DEVCTX_SLOT]()
         kmeans_transform(ctx, xp, ns, nf, nc, cp, op, mm, finite_word=word_addr)
         ctx.synchronize()
+        hold.give()
     if test:
         return PythonObject(Int(word[0]))
     return PythonObject(ns)
@@ -896,7 +924,9 @@ def kmeans_fit_transform_binding(
     var sum_scale = Float64(0.0)
     var weight_scale = Float64(0.0)
     with GILReleased(Python()):
+        var hold = DeviceWorkHold(device_work_entry())
         var r = kmeans_fit_transform_run(xp, ns, nf, nc, cp, lp, wp, nw, mi, tl, sd, ninit, ii, mm, ovs, tp, word_addr)
+        hold.give()
         inertia = r.inertia
         n_iter = r.n_iter
         sum_scale = r.sum_scale
@@ -925,13 +955,17 @@ def kmeans_centers_prepare_binding(
     var nf = Int(py=params[1])
     var handle: Int
     with GILReleased(Python()):
+        var hold = DeviceWorkHold(device_work_entry())
         handle = kmeans_centers_prepare(cp, nc, nf)
+        hold.give()
     return PythonObject(handle)
 
 
 def kmeans_centers_release_binding(handle: PythonObject) raises -> PythonObject:
     """Drop resident centroids."""
+    var hold = DeviceWorkHold(device_work_entry())  # GIL held; the release touches no Python
     kmeans_centers_release(Int(py=handle))
+    hold.give()
     return PythonObject(None)
 
 
@@ -961,7 +995,9 @@ def kmeans_predict_resident_binding(
     var word = List[Int32](length=1, fill=Int32(0))
     var word_addr = Int(word.unsafe_ptr()) if test else 0
     with GILReleased(Python()):
+        var hold = DeviceWorkHold(device_work_entry())
         kmeans_predict_resident(h, xp, ns, nf, nc, lp, mm, finite_word=word_addr)
+        hold.give()
     if test:
         return PythonObject(Int(word[0]))
     return PythonObject(ns)
@@ -993,7 +1029,9 @@ def kmeans_transform_resident_binding(
     var word = List[Int32](length=1, fill=Int32(0))
     var word_addr = Int(word.unsafe_ptr()) if test else 0
     with GILReleased(Python()):
+        var hold = DeviceWorkHold(device_work_entry())
         kmeans_transform_resident(h, xp, ns, nf, nc, op, mm, finite_word=word_addr)
+        hold.give()
     if test:
         return PythonObject(Int(word[0]))
     return PythonObject(ns)
@@ -1057,11 +1095,13 @@ def radius_neighbors_count_binding(
 
     var nnz: Int
     with GILReleased(Python()):
+        var hold = DeviceWorkHold(device_work_entry())
         var ctx = process_ctx[_DEVCTX_SLOT]()
         nnz = radius_neighbors_count(
             ctx, ip, ni, qp, nq, nf, rad, ap, mtr, marg, status
         )
         ctx.synchronize()
+        hold.give()
     return PythonObject(nnz)
 
 
@@ -1115,11 +1155,13 @@ def radius_neighbors_fill_binding(
 
     var nnz: Int
     with GILReleased(Python()):
+        var hold = DeviceWorkHold(device_work_entry())
         var ctx = process_ctx[_DEVCTX_SLOT]()
         nnz = radius_neighbors_fill(
             ctx, ip, ni, qp, nq, nf, rad, ap, xp, dp, cap, sq, mtr, marg
         )
         ctx.synchronize()
+        hold.give()
     return PythonObject(nnz)
 
 
@@ -1172,11 +1214,13 @@ def rbc_knn_search_binding(
 
     var n_dists: Int
     with GILReleased(Python()):
+        var hold = DeviceWorkHold(device_work_entry())
         var ctx = process_ctx[_DEVCTX_SLOT]()
         n_dists = rbc_knn_search(
             ctx, ip, ni, qp, nq, nf, kk, xp, dp, mtr, marg
         )
         ctx.synchronize()
+        hold.give()
     return PythonObject(n_dists)
 
 # ===========================================================================
@@ -1228,7 +1272,9 @@ def cast_f64_to_f32_binding(
     var cast_dst = Int(py=dst_addr)
     var cast_done = False
     with GILReleased(Python()):
+        var hold = DeviceWorkHold(device_work_entry())
         cast_done = hpdev_try_cast_f64_to_f32(cast_src, cast_dst, count)
+        hold.give()
     if cast_done:
         return PythonObject(0)
     var sp = _f64_ptr(Int(py=src_addr))
@@ -1269,7 +1315,9 @@ def all_finite_f32_binding(addr: PythonObject, n: PythonObject) raises -> Python
     var count = Int(py=n)
     var result = 0
     with GILReleased(Python()):
+        var hold = DeviceWorkHold(device_work_entry())
         result = LabelsDeviceKernels.finite(address, count, False)
+        hold.give()
     return PythonObject(result)
 
 
@@ -1278,7 +1326,9 @@ def all_finite_f64_binding(addr: PythonObject, n: PythonObject) raises -> Python
     var count = Int(py=n)
     var result = 0
     with GILReleased(Python()):
+        var hold = DeviceWorkHold(device_work_entry())
         result = LabelsDeviceKernels.finite(address, count, True)
+        hold.give()
     return PythonObject(result)
 
 
@@ -1308,7 +1358,9 @@ def gather_rows_bytes_binding(
     var ctx = process_ctx[_DEVCTX_SLOT]()
     var ok = False
     with GILReleased(Python()):
+        var hold = DeviceWorkHold(device_work_entry())
         ok = device_gather_rows_bytes(ctx, sa, da, ia, ns, no, width)
+        hold.give()
     if not ok:
         raise Error("gather_rows_bytes: row index out of bounds")
     return PythonObject(0)
@@ -1342,7 +1394,9 @@ def scatter_rows_bytes_binding(
     var ctx = process_ctx[_DEVCTX_SLOT]()
     var ok = False
     with GILReleased(Python()):
+        var hold = DeviceWorkHold(device_work_entry())
         ok = device_scatter_rows_bytes(ctx, sa, ra, count, width, da, nd)
+        hold.give()
     if not ok:
         raise Error("scatter_rows_bytes: row index out of bounds")
     return PythonObject(0)
@@ -1384,7 +1438,9 @@ def _encode_labels_binding[dt: DType](src_addr: PythonObject, n: PythonObject,
     var codes = Int(py=codes_addr)
     var result = 0
     with GILReleased(Python()):
+        var hold = DeviceWorkHold(device_work_entry())
         result = encode_labels_run[dt](source, count, classes, capacity, codes)
+        hold.give()
     return PythonObject(result)
 
 
@@ -1444,7 +1500,9 @@ def _gather_u64_device(name: String, table_addr: PythonObject, n_table: PythonOb
     var request = LabelsGatherRequest(table, codes, dst, classes, count)
     var kind = 1 if name == "gather_i64" else 2
     with GILReleased(Python()):
+        var hold = DeviceWorkHold(device_work_entry())
         LabelsDeviceKernels.gather(kind, request)
+        hold.give()
     return PythonObject(0)
 
 
@@ -1462,7 +1520,9 @@ def class_ratio_f64_binding(counts_addr: PythonObject, k: PythonObject, n: Pytho
     var request = LabelsRatioRequest(counts, dst, classes, count, native_mode)
     var result = 0
     with GILReleased(Python()):
+        var hold = DeviceWorkHold(device_work_entry())
         result = LabelsDeviceKernels.ratio(request)
+        hold.give()
     return PythonObject(result)
 
 
@@ -1496,7 +1556,9 @@ def _argmax_rows_device(name: String, wide: Bool, scores_addr: PythonObject,
     var dst = labels_legacy_address(dst_addr, message)
     var request = LabelsArgmaxRequest(scores, dst, rows, cols)
     with GILReleased(Python()):
+        var hold = DeviceWorkHold(device_work_entry())
         LabelsDeviceKernels.argmax(wide, request)
+        hold.give()
     return PythonObject(0)
 
 
@@ -1538,7 +1600,9 @@ def _ic_running_min_device(
     var pen = Float64(py=penalty)
     var ctx = process_ctx[_DEVCTX_SLOT]()
     with GILReleased(Python()):
+        var hold = DeviceWorkHold(device_work_entry())
         device_ic_running_min(ctx, wide, la, count, pen, k, ia, ba, xa)
+        hold.give()
     return PythonObject(0)
 
 
@@ -1599,7 +1663,9 @@ def knn_affinity_f32_binding(addrs: PythonObject, params: PythonObject) raises -
     # cpu-gpu-cleanup c-core); the CPU route keeps core/dense_coo.mojo
     var ctx = process_ctx[_DEVCTX_SLOT]()
     with GILReleased(Python()):
+        var hold = DeviceWorkHold(device_work_entry())
         knn_affinity_f32_device(ctx, dense, rp, cp, vp, nnz, sparse, n, k, aff, status)
+        hold.give()
     return PythonObject(0)
 
 

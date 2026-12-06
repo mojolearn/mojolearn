@@ -21,6 +21,7 @@ from core.native_descriptor_abi import NativeDescriptorCall
 from core.native_descriptor_call import native_descriptor_call_spans, native_descriptor_leased_call
 from core.native_call_output import NativeCallWorkspace, NativeCallWorkspaceLease
 from core.shared_slot import SharedSlot
+from core.device_work_lock import DeviceWorkHold
 
 
 struct NeuralDescriptorRecord(Movable):
@@ -31,6 +32,10 @@ struct NeuralDescriptorRecord(Movable):
     # admitted provider. Its exclusive lease handles concurrent/reentrant
     # calls without sharing writable scratch.
     var workspace: List[NativeCallWorkspace]
+    # lane device-lock (core/device_work_lock.mojo): the device-work table address every call of a GPU provider
+    # holds the device's lock with, resolved ONCE when the provider is connected (the door that connects it in a GPU
+    # binding writes it: bindings/neural_descriptor_pyapi_door.mojo `NeuralDescriptorProvider`); 0 takes nothing
+    var work: Int
 
     def __init__(out self, var name: String, entry: NativeDescriptorCall, operation_count: Int):
         self.name = name^
@@ -38,6 +43,7 @@ struct NeuralDescriptorRecord(Movable):
         self.calls = List[Int](length=operation_count, fill=0)
         self.workspace = List[NativeCallWorkspace]()
         self.workspace.append(NativeCallWorkspace())
+        self.work = 0
 
 
 comptime NeuralDescriptorRecordPtr = MutPointer[NeuralDescriptorRecord, MutUntrackedOrigin]
@@ -60,10 +66,17 @@ def neural_descriptor_record_call(
     provider_id: Int, operation: Int, addresses: List[Int], ints: List[Int], floats: List[Float64],
 ) raises -> Int:
     """One synchronous call of an admitted operation under the record's
-    workspace lease. Safe with the GIL released; counts nothing."""
+    workspace lease. Safe with the GIL released; counts nothing. THE
+    DEVICE-WORK LOCK (lane device-lock), held around the call here, in core,
+    with the record's address (a provider connected in a GPU binding; 0, a
+    host binding's, takes nothing). The entry touches no Python, so a holder
+    never changes its GIL state."""
     var record = neural_descriptor_record(provider_id)
-    return native_descriptor_leased_call(record[].entry, Int(record[].workspace.unsafe_ptr()),
+    var hold = DeviceWorkHold(record[].work)
+    var result = native_descriptor_leased_call(record[].entry, Int(record[].workspace.unsafe_ptr()),
         operation, addresses, ints, floats)
+    hold.give()
+    return result
 
 
 def neural_descriptor_record_execute(
@@ -95,7 +108,10 @@ def neural_descriptor_reserved_begin(
         unsafe_memcpy(dest=scratch[].words.unsafe_ptr() + 1, src=ints.unsafe_ptr(), count=len(ints))
     var words = Int(scratch[].words.unsafe_ptr())
     record[].calls[reserve] += 1
+    # the device-work lock (lane device-lock): a session reserve may allocate on the device
+    var hold = DeviceWorkHold(record[].work)
     _ = native_descriptor_call_spans(record[].entry, reserve, 0, 0, words, 1, 0, 0, scratch[].output)
+    hold.give()
     # Counted here, under the GIL, for the call the door makes next.
     record[].calls[operation] += 1
     _ = ints
@@ -109,9 +125,11 @@ def neural_descriptor_reserved_operation(
     """The reserved operation over the staged words (GIL may be released)."""
     var record = neural_descriptor_record(provider_id)
     var scratch = loan.pointer()
+    var hold = DeviceWorkHold(record[].work)  # the device-work lock (lane device-lock)
     var result = native_descriptor_call_spans(record[].entry, operation,
         Int(addresses.unsafe_ptr()), len(addresses), Int(scratch[].words.unsafe_ptr()), len(scratch[].words),
         Int(floats.unsafe_ptr()), len(floats), scratch[].output)
+    hold.give()
     _ = addresses
     _ = floats
     return result
@@ -122,8 +140,10 @@ def neural_descriptor_reserved_end(provider_id: Int, mut loan: NativeCallWorkspa
     var record = neural_descriptor_record(provider_id)
     var scratch = loan.pointer()
     record[].calls[release] += 1
+    var hold = DeviceWorkHold(record[].work)  # the device-work lock (lane device-lock): a release frees device buffers
     _ = native_descriptor_call_spans(record[].entry, release, 0, 0,
         Int(scratch[].words.unsafe_ptr()), 1, 0, 0, scratch[].output)
+    hold.give()
 
 
 struct NeuralDescriptorAdmitted(Defaultable, Movable):

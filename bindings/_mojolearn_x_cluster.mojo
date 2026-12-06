@@ -11,6 +11,8 @@ from bindings.device_plan_binding_pack import device_plan_log_binding, device_pl
 from std.os import abort
 from std.python import Python, PythonObject
 from std.python._cpython import GILReleased
+# THE DEVICE-WORK LOCK (audit-device-lock; core/device_work_lock.mojo): door-level, inside every GIL release here
+from bindings.py_device_work_released import DeviceWorkReleased
 from std.python.bindings import PythonModuleBuilder
 from bindings.py_entry_common import entry_numeric_mode, entry_vendor
 from hierarchy.cluster_descriptor_device import HIERARCHY_CLUSTER_DEVICE_API
@@ -102,7 +104,7 @@ def call_binding(
     var floats = py_floats(fp)
     var result = ClusterOut()
     try:
-        with GILReleased(Python()):
+        with DeviceWorkReleased():
             result = cluster_device_execute(w, source, nx, auxiliary, na, ints, floats)
     except released_error:
         # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too

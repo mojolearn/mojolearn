@@ -152,6 +152,13 @@ def causal_run(image: PythonObject, words: Words) raises:
     integers, which returned its error text."""
     var provider = neural_descriptor_connect_once(image, "x_causal_native_api_v1", String(CAUSAL_NATIVE_ABI),
                                                   CAUSAL_NATIVE_COUNT)
+    # THE DEVICE WORK WORD (lane audit-tfix4, 2026-12-06; core/device_work_lock.mojo THE RULE): the GPU image's
+    # request runs on its process DeviceContext with the GIL released; TFIX4 gave the word to the causal doors'
+    # member fits only, so two threads' device requests (or one's request and another's member fit) enqueued at
+    # once. This door is reached only with a GPU image (`causal_image` answers None for the host column): one slot
+    # read per request, the word held inside the release. Lane device-lock: the core call
+    # (core/neural_descriptor_run.mojo `neural_descriptor_record_call`) holds the device's lock with the provider
+    # record's address (set once at its connection: the image's identity says GPU); the door's slot read is gone.
     _ = neural_descriptor_execute(provider, CAUSAL_OP_DEVICE_RUN, [words.address()], [words.count()], List[Float64]())
     _ = words.count()  # the words were read in place by the entry above
 

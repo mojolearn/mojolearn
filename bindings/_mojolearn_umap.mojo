@@ -28,6 +28,8 @@ from bindings.device_plan_binding_pack import device_plan_log_binding, device_pl
 from std.os import abort
 from std.python import Python, PythonObject
 from std.python._cpython import GILReleased
+# THE DEVICE-WORK LOCK (audit-device-lock; core/device_work_lock.mojo): door-level, inside every GIL release here
+from bindings.py_device_work_released import DeviceWorkReleased
 from std.python.bindings import PythonModuleBuilder
 from bindings.py_entry_common import entry_numeric_mode, entry_vendor
 
@@ -95,7 +97,7 @@ def umap_fit_transform_binding(
     var ints = _umap_ints(params, int_at)
     var floats = _umap_floats(params, float_at)
     var columns = 0
-    with GILReleased(Python()):
+    with DeviceWorkReleased():
         columns = umap_ops_device_words(UMAP_OP_FIT, addresses, ints, floats)
     return PythonObject(columns)
 
@@ -117,7 +119,7 @@ def umap_fit_transform_ex_binding(addrs: PythonObject, params: PythonObject) rai
     var ints = _umap_ints(params, int_at)
     var floats = _umap_floats(params, float_at)
     var columns = 0
-    with GILReleased(Python()):
+    with DeviceWorkReleased():
         columns = umap_ops_device_words(UMAP_OP_FIT_EX, addresses, ints, floats)
     return PythonObject(columns)
 
@@ -149,7 +151,7 @@ def umap_transform_binding(addrs: PythonObject, params: PythonObject) raises -> 
     var ints = _umap_ints(params, int_at)
     var floats = _umap_floats(params, float_at)
     var columns = 0
-    with GILReleased(Python()):
+    with DeviceWorkReleased():
         columns = umap_ops_device_words(UMAP_OP_TRANSFORM, addresses, ints, floats)
     return PythonObject(columns)
 

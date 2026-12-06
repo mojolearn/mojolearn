@@ -5,6 +5,8 @@ unpack PythonObject arguments, call the typed device kernel and box the result."
 
 from std.python import Python, PythonObject
 from std.python._cpython import GILReleased
+# THE DEVICE-WORK LOCK (audit-device-lock; core/device_work_lock.mojo): door-level, inside every GIL release here
+from bindings.py_device_work_released import DeviceWorkReleased
 from max.gpu.host import DeviceContext
 
 from core.py2mojo_linear import py2mojo_linear_flags
@@ -21,7 +23,7 @@ def scale_gamma_limbs_device_binding(
     var oa = Int(py=out_addr)
     if n < 0 or oa == 0 or (n > 0 and xa == 0):
         raise Error("scale_gamma_limbs: null buffer or negative count")
-    with GILReleased(Python()):
+    with DeviceWorkReleased():
         scale_gamma_limbs_device(ctx, xa, n, oa)
     return PythonObject(n)
 

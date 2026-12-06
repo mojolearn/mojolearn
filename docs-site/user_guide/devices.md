@@ -42,6 +42,9 @@ on_cpu = mojolearn.tanimoto_similarity(np.packbits(X > 0.5, axis=1), device="cpu
 A fitted estimator's `vendor_used()` names the backend it ran on (`"metal"`, `"cuda"`, `"hip"` or
 `"cpu"`), read back from the binary it used.
 
+Calls from several threads are safe: GPU work on one GPU runs one call at a time, so a `predict` started while
+another thread's `fit` runs on the same GPU waits for that fit to finish.
+
 ## Architecture matching
 
 GPU device code is specific to an architecture. In {{release}} the wheels carry:

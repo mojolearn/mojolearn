@@ -77,7 +77,8 @@ casts and scans the Python door makes; nothing per row in this file.
 from std.math import nan
 from std.memory import bitcast
 from std.sys.info import size_of
-from core.entry_table import EntryRef, entry_ref_call, entry_ref_op, entry_ref_unresolved
+from core.entry_table import EntryRef, entry_ref_call, entry_ref_op, entry_ref_unresolved, entry_ref_vendor
+from core.device_work_lock import DeviceWorkHold, device_work_at
 from core.native_descriptor_abi import NativeDescriptorCall
 from core.member_abi import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64
 from core.member_convert import member_convert
@@ -360,6 +361,9 @@ struct FunctionPlan(Movable):
     var device_param: Int
     var stages: Int
     var text_params: List[Int]
+    # lane device-lock (core/device_work_lock.mojo): the device-work table address of a GPU column's entry, resolved
+    # once in `function_plan_make`; 0 on the CPU column (the call takes nothing)
+    var work: Int
 
     def __init__(out self, id: Int, var params: SchemaEstimator, var layout: FunctionLayout, var route: FunctionRoute):
         self.id = id
@@ -369,6 +373,7 @@ struct FunctionPlan(Movable):
         self.visible = List[Int]()
         self.scalars = List[Int]()
         self.scratch_at = List[Int]()
+        self.work = 0
         self.device_param = -1
         # audit P3-F0-AUDIT: the stages any param is checked at (bits 1 << SCHEMA_STAGE_*), so a call runs the
         # reader only at those (each `schema_check_at` re-matches every key and copies every value), and the param
@@ -571,6 +576,9 @@ def function_plan_make(id: Int, var params: SchemaEstimator, var layout: Functio
     plan.device_param = device_param
     plan.stages = stages
     plan.text_params = text_params^
+    # THE DEVICE-WORK LOCK (lane device-lock): resolved here, once per function per process; a served route only
+    if plan.route.served:
+        plan.work = device_work_at(entry_ref_vendor(plan.route.entry))
     return plan^
 
 
@@ -1139,10 +1147,13 @@ def function_call_body(plan: FunctionPlan, keys: List[String], values: List[Sche
             _put_int(packed.words, o.slot, address)
         if o.capacity_slot >= 0:
             _put_int(packed.words, o.capacity_slot, capacity)
-    # THE ONE ENTRY CALL
+    # THE ONE ENTRY CALL, under the device-work lock on a GPU column (core/device_work_lock.mojo: the entry runs no
+    # Python and is GIL-free marked when it releases one, so the holder never changes its GIL state; a CPU column
+    # pays one compare)
     var operation = entry_ref_op(plan.route.entry, lay.operation)
     var words_at = Int(packed.words.unsafe_ptr())
     var word: Int
+    var hold = DeviceWorkHold(plan.work)
     if descriptor:
         word = entry_ref_call(plan.route.entry, operation, Int(addresses.unsafe_ptr()), lay.addresses,
                               words_at, lay.ints, words_at + 8 * lay.ints, lay.floats)
@@ -1151,6 +1162,7 @@ def function_call_body(plan: FunctionPlan, keys: List[String], values: List[Sche
         word = entry_ref_call(plan.route.entry, operation, Int(request.unsafe_ptr()), 1,
                               Int(request.unsafe_ptr()) + 8, 1, 0, 0)
         _ = request
+    hold.give()
     # every address above is a word, not an owner: the buffers are named again past the call
     _ = addresses
     _ = len(held.buffers)

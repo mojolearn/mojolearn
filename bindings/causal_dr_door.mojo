@@ -27,7 +27,8 @@ from causal.dr import DrResult, dr_nuisance_fits, dr_post, dr_finish, effect_row
 from causal.nuisance import LogitSpec, LinearSpec, REG_OLS
 from causal.bodies import DRS_COUNT
 from causal.request import Words, DOP_DR, DOP_EFFECT
-from bindings.causal_members_unpack import CausalHold, logit_member, linear_member
+from bindings.causal_members_unpack import CausalHold, logit_member, linear_member, member_on_gpu, causal_work_at
+from core.device_work_lock import device_work_take, device_work_give
 from std.memory import bitcast
 
 
@@ -51,12 +52,15 @@ def _fits(release: Bool, xn: F32P, d: Int, yp: F64P, tp: F64P, n: Int, k: Int, s
     var coefs = List[Float32]()
     var failure = String("")
     if release:
+        var work = causal_work_at(member_on_gpu(logit.plan) or member_on_gpu(reg.plan))
         with GILReleased(Python()):
+            var token = device_work_take(work)
             try:
                 folds = crossfit_folds(tp, n, k, seed)
                 coefs = dr_nuisance_fits(xn, d, yp, tp, n, folds, k, logit, reg)
             except error:
                 failure = String(error)
+            device_work_give(token)
     else:
         folds = crossfit_folds(tp, n, k, seed)
         coefs = dr_nuisance_fits(xn, d, yp, tp, n, folds, k, logit, reg)
@@ -68,11 +72,14 @@ def _fits(release: Bool, xn: F32P, d: Int, yp: F64P, tp: F64P, n: Int, k: Int, s
 def _finish(release: Bool, mut r: DrResult, n: Int, xf: F32P, df: Int, final: LinearSpec) raises:
     var failure = String("")
     if release:
+        var work = causal_work_at(member_on_gpu(final.plan))
         with GILReleased(Python()):
+            var token = device_work_take(work)
             try:
                 dr_finish(r, n, 0.05, xf, df, final)
             except error:
                 failure = String(error)
+            device_work_give(token)
     else:
         dr_finish(r, n, 0.05, xf, df, final)
     if failure != "":

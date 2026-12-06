@@ -7,6 +7,7 @@ the typed device or host pass. No arithmetic on data."""
 # the UNPACK half is `bindings/core_py2mojo_rows_pyapi_unpack.mojo`.
 from std.python import Python, PythonObject
 from std.python._cpython import GILReleased
+from bindings.py_device_work_released import DeviceWorkReleased
 from max.gpu.host import DeviceContext
 from core.py2mojo_rows import ROWS_HUBER_OUT, RowsCall, rows_call, rows_device, rows_host, rows_param_count
 
@@ -22,7 +23,8 @@ def py2mojo_rows_device_binding(
 ) raises -> PythonObject:
     """The GPU bindings' `py2mojo_rows`; returns n."""
     var call = rows_call_from_python(mode, src_addr, dst_addr, params)
-    with GILReleased(Python()):
+    # THE DEVICE-WORK LOCK (audit-device-lock; core/device_work_lock.mojo): door-level, inside the GIL release
+    with DeviceWorkReleased():
         rows_device(ctx, call)
     return PythonObject(call.n)
 

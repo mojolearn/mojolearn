@@ -28,6 +28,8 @@ from core.hostptr import read_f32, read_i32
 from std.python import Python, PythonObject
 from core.hdbscan_query_api import hdbscan_soft_shape_refusal as _soft_shape_refusal
 from std.python._cpython import GILReleased
+# THE DEVICE-WORK LOCK (audit-device-lock; core/device_work_lock.mojo): door-level, inside every GIL release here
+from bindings.py_device_work_released import DeviceWorkReleased
 from std.python.bindings import PythonModuleBuilder
 from bindings.py_entry_common import entry_numeric_mode, entry_vendor
 from hdbscan.native_query_device import HDBSCAN_QUERY_DEVICE_API
@@ -154,7 +156,7 @@ def hdbscan_fit_binding(
         tsp = _i32_ptr(Int(py=addrs[7]))
         invp = _i32_ptr(Int(py=addrs[8]))
     var n_clusters = 0
-    with GILReleased(Python()):
+    with DeviceWorkReleased():
         n_clusters = hdbscan_fit_door_run(
             xp,
             lp,
@@ -232,7 +234,7 @@ def hdbscan_generate_prediction_data_binding(
     var op = _i32_ptr(Int(py=addrs[9]))
     var iicp = _i32_ptr(Int(py=addrs[10]))
     var n_ex = 0
-    with GILReleased(Python()):
+    with DeviceWorkReleased():
         n_ex = prediction_data_door_run(
             parents, children, lambdas, sizes, n_edges, n_leaves, n_clusters,
             labels, inv, n_selected, dp, sp, ep, op, iicp,
@@ -290,7 +292,7 @@ def hdbscan_approximate_predict_binding(
     var q = read_f32(Int(py=addrs[7]), nq * d)
     var lo = _i32_ptr(Int(py=addrs[8]))
     var po = _f32_ptr(Int(py=addrs[9]))
-    with GILReleased(Python()):
+    with DeviceWorkReleased():
         _hdbscan_predict_run(
             x, m, d, core, labels, lambdas, n_edges, n_clusters, deaths,
             selected, iic, q, nq, min_samples, lo, po,
@@ -357,7 +359,7 @@ def hdbscan_membership_vector_binding(
         raise Error("hdbscan_membership_vector: batch size must be positive; refused by name")
     var q_addr = Int(py=addrs[10])
     var out_addr = Int(py=addrs[11])
-    with GILReleased(Python()):
+    with DeviceWorkReleased():
         hdbscan_membership_batches_run(
             x, m, d, core, labels, parents, lambdas, n_edges, n_clusters,
             deaths, selected, iic, ex_idx, offsets, nq, min_samples, batch,
@@ -425,7 +427,7 @@ def hdbscan_all_points_membership_vectors_binding(
     if batch < 1:
         raise Error("hdbscan_all_points_membership_vectors: batch size must be positive; refused by name")
     var out_addr = Int(py=addrs[8])
-    with GILReleased(Python()):
+    with DeviceWorkReleased():
         hdbscan_all_points_batches_run(
             x, m, d, parents, lambdas, n_edges, n_clusters, deaths, selected,
             iic, ex_idx, offsets, row0, count, batch, n_selected, out_addr,

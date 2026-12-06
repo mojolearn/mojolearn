@@ -49,6 +49,9 @@ from checks.vendor import COMPILED_VENDOR
 
 from max.gpu.host import DeviceContext
 from core.neural_context import process_ctx
+# THE DEVICE-WORK LOCK (lane device-lock, core/device_work_lock.mojo): these exports drive device work themselves (no
+# core entry yet): each holds the device's lock inside its GIL release (door-level; to core with the Python pass)
+from core.device_work_lock import DeviceWorkHold, device_work_entry
 
 from decomposition.estimator import (
     inverse_transform_host,
@@ -102,11 +105,13 @@ def pca_fit_binding(
     var nc = Int(py=params[2])
     var noise = Float64(0.0)
     with GILReleased(Python()):
+        var hold = DeviceWorkHold(device_work_entry())
         var ctx = process_ctx[_DEVCTX_SLOT]()
         noise = pca_fit_host(
             ctx, xp, cp, mp, ep, rp, sp, nr, nf, nc
         )
         ctx.synchronize()
+        hold.give()
     return PythonObject(noise)
 
 
@@ -138,9 +143,11 @@ def pca_fit_full_binding(
     var sp = _f32_ptr(Int(py=singular_addr))
     var noise = Float64(0.0)
     with GILReleased(Python()):
+        var hold = DeviceWorkHold(device_work_entry())
         var ctx = process_ctx[_DEVCTX_SLOT]()
         noise = pca_fit_full_host(ctx, xp, cp, mp, ep, rp, sp, nr, nf, nc)
         ctx.synchronize()
+        hold.give()
     return PythonObject(noise)
 
 
@@ -164,8 +171,10 @@ def pca_transform_binding(
     # the upload (lane a6; the door defers its finite scan to this entry).
     var status: Int32
     with GILReleased(Python()):
+        var hold = DeviceWorkHold(device_work_entry())
         var ctx = process_ctx[_DEVCTX_SLOT]()
         status = pca_transform_host(ctx, xp, mp, cp, op, nr, nf, nc)
+        hold.give()
     return PythonObject(Int(status))
 
 
@@ -204,7 +213,9 @@ def _pca_whiten_apply(
     # and of the output run as device scans of the resident buffers
     # (`device_checks=True`), never as host walks of the caller's arrays.
     with GILReleased(Python()):
+        var hold = DeviceWorkHold(device_work_entry())
         _pca_whiten_device(xp, mp, cp, sp, op, nr, nf, nc, nfit, inverse)
+        hold.give()
     return PythonObject(0)
 
 
@@ -246,9 +257,11 @@ def tsvd_fit_binding(
     var word = List[Int32](length=1, fill=Int32(0))
     var word_addr = Int(word.unsafe_ptr()) if test else 0
     with GILReleased(Python()):
+        var hold = DeviceWorkHold(device_work_entry())
         var ctx = process_ctx[_DEVCTX_SLOT]()
         tsvd_fit_host(ctx, xp, cp, sp, nr, nf, nc, word_addr)
         ctx.synchronize()
+        hold.give()
     return PythonObject(Int(word[0]) if test else 0)
 
 
@@ -271,9 +284,11 @@ def tsvd_explained_binding(
     var nf = Int(py=params[1])
     var nc = Int(py=params[2])
     with GILReleased(Python()):
+        var hold = DeviceWorkHold(device_work_entry())
         var ctx = process_ctx[_DEVCTX_SLOT]()
         tsvd_explained_host(ctx, xp, cp, ep, rp, nr, nf, nc)
         ctx.synchronize()
+        hold.give()
     return PythonObject(0)
 
 
@@ -303,9 +318,11 @@ def tsvd_fit_explained_binding(
     var word = List[Int32](length=1, fill=Int32(0))
     var word_addr = Int(word.unsafe_ptr()) if test else 0
     with GILReleased(Python()):
+        var hold = DeviceWorkHold(device_work_entry())
         var ctx = process_ctx[_DEVCTX_SLOT]()
         tsvd_fit_explained_host(ctx, xp, cp, sp, ep, rp, nr, nf, nc, word_addr)
         ctx.synchronize()
+        hold.give()
     return PythonObject(Int(word[0]) if test else 0)
 
 
@@ -329,9 +346,11 @@ def tsvd_transform_binding(
     var word = List[Int32](length=1, fill=Int32(0))
     var word_addr = Int(word.unsafe_ptr()) if test else 0
     with GILReleased(Python()):
+        var hold = DeviceWorkHold(device_work_entry())
         var ctx = process_ctx[_DEVCTX_SLOT]()
         tsvd_transform_host(ctx, xp, cp, op, nr, nf, nc, word_addr)
         ctx.synchronize()
+        hold.give()
     return PythonObject(Int(word[0]) if test else 0)
 
 
@@ -383,9 +402,11 @@ def tsvd_transform_resident_binding(
     var word = List[Int32](length=1, fill=Int32(0))
     var word_addr = Int(word.unsafe_ptr()) if test else 0
     with GILReleased(Python()):
+        var hold = DeviceWorkHold(device_work_entry())
         var ctx = process_ctx[_DEVCTX_SLOT]()
         tsvd_transform_resident_device(ctx, words[3], xp, c_address, op, words[0], words[1], words[2], word_addr)
         ctx.synchronize()
+        hold.give()
     return PythonObject(Int(word[0]) if test else 0)
 
 
@@ -403,9 +424,11 @@ def tsvd_inverse_transform_resident_binding(
     var c_address = Int(py=components_addr)
     var op = _f32_ptr(Int(py=out_addr))
     with GILReleased(Python()):
+        var hold = DeviceWorkHold(device_work_entry())
         var ctx = process_ctx[_DEVCTX_SLOT]()
         tsvd_inverse_resident_device(ctx, words[3], zp, c_address, op, words[0], words[1], words[2])
         ctx.synchronize()
+        hold.give()
     return PythonObject(0)
 
 
@@ -431,9 +454,11 @@ def inverse_transform_binding(
     var nc = Int(py=params[2])
     var add_mean = Int(py=params[3]) != 0
     with GILReleased(Python()):
+        var hold = DeviceWorkHold(device_work_entry())
         var ctx = process_ctx[_DEVCTX_SLOT]()
         inverse_transform_host(ctx, zp, cp, mp, op, nr, nf, nc, add_mean)
         ctx.synchronize()
+        hold.give()
     return PythonObject(0)
 
 
@@ -474,7 +499,9 @@ def pca_fit_owned_binding(
     var kept = 0
     var noise = Float64(0.0)
     with GILReleased(Python()):
+        var hold = DeviceWorkHold(device_work_entry())
         var fitted = pca_fit_owned_device_run(a, p, fraction)
+        hold.give()
         kept = fitted[0]
         noise = fitted[1]
     var status = Int(word[0])
@@ -525,11 +552,13 @@ def pca_fit_randomized_binding(
     var word_addr = Int(word.unsafe_ptr()) if test else 0
     var noise = Float64(0.0)
     with GILReleased(Python()):
+        var hold = DeviceWorkHold(device_work_entry())
         var ctx = process_ctx[_DEVCTX_SLOT]()
         noise = pca_randomized_owned(
             ctx, xp, cp, mp, ep, rp, sp, nr, nf, nc, oversamples, iterations, auto, s, op, oa != 0, whiten,
             word_addr,
         )
+        hold.give()
     if test:
         return Python.list(PythonObject(noise), PythonObject(Int(word[0])))
     return PythonObject(noise)

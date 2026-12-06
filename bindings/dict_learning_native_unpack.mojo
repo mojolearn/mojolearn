@@ -37,6 +37,8 @@ from core.dict_learning_run import (
     dl_encode_budget, dl_needs_gram, dl_batch_plan,
 )
 from std.python._cpython import GILReleased
+# THE DEVICE-WORK LOCK (audit-device-lock; core/device_work_lock.mojo): door-level, inside every GIL release here
+from bindings.py_device_work_released import DeviceWorkReleased
 from bindings.dict_keys_unpack import dict_keys
 from bindings.py_balanced import py_item
 
@@ -223,7 +225,7 @@ def sparse_encode_call(args: PythonObject, context: PythonObject) raises -> Pyth
         var out = -1
         var py = Python()
         try:
-            with GILReleased(py):
+            with DeviceWorkReleased():
                 var gram = Gram(-1)
                 out = dl_sparse_encode(kit, x, d, words, init, gram)
         except released_error:
@@ -257,7 +259,7 @@ def _sparse_encode_dev(args: PythonObject, device: FunctionDevice, held: PythonO
         var out = -1
         var py = Python()
         try:
-            with GILReleased(py):
+            with DeviceWorkReleased():
                 var init = -1
                 if has_init:
                     init = kit.adopt(w0.handle, w0.dim(0), w0.dim(1), "init")

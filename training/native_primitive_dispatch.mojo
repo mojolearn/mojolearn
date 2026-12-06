@@ -17,11 +17,22 @@ from training.samba_ops import (
     samba_linear_forward_host, samba_linear_backward_host,
 )
 from core.shared_slot import SharedSlot
+from core.device_work_lock import DeviceWorkHold, device_work_entry
 
 comptime PRIMITIVE_CONTEXT = "MojolearnNeuralTrainingContextIdenticalV3" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else "MojolearnNeuralTrainingContextFastV3"
 
 
 def native_primitive_operation(op: Int, a: List[Int], p: List[Int], f: List[Float64]) raises -> Int:
+    """THE DEVICE-WORK LOCK (lane device-lock, core/device_work_lock.mojo): the core body the training binding's
+    primitive exports call directly holds the device's lock (re-entrant under `native_primitive_v1`'s); given back on
+    the raising path by the hold's destructor."""
+    var hold = DeviceWorkHold(device_work_entry())
+    var result = _native_primitive_operation_body(op, a, p, f)
+    hold.give()
+    return result
+
+
+def _native_primitive_operation_body(op: Int, a: List[Int], p: List[Int], f: List[Float64]) raises -> Int:
     # TOMBSTONE: SAMBA (removed by Andrew's direction, 2026-12-01: its blocks are public layer kinds of Sequential; not maintained as a model) deleted 2026-12-01 by bfa2349717; code recoverable at bfa2349717^.
     # Restore: git apply ~/mojolearn-evidence/experiments-removed/SAMBA.patch
     # (operation 24, the resident Samba step's enabled flag)
@@ -94,6 +105,16 @@ def _prim_name(op: Int) -> String:
 
 
 def native_primitive_v1(op: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int,
+    result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
+    """THE DEVICE-WORK LOCK (lane device-lock, core/device_work_lock.mojo): held around the body in a GPU binary (0,
+    nothing, in a host one), for every adapter."""
+    var hold = DeviceWorkHold(device_work_entry())
+    var status = _native_primitive_v1_body(op, aa, na, pp, np, ff, nf, result, context, sink)
+    hold.give()
+    return status
+
+
+def _native_primitive_v1_body(op: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int,
                        result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
     try:
         # lane typed-core-L8 wave 4e: the arity words are read from fixed tables and the operation's name is built

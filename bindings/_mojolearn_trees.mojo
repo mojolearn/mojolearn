@@ -33,6 +33,8 @@ from ensemble.device_finite import FOREST_DEVICE_FINITE
 from ensemble.instruments import StageTimes
 from std.python import Python, PythonObject
 from std.python._cpython import GILReleased
+# THE DEVICE-WORK LOCK (audit-device-lock; core/device_work_lock.mojo): door-level, inside every GIL release here
+from bindings.py_device_work_released import DeviceWorkReleased
 from std.python.bindings import PythonModuleBuilder
 from bindings.py_entry_common import entry_numeric_mode, entry_vendor
 
@@ -226,7 +228,7 @@ def _et_fit_py[CLASSIFIER: Bool, ROWMAJOR: Bool](
     # the native fit runs bare (extratrees/mojolearn_et_gpu_run.mojo): the GIL is released around it here, where the
     # fit body released it before (lane fam2-c, the RandomForest image's `_rf_fit_py`)
     var handle = 0
-    with GILReleased(Python()):
+    with DeviceWorkReleased():
         handle = _et_fit_native[CLASSIFIER, ROWMAJOR](args)
     return _et_handle_py(handle, export)
 
@@ -262,7 +264,7 @@ def et_gpu_forest_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
         return forest_entry_dispatch[EtGpuForest](operation, aa, na, pp, np, ff, nf, result, context, sink)
     var status = 1
     try:
-        with GILReleased(Python()):
+        with DeviceWorkReleased():
             status = forest_entry_dispatch[EtGpuForest](
                 operation + ENTRY_OP_GIL_FREE, aa, na, pp, np, ff, nf, result, context, sink
             )

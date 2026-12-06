@@ -28,6 +28,9 @@ from core.member_abi import (
     member_kind_capabilities, MEMBER_CAN_FIT, MEMBER_CAN_EXPORT, MEMBER_GIL_FREE, MEMBER_GIL_DOOR,
 )
 from core.member_families import MEMBER_FAMILY_LOGISTIC, MEMBER_FAMILY_LINEAR
+from core.device_route import DEVICE_CPU
+from core.member_abi import MemberPlan
+from core.device_work_lock import device_work_at
 from causal.nuisance import LogitSpec, LinearSpec, REG_RIDGE
 
 
@@ -111,9 +114,40 @@ def logit_member(mut spec: LogitSpec, model: PythonObject, device: PythonObject,
     var owner = _admit(_template("causal_logit_template", who, context), o, MEMBER_FAMILY_LOGISTIC, 0, who, context,
                        b, hold)
     var mask = member_kind_capabilities(owner.plan)
-    spec.parallel = (mask & MEMBER_GIL_FREE) != 0
+    spec.parallel = _on_workers(mask, owner)
     spec.release = (mask & (MEMBER_GIL_FREE | MEMBER_GIL_DOOR)) != 0
     spec.plan = owner.plan.copy()
+
+
+def _on_workers(mask: Int, owner: MemberOwner) -> Bool:
+    """Whether the causal RUN may fit this member on host workers: its kind is MEMBER_GIL_FREE AND its route is
+    the CPU. THE GIL RULE's worker mode is traced for the host route only: on a GPU route every member call of the
+    kind enqueues on the image's ONE process DeviceContext (core/neural_context.mojo `process_ctx`), and the linear
+    kinds' own trace says "on a GPU route the callers run one worker" (glm/linear_member.mojo, MEMBER_OP_CAPABILITIES),
+    as the member-set RUN does (core/member_set_run.mojo `member_set_run_workers`: one worker when a member runs on
+    a GPU). Lane TFIX4, 2026-12-06: DRLearner.fit and the S/T/X-learners' fit on the Apple GPU ran their 3 k (or 2 + 1)
+    member fits on host_parallelize workers at once on one Metal context and segfaulted (process_ctx inside
+    _mojolearn_native_linear_m1 on a worker; a Metal command-buffer completion releasing freed private data;
+    test_causal_dr, test_causal_uplift exit 139, build 77389f4a07); cause from ffb782d77c (cov-nf-c-gpu-causal), which
+    read the kind's bit alone. Read once per member at UNPACK; the fits on a GPU route run one after another on the
+    calling thread (the same work, the same bits: the units are independent)."""
+    return (mask & MEMBER_GIL_FREE) != 0 and owner.plan.route.device == DEVICE_CPU
+
+
+def member_on_gpu(plan: MemberPlan) -> Bool:
+    """The member is admitted (family set) and its route is a GPU image, not the CPU. A spec the call does not use
+    (the X-learner's propensity model in an S- or T-learner) keeps `MemberPlan()`, whose route word is the GPU's 0."""
+    return plan.family >= 0 and plan.route.device != DEVICE_CPU
+
+
+def causal_work_at(gpu: Bool) raises -> Int:
+    """The process's device-work word for a door that releases the GIL around member fits on a GPU route
+    (core/device_work_lock.mojo THE RULE; lane TFIX4, 2026-12-06: the msel door holds it since f1cb613b11, the causal
+    doors did not, so a causal fit and another Python thread's GPU work enqueued on one process context at once);
+    0 for host routes, which take nothing. Read once per public call with the GIL held. Lane device-lock: the
+    per-device re-entrant table of core/device_work_lock.mojo; a door-level hold (these doors drive the member fits
+    themselves; they move to core with the Python pass)."""
+    return device_work_at(1) if gpu else 0
 
 
 def linear_member(mut spec: LinearSpec, device: PythonObject, who: String, context: PythonObject, b: PythonObject,
@@ -129,6 +163,6 @@ def linear_member(mut spec: LinearSpec, device: PythonObject, who: String, conte
     var owner = _admit(_template(key, who, context), o, MEMBER_FAMILY_LINEAR, 1 if spec.kind == REG_RIDGE else 0, who,
                        context, b, hold)
     var mask = member_kind_capabilities(owner.plan)
-    spec.parallel = (mask & MEMBER_GIL_FREE) != 0
+    spec.parallel = _on_workers(mask, owner)
     spec.release = (mask & (MEMBER_GIL_FREE | MEMBER_GIL_DOOR)) != 0
     spec.plan = owner.plan.copy()
