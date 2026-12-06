@@ -1,0 +1,181 @@
+# SPDX-License-Identifier: Apache-2.0
+# Data frames and tibbles end to end: columns read by name, refusals naming the column, row names kept.
+
+frame_x <- function() {
+  # y = 1 + 2 a - 3 b exactly; dyadic values, exact in float32
+  data.frame(a = c(1, 2, 3, 4, 0.5, 2.5), b = c(2, 1, 5, 3, 0.25, 0.75))
+}
+frame_y <- function(df) 1 + 2 * df$a - 3 * df$b
+
+test_that("a numeric data frame fits and predicts; the model remembers its column names", {
+  df <- frame_x()
+  m <- fit(linear_regression(), df, frame_y(df))
+  expect_identical(m$feature_names, c("a", "b"))
+  expect_equal(unname(predict(m, df)), frame_y(df), tolerance = 1e-4)
+  expect_equal(names(coef(m)), c("(Intercept)", "a", "b"))
+  # a matrix with the same columns and no names is taken by position: the same answer, bit for bit
+  expect_identical(unname(predict(m, unname(as.matrix(df)))), unname(predict(m, df)))
+})
+
+test_that("the same names in another order are reordered to the fitted order", {
+  df <- frame_x()
+  m <- fit(linear_regression(), df, frame_y(df))
+  expect_identical(predict(m, df[, c("b", "a")]), predict(m, df))
+  # a named matrix is a named table too
+  expect_identical(predict(m, as.matrix(df)[, c("b", "a")]), predict(m, df))
+  # score reads X the same way
+  expect_identical(score(fit(ridge(), df, frame_y(df)), df[, c("b", "a")], frame_y(df)),
+                   score(fit(ridge(), df, frame_y(df)), df, frame_y(df)))
+})
+
+test_that("missing, unseen and repeated names are refused naming them", {
+  df <- frame_x()
+  m <- fit(linear_regression(), df, frame_y(df))
+  expect_error(predict(m, data.frame(a = 1, c = 2)), "missing: 'b'; not seen at fit: 'c'", fixed = TRUE)
+  expect_error(predict(m, data.frame(a = 1, b = 2, z = 3)), "not seen at fit: 'z'", fixed = TRUE)
+  expect_error(predict(m, cbind(a = 1, a = 2, b = 3)), "names the column 'a' more than once", fixed = TRUE)
+})
+
+test_that("a transform of a named table returns a matrix with its column and row names", {
+  df <- data.frame(a = c(1, 2, 3, 4), b = c(2, 0, 2, 8), row.names = c("r1", "r2", "r3", "r4"))
+  m <- fit(standard_scaler(), df)
+  out <- transform(m, df[, c("b", "a")])
+  expect_true(is.matrix(out))
+  expect_identical(colnames(out), c("a", "b"))
+  expect_identical(rownames(out), c("r1", "r2", "r3", "r4"))
+  expect_identical(out, transform(m, df))
+})
+
+test_that("predictions keep the input's row names (numbers, classes, clusters)", {
+  df <- frame_x()
+  rownames(df) <- paste0("s", seq_len(nrow(df)))
+  m <- fit(linear_regression(), df, frame_y(df))
+  expect_identical(names(predict(m, df)), rownames(df))
+  x <- as.data.frame(smoke_kmeans_x())
+  rownames(x) <- paste0("row", seq_len(nrow(x)))
+  y <- factor(rep(c("low", "high"), each = 6L), levels = c("low", "high"))
+  rf <- fit(random_forest_classifier(n_estimators = 5, random_state = 3), x, y)
+  p <- predict(rf, x)
+  expect_s3_class(p, "factor")
+  expect_identical(names(p), rownames(x))
+  expect_identical(rownames(predict_proba(rf, x)), rownames(x))
+  km <- fit(k_means(n_clusters = 2, random_state = 0), x)
+  expect_identical(names(predict(km, x)), rownames(x))
+  # no row names of its own: none on the output
+  expect_null(names(predict(m, frame_x())))
+})
+
+test_that("a tibble works end to end and gives the data frame's answers", {
+  skip_if_not_installed("tibble")
+  df <- frame_x()
+  tb <- tibble::as_tibble(df)
+  m_df <- fit(linear_regression(), df, frame_y(df))
+  m_tb <- fit(linear_regression(), tb, frame_y(df))
+  expect_identical(m_tb$feature_names, c("a", "b"))
+  expect_identical(predict(m_tb, tb), predict(m_df, df))
+  expect_identical(predict(m_tb, tb[, c("b", "a")]), predict(m_df, df))
+  expect_null(names(predict(m_tb, tb)))       # a tibble has no row names of its own
+  s <- fit(standard_scaler(), tb)
+  expect_identical(transform(s, tb), transform(fit(standard_scaler(), df), df))
+  # one column, and a classifier's factor outcome from a tibble column
+  one <- tb[, "a"]
+  expect_length(predict(fit(linear_regression(), one, frame_y(df)), one), nrow(df))
+  x <- tibble::as_tibble(as.data.frame(smoke_kmeans_x()))
+  y <- factor(rep(c("low", "high"), each = 6L), levels = c("low", "high"))
+  rf <- fit(random_forest_classifier(n_estimators = 5, random_state = 3), x, y)
+  expect_identical(levels(predict(rf, x)), c("low", "high"))
+  # a list column is refused naming it
+  tl <- tibble::tibble(a = c(1, 2, 3), b = list(1, 2, 3))
+  expect_error(fit(standard_scaler(), tl), "column 'b' is a list column", fixed = TRUE)
+})
+
+test_that("a grouped data frame is read as its columns", {
+  skip_if_not_installed("dplyr")
+  df <- frame_x()
+  df$g <- c(1, 1, 1, 2, 2, 2)
+  gd <- dplyr::group_by(df, g)
+  m <- fit(linear_regression(), gd, frame_y(df))
+  expect_identical(m$feature_names, c("a", "b", "g"))
+  expect_identical(predict(m, gd), predict(fit(linear_regression(), df, frame_y(df)), df))
+})
+
+test_that("a one-column data frame is one feature", {
+  df <- data.frame(a = c(1, 2, 3, 4))
+  m <- fit(linear_regression(), df, 2 * df$a + 1)
+  expect_identical(attribute(m, "n_features_in_"), 1L)
+  expect_equal(unname(predict(m, df)), 2 * df$a + 1, tolerance = 1e-4)
+})
+
+test_that("non-numeric predictor columns are refused naming each one; a factor is never read as its codes", {
+  df <- frame_x()
+  df$colour <- factor(c("red", "blue", "red", "blue", "red", "blue"))
+  df$label <- c("u", "v", "u", "v", "u", "v")
+  df$day <- as.Date("2026-01-01") + 0:5
+  err <- tryCatch(fit(linear_regression(), df, frame_y(df)), error = conditionMessage)
+  expect_match(err, "column 'colour' is a factor", fixed = TRUE)
+  expect_match(err, "column 'label' is character", fixed = TRUE)
+  expect_match(err, "column 'day' is a Date", fixed = TRUE)
+  expect_match(err, "Encode them as numbers first", fixed = TRUE)
+  expect_match(err, "one_hot_encoder()", fixed = TRUE)
+  # the same refusal at predict, for newdata
+  m <- fit(linear_regression(), frame_x(), frame_y(frame_x()))
+  bad <- frame_x()
+  bad$b <- factor(bad$b)
+  expect_error(predict(m, bad), "newdata: every column must be numeric or logical; column 'b' is a factor",
+               fixed = TRUE)
+  expect_error(fit(standard_scaler(), data.frame(t = as.POSIXct("2026-01-01", tz = "UTC") + 1:3)),
+               "column 't' is a date-time", fixed = TRUE)
+})
+
+test_that("logical columns are read as 0 / 1", {
+  df <- data.frame(a = c(1, 2, 3, 4, 5, 6), flag = c(TRUE, FALSE, TRUE, TRUE, FALSE, FALSE))
+  num <- data.frame(a = df$a, flag = as.numeric(df$flag))
+  y <- 1 + 2 * df$a - 3 * num$flag
+  m_l <- fit(linear_regression(), df, y)
+  m_n <- fit(linear_regression(), num, y)
+  expect_identical(predict(m_l, df), predict(m_n, num))
+  expect_identical(predict(m_l, num), predict(m_n, num))
+  # a logical matrix too
+  lm_x <- cbind(c(TRUE, FALSE, TRUE, FALSE), c(FALSE, FALSE, TRUE, TRUE))
+  s <- fit(standard_scaler(with_mean = FALSE, with_std = FALSE), lm_x)
+  expect_equal(transform(s, lm_x), lm_x * 1)
+})
+
+test_that("zero rows reach the core and are refused in its words", {
+  df <- frame_x()[0, ]
+  expect_error(fit(linear_regression(), df, numeric(0)), "0 sample(s)", fixed = TRUE)
+})
+
+test_that("NA, NaN and Inf: the core's refusal, and R's NA named in it", {
+  df <- frame_x()
+  m <- fit(linear_regression(), df, frame_y(df))
+  with_na <- df
+  with_na$b[2] <- NA
+  err <- tryCatch(predict(m, with_na), error = conditionMessage)
+  expect_match(err, "Input X contains NaN or infinity (LinearRegression).", fixed = TRUE)
+  expect_match(err, "[R: newdata holds NA, which reaches the core as NaN", fixed = TRUE)
+  # an integer NA and a logical NA are R's NA too
+  with_int_na <- data.frame(a = c(1L, NA, 3L, 4L, 1L, 2L), b = df$b)
+  expect_match(tryCatch(predict(m, with_int_na), error = conditionMessage), "newdata holds NA", fixed = TRUE)
+  # at fit: X and y are both named when both hold NA
+  y_na <- frame_y(df)
+  y_na[1] <- NA
+  err_fit <- tryCatch(fit(linear_regression(), with_na, y_na), error = conditionMessage)
+  expect_match(err_fit, "NaN or infinity", fixed = TRUE)
+  expect_match(err_fit, "X and y hold NA", fixed = TRUE)
+  # NaN and Inf are not NA: the core's text alone
+  with_nan <- df
+  with_nan$b[2] <- NaN
+  err_nan <- tryCatch(predict(m, with_nan), error = conditionMessage)
+  expect_match(err_nan, "Input X contains NaN or infinity (LinearRegression).", fixed = TRUE)
+  expect_false(grepl("holds NA", err_nan, fixed = TRUE))
+  with_inf <- df
+  with_inf$a[1] <- Inf
+  err_inf <- tryCatch(predict(m, with_inf), error = conditionMessage)
+  expect_match(err_inf, "Input X contains NaN or infinity (LinearRegression).", fixed = TRUE)
+  expect_false(grepl("holds NA", err_inf, fixed = TRUE))
+  # an estimator whose core takes NaN as missing (the scalers) takes R's NA the same way
+  s <- fit(standard_scaler(), frame_x())
+  out <- transform(s, with_na)
+  expect_true(is.na(out[2, "b"]))
+})
