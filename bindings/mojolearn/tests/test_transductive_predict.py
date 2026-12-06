@@ -91,8 +91,9 @@ def arm_dbscan(rep):
 
 def arm_agglomerative(rep):
     x = _grid_clusters()[:18]
-    plain = AgglomerativeClustering(n_clusters=2).fit(x)
-    m = AgglomerativeClustering(n_clusters=2, prediction_data=True).fit(x)
+    # linkage='single' explicit: the default is 'ward' (scikit-learn's, 2026-12-06), which has no predict rule
+    plain = AgglomerativeClustering(n_clusters=2, linkage="single").fit(x)
+    m = AgglomerativeClustering(n_clusters=2, linkage="single", prediction_data=True).fit(x)
     fitted = np.asarray(m.labels_)
     rep.check("AGGLOM", np.array_equal(np.asarray(plain.labels_), fitted)
               and np.array_equal(np.asarray(plain.children_), np.asarray(m.children_)),
@@ -114,6 +115,15 @@ def arm_agglomerative(rep):
     rep.raises("AGGLOM", ValueError, "features", "a query with the wrong feature count", m.predict, x[:, :1])
     rep.raises("AGGLOM", TypeError, "prediction_data", "prediction_data must be a bool",
                AgglomerativeClustering(prediction_data="yes").fit, x)
+    # The default linkage, 'ward', fits with prediction_data=True but has no predict rule: predict and save refuse
+    # in words naming the supported setting, never a wrong answer (core AGGLO_PREDICT_RULE_TEXT; the save registry's
+    # _PREDICT_RULE_REFUSAL).
+    ward = AgglomerativeClustering(n_clusters=2, prediction_data=True).fit(x)
+    rep.check("AGGLOM", ward.linkage == "ward", "the default linkage is 'ward'", ward.linkage)
+    rep.raises("AGGLOM", NotImplementedError, "only linkage='single' with metric='euclidean' or 'l2' has a predict rule",
+               "predict on the default (ward) linkage refused by name", ward.predict, x)
+    rep.raises("AGGLOM", NotImplementedError, "only linkage='single'", "save of the default (ward) linkage refused by name",
+               ward.save, os.path.join(tempfile.gettempdir(), "never.npz"))
     return m, x
 
 

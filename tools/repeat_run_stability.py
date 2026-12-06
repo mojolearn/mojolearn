@@ -318,7 +318,8 @@ def _kde(ml):
 @lane("agglomerative")
 def _agglomerative(ml):
     X, _ = _clf()
-    m = ml.AgglomerativeClustering(n_clusters=4)
+    # linkage='single': the same route as identity_break's lane of this name (the default is 'ward' since 2026-12-06)
+    m = ml.AgglomerativeClustering(n_clusters=4, linkage="single")
     m.fit(X[:2000, :4])
     return _h(m.labels_)
 

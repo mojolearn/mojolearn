@@ -440,8 +440,11 @@ def _(ml, X, yc, yr, Xh=None):
     """fit_graph on AgglomerativeClustering (with prediction data), held to the plain labels and merge tree."""
     from mojolearn.parallel_graph import fit_graph
     A = np.ascontiguousarray(X[:2000, :4])
-    par = fit_graph(ml.AgglomerativeClustering(n_clusters=4, prediction_data=True), A, devices=_PARALLEL_SINGLE_DEVICES)
-    plain = ml.AgglomerativeClustering(n_clusters=4).fit(A)
+    # linkage='single' explicit since the default became 'ward' (2026-12-06): the lane predicts, and only single
+    # linkage has a predict rule (DEVIATION 2740).
+    par = fit_graph(ml.AgglomerativeClustering(n_clusters=4, linkage="single", prediction_data=True), A,
+                    devices=_PARALLEL_SINGLE_DEVICES)
+    plain = ml.AgglomerativeClustering(n_clusters=4, linkage="single").fit(A)
     parts = dict(labels=_h(par.labels_), children=_h(par.children_))
     _parallel_single_check(parts, ("fit_graph labels_", par.labels_, "plain labels_", plain.labels_),
                            ("fit_graph children_", par.children_, "plain children_", plain.children_))

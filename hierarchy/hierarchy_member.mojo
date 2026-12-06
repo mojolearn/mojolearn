@@ -92,7 +92,7 @@ from cluster.cfb_agglo_run import (
     agglo_check_solver_rows, agglo_check_solver_clusters, agglo_solver_request, agglo_check_reference_width,
     agglo_check_tree_rows, agglo_check_precomputed, agglo_checks_zero_rows, agglo_check_zero_rows,
     agglo_zero_rows_request, agglo_check_requested_clusters, agglo_cluster_request, agglo_publishes_distances,
-    agglo_cut_counts, agglo_fitted_clusters, agglo_x_predicts,
+    agglo_cut_counts, agglo_fitted_clusters, agglo_x_predicts, AGGLO_PREDICT_RULE_TEXT, AGGLO_NO_PREDICTION_DATA_TEXT,
 )
 from core.agglo_native_api import (
     AggloSolverDriver, AggloSolverScratch, agglo_reference_request, agglo_query_request, agglo_resident_query,
@@ -602,12 +602,10 @@ def _predict(slot: _Slot, call: _Call) raises:
     the resident copy of a GPU image (minted once per fitted state), else
     the host query with the class's per-query scratch."""
     if slot[].fitted and not agglo_predicts(slot[].linkage, slot[].metric):
-        # `_agglo_predict`'s first refusal, in its words.
-        raise Error("NotImplementedError: mojolearn AgglomerativeClustering.predict: only single linkage under"
-            + " the euclidean metric has a predict rule (DEVIATION 2740)")
+        # `_agglo_predict`'s first refusal, in its words (core's one text: the default linkage 'ward' lands here).
+        raise Error(String(AGGLO_PREDICT_RULE_TEXT))
     if not slot[].fitted or not slot[].predicting:
-        raise Error("mojolearn AgglomerativeClustering.predict: prediction data was not stored. Fit with"
-            + " AgglomerativeClustering(prediction_data=True)")
+        raise Error(String(AGGLO_NO_PREDICTION_DATA_TEXT))
     if call[].row_index.rows == 0:
         _whole_x(call)
         _predict_words(slot, call, call[].x.data, call[].x.rows, call[].x.cols)

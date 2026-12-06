@@ -95,7 +95,8 @@ from bindings.member_held_owner_unpack import member_held_type_ready
 from bindings.classical_validate_unpack import classical_view
 from bindings.py_scalars import builtin_types
 from cluster.cfb_agglo_run import (
-    agglo_check_reference_width, agglo_check_label_rank, agglo_check_label_words,
+    agglo_check_reference_width, agglo_check_label_rank, agglo_check_label_words, AGGLO_PREDICT_RULE_TEXT,
+    AGGLO_NO_PREDICTION_DATA_TEXT,
 )
 from core.agglo_native_state import AGGLO_PAIRWISE_MAX_ROWS, agglo_linkage_code
 from core.dbscan_native_api import DBSCAN_CAP_RESIDENT
@@ -109,7 +110,7 @@ from bindings.hierarchy_connectivity_pyapi_door import HierarchyConnectivity
 from bindings.cluster_native_door import _reference_queries
 from bindings.classical_pandas_door import classical_admit_value
 from bindings.host_inference_scalars_door import host_inference_scalar
-from bindings.agglo_native_boundary_door import agglo_scalar_repr, agglo_hash_admitted
+from bindings.agglo_native_boundary_door import agglo_hash_admitted
 from core.agglo_native_state import agglo_metric_code
 from bindings.native_loaded_module_door import NativeModules
 from bindings.perf2_shared_fitted_field_pack import native_fitted_get
@@ -433,8 +434,7 @@ def _hierarchy_state(model: PythonObject, fields: PythonObject, context: PythonO
     var source = py_get(fields, PythonObject("_fit_X"), PythonObject(None))
     var label_source = py_get(fields, PythonObject("labels_"), PythonObject(None))
     if source is None or label_source is None:
-        raise Error("mojolearn AgglomerativeClustering.predict: prediction data was not stored. Fit with"
-            + " AgglomerativeClustering(prediction_data=True)")
+        raise Error(String(AGGLO_NO_PREDICTION_DATA_TEXT))
     var refs = admit_family(source, 2, "fitted reference rows", context).array
     var n = Int(py=refs.shape[0])
     var d = Int(py=refs.shape[1])
@@ -1033,15 +1033,11 @@ def agglo_xc_predict(model: PythonObject, binding: PythonObject, source: PythonO
         agglo_hash_admitted(metric)
         predicts = (agglo_metric_code(String(metric)) == -1) if Bool(py=py_call(b.isinstance, metric, b.str)) else False
     if not predicts:
-        raise Error("NotImplementedError: mojolearn AgglomerativeClustering.predict: linkage=" + agglo_scalar_repr(linkage, context)
-                    + ", metric=" + agglo_scalar_repr(metric, context) + " has no predict rule; DEVIATION 2740 is single "
-                    + "linkage's own criterion (the nearest training row's cluster) under "
-                    + "the euclidean metric only")
+        # core's one text (cluster/cfb_agglo_run.mojo), as the class's predict and the member raise it
+        raise Error(String(AGGLO_PREDICT_RULE_TEXT))
     var refs = native_fitted_get(mods, model, "_fit_X", PythonObject(None))
     if refs is None:
-        raise Error("mojolearn AgglomerativeClustering.predict: prediction data was not "
-                    + "stored. Fit with AgglomerativeClustering(prediction_data=True), "
-                    + "which keeps the training rows this rule needs (DEVIATION 2740)")
+        raise Error(String(AGGLO_NO_PREDICTION_DATA_TEXT))
     var feature_value = native_fitted_get(mods, model, "n_features_in_")
     host_inference_scalar(feature_value, context)
     var n_features = Int(py=feature_value)

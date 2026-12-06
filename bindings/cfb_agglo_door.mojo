@@ -46,7 +46,7 @@ from cluster.cfb_agglo_run import (
     agglo_check_tree_rows, agglo_check_precomputed, agglo_checks_zero_rows, agglo_check_zero_rows,
     agglo_zero_rows_request, agglo_check_requested_clusters, agglo_cluster_request, agglo_warns_components,
     agglo_publishes_distances, agglo_cut_counts, agglo_fitted_clusters, agglo_x_predicts, agglo_check_reference_width,
-    agglo_check_label_rank, agglo_check_label_words,
+    agglo_check_label_rank, agglo_check_label_words, AGGLO_PREDICT_RULE_TEXT, AGGLO_NO_PREDICTION_DATA_TEXT,
 )
 from bindings.decomp_scalar_compare_unpack import decomp_equal_admitted
 from bindings.public_lifecycle_owner_door import lifecycle_admit_fields
@@ -88,11 +88,12 @@ def _agglo_predict(model: PythonObject, fields: PythonObject, settings: AggloSet
     resident query on a GPU image)."""
     var metric = _predict_metric(settings, context)
     if metric == _NO_PREDICT_RULE:
-        raise Error("NotImplementedError: mojolearn AgglomerativeClustering.predict: only single linkage under the euclidean metric has a predict rule (DEVIATION 2740)")
+        # core's one text (cluster/cfb_agglo_run.mojo): the default linkage 'ward' lands here
+        raise Error(String(AGGLO_PREDICT_RULE_TEXT))
     var nk = cluster_keys()
     var refs_source = py_get(fields, nk[].k__fit_X)
     if refs_source is None:
-        raise Error("mojolearn AgglomerativeClustering.predict: prediction data was not stored. Fit with AgglomerativeClustering(prediction_data=True)")
+        raise Error(String(AGGLO_NO_PREDICTION_DATA_TEXT))
     var result = agglo_public_predict(model, refs_source, binding, metric, query.source.addr, query.shape[0],
         query.shape[1], True, context)
     # the admitted queries stay alive through RUN: query_pin is borrowed from the caller's `call.x_pin`

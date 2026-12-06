@@ -85,8 +85,10 @@ PAIRWISE_MAX_ROWS = 46340
 # (`agglomerative.pyx:123`), their C++ default is pairwise (`linkage.hpp:43-44`)
 # and scikit-learn's dense tree is pairwise too. DEVIATION 881: the k-NN graph
 # arm is rung 2 and NOT IMPLEMENTED, so 'knn' is refused by name rather than
-# downgraded. linkage 'single' here and in cuML (`agglomerative.pyx:124`);
-# scikit-learn's default is 'ward'.
+# downgraded. linkage 'ward', scikit-learn's default (Andrew, 2026-12-06; it
+# was 'single', cuML's `agglomerative.pyx:124`): the default fit takes the
+# x_cluster route, and only an explicit linkage='single' reaches the Boruvka
+# route and predict.
 #
 # c: tunes `k = log(n) + c` for the k-NN graph and cuML forwards it only when
 # `use_knn` is true (`linkage.cu:40`, `use_knn ? c : 0`); with 'knn' refused it
@@ -121,11 +123,10 @@ class AgglomerativeClustering(ParamsMixin):
     average and Ward linkages, connectivity matrices and per-merge
     distances. Input is a dense array, converted to float32.
 
-    One default differs from scikit-learn's and changes the result:
-    `linkage` is 'single' (scikit-learn: 'ward'). cuML's
-    ``AgglomerativeClustering`` also defaults to single linkage, but to
-    'knn' connectivity, which is not available here; pass
-    ``connectivity='pairwise'`` explicitly when moving cuML code.
+    `linkage` defaults to 'ward', as in scikit-learn. cuML's
+    ``AgglomerativeClustering`` defaults to single linkage with 'knn'
+    connectivity, which is not available here; pass ``linkage='single'``
+    and ``connectivity='pairwise'`` explicitly when moving cuML code.
 
     Label integers can differ from scikit-learn's for the same partition:
     compare partitions (for example with ``adjusted_rand_score``), not the
@@ -148,8 +149,8 @@ class AgglomerativeClustering(ParamsMixin):
         A matrix of shape (n_samples, n_samples) restricts merges to its
         nonzero entries, as in scikit-learn. Evaluate connectivity callbacks
         before calling fit; native execution requires an explicit matrix. 'knn' raises NotImplementedError.
-    linkage : {'single', 'complete', 'average', 'ward'}, default 'single'
-        Merge criterion.
+    linkage : {'ward', 'complete', 'average', 'single'}, default 'ward'
+        Merge criterion. Only 'single' can predict.
     c : int, default 15
         Kept for cuML compatibility, where it tunes the 'knn' graph. Any
         other value raises NotImplementedError.
@@ -168,7 +169,9 @@ class AgglomerativeClustering(ParamsMixin):
         `distance_threshold`.
     prediction_data : bool, default False
         Keep a copy of the training rows so that `predict` and `save` work.
-        Only single linkage with the 'euclidean' or 'l2' metric can predict.
+        Only ``linkage='single'`` with the 'euclidean' or 'l2' metric can
+        predict; with any other setting `predict` and `save` raise
+        NotImplementedError.
 
     Attributes
     ----------
@@ -200,8 +203,10 @@ class AgglomerativeClustering(ParamsMixin):
     --------
     >>> import numpy as np, mojolearn
     >>> X = np.random.default_rng(0).random((1000, 8), dtype=np.float32)
-    >>> model = mojolearn.AgglomerativeClustering(n_clusters=4, prediction_data=True).fit(X)
-    >>> labels = model.predict(X[:10])
+    >>> labels = mojolearn.AgglomerativeClustering(n_clusters=4).fit_predict(X)
+    >>> model = mojolearn.AgglomerativeClustering(
+    ...     n_clusters=4, linkage="single", prediction_data=True).fit(X)
+    >>> new_labels = model.predict(X[:10])
     """
     # scikit-learn tags, read by `_mode.sklearn_tags`
     _estimator_type = "clusterer"
@@ -230,7 +235,7 @@ class AgglomerativeClustering(ParamsMixin):
                 target[key] = value
 
     def __init__(self, n_clusters=2, *, metric="euclidean",
-                 connectivity=None, linkage="single", c=15,
+                 connectivity=None, linkage="ward", c=15,
                  memory=None, compute_full_tree="auto",
                  distance_threshold=None, compute_distances=False,
                  prediction_data=False):
@@ -342,7 +347,9 @@ class AgglomerativeClustering(ParamsMixin):
         cut into a cluster with a lower label, which happens only when
         `n_clusters` exceeds the number of distinct rows.
 
-        Only single linkage with the 'euclidean' or 'l2' metric can predict.
+        Only ``linkage='single'`` with the 'euclidean' or 'l2' metric can
+        predict; the default linkage, 'ward', cannot, so fit with
+        ``linkage='single', prediction_data=True`` to use this method.
         The method exists only with ``prediction_data=True`` (or on a model
         loaded with `load`), so ``hasattr(model, "predict")`` is False
         otherwise.
@@ -363,7 +370,8 @@ class AgglomerativeClustering(ParamsMixin):
             If the model is not fitted or was fitted without
             ``prediction_data=True``.
         NotImplementedError
-            If the linkage or metric has no prediction rule.
+            If the linkage is not 'single' or the metric is not 'euclidean'
+            or 'l2' (no prediction rule).
         """
         # Maintainer notes (moved from the docstring): DEVIATION 2740. The rule
         # is the linkage's own criterion between the new row and each fitted
@@ -449,14 +457,15 @@ class AgglomerativeClustering(ParamsMixin):
 # The `_predicts` rule (single linkage under a `_METRICS` metric) is two
 # field conditions; the refusals keep the former Python save's wording and order.
 _PREDICT_RULE_REFUSAL = ("mojolearn AgglomerativeClustering.save: linkage={0}, metric={1} has no "
-                         "predict rule to save (DEVIATION 2740)")
+                         "predict rule to save (DEVIATION 2740); only linkage='single' with metric='euclidean' "
+                         "or 'l2' saves")
 _native_archive_bridge.register(AgglomerativeClustering, _AGGLOMERATIVE_FORMAT, (
     _native_archive_bridge.fitted("labels_"),
     ("need_eq", "linkage", "single", "NotImplementedError", _PREDICT_RULE_REFUSAL, ("linkage", "metric")),
     ("need_in", "metric", dict(_METRICS), "NotImplementedError", _PREDICT_RULE_REFUSAL, ("linkage", "metric")),
     ("need_set", "_fit_X", "ValueError",
      "mojolearn AgglomerativeClustering.save: prediction data was not stored; fit with "
-     "AgglomerativeClustering(prediction_data=True)"),
+     "AgglomerativeClustering(linkage='single', prediction_data=True)"),
     *_native_archive_bridge.head(_AGGLOMERATIVE_FORMAT),
     ("str", "metric", "metric"),
     ("array", "x", "_fit_X"),

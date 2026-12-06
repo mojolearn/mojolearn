@@ -574,13 +574,53 @@ static void smoke_fam2d_hierarchy_spectral(const float *fx) {
     int64_t family = -1, state = 0;
     int32_t labels[FAM2D_ROWS];
     /* AgglomerativeClustering(n_clusters=2, linkage='single', prediction_data=True): the solver route (single +
-     * euclidean, the only settings predict serves); the default linkage is not touched (ANDREW'S CALL A1) */
+     * euclidean, the only settings predict serves) */
     fam2d_params ag = {3, {"n_clusters", "linkage", "prediction_data"}, {FAM2D_I, FAM2D_T, FAM2D_B}, {2, 0, 1},
                        {NULL, "single", NULL}};
     fam2d_run("AgglomerativeClustering", &ag, fx, NULL, &family, &state);
     if (state) {
         fam2d_labels("AgglomerativeClustering", family, state, fx, labels);
         fam2d_two_groups("AgglomerativeClustering", labels);
+        OK(mojolearn_member_free(family, state));
+    }
+    /* AgglomerativeClustering() with every default (lane LINKAGE-WARD, Andrew 2026-12-06): the default linkage is
+     * 'ward', scikit-learn's (core/schema/hierarchy.json). The schema's default reads 'ward'; the default fit (the
+     * x_cluster tree route, n_clusters=2) splits the two groups; predict on it (prediction_data=True) is refused in
+     * core's words (cluster/cfb_agglo_run.mojo AGGLO_PREDICT_RULE_TEXT: ward has no predict rule) */
+    {
+        int64_t afam = -1, akind = -1, an = 0, reads = -1, dkind = -1;
+        double dnum = 0;
+        char pname[64], dtext[64];
+        int found = 0;
+        OK(mojolearn_estimator_describe("AgglomerativeClustering", &afam, &akind, &an));
+        for (int64_t i = 0; i < an; i++) {
+            OK(mojolearn_estimator_param("AgglomerativeClustering", i, pname, sizeof pname, &reads, &dkind, &dnum, dtext,
+                                         sizeof dtext));
+            if (strcmp(pname, "linkage") != 0) continue;
+            found = 1;
+            CHECK(dkind == MOJOLEARN_VALUE_TEXT && strcmp(dtext, "ward") == 0,
+                  "AgglomerativeClustering linkage default '%s' (kind %lld), want 'ward'", dtext, (long long)dkind);
+        }
+        CHECK(found, "AgglomerativeClustering lists no linkage parameter");
+    }
+    fam2d_params agd = {0, {NULL}, {0}, {0}, {NULL}};
+    fam2d_run("AgglomerativeClustering", &agd, fx, "predict", &family, &state);
+    if (state) {
+        fam2d_labels("AgglomerativeClustering() (ward)", family, state, fx, labels);
+        fam2d_two_groups("AgglomerativeClustering() (ward)", labels);
+        OK(mojolearn_member_free(family, state));
+    }
+    fam2d_params agp = {1, {"prediction_data"}, {FAM2D_B}, {1}, {NULL}};
+    state = 0;
+    OK(fam2d_new("AgglomerativeClustering", &agp, &family, &state));
+    if (state) {
+        OK(fam2d_fit("AgglomerativeClustering", family, state, fx, 0, NULL, 0, 0));
+        REFUSED(mojolearn_member_call(family, state, MOJOLEARN_OP_PREDICT, fx, FAM2D_ROWS, FAM2D_COLS, MOJOLEARN_DTYPE_F32,
+                                      NULL, 0, 0, 0, NULL, 0, 0, labels, FAM2D_ROWS, 1, MOJOLEARN_DTYPE_I32, 0, NULL),
+                "AgglomerativeClustering(prediction_data=True) predict with the default linkage 'ward'");
+        EXPECT_TEXT("NotImplementedError: mojolearn AgglomerativeClustering.predict: only linkage='single' with "
+                    "metric='euclidean' or 'l2' has a predict rule (the cluster of the nearest training row, DEVIATION "
+                    "2740); fit with AgglomerativeClustering(linkage='single', prediction_data=True) to predict");
         OK(mojolearn_member_free(family, state));
     }
     fam2d_params agb = {1, {"linkage"}, {FAM2D_T}, {0}, {"bogus"}};

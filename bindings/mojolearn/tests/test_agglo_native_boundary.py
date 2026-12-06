@@ -207,6 +207,34 @@ def test_agglo_resident_owner_does_not_keep_estimator_alive():
     assert reference() is None
 
 
+def test_agglo_default_linkage_is_ward_as_scikit_learn():
+    # Andrew, 2026-12-06: the default linkage is 'ward', scikit-learn's documented default
+    # (sklearn.cluster.AgglomerativeClustering(linkage='ward')), on the signature, the instance and get_params.
+    import inspect
+    assert inspect.signature(ml.AgglomerativeClustering).parameters["linkage"].default == "ward"
+    model = ml.AgglomerativeClustering()
+    assert model.linkage == "ward"
+    assert model.get_params()["linkage"] == "ward"
+    # The default fit is ward's x_cluster tree route (no Boruvka rounds): the two separated groups split.
+    labels = np.asarray(model.fit_predict(_x()))
+    assert len(set(labels[:4].tolist())) == 1 and len(set(labels[4:].tolist())) == 1 and labels[0] != labels[4]
+    assert model.n_boruvka_rounds_ == -1
+
+
+def test_agglo_default_linkage_predict_is_refused_in_words():
+    # ward has no predict rule (DEVIATION 2740 is single linkage's): a prediction_data=True fit is accepted and
+    # keeps no rows; predict, on the public path and the internal x_cluster leaf, refuses naming linkage='single'.
+    from mojolearn import _backend, _hierarchy_impl
+
+    model = ml.AgglomerativeClustering(n_clusters=2, prediction_data=True).fit(_x())
+    want = "only linkage='single' with metric='euclidean' or 'l2' has a predict rule"
+    with pytest.raises(NotImplementedError, match=want):
+        model.predict(_x())
+    binding = _backend.exact_host_module(_backend.binding("_mojolearn_density", "identical"))
+    with pytest.raises(NotImplementedError, match=want):
+        _hierarchy_impl._NATIVE(model, "family_xc_agglo_predict", (binding, _x()), _hierarchy_impl._NATIVE_CONTEXT)
+
+
 @pytest.mark.parametrize("value", [np.array(7), np.array([7])])
 def test_agglo_refusal_does_not_invoke_numpy_formatters(value):
     calls = []
