@@ -148,13 +148,16 @@ test_that("ABI 11: a core refusal is an R error of its Python class; a lent valu
   word <- sub(":.*", "", conditionMessage(err))
   if (grepl("^[A-Z][A-Za-z]*Error$", word)) expect_s3_class(err, word)
   expect_error(standard_scaler(with_maen = FALSE), class = "TypeError")
-  # decision (q): an ARRAY (an R double vector) is lent; an R integer list is not (the glue widens it for the call only)
+  # decision (q), lane LENT's rule: an ARRAY of >= 64 float64 elements is lent (a matrix as its row-major copy); a
+  # smaller ARRAY and an integer list are not
   flag <- mojolearn:::.ml_value_flags[["lent"]]
   if (identical(flag, 0L)) skip("the manifest carries no lent flag")
-  v <- mojolearn:::.ml_lend(mojolearn:::.ml_values("KMeans", list(a = c(1.5, 2.5), b = 1:3),
-                                                   types = c(a = "array", b = "list"), readings = NULL))
+  big <- matrix(seq_len(80) / 2, nrow = 8L)
+  v <- mojolearn:::.ml_lend(mojolearn:::.ml_values("KMeans", list(a = big, s = c(1.5, 2.5), b = 1:3),
+                                                   types = c(a = "array", s = "array", b = "list"), readings = NULL))
   kinds <- mojolearn:::.ml_value_kinds
-  expect_identical(v$kinds, c(bitwOr(kinds[["array"]], flag), kinds[["integers"]]))
+  expect_identical(v$kinds, c(bitwOr(kinds[["array"]], flag), kinds[["array"]], kinds[["integers"]]))
+  expect_identical(v$tuples[[1L]], as.double(t(big)))  # contiguous row-major float64
 })
 
 test_that("a method without X: a tree's get_depth (mojolearn_member_call_named, x NULL)", {

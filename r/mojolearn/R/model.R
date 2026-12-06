@@ -399,14 +399,17 @@ centers <- function(model, ...) UseMethod("centers")
 # protected slot until the state is freed or the value replaced (src/mojolearn_glue.c, W2-CAPI's), and R's
 # copy-on-modify keeps it unmodified (the list holds a reference, so a caller's change copies). One bitwOr over the
 # kinds per construction; 0 (a manifest without the flag) changes nothing.
-# Only a value whose R vector IS the elements the core reads is lent (audit-w2-gen): an ARRAY (an R double vector) and
-# an INTEGERS value given as bit64::integer64 (`bits`: its doubles are the int64 words). An INTEGERS value of R
-# integers is widened by the glue into memory that lives for the .Call only (src/mojolearn_glue.c `ml_named_of`):
-# lending it would leave the state a dangling pointer, so it travels unflagged (copied by the core during the call).
+# Only a value whose R vector IS the elements the core reads is lent (audit-w2-gen): an ARRAY's R double vector. An
+# INTEGERS value of R integers is widened by the glue into memory that lives for the .Call only (src/mojolearn_glue.c
+# `ml_named_of`), and the core copies any INTEGERS value anyway, so INTEGERS travel unflagged.
 .ml_lend <- function(v) {
   flag <- .ml_value_flags[["lent"]]
   if (identical(flag, 0L) || length(v$kinds) == 0L) return(v)
-  lend <- v$kinds == .ml_value_kinds[["array"]] | (v$kinds == .ml_value_kinds[["integers"]] & v$bits)
+  # lane LENT's rule (wiring-contracts.md "## LENT"): the core makes a view only of an ARRAY of at least 64 float64
+  # elements, contiguous row-major; `.ml_values` hands exactly that (a vector as.double, a matrix as.double(t(v)): the
+  # row-major copy the glue then keeps in the pointer's protected slot). INTEGERS (flag = a copy) and small arrays
+  # travel unflagged.
+  lend <- v$kinds == .ml_value_kinds[["array"]] & v$integers >= 64
   if (any(lend)) v$kinds[lend] <- bitwOr(as.integer(v$kinds[lend]), flag)
   v
 }
