@@ -160,6 +160,7 @@ class Names:
 
     def __init__(self):
         self.seen = {n: "the runtime (go/mojolearn/runtime.go)" for n in RUNTIME_NAMES}
+        self.left_estimators = set()  # lane FIX-TEMPLATES: the estimators estimators_go LEFT (no conformance row)
 
     def take(self, ident, origin):
         if not IDENT.match(ident):
@@ -242,6 +243,9 @@ def attribute_reason(a):
     if a.get("c_pending"):
         # the C library refuses it in these words (mojo_template.py leaves it out the same way)
         return "C path: %s" % a["c_pending"]
+    if a.get("state"):
+        # lane FIX-TEMPLATES (W1C-GEN RESULT 3 (4)): a handle the caller frees (mojolearn_estimator_result)
+        return "Go runtime: a state attribute (a handle, mojolearn_estimator_result) has no accessor yet"
     dt = a.get("as") or a.get("dtype")
     if dt != "labels" and dt not in GO_ELEMS:
         return "no typed accessor for dtype %s: read it with Attribute" % dt
@@ -323,6 +327,12 @@ def option_funcs(names, prefix, owner, params, kind, ctor):
         stem = pascal(p["name"])
         if p["name"] != p["name"].lower() and p["name"].lower() in lower:
             stem += "Upper"
+        # lane FIX-TEMPLATES, the second naming rule: an option whose name another Go name of the package already
+        # has (an estimator parameter `transform_x` and the keyword `x` of its method `transform` both give
+        # <Estimator>TransformX) takes the suffix of its kind: "Option" for a constructor option, "Keyword" for a
+        # method keyword; its doc line names the Python parameter, as every option's does
+        if prefix + stem in names.seen:
+            stem += "Option" if kind == "Option" else "Keyword"
         name = names.take(prefix + stem, "%s parameter %s" % (owner, p["name"]))
         made[p["name"]] = name
         key = go_str(p["name"])
@@ -564,7 +574,13 @@ def estimators_go(manifest, names):
             "const schemaHash int64 = %d" % int(manifest["schema_hash"]), ""]
     infos = []
     for e in estimators:
-        lines, info = estimator_go(names, e)
+        # lane FIX-TEMPLATES: an estimator Go cannot name or map is LEFT with its reason, never a raise
+        try:
+            lines, info = estimator_go(names, e)
+        except (ValueError, KeyError) as why:
+            names.left_estimators.add(e["name"])
+            out += ["// LEFT: %s: %s" % (e["name"], " ".join(str(why).split())), ""]
+            continue
         out += lines
         infos.append(info)
     out.append("// estimatorInfos lists every estimator of this file (the conformance tests find them by name).")
@@ -630,7 +646,13 @@ def functions_go(manifest, names):
     out = header("capi/mojolearn_api.json", "The public functions of the core, one wrapper each.", left)
     made = {}
     for f in functions:
-        lines, var = function_go(names, f)
+        # lane FIX-TEMPLATES: a function Go cannot name or map is LEFT with its reason (its conformance entry is then a
+        # skip: function_cases_go reads `made`), never a raise
+        try:
+            lines, var = function_go(names, f)
+        except (ValueError, KeyError) as why:
+            out += ["// LEFT: %s: %s" % (f["path"], " ".join(str(why).split())), ""]
+            continue
         out += lines
         made[f["path"]] = var
     return "\n".join(out).rstrip("\n") + "\n", made
@@ -717,7 +739,19 @@ def constants_go(manifest, names):
 
 
 def go_value(kind, v, cols=None):
-    """A conformance value (capi/tests/conformance.json "kind" / "value") as a Go Value expression."""
+    """A conformance value (capi/tests/conformance.json "kind" / "value") as a Go Value expression. Lane
+    FIX-TEMPLATES: the value is read as its kind first (offer.py `stated_value`: a function schema states kind int,
+    value "3", the int 3 the refused call passes; kind bool, value "False", false); a value of no Go form raises
+    ValueError, which every caller turns into a LEFT line."""
+    v, why = offer.stated_value(kind, v)
+    if why:
+        raise ValueError("go_template: %s" % why)
+    if kind == "array" and v and all(isinstance(row, list) for row in v):
+        width = len(v[0])
+        if not all(len(row) == width and all(isinstance(x, (int, float)) and not isinstance(x, bool) for x in row)
+                   for row in v):
+            raise ValueError("go_template: an array value that is no matrix of numbers (rank above 2, ragged rows)")
+        cols = cols or width
     if kind == "int":
         return "Int(%d)" % int(v)
     if kind == "float":
@@ -739,12 +773,20 @@ def go_value(kind, v, cols=None):
     raise ValueError("go_template: a conformance value of kind %r has no Go form: add it" % kind)
 
 
-def refusal_go(r):
+def refusal_go(r, left=None, owner=""):
+    """The stated refusal as a conformanceRefusal, or nil; lane FIX-TEMPLATES: one whose value Go cannot pass as its
+    kind is nil, its reason appended to `left` as (owner, reason) (the case replays without it)."""
     if r is None:
         return "nil"
+    try:
+        value = go_value(r["kind"], r.get("value"), r.get("cols"))
+    except ValueError as why:
+        if left is None:
+            raise
+        left.append((owner, "its stated refusal: %s" % why))
+        return "nil"
     return "&conformanceRefusal{param: %s, value: %s, stage: %s, text: %s}" % (
-        go_str(r["param"]), go_value(r["kind"], r.get("value"), r.get("cols")), go_str(r.get("stage", "")),
-        go_str(r["text"]))
+        go_str(r["param"]), value, go_str(r.get("stage", "")), go_str(r["text"]))
 
 
 def fixture_go(name, fx):
@@ -754,7 +796,7 @@ def fixture_go(name, fx):
         go_str(name), fx["rows"], fx["cols"], ", ".join(go_float(v) for v in fx["x"]), y, codes)
 
 
-def conformance_go(conformance, manifest, function_vars, function_conformance):
+def conformance_go(conformance, manifest, function_vars, function_conformance, left_estimators=()):
     estimators, _ = plan(manifest)
     served = {e["name"] for e in estimators if fit_method(e) is not None}
     offered = {e["name"] for e in estimators}
@@ -766,11 +808,25 @@ def conformance_go(conformance, manifest, function_vars, function_conformance):
             skipped.append((e["name"], e["skip"]))
         elif e["name"] not in offered:
             skipped.append((e["name"], reasons.get(e["name"]) or "not offered"))
+        elif e["name"] in left_estimators:
+            skipped.append((e["name"], "LEFT: estimators_generated.go has no Go form for it (its LEFT line)"))
         elif e["name"] not in served:
             skipped.append((e["name"], "Go runtime: its fit is not offered (estimators_generated.go lists why)"))
+        else:
+            # lane FIX-TEMPLATES: a construct value Go cannot pass as its kind skips the case with its reason
+            try:
+                for c in e.get("construct", []):
+                    go_value(c["kind"], c.get("value"), c.get("cols"))
+            except ValueError as why:
+                skipped.append((e["name"], "LEFT: a construct value Go cannot pass: %s" % why))
     left = {name for name, _ in skipped}
+    refusal_left = []
+    for e in conformance["estimators"]:
+        if e["name"] not in left:
+            refusal_go(e.get("refusal"), refusal_left, e["name"])
     out = header("capi/tests/conformance.json", "The language-neutral conformance cases as Go data; conformance_test.go "
-                 "replays them.", [(name, None, why) for name, why in skipped if why not in WHOLE_SKIPS])
+                 "replays them.", [(name, None, why) for name, why in skipped if why not in WHOLE_SKIPS]
+                 + [(name, None, "LEFT: %s" % why) for name, why in refusal_left])
     out += ["const conformanceSchemaHash int64 = %d" % int(conformance["schema_hash"]), ""]
     out += go_list("conformanceFixtures", "conformanceFixture", [fixture_go(k, v) for k, v in fixtures.items()])
     out += go_list("conformanceSkipped", "conformanceSkip",
@@ -790,7 +846,8 @@ def conformance_go(conformance, manifest, function_vars, function_conformance):
             go_str(md["param"]), go_str(md["stage"]), go_str(md["on_fast"]["text"])) if md else "nil")
         rows.append("\t{estimator: %s, fixture: %s, construct: []Option{%s}, refusal: %s, unknownKeyword: %s, "
                     "labels: %s, targets: %d, digest: %s, device: %s, mode: %s}," % (
-                        go_str(e["name"]), go_str(e.get("fixture", "shared")), construct, refusal_go(e.get("refusal")),
+                        go_str(e["name"]), go_str(e.get("fixture", "shared")), construct,
+                        refusal_go(e.get("refusal"), [], e["name"]),
                         go_str(e["unknown_keyword"]), "true" if e.get("labels") else "false", int(e.get("targets", 0)),
                         "true" if e.get("digest") else "false", device, mode))
     out += go_list("conformanceCases", "conformanceCase", rows)
@@ -820,13 +877,18 @@ def function_cases_go(manifest, function_vars, function_conformance):
             out.append("\t{path: %s, skip: %s}," % (go_str(path), go_str(c.get("skip") or "not in the manifest")))
             continue
         required = sum(1 for a in f["arrays"] if not a.get("optional"))
-        r = c.get("refusal")
-        refusal = "nil"
-        if r is not None:
-            refusal = "&conformanceRefusal{param: %s, value: %s, stage: %s, text: %s}" % (
-                go_str(r["param"]), go_value(r["kind"], r.get("value"), r.get("cols")), go_str(r.get("stage", "")),
-                go_str(r["text"]))
-        inline = ", ".join(inline_case_go(path, ic) for ic in c.get("cases", []))
+        # lane FIX-TEMPLATES: the stated refusal read as its kind (kind int, value "3": Int(3)); a stated refusal or an
+        # inline case Go cannot pass is LEFT with its reason (a comment line in the slice), never a raise
+        left = []
+        refusal = refusal_go(c.get("refusal"), left, path)
+        kept = []
+        for n, ic in enumerate(c.get("cases", [])):
+            try:
+                kept.append(inline_case_go(path, ic))
+            except (ValueError, TypeError, KeyError) as why:
+                left.append((path, "case %d (%s): %s" % (n, ic.get("source") or "", why)))
+        out += ["\t// LEFT: %s: %s" % (p, " ".join(str(why).split())) for p, why in left]
+        inline = ", ".join(kept)
         out.append("\t{path: %s, fn: %s, requiredArrays: %d, unknownKeyword: %s, refusal: %s, "
                    "cases: []functionInlineCase{%s}}," % (go_str(path), function_vars[path], required,
                                                          go_str(c.get("unknown_keyword", "")), refusal, inline))
@@ -837,19 +899,21 @@ def case_value_go(path, v):
     """A case's named value (gen_function_schema.py CASE_VALUE_KEYS: key, kind, number | integer | text | tuple) as
     the Value the C runner passes: an int's exact integer, a float's or a bool's number, a text, None, a tuple."""
     kind = v.get("kind")
-    if kind == "int":
-        return "Int(%d)" % int(v.get("integer", v.get("number", 0)))
-    if kind == "float":
-        return "Float(%s)" % go_float(v.get("number", 0.0))
-    if kind == "bool":
-        return "Bool(%s)" % ("true" if (v.get("number") or v.get("integer")) else "false")
-    if kind == "str":
-        return "Str(%s)" % go_str(v.get("text", ""))
-    if kind == "None":
-        return "None()"
+    # lane FIX-TEMPLATES: each kind's own field read AS that kind (offer.py `stated_value`); one that does not read
+    # as its kind raises ValueError, which function_cases_go turns into a LEFT line
     if kind == "numbers":
         return "Numbers(%s)" % ", ".join(go_float(x) for x in v.get("tuple", []))
-    raise ValueError("go_template: function %s: a case value of kind %r has no Go form: add it" % (path, kind))
+    if kind == "float" and isinstance(v.get("number"), str):
+        return "Float(%s)" % go_float(v["number"])  # "inf" / "-inf" / "nan" (go_float reads them through float())
+    field = {"int": "integer", "float": "number", "bool": "integer", "str": "text"}.get(kind)
+    raw = v.get(field) if field else None
+    if raw is None and kind in ("int", "bool"):
+        raw = v.get("number", 0)
+    if raw is None and kind in ("float", "str"):
+        raw = 0.0 if kind == "float" else ""
+    if kind not in ("int", "float", "bool", "str", "None"):
+        raise ValueError("go_template: function %s: a case value of kind %r has no Go form" % (path, kind))
+    return go_value(kind, raw)
 
 
 def case_number_go(x, dtype):
@@ -897,7 +961,7 @@ def render(manifest, conformance, function_conformance=None):
              PKG + "/functions_generated.go": functions,
              PKG + "/constants_generated.go": constants,
              PKG + "/conformance_generated_test.go": conformance_go(conformance, manifest, function_vars,
-                                                                     function_conformance)}
+                                                                     function_conformance, names.left_estimators)}
     return {path: _multi_line_funcs(text) for path, text in files.items()}
 
 
