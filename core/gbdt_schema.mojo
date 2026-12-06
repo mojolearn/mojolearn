@@ -1496,14 +1496,16 @@ def gbdt_host_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], mut w
     of ~/mojolearn-evidence/briefs-20261206/audit-p3-m-gbdt-RESULT.md)."""
     var estimator = _host_value(e, finals, "estimator")
     var loss_value = _host_value(e, finals, "loss")
-    var text_value = _host_value(e, finals, "text")
     var features = _host_value(e, finals, "n_features_in")
     var dim = _host_value(e, finals, "approx_dim")
     var classes = _host_value(e, finals, "n_classes")
     var bias = _host_value(e, finals, "bias")
     var category_map = _host_value(e, finals, "category_map")
     var loss = _str(loss_value)
-    var text = _str(text_value)
+    # the model text: str() of the value read in place (one copy of the text, not two: audit lane AUDIT-P3-M-GBDT)
+    var text_at = schema_param_index(e, "text")
+    var text_kind = finals[text_at].kind if text_at >= 0 and text_at < len(finals) else SCHEMA_VALUE_NONE
+    var text = _str(finals[text_at]) if text_at >= 0 and text_at < len(finals) else String("None")
     var parsed_features = 0
     var parsed_dim = 0
     var parsed_bias = 0.0
@@ -1515,15 +1517,9 @@ def gbdt_host_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], mut w
             raise Error("not a gradient boosting class this loader reads")
         # `host_tree_scalar` of args 0..4 and 6 (bindings/host_input_native_door.mojo:140): a value that is no
         # native scalar is refused in its words (audit lane AUDIT-P3-M-GBDT: the check was missing)
-        var scalars = List[SchemaValue]()
-        scalars.append(loss_value.copy())
-        scalars.append(text_value.copy())
-        scalars.append(features.copy())
-        scalars.append(dim.copy())
-        scalars.append(classes.copy())
-        scalars.append(bias.copy())
-        for i in range(len(scalars)):  # small-loop(the six scalar arguments, once per construction)
-            var k = scalars[i].kind
+        var scalar_kinds: List[Int] = [loss_value.kind, text_kind, features.kind, dim.kind, classes.kind, bias.kind]
+        for i in range(len(scalar_kinds)):  # small-loop(the six scalar arguments, once per construction)
+            var k = scalar_kinds[i]
             if not (k == SCHEMA_VALUE_INT or k == SCHEMA_VALUE_FLOAT or k == SCHEMA_VALUE_BOOL
                     or k == SCHEMA_VALUE_TEXT or k == SCHEMA_VALUE_NONE):
                 raise Error("TypeError: tree scalar options require native scalar values without Python conversion "
