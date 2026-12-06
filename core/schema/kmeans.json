@@ -29,7 +29,8 @@
             "TypeError: mojolearn core C API: init is a name or an int code, got {repr}",
             "",
             "TypeError: mojolearn core C API: init is a name or an int code, got {repr}"
-          ]
+          ],
+          "stage": "fit"
         },
         {
           "name": "init_centroids",
@@ -43,7 +44,8 @@
             "",
             "",
             ""
-          ]
+          ],
+          "stage": "fit"
         },
         {
           "name": "metric",
@@ -64,7 +66,8 @@
             "",
             "",
             "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"
-          ]
+          ],
+          "stage": "fit"
         },
         {
           "name": "oversampling_factor",
@@ -79,7 +82,8 @@
             "TypeError: mojolearn: oversampling_factor must be a float, got bool",
             "TypeError: mojolearn: oversampling_factor must be a float, got str",
             "TypeError: mojolearn: oversampling_factor must be a float, got NoneType"
-          ]
+          ],
+          "stage": "fit"
         },
         {
           "name": "tol",
@@ -94,7 +98,8 @@
             "",
             "ValueError: could not convert string to float: {repr}",
             "TypeError: float() argument must be a string or a real number, not 'NoneType'"
-          ]
+          ],
+          "stage": "fit_xy"
         },
         {
           "name": "random_state",
@@ -110,7 +115,8 @@
             "",
             "ValueError: invalid literal for int() with base 10: {repr}",
             "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"
-          ]
+          ],
+          "stage": "fit_xy"
         },
         {
           "name": "n_clusters",
@@ -125,7 +131,8 @@
             "core host: integers expected, not booleans",
             "TypeError: 'str' object cannot be interpreted as an integer",
             "TypeError: 'NoneType' object cannot be interpreted as an integer"
-          ]
+          ],
+          "stage": "fit_xy"
         },
         {
           "name": "max_iter",
@@ -140,7 +147,8 @@
             "core host: integers expected, not booleans",
             "TypeError: 'str' object cannot be interpreted as an integer",
             "TypeError: 'NoneType' object cannot be interpreted as an integer"
-          ]
+          ],
+          "stage": "fit_xy"
         },
         {
           "name": "n_init",
@@ -155,7 +163,8 @@
             "core host: integers expected, not booleans",
             "TypeError: 'str' object cannot be interpreted as an integer",
             "TypeError: 'NoneType' object cannot be interpreted as an integer"
-          ]
+          ],
+          "stage": "fit_xy"
         },
         {
           "name": "verbose",
@@ -167,7 +176,8 @@
             "",
             "",
             ""
-          ]
+          ],
+          "stage": "fit"
         },
         {
           "name": "copy_x",
@@ -179,7 +189,8 @@
             "",
             "",
             ""
-          ]
+          ],
+          "stage": "fit"
         },
         {
           "name": "numeric_mode",
@@ -192,7 +203,8 @@
             "",
             ""
           ],
-          "enum_text": "numeric_mode must be fast, identical or None"
+          "enum_text": "numeric_mode must be fast, identical or None",
+          "stage": "fit"
         },
         {
           "name": "device",
@@ -205,7 +217,8 @@
             "",
             ""
           ],
-          "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
+          "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+          "stage": "construct"
         }
       ],
       "methods": [
@@ -268,5 +281,6 @@
         }
       ]
     }
-  ]
+  ],
+  "stages": "init / init_centroids / metric / oversampling_factor: fit, before X (`kmeans_fit_init`); tol / random_state / n_clusters / max_iter / n_init: fit_xy, after X (`kmeans_fit_scalars`, member_kmeans_boundary_door.mojo public fit); device: construct."
 }

@@ -331,9 +331,20 @@ static void named_case(void) {
         const char *k[1] = {"with_mean"};
         int64_t kk[1] = {MOJOLEARN_VALUE_INT};
         double nn[1] = {1};
-        REFUSED(mojolearn_estimator_new_named(MOJOLEARN_EST_STANDARDSCALER, 1, k, kk, nn, NULL, &family, &state),
-                "StandardScaler(with_mean=1)");
+        /* ONE TIMING: Python checks it at fit, so creation succeeds and the fit refuses */
+        OK(mojolearn_estimator_new_named(MOJOLEARN_EST_STANDARDSCALER, 1, k, kk, nn, NULL, &family, &state));
+        REFUSED(mojolearn_member_fit(family, state, x, SN, SD, MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0, NULL, 0, 0, 0, 0,
+                                     NULL, 0, 0, 0), "StandardScaler(with_mean=1).fit");
         EXPECT_TEXT("copy, with_mean and with_std must be bools");
+        OK(mojolearn_member_free(family, state));
+        /* infinity in X is refused as Python refuses it (the scaler core's own test) */
+        OK(mojolearn_estimator_new_named(MOJOLEARN_EST_STANDARDSCALER, 0, NULL, NULL, NULL, NULL, &family, &state));
+        float xi[SN * SD];
+        memcpy(xi, x, sizeof xi);
+        xi[4] = INFINITY;
+        REFUSED(mojolearn_member_fit(family, state, xi, SN, SD, MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0, NULL, 0, 0, 0, 0,
+                                     NULL, 0, 0, 0), "StandardScaler.fit with an infinite X");
+        OK(mojolearn_member_free(family, state));
     }
 
     /* KMeans(n_clusters=2, random_state=7): the two groups; then metric='cosine' */
@@ -357,9 +368,11 @@ static void named_case(void) {
         int64_t bkk[1] = {MOJOLEARN_VALUE_TEXT};
         double bnn[1] = {0};
         const char *bt[1] = {"cosine"};
-        REFUSED(mojolearn_estimator_new_named(MOJOLEARN_EST_KMEANS, 1, bk, bkk, bnn, bt, &family, &state),
-                "KMeans(metric='cosine')");
+        OK(mojolearn_estimator_new_named(MOJOLEARN_EST_KMEANS, 1, bk, bkk, bnn, bt, &family, &state));
+        REFUSED(mojolearn_member_fit(family, state, kx, rows, KD, MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0, NULL, 0, 0, 0, 0,
+                                     NULL, 0, 0, 0), "KMeans(metric='cosine').fit");
         EXPECT_TEXT("mojolearn: metric must be one of ['euclidean', 'l2_expanded', 'l2_sqrt_expanded'], got 'cosine'");
+        OK(mojolearn_member_free(family, state));
     }
 
     /* LinearRegression(fit_intercept=True): the exact system; then an unknown keyword */
@@ -399,8 +412,11 @@ static void named_case(void) {
         CHECK(fabs(rgot[0] - 0.875) <= 1e-5, "Ridge by name predicts %g (expected 0.875)", rgot[0]);
         OK(mojolearn_member_free(family, state));
         double bnn[1] = {-1.0};
-        REFUSED(mojolearn_estimator_new_named(MOJOLEARN_EST_RIDGE, 1, k, kk, bnn, NULL, &family, &state), "Ridge(alpha=-1.0)");
+        OK(mojolearn_estimator_new_named(MOJOLEARN_EST_RIDGE, 1, k, kk, bnn, NULL, &family, &state));
+        REFUSED(mojolearn_member_fit(family, state, rx, 3, 2, MOJOLEARN_DTYPE_F32, ry, 3, 1, MOJOLEARN_DTYPE_F32, NULL, 0, 0,
+                                     0, 0, NULL, 0, 0, 0), "Ridge(alpha=-1.0).fit");
         EXPECT_TEXT("alpha must be non-negative, got -1.0");
+        OK(mojolearn_member_free(family, state));
     }
 
     /* RandomForestClassifier(n_estimators=10) / RandomForestRegressor(n_estimators=10) on x0 */
@@ -439,7 +455,7 @@ static void named_case(void) {
         double cnn[2] = {1, 0};
         REFUSED(mojolearn_estimator_new_named(MOJOLEARN_EST_RANDOMFORESTCLASSIFIER, 2, ck, ckk, cnn, NULL, &family, &state),
                 "RandomForestClassifier(oob_score=True, bootstrap=False)");
-        EXPECT_TEXT("oob_score=True requires bootstrap=True");
+        EXPECT_TEXT("oob_score=True requires bootstrap=True");   /* construct stage, as the Python constructor */
         const char *rk[1] = {"max_samples"};
         int64_t rkk[1] = {MOJOLEARN_VALUE_FLOAT};
         double rnn[1] = {1.5};

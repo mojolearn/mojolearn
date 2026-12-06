@@ -32,6 +32,14 @@ comptime SCHEMA_REFUSE_UNLESS_DEFAULT = 6  # refused when truthy (`refuse_truthy
 comptime SCHEMA_MAX_LEAVES = 7             # RandomForest max_leaves: None -> -1, -1 or a positive int
 comptime SCHEMA_MAX_FEATURES = 8           # RandomForest max_features: None / 'sqrt' / 'log2' / int count / fraction
 
+#: WHEN the Python surface raises a parameter's checks (core/schema/<family>.json "stage"; every adapter follows
+#: the same stages: core/member_schema.mojo `schema_check_stage`). An unknown parameter name is always refused at
+#: construction.
+comptime SCHEMA_STAGE_CONSTRUCT = 0        # the constructor
+comptime SCHEMA_STAGE_FIT = 1              # fit, before any data is read
+comptime SCHEMA_STAGE_FIT_XY = 2           # fit, after X and y were admitted, before the sample weights
+comptime SCHEMA_STAGE_FIT_DATA = 3         # fit, after every data check (labels, weights, finiteness)
+
 #: Where it lands in the NEW words.
 comptime SCHEMA_PACK_NONE = 0
 comptime SCHEMA_PACK_WORD = 1              # words[index] = value
@@ -59,6 +67,7 @@ struct SchemaParam(Copyable, Movable):
     var pack: Int
     var index: Int
     var truncate: Bool
+    var nan_refused: Bool
     var none_number: Float64
     var has_low: Bool
     var low: Float64
@@ -77,6 +86,9 @@ struct SchemaParam(Copyable, Movable):
     var refuse_text: String
     var requires: String
     var requires_text: String
+    var stage: Int
+    var c_refused: List[String]
+    var c_refused_texts: List[String]
 
     def __init__(out self, var name: String, reads: Int):
         self.name = name^
@@ -86,6 +98,7 @@ struct SchemaParam(Copyable, Movable):
         self.pack = SCHEMA_PACK_NONE
         self.index = 0
         self.truncate = False
+        self.nan_refused = False
         self.none_number = 0.0
         self.has_low = False
         self.low = 0.0
@@ -104,6 +117,9 @@ struct SchemaParam(Copyable, Movable):
         self.refuse_text = String("")
         self.requires = String("")
         self.requires_text = String("")
+        self.stage = SCHEMA_STAGE_FIT
+        self.c_refused = List[String]()
+        self.c_refused_texts = List[String]()
 
 
 struct SchemaEstimator(Movable):

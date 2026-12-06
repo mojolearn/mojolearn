@@ -6,61 +6,239 @@
       "name": "LinearRegression",
       "kind": 0,
       "words": 3,
-      "fixed": {"0": 0.0, "2": 0.0},
+      "fixed": {
+        "0": 0.0,
+        "2": 0.0
+      },
       "params": [
-        {"name": "fit_intercept", "type": "truthy", "default": true, "pack": {"word": 1},
-         "kind_texts": ["", "", "", "", ""]},
-        {"name": "numeric_mode", "type": "mode", "default": null,
-         "kind_texts": ["numeric_mode must be fast, identical or None", "numeric_mode must be fast, identical or None", "numeric_mode must be fast, identical or None", "", ""],
-         "enum_text": "numeric_mode must be fast, identical or None"},
-        {"name": "device", "type": "device", "default": null,
-         "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""],
-         "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"}
+        {
+          "name": "fit_intercept",
+          "type": "truthy",
+          "default": true,
+          "pack": {
+            "word": 1
+          },
+          "kind_texts": [
+            "",
+            "",
+            "",
+            "",
+            ""
+          ],
+          "stage": "fit"
+        },
+        {
+          "name": "numeric_mode",
+          "type": "mode",
+          "default": null,
+          "kind_texts": [
+            "numeric_mode must be fast, identical or None",
+            "numeric_mode must be fast, identical or None",
+            "numeric_mode must be fast, identical or None",
+            "",
+            ""
+          ],
+          "enum_text": "numeric_mode must be fast, identical or None",
+          "stage": "fit"
+        },
+        {
+          "name": "device",
+          "type": "device",
+          "default": null,
+          "kind_texts": [
+            "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+            "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+            "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+            "",
+            ""
+          ],
+          "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+          "stage": "construct"
+        }
       ],
       "methods": [
-        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:F32[n]", "sample_weight:F32[n]?"], "output": "self"},
-        {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "F32[n]"}
+        {
+          "name": "fit",
+          "op": "FIT",
+          "inputs": [
+            "X:F32[n,d]",
+            "y:F32[n]",
+            "sample_weight:F32[n]?"
+          ],
+          "output": "self"
+        },
+        {
+          "name": "predict",
+          "op": "PREDICT",
+          "inputs": [
+            "X:F32[n,d]"
+          ],
+          "output": "F32[n]"
+        }
       ],
       "attributes": [
-        {"name": "coef_", "block": "COEF", "shape": "[d]", "dtype": "F32"},
-        {"name": "intercept_", "block": "SCALARS", "at": 0, "shape": "scalar", "dtype": "F64"}
+        {
+          "name": "coef_",
+          "block": "COEF",
+          "shape": "[d]",
+          "dtype": "F32"
+        },
+        {
+          "name": "intercept_",
+          "block": "SCALARS",
+          "at": 0,
+          "shape": "scalar",
+          "dtype": "F64"
+        }
       ]
     },
     {
       "name": "Ridge",
       "kind": 1,
       "words": 3,
-      "fixed": {"0": 1.0},
+      "fixed": {
+        "0": 1.0
+      },
       "params": [
-        {"name": "alpha", "type": "number", "default": 1.0, "pack": {"word": 2},
-         "kind_texts": ["", "", "", "TypeError: '<' not supported between instances of 'str' and 'float'", "TypeError: must be real number, not NoneType"],
-         "min": {"value": 0.0, "inclusive": true, "text": "alpha must be non-negative, got {str}"}},
-        {"name": "solver", "type": "enum", "default": "auto",
-         "spellings": {"auto": 0, "eig": 0},
-         "refused": {"svd": "NotImplementedError: mojolearn Ridge: solver='svd' is not implemented (ridgeSVD is raft::linalg::svdQR -> cuSOLVER gesvd; 'cd' is cuml/solvers/cd.pyx); solver='eig' (cuML's 'auto') is the implemented arm. See glm/NOT_IMPLEMENTED.tsv",
-                     "cd": "NotImplementedError: mojolearn Ridge: solver='cd' is not implemented (ridgeSVD is raft::linalg::svdQR -> cuSOLVER gesvd; 'cd' is cuml/solvers/cd.pyx); solver='eig' (cuML's 'auto') is the implemented arm. See glm/NOT_IMPLEMENTED.tsv"},
-         "enum_text": "TypeError: solver {repr} is not supported",
-         "kind_texts": ["TypeError: solver {repr} is not supported", "TypeError: solver {repr} is not supported", "TypeError: solver {repr} is not supported", "", "TypeError: solver {repr} is not supported"]},
-        {"name": "normalize", "type": "refuse_unless_default", "refuse_if": "truthy", "default": false,
-         "refuse_text": "NotImplementedError: mojolearn Ridge: normalize is not implemented (preprocess.cuh:76-108, the meanvar arm of preProcessData; glm/NOT_IMPLEMENTED.tsv)",
-         "kind_texts": ["", "", "", "", ""]},
-        {"name": "fit_intercept", "type": "truthy", "default": true, "pack": {"word": 1},
-         "kind_texts": ["", "", "", "", ""]},
-        {"name": "numeric_mode", "type": "mode", "default": null,
-         "kind_texts": ["numeric_mode must be fast, identical or None", "numeric_mode must be fast, identical or None", "numeric_mode must be fast, identical or None", "", ""],
-         "enum_text": "numeric_mode must be fast, identical or None"},
-        {"name": "device", "type": "device", "default": null,
-         "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""],
-         "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"}
+        {
+          "name": "alpha",
+          "type": "number",
+          "default": 1.0,
+          "pack": {
+            "word": 2
+          },
+          "kind_texts": [
+            "",
+            "",
+            "",
+            "TypeError: '<' not supported between instances of 'str' and 'float'",
+            "TypeError: must be real number, not NoneType"
+          ],
+          "min": {
+            "value": 0.0,
+            "inclusive": true,
+            "text": "alpha must be non-negative, got {str}"
+          },
+          "stage": "fit_xy"
+        },
+        {
+          "name": "solver",
+          "type": "enum",
+          "default": "auto",
+          "spellings": {
+            "auto": 0,
+            "eig": 0
+          },
+          "refused": {
+            "svd": "NotImplementedError: mojolearn Ridge: solver='svd' is not implemented (ridgeSVD is raft::linalg::svdQR -> cuSOLVER gesvd; 'cd' is cuml/solvers/cd.pyx); solver='eig' (cuML's 'auto') is the implemented arm. See glm/NOT_IMPLEMENTED.tsv",
+            "cd": "NotImplementedError: mojolearn Ridge: solver='cd' is not implemented (ridgeSVD is raft::linalg::svdQR -> cuSOLVER gesvd; 'cd' is cuml/solvers/cd.pyx); solver='eig' (cuML's 'auto') is the implemented arm. See glm/NOT_IMPLEMENTED.tsv"
+          },
+          "enum_text": "TypeError: solver {repr} is not supported",
+          "kind_texts": [
+            "TypeError: solver {repr} is not supported",
+            "TypeError: solver {repr} is not supported",
+            "TypeError: solver {repr} is not supported",
+            "",
+            "TypeError: solver {repr} is not supported"
+          ],
+          "stage": "fit_xy"
+        },
+        {
+          "name": "normalize",
+          "type": "refuse_unless_default",
+          "refuse_if": "truthy",
+          "default": false,
+          "refuse_text": "NotImplementedError: mojolearn Ridge: normalize is not implemented (preprocess.cuh:76-108, the meanvar arm of preProcessData; glm/NOT_IMPLEMENTED.tsv)",
+          "kind_texts": [
+            "",
+            "",
+            "",
+            "",
+            ""
+          ],
+          "stage": "fit_xy"
+        },
+        {
+          "name": "fit_intercept",
+          "type": "truthy",
+          "default": true,
+          "pack": {
+            "word": 1
+          },
+          "kind_texts": [
+            "",
+            "",
+            "",
+            "",
+            ""
+          ],
+          "stage": "fit_xy"
+        },
+        {
+          "name": "numeric_mode",
+          "type": "mode",
+          "default": null,
+          "kind_texts": [
+            "numeric_mode must be fast, identical or None",
+            "numeric_mode must be fast, identical or None",
+            "numeric_mode must be fast, identical or None",
+            "",
+            ""
+          ],
+          "enum_text": "numeric_mode must be fast, identical or None",
+          "stage": "fit"
+        },
+        {
+          "name": "device",
+          "type": "device",
+          "default": null,
+          "kind_texts": [
+            "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+            "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+            "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+            "",
+            ""
+          ],
+          "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+          "stage": "construct"
+        }
       ],
       "methods": [
-        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:F32[n,t]", "sample_weight:F32[n]?"], "output": "self"},
-        {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "F32[n,t]"}
+        {
+          "name": "fit",
+          "op": "FIT",
+          "inputs": [
+            "X:F32[n,d]",
+            "y:F32[n,t]",
+            "sample_weight:F32[n]?"
+          ],
+          "output": "self"
+        },
+        {
+          "name": "predict",
+          "op": "PREDICT",
+          "inputs": [
+            "X:F32[n,d]"
+          ],
+          "output": "F32[n,t]"
+        }
       ],
       "attributes": [
-        {"name": "coef_", "block": "COEF", "shape": "[t,d]", "dtype": "F32"},
-        {"name": "intercept_", "block": "SCALARS", "at": 0, "shape": "scalar", "dtype": "F64"}
+        {
+          "name": "coef_",
+          "block": "COEF",
+          "shape": "[t,d]",
+          "dtype": "F32"
+        },
+        {
+          "name": "intercept_",
+          "block": "SCALARS",
+          "at": 0,
+          "shape": "scalar",
+          "dtype": "F64"
+        }
       ]
     }
-  ]
+  ],
+  "stages": "LinearRegression fit_intercept: fit (read before X; truthy, never refused); Ridge alpha / solver / normalize / fit_intercept: fit_xy (`_ridge_public_fit`: X, then y, then these, then the weights); device: construct."
 }

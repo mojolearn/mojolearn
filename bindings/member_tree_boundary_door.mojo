@@ -375,7 +375,7 @@ def _forest_member_fit(model: PythonObject, kind: String, X: PythonObject, y: Py
         plan.kind = 0 if classifier else 1
         plan.route = forest_member_route(native, et)
         plan.member = member_resolve_family(family, plan.route)
-    plan.params = forest_member_words(config, classifier, et, mode, engine)
+    plan.params = forest_member_words(config, classifier, et, mode, engine, kind)
     if importances:
         plan.params[FM_WORD_IMPORTANCES] = 1.0
     # The door's UNPACK, in its order.

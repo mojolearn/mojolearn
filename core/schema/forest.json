@@ -52,7 +52,8 @@
             "criterion={repr} is not a classifier criterion here; accepted are ['entropy', 'gini', 'log_loss']",
             "",
             "criterion={repr} is not a classifier criterion here; accepted are ['entropy', 'gini', 'log_loss']"
-          ]
+          ],
+          "stage": "construct"
         },
         {
           "name": "min_weight_fraction_leaf",
@@ -77,7 +78,9 @@
             "value": 0.5,
             "inclusive": true,
             "text": "The 'min_weight_fraction_leaf' parameter of {estimator} must be a float in the range [0.0, 0.5]. Got {repr} instead."
-          }
+          },
+          "stage": "construct",
+          "nan_refused": true
         },
         {
           "name": "max_leaf_nodes",
@@ -91,7 +94,8 @@
             "",
             "",
             ""
-          ]
+          ],
+          "stage": "construct"
         },
         {
           "name": "oob_score",
@@ -110,7 +114,8 @@
           "requires": {
             "param": "bootstrap",
             "text": "oob_score=True requires bootstrap=True"
-          }
+          },
+          "stage": "construct"
         },
         {
           "name": "warm_start",
@@ -124,7 +129,8 @@
             "",
             "",
             ""
-          ]
+          ],
+          "stage": "construct"
         },
         {
           "name": "ccp_alpha",
@@ -138,15 +144,15 @@
             "",
             "",
             ""
-          ]
+          ],
+          "stage": "construct"
         },
         {
           "name": "class_weight",
           "type": "enum",
           "default": null,
-          "spellings": {},
-          "refused": {
-            "balanced": "NotImplementedError: mojolearn core C API: class_weight='balanced' is not supported yet (the C path takes class codes; weight the rows with sample_weight)"
+          "spellings": {
+            "balanced": 0
           },
           "enum_text": "class_weight must be None, a dict, or 'balanced'; balanced_subsample is unsupported",
           "kind_texts": [
@@ -155,7 +161,11 @@
             "class_weight must be None, a dict, or 'balanced'; balanced_subsample is unsupported",
             "",
             ""
-          ]
+          ],
+          "stage": "construct",
+          "c_refused": {
+            "balanced": "NotImplementedError: mojolearn core C API: class_weight='balanced' is not supported yet (the C path takes class codes; weight the rows with sample_weight)"
+          }
         },
         {
           "name": "monotonic_cst",
@@ -169,7 +179,8 @@
             "",
             "",
             ""
-          ]
+          ],
+          "stage": "construct"
         },
         {
           "name": "n_jobs",
@@ -183,7 +194,8 @@
             "",
             "",
             ""
-          ]
+          ],
+          "stage": "construct"
         },
         {
           "name": "verbose",
@@ -197,7 +209,8 @@
             "",
             "",
             ""
-          ]
+          ],
+          "stage": "construct"
         },
         {
           "name": "max_samples",
@@ -223,7 +236,9 @@
             "value": 1.0,
             "inclusive": true,
             "text": "max_samples={str} is outside (0, 1]"
-          }
+          },
+          "stage": "construct",
+          "nan_refused": true
         },
         {
           "name": "n_estimators",
@@ -239,7 +254,8 @@
             "",
             "ValueError: invalid literal for int() with base 10: {repr}",
             "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"
-          ]
+          ],
+          "stage": "construct"
         },
         {
           "name": "max_depth",
@@ -256,7 +272,8 @@
             "",
             "ValueError: invalid literal for int() with base 10: {repr}",
             ""
-          ]
+          ],
+          "stage": "construct"
         },
         {
           "name": "max_leaves",
@@ -277,7 +294,8 @@
             "value": 0.0,
             "inclusive": false,
             "text": "max_leaves={str} is not a leaf cap: cuML accepts -1 (unlimited) or a positive count, and ensemble/decisiontree/decisiontree.mojo:257-258 raises on anything else"
-          }
+          },
+          "stage": "construct"
         },
         {
           "name": "max_features",
@@ -298,7 +316,8 @@
             "value": 1.0,
             "inclusive": true,
             "text": "max_features={str} is outside (0, 1]"
-          }
+          },
+          "stage": "fit_data"
         },
         {
           "name": "n_bins",
@@ -314,7 +333,8 @@
             "",
             "ValueError: invalid literal for int() with base 10: {repr}",
             "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"
-          ]
+          ],
+          "stage": "construct"
         },
         {
           "name": "min_samples_leaf",
@@ -330,7 +350,8 @@
             "",
             "ValueError: invalid literal for int() with base 10: {repr}",
             "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"
-          ]
+          ],
+          "stage": "construct"
         },
         {
           "name": "min_samples_split",
@@ -346,7 +367,8 @@
             "",
             "ValueError: invalid literal for int() with base 10: {repr}",
             "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"
-          ]
+          ],
+          "stage": "construct"
         },
         {
           "name": "min_impurity_decrease",
@@ -361,7 +383,8 @@
             "",
             "ValueError: could not convert string to float: {repr}",
             "TypeError: float() argument must be a string or a real number, not 'NoneType'"
-          ]
+          ],
+          "stage": "construct"
         },
         {
           "name": "bootstrap",
@@ -376,7 +399,8 @@
             "",
             "",
             ""
-          ]
+          ],
+          "stage": "construct"
         },
         {
           "name": "random_state",
@@ -393,7 +417,8 @@
             "",
             "ValueError: invalid literal for int() with base 10: {repr}",
             ""
-          ]
+          ],
+          "stage": "construct"
         },
         {
           "name": "n_streams",
@@ -409,7 +434,8 @@
             "",
             "ValueError: invalid literal for int() with base 10: {repr}",
             "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"
-          ]
+          ],
+          "stage": "construct"
         },
         {
           "name": "max_batch_size",
@@ -425,7 +451,8 @@
             "",
             "ValueError: invalid literal for int() with base 10: {repr}",
             "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"
-          ]
+          ],
+          "stage": "construct"
         },
         {
           "name": "inference_engine",
@@ -435,16 +462,19 @@
             "word": 9
           },
           "spellings": {
-            "auto": 0
+            "auto": 0,
+            "sequential": 0,
+            "parallel_groves": 1
           },
-          "enum_text": "NotImplementedError: mojolearn core C API: inference_engine={repr} is not supported yet (only 'auto')",
+          "enum_text": "inference_engine must be 'auto', 'sequential' or 'parallel_groves'",
           "kind_texts": [
-            "NotImplementedError: mojolearn core C API: inference_engine={repr} is not supported yet (only 'auto')",
-            "NotImplementedError: mojolearn core C API: inference_engine={repr} is not supported yet (only 'auto')",
-            "NotImplementedError: mojolearn core C API: inference_engine={repr} is not supported yet (only 'auto')",
+            "inference_engine must be 'auto', 'sequential' or 'parallel_groves'",
+            "inference_engine must be 'auto', 'sequential' or 'parallel_groves'",
+            "inference_engine must be 'auto', 'sequential' or 'parallel_groves'",
             "",
-            "NotImplementedError: mojolearn core C API: inference_engine={repr} is not supported yet (only 'auto')"
-          ]
+            "inference_engine must be 'auto', 'sequential' or 'parallel_groves'"
+          ],
+          "stage": "construct"
         },
         {
           "name": "device",
@@ -457,7 +487,8 @@
             "",
             ""
           ],
-          "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
+          "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+          "stage": "construct"
         }
       ],
       "methods": [
@@ -570,7 +601,8 @@
             "criterion={repr} is not a regressor criterion here; accepted are ['gamma', 'inverse_gaussian', 'mse', 'poisson', 'squared_error']",
             "",
             "criterion={repr} is not a regressor criterion here; accepted are ['gamma', 'inverse_gaussian', 'mse', 'poisson', 'squared_error']"
-          ]
+          ],
+          "stage": "construct"
         },
         {
           "name": "min_weight_fraction_leaf",
@@ -595,7 +627,9 @@
             "value": 0.5,
             "inclusive": true,
             "text": "The 'min_weight_fraction_leaf' parameter of {estimator} must be a float in the range [0.0, 0.5]. Got {repr} instead."
-          }
+          },
+          "stage": "construct",
+          "nan_refused": true
         },
         {
           "name": "max_leaf_nodes",
@@ -609,7 +643,8 @@
             "",
             "",
             ""
-          ]
+          ],
+          "stage": "construct"
         },
         {
           "name": "oob_score",
@@ -628,7 +663,8 @@
           "requires": {
             "param": "bootstrap",
             "text": "oob_score=True requires bootstrap=True"
-          }
+          },
+          "stage": "construct"
         },
         {
           "name": "warm_start",
@@ -642,7 +678,8 @@
             "",
             "",
             ""
-          ]
+          ],
+          "stage": "construct"
         },
         {
           "name": "ccp_alpha",
@@ -656,7 +693,8 @@
             "",
             "",
             ""
-          ]
+          ],
+          "stage": "construct"
         },
         {
           "name": "monotonic_cst",
@@ -670,7 +708,8 @@
             "",
             "",
             ""
-          ]
+          ],
+          "stage": "construct"
         },
         {
           "name": "n_jobs",
@@ -684,7 +723,8 @@
             "",
             "",
             ""
-          ]
+          ],
+          "stage": "construct"
         },
         {
           "name": "verbose",
@@ -698,7 +738,8 @@
             "",
             "",
             ""
-          ]
+          ],
+          "stage": "construct"
         },
         {
           "name": "max_samples",
@@ -724,7 +765,9 @@
             "value": 1.0,
             "inclusive": true,
             "text": "max_samples={str} is outside (0, 1]"
-          }
+          },
+          "stage": "construct",
+          "nan_refused": true
         },
         {
           "name": "n_estimators",
@@ -740,7 +783,8 @@
             "",
             "ValueError: invalid literal for int() with base 10: {repr}",
             "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"
-          ]
+          ],
+          "stage": "construct"
         },
         {
           "name": "max_depth",
@@ -757,7 +801,8 @@
             "",
             "ValueError: invalid literal for int() with base 10: {repr}",
             ""
-          ]
+          ],
+          "stage": "construct"
         },
         {
           "name": "max_leaves",
@@ -778,7 +823,8 @@
             "value": 0.0,
             "inclusive": false,
             "text": "max_leaves={str} is not a leaf cap: cuML accepts -1 (unlimited) or a positive count, and ensemble/decisiontree/decisiontree.mojo:257-258 raises on anything else"
-          }
+          },
+          "stage": "construct"
         },
         {
           "name": "max_features",
@@ -799,7 +845,8 @@
             "value": 1.0,
             "inclusive": true,
             "text": "max_features={str} is outside (0, 1]"
-          }
+          },
+          "stage": "fit_data"
         },
         {
           "name": "n_bins",
@@ -815,7 +862,8 @@
             "",
             "ValueError: invalid literal for int() with base 10: {repr}",
             "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"
-          ]
+          ],
+          "stage": "construct"
         },
         {
           "name": "min_samples_leaf",
@@ -831,7 +879,8 @@
             "",
             "ValueError: invalid literal for int() with base 10: {repr}",
             "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"
-          ]
+          ],
+          "stage": "construct"
         },
         {
           "name": "min_samples_split",
@@ -847,7 +896,8 @@
             "",
             "ValueError: invalid literal for int() with base 10: {repr}",
             "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"
-          ]
+          ],
+          "stage": "construct"
         },
         {
           "name": "min_impurity_decrease",
@@ -862,7 +912,8 @@
             "",
             "ValueError: could not convert string to float: {repr}",
             "TypeError: float() argument must be a string or a real number, not 'NoneType'"
-          ]
+          ],
+          "stage": "construct"
         },
         {
           "name": "bootstrap",
@@ -877,7 +928,8 @@
             "",
             "",
             ""
-          ]
+          ],
+          "stage": "construct"
         },
         {
           "name": "random_state",
@@ -894,7 +946,8 @@
             "",
             "ValueError: invalid literal for int() with base 10: {repr}",
             ""
-          ]
+          ],
+          "stage": "construct"
         },
         {
           "name": "n_streams",
@@ -910,7 +963,8 @@
             "",
             "ValueError: invalid literal for int() with base 10: {repr}",
             "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"
-          ]
+          ],
+          "stage": "construct"
         },
         {
           "name": "max_batch_size",
@@ -926,7 +980,8 @@
             "",
             "ValueError: invalid literal for int() with base 10: {repr}",
             "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"
-          ]
+          ],
+          "stage": "construct"
         },
         {
           "name": "inference_engine",
@@ -936,16 +991,19 @@
             "word": 9
           },
           "spellings": {
-            "auto": 0
+            "auto": 0,
+            "sequential": 0,
+            "parallel_groves": 1
           },
-          "enum_text": "NotImplementedError: mojolearn core C API: inference_engine={repr} is not supported yet (only 'auto')",
+          "enum_text": "inference_engine must be 'auto', 'sequential' or 'parallel_groves'",
           "kind_texts": [
-            "NotImplementedError: mojolearn core C API: inference_engine={repr} is not supported yet (only 'auto')",
-            "NotImplementedError: mojolearn core C API: inference_engine={repr} is not supported yet (only 'auto')",
-            "NotImplementedError: mojolearn core C API: inference_engine={repr} is not supported yet (only 'auto')",
+            "inference_engine must be 'auto', 'sequential' or 'parallel_groves'",
+            "inference_engine must be 'auto', 'sequential' or 'parallel_groves'",
+            "inference_engine must be 'auto', 'sequential' or 'parallel_groves'",
             "",
-            "NotImplementedError: mojolearn core C API: inference_engine={repr} is not supported yet (only 'auto')"
-          ]
+            "inference_engine must be 'auto', 'sequential' or 'parallel_groves'"
+          ],
+          "stage": "construct"
         },
         {
           "name": "device",
@@ -958,7 +1016,8 @@
             "",
             ""
           ],
-          "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
+          "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+          "stage": "construct"
         }
       ],
       "methods": [
@@ -996,5 +1055,6 @@
         }
       ]
     }
-  ]
+  ],
+  "stages": "Every parameter but two: construct (`_rf_derive`, the constructor: criterion, min_weight_fraction_leaf, `_rf_base`, the cfg conversions); max_features: fit_data (`_rf_features` keeps its refusal; raised by the fit after the labels, the weights and the finiteness test); inference_engine: construct (`_check_engine`); device: construct."
 }

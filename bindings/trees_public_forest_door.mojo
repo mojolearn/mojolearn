@@ -20,8 +20,14 @@
 # resident device snapshot is prepared and queried in the same call, and a
 # classifier `predict` decodes the resident labels (or the argmax of the
 # vote) without returning to Python between the vote and the decode.
-from core.member_schema import schema_fill
+from core.member_schema import schema_fill, schema_check_on
+from core.member_schema_types import (
+    SchemaEstimator, SchemaValue, SCHEMA_VALUE_NONE, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_INT,
+    SCHEMA_VALUE_FLOAT, SCHEMA_STAGE_CONSTRUCT,
+)
 from core.member_schema_table import (
+    schema_estimator, SCHEMA_INDEX_RANDOMFORESTCLASSIFIER, SCHEMA_INDEX_RANDOMFORESTREGRESSOR,
+    SCHEMA_TEXT_RANDOMFORESTCLASSIFIER_INFERENCE_ENGINE_ENUM,
     SCHEMA_TEXT_RANDOMFORESTCLASSIFIER_CRITERION_ENUM, SCHEMA_TEXT_RANDOMFORESTREGRESSOR_CRITERION_ENUM,
     SCHEMA_TEXT_RANDOMFORESTREGRESSOR_CRITERION_REFUSED_ABSOLUTE_ERROR, SCHEMA_TEXT_RANDOMFORESTREGRESSOR_CRITERION_REFUSED_MAE,
     SCHEMA_TEXT_RANDOMFORESTREGRESSOR_CRITERION_REFUSED_FRIEDMAN_MSE,
@@ -256,34 +262,48 @@ def _check_engine(engine: PythonObject) raises -> String:
     """`ForestProtocol._validate_inference_engine`."""
     var b = trees_builtins()
     if not Bool(py=py_call(b.isinstance, engine, b.str)):
-        raise Error("inference_engine must be 'auto', 'sequential' or 'parallel_groves'")
+        raise Error(String(SCHEMA_TEXT_RANDOMFORESTCLASSIFIER_INFERENCE_ENGINE_ENUM))
     var name = String(engine)
     if name != "auto" and name != "sequential" and name != "parallel_groves":
-        raise Error("inference_engine must be 'auto', 'sequential' or 'parallel_groves'")
+        raise Error(String(SCHEMA_TEXT_RANDOMFORESTCLASSIFIER_INFERENCE_ENGINE_ENUM))
     return name
 
 
-def _criterion_refused(spelling: String, shown: String) raises:
-    """A criterion the forests refuse by name (absolute_error, mae, friedman_mse): the schema's text, one copy
-    (core/schema/forest.json `refused`; the same texts in both RandomForest estimators)."""
-    if spelling == "absolute_error":
-        raise Error(String(SCHEMA_TEXT_RANDOMFORESTREGRESSOR_CRITERION_REFUSED_ABSOLUTE_ERROR))
-    if spelling == "mae":
-        raise Error(String(SCHEMA_TEXT_RANDOMFORESTREGRESSOR_CRITERION_REFUSED_MAE))
-    raise Error(String(SCHEMA_TEXT_RANDOMFORESTREGRESSOR_CRITERION_REFUSED_FRIEDMAN_MSE))
+def _rf_check(mut e: SchemaEstimator, name: String, var value: SchemaValue) raises:
+    """One construct-stage check of the core schema (core/schema/forest.json through core/member_schema.mojo
+    `schema_check_on`), at the point this door raised it before the schema existed (lane CAPI, staged schema)."""
+    var keys = List[String]()
+    keys.append(name)
+    var values = List[SchemaValue]()
+    values.append(value^)
+    schema_check_on(e, keys, values, SCHEMA_STAGE_CONSTRUCT, False)
 
 
-def _criterion_code(criterion: PythonObject, table: PythonObject, unsupported: PythonObject, who: String) raises -> PythonObject:
-    """`randomforest._criterion_code`."""
+def _rf_value(value: PythonObject, context: PythonObject) raises -> SchemaValue:
+    """A Python value as a schema value: None, a bool (Python's or numpy's), a str; any other object as a number
+    whose display is its repr (the schema refuses it with that repr where the door refused it). The number of an
+    int / float is read for the checks that read it; a value whose number does not convert keeps 0 (its kind text
+    refuses it first, or it is a refuse-unless-default parameter that reads only truthiness / None)."""
     var b = trees_builtins()
-    if py_contains(table, criterion):
-        return py_item(table, criterion)  # tail-call fix (2026-11-12): a std subscript returned directly is emitted as an LLVM tail call; LLVM may drop the borrowed key's stack store (Mojo 1.2.0). Read through the C API.
-    if py_contains(unsupported, criterion):
-        # The schema's text of this refused spelling (core/schema/forest.json; the C path raises it too).
-        _criterion_refused(String(py=criterion), _repr(criterion))
-    var shown = _repr(criterion)
-    raise Error(schema_fill(String(SCHEMA_TEXT_RANDOMFORESTCLASSIFIER_CRITERION_ENUM if who == "classifier"
-                                   else SCHEMA_TEXT_RANDOMFORESTREGRESSOR_CRITERION_ENUM), shown, shown, String(""), who))
+    if value is None:
+        return SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    if _is_bool(value):
+        return SchemaValue(SCHEMA_VALUE_BOOL, 1.0 if _truthy(value) else 0.0, String(""))
+    if Bool(py=py_call(b.isinstance, value, b.str)):
+        return SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String(py=value))
+    return SchemaValue(SCHEMA_VALUE_INT, 0.0, _repr(value))
+
+
+def _rf_flag(value: PythonObject) raises -> SchemaValue:
+    """A parameter this door reads by truthiness only (`_truthy`), read here, where the door read it."""
+    return SchemaValue(SCHEMA_VALUE_BOOL, 1.0 if _truthy(value) else 0.0, String(""))
+
+
+def _criterion_code(mut e: SchemaEstimator, criterion: PythonObject, table: PythonObject, context: PythonObject) raises -> PythonObject:
+    """`randomforest._criterion_code`: the schema checks the spelling (accepted / refused by name / unknown, its
+    texts); the code is this estimator's table's."""
+    _rf_check(e, "criterion", _rf_value(criterion, context))
+    return py_item(table, criterion)  # tail-call fix (2026-11-12): read through the C API.
 
 
 def _float_or_absent(value: PythonObject) raises -> Optional[PythonObject]:
@@ -301,72 +321,68 @@ def _float_or_absent(value: PythonObject) raises -> Optional[PythonObject]:
         return Optional[PythonObject]()
 
 
-def _min_weight_fraction(value: PythonObject, who: String) raises -> PythonObject:
-    """`randomforest._min_weight_fraction`."""
+def _min_weight_fraction(mut e: SchemaEstimator, value: PythonObject) raises -> PythonObject:
+    """`randomforest._min_weight_fraction`: Python's float() of the value (a live read: absent when it refuses),
+    then the schema's kind and range checks with the value's repr."""
     var f = _float_or_absent(value)
-    var ok = Bool(f) and not _is_bool(value)
-    if ok:
-        var x = Float64(py=f.value())
-        ok = x >= 0.0 and x <= 0.5
-    if not ok:
-        var shown = _repr(value)
-        raise Error(schema_fill(String(SCHEMA_TEXT_RANDOMFORESTCLASSIFIER_MIN_WEIGHT_FRACTION_LEAF_LOW), shown, shown, String(""), who))
+    var shown = _repr(value)
+    if _is_bool(value):
+        _rf_check(e, "min_weight_fraction_leaf", SchemaValue(SCHEMA_VALUE_BOOL, 0.0, shown))
+    if not f:
+        _rf_check(e, "min_weight_fraction_leaf", SchemaValue(SCHEMA_VALUE_TEXT, 0.0, shown))
+    _rf_check(e, "min_weight_fraction_leaf", SchemaValue(SCHEMA_VALUE_FLOAT, Float64(py=f.value()), shown))
     return f.value()
 
 
-def _max_leaves_slot(value: PythonObject, context: PythonObject) raises -> PythonObject:
-    """`randomforest._max_leaves_slot`."""
+def _max_leaves_slot(mut e: SchemaEstimator, value: PythonObject, context: PythonObject) raises -> PythonObject:
+    """`randomforest._max_leaves_slot`: None is -1; a bool or a non-integral value is refused, an integral one
+    must be -1 or positive (the schema's checks and texts; Python's int() of the value is this door's read)."""
     if value is None:
         return PythonObject(-1)
     if _is_bool(value) or not _is_integral(value, context):
-        var shown = _repr(value)
-        raise Error(schema_fill(String(SCHEMA_TEXT_RANDOMFORESTCLASSIFIER_MAX_LEAVES_ENUM), shown, shown, String(""), String("")))
+        _rf_check(e, "max_leaves", SchemaValue(SCHEMA_VALUE_BOOL if _is_bool(value) else SCHEMA_VALUE_TEXT, 0.0, _repr(value)))
     var v = _int(value)
-    var n = Int(py=v)
-    if n == -1 or n > 0:
-        return v
-    var cap = _str(v)
-    raise Error(schema_fill(String(SCHEMA_TEXT_RANDOMFORESTCLASSIFIER_MAX_LEAVES_LOW), cap, cap, String(""), String("")))
+    _rf_check(e, "max_leaves", SchemaValue(SCHEMA_VALUE_INT, Float64(Int(py=v)), _str(v)))
+    return v
 
 
-def _rf_base(params: PythonObject, criterion_code: PythonObject, class_weight: PythonObject,
-             tables: PythonObject, context: PythonObject) raises -> PythonObject:
-    """`_RandomForestBase.__init__`: its refusals in order, then the native
-    configuration `_cfg`. `params` hold the base's arguments by name."""
+def _rf_base(mut e: SchemaEstimator, params: PythonObject, criterion_code: PythonObject, class_weight: PythonObject,
+             classifier: Bool, context: PythonObject) raises -> PythonObject:
+    """`_RandomForestBase.__init__`: its refusals in order (each the core schema's check, at the same point, on
+    the value this door reads there), then the native configuration `_cfg` (Python's int() / float() of each
+    value: this door's reads, their failures Python's words). `params` hold the base's arguments by name."""
     var b = trees_builtins()
     var nk = trees_keys()
-    if py_item(params, nk[].k_max_leaf_nodes) is not None:
-        raise Error(String(SCHEMA_TEXT_RANDOMFORESTCLASSIFIER_MAX_LEAF_NODES_REFUSE))
+    _rf_check(e, "max_leaf_nodes", _rf_value(py_item(params, nk[].k_max_leaf_nodes), context))
     var oob = py_item(params, nk[].k_oob_score)
-    if not _is_bool(oob):
-        raise Error(String(SCHEMA_TEXT_RANDOMFORESTCLASSIFIER_OOB_SCORE_KIND0))
-    if _truthy(oob) and not _truthy(py_item(params, nk[].k_bootstrap)):
-        raise Error(String(SCHEMA_TEXT_RANDOMFORESTCLASSIFIER_OOB_SCORE_REQUIRES))
-    if _truthy(py_item(params, nk[].k_warm_start)):
-        raise Error(String(SCHEMA_TEXT_RANDOMFORESTCLASSIFIER_WARM_START_REFUSE))
-    if _truthy(py_item(params, nk[].k_ccp_alpha)):
-        raise Error(String(SCHEMA_TEXT_RANDOMFORESTCLASSIFIER_CCP_ALPHA_REFUSE))
-    if class_weight is not None and not Bool(py=py_call(b.isinstance, class_weight, b.dict)):
-        if not Bool(py=py_call(b.isinstance, class_weight, b.str)) or not Bool(py=class_weight == PythonObject("balanced")):
-            raise Error(String(SCHEMA_TEXT_RANDOMFORESTCLASSIFIER_CLASS_WEIGHT_ENUM))
-    if py_item(params, nk[].k_monotonic_cst) is not None:
-        raise Error(String(SCHEMA_TEXT_RANDOMFORESTCLASSIFIER_MONOTONIC_CST_REFUSE))
-    if py_item(params, nk[].k_n_jobs) is not None:
-        raise Error(String(SCHEMA_TEXT_RANDOMFORESTCLASSIFIER_N_JOBS_REFUSE))
-    if _truthy(py_item(params, nk[].k_verbose)):
-        raise Error(String(SCHEMA_TEXT_RANDOMFORESTCLASSIFIER_VERBOSE_REFUSE))
+    var oob_value = _rf_value(oob, context)
+    if oob_value.kind == SCHEMA_VALUE_BOOL and oob_value.number != 0.0:
+        # the requirement reads bootstrap's truthiness, only for a true oob_score (as before)
+        var keys = List[String]()
+        keys.append(String("oob_score"))
+        keys.append(String("bootstrap"))
+        var values = List[SchemaValue]()
+        values.append(oob_value^)
+        values.append(_rf_flag(py_item(params, nk[].k_bootstrap)))
+        schema_check_on(e, keys, values, SCHEMA_STAGE_CONSTRUCT, False)
+    else:
+        _rf_check(e, "oob_score", oob_value^)
+    _rf_check(e, "warm_start", _rf_flag(py_item(params, nk[].k_warm_start)))
+    _rf_check(e, "ccp_alpha", _rf_flag(py_item(params, nk[].k_ccp_alpha)))
+    if classifier and not Bool(py=py_call(b.isinstance, class_weight, b.dict)):
+        _rf_check(e, "class_weight", _rf_value(class_weight, context))
+    _rf_check(e, "monotonic_cst", _rf_value(py_item(params, nk[].k_monotonic_cst), context))
+    _rf_check(e, "n_jobs", _rf_value(py_item(params, nk[].k_n_jobs), context))
+    _rf_check(e, "verbose", _rf_flag(py_item(params, nk[].k_verbose)))
     var max_samples = py_item(params, nk[].k_max_samples)
     if max_samples is not None:
-        var f = Float64(py=_float(max_samples))
-        if not (f > 0.0 and f <= 1.0):
-            var shown = _str(max_samples)
-            raise Error(schema_fill(String(SCHEMA_TEXT_RANDOMFORESTCLASSIFIER_MAX_SAMPLES_LOW), shown, shown, String(""), String("")))
+        _rf_check(e, "max_samples", SchemaValue(SCHEMA_VALUE_FLOAT, Float64(py=_float(max_samples)), _str(max_samples)))
     var cfg = Python.dict()
     py_setitem(cfg, nk[].k_criterion, _int(criterion_code))
     py_setitem(cfg, nk[].k_n_estimators, _int(py_item(params, nk[].k_n_estimators)))
     var depth = py_item(params, nk[].k_max_depth)
     py_setitem(cfg, nk[].k_max_depth, PythonObject(_INT32_MAX) if depth is None else _int(depth))
-    py_setitem(cfg, nk[].k_max_leaves, _max_leaves_slot(py_item(params, nk[].k_max_leaves), context))
+    py_setitem(cfg, nk[].k_max_leaves, _max_leaves_slot(e, py_item(params, nk[].k_max_leaves), context))
     py_setitem(cfg, nk[].k_max_features, py_item(params, nk[].k_max_features))
     py_setitem(cfg, nk[].k_n_bins, _int(py_item(params, nk[].k_n_bins)))
     py_setitem(cfg, nk[].k_min_samples_leaf, _int(py_item(params, nk[].k_min_samples_leaf)))
@@ -424,11 +440,15 @@ def _rf_derive(model: PythonObject, params: PythonObject, kind: String, context:
     var args = _rf_arguments(params, kind, context)
     var who = String(py_type(model).__name__)
     var classifier = _classifier(kind)
-    var code = _criterion_code(py_item(args, nk[].k_criterion), tables["cls_criteria" if classifier else "reg_criteria"],
-                               py_item(tables, nk[].k_unsupported), "classifier" if classifier else "regressor")
-    var mwf = _min_weight_fraction(py_item(args, nk[].k_min_weight_fraction_leaf), who)
-    var cfg = _rf_base(args, code, _param(args, "class_weight", PythonObject(None)) if classifier else PythonObject(None),
-                       tables, context)
+    # The construct stage of the core schema (core/schema/forest.json), once per construction; the refusals name
+    # the constructed class (a DecisionTree* shares this base and its texts).
+    var e = schema_estimator(SCHEMA_INDEX_RANDOMFORESTCLASSIFIER if classifier else SCHEMA_INDEX_RANDOMFORESTREGRESSOR)
+    e.name = who
+    var code = _criterion_code(e, py_item(args, nk[].k_criterion), tables["cls_criteria" if classifier else "reg_criteria"],
+                               context)
+    var mwf = _min_weight_fraction(e, py_item(args, nk[].k_min_weight_fraction_leaf))
+    var cfg = _rf_base(e, args, code, _param(args, "class_weight", PythonObject(None)) if classifier else PythonObject(None),
+                       classifier, context)
     py_setitem(cfg, nk[].k_min_weight_fraction_leaf, mwf)
     var derived = Python.dict()
     py_setitem(derived, nk[].k_device, py_item(args, nk[].k_device))

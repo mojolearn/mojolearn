@@ -93,6 +93,14 @@ char text[1024]; mojolearn_core_last_error(text, sizeof text);
   attributes. The defaults and the refusal texts and order are the Python surface's (core/member_schema.mojo).
   R passes R integers as INT, doubles as FLOAT, logicals as BOOL, strings as TEXT, NULL as NONE.
 
+- **4** (one timing for every adapter): no signature change. `mojolearn_estimator_new_named` refuses only what the
+  Python constructor refuses (unknown / repeated names, the construct-stage checks: the forests' constructor
+  checks); every other invalid value is refused by `mojolearn_member_fit` of that state, at the point the Python fit
+  raises it (stage fit before X, fit_xy after X and y, fit_data after the weights), with the same text. R glue:
+  expect parameter errors from `fit`, not from the constructor, for StandardScaler, KMeans, LinearRegression and
+  Ridge. The stages are in `capi/mojolearn_estimators.h` and `core/schema/*.json`. Infinity in a StandardScaler X is
+  refused at fit (the scaler core's own test, core/scaler_fit_impl.mojo, the same on every path).
+
 ## Admission: the Python doors' input checks on the C path
 
 `core/member_host_surface.mojo` `member_host_admit`, called before every fit and data call, with the doors'
