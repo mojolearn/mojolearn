@@ -49,7 +49,11 @@ False and its caller keeps the meta door's own path), and what the C admission d
   7. a MultiOutputClassifier whose base is a META estimator (`_admit_outputs` :751: one admission per output over its
      labels) -> refused in words; the whole MultiOutputClassifier is c_pending in its schema (its fit's per-output
      labels and class counts are the host fit's, core/schema/ensemble_vote.json), so this admission is written and
-     reached once that lands.
+     reached once that lands;
+  8. a nested classifier whose class_weight is a dict (`_admit_nested` :476-481, `member_cw_fill` over the labels the
+     META's fit hands it; served by the Python admission) -> refused in words (`_cw_dict_refusal`, c_pending: the C
+     nested state keeps the dict keyed by the user's labels, which the host fit matches and the META's member set
+     does not); None and 'balanced' are served (their words travel in the clone).
 PREFIT: no kind here reads a fitted nested state (CalibratedClassifierCV cv='prefit' is a str, which the door refuses
 with its TypeError: the schema's kind text), as lane E0's DEVIATION 2 records.
 
@@ -70,7 +74,7 @@ from core.member_schema import schema_find, schema_type_name
 from core.member_schema_cache import schema_estimator_ref
 from core.member_schema_types import (
     SchemaEstimator, SchemaParam, SchemaValue, SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_BOOL,
-    SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NONE, SCHEMA_VALUE_NUMBERS, SCHEMA_VALUE_ARRAY, SCHEMA_VALUE_ESTIMATOR,
+    SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NONE, SCHEMA_VALUE_NUMBERS, SCHEMA_VALUE_ARRAY, SCHEMA_VALUE_DICT, SCHEMA_VALUE_ESTIMATOR,
     SCHEMA_VALUE_ESTIMATOR_LIST, SCHEMA_HANDLE_DROP, SCHEMA_HANDLE_PASSTHROUGH, SCHEMA_ESTIMATOR_CLASSIFIER,
 )
 from core.meta_admit import (
@@ -179,6 +183,9 @@ def _admit_vote(e: SchemaEstimator, given: SchemaGiven, kind: Int, cap: Int,
             continue
         _clone(h, made)
         var at = len(made) - 1
+        var cw = _cw_dict_refusal(e, made[at])
+        if cw.byte_length() > 0:
+            return _refused(kind, cap, cw^, made)
         if not meta_nested_serves(made[at], needs, classifier):
             var refusal = _unserved(e, made[at], String("a voting member must be a ")
                 + (String("classifier with a native fit, or an estimator whose fit reads no target") if classifier
@@ -218,6 +225,9 @@ def _admit_stack(e: SchemaEstimator, given: SchemaGiven, packed: SchemaPacked, k
         var at = len(made) - 1
         var method = _stack_method(method_text, made[at], classifier)
         stack_kinds.append(method)
+        var cw = _cw_dict_refusal(e, made[at])
+        if cw.byte_length() > 0:
+            return _refused(kind, cap, cw^, made)
         if not meta_nested_serves(made[at], base | _stack_need(method), classifier):
             var refusal = _unserved(e, made[at], "a stacked member must be a " + role + " with a native fit, predict and "
                 + _stack_name(method))
@@ -230,6 +240,9 @@ def _admit_stack(e: SchemaEstimator, given: SchemaGiven, packed: SchemaPacked, k
     else:
         return _refused(kind, cap, _not_estimator(e, last_given), made)
     var at = len(made) - 1
+    var cw_final = _cw_dict_refusal(e, made[at])
+    if cw_final.byte_length() > 0:
+        return _refused(kind, cap, cw_final^, made)
     # the final estimator is only fitted by a fit (wave 4i): its native fit is asked, as the door's clone set did
     if not meta_nested_serves(made[at], MEMBER_CAN_FIT | (MEMBER_CAN_CLASSIFIER if classifier else 0), classifier):
         var refusal = _unserved(e, made[at], "the final estimator must be a " + role + " with a native fit")
@@ -246,6 +259,9 @@ def _admit_ovr(e: SchemaEstimator, given: SchemaGiven, cap: Int, mut nested: Lis
     if base.kind != SCHEMA_VALUE_ESTIMATOR:
         return _refused(META_OVR, cap, _not_estimator(e, base), made)
     _clone(_handle(base), made)
+    var cw = _cw_dict_refusal(e, made[0])
+    if cw.byte_length() > 0:
+        return _refused(META_OVR, cap, cw^, made)
     var decision = _class_has(made[0], "decision_function")
     if not meta_nested_serves(made[0], MEMBER_CAN_FIT | MEMBER_CAN_CLASSIFIER, True):
         var refusal = _unserved(e, made[0], String("the base must be a classifier with a native fit, or an estimator whose ")
@@ -277,6 +293,9 @@ def _admit_calibrated(e: SchemaEstimator, given: SchemaGiven, packed: SchemaPack
     if made[0].plan.family == MEMBER_FAMILY_XNEIGHBORS and (made[0].plan.kind == XNEIGHBORS_KIND_LABEL_PROPAGATION
                                                            or made[0].plan.kind == XNEIGHBORS_KIND_LABEL_SPREADING):
         return _refused(META_CALIBRATED, cap, String(_CAL_MARKER_PENDING) + made[0].name, made)
+    var cw = _cw_dict_refusal(e, made[0])
+    if cw.byte_length() > 0:
+        return _refused(META_CALIBRATED, cap, cw^, made)
     # method='sigmoid' unless the door's equality says 'isotonic' (a value the fit refuses reads as 'sigmoid')
     var sigmoid = not _is_text(_final(e, given, "method"), "isotonic")
     var whole = _word(packed, 3) != 0.0
@@ -303,6 +322,9 @@ def _admit_multi(e: SchemaEstimator, given: SchemaGiven, kind: Int, cap: Int,
     if base.kind != SCHEMA_VALUE_ESTIMATOR:
         return _refused(kind, cap, _not_estimator(e, base), made)
     _clone(_handle(base), made)
+    var cw = _cw_dict_refusal(e, made[0])
+    if cw.byte_length() > 0:
+        return _refused(kind, cap, cw^, made)
     var needs = MEMBER_CAN_FIT | MEMBER_CAN_PREDICT
     if classifier:
         if made[0].plan.family == MEMBER_FAMILY_ENSEMBLE:
@@ -600,6 +622,22 @@ def _vote_weights(value: SchemaValue, m: Int, mut weights: List[Float64]) -> Str
     if len(items) != m:
         return "weights has " + String(len(items)) + " entries, there are " + String(m) + " estimators"
     weights = items^
+    return String("")
+
+
+def _cw_dict_refusal(e: SchemaEstimator, nested: MetaNested) -> String:
+    """THE FALLBACK LIST's item 8 (module note): a nested estimator made with a class_weight DICT. The Python admission
+    reads its table over the labels the META's fit hands that estimator (bindings/member_ensemble_boundary_door.mojo
+    `_child_labels` :348: the codes 0 .. k-1 of a vote or a stack, 0 / 1 for OneVsRest, the labels as given for a
+    calibration; `member_cw_fill` :480), while the C nested state keeps the dict keyed by the user's labels, matched by
+    the host fit (core/schema/*.json "dict_keys": "labels"), which the META's member set does not run: refused in words
+    (c_pending), never fitted with a table keyed differently. "" otherwise. Once per nested estimator."""
+    for k in range(len(nested.keys)):  # small-loop(the nested estimator's named values, once per construction)
+        if nested.keys[k] == "class_weight" and nested.values[k].kind == SCHEMA_VALUE_DICT:
+            return ("NotImplementedError: mojolearn core C API: " + e.name + " does not yet read its nested "
+                + nested.name + "'s class_weight dict over the labels its own fit hands that estimator (the codes of a "
+                + "vote or a stack, 0 / 1 for OneVsRest, the labels of a calibration: bindings/member_ensemble_boundary_door"
+                + ".mojo `_child_labels`, `member_cw_fill`) (c_pending): give class_weight None or 'balanced'")
     return String("")
 
 
