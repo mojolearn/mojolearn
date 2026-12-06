@@ -437,9 +437,14 @@ static void nbr_index_case(void) {
         CHECK(rows_word == NBR_N + 1, "IVFIndex n_rows_ after extend %lld", (long long)rows_word);
         OK(mojolearn_member_free(family, state));
     } else {
-        int64_t integers[3] = {2, 2, 2};
-        REFUSED(mojolearn_estimator_new_named(MOJOLEARN_EST_IVFINDEX, 3, ik, iint, ivals, integers, NULL, NULL, &family,
-                                              &state), "IVFIndex on the CPU column (its fit builds on a GPU only)");
+        /* lane AUDIT-P3-M-NBR: the construction is served, as Python's; the fit is refused, as Python's IVFIndex.fit
+           on a CPU-only install (bindings/mojolearn/_ivf_impl.py:195-202). The schema's devices ['gpu'] is the
+           manifest's data: the core refuses nothing at NEW for it. */
+        nbr_new(MOJOLEARN_EST_IVFINDEX, 3, ik, iint, ivals, NULL, &family, &state);
+        REFUSED(nbr_fit(family, state, NULL, MOJOLEARN_DTYPE_F32, 0), "IVFIndex fit on the CPU column");
+        CHECK(strstr(last_error(), "ImportError: mojolearn IVFIndex: building the index needs a GPU") != NULL,
+              "IVFIndex CPU fit refusal words: %s", last_error());
+        OK(mojolearn_member_free(family, state));
     }
     /* IVFSQIndex(n_lists=1, n_probes=1, n_neighbors=2) and IVFPQIndex(n_lists=1, n_probes=1, pq_dim=1): one list,
        every row scanned; the quantized distances keep the order of these well-separated rows */
