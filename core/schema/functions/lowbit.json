@@ -1,0 +1,218 @@
+{
+  "module": "lowbit",
+  "source": "lane P3-F3a FN-LINALG (2026-12-06), row F3a of docs/plans/C_LIBRARY_PASS3_SPEC.md 7.1: the 8 public functions of mojolearn.lowbit (bindings/mojolearn/lowbit.py __all__ less FORMATS and the two classes) and its two user values BF16Weight and Int8Weight, on ops 22-30 of gemm/linalg_fn_entry.mojo (the door bindings/lowbit_weight_pyapi_door.mojo moved into core). A packed weight in C is its arrays: a BF16Weight is bfloat16 bits (MOJOLEARN_DTYPE_BF16), an Int8Weight int8 codes (MOJOLEARN_DTYPE_I8) with their int32 exponents beside them (SHARED NEED N3 `part_of`); BF16Weight / Int8Weight themselves are served as the constructor's checks and the object's fields (bits / codes, exponents, shape, format, repr).",
+  "note": "pack, unpack, materialize and format_of take a dict of named tensors: in C the ONE ARRAY LIST form (audit-p3-f8 R2-F8e' with audit-p3-f3a SHARED NEED L1's named / any_rank parts): each tensor is given as the array key 'weights.<name>' (Python's dict key), in the dict's order; an Int8Weight is two items, its codes 'weights.<name>' (int8) and its exponents 'weights.<name>.exponents' (int32); the plain key 'weights' (unnamed items) is Python's list or tuple of tensors. Each tensor of the answer is a RESULT field named by its key (an Int8Weight's exponents '<key>.exponents'; a list's items 'weights_<i>'). The sequence is ops 26-28 of gemm/linalg_fn_entry.mojo (the dict loop, the same-format copy, the materialize-then-pack, the mixed-format refusal), one body for every column.",
+  "functions": [
+    {
+      "name": "pack",
+      "python": "bindings/mojolearn/lowbit.py",
+      "doc": "Pack every 2-D tensor of a weight dict to fmt ('float32', 'bfloat16', 'int8'); other tensors pass through unchanged.",
+      "signature": ["weights", "fmt", "*", "device"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.linalg.functions.v1", "operation": 27, "host": "gemm/linalg_fn_entry.mojo linalg_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 16, "floats": 8},
+      "entry_result": {"address": 13},
+      "result_object": true,
+      "dims": {"n": null},
+      "arrays": [
+        {"name": "weights", "role": "tensors", "list": true, "named": true, "any_rank": true, "optional": true, "dtypes": ["F32", "F64", "I32", "I64", "U8", "BF16", "I8"], "shape": "[n]", "pack": {"address": 22}, "doc": "The tensors by name: one array per key 'weights.<name>' (an Int8Weight: 'weights.<name>' int8 codes and 'weights.<name>.exponents' int32)."}
+      ],
+      "params": [
+        {"name": "fmt", "type": "enum", "required": true, "default": null, "pack": {"int": 0}, "spellings": {"float32": 0, "bfloat16": 1, "int8": 2}, "enum_text": "mojolearn.lowbit: unknown format {repr}; one of ('float32', 'bfloat16', 'int8')", "kind_texts": ["TypeError: mojolearn.lowbit: format must be an exact string", "TypeError: mojolearn.lowbit: format must be an exact string", "TypeError: mojolearn.lowbit: format must be an exact string", "", "TypeError: mojolearn.lowbit: format must be an exact string"], "stage": "construct", "value": "str", "doc": "The target format."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
+      ],
+      "outputs": [
+        {"name": "weights", "kind": "entry", "per_item": "weights", "dtype": "as_item", "doc": "The new dict: one field per key (a BF16Weight's bits, an Int8Weight's codes with '<key>.exponents', or the tensor passed through)."}
+      ]
+    },
+    {
+      "name": "unpack",
+      "python": "bindings/mojolearn/lowbit.py",
+      "doc": "Every packed tensor of a weight dict converted to float32 exactly, and the format the weights were stored in.",
+      "signature": ["weights", "what", "*", "device"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.linalg.functions.v1", "operation": 28, "host": "gemm/linalg_fn_entry.mojo linalg_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 16, "floats": 8},
+      "entry_result": {"address": 13},
+      "result_object": true,
+      "dims": {"n": null},
+      "arrays": [
+        {"name": "weights", "role": "tensors", "list": true, "named": true, "any_rank": true, "optional": true, "dtypes": ["F32", "F64", "I32", "I64", "U8", "BF16", "I8"], "shape": "[n]", "pack": {"address": 22}, "doc": "The tensors by name ('weights.<name>'; an Int8Weight's exponents 'weights.<name>.exponents'), or a list of unnamed tensors ('weights'), which comes back unchanged with 'float32'."}
+      ],
+      "params": [
+        {"name": "what", "type": "ignored", "default": "weights", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "str", "doc": "A name for error messages (Python reads none here)."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
+      ],
+      "outputs": [
+        {"name": "weights", "kind": "entry", "per_item": "weights", "dtype": "as_item", "doc": "The float32 dict: one field per key (a list's items as 'weights_<i>', unchanged)."},
+        {"name": "format", "kind": "entry", "dtype": "TEXT", "doc": "The format the weights were stored in ('float32', 'bfloat16' or 'int8')."}
+      ]
+    },
+    {
+      "name": "materialize",
+      "python": "bindings/mojolearn/lowbit.py unpack",
+      "doc": "lowbit.unpack under its other name (the same function).",
+      "signature": ["weights", "what", "*", "device"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.linalg.functions.v1", "operation": 28, "host": "gemm/linalg_fn_entry.mojo linalg_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 16, "floats": 8},
+      "entry_result": {"address": 13},
+      "result_object": true,
+      "dims": {"n": null},
+      "arrays": [
+        {"name": "weights", "role": "tensors", "list": true, "named": true, "any_rank": true, "optional": true, "dtypes": ["F32", "F64", "I32", "I64", "U8", "BF16", "I8"], "shape": "[n]", "pack": {"address": 22}, "doc": "The tensors by name ('weights.<name>'; an Int8Weight's exponents 'weights.<name>.exponents'), or a list of unnamed tensors ('weights'), which comes back unchanged with 'float32'."}
+      ],
+      "params": [
+        {"name": "what", "type": "ignored", "default": "weights", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "str", "doc": "A name for error messages (Python reads none here)."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
+      ],
+      "outputs": [
+        {"name": "weights", "kind": "entry", "per_item": "weights", "dtype": "as_item", "doc": "The float32 dict: one field per key (a list's items as 'weights_<i>', unchanged)."},
+        {"name": "format", "kind": "entry", "dtype": "TEXT", "doc": "The format the weights were stored in ('float32', 'bfloat16' or 'int8')."}
+      ]
+    },
+    {
+      "name": "format_of",
+      "python": "bindings/mojolearn/lowbit.py",
+      "doc": "The format shared by the packed tensors of a weight dict, or 'float32' when none is packed; mixed formats are refused.",
+      "signature": ["weights"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.linalg.functions.v1", "operation": 26, "host": "gemm/linalg_fn_entry.mojo linalg_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 16, "floats": 8},
+      "entry_result": {"address": 13},
+      "dims": {"n": null},
+      "arrays": [
+        {"name": "weights", "role": "tensors", "list": true, "named": true, "any_rank": true, "optional": true, "dtypes": ["F32", "F64", "I32", "I64", "U8", "BF16", "I8"], "shape": "[n]", "pack": {"address": 22}, "doc": "The tensors by name ('weights.<name>'), or a list of unnamed tensors ('weights'): Python's dict, list or tuple."}
+      ],
+      "params": [],
+      "outputs": [
+        {"name": "format", "kind": "entry", "dtype": "TEXT", "doc": "'float32', 'bfloat16' or 'int8'."}
+      ]
+    },
+    {
+      "name": "is_packed",
+      "python": "bindings/mojolearn/lowbit.py",
+      "doc": "Whether a value is a packed weight: in C, bfloat16 bits (a BF16Weight) or int8 codes (an Int8Weight's).",
+      "signature": ["value"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.linalg.functions.v1", "operation": 25, "host": "gemm/linalg_fn_entry.mojo linalg_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 16, "floats": 8},
+      "dims": {"n": null},
+      "arrays": [
+        {"name": "value", "role": "x", "dtypes": ["F32", "F64", "I32", "I64", "BF16", "I8"], "shape": "[n]", "any_rank": true, "shape_pack": {"address": 15}, "pack": {"address": 3}, "dtype_pack": {"int": 8}, "doc": "Any array."}
+      ],
+      "params": [],
+      "outputs": [
+        {"name": "packed", "kind": "scalar", "dtype": "I64", "pack": {"address": 9}, "elements": 1, "doc": "1 for bfloat16 bits or int8 codes, else 0 (Python's bool)."}
+      ]
+    },
+    {
+      "name": "pack_one",
+      "python": "bindings/mojolearn/lowbit.py",
+      "doc": "Pack one 2-D float32 tensor to fmt: 'float32' a copy, 'bfloat16' its bits (a BF16Weight), 'int8' codes and exponents (an Int8Weight).",
+      "signature": ["value", "fmt", "name", "*", "device"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.linalg.functions.v1", "operation": 23, "host": "gemm/linalg_fn_entry.mojo linalg_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 16, "floats": 8},
+      "entry_result": {"address": 13},
+      "result_object": true,
+      "texts": [{"param": "name", "address": 21, "length": {"int": 15}}],
+      "dims": {"n": null},
+      "arrays": [
+        {"name": "value", "role": "x", "dtypes": ["F32", "F64", "I32", "I64", "BF16", "I8"], "shape": "[n]", "any_rank": true, "shape_pack": {"address": 15}, "pack": {"address": 3}, "dtype_pack": {"int": 8}, "doc": "The float32 tensor, 2-D."}
+      ],
+      "params": [
+        {"name": "fmt", "type": "enum", "required": true, "default": null, "pack": {"int": 0}, "spellings": {"float32": 0, "bfloat16": 1, "int8": 2}, "enum_text": "mojolearn.lowbit: unknown format {repr}; one of ('float32', 'bfloat16', 'int8')", "kind_texts": ["TypeError: mojolearn.lowbit: format must be an exact string", "TypeError: mojolearn.lowbit: format must be an exact string", "TypeError: mojolearn.lowbit: format must be an exact string", "", "TypeError: mojolearn.lowbit: format must be an exact string"], "stage": "construct", "value": "str", "doc": "'float32', 'bfloat16' or 'int8'."},
+        {"name": "name", "type": "ignored", "default": "weight", "kind_texts": ["TypeError: mojolearn.lowbit: tensor names must be exact strings", "TypeError: mojolearn.lowbit: tensor names must be exact strings", "TypeError: mojolearn.lowbit: tensor names must be exact strings", "", "TypeError: mojolearn.lowbit: tensor names must be exact strings"], "stage": "construct", "value": "str", "doc": "The tensor's name in error messages."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
+      ],
+      "outputs": [
+        {"name": "values", "kind": "entry", "dtype": "F32", "doc": "fmt 'float32': the float32 copy."},
+        {"name": "bits", "kind": "entry", "dtype": "BF16", "doc": "fmt 'bfloat16': the BF16Weight's bits."},
+        {"name": "codes", "kind": "entry", "dtype": "I8", "doc": "fmt 'int8': the Int8Weight's codes."},
+        {"name": "exponents", "kind": "entry", "dtype": "I32", "doc": "fmt 'int8': the Int8Weight's exponents, one per row."}
+      ],
+      "conformance": {"refusal": {"param": "fmt", "kind": "str", "value": "float16", "text": "mojolearn.lowbit: unknown format 'float16'; one of ('float32', 'bfloat16', 'int8')"}}
+    },
+    {
+      "name": "materialize_one",
+      "python": "bindings/mojolearn/lowbit.py",
+      "doc": "A packed tensor converted to float32 exactly (bfloat16 bits widened, int8 codes with their exponents dequantized); any other value comes back as it is.",
+      "signature": ["value", "name", "*", "device"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.linalg.functions.v1", "operation": 24, "host": "gemm/linalg_fn_entry.mojo linalg_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 16, "floats": 8},
+      "entry_result": {"address": 13},
+      "dims": {"n": null, "ne": null},
+      "arrays": [
+        {"name": "value", "role": "x", "dtypes": ["F32", "F64", "I32", "I64", "BF16", "I8"], "shape": "[n]", "any_rank": true, "shape_pack": {"address": 15}, "pack": {"address": 3}, "dtype_pack": {"int": 8}, "doc": "Bfloat16 bits, int8 codes (with value_exponents) or any other array."},
+        {"name": "value_exponents", "role": "exponents", "part_of": "value", "optional": true, "dtypes": ["F32", "F64", "I32", "I64", "BF16", "I8"], "shape": "[ne]", "any_rank": true, "shape_pack": {"address": 16}, "pack": {"address": 4}, "dtype_pack": {"int": 9}, "doc": "An Int8Weight's exponents (int32, one per row)."}
+      ],
+      "params": [
+        {"name": "name", "type": "ignored", "default": "weight", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "str", "doc": "A name for error messages (Python reads none here)."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
+      ],
+      "outputs": [
+        {"name": "values", "kind": "entry", "dtype": "F32", "doc": "The float32 tensor (an unpacked value: a copy in its own dtype)."}
+      ],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    },
+    {
+      "name": "widen_bf16",
+      "python": "bindings/mojolearn/lowbit.py",
+      "doc": "Bfloat16 bits of any rank to float32, exactly.",
+      "signature": ["bits", "*", "device"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.linalg.functions.v1", "operation": 22, "host": "gemm/linalg_fn_entry.mojo linalg_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 16, "floats": 8},
+      "entry_result": {"address": 13},
+      "dims": {"n": null},
+      "arrays": [
+        {"name": "bits", "role": "bits", "dtypes": ["BF16"], "shape": "[n]", "any_rank": true, "shape_pack": {"address": 15}, "pack": {"address": 3}, "dtype_text": "TypeError: mojolearn core C API: widen_bf16(): bits are bfloat16 bits (MOJOLEARN_DTYPE_BF16: Python's uint16 buffer), not {dtype_name}", "doc": "Bfloat16 bits of any shape."}
+      ],
+      "params": [
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
+      ],
+      "outputs": [
+        {"name": "values", "kind": "entry", "dtype": "F32", "doc": "The float32 values, the bits' shape."}
+      ],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    },
+    {
+      "name": "BF16Weight",
+      "python": "mojolearn.lowbit.BF16Weight",
+      "doc": "A 2-D weight stored as bfloat16 bits: the constructor's checks and the object's fields (bits, shape, format 'bfloat16', repr).",
+      "signature": ["bits"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.linalg.functions.v1", "operation": 29, "host": "gemm/linalg_fn_entry.mojo linalg_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 16, "floats": 8},
+      "entry_result": {"address": 13},
+      "result_object": true,
+      "dims": {"n": null},
+      "arrays": [
+        {"name": "bits", "role": "bits", "dtypes": ["F32", "F64", "I32", "I64", "BF16", "I8"], "shape": "[n]", "any_rank": true, "shape_pack": {"address": 15}, "pack": {"address": 3}, "dtype_pack": {"int": 8}, "doc": "Bfloat16 bits, 2-D."}
+      ],
+      "params": [],
+      "outputs": [
+        {"name": "bits", "kind": "entry", "dtype": "BF16", "doc": "The bits."},
+        {"name": "shape", "kind": "entry", "dtype": "I64", "doc": "(rows, cols)."},
+        {"name": "format", "kind": "entry", "dtype": "TEXT", "doc": "'bfloat16'."},
+        {"name": "repr", "kind": "entry", "dtype": "TEXT", "doc": "'BF16Weight(shape=(rows, cols))'."}
+      ]
+    },
+    {
+      "name": "Int8Weight",
+      "python": "mojolearn.lowbit.Int8Weight",
+      "doc": "A 2-D weight stored as int8 codes with one int32 exponent per row: the constructor's checks and the object's fields (codes, exponents, shape, format 'int8', repr).",
+      "signature": ["codes", "exponents"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.linalg.functions.v1", "operation": 30, "host": "gemm/linalg_fn_entry.mojo linalg_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 16, "floats": 8},
+      "entry_result": {"address": 13},
+      "result_object": true,
+      "dims": {"n": null, "ne": null},
+      "arrays": [
+        {"name": "codes", "role": "codes", "dtypes": ["F32", "F64", "I32", "I64", "BF16", "I8"], "shape": "[n]", "any_rank": true, "shape_pack": {"address": 15}, "pack": {"address": 3}, "dtype_pack": {"int": 8}, "doc": "Int8 codes, 2-D."},
+        {"name": "exponents", "role": "exponents", "dtypes": ["F32", "F64", "I32", "I64", "BF16", "I8"], "shape": "[ne]", "any_rank": true, "shape_pack": {"address": 16}, "pack": {"address": 4}, "dtype_pack": {"int": 9}, "doc": "Int32 exponents of shape (rows,)."}
+      ],
+      "params": [],
+      "outputs": [
+        {"name": "codes", "kind": "entry", "dtype": "I8", "doc": "The codes."},
+        {"name": "exponents", "kind": "entry", "dtype": "I32", "doc": "The exponents."},
+        {"name": "shape", "kind": "entry", "dtype": "I64", "doc": "(rows, cols)."},
+        {"name": "format", "kind": "entry", "dtype": "TEXT", "doc": "'int8'."},
+        {"name": "repr", "kind": "entry", "dtype": "TEXT", "doc": "'Int8Weight(shape=(rows, cols))'."}
+      ]
+    }
+  ]
+}
