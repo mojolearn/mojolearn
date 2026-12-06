@@ -1279,7 +1279,7 @@ def case_value(kind, value):
 #: the conformance fit forms (gen_member_schema.py FIT_FORMS; conformance.json gives the word, conformance.h the
 #: number) and those python_capi/tests/test_conformance.py `fit_case` replays today
 FIT_FORM_WORDS = {0: "xy", 1: "y_only", 2: "label_counts", 3: "y_column", 4: "y_pairs"}
-RUNNER_FIT_FORMS = ("xy", "y_only", "label_counts")
+RUNNER_FIT_FORMS = ("xy", "y_only", "label_counts", "y_column", "y_pairs")
 
 
 def fit_form_word(entry):
@@ -1294,11 +1294,12 @@ def runner_reason(entry, served):
     form = fit_form_word(entry)
     if form not in RUNNER_FIT_FORMS:
         return "its fit form %s (the runner replays %s)" % (form, ", ".join(RUNNER_FIT_FORMS))
-    if entry.get("fit_keywords"):
-        return "its fit keywords %s, which the runner does not pass on its fits" % ", ".join(
-            k.get("param", "?") for k in entry["fit_keywords"])
+    # (the case's fit keywords are passed on every fit and its before_fit method run first: audit-w2-gen/py)
     if entry.get("before_fit"):
-        return "its %s before the fit, which the runner does not run" % entry["before_fit"]
+        # "PARTIAL_FIT" (gen_member_schema.py): the X-less, keyword-free partial fit the class offers (AutoARIMA's
+        # search), which the runner finds by its operation
+        if not any(m.get("op") == "PARTIAL_FIT" and not m.get("inputs") for m in served["offered_methods"]):
+            return "its X-less partial fit before the fit, which the Python class does not offer"
     if served.get("construct_input"):
         return "its constructor takes the data and fits (construct_input), the runner calls fit"
     fit = next((m for m in served["offered_methods"] if m["name"] == "fit"), None)
