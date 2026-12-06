@@ -224,6 +224,19 @@ static void fam2e_attributes(const char *est, int64_t state) {
         char name[64];
         OK(mojolearn_estimator_attribute_info(est, NULL, a, name, sizeof name, NULL, NULL, NULL));
         int64_t r = 0, c = 0, t = -1;
+        /* a LIST attribute (pass 3, ABI 9: UMAP's graph_, lane M-MANI): every item read and checked finite */
+        int64_t items = -1;
+        if (mojolearn_estimator_attribute_items(est, state, name, &items) == 0 && items >= 0) {
+            for (int64_t i = 0; i < items; i++) {
+                OK(mojolearn_estimator_attribute_item(est, state, name, i, NULL, 0, -1, &r, &c, &t));
+                int64_t item_bytes = r * c * fam2e_size(t);
+                void *item = calloc((size_t)(item_bytes > 0 ? item_bytes : 1), 1);
+                OK(mojolearn_estimator_attribute_item(est, state, name, i, item, item_bytes, -1, &r, &c, &t));
+                CHECK(fam2e_finite(item, r * c, t), "%s.%s[%lld] not finite", est, name, (long long)i);
+                free(item);
+            }
+            continue;
+        }
         if (mojolearn_estimator_attribute(est, state, name, NULL, 0, -1, &r, &c, &t) != 0) {
             CHECK(fam2e_has(last_error(), "is not served yet"), "%s.%s refused: %s", est, name, last_error());
             continue;

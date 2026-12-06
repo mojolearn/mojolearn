@@ -13,10 +13,13 @@
       "doc": "Uniform Manifold Approximation and Projection (UMAP) embedding.",
       "signature": ["n_neighbors", "n_components", "*", "min_dist", "spread", "n_epochs", "random_state", "set_op_mix_ratio", "local_connectivity", "metric", "init", "learning_rate", "repulsion_strength", "negative_sample_rate", "a", "b", "metric_kwds", "target_n_neighbors", "target_metric", "target_weight", "densmap", "output_metric", "neighbors", "numeric_mode", "device"],
       "words": 33,
-      "fixed": {"0": 0.0, "13": 2.0, "16": 0.0, "17": 0.0, "18": 0.5},
+      "fixed": {"0": 0.0, "16": 0.0, "17": 0.0, "18": 0.5},
       "mode_word": {"word": 19, "identical": 1.0, "fast": 0.0},
       "route_words": {"24": "a route word (pass 2's route row)", "25": "a route word", "26": "a route word", "27": "a route word", "28": "a route word", "29": "a route word"},
-      "fit_flag": "core/manifold_member.mojo MANIFOLD_FIT_CURVE",
+      "fit_flag": "core/manifold_member.mojo MANIFOLD_FIT_C_PATH",
+      "y_by_param": {"target_metric": {"categorical": "labels", "l2": "F32", "euclidean": "F32"}},
+      "unlabeled": true,
+      "note": "pass 3, lane M-MANI: fit_flag MANIFOLD_FIT_C_PATH is the public door's MANIFOLD_FIT_CURVE | MANIFOLD_FIT_GRAPH_KEEP (THE GRAPH RECORD, so graph_ is served); y_by_param (C41) + unlabeled (C43): with target_metric='categorical' the core encodes y as labels (numbers or TEXT), the label -1 is no class and its rows keep -1, the Python door's `_umap_target` coding (bindings/mani_umap_native_door.mojo :244-321: labels other than -1 numbered 0.. in ascending order); the member reads the int32 codes (core/manifold_member.mojo `_c_coded`). l2 / euclidean: float32 targets, as before.",
       "params": [
         {"name": "device", "type": "device", "default": null,
          "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""],
@@ -73,14 +76,15 @@
          "stage": "construct", "value": "str", "doc": "Metric of the embedding space; only 'euclidean' (or 'l2')."},
         {"name": "metric", "type": "enum", "default": "euclidean", "pack": {"word": 12},
          "spellings": {"euclidean": -1, "l2": -1, "sqeuclidean": 0, "cosine": 2, "manhattan": 3, "l1": 3, "cityblock": 3, "taxicab": 3, "chebyshev": 7, "linf": 7, "linfinity": 7, "infinity": 7, "minkowski": 9},
-         "c_refused": {"precomputed": "NotImplementedError: mojolearn core C API: metric='precomputed' (a sparse distance graph as X) is not supported yet"},
+         "c_refused": {"precomputed": "NotImplementedError: mojolearn core C API: metric='precomputed' (the k-NN distances as a sparse CSR X) is not supported yet: the member reads a CSR X (core/manifold_member.mojo `_fit_csr`, core/member_csr_input.mojo); the C form MOJOLEARN_DTYPE_CSR and the host door's admission of it are owed (C_LIBRARY_PASS3_SPEC.md 2.6, 9.6)"},
+         "note": "lane M-MANI: when the CSR X form lands in capi/ and core/member_host_door.mojo (p3-m-mani-RESULT.md SHARED NEEDS 1-2), this c_refused entry goes and the spelling \"precomputed\": -3 (core/neighbors_entry_table_umap.mojo UMAP_METRIC_PRECOMPUTED) joins `spellings`.",
          "enum_text": "ValueError: UMAP metric={repr} is not supported; the kNN computes ['chebyshev', 'cityblock', 'cosine', 'euclidean', 'infinity', 'l1', 'l2', 'linf', 'linfinity', 'manhattan', 'minkowski', 'sqeuclidean', 'taxicab'] and 'precomputed' takes a sparse distance graph (a callable, and every other name, is refused by name)",
          "kind_texts": ["TypeError: UMAP metric requires a native string; Python protocols are not supported", "TypeError: UMAP metric requires a native string; Python protocols are not supported", "TypeError: UMAP metric requires a native string; Python protocols are not supported", "", "TypeError: UMAP metric requires a native string; Python protocols are not supported"],
          "stage": "construct", "value": "str", "doc": "Distance metric of the neighbor graph."},
-        {"name": "metric_kwds", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null,
-         "refuse_text": "NotImplementedError: mojolearn core C API: metric_kwds (a dict; minkowski's 'p') is not supported yet; p is 2",
-         "kind_texts": ["TypeError: UMAP metric_kwds requires an exact native dictionary", "TypeError: UMAP metric_kwds requires an exact native dictionary", "TypeError: UMAP metric_kwds requires an exact native dictionary", "TypeError: UMAP metric_kwds requires an exact native dictionary", ""],
-         "stage": "construct", "value": "dict|None", "doc": "Metric arguments; only {'p': value} with metric='minkowski'."},
+        {"name": "metric_kwds", "type": "hook", "hook": "core/manifold_schema.mojo umap_metric_kwds_hook", "default": null, "pack": {"word": 13},
+         "note": "lane M-MANI: the door's reading (bindings/umap_parameters_native_door.mojo :200-221) as a hook (C16): None packs p = 2.0 into word 13 (was a fixed word); a dict: string keys, minkowski's 'p' finite and positive, every other key refused by name.",
+         "kind_texts": ["TypeError: UMAP metric_kwds requires an exact native dictionary", "TypeError: UMAP metric_kwds requires an exact native dictionary", "TypeError: UMAP metric_kwds requires an exact native dictionary", "TypeError: UMAP metric_kwds requires an exact native dictionary", "", "TypeError: UMAP metric_kwds requires an exact native dictionary", "TypeError: UMAP metric_kwds requires an exact native dictionary", ""],
+         "stage": "construct", "value": "dict|None", "doc": "Metric arguments; only {'p': value} with metric='minkowski' (p > 0, default 2.0)."},
         {"name": "a", "type": "number", "default": null, "pack": {"word": 14}, "range_after": "b", "float32": true, "float32_finite": "ValueError: UMAP a must be a finite float32 value",
          "refuse_when": [{"if": {"any": [{"all": [{"param": "@self", "none": false}, {"param": "b", "none": true}]}, {"all": [{"param": "@self", "none": true}, {"param": "b", "none": false}]}]}, "text": "ValueError: UMAP a and b must be given together", "before_kind": true}],
          "min": {"value": 0.0, "inclusive": false, "text": "ValueError: UMAP a and b must be positive"},
@@ -93,7 +97,8 @@
         {"name": "init", "type": "enum", "default": "spectral", "pack": {"word": 20},
          "spellings": {"spectral": 0, "random": 1, "pca": 2, "multi_component": -1},
          "enum_text": "ValueError: UMAP init={repr} must be 'spectral', 'multi_component', 'random', 'pca' or an array",
-         "kind_texts": ["NotImplementedError: mojolearn core C API: init as an array (an initial embedding) is not supported yet", "NotImplementedError: mojolearn core C API: init as an array (an initial embedding) is not supported yet", "NotImplementedError: mojolearn core C API: init as an array (an initial embedding) is not supported yet", "", "NotImplementedError: mojolearn core C API: init as an array (an initial embedding) is not supported yet", "NotImplementedError: mojolearn core C API: init as an array (an initial embedding) is not supported yet", "NotImplementedError: mojolearn core C API: init as an array (an initial embedding) is not supported yet"],
+         "kind_texts": ["NotImplementedError: mojolearn core C API: init as an array (an initial embedding) is not supported yet", "NotImplementedError: mojolearn core C API: init as an array (an initial embedding) is not supported yet", "NotImplementedError: mojolearn core C API: init as an array (an initial embedding) is not supported yet", "", "NotImplementedError: mojolearn core C API: init as an array (an initial embedding) is not supported yet", "NotImplementedError: mojolearn core C API: init as an array (an initial embedding) is not supported yet", "NotImplementedError: mojolearn core C API: UMAP init as an array (an initial embedding) is not supported yet: the member reads the lent array (core/manifold_member.mojo `_start`, C path: the aux view in call.eval_x); the aux lending to eval_x for a transformer whose y is its target is owed in core/member_host_door.mojo `_aux_lend` (p3-m-mani-RESULT.md SHARED NEED 3)"],
+         "note": "lane M-MANI: when SHARED NEED 3 lands this param becomes a union (forms: spelling {spectral 0, random 1, pca 2, multi_component -1} with words {20: code}; array with words {20: 3}), pack {\"aux\": 0}, the estimator gains \"aux_lent\": true and the ARRAY kind text goes.",
          "stage": "fit_data", "value_stage": "construct", "value": "str|array", "doc": "Start of the layout: 'spectral', 'multi_component', 'random', 'pca' or an array."},
         {"name": "neighbors", "type": "union", "default": "exact",
          "forms": [
@@ -133,7 +138,8 @@
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:F32[n,t]?"], "output": "self",
          "params": [
            {"name": "graph", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null,
-            "refuse_text": "NotImplementedError: mojolearn core C API: graph (a supplied sparse fuzzy graph) is not supported yet",
+            "refuse_text": "NotImplementedError: mojolearn core C API: fit's graph keyword (a supplied CSR graph: k-NN distances with metric='precomputed', or a connectivities graph) is not supported yet: the member reads it (core/manifold_member.mojo `_fit_supplied`); a CSR keyword value has no C form yet (C_LIBRARY_PASS3_SPEC.md 2.6; with metric='precomputed' the distances will be the CSR X itself)",
+            "note": "lane M-MANI: the graph fit's body is one (`_fit_supplied`), shared by the Python door (MANIFOLD_FIT_GRAPH) and the C CSR X (`_fit_csr`); the connectivities form (UMAP_OP_FIT_CONN, X dense or None) needs a CSR keyword value (a CSR value kind beside ARRAY / DICT): p3-m-mani-RESULT.md SHARED NEED 4.",
             "kind_texts": ["", "", "", "", ""],
             "stage": "fit", "value": "array|None", "doc": "A precomputed n x n fuzzy graph to lay out instead of building one from X."}
          ]},
@@ -146,8 +152,8 @@
         {"name": "b_", "block": "FAMILY+2", "at": 1, "shape": "scalar", "dtype": "F64", "doc": "Curve parameter b the layout used (given, or derived from min_dist and spread)."},
         {"name": "_n_neighbors", "block": "FAMILY+2", "at": 2, "as": "I64", "shape": "scalar", "dtype": "F64", "doc": "The n_neighbors the fit used (umap-learn's name): n_neighbors, or n_samples - 1 (at least 2) when that is smaller; after a fit of one row, n_neighbors."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen during `fit`."},
-        {"name": "input_copied_", "c_pending": "AttributeError: mojolearn core C API: input_copied_ is not served yet (a door record: whether the Python door copied X to C-order float32)", "shape": "scalar", "dtype": "U8", "doc": "Whether X had to be copied to C-order float32."},
-        {"name": "graph_", "c_pending": "AttributeError: mojolearn core C API: graph_ is not served yet (a CSR tuple of three arrays: spec 4.1 attribute forms)", "shape": "[n,n]", "dtype": "F32", "doc": "The fuzzy simplicial set of the training rows in CSR form (indptr, indices, data)."}
+        {"name": "input_copied_", "constant": 0, "shape": "scalar", "dtype": "U8", "note": "lane M-MANI (C_LIBRARY_PASS3_SPEC.md 2.3: a C26 constant False on the C path): the Python door's record of its own copy of X (bindings/member_manifold_boundary_door.mojo `_umap_copied`); the C library hands the member C-order float32 always (its one cast of a float64 or column-major X is the adapter boundary's copy, made by core/member_host_door.mojo `member_host_cast`, not the estimator's).", "doc": "Whether X had to be copied to C-order float32."},
+        {"name": "graph_", "block": "FAMILY+5", "list": {"count": 3, "dtypes": ["I64", "I32", "F32"]}, "shape": "[k]", "dtype": "F32", "note": "lane M-MANI: a list of three items (C_LIBRARY_PASS3_SPEC.md 2.6, 9.1 D12): indptr int64 (n + 1), indices int32 (nnz), data float32 (nnz), blocks FAMILY+5 .. +7 of core/manifold_member.mojo, built on the first read after a fit from THE GRAPH RECORD (the Python door's `umap_public_graph` RUN, the same entry and words), or written by a fit from a CSR graph; AttributeError (Python's words) for a state without a record (an import).", "doc": "The fuzzy simplicial set of the training rows in CSR form (indptr, indices, data)."}
       ]
     }
   ],
