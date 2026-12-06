@@ -8,8 +8,9 @@
 //! is computed here as a reference.
 
 use mojolearn::{
-    column, Attribute, ErrorKind, Estimator, KMeans, Labels, MatrixView, MatrixViewMut, Mode, Nested, Options, Params,
-    RandomForestClassifier, RandomForestRegressor, StandardScaler, Value,
+    column, Attribute, ErrorKind, Estimator, KMeans, Labels, MatrixView, MatrixViewMut, Mode, Nested, Options, Output,
+    PackedText, ParamValue, Params, RandomForestClassifier, RandomForestRegressor, SavedState, StandardScaler, Target,
+    Value,
 };
 
 type TestResult = Result<(), mojolearn::Error>;
@@ -215,6 +216,101 @@ fn integer_labels_and_float64_weights() -> TestResult {
     let mut b = RandomForestRegressor::builder().n_estimators(5).random_state(Some(1)).build()?;
     b.fit_with(view, &target, &Options::new().sample_weight(&w32))?;
     assert_eq!(a.predict(view)?, b.predict(view)?);
+    Ok(())
+}
+
+#[test]
+fn text_labels_fit_predict_score_and_save_restore() -> TestResult {
+    // capi/mojolearn_core.h "THE LABELS RULE": the strings packed once, the core sorts them by code point ("dog" 0x64
+    // < "élan" 0xC3: classes_ written out, not computed here), predict answers the class index read through classes_
+    let x = smoke_x();
+    let view = MatrixView::new(&x, 12, 3)?;
+    let names: Vec<&str> = (0..12).map(|i| if i < 6 { "élan" } else { "dog" }).collect();
+    let y = PackedText::new(&names)?;
+    assert_eq!(y.len(), 12);
+    let mut rf = RandomForestClassifier::builder().n_estimators(5).random_state(Some(1)).build()?;
+    rf.fit(view, &y)?;
+    match rf.classes_()? {
+        Labels::Text(c) => assert_eq!(c.iter().collect::<Vec<_>>(), vec!["dog", "élan"]),
+        other => panic!("classes_ is {other:?}"),
+    }
+    let p = match rf.predict(view)? {
+        Labels::Text(p) => p,
+        other => panic!("predict gave {other:?}"),
+    };
+    assert_eq!(p.len(), 12);
+    assert!(p.iter().all(|l| l == "dog" || l == "élan"));
+    assert!(p.indices().iter().all(|&i| i == 0 || i == 1));
+    // two groups ten apart: the forest separates them, so its score on its own labels is a fraction it computes
+    let s = rf.score(view, &y)?;
+    assert!((0.0..=1.0).contains(&s), "{s}");
+    // save / restore through bytes: classes_ travels as TEXT and the restored forest predicts the same strings
+    let bytes = rf.save_state()?.to_bytes()?;
+    let back = RandomForestClassifier::restore_state(&SavedState::from_bytes(&bytes)?)?;
+    assert_eq!(back.predict(view)?, Labels::Text(p));
+    // a label holding a NUL byte cannot be passed (the NUL ends a C text): refused here, in the core's form
+    let e = PackedText::new(&["a\0b"]).expect_err("a NUL byte is refused");
+    assert_eq!(e.kind(), &ErrorKind::ValueError);
+    Ok(())
+}
+
+#[test]
+fn save_and_restore_keep_the_fit() -> TestResult {
+    let x = smoke_x();
+    let view = MatrixView::new(&x, 12, 3)?;
+    let mut km = KMeans::builder().n_clusters(2).random_state(7).build()?;
+    km.fit(view)?;
+    let back = KMeans::restore_state(&SavedState::from_bytes(&km.save_state()?.to_bytes()?)?)?;
+    assert_eq!(km.predict(view)?, back.predict(view)?);
+    assert_eq!(km.cluster_centers_()?, back.cluster_centers_()?);
+    // integer labels come back as integer labels
+    let y: Vec<i64> = (0..12).map(|i| if i < 6 { 20 } else { 10 }).collect();
+    let mut rf = RandomForestClassifier::builder().n_estimators(5).random_state(Some(1)).build()?;
+    rf.fit(view, &y)?;
+    let back = rf.save_state()?.restore()?;
+    match back.call("predict", view, None, &Options::new())? {
+        Output::Labels(l) => assert_eq!(l, rf.predict(view)?),
+        other => panic!("predict gave {other:?}"),
+    }
+    // a state of another estimator is refused by a typed restore
+    let e = KMeans::restore_state(&rf.save_state()?).expect_err("a forest is no KMeans");
+    assert_eq!(e.kind(), &ErrorKind::TypeError);
+    // bytes that are no saved state are refused in words, never a panic
+    assert!(SavedState::from_bytes(b"not a state").is_err());
+    assert!(SavedState::from_bytes(&bytes_cut(&km.save_state()?.to_bytes()?)).is_err());
+    Ok(())
+}
+
+fn bytes_cut(b: &[u8]) -> Vec<u8> {
+    b.get(..b.len() / 2).unwrap_or_default().to_vec()
+}
+
+#[test]
+fn a_query_method_is_sized_by_the_core() -> TestResult {
+    // the two-call protocol: predict_log_proba (a query of predict) is asked with its own flags and answers the
+    // classes' columns (the header: "predict_log_proba as predict_proba"), never predict's one column
+    let x = smoke_x();
+    let view = MatrixView::new(&x, 12, 3)?;
+    let codes: Vec<i32> = (0..12).map(|i| if i < 6 { 0 } else { 1 }).collect();
+    let mut lda = Estimator::new("LinearDiscriminantAnalysis", &Params::new())?;
+    lda.fit(view, Some(Target::codes(&codes, 2)), &Options::new())?;
+    let shape = |o: Output| match o {
+        Output::F32(m) => (m.rows(), m.cols()),
+        Output::F64(m) => (m.rows(), m.cols()),
+        other => panic!("gave {other:?}"),
+    };
+    assert_eq!(shape(lda.call("predict_proba", view, None, &Options::new())?), (12, 2));
+    assert_eq!(shape(lda.call("predict_log_proba", view, None, &Options::new())?), (12, 2));
+    Ok(())
+}
+
+#[test]
+fn get_param_reads_a_text_of_any_length() -> TestResult {
+    // the length protocol through the runtime (ask the length, then a buffer of length + 1); the raw refusal of a short
+    // buffer is tests/text_buffer.rs
+
+    let rf = RandomForestClassifier::builder().build()?;
+    assert_eq!(rf.as_estimator().get_param("criterion")?, ParamValue::Text("gini".to_owned()));
     Ok(())
 }
 
