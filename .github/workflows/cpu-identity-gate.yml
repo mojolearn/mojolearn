@@ -659,15 +659,16 @@ jobs:
         run: |
           set -o pipefail
           # ONE COMPILER THREAD PER UNIT, UNITS SIDE BY SIDE (AGENTS.md "Compiles", Andrew 2026-12-06): each family
-          # compiles with one thread (bindings/compile_jobs.sh), so the families build $(nproc) at a time.
-          units=$(nproc)
+          # compiles with one thread (bindings/compile_jobs.sh) and tools/build_sizing.py sizes how many build at
+          # once: the runner's cores, bounded by 3 GiB a unit (the 4-vCPU 16 GB ubuntu runner: 3; the 3-core 7 GB
+          # macos-15 runner: 1, its memory). xargs -P, not `wait -n`: the macOS runner's bash is 3.2 and has no
+          # `nproc`. Each family writes its own log and exit code; a refused sizing builds one at a time.
+          units=$(python3 tools/build_sizing.py --jobs auto --shell | sed -n 's/^BUILD_JOBS=//p')
+          [ -n "$units" ] || { echo "build sizing refused or failed: one unit at a time"; units=1; }
           echo "host builds: $units unit(s) at once x ${MOJOLEARN_COMPILE_JOBS:-1} compiler thread(s) per unit"
-          for family in $BUILD_FAMILIES; do
-            ( sh "bindings/build_${family}_host.sh" > "$GATE_OUT/build_${family}_host.log" 2>&1
-              echo $? > "$GATE_OUT/build_${family}_host.rc" ) &
-            while [ "$(jobs -rp | wc -l)" -ge "$units" ]; do wait -n || true; done
-          done
-          wait
+          printf '%s\n' $BUILD_FAMILIES | xargs -n 1 -P "$units" sh -c \
+            'sh "bindings/build_${2}_host.sh" > "$1/build_${2}_host.log" 2>&1; echo $? > "$1/build_${2}_host.rc"' \
+            _ "$GATE_OUT"
           rc=0
           for family in $BUILD_FAMILIES; do
             r=$(cat "$GATE_OUT/build_${family}_host.rc" 2>/dev/null || echo missing)
@@ -1054,16 +1055,18 @@ jobs:
           # and the forest's CTR arm (GATE_SABOTAGE_OWN_DEFINES), which the
           # tokenizer and CTR table lanes rest on. byte_lm also carries its
           # native sabotage marker and needs its own loader opt-in below.
-          # One compiler thread per unit (2026-12-06): the sabotage builds run $(nproc) at a time.
-          units=$(nproc)
-          for family in $SABOTAGE_FAMILIES; do
-            defines="$(python3 $MOJOLEARN_HOST_SURFACE --sabotage-build-defines "$family")"
-            echo "sabotage build $family: $defines"
-            ( MOJOLEARN_BUILD_EXTRA_DEFINES="$defines" sh "bindings/build_${family}_host.sh" > "$GATE_OUT/build_${family}_host_sab.log" 2>&1
-              echo $? > "$GATE_OUT/build_${family}_host_sab.rc" ) &
-            while [ "$(jobs -rp | wc -l)" -ge "$units" ]; do wait -n || true; done
-          done
-          wait
+          # One compiler thread per unit (2026-12-06): the sabotage builds run side by side as the host builds
+          # above do (tools/build_sizing.py, xargs -P; each family its own log, exit code and defines line).
+          units=$(python3 tools/build_sizing.py --jobs auto --shell | sed -n 's/^BUILD_JOBS=//p')
+          [ -n "$units" ] || { echo "build sizing refused or failed: one unit at a time"; units=1; }
+          echo "sabotage builds: $units unit(s) at once x ${MOJOLEARN_COMPILE_JOBS:-1} compiler thread(s) per unit"
+          printf '%s\n' $SABOTAGE_FAMILIES | xargs -n 1 -P "$units" sh -c \
+            'defines="$(python3 "$MOJOLEARN_HOST_SURFACE" --sabotage-build-defines "$2")" \
+               || { echo "sabotage defines of $2 failed"; echo 2 > "$1/build_${2}_host_sab.rc"; exit 0; }
+             echo "sabotage build $2: $defines"
+             MOJOLEARN_BUILD_EXTRA_DEFINES="$defines" sh "bindings/build_${2}_host.sh" > "$1/build_${2}_host_sab.log" 2>&1
+             echo $? > "$1/build_${2}_host_sab.rc"' \
+            _ "$GATE_OUT"
           rc=0
           for family in $SABOTAGE_FAMILIES; do
             r=$(cat "$GATE_OUT/build_${family}_host_sab.rc" 2>/dev/null || echo missing)
