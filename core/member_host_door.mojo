@@ -117,7 +117,7 @@ from core.member_abi import (
     MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8, MEMBER_BLOCK_BY_INDEX, MEMBER_BLOCK_NOTICES,
     MEMBER_HOME_HOST, MEMBER_FAMILY_QUERY, MEMBER_OP_TRANSFORM, MEMBER_OP_PARTIAL_FIT, MEMBER_DTYPE_UNSAID,
     MEMBER_OP_INVERSE_TRANSFORM, MEMBER_LABELS_ANY, MEMBER_Y_AS_GIVEN, MEMBER_X_AS_GIVEN, MEMBER_LABEL_TRANSFORMER,
-    MEMBER_PAIRED, member_dtype_bytes,
+    MEMBER_PAIRED, member_dtype_bytes, MEMBER_OP_IMPORT, MEMBER_IMPORT_DONE, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY,
 )
 from std.memory import bitcast
 from core.admitted_input import admitted_cast_f32, admitted_f64_overflow_refuse
@@ -2072,11 +2072,14 @@ def member_host_attribute_state(plan: MemberPlan, record: MemberSchemaRecord, st
     var words = List[Float64](capacity=count - 1)
     for k in range(1, count):  # small-loop(the spec words of one state, once per read)
         words.append(src[k])
+    # the new state's family: the state's own, or another the attribute names (audit-p3-n-surv SN-STATE: a survival
+    # model's fitters_ are CoxPHFitter states of family SURVIVAL)
+    var family = a.state_family if a.state_family >= 0 else plan.family
     # the schema estimator of (family, kind): the class the new state is (one pass over the kept table, once per read)
     var found = -1
     for i in range(SCHEMA_ESTIMATOR_COUNT):  # small-loop(the schema's estimators, once per read)
         ref c = schema_estimator_ref(i)[]
-        if c.family == plan.family and c.kind == kind:
+        if c.family == family and c.kind == kind:
             found = i
             break
     if found < 0:
@@ -2085,7 +2088,30 @@ def member_host_attribute_state(plan: MemberPlan, record: MemberSchemaRecord, st
     ref made_e = schema_estimator_ref(found)[]
     var new_plan = member_route(made_e.family, made_e.kind, DEVICE_INSTALL, MEMBER_ROUTE_MODE_DEFAULT, -1)
     var packed = SchemaPacked(List[Float64](), DEVICE_INSTALL)
-    return _new_made(found, made_e, List[String](), List[SchemaValue](), new_plan^, words^, packed)
+    var made = _new_made(found, made_e, List[String](), List[SchemaValue](), new_plan^, words^, packed)
+    if a.state_fitted > 0:
+        # a FITTED nested state (audit-p3-n-surv SN-STATE): the source's blocks B + 1 .. B + state_fitted imported into
+        # the new state (the first as its SCALARS, the rest its FAMILY blocks), the last with MEMBER_IMPORT_DONE; its
+        # record marked fitted. Once per read; one copy of each block by the member's IMPORT
+        try:
+            for i in range(a.state_fitted):  # small-loop(the fitted blocks of one nested state)
+                var part = MemberCall(plan.route, state)
+                part.block = export.block + 1 + i
+                _ = member_call(plan.member, MEMBER_OP_EXPORT, part)
+                var into = MemberCall(made.plan.route, made.state)
+                into.block = MEMBER_BLOCK_SCALARS if i == 0 else MEMBER_BLOCK_FAMILY + i - 1
+                into.flags = MEMBER_IMPORT_DONE if i == a.state_fitted - 1 else 0
+                into.x = MemberMatrix(part.dst.data, part.dst.rows, part.dst.cols, part.dst.dtype)
+                _ = member_call(made.plan.member, MEMBER_OP_IMPORT, into)
+            made.record.fitted = True
+        except error:
+            var free = MemberCall(made.plan.route, made.state)
+            try:
+                _ = member_call(made.plan.member, MEMBER_OP_FREE, free)
+            except:
+                pass
+            raise error^
+    return made^
 
 
 # lane CAPI-STATE: `member_host_release` (forget a state's fit at an IMPORT) and `member_host_free` (forget its labels

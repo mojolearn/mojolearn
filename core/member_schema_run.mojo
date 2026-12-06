@@ -44,7 +44,7 @@ from core.member_schema_types import (
     SCHEMA_ATTR_COLUMNS, SCHEMA_ATTR_BLOCK_DIM, SCHEMA_ATTR_CONSTANT, SCHEMA_ATTR_CODES_AS_LABELS, SCHEMA_ATTR_PART,
     SCHEMA_ATTR_PENDING, SCHEMA_ATTR_LIST_FROM, SCHEMA_AS_BOOL, SCHEMA_ATTR_LIST, SCHEMA_ATTR_TEXT_CODES,
     SCHEMA_DTYPE_TEXT, SCHEMA_ATTR_NEW_WORDS, SCHEMA_ATTR_REPEAT, SCHEMA_ATTR_MODE_TEXT, SCHEMA_ATTR_FIT_COPIED,
-    SCHEMA_ATTR_STATE,
+    SCHEMA_ATTR_STATE, SCHEMA_ATTR_NONE,
 )
 from core.member_convert import member_convert
 
@@ -80,6 +80,9 @@ struct SchemaAttributeRead(Copyable, Movable):
     # lane R1 READER-3 (C_LIBRARY_PASS3_SPEC.md 2.6): the bytes (dtype MEMBER_U8) are TEXT values, each followed by
     # a NUL byte (the C library answers MOJOLEARN_DTYPE_TEXT 5)
     var text: Bool
+    # Python's None (SCHEMA_ATTR_NONE, audit-p3-n-rand N-1): rows 0, cols 0, nothing copied (capi answers
+    # MOJOLEARN_DTYPE_NONE 14)
+    var none: Bool
 
     def __init__(out self, rows: Int, cols: Int, dtype: Int, data: Int, stride: Int):
         self.rows = rows
@@ -91,6 +94,7 @@ struct SchemaAttributeRead(Copyable, Movable):
         self.value = Int64(0)
         self.owned = List[UInt64]()
         self.text = False
+        self.none = False
 
     def __init__(out self, value: Int):
         self.rows = 1
@@ -102,6 +106,7 @@ struct SchemaAttributeRead(Copyable, Movable):
         self.value = Int64(value)
         self.owned = List[UInt64]()
         self.text = False
+        self.none = False
 
     def __init__(out self, var owned: List[UInt64], dtype: Int):
         """A vector of 8-byte words the read owns (int64 or float64 by `dtype`)."""
@@ -114,6 +119,7 @@ struct SchemaAttributeRead(Copyable, Movable):
         self.value = Int64(0)
         self.owned = owned^
         self.text = False
+        self.none = False
 
     def element_bytes(self) -> Int:
         return MemberMatrix(0, 1, 1, self.dtype).element_bytes()
@@ -135,8 +141,17 @@ def schema_attribute_read(plan: MemberPlan, record: MemberSchemaRecord, state: I
     if record.name != e.name:
         raise Error("ValueError: mojolearn core: this state is a " + record.name + ", not a " + e.name)
     ref a = e.attributes[which]  # read in place (lane LOOP-SPINE: was a copy of the attribute per read)
+    if a.source == SCHEMA_ATTR_NONE:
+        # Python's None (audit-p3-n-rand N-1): no value, nothing to copy, fitted or not
+        var absent = SchemaAttributeRead(0, 0, a.dtype, 0, 0)
+        absent.none = True
+        return absent^
     if a.source == SCHEMA_ATTR_PENDING:
         raise Error(a.text)  # not served by the C library yet (spec C26), in the schema's words
+    if record.cleared and a.source != SCHEMA_ATTR_CONSTANT:
+        # decision (p): a refused refit of a class that forgets its fit (the forests): every fitted attribute is
+        # scikit-learn's NotFittedError until a fit succeeds (the record's kept words); one Bool for every other read
+        raise Error(record.call_refusal)
     for k in range(len(record.absent_attributes)):  # small-loop(the attributes a loaded file does not hold: empty unless loaded)
         if record.absent_attributes[k] == a.name:
             # a model file that does not hold it (audit-p3-s1 SN2): Python's loaded model has no such attribute
@@ -277,13 +292,24 @@ def schema_attribute_read(plan: MemberPlan, record: MemberSchemaRecord, state: I
             raise Error(said.replace("{estimator}", e.name))
         raise error^
     var view = call.dst
+    if view.dtype == MEMBER_U8 and a.source == SCHEMA_ATTR_BLOCK and (a.dtype == SCHEMA_DTYPE_TEXT or a.dtype_from_block):
+        # a TEXT export block (audit-p3-n-surv SN-TEXT: label_, ci_labels_, param_names_, a TEXT fit's strata_;
+        # audit-p3-n-mixbayes R1-G: groups_ of text labels): the member's UTF-8 values, each followed by a NUL (rows x
+        # cols bytes; 0 x 0: no value, Python's None), copied into the one TEXT form; one compare for every other read
+        var count = view.rows * view.cols if view.rows > 0 and view.cols > 0 else 0
+        var shown = List[UInt8](length=count, fill=UInt8(0))
+        var src = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=view.data + view.offset * view.stride)
+        for b in range(count):  # small-loop(the bytes of one text attribute, once per read)
+            shown[b] = src[b]
+        return _text_read(shown^)
     # "as": "I32" is a relabel of float32 slots (`_converted`): its block must still be stored as the schema's F32
     var converted = ((a.as_dtype != -1 and a.as_dtype != MEMBER_I32) or a.negate
                      or a.source == SCHEMA_ATTR_CODES_AS_LABELS)
     # a block_dim attribute is the block's row or column count (below), whatever the block's dtype: its schema
-    # dtype is the count's (lane cfix-d SHARED FIX 2: LocalOutlierFactor.n_neighbors_, the cols of a float32 block)
+    # dtype is the count's (lane cfix-d SHARED FIX 2: LocalOutlierFactor.n_neighbors_, the cols of a float32 block); a
+    # `dtype_from_block` attribute answers the block's own dtype (audit-p3-n-mixbayes R1-G)
     if (view.dtype != a.dtype and not converted and a.source != SCHEMA_ATTR_BLOCK_DIM
-            and a.source != SCHEMA_ATTR_TEXT_CODES):
+            and a.source != SCHEMA_ATTR_TEXT_CODES and not a.dtype_from_block):
         raise Error("RuntimeError: mojolearn core: " + e.name + "." + a.name + " is stored with dtype "
             + String(view.dtype) + ", the schema says " + String(a.dtype))
     var element = view.element_bytes()
@@ -534,6 +560,14 @@ def schema_attribute_item(plan: MemberPlan, record: MemberSchemaRecord, state: I
     _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
     var view = call.dst
     var want = a.list_dtypes[item] if item < len(a.list_dtypes) else a.dtype
+    if a.list_cycle and len(a.list_dtypes) > 0:
+        want = a.list_dtypes[item % len(a.list_dtypes)]  # a dict's items: name, value, ... (audit-p3-n-prophet X5)
+    if want == SCHEMA_DTYPE_TEXT and (view.dtype == SCHEMA_DTYPE_TEXT or view.dtype == MEMBER_U8):
+        # a member-held TEXT item: its UTF-8 bytes and their NUL (view.cols bytes), copied into the one TEXT form
+        var shown = List[UInt8](capacity=max(view.cols, 0))
+        for b in range(view.cols):  # small-loop(the bytes of one text item, once per read)
+            shown.append(MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=view.data + b)[])
+        return _text_read(shown^)
     if view.dtype != want:
         raise Error("RuntimeError: mojolearn core: " + e.name + "." + a.name + "[" + String(item) + "] is stored with "
             + "dtype " + String(view.dtype) + ", the schema says " + String(want))
