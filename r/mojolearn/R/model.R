@@ -6,8 +6,13 @@
 # stages: the R error carries the core's text), fits and calls it by operation, and reads its attributes by name,
 # through the generic glue src/mojolearn_glue.c. What stays here is R's idiom only: R values sorted into the core's
 # value kinds, data frames to matrices (the core casts R's column-major doubles and writes R's outputs: ABI 6),
-# factor / character labels to class codes and back (R's own levels; NUMERIC labels are the core's), cluster
+# labels handed to the core as they are (text packed once by the glue, numbers as doubles: the core encodes them and
+# keeps classes_; ABI 9 amended) and a text fit's predicted class index looked up in classes_ as an R factor, cluster
 # numbers from 1, S3 dispatch, and the external-pointer lifetime.
+# THREADS (capi/mojolearn_core.h "THREADS"): R calls the core from its one main thread only, one call at a time, so
+# one state is never used by two threads and the functions (mojolearn_function_describe's *flags without
+# MOJOLEARN_GIL_FREE: one call at a time per process) are serialized by R itself; the package holds no lock and
+# starts no thread.
 
 #' Fit a model
 #'
@@ -377,28 +382,27 @@ is_live <- function(model) {
   invisible(NULL)
 }
 
-# ---- labels: R's text labels (factor levels) to class codes 0 .. classes-1 and back; NUMERIC labels are the core's
+# ---- labels: THE CORE'S (capi/mojolearn_core.h "THE LABELS RULE": no adapter encodes labels) -------------------
 
-# R's own labels: a factor, a character or a logical vector (its levels are R's: the core cannot see a string).
-.ml_text_labels <- function(y) is.factor(y) || is.character(y) || is.logical(y)
-
-.ml_encode_labels <- function(y) {
-  if (is.null(y)) stop("y is required: the class label of every row", call. = FALSE)
-  f <- if (is.factor(y)) droplevels(y) else factor(y)
-  if (anyNA(f)) stop("y has NA labels: a label must be a class", call. = FALSE)
-  list(codes = as.integer(f) - 1L, levels = levels(f))
+# A classifier's labels as the core takes them (a fit's y, a score's y): character labels as they are (the glue packs
+# them once into one UTF-8 TEXT buffer); a factor as its labels (as.character: classes_ is then the core's SORTED
+# order of the labels, code point order as Python sorts str, not the factor's level order, and a level with no row
+# is no class); a logical vector as numbers 0 / 1 (FALSE < TRUE, as Python sorts bools; predictions come back
+# logical, .ml_output); numbers as numbers. The core encodes, predicts and scores them and keeps classes_.
+.ml_labels <- function(y) {
+  if (!is.null(dim(y)) && !(length(dim(y)) == 2L && ncol(y) == 1L)) {
+    stop("y must be a vector of labels, one per row", call. = FALSE)
+  }
+  if (is.factor(y)) return(as.character(y))
+  if (is.character(y)) return(as.vector(y))
+  if (is.logical(y)) return(as.double(as.vector(y)))
+  .check_vector(y, "y")
 }
 
-# The labels of a model whose fit took numeric labels: the core's classes_ (sorted, in the labels' own values).
+# The classes of a classifier fitted on labels: text labels' classes_ were read ONCE after the fit (model$classes, a
+# character vector in the core's order); numeric labels' are the core's classes_ (sorted, in the labels' own values).
 .ml_classes <- function(model) {
-  if (isTRUE(model$core_labels)) attribute(model, "classes_") else model$classes
-}
-
-# The codes of `y` under the levels a fit saw (score of a classifier).
-.ml_codes_of <- function(model, y) {
-  codes <- match(as.character(y), model$classes) - 1L
-  if (anyNA(codes)) stop("y holds a label the fit did not see", call. = FALSE)
-  codes
+  if (!is.null(model$classes)) model$classes else if (isTRUE(model$core_labels)) attribute(model, "classes_") else NULL
 }
 
 # ---- fit and call (by the core's operation words; roles from the core) ---------------------------------------
@@ -407,26 +411,23 @@ is_live <- function(model) {
 # Python's AttributeError words.
 .ml_method <- function(model, method) .Call(C_ml_method, model$estimator, method)
 
-# The training rows' output width of a fit method, from the manifest's shape rule: "[n]" one column, "[n,d]" the
-# columns of X, "[n,t]" the columns of y.
-.ml_fit_output_cols <- function(model, method, X, y) {
-  shape <- .ml_estimators[[model$estimator]]$methods[[method]]$shape
-  inner <- strsplit(gsub("[][]", "", shape), ",", fixed = TRUE)[[1L]]
-  if (length(inner) == 1L) return(1L)
-  switch(inner[[2L]], d = ncol(X), t = if (is.null(dim(y))) 1L else ncol(y),
-         stop(sprintf("%s.%s: cannot size an output of shape %s before the fit", model$estimator, method, shape),
-              call. = FALSE))
-}
-
-# An output matrix as R gives it, by the method's role and the manifest's shape rule: factor labels (class codes),
-# clusters from 1 (cluster labels), else numbers: a "[n]" output (and a one-target "[n,t]") -> a vector named by the
-# rows of X; a "[n,d]" output -> a matrix with the dimnames of X; any other -> a matrix with the rows' names.
+# An output matrix as R gives it, by the method's role and the manifest's shape rule: a classifier's predictions (the
+# class role) of a fit on text labels -> a factor whose levels are classes_ (the core writes each row's class INDEX;
+# here it is looked up in classes_, read once after the fit: an index, not an encoding), of a fit on logical labels
+# -> logical, of a fit on numbers -> the numbers the core wrote; clusters from 1 (cluster labels); else numbers: a
+# "[n]" output (and a one-target "[n,t]") -> a vector named by the rows of X; a "[n,d]" output -> a matrix with the
+# dimnames of X; any other -> a matrix with the rows' names.
 .ml_output <- function(model, method, role, out, X) {
   # every output keeps the rows' names of X (a data frame's own row names; none for a tibble or an unnamed matrix)
-  if (role == .ml_roles[["class_codes"]] && !isTRUE(model$core_labels)) {
+  if (role == .ml_roles[["class_codes"]] && !is.null(model$classes)) {
     f <- factor(model$classes[as.vector(out) + 1L], levels = model$classes)
     names(f) <- rownames(X)
     return(f)
+  }
+  if (role == .ml_roles[["class_codes"]] && isTRUE(model$logical_labels)) {
+    v <- as.vector(out) != 0
+    names(v) <- rownames(X)
+    return(v)
   }
   if (role == .ml_roles[["cluster_labels"]]) {
     v <- as.vector(out) + 1L
@@ -460,50 +461,39 @@ is_live <- function(model) {
 }
 
 # FIT by method name ("fit", "fit_predict", "fit_transform"): a new native state from the named values (refusals
-# at the core's stages), the inputs the method takes (R's text labels encoded to codes here; NUMERIC labels handed to
-# the core, which encodes them and predicts them back; a y given to an estimator that takes none is ignored,
-# scikit-learn's convention), the fit keywords, and the training rows' output of a fit method.
+# at the core's stages), the inputs the method takes (a classifier's labels, text or numbers, handed to the core,
+# which encodes them, keeps classes_ and predicts them back: `.ml_labels`; no y where none is given: the core refuses
+# a missing required y in Python's words, ABI 9 amended, and fits without an optional one, HighlyVariableGenes'
+# batches; a y given to an estimator that takes none is ignored, scikit-learn's convention), the fit keywords, and the
+# training rows' output of a fit method (sized by the core: the glue asks the unfitted state).
 .ml_fit <- function(model, method, X, y, sample_weight, ...) {
   X <- .check_x(X)
   m <- .ml_method(model, method)
   inputs <- m[[3L]]
   classes <- 0L
-  levels <- NULL
   core_labels <- FALSE
-  if (.ml_bit(inputs, .ml_inputs[["y"]])) {
-    if (is.null(y) && .ml_bit(inputs, .ml_inputs[["y_codes"]]) &&
-        isTRUE(.ml_estimators[[model$estimator]]$methods[[method]]$y_optional)) {
-      # no labels given where the manifest's y is optional (HighlyVariableGenes' batches; lanes R-SCE, AUDIT-RSCE):
-      # no y reaches the core, which fits one batch, as for Python's y=None. A required y keeps R's refusal below.
-      # The method words carry no "optional" bit (capi/mojolearn_core.h MOJOLEARN_INPUT_*): the generated data does.
-      y <- NULL
-    } else if (.ml_bit(inputs, .ml_inputs[["y_codes"]])) {
-      if (.ml_bit(inputs, .ml_inputs[["y_labels"]]) && !is.null(y) && is.numeric(y) && !.ml_text_labels(y)) {
-        y <- .check_vector(y, "y")             # numeric labels: the core encodes them (ABI 6)
-        classes <- .ml_classes_labels
-        core_labels <- TRUE
-      } else {
-        enc <- .ml_encode_labels(y)
-        y <- enc$codes
-        levels <- enc$levels
-        classes <- length(levels)
-      }
-    } else if (!is.null(y)) {
-      y <- .check_targets(model, y)
-    }
-  } else {
+  logical_labels <- FALSE
+  if (!.ml_bit(inputs, .ml_inputs[["y"]])) {
     y <- NULL
+  } else if (!is.null(y) && .ml_bit(inputs, .ml_inputs[["y_codes"]])) {
+    logical_labels <- is.logical(y)
+    y <- .ml_labels(y)
+    classes <- .ml_classes_labels
+    core_labels <- TRUE
+  } else if (!is.null(y)) {
+    y <- .check_targets(model, y)
   }
   if (!is.null(sample_weight)) sample_weight <- .check_vector(sample_weight, "sample_weight")
   keywords <- .ml_keywords(model, method, ...)
-  out_cols <- if (m[[2L]] != 0L) .ml_fit_output_cols(model, method, X, y) else 0L
   state <- .ml_state_new(model)
-  out <- .ml_na_words(.Call(C_ml_fit, state, X, y, sample_weight, classes, m[[2L]], out_cols, m[[5L]], keywords),
+  out <- .ml_na_words(.Call(C_ml_fit, state, X, y, sample_weight, classes, m[[2L]], m[[5L]], keywords),
                       X = X, y = y, sample_weight = sample_weight)
   .ml_warn_notices(state)  # ABI 9: the fit's warnings, as Python raises them at fit
   model$state <- state
-  model$classes <- levels
+  # text labels: classes_ read ONCE here (TEXT, the core's order); predict maps each returned index through it
+  model$classes <- if (is.character(y)) .Call(C_ml_attribute, state, "classes_") else NULL
   model$core_labels <- core_labels
+  model$logical_labels <- logical_labels
   model$n_samples_fit <- nrow(X)
   model$n_features_in <- .Call(C_ml_shape, state)[[1L]]
   model$feature_names <- .ml_feature_names(X)
@@ -516,20 +506,18 @@ is_live <- function(model) {
   X <- .ml_by_name(model, method, .check_x(X, "newdata"))
   m <- .ml_method(model, method)
   if (m[[4L]] == .ml_outputs[["scalar"]]) {
-    classes <- 0L
-    if (.ml_bit(m[[3L]], .ml_inputs[["y_codes"]]) && !isTRUE(model$core_labels)) {
-      y <- .ml_codes_of(model, y)
-      classes <- length(model$classes)
+    if (!is.null(y) && .ml_bit(m[[3L]], .ml_inputs[["y_codes"]])) {
+      y <- .ml_labels(y)                       # the labels a classifier scores: text (TEXT) or numbers, as at fit
     } else if (!is.null(y)) {
-      y <- .check_vector(y, "y")              # a regressor's targets, or the labels a labelled classifier scores
+      y <- .check_vector(y, "y")              # a regressor's targets
     }
     # ABI 8 (lane PASS2-WIRE): score's sample_weight, handed to the core (the weighted accuracy or R^2)
     if (!is.null(sample_weight)) sample_weight <- .check_vector(sample_weight, "sample_weight")
-    return(.ml_na_words(.Call(C_ml_call, state, m[[1L]], X, y, classes, m[[7L]], sample_weight),
+    return(.ml_na_words(.Call(C_ml_call, state, m[[1L]], X, y, m[[7L]], sample_weight),
                         newdata = X, y = y, sample_weight = sample_weight))
   }
   # m[[7L]]: the method's query (-1 none; ABI 8), handed to the core as the call's query field
-  out <- .ml_na_words(.Call(C_ml_call, state, m[[1L]], X, NULL, 0L, m[[7L]], NULL), newdata = X)
+  out <- .ml_na_words(.Call(C_ml_call, state, m[[1L]], X, NULL, m[[7L]], NULL), newdata = X)
   .ml_output(model, method, m[[6L]], out, X)
 }
 
@@ -715,8 +703,11 @@ mojolearn_column <- function() .Call(C_ml_column)
 mojolearn_save_state <- function(model) {
   if (!inherits(model, "mojolearn_model")) stop("model must be a mojolearn model", call. = FALSE)
   native <- .Call(C_ml_save, .state(model))
-  # a fit on numeric labels keeps its classes in the core, not in the exported blocks: save them beside the blocks
-  labels <- if (isTRUE(model$core_labels)) as.double(attribute(model, "classes_")) else NULL
+  # a fit on labels keeps its classes in the core, not in the exported blocks: save them beside the blocks (text
+  # labels: the classes_ read after the fit, a character vector; numbers: classes_ as doubles)
+  labels <- if (!is.null(model$classes)) model$classes else if (isTRUE(model$core_labels)) {
+    as.double(attribute(model, "classes_"))
+  } else NULL
   model$state <- NULL
   structure(list(model = model, native = native, labels = labels), class = "mojolearn_saved_state")
 }
@@ -739,7 +730,8 @@ mojolearn_restore_state <- function(saved) {
   v <- .ml_values(model$estimator, model$params)
   model$state <- .Call(C_ml_restore, model$estimator, v$keys, v$kinds, v$numbers, v$integers, v$bits, v$texts,
                        v$tuples, n$classes, n$blocks)
-  # the numeric labels the saved fit took, given back to the core (else the restored model would predict codes)
+  # the labels the saved fit took (numbers, or text as TEXT), given back to the core (else the restored model would
+  # predict codes and serve no classes_)
   if (!is.null(saved$labels)) .Call(C_ml_labels_restore, model$state, saved$labels)
   model
 }

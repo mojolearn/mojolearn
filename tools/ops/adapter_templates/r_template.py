@@ -197,10 +197,8 @@ def method_data(m):
     text = "%s = list(output = %s, shape = %s" % (m["name"], json.dumps(m["output"]["form"]), literal(m["output"]["shape"]))
     if any(i["name"] == "y" and i["shape"].endswith(",t]") for i in m["inputs"]):
         text += ", y_targets = TRUE"  # y may be a matrix, one column per target (R/model.R `.check_targets`)
-    if any(i["name"] == "y" and i.get("optional") for i in m["inputs"]):
-        # the manifest's "optional" y (HighlyVariableGenes' batches): a missing y reaches the core, which fits without
-        # it (R/model.R `.ml_fit`; lane AUDIT-RSCE: the C method words carry no optional bit)
-        text += ", y_optional = TRUE"
+    # (lane A2-R: no `y_optional` any more: a missing y always reaches the core, which refuses a required one in
+    # Python's words and fits without an optional one; MOJOLEARN_INPUT_Y_OPTIONAL, ABI 9 amended)
     if m.get("params"):
         text += ", params = c(%s)" % ", ".join("%s = %s" % (q["name"], json.dumps(q["value"])) for q in m["params"])
     if m.get("query") is not None:
@@ -210,19 +208,15 @@ def method_data(m):
 
 def r_offered(manifest):
     """offer.offered, less what R's runtime cannot call yet: a non-fit method that returns the model itself
-    (partial_fit: the runtime has no in-place update call)."""
+    (partial_fit: the runtime has no in-place update call). A fit output of any shape is offered (lane A2-R): the
+    glue asks the core its size on the unfitted state (mojolearn_member_outputs, the two-call protocol), and a member
+    that cannot size it before the fit refuses in its own words."""
     estimators, left = offer.offered(manifest)
     for e in estimators:
         keep = []
         for m in e["offered_methods"]:
-            shape = (m["output"].get("shape") or "").strip("[]").split(",")
             if m["output"]["form"] == "self" and m["op"] != "FIT":
                 left.append((e["name"], m["name"], "R runtime: no in-place update call in this pass"))
-            elif m["op"] == "FIT" and m.get("fit_output") and len(shape) > 1 and shape[1] not in ("d", "t"):
-                # R/model.R `.ml_fit_output_cols` sizes a training output by X's or y's columns only (KMeans
-                # fit_transform "[n,k]" would always stop there): left out, as the Mojo template leaves it out
-                left.append((e["name"], m["name"], "R runtime: a training output of shape %s cannot be sized before "
-                                                   "the fit" % m["output"]["shape"]))
             else:
                 keep.append(m)
         e["offered_methods"] = keep
@@ -635,7 +629,11 @@ RUNTIME_DOCS = [
      [("model", "an unfitted model from one of the estimator functions."),
       ("X", "a numeric matrix or data frame, one row per sample."),
       ("y", "the targets: numbers for a regressor; a factor, character, logical or numeric vector of labels for a "
-            "classifier (numeric labels are encoded by the core and predicted back as numbers)."),
+            "classifier. The labels are encoded by the core: its classes (attribute(model, \"classes_\")) are the "
+            "labels sorted as Python sorts them (text by code point, so \"B\" comes before \"a\"; a factor is read "
+            "as its labels, so the classes follow that sorted order, not the factor's level order, and a level with "
+            "no row is not a class); text and factor labels are predicted back as a factor with those classes as "
+            "levels, logical labels as TRUE / FALSE, numeric labels as numbers."),
       ("sample_weight", "optional numeric weights, one per row."),
       ("...", "the fit method's keywords, by name.")],
      "a new fitted model."),
@@ -717,7 +715,8 @@ RUNTIME_DOCS = [
       ("coef", "mojolearn_model", "object, ..."), ("print", "mojolearn_model", "x, ...")],
      [("object", "a fitted model."), ("newdata", "the data to predict."), ("_data", "a fitted transformer."),
       ("X", "the data to transform."), ("x", "a model."), ("...", "not used.")],
-     "predict: a vector (labels as a factor, or as numbers when the fit took numeric labels) or a matrix; "
+     "predict: a vector (labels as a factor whose levels are the sorted classes when the fit took text or factor "
+     "labels, TRUE / FALSE for logical labels, numbers for numeric labels) or a matrix; "
      "transform: a matrix; coef: a named vector or a matrix; print: the model, invisibly."),
 ]
 

@@ -14,8 +14,8 @@ SEXP ml_notices(SEXP);
 SEXP ml_function_find(SEXP);
 SEXP ml_function_call(SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP);
 SEXP ml_method(SEXP, SEXP);
-SEXP ml_fit(SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP);
-SEXP ml_call(SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP);
+SEXP ml_fit(SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP);
+SEXP ml_call(SEXP, SEXP, SEXP, SEXP, SEXP, SEXP);
 SEXP ml_attribute(SEXP, SEXP);
 SEXP ml_shape(SEXP);
 SEXP ml_save(SEXP);
@@ -34,8 +34,8 @@ static const R_CallMethodDef call_methods[] = {
     {"ml_function_find", (DL_FUNC)&ml_function_find, 1},
     {"ml_function_call", (DL_FUNC)&ml_function_call, 11},
     {"ml_method", (DL_FUNC)&ml_method, 2},
-    {"ml_fit", (DL_FUNC)&ml_fit, 9},
-    {"ml_call", (DL_FUNC)&ml_call, 7},
+    {"ml_fit", (DL_FUNC)&ml_fit, 8},
+    {"ml_call", (DL_FUNC)&ml_call, 6},
     {"ml_attribute", (DL_FUNC)&ml_attribute, 2},
     {"ml_shape", (DL_FUNC)&ml_shape, 1},
     {"ml_save", (DL_FUNC)&ml_save, 1},

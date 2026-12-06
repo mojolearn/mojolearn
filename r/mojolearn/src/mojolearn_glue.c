@@ -20,9 +20,10 @@
  *   3. arrays in and out, AS R HOLDS THEM, with no copy loop here (ABI 6, lane CORE-ADMIT): X, a regressor's y and
  *      the sample weights are R's column-major doubles (R/model.R turns an integer matrix or vector into doubles so
  *      that an NA stays NaN), passed as MOJOLEARN_DTYPE_F64 (| MOJOLEARN_LAYOUT_COLUMN_MAJOR): the core casts them
- *      once; a classifier's NUMERIC labels are passed as R's doubles with MOJOLEARN_CLASSES_LABELS (the core encodes
- *      them, predicts and scores labels and keeps classes_), its factor / character labels as R's 0-based integer
- *      codes with their level count (the levels are R's own). Every output (a fit output, a call's result, an
+ *      once; a classifier's labels go with MOJOLEARN_CLASSES_LABELS and the core encodes them, predicts and scores
+ *      them and keeps classes_ (THE LABELS RULE, ABI 9 amended: no adapter encodes): NUMERIC labels as R's doubles,
+ *      TEXT labels (a character vector; a factor as.character'ed by R/model.R) packed ONCE into one buffer of
+ *      NUL-ended UTF-8 values (ml_text: the one copy of y this adapter makes). Every output (a fit output, a call's result, an
  *      attribute) is allocated here as the R matrix or vector it becomes and the core writes it in R's dtype and
  *      layout (float64 or int32, column-major) once. R reclaims R_alloc memory when the .Call returns or raises,
  *      so nothing leaks when Rf_error longjmps;
@@ -37,7 +38,14 @@
  *
  * Cost: every entry is one public call (a construction, a fit, a predict, an attribute read): the core call and
  * the allocation of its R result; the one conversion of each array is the core's (split over the host's cores);
- * nothing here loops over the data.
+ * nothing here loops over the data, except the one copy of TEXT labels into their buffer (ml_text) and the split of
+ * a TEXT attribute at its NULs (ml_text_attribute, once per read).
+ *
+ * THREADS (capi/mojolearn_core.h "THREADS"): R calls this glue from its main thread only, one .Call at a time, so
+ * every rule the header leaves to the caller holds by construction (one state one thread; a family without
+ * MOJOLEARN_GIL_FREE one operation at a time; the functions one call at a time, mojolearn_function_describe's *flags
+ * read and not needed); the glue holds no lock and starts no thread. The error text is read on the thread whose call
+ * refused (ml_raise_core, at once).
  */
 #include <limits.h>
 #include <math.h>
@@ -141,20 +149,48 @@ static const void *ml_weights(SEXP v, int64_t *n) {
     return (const void *)REAL(v);
 }
 
-/* y as it is (borrowed for the call): class codes (an R integer vector: R's int is int32) when classes > 0; the
- * caller's numeric labels (doubles, classes = MOJOLEARN_CLASSES_LABELS) or a regressor's targets (doubles: a
- * vector, or a column-major matrix of several targets) else, cast or encoded once by the core. *n rows, *cols. */
-static const void *ml_y(SEXP y, int64_t classes, int64_t *n, int64_t *cols, int64_t *dtype) {
+/* TEXT LABELS (ABI 9 amended, capi/mojolearn_core.h "THE LABELS RULE"): R's character labels (a character vector; a
+ * factor arrives as.character'ed from R/model.R) as ONE buffer of the values' UTF-8 bytes, each followed by a NUL
+ * (MOJOLEARN_DTYPE_TEXT): the one copy of the labels this adapter makes, R_alloc'd for this .Call. Each value is read
+ * in UTF-8 (translateCharUTF8: enc2utf8's C form; the value's own bytes when it is ASCII or UTF-8 already). R's NA is
+ * a value the core cannot see in text: refused here. Two passes over the n value pointers (the lengths, then the
+ * copy); no sort, no lookup: the core encodes. *count the values. */
+static const void *ml_text(SEXP v, const char *what, int64_t *count) {
+    R_xlen_t n = XLENGTH(v);
+    *count = (int64_t)n;
+    const char **at = (const char **)ml_alloc((int64_t)n, sizeof(char *));
+    size_t bytes = 0;
+    for (R_xlen_t i = 0; i < n; i++) {  /* one label of the caller's: its UTF-8 bytes */
+        SEXP s = STRING_ELT(v, i);
+        if (s == NA_STRING) Rf_error("%s has NA labels: a label must be a class", what);
+        at[i] = translateCharUTF8(s);
+        bytes += strlen(at[i]) + 1;
+    }
+    char *buf = (char *)ml_alloc(bytes > 0 ? (int64_t)bytes : 1, 1);
+    size_t off = 0;
+    for (R_xlen_t i = 0; i < n; i++) {
+        size_t len = strlen(at[i]) + 1;  /* with its NUL */
+        memcpy(buf + off, at[i], len);
+        off += len;
+    }
+    return (const void *)buf;
+}
+
+/* y as it is (borrowed for the call), or packed once when it is text: a classifier's labels (R/model.R `.ml_labels`):
+ * character labels as one TEXT buffer (ml_text), numeric labels as R's doubles (both with classes =
+ * MOJOLEARN_CLASSES_LABELS at a fit: the core encodes them and keeps classes_; a score's y in the same form), or a
+ * regressor's targets (doubles: a vector, or a column-major matrix of several targets), cast or encoded once by the
+ * core. *n rows, *cols. No adapter encoding: R never passes class codes. */
+static const void *ml_y(SEXP y, int64_t *n, int64_t *cols, int64_t *dtype) {
     *n = 0;
     *cols = 0;
     *dtype = MOJOLEARN_DTYPE_F32;
     if (Rf_isNull(y)) return NULL;
     *n = (int64_t)XLENGTH(y);
     *cols = 1;
-    if (classes > 0) {
-        if (TYPEOF(y) != INTSXP) Rf_error("mojolearn: class codes must be an integer vector");
-        *dtype = MOJOLEARN_DTYPE_I32;
-        return (const void *)INTEGER(y);
+    if (TYPEOF(y) == STRSXP) {
+        *dtype = MOJOLEARN_DTYPE_TEXT;
+        return ml_text(y, "y", n);
     }
     if (TYPEOF(y) != REALSXP) Rf_error("mojolearn: y must be a double vector or matrix (R/model.R converts it)");
     SEXP dim = Rf_getAttrib(y, R_DimSymbol);
@@ -400,10 +436,17 @@ SEXP ml_notices(SEXP state) {
     SEXP texts = PROTECT(Rf_allocVector(STRSXP, (R_xlen_t)count));
     SEXP cats = PROTECT(Rf_allocVector(INTSXP, (R_xlen_t)count));
     for (int64_t i = 0; i < count; i++) {
-        char text[ML_ERROR_CAP];
+        char fixed[ML_ERROR_CAP];
+        char *text = fixed;
         int64_t length = 0, category = 0;
-        ML_CHECK("estimator_notice", mojolearn_estimator_notice(h->family, h->state, i, text, (int64_t)sizeof text,
-                                                                &length, &category, NULL));
+        int64_t rc = mojolearn_estimator_notice(h->family, h->state, i, text, (int64_t)sizeof fixed, &length,
+                                                &category, NULL);
+        if (rc != 0 && length >= (int64_t)sizeof fixed) {
+            /* the text buffer protocol: a notice longer than the stack buffer, asked again at its length */
+            text = (char *)ml_alloc(length + 1, 1);
+            rc = mojolearn_estimator_notice(h->family, h->state, i, text, length + 1, &length, &category, NULL);
+        }
+        if (rc != 0) ml_raise_core("estimator_notice", rc);
         SET_STRING_ELT(texts, (R_xlen_t)i, Rf_mkCharCE(text, CE_UTF8));
         INTEGER(cats)[i] = (int)category;
     }
@@ -470,19 +513,28 @@ SEXP ml_function_call(SEXP id_, SEXP keys, SEXP kinds, SEXP numbers, SEXP intege
         }
     }
     /* the visible outputs: their kinds, dtypes and sizes for these values and shapes */
-    int64_t n_params = 0, n_arrays = 0, n_out = 0, devices = 0, modes = 0;
+    /* *flags (the thread word): R is one thread, one call at a time, so a function without MOJOLEARN_GIL_FREE is
+     * serialized already (THREADS); not read further */
+    int64_t n_params = 0, n_arrays = 0, n_out = 0, devices = 0, modes = 0, thread_flags = 0;
     ML_CHECK("function_describe", mojolearn_function_describe(id, &n_params, &n_arrays, &n_out, &devices, &modes,
-                                                              NULL));
+                                                              &thread_flags));
     int64_t *okind = (int64_t *)ml_alloc(n_out > 0 ? n_out : 1, sizeof(int64_t));
     char **oname = (char **)ml_alloc(n_out > 0 ? n_out : 1, sizeof(char *));
     int64_t *sranks = (int64_t *)ml_alloc(n_out > 0 ? n_out : 1, sizeof(int64_t));
     int64_t *sshapes = (int64_t *)ml_alloc((n_out > 0 ? n_out : 1) * MOJOLEARN_FUNCTION_RANK_MAX, sizeof(int64_t));
     int64_t *sdtypes = (int64_t *)ml_alloc(n_out > 0 ? n_out : 1, sizeof(int64_t));
     for (int64_t k = 0; k < n_out; k++) {
+        /* THE TEXT BUFFER PROTOCOL (ABI 9 amended): *length is always written; a name that does not fit ML_NAME_CAP
+         * is refused with nothing written, then asked again with *length + 1 bytes (one call for every name that
+         * fits, the common case) */
         oname[k] = (char *)ml_alloc(ML_NAME_CAP, 1);
-        int64_t dtype = 0, rank = 0;
-        ML_CHECK("function_output", mojolearn_function_output(id, k, oname[k], ML_NAME_CAP, NULL, &okind[k], &dtype,
-                                                              &rank));
+        int64_t dtype = 0, rank = 0, length = 0;
+        int64_t rc = mojolearn_function_output(id, k, oname[k], ML_NAME_CAP, &length, &okind[k], &dtype, &rank);
+        if (rc != 0 && length >= ML_NAME_CAP) {
+            oname[k] = (char *)ml_alloc(length + 1, 1);
+            rc = mojolearn_function_output(id, k, oname[k], length + 1, &length, &okind[k], &dtype, &rank);
+        }
+        if (rc != 0) ml_raise_core("function_output", rc);
     }
     ML_CHECK("function_outputs", mojolearn_function_outputs(id, v.n, v.keys, v.kinds, v.numbers, v.integers, v.texts,
                                                             v.tuples, v.handles, na, akeys, aranks, ashapes, sranks,
@@ -597,22 +649,22 @@ SEXP ml_method(SEXP estimator, SEXP method) {
 
 /* ---- fit and call -------------------------------------------------------------------------------- */
 
-/* FIT the state on X (and y, weights; classes > 0: y holds class codes; classes = MOJOLEARN_CLASSES_LABELS: y holds
- * numeric labels the core encodes). fit_output 0: returns NULL; else the operation whose output for the training
- * rows the fit also writes, out_cols columns of out_dtype per row (the R runtime sizes it from the manifest's shape
- * rule), written by the core into the R matrix returned. keywords: NULL, or the fit method's keywords as named
+/* FIT the state on X (and y, weights; classes = MOJOLEARN_CLASSES_LABELS: y holds a classifier's labels, text or
+ * numbers, which the core encodes; 0 otherwise). fit_output 0: returns NULL; else the operation whose output for the
+ * training rows the fit also writes, SIZED BY THE CORE (ABI 9 amended, the two-call protocol: asked of this UNFITTED
+ * state with op = fit_output, the call's rows, X's and y's columns; the member answers from its constructor words,
+ * KMeans' n_clusters, or refuses in its words), allocated here as that R matrix (out_dtype: the method's dtype, used
+ * when the member does not say) and written by the core. keywords: NULL, or the fit method's keywords as named
  * values (list(keys, kinds, numbers, integers, bits, texts, tuples): R/model.R `.ml_values`), checked by the core
  * at their stages (ABI 6). */
-SEXP ml_fit(SEXP state, SEXP X, SEXP y, SEXP weights, SEXP classes, SEXP fit_output, SEXP out_cols, SEXP out_dtype,
-            SEXP keywords) {
+SEXP ml_fit(SEXP state, SEXP X, SEXP y, SEXP weights, SEXP classes, SEXP fit_output, SEXP out_dtype, SEXP keywords) {
     ml_handle *h = ml_live(state);
     int64_t rows, cols, ny, ycols, nw, y_dtype;
     ml_matrix_shape(X, &rows, &cols);
     int64_t k = (int64_t)Rf_asInteger(classes);
     int64_t op = (int64_t)Rf_asInteger(fit_output);
-    int64_t oc = (int64_t)Rf_asInteger(out_cols);
     int64_t od = (int64_t)Rf_asInteger(out_dtype);
-    const void *yv = ml_y(y, k, &ny, &ycols, &y_dtype);
+    const void *yv = ml_y(y, &ny, &ycols, &y_dtype);
     const void *w = ml_weights(weights, &nw);
     ml_named kw = {0, NULL, NULL, NULL, NULL, NULL, NULL, NULL};
     if (!Rf_isNull(keywords)) {
@@ -623,23 +675,27 @@ SEXP ml_fit(SEXP state, SEXP X, SEXP y, SEXP weights, SEXP classes, SEXP fit_out
     SEXP out = R_NilValue;
     void *dst = NULL;
     int64_t dst_dtype = 0;
+    int64_t orows = 0, oc = 0;
     if (op != 0) {
-        if (oc < 0 || (od != MOJOLEARN_DTYPE_F32 && od != MOJOLEARN_DTYPE_I32)) Rf_error("mojolearn: fit output shape");
-        out = ml_result(rows, oc, od, &dst_dtype, &dst);
+        /* ASK (the unfitted state; flags 0: a fit output has no query), ALLOCATE, then the fit writes it */
+        int64_t asked = -1;
+        ML_CHECK("outputs", mojolearn_member_outputs(h->family, h->state, op, 0, rows, cols, ycols, &orows, &oc,
+                                                     &asked));
+        out = ml_result(orows, oc, asked >= 0 ? asked : od, &dst_dtype, &dst);
     }
     ML_CHECK("fit", mojolearn_member_fit(h->family, h->state, REAL(X), rows, cols, ML_R_MATRIX, yv, ny, ycols, y_dtype,
-                                         w, nw, MOJOLEARN_DTYPE_F64, k, 0, op, dst, op != 0 ? rows : 0,
-                                         op != 0 ? oc : 0, dst_dtype, kw.n, kw.keys, kw.kinds, kw.numbers,
-                                         kw.integers, kw.texts, kw.tuples));
+                                         w, nw, MOJOLEARN_DTYPE_F64, k, 0, op, dst, orows, oc, dst_dtype, kw.n,
+                                         kw.keys, kw.kinds, kw.numbers, kw.integers, kw.texts, kw.tuples));
     if (op == 0) return R_NilValue;
     UNPROTECT(1);
     return out;
 }
 
-/* One operation over a fitted state: a rows x (mojolearn_member_outputs columns) R matrix written by the core, or
- * (SCORE) one double. y only for SCORE: class codes when classes > 0, else doubles (a classifier fitted on numeric
- * labels takes the labels themselves). */
-SEXP ml_call(SEXP state, SEXP op_, SEXP X, SEXP y, SEXP classes, SEXP query_, SEXP weights) {
+/* One operation over a fitted state: an out_rows x out_cols R matrix (mojolearn_member_outputs: the two-call
+ * protocol, asked with this call's flags and rows) written by the core, or (SCORE) one double. y only for SCORE: the
+ * labels in the form the fit took them (text: one TEXT buffer; numbers: doubles), or a regressor's targets. A
+ * classifier fitted on text labels answers PREDICT with the class INDEX (int32): R/model.R maps it through classes_. */
+SEXP ml_call(SEXP state, SEXP op_, SEXP X, SEXP y, SEXP query_, SEXP weights) {
     ml_handle *h = ml_live(state);
     int64_t op = (int64_t)Rf_asInteger(op_);
     /* ABI 8: the method's query (ml_method's 7th word; -1 none) travels as mojolearn_member_call's flags = query + 1 */
@@ -647,7 +703,7 @@ SEXP ml_call(SEXP state, SEXP op_, SEXP X, SEXP y, SEXP classes, SEXP query_, SE
     int64_t flags = query >= 0 ? query + 1 : 0;
     int64_t rows, cols, ny = 0, ycols = 0, y_dtype = MOJOLEARN_DTYPE_F32;
     ml_matrix_shape(X, &rows, &cols);
-    const void *yv = ml_y(y, (int64_t)Rf_asInteger(classes), &ny, &ycols, &y_dtype);
+    const void *yv = ml_y(y, &ny, &ycols, &y_dtype);
     if (op == MOJOLEARN_OP_SCORE) {
         double value = 0.0;
         /* ABI 8 (lane PASS2-WIRE): score's sample_weight (NULL: none), doubles cast once by the core */
@@ -665,19 +721,64 @@ SEXP ml_call(SEXP state, SEXP op_, SEXP X, SEXP y, SEXP classes, SEXP query_, SE
     if (out_dtype < 0) out_dtype = MOJOLEARN_DTYPE_F32;
     void *dst = NULL;
     int64_t dst_dtype = 0;
-    SEXP out = ml_result(rows, out_cols, out_dtype, &dst_dtype, &dst);
+    SEXP out = ml_result(out_rows, out_cols, out_dtype, &dst_dtype, &dst);
     ML_CHECK("call", mojolearn_member_call(h->family, h->state, op, REAL(X), rows, cols, ML_R_MATRIX, NULL, 0, 0, 0,
-                                           NULL, 0, 0, dst, rows, out_cols, dst_dtype, flags, NULL));
+                                           NULL, 0, 0, dst, out_rows, out_cols, dst_dtype, flags, NULL));
     UNPROTECT(1);
     return out;
 }
 
 /* ---- attributes by name -------------------------------------------------------------------------- */
 
+/* A TEXT attribute (the classes_ of a fit on text labels; capi/mojolearn_core.h "SIZING BY DTYPE"): rows 1 x `bytes`
+ * = every value's UTF-8 bytes and its NUL, copied as stored (dst_dtype -1) into one R_alloc'd buffer and split at the
+ * NULs into a character vector (UTF-8 marked). Once per attribute read (R/model.R reads classes_ once after a fit). */
+static SEXP ml_text_attribute(ml_handle *h, const char *attribute, int64_t bytes) {
+    if (bytes <= 0) return Rf_allocVector(STRSXP, 0);
+    char *buf = (char *)ml_alloc(bytes, 1);
+    int64_t rows = 0, cols = 0, dtype = 0;
+    ML_CHECK("attribute", mojolearn_estimator_attribute(h->estimator, h->state, attribute, buf, bytes, -1, &rows,
+                                                        &cols, &dtype));
+    if (buf[bytes - 1] != '\0') Rf_error("mojolearn: the text attribute %s does not end with a NUL", attribute);
+    R_xlen_t n = 0;
+    for (int64_t i = 0; i < bytes; i++) n += buf[i] == '\0';
+    SEXP out = PROTECT(Rf_allocVector(STRSXP, n));
+    int64_t start = 0;
+    for (R_xlen_t k = 0; k < n; k++) {
+        int64_t len = (int64_t)strlen(buf + start);
+        SET_STRING_ELT(out, k, Rf_mkCharLenCE(buf + start, (int)len, CE_UTF8));
+        start += len + 1;
+    }
+    UNPROTECT(1);
+    return out;
+}
+
+/* A BYTE attribute (a Python bool or bool array: one byte 0 / 1 an element, copied as stored only): R's logical, a
+ * nonzero byte TRUE (a change of type; the header's rule). A rank-2 one is a logical matrix: the stored bytes are
+ * row-major, so element (i, j) is read from i * cols + j into R's column-major slot. Once per attribute read. */
+static SEXP ml_byte_attribute(ml_handle *h, const char *attribute, int64_t rank, int64_t rows, int64_t cols) {
+    int64_t n = rows * cols;
+    SEXP out = PROTECT(rank == 2 ? Rf_allocMatrix(LGLSXP, (int)rows, (int)cols) : Rf_allocVector(LGLSXP, (R_xlen_t)n));
+    if (n > 0) {
+        unsigned char *buf = (unsigned char *)ml_alloc(n, 1);
+        int64_t got = 0;
+        ML_CHECK("attribute", mojolearn_estimator_attribute(h->estimator, h->state, attribute, buf, n, -1, &rows,
+                                                            &cols, &got));
+        int *dst = LOGICAL(out);
+        int64_t r = rank == 2 ? rows : n, c = rank == 2 ? cols : 1;
+        for (int64_t i = 0; i < r; i++) {
+            for (int64_t j = 0; j < c; j++) dst[j * r + i] = buf[i * c + j] != 0;
+        }
+    }
+    UNPROTECT(1);
+    return out;
+}
+
 /* Fitted attribute `name` (the core says where it is and refuses an unknown name), written by the core in R's
  * dtype and layout (ABI 6): a matrix (rank 2) as a column-major double matrix; an integer scalar or vector (int32 /
- * int64: n_features_in_ ...) as an R integer vector; every other one (float32 / float64 values, the labels of
- * classes_) as a double vector. */
+ * int64: n_features_in_ ...) as an R integer vector; a TEXT one (the classes_ of a fit on text labels) as a
+ * character vector; a BYTE one (a bool) as a logical; every other one (float32 / float64 values, the numeric labels
+ * of classes_) as a double vector. */
 SEXP ml_attribute(SEXP state, SEXP name) {
     ml_handle *h = ml_live(state);
     const char *attribute = ml_string(name, "attribute");
@@ -689,6 +790,8 @@ SEXP ml_attribute(SEXP state, SEXP name) {
     if (rows < 0 || cols < 0 || rows > INT_MAX || cols > INT_MAX || rows * cols > (int64_t)R_XLEN_T_MAX) {
         Rf_error("mojolearn: attribute %s is %lld x %lld", attribute, (long long)rows, (long long)cols);
     }
+    if (dtype == MOJOLEARN_DTYPE_TEXT) return ml_text_attribute(h, attribute, rows * cols);
+    if (dtype == MOJOLEARN_DTYPE_U8) return ml_byte_attribute(h, attribute, rank, rows, cols);
     int whole = dtype == MOJOLEARN_DTYPE_I64 || dtype == MOJOLEARN_DTYPE_I32;
     SEXP out;
     void *dst;
@@ -826,11 +929,21 @@ SEXP ml_restore(SEXP estimator, SEXP keys, SEXP kinds, SEXP numbers, SEXP intege
     return ptr;
 }
 
-/* The numeric labels a saved classifier was fitted on (its classes_, read by R/model.R mojolearn_save_state), given
- * back to the restored state (mojolearn_member_labels_restore): R's doubles as they are, no copy. */
+/* The labels a saved classifier was fitted on (its classes_, read by R/model.R mojolearn_save_state), given back to
+ * the restored state (mojolearn_member_labels_restore): numeric labels as R's doubles (no copy), text labels packed
+ * once as TEXT (ml_text; ABI 9 amended), in the core's classes_ order as they were read. */
 SEXP ml_labels_restore(SEXP state, SEXP labels) {
     ml_handle *h = ml_live(state);
-    if (TYPEOF(labels) != REALSXP || XLENGTH(labels) < 1) Rf_error("mojolearn: the saved labels are a double vector");
+    if ((TYPEOF(labels) != REALSXP && TYPEOF(labels) != STRSXP) || XLENGTH(labels) < 1) {
+        Rf_error("mojolearn: the saved labels are a double or character vector");
+    }
+    if (TYPEOF(labels) == STRSXP) {
+        int64_t count = 0;
+        const void *text = ml_text(labels, "the saved classes", &count);
+        ML_CHECK("labels_restore", mojolearn_member_labels_restore(h->family, h->state, text, count,
+                                                                   MOJOLEARN_DTYPE_TEXT));
+        return R_NilValue;
+    }
     ML_CHECK("labels_restore", mojolearn_member_labels_restore(h->family, h->state, (const void *)REAL(labels),
                                                                (int64_t)XLENGTH(labels), MOJOLEARN_DTYPE_F64));
     return R_NilValue;
