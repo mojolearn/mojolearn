@@ -55,8 +55,8 @@
           "type": "truthy",
           "default": false,
           "pack": {"word": 9},
-          "rules": [
-            {"refuse_when": {"param": "assign_labels", "not_codes": [-1]}, "text": "NotImplementedError: mojolearn SpectralClustering: prediction_data with assign_labels={param_repr:assign_labels} is refused; the Nystrom predict (DEVIATION 2860) assigns by the k-means centroids"}
+          "refuse_when": [
+            {"if": {"all": [{"param": "@self", "truthy": true}, {"param": "assign_labels", "not_codes": [-1]}]}, "text": "NotImplementedError: mojolearn SpectralClustering: prediction_data with assign_labels={param_repr:assign_labels} is refused; the Nystrom predict (DEVIATION 2860) assigns by the k-means centroids"}
           ],
           "kind_texts": ["", "", "", "", ""],
           "stage": "fit",
@@ -81,9 +81,10 @@
           "none": 1.0,
           "pack": {"word": 10},
           "read_when": {"param": "affinity", "codes": [2]},
-          "refuse_unless_read": "NotImplementedError: mojolearn SpectralClustering: gamma is refused; it parameterizes the RBF affinity, and affinity is not 'rbf'",
-          "rules_after": [
-            {"refuse_when": {"param": "prediction_data", "truthy": true, "and": {"param": "affinity", "codes": [2, 3]}}, "text": "NotImplementedError: mojolearn SpectralClustering: prediction_data with affinity={param_repr:affinity} is refused; the Nystrom predict (DEVIATION 2860) carries the 'nearest_neighbors' and 'precomputed' affinities only"}
+          "unread_text": "NotImplementedError: mojolearn SpectralClustering: gamma is refused; it parameterizes the RBF affinity, and affinity is not 'rbf'",
+          "note": "FILE FIX refuse_unless_read -> unread_text; rules_after (the prediction_data / affinity pair) -> refuse_when, the kind phase (it fires whether gamma is read or not; the door checked it after gamma's own checks).",
+          "refuse_when": [
+            {"if": {"all": [{"param": "prediction_data", "truthy": true}, {"param": "affinity", "codes": [2, 3]}]}, "text": "NotImplementedError: mojolearn SpectralClustering: prediction_data with affinity={param_repr:affinity} is refused; the Nystrom predict (DEVIATION 2860) carries the 'nearest_neighbors' and 'precomputed' affinities only"}
           ],
           "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", ""],
           "stage": "fit",
@@ -273,7 +274,7 @@
           "none": 1.0,
           "pack": {"word": 10},
           "read_when": {"param": "affinity", "codes": [2]},
-          "refuse_unless_read": "NotImplementedError: mojolearn SpectralEmbedding: gamma is refused; it parameterizes an RBF affinity, and affinity is not 'rbf'",
+          "unread_text": "NotImplementedError: mojolearn SpectralEmbedding: gamma is refused; it parameterizes an RBF affinity, and affinity is not 'rbf'",
           "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", ""],
           "min": {"value": 0, "inclusive": false, "text": "mojolearn SpectralEmbedding: gamma must be positive"},
           "nan_refused": true,
@@ -294,15 +295,20 @@
         },
         {
           "name": "eigen_tol",
-          "type": "number",
+          "type": "union",
           "default": null,
           "none": 9.999999747378752e-06,
-          "auto": {"spelling": "auto", "number": 9.999999747378752e-06, "other_text_text": "mojolearn SpectralEmbedding: eigen_tol={repr} must be 'auto' or a positive float"},
           "pack": {"word": 5},
+          "forms": [
+            {"accept": "none"},
+            {"accept": "spelling", "spellings": {"auto": 0}, "enum_text": "mojolearn SpectralEmbedding: eigen_tol={repr} must be 'auto' or a positive float", "words": {"5": 9.999999747378752e-06}},
+            {"accept": "number",
+             "min": {"value": 0, "inclusive": false, "text": "mojolearn SpectralEmbedding: eigen_tol must be a positive finite float or 'auto', got {repr} (0 disables the Lanczos convergence test, DEVIATION 890)"},
+             "max": {"value": 1.7976931348623157e308, "inclusive": true, "text": "mojolearn SpectralEmbedding: eigen_tol must be a positive finite float or 'auto', got {repr} (0 disables the Lanczos convergence test, DEVIATION 890)"},
+             "nan_refused": true}
+          ],
+          "note": "FILE FIX auto {spelling auto, number 1e-5 as float32, other_text_text}: None (the param's none) and 'auto' pack 1e-5 rounded to float32; another str the enum_text; a number its range (the param's pack).",
           "kind_texts": ["", "", "", "", ""],
-          "min": {"value": 0, "inclusive": false, "text": "mojolearn SpectralEmbedding: eigen_tol must be a positive finite float or 'auto', got {repr} (0 disables the Lanczos convergence test, DEVIATION 890)"},
-          "max": {"value": 1.7976931348623157e308, "inclusive": true, "text": "mojolearn SpectralEmbedding: eigen_tol must be a positive finite float or 'auto', got {repr} (0 disables the Lanczos convergence test, DEVIATION 890)"},
-          "nan_refused": true,
           "stage": "fit",
           "value": "float|str|None",
           "doc": "Convergence tolerance of the Lanczos eigensolver; 'auto' or None uses 1e-5."

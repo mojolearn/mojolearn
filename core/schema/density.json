@@ -37,7 +37,7 @@
           "type": "enum",
           "default": "auto",
           "spellings": {"auto": 0},
-          "none_ok": true,
+          "note": "none_ok: None is accepted (kind_texts[4] empty).",
           "enum_text": "mojolearn KernelDensity: algorithm={repr} is refused; this is cuML's brute-force KDE, there is no tree to choose",
           "kind_texts": [
             "mojolearn KernelDensity: algorithm={repr} is refused; this is cuML's brute-force KDE, there is no tree to choose",
@@ -96,11 +96,12 @@
         },
         {
           "name": "kernel",
-          "type": "enum",
+          "type": "hook",
+          "hook": "core/density_schema.mojo kde_name_hook",
           "default": "gaussian",
           "pack": {"word": 2},
           "spellings": {"gaussian": 0, "tophat": 1, "epanechnikov": 2, "exponential": 3, "linear": 4, "cosine": 5},
-          "unknown_as_text": {"code": -1, "length_word": 4},
+          "note": "FILE FIX unknown_as_text {code -1, length_word 4}: a name outside the table travels as text: the hook (C16, READER) packs its code, or -1 with the name's byte length in word 4 and its bytes after the estimator's words.",
           "kind_texts": [
             "mojolearn KernelDensity: kernel and metric are names",
             "mojolearn KernelDensity: kernel and metric are names",
@@ -114,11 +115,12 @@
         },
         {
           "name": "metric",
-          "type": "enum",
+          "type": "hook",
+          "hook": "core/density_schema.mojo kde_name_hook",
           "default": "euclidean",
           "pack": {"word": 3},
           "spellings": {"euclidean": 0, "l2": 1, "sqeuclidean": 2, "l1": 3, "cityblock": 4, "manhattan": 5, "chebyshev": 6, "cosine": 7, "minkowski": 8},
-          "unknown_as_text": {"code": -1, "length_word": 5},
+          "note": "FILE FIX unknown_as_text {code -1, length_word 5}: as kernel's, the length in word 5.",
           "kind_texts": [
             "mojolearn KernelDensity: kernel and metric are names",
             "mojolearn KernelDensity: kernel and metric are names",
@@ -132,10 +134,11 @@
         },
         {
           "name": "metric_params",
-          "type": "dict",
+          "type": "hook",
+          "hook": "core/density_schema.mojo kde_metric_params_hook",
           "default": null,
-          "dict_rule": "kde_metric_params",
-          "count_text": "mojolearn KernelDensity: only metrics with a single argument are supported (cuML raises the same, kernel_density.py:304-306)",
+          "dict_keys": "text",
+          "note": "FILE FIX dict_rule kde_metric_params: the hook (C16, READER) reads the DICT value (text keys) and refuses more than one argument with 'mojolearn KernelDensity: only metrics with a single argument are supported (cuML raises the same, kernel_density.py:304-306)'.",
           "kind_texts": ["", "", "", "", ""],
           "stage": "fit",
           "value": "dict|None",
@@ -166,7 +169,7 @@
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "sample_weight:F32[n]?"], "output": "self"},
         {"name": "score_samples", "op": "SCORE_SAMPLES", "inputs": ["X:F32[n,d]"], "output": "F32[n]"},
         {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]"], "output": "F64"},
-        {"name": "sample", "op": "SAMPLE", "inputs": [], "output": "F32[s,d]"}
+        {"name": "sample", "op": "PREDICT", "inputs": [], "output": "F32[s,d]", "c_pending": "NotImplementedError: mojolearn core C API: KernelDensity.sample is not served yet (its n_samples and random_state arguments: a query keyword method, 4.2)"}
       ],
       "attributes": [
         {"name": "n_samples_fit_", "shape_query": "rows", "shape": "scalar", "dtype": "I64", "doc": "Number of training rows."},
@@ -202,7 +205,7 @@
         {
           "name": "metric",
           "type": "enum",
-          "fold_case": true,
+          "fold": "lower",
           "text_of_any": true,
           "default": "euclidean",
           "pack": {"word": 3},
@@ -226,7 +229,8 @@
           "pack": {"word": 4},
           "spellings": {"brute": 0, "rbc": 1},
           "enum_text": "mojolearn DBSCAN: algorithm={repr} is refused; it must be one of ['brute', 'rbc']. Both name an eps-neighborhood SEARCH: 'rbc' is the random ball cover (the default, DEVIATION 35) and 'brute' is the fused all-pairs scan. scikit-learn's 'kd_tree' and 'ball_tree' are not offered because a recursive, data-dependent tree descent is the wrong shape for a GPU -- divergent branches and pointer chasing instead of coalesced reads -- and its pruning decays past about ten features anyway. The ball cover prunes arithmetically over two flat arrays and measured 2.7x-27x over brute force at 16k-200k rows on this hardware; see the class docstring",
-          "pair_refused": {"rule": "dbscan_method_accepts", "with": "metric", "text": "mojolearn DBSCAN: metric={metric_repr} with algorithm={repr} is refused. The ball cover computes Euclidean distances for its landmark radii and its three pruning bounds (neighbors/impl/ball_cover/) against the radius itself, so it serves 'euclidean' only ('cosine' compares unit rows against 2 * eps, a threshold the index does not take). Pass algorithm='brute', which serves this metric. This is a scope boundary and not a property of the algorithm: the ball cover's pruning rests on the triangle inequality, which L1 satisfies, so an L1 index is reachable work in that lane"},
+          "refuse_when": [{"if": {"all": [{"param": "@self", "in": ["rbc"]}, {"param": "metric", "not_codes": [0, 3]}]}, "text": "mojolearn DBSCAN: metric={param_repr:metric} with algorithm={repr} is refused. The ball cover computes Euclidean distances for its landmark radii and its three pruning bounds (neighbors/impl/ball_cover/) against the radius itself, so it serves 'euclidean' only ('cosine' compares unit rows against 2 * eps, a threshold the index does not take). Pass algorithm='brute', which serves this metric. This is a scope boundary and not a property of the algorithm: the ball cover's pruning rests on the triangle inequality, which L1 satisfies, so an L1 index is reachable work in that lane"}],
+          "note": "FILE FIX pair_refused dbscan_method_accepts (Q7 settled by reading core/dbscan_native_state.mojo:62-65: 'rbc' accepts metric codes 0 and 3, 'brute' every code).",
           "kind_texts": [
             "mojolearn DBSCAN: algorithm={repr} is refused; it must be one of ['brute', 'rbc']. Both name an eps-neighborhood SEARCH: 'rbc' is the random ball cover (the default, DEVIATION 35) and 'brute' is the fused all-pairs scan. scikit-learn's 'kd_tree' and 'ball_tree' are not offered because a recursive, data-dependent tree descent is the wrong shape for a GPU -- divergent branches and pointer chasing instead of coalesced reads -- and its pruning decays past about ten features anyway. The ball cover prunes arithmetically over two flat arrays and measured 2.7x-27x over brute force at 16k-200k rows on this hardware; see the class docstring",
             "mojolearn DBSCAN: algorithm={repr} is refused; it must be one of ['brute', 'rbc']. Both name an eps-neighborhood SEARCH: 'rbc' is the random ball cover (the default, DEVIATION 35) and 'brute' is the fused all-pairs scan. scikit-learn's 'kd_tree' and 'ball_tree' are not offered because a recursive, data-dependent tree descent is the wrong shape for a GPU -- divergent branches and pointer chasing instead of coalesced reads -- and its pruning decays past about ten features anyway. The ball cover prunes arithmetically over two flat arrays and measured 2.7x-27x over brute force at 16k-200k rows on this hardware; see the class docstring",
@@ -243,7 +247,8 @@
           "type": "number",
           "default": 0.5,
           "pack": {"word": 1},
-          "pair_refused_before": {"rule": "dbscan_check_prediction", "params": ["metric", "prediction_data"], "text": "mojolearn DBSCAN: prediction_data=True with metric='precomputed' is refused by name: predict needs each query's distances to the core samples, which a distance matrix over the training rows does not give"},
+          "refuse_when": [{"if": {"all": [{"param": "metric", "codes": [3]}, {"param": "prediction_data", "truthy": true}]}, "text": "mojolearn DBSCAN: prediction_data=True with metric='precomputed' is refused by name: predict needs each query's distances to the core samples, which a distance matrix over the training rows does not give"}],
+          "note": "FILE FIX pair_refused_before dbscan_check_prediction (Q7: cluster/dbscan_door_run.mojo:36-41): before eps's own check.",
           "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"],
           "min": {"value": 0, "inclusive": false, "text": "mojolearn DBSCAN eps must be positive"},
           "nan_refused": true,
