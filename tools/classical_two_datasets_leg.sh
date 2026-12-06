@@ -412,7 +412,7 @@ PYV
     wants svc && BUILDS="$BUILDS build_svm.sh"
     for b in $BUILDS; do
         run "build-${b%.sh}" env MOJOLEARN_NUMERIC_MODE=identical MOJOLEARN_SKIP_BUILD_GATE=1 \
-            MOJOLEARN_COMPILE_JOBS="$JOBS" timeout -k 30 1500 sh "bindings/$b"
+            MOJOLEARN_COMPILE_JOBS="${MOJOLEARN_COMPILE_JOBS:-1}" timeout -k 30 1500 sh "bindings/$b"
     done
     ls -la bindings/mojolearn/identical > "$OUT/identical_bindings.txt" 2>&1
     for so in bindings/mojolearn/identical/*.so; do

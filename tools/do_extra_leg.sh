@@ -636,7 +636,7 @@ pixi run mojo --version > "$OUT/mojo_version.txt" 2>&1 || true
 
 if [ "@GATES@" = "1" ]; then
     # GATE 1: the device kernel's own invariance gates, on this silicon.
-    tools/with_identical_mode.sh pixi run mojo run -I . \
+    tools/with_identical_mode.sh pixi run mojo run -j ${MOJOLEARN_COMPILE_JOBS:-1} -I . \
         gemm/checks/gemm_device_check.mojo > "$OUT/device_check.log" 2>&1
     echo "device_check_exit=$?" >> "$OUT/leg.txt"
     # GATE 2: the card, through tools/gemm_card.sh as on every other column.

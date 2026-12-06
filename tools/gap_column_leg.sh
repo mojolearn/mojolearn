@@ -323,7 +323,7 @@ bincache_report() {
 build() {
     # shellcheck disable=SC2086  # $BINCACHE is one word or three, split on purpose
     run "$1" timeout "$(cap 420)" env MOJOLEARN_NUMERIC_MODE=identical MOJOLEARN_SKIP_BUILD_GATE=1 \
-        MOJOLEARN_COMPILE_JOBS="$JOBS" $BINCACHE "bindings/$1.sh"
+        MOJOLEARN_COMPILE_JOBS="${MOJOLEARN_COMPILE_JOBS:-1}" $BINCACHE "bindings/$1.sh"
 }
 # `env -u MOJOLEARN_GPU_ARCHS` comes FIRST and not as decoration: this file
 # exports that variable and bindings/build_host_family.sh REFUSES a CPU build

@@ -118,7 +118,7 @@ for tpb in $ARMS; do
   DEF=""
   [ "$tpb" != shipped ] && DEF="-D MOJOLEARN_ET_TPB_$tpb=1"
   echo "et_profile: build tpb=$tpb $(date +%T)"
-  if ! ${NICE:-} pixi run mojo build -I . $DEF extratrees/bench/fit_once.mojo \
+  if ! ${NICE:-} pixi run mojo build -j ${MOJOLEARN_COMPILE_JOBS:-1} -I . $DEF extratrees/bench/fit_once.mojo \
         -o "build/et_fit_once_tpb$tpb" > "$OUT/build_tpb$tpb.log" 2>&1; then
     echo "et_profile: BUILD FAILED tpb=$tpb"; grep -m3 "error" "$OUT/build_tpb$tpb.log"; continue
   fi

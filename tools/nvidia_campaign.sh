@@ -49,16 +49,16 @@ trap 'printf "%s\n" "$rc" > "$OUT/exit_code"' EXIT
 run umap-mamba-followup 900 env MOJOLEARN_FOLLOWUP_OUT="$OUT/followup" \
     bash tools/umap_mamba_followup.sh
 run transformer-corpus 180 pixi run -e skgpu python transformer/corpus/gen_corpus.py
-run transformer-forward 300 env MOJOLEARN_IDENTITY_TRACE="$OUT/transformer-forward.card" pixi run mojo run -D MOJOLEARN_NUMERIC_IDENTICAL=1 \
+run transformer-forward 300 env MOJOLEARN_IDENTITY_TRACE="$OUT/transformer-forward.card" pixi run mojo run -j ${MOJOLEARN_COMPILE_JOBS:-1} -D MOJOLEARN_NUMERIC_IDENTICAL=1 \
     -I . transformer/checks/transformer_check.mojo
-run transformer-backward 300 env MOJOLEARN_IDENTITY_TRACE="$OUT/transformer-backward.card" pixi run mojo run -D MOJOLEARN_NUMERIC_IDENTICAL=1 \
+run transformer-backward 300 env MOJOLEARN_IDENTITY_TRACE="$OUT/transformer-backward.card" pixi run mojo run -j ${MOJOLEARN_COMPILE_JOBS:-1} -D MOJOLEARN_NUMERIC_IDENTICAL=1 \
     -I . transformer/checks/transformer_backward_check.mojo
 if run build-transformer-identical 240 bash bindings/build_transformer.sh; then
     run transformer-api 180 pixi run -e skgpu python bindings/mojolearn/tests/test_transformer_surface.py
 fi
-run gemv-candidate 240 env MOJOLEARN_GEMV_LAYOUT_LARGE=1 pixi run mojo run -D MOJOLEARN_NUMERIC_IDENTICAL=1 \
+run gemv-candidate 240 env MOJOLEARN_GEMV_LAYOUT_LARGE=1 pixi run mojo run -j ${MOJOLEARN_COMPILE_JOBS:-1} -D MOJOLEARN_NUMERIC_IDENTICAL=1 \
     -I . bench/gemv_serial_layout_main.mojo
-run knn-layout-candidate 240 env MOJOLEARN_KNN_LAYOUT_LARGE=1 pixi run mojo run -D MOJOLEARN_NUMERIC_IDENTICAL=1 \
+run knn-layout-candidate 240 env MOJOLEARN_KNN_LAYOUT_LARGE=1 pixi run mojo run -j ${MOJOLEARN_COMPILE_JOBS:-1} -D MOJOLEARN_NUMERIC_IDENTICAL=1 \
     -I . bench/knn_index_layout_main.mojo
 
 # One active compiler at a time. Partial builds produce explicit lane
@@ -121,7 +121,7 @@ seq_ready=1
 for mode in fast identical; do
     define=()
     [[ "$mode" = identical ]] && define=(-D MOJOLEARN_NUMERIC_IDENTICAL=1)
-    run "build-sequence-$mode" 300 pixi run mojo build "${define[@]}" -I . \
+    run "build-sequence-$mode" 300 pixi run mojo build -j ${MOJOLEARN_COMPILE_JOBS:-1} "${define[@]}" -I . \
         bench/speed/seq_speed_main.mojo -o "$OUT/bin/seq-$mode" || seq_ready=0
 done
 if [[ "$seq_ready" = 1 ]]; then

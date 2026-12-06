@@ -206,7 +206,7 @@ def main():
     comptime assert POLICY_BUILD == $want, "apple target probe: not the expected kind of build"
     print("apple target probe")
 PROBE
-        if limited 600 pixi run mojo build --emit llvm --no-optimization $flags $target -I . -I bindings \
+        if limited 600 pixi run mojo build -j "$cores" --emit llvm --no-optimization $flags $target -I . -I bindings \
             "$out/probe-$KEY.mojo" -o "$out/probe-$KEY.ll" > "$out/probe-$KEY.log" 2>&1; then
             probe=" apple_target=yes"
         else

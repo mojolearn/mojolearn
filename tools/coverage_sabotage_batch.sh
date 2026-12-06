@@ -232,13 +232,15 @@ APPLIED=1
 # MOJOLEARN_COMPILE_JOBS=1, one core of a rented box busy): the batch's binding builds are independent
 # (each writes its own .so), so they all start at once and share the allocation's cores
 # (SAB_CORES, default alloc_cores of tools/ops/box_cores_lib.sh: the cgroup quota, not the host's CPUs),
-# each with MOJOLEARN_COMPILE_JOBS = cores. (2026-11-23, nvc1-0003: at cores / builds the builds of a batch kept
-# mean 1.7 to 3.2 of 14 cores busy; one binding's `mojo build -j` does not fill its share, so each build may use
-# every core and the kernel shares them. -j is a thread cap, not a reservation.)
+# each with ONE compiler thread since 2026-12-06 (AGENTS.md "Compiles": a build at more threads came out with wrong
+# constants; MOJOLEARN_COMPILE_JOBS overrides). Until then each took MOJOLEARN_COMPILE_JOBS = cores (2026-11-23,
+# nvc1-0003: at cores / builds a batch kept mean 1.7 to 3.2 of 14 cores busy). A batch's builds start at once, so
+# a batch with fewer builds than cores leaves cores idle; the GPU job's prebuild (tools/sabotage_prebuild.py) packs
+# every batch's builds across the allocation.
 . "$ROOT/tools/ops/box_cores_lib.sh"
 CORES=${SAB_CORES:-$(alloc_cores)}
 NB=$(echo "$BUILDS" | tr ',' '\n' | grep -c .)
-CJ=$CORES; [ "$CJ" -lt 1 ] && CJ=1
+CJ=${MOJOLEARN_COMPILE_JOBS:-1}
 log "BUILDS $NB at once, MOJOLEARN_COMPILE_JOBS=$CJ each, cores $CORES"
 # PREBUILT (lane sab-triage-1, 2026-11-26; tools/sabotage_prebuild.py): the GPU job compiles every batch's patched
 # bindings ahead, in scratch worktrees over all the allocation's cores, while the batches before it run. The batch

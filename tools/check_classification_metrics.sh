@@ -16,7 +16,7 @@ for mode in fast identical; do
     set --
     if [ "$mode" = identical ]; then set -- -D MOJOLEARN_NUMERIC_IDENTICAL=1; fi
     echo "BUILD native $mode"
-    pixi run mojo build -I . "$@" metrics/checks/classification_metrics_check.mojo \
+    pixi run mojo build -j ${MOJOLEARN_COMPILE_JOBS:-1} -I . "$@" metrics/checks/classification_metrics_check.mojo \
         -o "build/classification_metrics/$mode" > "$out/$mode.build.log" 2>&1
     "build/classification_metrics/$mode" > "$out/$mode.run.log" 2>&1
     echo "PASS native $mode"

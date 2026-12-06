@@ -7,9 +7,13 @@
 # lane gets its NVIDIA/AMD digests without re-fitting every row. Everything
 # logs in a NEW /root/results-merged-* directory (BOX_OUT_DIR overrides it).
 # BOX_REPO_DIR defaults to /root/mojolearn and must already be clean at <sha>.
-# Sets build serially: merged-set peak memory has no qualified parallel budget.
-# Compiler workers follow bindings/linux/build_sets.sh: AMD GPU 8, NVIDIA 2,
-# host 2. BOX_GPU_COMPILE_JOBS / BOX_HOST_COMPILE_JOBS override individual sets.
+# Sets build one after another; inside a set, ONE COMPILER THREAD PER UNIT,
+# UNITS SIDE BY SIDE (AGENTS.md "Compiles", Andrew 2026-12-06): each group
+# compiles with one thread (MOJOLEARN_COMPILE_JOBS, default 1, as
+# bindings/linux/build_sets.sh) and BOX_BUILD_UNITS groups (default: the
+# allocation's cores and memory, tools/build_sizing.py --layout merged) build at
+# once. BOX_GPU_COMPILE_JOBS / BOX_HOST_COMPILE_JOBS / MOJOLEARN_AMD_COMPILE_JOBS
+# override individual sets.
 # Old installed sets are preserved under previous/ before new sets activate.
 #
 # SMALL COMPILES (2026-11-04). Each set builds ONE GROUP AT A TIME through
@@ -120,18 +124,27 @@ else
   LABEL=nvidia-${GPU:-gpu}-$ARCH
   NGPU=$(nvidia-smi -L 2>/dev/null | grep -c '^GPU ')
 fi
-# Match the release worker policy, independently of set concurrency. Its AMD
-# evidence records a merged -j1 compiler crash and a successful -j8 build.
-# A caller's generic MOJOLEARN_COMPILE_JOBS must not silently put AMD back on
-# that known failing default or change the byte-stable host worker policy.
-GPU_COMPILE_JOBS=2
-if [ "$V" = amd ]; then GPU_COMPILE_JOBS=${MOJOLEARN_AMD_COMPILE_JOBS:-8}; fi
+# Match the release worker policy (bindings/linux/build_sets.sh): ONE compiler
+# thread per group on every vendor and the host set since 2026-12-06 (a build at
+# the compiler's default thread count came out with wrong constants). Until
+# then AMD 8, NVIDIA and host 2 (the 2026-10-20 AMD -j 1 crash was the
+# whole-tier merged compile, split into groups since 0.8.59).
+GPU_COMPILE_JOBS=${MOJOLEARN_COMPILE_JOBS:-1}
+if [ "$V" = amd ]; then GPU_COMPILE_JOBS=${MOJOLEARN_AMD_COMPILE_JOBS:-$GPU_COMPILE_JOBS}; fi
 GPU_COMPILE_JOBS=${BOX_GPU_COMPILE_JOBS:-$GPU_COMPILE_JOBS}
-HOST_COMPILE_JOBS=${BOX_HOST_COMPILE_JOBS:-2}
+HOST_COMPILE_JOBS=${BOX_HOST_COMPILE_JOBS:-${MOJOLEARN_COMPILE_JOBS:-1}}
 for workers in "$GPU_COMPILE_JOBS" "$HOST_COMPILE_JOBS"; do
   [[ $workers =~ ^[1-9][0-9]?$ && $workers -le 32 ]] || die "per-set compiler workers must be 1..32"
 done
-st "label $LABEL gpus=$NGPU; concurrent sets=1; compiler workers gpu=$GPU_COMPILE_JOBS host=$HOST_COMPILE_JOBS"
+# Groups at once inside a set: BOX_BUILD_UNITS, else sized from this box (every usable core, bounded by the
+# recorded merged-group peak per unit), else nproc.
+BUILD_UNITS=${BOX_BUILD_UNITS:-}
+if [ -z "$BUILD_UNITS" ]; then
+  BUILD_UNITS=$(python3 tools/build_sizing.py --jobs auto --layout merged --shell 2>/dev/null | sed -n 's/^BUILD_JOBS=//p')
+  [ -n "$BUILD_UNITS" ] || BUILD_UNITS=$(nproc 2>/dev/null || echo 1)
+fi
+[[ $BUILD_UNITS =~ ^[1-9][0-9]{0,2}$ ]] || die "BOX_BUILD_UNITS must be 1..999"
+st "label $LABEL gpus=$NGPU; concurrent sets=1; groups at once=$BUILD_UNITS; compiler threads per group gpu=$GPU_COMPILE_JOBS host=$HOST_COMPILE_JOBS"
 printf 'commit\t%s\nvendor\t%s\narch\t%s\nbuilds\t%s\njobs\t1\ngpu_compile_jobs\t%s\nhost_compile_jobs\t%s\n' \
   "$SHA" "$V" "$ARCH" "$BOX_BUILDS" "$GPU_COMPILE_JOBS" "$HOST_COMPILE_JOBS" > "$O/run.tsv"
 case ${BOX_BINCACHE:-1} in 0|1) ;; *) die "BOX_BINCACHE must be 0 or 1";; esac
@@ -201,14 +214,26 @@ mb() {
   group_env "$dir"
   local plan
   plan=$("$PY" tools/merged_bindings.py plan --dir "$dir" --platform linux --byte-lm 1) && [ -n "$plan" ] || rc=2
-  while [ "$rc" = 0 ] && read -r stem cls members; do
-    group_args "$kind" "$stem" "$dir"
-    local cmd=(env "${GENV[@]}" MOJOLEARN_BINCACHE_OUTPUTS="$STAGE/$dir/$stem.so" pixi run -q python3 tools/bincache.py
-      build bindings/merged_build.sh "${GARGS[@]}")
-    printf '%q ' "${cmd[@]}" >> "$O/build-$tag.command"; printf '\n' >> "$O/build-$tag.command"
-    "${TIMEV[@]}" "${cmd[@]}" >> "$O/build-$tag.log" 2>> "$O/build-$tag.time" || rc=$?
-    n=$((n + 1))
-  done <<< "$plan"
+  # The set's groups are independent units (each its own .so, root and cache key): BUILD_UNITS at once, one
+  # compiler thread each; each group's exit code goes to its own file and the first non-zero decides rc.
+  mkdir -p "$O/rc-$tag"
+  if [ "$rc" = 0 ]; then
+    while read -r stem cls members; do
+      group_args "$kind" "$stem" "$dir"
+      local cmd=(env "${GENV[@]}" MOJOLEARN_BINCACHE_OUTPUTS="$STAGE/$dir/$stem.so" pixi run -q python3 tools/bincache.py
+        build bindings/merged_build.sh "${GARGS[@]}")
+      printf '%q ' "${cmd[@]}" >> "$O/build-$tag.command"; printf '\n' >> "$O/build-$tag.command"
+      ( "${TIMEV[@]}" "${cmd[@]}" >> "$O/build-$tag.log" 2>> "$O/build-$tag.time"; echo $? > "$O/rc-$tag/$stem" ) &
+      n=$((n + 1))
+      while [ "$(jobs -rp | wc -l)" -ge "$BUILD_UNITS" ]; do wait -n || true; done
+    done <<< "$plan"
+    wait
+    while read -r stem cls members; do
+      local r
+      r=$(cat "$O/rc-$tag/$stem" 2>/dev/null || echo 2)
+      [ "$rc" != 0 ] || [ "$r" = 0 ] || rc=$r
+    done <<< "$plan"
+  fi
   if [ "$rc" = 0 ]; then
     # Place the staged files and write the set's index from the plan (a cache
     # hit places the binary only; merged_build.sh indexes what it compiled).
@@ -298,7 +323,7 @@ job_dist() {
   for c in byte_lm_layer_pool byte_lm_model_pool ordered_gradient gram_parallel dot_parallel gmm_parallel \
            iforest_parallel svm_parallel gp_parallel; do
     # The flags of tools/parallel_cloud_leg.sh's ordered-gradient phase.
-    run $D native-$c 2400 pixi run -q mojo run --target-accelerator $ARCH -D MOJOLEARN_NUMERIC_IDENTICAL=1 \
+    run $D native-$c 2400 pixi run -q mojo run -j ${MOJOLEARN_COMPILE_JOBS:-1} --target-accelerator $ARCH -D MOJOLEARN_NUMERIC_IDENTICAL=1 \
       -I . training/checks/${c}_check.mojo
   done
   [ -f $CORPUS ] || st "DIST corpus gates SKIP: $CORPUS not staged (tools/stage_from_r2.sh ... corpus/enwik8/input.txt)"

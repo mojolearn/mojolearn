@@ -101,7 +101,7 @@ export MOJOLEARN_GPU_ARCHS
 build() {  # <script> <so>
     _t0=$(date +%s)
     MOJOLEARN_NUMERIC_MODE=identical MOJOLEARN_SKIP_BUILD_GATE=1 \
-        MOJOLEARN_COMPILE_JOBS="$JOBS" \
+        MOJOLEARN_COMPILE_JOBS="${MOJOLEARN_COMPILE_JOBS:-1}" \
         timeout -k 30 2700 bash "bindings/$1" > "$OUT/logs/$1.log" 2>&1
     _rc=$?
     status "build.$1" "$_rc s=$(( $(date +%s) - _t0 ))"

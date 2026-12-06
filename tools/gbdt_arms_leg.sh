@@ -192,7 +192,7 @@ build() {  # <mode> <set> <script> <so> <defines>
     mkdir -p "$_dir"
     rm -f "$_dir/$_so"
     _t0=$(date +%s)
-    MOJOLEARN_NUMERIC_MODE=$_mode MOJOLEARN_SKIP_BUILD_GATE=1 MOJOLEARN_COMPILE_JOBS=$JOBS \
+    MOJOLEARN_NUMERIC_MODE=$_mode MOJOLEARN_SKIP_BUILD_GATE=1 MOJOLEARN_COMPILE_JOBS=${MOJOLEARN_COMPILE_JOBS:-1} \
         MOJOLEARN_EXTRA_DEFINES="$_defs" \
         timeout -k 30 1200 bash "$_script" > "$G/logs/build.$_mode.$_set.$_so.log" 2>&1
     _rc=$?
@@ -234,7 +234,7 @@ fi
 # ---------------------------------------------------------------- checks (parallel, then wait)
 check() {  # <name> <mojo run args...>
     _n=$1; shift
-    ( timeout -k 30 1200 pixi run mojo run -I . "$@" > "$G/checks/$_n.log" 2>&1; echo "$?" > "$G/checks/$_n.exit" ) &
+    ( timeout -k 30 1200 pixi run mojo run -j ${MOJOLEARN_COMPILE_JOBS:-1} -I . "$@" > "$G/checks/$_n.log" 2>&1; echo "$?" > "$G/checks/$_n.exit" ) &
 }
 DI="-D MOJOLEARN_NUMERIC_IDENTICAL=1"
 # pixi.toml: check-gbdt-per-round (2550 ON), -2550-host-copy (2550 opted out). The 2551 OFF side
@@ -277,7 +277,7 @@ if [ "$_ri" != 0 ] || [ "$_rf" != 0 ]; then
     status import_first_try "identical=$_ri fast=$_rf"
     for _t in $TIERS; do
         for b in rf trees; do
-            MOJOLEARN_NUMERIC_MODE=$_t MOJOLEARN_SKIP_BUILD_GATE=1 MOJOLEARN_COMPILE_JOBS=$JOBS \
+            MOJOLEARN_NUMERIC_MODE=$_t MOJOLEARN_SKIP_BUILD_GATE=1 MOJOLEARN_COMPILE_JOBS=${MOJOLEARN_COMPILE_JOBS:-1} \
                 timeout -k 30 900 bash "bindings/build_$b.sh" > "$G/logs/build.$_t.$b.log" 2>&1
         done
         imp "$_t"

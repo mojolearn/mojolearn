@@ -736,9 +736,10 @@ def plan(arm):
     if host:
         print("cp -R $CLEAN $SAB")
         for b in host:
-            print(f"MOJOLEARN_HOST_OUTDIR=$SAB MOJOLEARN_COMPILE_JOBS=$CORES sh bindings/{b}.sh")
+            # one compiler thread per unit (AGENTS.md "Compiles", 2026-12-06); several builds may run side by side
+            print(f"MOJOLEARN_HOST_OUTDIR=$SAB MOJOLEARN_COMPILE_JOBS=1 sh bindings/{b}.sh")
     for b in device:
-        print(f"MOJOLEARN_COMPILE_JOBS=$CORES sh bindings/{b}.sh   # device binding, into this scratch tree")
+        print(f"MOJOLEARN_COMPILE_JOBS=1 sh bindings/{b}.sh   # device binding, into this scratch tree")
     print(f"MOJOLEARN_HOST_DIR={'$SAB' if host else '$CLEAN'} python3 tools/identity_break.py --lanes {lanes} "
           f"--repeats 1 {sides.format(t='sab')}")
     print("# 4. restore the saved clean native files and revert the source patch; retain the faulted files/logs")

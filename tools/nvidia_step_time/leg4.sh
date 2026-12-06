@@ -62,12 +62,12 @@ AB_REF=ref $S ab narrowonly MOJOLEARN_GEMM_NO_WINDOW_ADMIT=1
 $S ptx head
 for c in gemm_backward_check; do
     t0=$(date +%s)
-    pixi run mojo run -D MOJOLEARN_NUMERIC_IDENTICAL=1 -D MOJOLEARN_COLUMN_NVIDIA --target-accelerator "$MOJOLEARN_GPU_ARCHS" \
+    pixi run mojo run -j ${MOJOLEARN_COMPILE_JOBS:-1} -D MOJOLEARN_NUMERIC_IDENTICAL=1 -D MOJOLEARN_COLUMN_NVIDIA --target-accelerator "$MOJOLEARN_GPU_ARCHS" \
         -I . gemm/checks/$c.mojo > "$OUT/$c.log" 2>&1
     say "$c exit=$? secs=$(( $(date +%s) - t0 )): $(tail -1 "$OUT/$c.log" | cut -c1-200)"
 done
 t0=$(date +%s)
-pixi run mojo run -D MOJOLEARN_NUMERIC_IDENTICAL=1 -D MOJOLEARN_COLUMN_NVIDIA -D MOJOLEARN_STEP_PHASE_TIMERS=1 --target-accelerator "$MOJOLEARN_GPU_ARCHS" \
+pixi run mojo run -j ${MOJOLEARN_COMPILE_JOBS:-1} -D MOJOLEARN_NUMERIC_IDENTICAL=1 -D MOJOLEARN_COLUMN_NVIDIA -D MOJOLEARN_STEP_PHASE_TIMERS=1 --target-accelerator "$MOJOLEARN_GPU_ARCHS" \
     -I . gemm/checks/gemm_workspace_check.mojo > "$OUT/gemm_workspace_check.log" 2>&1
 say "gemm_workspace_check exit=$? secs=$(( $(date +%s) - t0 )): $(tail -1 "$OUT/gemm_workspace_check.log" | cut -c1-200)"
 

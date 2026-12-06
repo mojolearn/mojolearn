@@ -42,7 +42,7 @@ pixi run python -c 'import numpy' > /dev/null 2>&1 || pixi run python -m pip ins
 
 abb() {  # tag, defines...
     tag=$1; shift
-    pixi run mojo build -D MOJOLEARN_NUMERIC_IDENTICAL=1 -D MOJOLEARN_COLUMN_AMD --target-accelerator "$MOJOLEARN_GPU_ARCHS" \
+    pixi run mojo build -j ${MOJOLEARN_COMPILE_JOBS:-1} -D MOJOLEARN_NUMERIC_IDENTICAL=1 -D MOJOLEARN_COLUMN_AMD --target-accelerator "$MOJOLEARN_GPU_ARCHS" \
         $(for d in "$@"; do printf ' -D %s' "$d"; done) -I . bench/gemm_excp_ab_main.mojo -o "$BIN/ab_$tag" > "$OUT/ab/$tag.build.log" 2>&1
     say "ab build $tag exit=$?"
 }
@@ -65,7 +65,7 @@ MOJOLEARN_SKIP_BUILD_GATE=1 sh bindings/build.sh > "$OUT/builds/base.log" 2>&1
 say "base exit=$? secs=$(( $(date +%s) - t0 ))"
 ( blm admit "" ) &
 ( blm noadmit "-D MOJOLEARN_GEMM_MFMA_NO_ADMIT=1" ) &
-pixi run mojo build -D MOJOLEARN_NUMERIC_IDENTICAL=1 -D MOJOLEARN_COLUMN_AMD --target-accelerator "$MOJOLEARN_GPU_ARCHS" -I . \
+pixi run mojo build -j ${MOJOLEARN_COMPILE_JOBS:-1} -D MOJOLEARN_NUMERIC_IDENTICAL=1 -D MOJOLEARN_COLUMN_AMD --target-accelerator "$MOJOLEARN_GPU_ARCHS" -I . \
     gemm/checks/amd_mfma_probe3.mojo -o "$BIN/mfma_probe3" > "$OUT/mfma3_build.log" 2>&1 && "$BIN/mfma_probe3" > "$OUT/mfma_probe3.log" 2>&1
 say "mfma probe3 exit=$?: $(grep MFMA3_MODE "$OUT/mfma_probe3.log" | tr '\n' ' ')"
 abb valu MOJOLEARN_GEMM_NO_MFMA=1
@@ -114,7 +114,7 @@ for c in gemm_device_check gemm_backward_check gemm_workspace_check; do
     extra=""
     [ "$c" = gemm_workspace_check ] && extra="-D MOJOLEARN_STEP_PHASE_TIMERS=1"
     t0=$(date +%s)
-    pixi run mojo run -D MOJOLEARN_NUMERIC_IDENTICAL=1 -D MOJOLEARN_COLUMN_AMD --target-accelerator "$MOJOLEARN_GPU_ARCHS" $extra \
+    pixi run mojo run -j ${MOJOLEARN_COMPILE_JOBS:-1} -D MOJOLEARN_NUMERIC_IDENTICAL=1 -D MOJOLEARN_COLUMN_AMD --target-accelerator "$MOJOLEARN_GPU_ARCHS" $extra \
         -I . gemm/checks/$c.mojo > "$OUT/$c.log" 2>&1
     say "$c exit=$? secs=$(( $(date +%s) - t0 )): $(grep -E 'all green|PASS|FAIL' "$OUT/$c.log" | tail -1 | cut -c1-200)"
 done

@@ -303,7 +303,7 @@ phase_final() {
         defs="-D MOJOLEARN_NUMERIC_IDENTICAL=1"
         stem="$OUT/layouts/$layout"
         # shellcheck disable=SC2086
-        step "layout_build_$layout" pixi run mojo build -I . $defs checks/forest_inference_model.mojo -o "$stem"
+        step "layout_build_$layout" pixi run mojo build -j ${MOJOLEARN_COMPILE_JOBS:-1} -I . $defs checks/forest_inference_model.mojo -o "$stem"
         step "layout_run_$layout" "$stem"
         tail -2 "$OUT/layout_run_$layout.log"
     done

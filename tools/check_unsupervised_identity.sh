@@ -59,7 +59,7 @@ run_all() {
     fail=0
     for f in $FILES; do
         echo "  -- $f"
-        out=$(pixi run mojo run ${MOJOLEARN_MOJO_DEFINES:-} $COLDEF -I . "$f" 2>&1) || fail=1
+        out=$(pixi run mojo run -j ${MOJOLEARN_COMPILE_JOBS:-1} ${MOJOLEARN_MOJO_DEFINES:-} $COLDEF -I . "$f" 2>&1) || fail=1
         echo "$out" | grep -E "^check_|^ball_cover|^Unhandled|error:" || true
         if [ "$fail" -ne 0 ]; then
             echo "FAILED: $f"

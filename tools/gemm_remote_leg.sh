@@ -3328,7 +3328,7 @@ if ! command -v timeout >/dev/null 2>&1; then
     echo "timeout is required for the guarded payload" > "$OUT/mamba_cert_console.log"
     cert_rc=127
 else
-    timeout -k 30 180 pixi run mojo run -D MOJOLEARN_NUMERIC_IDENTICAL=1 \
+    timeout -k 30 180 pixi run mojo run -j ${MOJOLEARN_COMPILE_JOBS:-1} -D MOJOLEARN_NUMERIC_IDENTICAL=1 \
       -I . umap/checks/identity_check.mojo > "$OUT/umap.identity.log" 2>&1
     echo "umap_identity_exit=$?" >> "$OUT/leg.txt"
     work_remaining=$((@WORKTIMEOUT@ - $(date +%s) + work_started))
@@ -3447,7 +3447,7 @@ pixi run mojo --version > "$OUT/mojo_version.txt" 2>&1 || true
 # GATE 1: the device kernel's own invariance gates, on this silicon.
 # gemm/checks/gemm_device_check.mojo runs every gate and reports every
 # verdict before it raises, so a red here names WHICH gate a defect reaches.
-tools/with_identical_mode.sh pixi run mojo run -I . \
+tools/with_identical_mode.sh pixi run mojo run -j ${MOJOLEARN_COMPILE_JOBS:-1} -I . \
     gemm/checks/gemm_device_check.mojo > "$OUT/device_check.log" 2>&1
 echo "device_check_exit=$?" >> "$OUT/leg.txt"
 
@@ -3837,9 +3837,9 @@ buildone() {
 === build %s ===
 ' "$_name" >> "$OUT/console.log"
     if command -v timeout > /dev/null 2>&1; then
-        timeout -k 30 @BUILDBUDGET@ pixi run mojo build -I . "$_src" -o "$OUT/bin_$_name"             > "$LOGS/build.$_name.log" 2>&1
+        timeout -k 30 @BUILDBUDGET@ pixi run mojo build -j ${MOJOLEARN_COMPILE_JOBS:-1} -I . "$_src" -o "$OUT/bin_$_name"             > "$LOGS/build.$_name.log" 2>&1
     else
-        pixi run mojo build -I . "$_src" -o "$OUT/bin_$_name" > "$LOGS/build.$_name.log" 2>&1
+        pixi run mojo build -j ${MOJOLEARN_COMPILE_JOBS:-1} -I . "$_src" -o "$OUT/bin_$_name" > "$LOGS/build.$_name.log" 2>&1
     fi
     _rc=$?
     echo "build_exit ${_name}=$_rc" >> "$OUT/leg.txt"
@@ -4115,9 +4115,9 @@ MMPROBE
     # this Mac is not allowed to run them. So they run here, and their exit
     # codes come home in leg.txt beside the numbers they justify.
     runarm "verify.transformer_block.fast.log" \
-        pixi run mojo run -I . transformer/checks/transformer_check.mojo
+        pixi run mojo run -j ${MOJOLEARN_COMPILE_JOBS:-1} -I . transformer/checks/transformer_check.mojo
     runarm "verify.mamba_block.fast.log" \
-        pixi run mojo run -I . mamba/checks/mamba_check.mojo
+        pixi run mojo run -j ${MOJOLEARN_COMPILE_JOBS:-1} -I . mamba/checks/mamba_check.mojo
     # AND UNDER IDENTICAL, WHICH IS THE HALF THAT IS EASY TO SKIP.
     #
     # DEVIATION 1876 puts the vendor kernel behind a comptime gate, so the
@@ -4128,10 +4128,10 @@ MMPROBE
     # accepted here. The two gates run again with the define set, on the same
     # box, in the same lease.
     runarm "verify.transformer_block.identical.log" \
-        sh tools/with_identical_mode.sh pixi run mojo run -I . \
+        sh tools/with_identical_mode.sh pixi run mojo run -j ${MOJOLEARN_COMPILE_JOBS:-1} -I . \
             transformer/checks/transformer_check.mojo
     runarm "verify.mamba_block.identical.log" \
-        sh tools/with_identical_mode.sh pixi run mojo run -I . \
+        sh tools/with_identical_mode.sh pixi run mojo run -j ${MOJOLEARN_COMPILE_JOBS:-1} -I . \
             mamba/checks/mamba_check.mojo
     # THE OPPONENT ARMS OF THIS FAMILY: cuBLAS and the torch sequence scans.
     # Both are measured once per (GPU model, driver, torch version, shape) and
@@ -4534,8 +4534,8 @@ checks)
         _tag=$(printf '%s' "$L" | tr '/:' '__')
         case "$L" in
             *.mojo)
-                runarm "checks.$_tag.fast.log" pixi run mojo run -I . "$L"
-                runarm "checks.$_tag.identical.log" pixi run mojo run -D MOJOLEARN_NUMERIC_IDENTICAL=1 -I . "$L"
+                runarm "checks.$_tag.fast.log" pixi run mojo run -j ${MOJOLEARN_COMPILE_JOBS:-1} -I . "$L"
+                runarm "checks.$_tag.identical.log" pixi run mojo run -j ${MOJOLEARN_COMPILE_JOBS:-1} -D MOJOLEARN_NUMERIC_IDENTICAL=1 -I . "$L"
                 ;;
             bench:*)
                 runarm "checks.$_tag.log" pixi run -e bench "${L#bench:}"

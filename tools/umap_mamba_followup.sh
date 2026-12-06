@@ -22,7 +22,7 @@ run() {
 }
 : > "$OUT/results.tsv"
 run umap-self-neighbors pixi run mojo run -j "${MOJOLEARN_COMPILE_JOBS:-1}" -I . umap/checks/self_neighbor_check.mojo
-run umap-broader pixi run mojo run -D MOJOLEARN_NUMERIC_IDENTICAL=1 -I . umap/checks/identity_broader_check.mojo
+run umap-broader pixi run mojo run -j ${MOJOLEARN_COMPILE_JOBS:-1} -D MOJOLEARN_NUMERIC_IDENTICAL=1 -I . umap/checks/identity_broader_check.mojo
 if run build-metrics bash bindings/build_metrics.sh; then
     run umap-api pixi run -e skgpu python bindings/mojolearn/tests/test_umap_surface.py
     run umap-transform-api pixi run -e skgpu python bindings/mojolearn/tests/test_umap_transform.py

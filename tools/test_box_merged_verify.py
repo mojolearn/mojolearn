@@ -261,19 +261,21 @@ def test_explicit_job_remains_opt_in(box):
 
 
 @pytest.mark.parametrize("vendor,gpu_workers,overrides", [
-    ("nvidia", "2", {}),
-    ("amd", "8", {}),
+    # ONE compiler thread per group on every vendor and the host set (Andrew 2026-12-06; until then 2 / 8 / 2)
+    ("nvidia", "1", {}),
+    ("amd", "1", {}),
     ("amd", "4", {"MOJOLEARN_AMD_COMPILE_JOBS": "4"}),
     ("amd", "6", {"BOX_GPU_COMPILE_JOBS": "6", "BOX_HOST_COMPILE_JOBS": "3"}),
+    # MOJOLEARN_COMPILE_JOBS is the general override (the check that the compiler is fixed)
+    ("nvidia", "2", {"MOJOLEARN_COMPILE_JOBS": "2"}),
 ])
 def test_per_set_compiler_workers_follow_release_policy(box, vendor, gpu_workers, overrides):
-    # A generic inherited one-worker cap reproduced the release builder's known
-    # AMD merged compiler crash. It must not override per-set defaults.
-    rc, log, events, out = run(box, vendor=vendor, MOJOLEARN_COMPILE_JOBS="1", **overrides)
+    env = dict({"MOJOLEARN_COMPILE_JOBS": ""}, **overrides)
+    rc, log, events, out = run(box, vendor=vendor, **env)
     assert rc == 0, log
     builds = [json.loads(line) for line in events.splitlines() if line.startswith("[")]
     builds = [row for row in builds if row[0] == "pixi" and "bindings/merged_build.sh" in row[1]]
-    host_workers = overrides.get("BOX_HOST_COMPILE_JOBS", "2")
+    host_workers = overrides.get("BOX_HOST_COMPILE_JOBS", overrides.get("MOJOLEARN_COMPILE_JOBS", "1"))
     # one cached compile per group: the identical groups, then the host groups (bindings/merged_groups.json)
     assert [row[3] for row in builds] == [gpu_workers] * N_IDENTICAL + [host_workers] * N_HOST
     for tag, workers in (("gpu-identical", gpu_workers), ("host", host_workers)):
