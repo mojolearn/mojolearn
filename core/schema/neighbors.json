@@ -197,7 +197,7 @@
          ]}
       ],
       "attributes": [
-        {"name": "n_samples_fit_", "shape_query": "rows", "shape": "scalar", "dtype": "I64", "doc": "Number of fitted samples."},
+        {"name": "n_samples_fit_", "block": "FAMILY+9", "shape": "scalar", "dtype": "I64", "note": "lane M-NBR: the member's fitted rows (core/neighbors_member.mojo NEIGHBORS_BLOCK_ROWS); the family's shape reading has no rows entry, so the shape_query form was refused", "doc": "Number of fitted samples."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen at `fit`."},
         {"name": "used_query_tile_", "block": "FAMILY+4", "shape": "scalar", "dtype": "I64", "note": "lane M-NBR: the member's report of the last query since the fit (core/neighbors_member.mojo NEIGHBORS_BLOCK_REPORT_TILE); refused in Python's words before any query, and in words where Python's value is None (after an algorithm='rbc' search)", "doc": "Query batch size the last `kneighbors` call ran with."},
         {"name": "n_candidate_distances_", "block": "FAMILY+5", "shape": "scalar", "dtype": "I64", "note": "lane M-NBR: the member's report of the last algorithm='rbc' kneighbors (NEIGHBORS_BLOCK_REPORT_CANDIDATES)", "doc": "Set by an ``algorithm='rbc'`` search: the number of distances the ball cover computed."}
@@ -391,7 +391,7 @@
       ],
       "attributes": [
         {"name": "classes_", "labels": true, "shape": "[c]", "dtype": "labels", "doc": "Sorted unique labels (one list per output for a 2-D `y`)."},
-        {"name": "n_samples_fit_", "shape_query": "rows", "shape": "scalar", "dtype": "I64", "doc": "Number of training samples."},
+        {"name": "n_samples_fit_", "block": "FAMILY+9", "shape": "scalar", "dtype": "I64", "note": "lane M-NBR: the member's fitted rows (core/neighbors_member.mojo NEIGHBORS_BLOCK_ROWS); the family's shape reading has no rows entry, so the shape_query form was refused", "doc": "Number of training samples."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen at `fit`."},
         {"name": "used_query_tile_", "block": "FAMILY+4", "shape": "scalar", "dtype": "I64", "note": "lane M-NBR: the member's report of the last predict / predict_proba / kneighbors since the fit (core/neighbors_member.mojo NEIGHBORS_BLOCK_REPORT_TILE); refused in Python's words before any query", "doc": "Query batch size the last query ran with."},
         {"name": "n_candidate_distances_", "block": "FAMILY+5", "shape": "scalar", "dtype": "I64", "note": "lane M-NBR: set only by an algorithm='rbc' search, which this class refuses: always Python's AttributeError", "doc": "Set only by an ``algorithm='rbc'`` search (NearestNeighbors)."},
@@ -584,7 +584,7 @@
          ]}
       ],
       "attributes": [
-        {"name": "n_samples_fit_", "shape_query": "rows", "shape": "scalar", "dtype": "I64", "doc": "Number of training samples."},
+        {"name": "n_samples_fit_", "block": "FAMILY+9", "shape": "scalar", "dtype": "I64", "note": "lane M-NBR: the member's fitted rows (core/neighbors_member.mojo NEIGHBORS_BLOCK_ROWS); the family's shape reading has no rows entry, so the shape_query form was refused", "doc": "Number of training samples."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen at `fit`."},
         {"name": "used_query_tile_", "block": "FAMILY+4", "shape": "scalar", "dtype": "I64", "note": "lane M-NBR: the member's report of the last predict / kneighbors since the fit (core/neighbors_member.mojo NEIGHBORS_BLOCK_REPORT_TILE); refused in Python's words before any query", "doc": "Query batch size the last query ran with."},
         {"name": "n_candidate_distances_", "block": "FAMILY+5", "shape": "scalar", "dtype": "I64", "note": "lane M-NBR: set only by an algorithm='rbc' search, which this class refuses: always Python's AttributeError", "doc": "Set only by an ``algorithm='rbc'`` search (NearestNeighbors)."},
@@ -724,7 +724,7 @@
          ]}
       ],
       "attributes": [
-        {"name": "n_samples_fit_", "shape_query": "rows", "shape": "scalar", "dtype": "I64", "doc": "Number of fitted samples."},
+        {"name": "n_samples_fit_", "block": "FAMILY+9", "shape": "scalar", "dtype": "I64", "note": "lane M-NBR: the member's fitted rows (core/neighbors_member.mojo NEIGHBORS_BLOCK_ROWS); the family's shape reading has no rows entry, so the shape_query form was refused", "doc": "Number of fitted samples."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen at `fit`."}
       ]
     },
@@ -927,7 +927,7 @@
       ],
       "attributes": [
         {"name": "classes_", "labels": true, "shape": "[c]", "dtype": "labels", "doc": "Sorted unique labels (a list of lists for a 2-D `y`)."},
-        {"name": "n_samples_fit_", "shape_query": "rows", "shape": "scalar", "dtype": "I64", "doc": "Number of training samples."},
+        {"name": "n_samples_fit_", "block": "FAMILY+9", "shape": "scalar", "dtype": "I64", "note": "lane M-NBR: the member's fitted rows (core/neighbors_member.mojo NEIGHBORS_BLOCK_ROWS); the family's shape reading has no rows entry, so the shape_query form was refused", "doc": "Number of training samples."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen at `fit`."},
         {"name": "effective_metric_", "c_pending": "AttributeError: mojolearn core C API: effective_metric_ is not served yet: scikit-learn's value is the metric as the caller spelled it (or 'manhattan' / 'euclidean' for minkowski at p = 1 / 2), and the member holds its code only (bindings/radius_estimators_door.mojo `_effective_metric`)", "shape": "scalar", "dtype": "text", "doc": "The metric the search uses."},
         {"name": "effective_metric_params_", "c_pending": "AttributeError: mojolearn core C API: effective_metric_params_ is not served yet: a dict (p under the key 'p' for minkowski at any other p, else empty), which the C attribute forms do not carry", "shape": "scalar", "dtype": "text", "doc": "The metric's extra parameters."},
@@ -1121,7 +1121,7 @@
          ]}
       ],
       "attributes": [
-        {"name": "n_samples_fit_", "shape_query": "rows", "shape": "scalar", "dtype": "I64", "doc": "Number of training samples."},
+        {"name": "n_samples_fit_", "block": "FAMILY+9", "shape": "scalar", "dtype": "I64", "note": "lane M-NBR: the member's fitted rows (core/neighbors_member.mojo NEIGHBORS_BLOCK_ROWS); the family's shape reading has no rows entry, so the shape_query form was refused", "doc": "Number of training samples."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen at `fit`."},
         {"name": "effective_metric_", "c_pending": "AttributeError: mojolearn core C API: effective_metric_ is not served yet: scikit-learn's value is the metric as the caller spelled it (or 'manhattan' / 'euclidean' for minkowski at p = 1 / 2), and the member holds its code only (bindings/radius_estimators_door.mojo `_effective_metric`)", "shape": "scalar", "dtype": "text", "doc": "The metric the search uses."},
         {"name": "effective_metric_params_", "c_pending": "AttributeError: mojolearn core C API: effective_metric_params_ is not served yet: a dict (p under the key 'p' for minkowski at any other p, else empty), which the C attribute forms do not carry", "shape": "scalar", "dtype": "text", "doc": "The metric's extra parameters."},

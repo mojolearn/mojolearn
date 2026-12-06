@@ -363,6 +363,8 @@ comptime NEIGHBORS_BLOCK_REPORT_CANDIDATES = MEMBER_BLOCK_FAMILY + 5
 comptime NEIGHBORS_BLOCK_CSR_STARTS = MEMBER_BLOCK_FAMILY + 6
 comptime NEIGHBORS_BLOCK_CSR_IDS = MEMBER_BLOCK_FAMILY + 7
 comptime NEIGHBORS_BLOCK_CSR_DATA = MEMBER_BLOCK_FAMILY + 8
+#: `n_samples_fit_` (73), 1 x 1 int64 (lane M-NBR; by name only).
+comptime NEIGHBORS_BLOCK_ROWS = MEMBER_BLOCK_FAMILY + 9
 comptime _I32P = MutPointer[Int32, MutUntrackedOrigin]
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
 comptime _U8P = MutPointer[UInt8, MutUntrackedOrigin]
@@ -537,7 +539,7 @@ struct NeighborsMemberSlot(Copyable, Movable, Defaultable):
         self.outlier = 0
         self.report_tile = -2
         self.report_candidates = -2
-        self.report_words = List[Int64](length=2, fill=Int64(0))
+        self.report_words = List[Int64](length=3, fill=Int64(0))
         self.csr_starts = List[Int32]()
         self.csr_ids = List[Int64]()
         self.csr_ids32 = List[Int32]()
@@ -2484,6 +2486,11 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
                 + "kneighbors searched the random ball cover, which runs no query tile")
         slot[].report_words[0 if tile else 1] = Int64(word)
         call[].dst = MemberMatrix(Int(slot[].report_words.unsafe_ptr()) + (0 if tile else 8), 1, 1, MEMBER_I64)
+    elif block == NEIGHBORS_BLOCK_ROWS:
+        # lane M-NBR: `n_samples_fit_` (the fitted rows the state holds), 1 x 1 int64: the family's shape reading has
+        # no rows entry (core/member_host_surface.mojo `member_host_shape`: -1), so the attribute was refused before
+        slot[].report_words[2] = Int64(slot[].rows)
+        call[].dst = MemberMatrix(Int(slot[].report_words.unsafe_ptr()) + 16, 1, 1, MEMBER_I64)
     elif block == NEIGHBORS_BLOCK_CSR_STARTS or block == NEIGHBORS_BLOCK_CSR_IDS or block == NEIGHBORS_BLOCK_CSR_DATA:
         # THE MEMBER FORM's radius RESULT (lane M-NBR), each array 1 x its count
         if slot[].csr_rows < 0:
