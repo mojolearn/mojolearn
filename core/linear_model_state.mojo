@@ -4,11 +4,6 @@
 The boundary retains owners of exposed coefficient/mean buffers. These native
 descriptors borrow their storage and never carry or inspect a Python object.
 """
-from core.member_schema import schema_fill
-from core.member_schema_table import (
-    SCHEMA_TEXT_RIDGE_ALPHA_LOW, SCHEMA_TEXT_RIDGE_SOLVER_ENUM, SCHEMA_TEXT_RIDGE_SOLVER_REFUSED_SVD,
-    SCHEMA_TEXT_RIDGE_NORMALIZE_REFUSE,
-)
 from core.linear_boundary_types import LinearPredictRequest
 
 
@@ -85,15 +80,14 @@ def linear_ridge_parameter_status(alpha: Float64, solver: String, normalize: Boo
 
 
 def linear_ridge_parameter_error(status: Int, alpha_display: String, solver_display: String) raises:
-    """The words of a nonzero `linear_ridge_parameter_status`: the core schema's texts (core/schema/linear.json;
-    lane CAPI 2026-12-05: the Ridge door and the C path check through core/member_schema.mojo; this pair is kept
-    for checks/native_tests/linear_model_state.mojo and reads the same constants)."""
     if status == 1:
-        raise Error(schema_fill(String(SCHEMA_TEXT_RIDGE_ALPHA_LOW), alpha_display, alpha_display, "float", "Ridge"))
+        raise Error("alpha must be non-negative, got " + alpha_display)
     if status == 2:
-        raise Error(schema_fill(String(SCHEMA_TEXT_RIDGE_SOLVER_ENUM), solver_display, solver_display, "str", "Ridge"))
+        raise Error("TypeError: solver " + solver_display + " is not supported")
     if status == 3:
-        raise Error(schema_fill(String(SCHEMA_TEXT_RIDGE_SOLVER_REFUSED_SVD), solver_display, solver_display, "str",
-            "Ridge").replace("'svd'", solver_display))
+        raise Error("NotImplementedError: mojolearn Ridge: solver=" + solver_display + " is not implemented "
+            + "(ridgeSVD is raft::linalg::svdQR -> cuSOLVER gesvd; 'cd' is cuml/solvers/cd.pyx); "
+            + "solver='eig' (cuML's 'auto') is the implemented arm. See glm/NOT_IMPLEMENTED.tsv")
     if status == 4:
-        raise Error(String(SCHEMA_TEXT_RIDGE_NORMALIZE_REFUSE))
+        raise Error("NotImplementedError: mojolearn Ridge: normalize is not implemented "
+            + "(preprocess.cuh:76-108, the meanvar arm of preProcessData; glm/NOT_IMPLEMENTED.tsv)")
