@@ -332,20 +332,41 @@ def _code_of(p: SchemaParam, value: SchemaValue) -> Float64:
 
 def _cond(e: SchemaEstimator, which: Int, finals: List[SchemaValue], at: SchemaAt) -> Bool:
     """Whether cond node `which` of `e` holds for the final values (spec 0.5). An index outside the table holds
-    (a malformed table is the generator's refusal, never a silent skip of a check: GEN validates the indexes)."""
+    (a malformed table is the generator's refusal, never a silent skip of a check: GEN validates the indexes).
+
+    NO RECURSION (lane AUDIT-READER; AGENTS.md part 6: the compiler deadlocks on recursion among the helpers on the
+    host bindings' import path, and this module is on it): the generator appends a tree's nodes children first
+    (spec 2.2), so an ALL / ANY node is evaluated over nodes 0 .. `which` in order, each child's answer already
+    held. A child index that is not below its parent's holds (as an index outside the table)."""
     if which < 0 or which >= len(e.conds):
         return True
     var op = e.conds[which].op
-    if op == SCHEMA_COND_ALL:
-        for k in range(len(e.conds[which].children)):  # small-loop(the children of one cond node)
-            if not _cond(e, e.conds[which].children[k], finals, at):
-                return False
-        return True
-    if op == SCHEMA_COND_ANY:
-        for k in range(len(e.conds[which].children)):  # small-loop(the children of one cond node)
-            if _cond(e, e.conds[which].children[k], finals, at):
-                return True
-        return False
+    if op != SCHEMA_COND_ALL and op != SCHEMA_COND_ANY:
+        return _cond_leaf(e, which, finals, at)
+    var held = List[Bool](capacity=which + 1)
+    for k in range(which + 1):  # small-loop(the cond nodes up to this one, children first: a handful)
+        var node_op = e.conds[k].op
+        if node_op != SCHEMA_COND_ALL and node_op != SCHEMA_COND_ANY:
+            held.append(_cond_leaf(e, k, finals, at))
+            continue
+        var every = node_op == SCHEMA_COND_ALL
+        var answer = every
+        for c in range(len(e.conds[k].children)):  # small-loop(the children of one cond node)
+            var child = e.conds[k].children[c]
+            var holds = held[child] if child >= 0 and child < k else True
+            if every and not holds:
+                answer = False
+                break
+            if not every and holds:
+                answer = True
+                break
+        held.append(answer)
+    return held[which]
+
+
+def _cond_leaf(e: SchemaEstimator, which: Int, finals: List[SchemaValue], at: SchemaAt) -> Bool:
+    """A cond node that is not ALL / ANY (spec 0.5's tests of one parameter, or INPUT_Y)."""
+    var op = e.conds[which].op
     if op == SCHEMA_COND_INPUT_Y:
         return at.input_y
     var p = e.conds[which].param
