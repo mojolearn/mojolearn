@@ -1443,8 +1443,11 @@ type function struct {
 	scalars int
 }
 
-// fnArray is one array argument of a function: its name, the array (nil: absent) and its manifest rank
-// (MOJOLEARN_FUNCTION_RANK_1_OR_2: a vector or a matrix).
+// rank1or2 is the manifest rank of an array that may be a vector or a matrix ("[n] or [n,k]").
+const rank1or2 = C.MOJOLEARN_FUNCTION_RANK_1_OR_2
+
+// fnArray is one array argument of a function: its name, the array (nil: absent) and its manifest rank (0 .. 8, or
+// rank1or2).
 type fnArray struct {
 	name  string
 	array Array
@@ -1528,7 +1531,7 @@ func (f *function) call(arrays []fnArray, opts []Option) (Outputs, error) {
 			switch {
 			case a.rank == 0:
 				extents = []C.int64_t{}
-			case a.rank == 1 || (a.rank == int(C.MOJOLEARN_FUNCTION_RANK_1_OR_2) && v.cols == 1):
+			case a.rank == 1 || (a.rank == rank1or2 && v.cols == 1):
 				extents = []C.int64_t{C.int64_t(v.rows * v.cols)}
 			default:
 				extents = []C.int64_t{C.int64_t(v.rows), C.int64_t(v.cols)}
