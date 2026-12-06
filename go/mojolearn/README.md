@@ -65,7 +65,9 @@ first call returns an `ImportError` naming both.
 - An input array (X, y, sample weights, a method's array keyword, a function's arrays) is passed where it is,
   for the one call that reads it: the library keeps no pointer to it after the call returns. An array or integers
   value given to a constructor or `SetParams` is LENT instead: kept, not copied, for the model's life (the model
-  pins it until `Close` or until `SetParams` replaces it), so it is not changed meanwhile. A float32 X is read as
+  pins it until `Close` or until `SetParams` replaces it), so it is not changed meanwhile. A model made from such a
+  model (its clone, a meta-estimator holding it as an estimator value, a fitted estimator one hands out) keeps the
+  same array pinned for its own life too. A float32 X is read as
   it is; float64, int32 or int64 data is converted once inside the library, for that call. Nothing is copied on
   the Go side; the per-call allocations are the C copies of the names (strings), a few small argument lists (one
   word per named value given) and the output arrays.
