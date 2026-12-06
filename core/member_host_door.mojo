@@ -1615,9 +1615,9 @@ def member_host_call_result(plan: MemberPlan, record: MemberSchemaRecord, operat
             # a member that does not size this query refuses it as an operation it lacks (member_unsupported's
             # words) or in member-ABI words: the refusal above; any other text is the member's own refusal of the
             # call (an unfitted state, in Python's words) and stands
-            var said = String(error)
-            if said.startswith("member ABI:") or (said.startswith("AttributeError: a ")
-                                                    and said.find(" member has no ") >= 0):
+            var why = String(error)
+            if why.startswith("member ABI:") or (why.startswith("AttributeError: a ")
+                                                   and why.find(" member has no ") >= 0):
                 raise Error(refused)
             raise error^
         if ask.dst.rows <= 0 or ask.out_cols <= 0:
