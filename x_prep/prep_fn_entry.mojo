@@ -30,24 +30,44 @@ column as under Python: bits unchanged.
 
 THE REQUEST (all words borrowed until return):
   addresses (PREP_FN_ADDRESSES):
-    0 X (float32 n x d, row-major) / rankdata's `a` (float32 rows x cols)
-    1 y / groupby: labels (float32, float64, int32 or int64, as given: their dtype in ints 3) or a float32 target
-    2 out 0: the scores (f_statistic, chi2, correlation, mi: float32 d) / rankdata's ranks (float32 rows x cols)
+    0 X (float32 n x d, row-major; rank_genes_groups: or the C library's CSR descriptor, ints 12 carrying
+      MEMBER_LAYOUT_SPARSE: core/member_csr_input.mojo) / rankdata's `a` (float32 rows x cols)
+    1 y / groupby: labels (float32, float64, int32 or int64 numbers, or TEXT: m NUL-ended UTF-8 values, as given:
+      their dtype in ints 3) or a float32 target
+    2 out 0: the scores (f_statistic, chi2, correlation, mi: float32 d)
     3 out 1: the p-values (float32 d)
     4 mutual_info's discrete_features given as column indices (float64 values, their count in ints 9; 0: none)
-    5 rank_genes_groups' `groups` labels (float64 values, their count in ints 11; 0: 'all')
-    6 7 reserved (0)
+    5 rank_genes_groups' `groups` labels given as numbers (float64 values, or their exact int64 words when ints 17
+      is 1; their count in ints 11; 0: not given as numbers)
+    6 rank_genes_groups' `reference` given as TEXT (its UTF-8 bytes, length in ints 15; 0: a number)
+    7 rank_genes_groups' `groups` given as TEXT ('all', or the labels joined by "\x1f"; length in ints 16)
   ints (PREP_FN_INTS):
     0 1 X's rows and columns (a: rows, cols; a vector n, 1), 2 y's rows, 3 y's MEMBER dtype code, 4 a's rank,
     5 center / rankdata method (PREP_FN_RD_*) / rank_genes_groups method (PREP_FN_RG_*),
     6 force_finite / rankdata nan_policy (PREP_FN_NP_*) / corr_method (0 benjamini-hochberg, 1 bonferroni),
     7 n_neighbors / rankdata axis (PREP_FN_NONE: None) / n_genes (-1: None),
     8 random_state (int(); None 0) / rankby_abs, 9 discrete_features' index count / pts, 10 tie_correct,
-    11 groups' label count, 12 13 reserved
+    11 groups' label count, 12 X's dtype word (rank_genes_groups), 13 reference's exact integer (when ints 14 is 1),
+    14 reference given as an integer, 15 16 the TEXT lengths of addresses 6 and 7, 17 groups' words are int64,
+    18 a TEXT label array's byte count (its second symbol)
   floats (PREP_FN_FLOATS): 0 discrete_features as a bool (1.0: every column discrete; 'auto' and False 0.0) /
-    rank_genes_groups' reference label (NaN: 'rest'), 1 reserved
-THE RESULT: rank_genes_groups a RESULT handle (fields "groups", "names", "scores", "pvals", "pvals_adj",
-"logfoldchanges", and with pts "pts", "pts_groups", "pts_rest"), every other function 0.
+    rank_genes_groups' reference label as a float (NaN: 'rest'), 1 reserved
+THE RESULT: rankdata a RESULT handle (field "ranks", float32, in Python's shape: (n,) for a vector or axis=None, else
+a's (rows, cols); audit-p3-f2a: the lane wrote a rows x cols dst, a vector as n x 1); rank_genes_groups a RESULT
+handle (fields "groups", "names", "scores", "pvals", "pvals_adj", "logfoldchanges", and with pts "pts",
+"pts_groups", "pts_rest"; "groups" / "pts_groups" in the labels' own form: int64, float64 or TEXT), every other
+function 0.
+
+TEXT LABELS AND EXACT INTEGERS (audit-p3-f2a, 2026-12-06: the lane refused text labels and matched integer group
+labels as float64): a TEXT y / groupby is encoded by core/member_labels.mojo `member_labels_encode_text` (the Python
+door's str encoder, code-point order); `reference` and `groups` given as TEXT are matched byte for byte against the
+text classes; given as integers they are matched exactly (int64 words) against integer classes, and Python's
+int == float rule against float classes (an integral float equal to the integer).
+
+A CSR X (rank_genes_groups, as the Python door's `_SpX`): admitted by `member_csr_admit` (the C form of
+docs/plans/C_LIBRARY_SPARSE_INPUT.md 2.1: int32 / int64 offsets, one-based, float64 data converted once), its
+structure checked once (core/csr_structure_check.mojo, the door's `csr_structure_code` words), its offsets narrowed
+to the program's int32 words over the host's cores; the same `marker_stage` program on the CSR owners.
 
 CARE: once per call: the encoder's pass (the door's), one scoring program and one member FIT (the door's), one
 program run, the PACK copies of the doors (a field per output). Nothing per row here but those, each split over the
@@ -59,6 +79,11 @@ from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.result_store import ResultArray, result_mint
 from core.host_zero_arena import HostZeroArena
+from core.host_parallel import host_parallelize
+from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
+from core.member_labels import member_labels_encode_text, MEMBER_LABELS_TEXT
+from core.member_csr_input import MemberCsr, member_csr_admit, member_csr_offsets_check, MEMBER_LAYOUT_SPARSE
+from core.csr_structure_check import csr_structure_code_of, csr_structure_words, CSR_STRUCTURE_OK
 from core.member_abi import (
     MemberMatrix, member_new, member_free, member_call, MEMBER_OP_FIT, MEMBER_F32, MEMBER_F64, MEMBER_I32,
     MEMBER_I64,
@@ -100,7 +125,7 @@ comptime PREP_FN_RANKDATA = 6
 comptime PREP_FN_RANK_GENES_GROUPS = 7
 comptime PREP_FN_OPERATION_COUNT = 8
 comptime PREP_FN_ADDRESSES = 8
-comptime PREP_FN_INTS = 14
+comptime PREP_FN_INTS = 19
 comptime PREP_FN_FLOATS = 2
 #: The operation list a later tool reads (code, public name, the float word's parameter).
 comptime PREP_FN_OPERATIONS = "0 f_classif -;1 chi2 -;2 f_regression -;3 r_regression -;4 mutual_info_classif discrete_features;5 mutual_info_regression discrete_features;6 rankdata -;7 rank_genes_groups reference"
@@ -125,6 +150,14 @@ comptime _IntP = MutPointer[Int, MutUntrackedOrigin]
 comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
 comptime _I32P = MutPointer[Int32, MutUntrackedOrigin]
+comptime _I64P = MutPointer[Int64, MutUntrackedOrigin]
+comptime _U8P = MutPointer[UInt8, MutUntrackedOrigin]
+comptime _I32_MAX = 2147483647
+
+#: the kinds of a call's classes (`_Labels.kind`)
+comptime _LABELS_INT = 0
+comptime _LABELS_FLOAT = 1
+comptime _LABELS_TEXT = 2
 
 comptime _ROWS_TEXT = "mojolearn: X and y have different numbers of rows"
 
@@ -133,37 +166,62 @@ comptime _ROWS_TEXT = "mojolearn: X and y have different numbers of rows"
 
 
 struct _Labels(Movable):
-    """One encode: an int32 code per label, the k sorted classes (float64 bit patterns for float labels, int64 for
-    integer labels: `float_classes`)."""
+    """One encode: an int32 code per label and the k sorted classes, `kind` _LABELS_INT (int64 words),
+    _LABELS_FLOAT (float64 bit patterns) or _LABELS_TEXT (`classes[c]` the byte offset of class c in `text`, the
+    classes' UTF-8 bytes each followed by a NUL, code-point order: core/member_labels.mojo `MemberLabels`)."""
     var codes: List[Int32]
     var classes: List[UInt64]
-    var float_classes: Bool
+    var kind: Int
+    var text: List[UInt8]
 
-    def __init__(out self, var codes: List[Int32], var classes: List[UInt64], float_classes: Bool):
+    def __init__(out self, var codes: List[Int32], var classes: List[UInt64], kind: Int, var text: List[UInt8]):
         self.codes = codes^
         self.classes = classes^
-        self.float_classes = float_classes
+        self.kind = kind
+        self.text = text^
 
     def count(self) -> Int:
         return len(self.classes)
 
-    def value(self, c: Int) -> Float64:
-        """Class c as a float64 (an integer class exact below 2**53)."""
-        if self.float_classes:
-            return bitcast[DType.float64](self.classes[c])
-        return Float64(bitcast[DType.int64](self.classes[c]))
+    def is_text(self) -> Bool:
+        return self.kind == _LABELS_TEXT
+
+    def int_value(self, c: Int) -> Int64:
+        return bitcast[DType.int64](self.classes[c])
+
+    def float_value(self, c: Int) -> Float64:
+        return bitcast[DType.float64](self.classes[c])
+
+    def text_span(self, c: Int) -> Tuple[Int, Int]:
+        """TEXT class c's first byte in `text` and its byte count (its NUL not counted)."""
+        var start = Int(self.classes[c])
+        var stop = Int(self.classes[c + 1]) - 1 if c + 1 < len(self.classes) else len(self.text) - 1
+        return (start, stop - start)
 
     def text(self, c: Int) -> String:
-        """Class c as Python's str() prints it (an integer, or a float). Refusals only."""
-        if self.float_classes:
-            return String(bitcast[DType.float64](self.classes[c]))
-        return String(bitcast[DType.int64](self.classes[c]))
+        """Class c as Python's str() prints it (an integer, a float, or the text itself). Refusals only."""
+        if self.kind == _LABELS_FLOAT:
+            return String(self.float_value(c))
+        if self.kind == _LABELS_INT:
+            return String(self.int_value(c))
+        var span = self.text_span(c)
+        var item = List[UInt8](capacity=max(span[1], 1))
+        for b in range(span[0], span[0] + span[1]):  # small-loop(the bytes of one class, a refusal's words only)
+            item.append(self.text[b])
+        var one = String(StringSlice(unsafe_from_utf8=Span(item)))  # the form of core/split_member.mojo:774
+        _ = len(item)  # read through the span above
+        return one^
 
 
 def _encode(address: Int, dtype: Int, n: Int) raises -> _Labels:
-    """bindings/classical_labels_door.mojo `classical_encode_words` over `n` numeric labels at `address`: ONE
+    """bindings/classical_labels_door.mojo `classical_encode_words` over `n` labels at `address`: numbers by ONE
     `labels_prepare_targets` call (the sorted classes, one int32 code per label), a NaN label refused in the door's
-    words. Once per call."""
+    words; TEXT labels (dtype MEMBER_LABELS_TEXT, `n` NUL-ended UTF-8 values) by core/member_labels.mojo
+    `member_labels_encode_text`, the Python door's str encoder (audit-p3-f2a: the lane refused them). Once per call."""
+    if dtype == MEMBER_LABELS_TEXT:
+        var text_codes = List[Int32]()
+        var held = member_labels_encode_text(MemberMatrix(address, n, 1, MEMBER_LABELS_TEXT), "mojolearn", text_codes)
+        return _Labels(text_codes^, held.words.copy(), _LABELS_TEXT, held.text.copy())
     var code = -1
     if dtype == MEMBER_F32:
         code = 0
@@ -191,7 +249,7 @@ def _encode(address: Int, dtype: Int, n: Int) raises -> _Labels:
     for i in range(k):  # small-loop(the distinct classes, once per call)
         classes.append(wide[i])
     _ = len(wide)  # written through its address above
-    return _Labels(codes^, classes^, code < 2)
+    return _Labels(codes^, classes^, _LABELS_FLOAT if code < 2 else _LABELS_INT, List[UInt8]())
 
 
 def _copy_f32(src: Int, dst: Int, count: Int):
@@ -218,7 +276,7 @@ def _scores(operation: Int, a: _IntP, q: _IntP) raises:
     words[8] = 1.0
     var y_view = MemberMatrix()
     var classes = 0
-    var labels = _Labels(List[Int32](), List[UInt64](), False)
+    var labels = _Labels(List[Int32](), List[UInt64](), _LABELS_INT, List[UInt8]())
     if classif:
         words[1] = Float64(SELECT_SCORE_CHI2 if operation == PREP_FN_CHI2 else SELECT_SCORE_F_CLASSIF)
         labels = _encode(a[1], q[3], q[2])
@@ -323,7 +381,7 @@ def _mutual_info(classif: Bool, a: _IntP, q: _IntP, f: _F64P) raises:
             words[SELECT_MI_FUNCTION_HEAD + disc[i]] = 1.0
     var y_view = MemberMatrix()
     var classes = 0
-    var labels = _Labels(List[Int32](), List[UInt64](), False)
+    var labels = _Labels(List[Int32](), List[UInt64](), _LABELS_INT, List[UInt8]())
     if classif:
         labels = _encode(a[1], q[3], q[2])
         if q[2] != n:
@@ -373,8 +431,9 @@ def _mutual_info(classif: Bool, a: _IntP, q: _IntP, f: _F64P) raises:
 # ---------------------------------------------------------------- rankdata
 
 
-def _rankdata(a: _IntP, q: _IntP) raises:
-    """`prep_rankdata_call`: ONE program; the float32 ranks in a's C order into the caller's output."""
+def _rankdata(a: _IntP, q: _IntP) raises -> Int:
+    """`prep_rankdata_call`: ONE program; the float32 ranks in a's C order, minted as the RESULT field `ranks` in the
+    door's PACK shape (`_take1`: (rows * cols,) for axis=None or a vector; `_take2`: (rows, cols))."""
     var method: Int
     if q[5] == PREP_FN_RD_AVERAGE:
         method = SP_RD_AVERAGE
@@ -422,8 +481,16 @@ def _rankdata(a: _IntP, q: _IntP) raises:
         var ranked = Int(_I32P(unsafe_from_address=ran.address() + 4 * plan.total)[0])
         if ranked < total:
             raise Error("ValueError: The input contains nan values")
-    _copy_f32(ran.address() + 4 * plan.out, a[2], total)
+    # PACK: one copy of the ranks into the field's bytes (the door's `_take1` / `_take2` made one Array)
+    var data = List[UInt8](length=max(total * 4, 8), fill=UInt8(0))
+    _copy_f32(ran.address() + 4 * plan.out, Int(data.unsafe_ptr()), total)
     _ = ran^  # read above
+    var fields = List[ResultArray]()
+    if flat or nd == 1:
+        fields.append(ResultArray(String("ranks"), MEMBER_F32, 1, total, 0, data^))
+    else:
+        fields.append(ResultArray(String("ranks"), MEMBER_F32, 2, rows, cols, data^))
+    return result_mint(-1, fields^)
 
 
 # ---------------------------------------------------------------- rank_genes_groups
@@ -439,12 +506,23 @@ def _bytes_of(address: Int, count: Int, item: Int) -> List[UInt8]:
 
 
 def _label_field(var name: String, labels: _Labels, rows: List[Int]) -> ResultArray:
-    """The group labels of `rows` (class indices) as a result vector in the labels' dtype (int64 / float64)."""
+    """The group labels of `rows` (class indices) as a result vector in the labels' own form: int64, float64, or TEXT
+    (MEMBER_LABELS_TEXT: the values' UTF-8 bytes each followed by a NUL, rows = the value count: the RESULT's TEXT
+    field form, wiring-contracts.md W1C-CORE "result TEXT")."""
+    if labels.is_text():
+        var text = List[UInt8]()
+        for i in range(len(rows)):  # small-loop(the result's groups)
+            var span = labels.text_span(rows[i])
+            for b in range(span[0], span[0] + span[1] + 1):  # small-loop(the bytes of one label and its NUL)
+                text.append(labels.text[b])
+        if len(text) == 0:
+            text.append(UInt8(0))
+        return ResultArray(name^, MEMBER_LABELS_TEXT, 1, len(rows), 0, text^)
     var data = List[UInt8](length=max(8 * len(rows), 8), fill=UInt8(0))
     var words = MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=Int(data.unsafe_ptr()))
     for i in range(len(rows)):  # small-loop(the result's groups)
         words[i] = labels.classes[rows[i]]
-    return ResultArray(name^, MEMBER_F64 if labels.float_classes else MEMBER_I64, 1, len(rows), 0, data^)
+    return ResultArray(name^, MEMBER_F64 if labels.kind == _LABELS_FLOAT else MEMBER_I64, 1, len(rows), 0, data^)
 
 
 def _f64_rows(values: List[Float64], d: Int, keep: List[Int], width: Int) -> List[UInt8]:
@@ -459,15 +537,99 @@ def _f64_rows(values: List[Float64], d: Int, keep: List[Int], width: Int) -> Lis
 
 
 def _group_of(labels: _Labels, value: Float64) -> Int:
-    """The class whose label equals `value` (the door's `py_contains(Python.tuple(classes[g]), label)`), -1: none."""
+    """The class whose label equals the float `value` (the door's `py_contains(Python.tuple(classes[g]), label)`:
+    Python compares an int class and a float exactly, so an integer class matches only an integral float of the
+    same value), -1: none (a TEXT class never equals a number)."""
+    if labels.kind == _LABELS_FLOAT:
+        for g in range(labels.count()):  # small-loop(classes: the group labels)
+            if labels.float_value(g) == value:
+                return g
+        return -1
+    if labels.kind == _LABELS_INT:
+        # an integral float within int64's range compared as the integer it is (no rounding of the class)
+        if not (value == value) or value >= 9.2233720368547758e18 or value < -9.2233720368547758e18:
+            return -1
+        if Float64(Int(value)) != value:
+            return -1
+        return _group_of_int(labels, Int64(Int(value)))
+    return -1
+
+
+def _group_of_int(labels: _Labels, value: Int64) -> Int:
+    """The class whose label equals the integer `value` exactly (an int64 class compared as int64; a float class
+    by Python's int == float rule: the float is integral and equal), -1: none."""
     for g in range(labels.count()):  # small-loop(classes: the group labels)
-        if labels.value(g) == value:
+        if labels.kind == _LABELS_INT:
+            if labels.int_value(g) == value:
+                return g
+        elif labels.kind == _LABELS_FLOAT:
+            var c = labels.float_value(g)
+            if (c == c and c < 9.2233720368547758e18 and c >= -9.2233720368547758e18 and Float64(Int(c)) == c
+                    and Int64(Int(c)) == value):
+                return g
+    return -1
+
+
+def _group_of_text(labels: _Labels, address: Int, length: Int) -> Int:
+    """The TEXT class whose bytes equal the `length` UTF-8 bytes at `address` (Python's str ==), -1: none (a number
+    class never equals a str)."""
+    if not labels.is_text():
+        return -1
+    var src = _U8P(unsafe_from_address=address)
+    for g in range(labels.count()):  # small-loop(classes: the group labels)
+        var span = labels.text_span(g)
+        if span[1] != length:
+            continue
+        var same = True
+        for b in range(length):  # small-loop(the bytes of one label)
+            if labels.text[span[0] + b] != src[b]:
+                same = False
+                break
+        if same:
             return g
     return -1
 
 
+def _text_is(address: Int, length: Int, word: StaticString) -> Bool:
+    """The `length` bytes at `address` are `word` ('rest', 'all')."""
+    var bytes = word.as_bytes()
+    if length != len(bytes):
+        return False
+    var src = _U8P(unsafe_from_address=address)
+    for b in range(length):  # small-loop(a few bytes)
+        if src[b] != bytes[b]:
+            return False
+    return True
+
+
+def _offsets_i32(held: MemberCsr, rows: Int) -> List[Int32]:
+    """The admitted CSR's int64 offsets (checked: 0 .. nnz, nondecreasing, nnz within int32) as the program's int32
+    words (the door's `_i32_vector`), over the host's cores."""
+    var count = rows + 1
+    var dst = List[Int32](unsafe_uninit_length=max(count, 1))
+    var src = held.words[0]
+    var out_at = Int(dst.unsafe_ptr())
+    var tasks = host_predict_task_count_work(count, count)
+    var chunk = host_predict_chunk(count, tasks)
+
+    def _task(t: Int) {imm src, imm out_at, imm count, imm chunk}:
+        var s = _I64P(unsafe_from_address=src)
+        var o = _I32P(unsafe_from_address=out_at)
+        var lo = t * chunk
+        var hi = min(lo + chunk, count)
+        for i in range(lo, hi):  # native input marshaling: this task's offsets
+            o[i] = Int32(s[i])
+
+    if tasks <= 1:
+        _task(0)
+    else:
+        host_parallelize(_task, tasks)
+    return dst^
+
+
 def _rank_genes_groups(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
-    """`prep_rank_genes_call` for a dense X (module note); the result dict as a minted RESULT."""
+    """`prep_rank_genes_call` (module note): a dense or CSR X, numeric or TEXT labels, `reference` / `groups` as
+    numbers (integers exact), TEXT or their spellings; the result dict as a minted RESULT."""
     var method: Int
     if q[5] == PREP_FN_RG_WILCOXON:
         method = MARKER_WILCOXON
@@ -482,15 +644,41 @@ def _rank_genes_groups(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
     var labels = _encode(a[1], q[3], q[2])
     var k = labels.count()
     var reference = -1
-    var ref_label = f[0]
-    if not isnan(ref_label):
-        reference = _group_of(labels, ref_label)
+    # reference: TEXT (address 6: 'rest' or a text label), an integer (exact, ints 13 / 14), else the float word
+    # (NaN: 'rest'), in the door's order (before the group count)
+    if a[6] != 0 and q[15] > 0:
+        if not _text_is(a[6], q[15], "rest"):
+            reference = _group_of_text(labels, a[6], q[15])
+            if reference < 0:
+                raise Error("ValueError: rank_genes_groups: reference must be 'rest' or one of the groups")
+    elif q[14] == 1:
+        reference = _group_of_int(labels, Int64(q[13]))
+        if reference < 0:
+            raise Error("ValueError: rank_genes_groups: reference must be 'rest' or one of the groups")
+    elif not isnan(f[0]):
+        reference = _group_of(labels, f[0])
         if reference < 0:
             raise Error("ValueError: rank_genes_groups: reference must be 'rest' or one of the groups")
     if k < 2:
         raise Error("ValueError: rank_genes_groups: groupby must hold at least two different labels")
     var n = q[0]
     var d = q[1]
+    # X: a CSR descriptor (the door's `_SpX` CSR branch: offsets, columns, values admitted once, the structure
+    # checked once in the door's words) or dense float32 rows
+    var csr = (q[12] & MEMBER_LAYOUT_SPARSE) != 0
+    var held = MemberCsr()
+    var offsets32 = List[Int32]()
+    if csr:
+        held = member_csr_admit(MemberMatrix(a[0], n, d, q[12]), "rank_genes_groups")
+        member_csr_offsets_check(held, "rank_genes_groups")
+        if held.nnz > _I32_MAX:
+            raise Error("ValueError: rank_genes_groups: X holds " + String(held.nnz) + " stored entries; its offsets"
+                        + " are int32 words (at most " + String(_I32_MAX) + ")")
+        var structure = csr_structure_code_of[DType.int64, DType.int32](held.words[0], held.words[1], n, d,
+                                                                         held.nnz)
+        if structure != CSR_STRUCTURE_OK:
+            raise Error("ValueError: " + csr_structure_words(structure, n, d, held.nnz))
+        offsets32 = _offsets_i32(held, n)
     if q[2] != n:
         raise Error("ValueError: rank_genes_groups: X has " + String(n) + " rows but groupby has " + String(q[2])
                     + " labels")
@@ -507,17 +695,39 @@ def _rank_genes_groups(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
     var pts_rows = List[Int]()
     var in_order = True
     var seen = List[Bool]()
-    if a[5] == 0:
+    # groups: numbers (address 5; int64 words when ints 17 is 1), TEXT labels joined by "\x1f" (address 7), or 'all'
+    var by_numbers = a[5] != 0
+    var by_text = not by_numbers and a[7] != 0 and q[16] > 0 and not _text_is(a[7], q[16], "all")
+    if not by_numbers and not by_text:
         for j in range(ko):  # small-loop(rows: the result rows)
             keep.append(j)
         if want_pts:
             for g in range(k):  # small-loop(classes: every group is a pts group, the reference too)
                 pts_rows.append(g)
     else:
-        var chosen = _F64P(unsafe_from_address=a[5])
+        # the subset's labels, each a (start, length) of the TEXT or an index into the numbers
+        var starts = List[Int]()
+        var lengths = List[Int]()
+        var count = q[11]
+        if by_text:
+            var src = _U8P(unsafe_from_address=a[7])
+            var start = 0
+            for b in range(q[16] + 1):  # small-loop(the bytes of the subset's labels: split at "\x1f")
+                if b == q[16] or src[b] == UInt8(0x1F):
+                    starts.append(start)
+                    lengths.append(b - start)
+                    start = b + 1
+            count = len(starts)
+        var exact = q[17] == 1
         seen = List[Bool](length=k, fill=False)
-        for i in range(q[11]):  # small-loop(the subset's labels, in the caller's order: each must be a group)
-            var found = _group_of(labels, chosen[i])
+        for i in range(count):  # small-loop(the subset's labels, in the caller's order: each must be a group)
+            var found: Int
+            if by_text:
+                found = _group_of_text(labels, a[7] + starts[i], lengths[i])
+            elif exact:
+                found = _group_of_int(labels, _I64P(unsafe_from_address=a[5])[i])
+            else:
+                found = _group_of(labels, _F64P(unsafe_from_address=a[5])[i])
             if found < 0:
                 raise Error("ValueError: rank_genes_groups: groups names a label that is not a group")
             if seen[found]:
@@ -541,14 +751,23 @@ def _rank_genes_groups(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
         raise Error("ValueError: rank_genes_groups: could not calculate statistics for group " + labels.text(small)
                     + " since it holds fewer than two cells")
     var kept = len(keep)
-    # RUN: ONE program; X is owner 0, the codes owner 1 (the door's `x.own(fin)` then `fin.own(codes)`)
+    # RUN: ONE program; X's owners first (dense: owner 0; CSR: indptr 0, indices 1, data 2), then the codes (the
+    # door's `x.own(fin)` then `fin.own(codes)`)
     var prog = EncProgram(xprep_r3("work"))
-    var owners: List[Int] = [a[0], Int(labels.codes.unsafe_ptr())]
+    var owners = List[Int]()
     var xin = SpInput(n, d, False, 0, -1, -1, -1, 0)
-    var final_plan = marker_stage(prog, MarkerRun(xin^, k, reference, 1, method, tie_correct, bonferroni, rankby_abs,
-                                                  want_pts))
+    if csr:
+        owners = [Int(offsets32.unsafe_ptr()), held.words[1], held.words[2], Int(labels.codes.unsafe_ptr())]
+        xin = SpInput(n, d, True, -1, 0, 1, 2, held.nnz)
+    else:
+        owners = [a[0], Int(labels.codes.unsafe_ptr())]
+    var codes_owner = len(owners) - 1
+    var final_plan = marker_stage(prog, MarkerRun(xin^, k, reference, codes_owner, method, tie_correct, bonferroni,
+                                                  rankby_abs, want_pts))
     var ran = fn_prog_run(fn_select_plan().route, prog, owners)
     _ = len(labels.codes)  # read by the run above
+    _ = len(offsets32)  # the CSR's words are read by the run above
+    _ = len(held.words)  # the admitted CSR's converted vectors live past the run
     var arena = ran.address()
     var names_at = final_plan.names
     var total = ko * d
@@ -612,7 +831,7 @@ def prep_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
         elif operation == PREP_FN_MI_CLASSIF or operation == PREP_FN_MI_REGRESSION:
             _mutual_info(operation == PREP_FN_MI_CLASSIF, a, q, f)
         elif operation == PREP_FN_RANKDATA:
-            _rankdata(a, q)
+            word = _rankdata(a, q)
         else:
             word = _rank_genes_groups(a, q, f)
         _IntP(unsafe_from_address=result)[] = word
