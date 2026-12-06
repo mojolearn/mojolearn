@@ -1409,9 +1409,9 @@ def _item_bytes(dtype: Int) -> Int:
 
 
 def linalg_fn_pack_one(a: _IntP, lin: EntryRef, data: Int, dtype: Int, shape: List[Int], fmt: Int, name: String,
-                       var field: String) raises:
+                       var field: String, var exponents_name: String) raises:
     """`low_pack_admitted` (:196-222): a float32 2-D tensor packed to `fmt` (float32: a copy), the fields `field`
-    (the copy, or the bf16 bits / int8 codes) and, for int8, `field`.exponents (the Int8Weight's two arrays). The
+    (the copy, or the bf16 bits / int8 codes) and, for int8, `exponents_name` (the Int8Weight's two arrays). The
     refusals in its words and order (dtype, rank, empty)."""
     if dtype != MEMBER_F32:
         raise Error("TypeError: mojolearn.lowbit: " + name + " has dtype " + linalg_fn_dtype_name(dtype)
@@ -1435,7 +1435,6 @@ def linalg_fn_pack_one(a: _IntP, lin: EntryRef, data: Int, dtype: Int, shape: Li
     linalg_fn_lowbit(lin)
     _ = _lin_call(lin, LIN_OP_QUANTIZE_INT8, [Int(codes.unsafe_ptr()), Int(exponents.unsafe_ptr()), data],
                   [shape[0], shape[1]])
-    var exponents_name = field + ".exponents"
     linalg_fn_field(a, field^, LINALG_FN_DT_I8, shape, codes^)
     linalg_fn_field(a, exponents_name^, MEMBER_I32, [shape[0]], exponents^)
 
@@ -1494,11 +1493,12 @@ def _pack_one(a: _IntP, q: _IntP) raises:
     """Op 23 `lowbit.pack_one(value, fmt, name, *, device)` (:335-342): int 0 fmt (0 'float32', 1 'bfloat16', 2
     'int8'; the schema refused another spelling and a non-str value in the door's words), the name lent as text
     (address 21, its byte count in ints 15). The fields `values` (float32), `bits` (bfloat16) or `codes` and
-    `codes.exponents` (int8)."""
+    `exponents` (int8)."""
     var lin = linalg_fn_entry_ref(a, LINALG_FN_LIN)
     var name = _text_at(a[LINALG_FN_TEXT], q[LINALG_FN_COUNT])
     var field = String("values") if q[0] == _FMT_FLOAT32 else (String("bits") if q[0] == _FMT_BF16 else String("codes"))
-    linalg_fn_pack_one(a, lin, a[LINALG_FN_IN0], q[LINALG_FN_DTYPE0], linalg_fn_shape(a, 0), q[0], name, field^)
+    linalg_fn_pack_one(a, lin, a[LINALG_FN_IN0], q[LINALG_FN_DTYPE0], linalg_fn_shape(a, 0), q[0], name, field^,
+                       String("exponents"))
 
 
 def _materialize_one(a: _IntP, q: _IntP) raises:
@@ -1613,11 +1613,12 @@ def _pack(a: _IntP, q: _IntP) raises:
         if kind != _FMT_FLOAT32:
             # materialize, then pack the float32 words (`low_materialize` then `low_pack_admitted`)
             var widened = _materialized(lin, t.data, t.dtype, t.shape, t.second, t.second_shape, MEMBER_I32)
-            linalg_fn_pack_one(a, lin, Int(widened.unsafe_ptr()), MEMBER_F32, t.shape, fmt, t.key, t.key.copy())
+            linalg_fn_pack_one(a, lin, Int(widened.unsafe_ptr()), MEMBER_F32, t.shape, fmt, t.key, t.key.copy(),
+                               t.key + ".exponents")
             _ = len(widened)  # read through its address above
             continue
         if fmt != _FMT_FLOAT32 and len(t.shape) == 2:
-            linalg_fn_pack_one(a, lin, t.data, t.dtype, t.shape, fmt, t.key, t.key.copy())
+            linalg_fn_pack_one(a, lin, t.data, t.dtype, t.shape, fmt, t.key, t.key.copy(), t.key + ".exponents")
         else:
             linalg_fn_field(a, t.key.copy(), t.dtype, t.shape, _copy_bytes(t.data, linalg_fn_count(t.shape)
                                                                            * _item_bytes(t.dtype)))
