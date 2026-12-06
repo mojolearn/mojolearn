@@ -134,19 +134,37 @@ def _frank_log(u: Float64, v: Float64, theta: Float64) -> Float64:
     return log(theta) + log(em) - theta * (u + v) - 2.0 * log(abs(den))
 
 
+def _one_minus_exp_wide(x: Float64) -> Float64:
+    """1 - e^x in float64 without the cancellation of 1.0 - exp(x) at a small |x| (Kahan: -(w - 1) x / log w,
+    w = e^x, exact where w == 1). The plain 1.0 - exp(-theta v) at theta = 1e-6 kept only eps64 / (theta v), about
+    2e-10 relative, which C's -log(ratio) / theta turned into 3e-5 absolute (the reference, not the product, was off:
+    the product answered u v + O(theta) to 3e-9; native run of 77389f4a07)."""
+    var w = exp(x)
+    if w == 1.0:
+        return -x
+    var wm = w - 1.0
+    if wm == -1.0:
+        return 1.0
+    return -(wm * x / log(w))
+
+
 def _frank_den_two_terms(u: Float64, v: Float64, theta: Float64) -> Float64:
-    """(1 - e^-th) - (1 - e^-th u)(1 - e^-th v) as two terms of one sign (exact algebra; float64 holds e^{+-120})."""
-    return exp(-theta * u) * (1.0 - exp(-theta * v)) + exp(-theta * v) * (1.0 - exp(-theta * (1.0 - v)))
+    """(1 - e^-th) - (1 - e^-th u)(1 - e^-th v) as two terms of one sign (exact algebra; float64 holds e^{+-120}),
+    each 1 - e^-x taken without cancellation, so the sum keeps float64's relative precision at any |theta|."""
+    return (exp(-theta * u) * _one_minus_exp_wide(-theta * v)
+            + exp(-theta * v) * _one_minus_exp_wide(-theta * (1.0 - v)))
 
 
 def _frank_log_wide(u: Float64, v: Float64, theta: Float64) -> Float64:
     var den = _frank_den_two_terms(u, v, theta)
-    return log(abs(theta)) + log(abs(1.0 - exp(-theta))) - theta * (u + v) - 2.0 * log(abs(den))
+    return log(abs(theta)) + log(abs(_one_minus_exp_wide(-theta))) - theta * (u + v) - 2.0 * log(abs(den))
 
 
 def _frank_cdf_wide(u: Float64, v: Float64, theta: Float64) -> Float64:
-    """C = -log(1 + (e^-th u - 1)(e^-th v - 1) / (e^-th - 1)) / theta, and 1 + that ratio = den / (1 - e^-th)."""
-    return -log(_frank_den_two_terms(u, v, theta) / (1.0 - exp(-theta))) / theta
+    """C = -log(1 + (e^-th u - 1)(e^-th v - 1) / (e^-th - 1)) / theta, and 1 + that ratio = den / (1 - e^-th).
+    With den and 1 - e^-th each to float64's relative precision, the ratio (1 - theta u v + ...) carries eps64 absolute
+    and C eps64 / |theta| (1e-10 at 1e-6), inside the small-theta check's 1e-6."""
+    return -log(_frank_den_two_terms(u, v, theta) / _one_minus_exp_wide(-theta)) / theta
 
 
 def check_frank_wide() raises:
@@ -173,7 +191,7 @@ def check_frank_wide() raises:
 
 def check_frank_small() raises:
     """Frank at a small |theta| of both signs (lane audit-num, 2026-12-05). The density and the distribution function
-    against the float64 forms above (exact there: every term is of theta's size, float64 keeps 1e-12): the old scaled
+    against the float64 forms above (every 1 - e^-x without cancellation, so C keeps eps64 / |theta|): the old scaled
     body's C cancelled to eps32 |log theta| / theta (5e-3 at 1e-4, everything at 1e-6) and its log density to about
     eps32 2 |log theta|. Sampling (theta > 0 only, Marshall and Olkin): at 1e-6 and 2e-6 on one seed every draw is
     the same e^{-E} to O(theta) (the limit, independence, reached continuously), where -log(1 + e^{-t} em1) / theta
