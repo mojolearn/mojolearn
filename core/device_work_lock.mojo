@@ -67,6 +67,7 @@ Serial by nature: the device's queue is the resource it guards.
 from std.atomic import Atomic, Ordering
 from std.ffi import c_int, external_call
 from core.shared_slot import SharedSlot
+from core.accelerator_target import TARGET_HAS_AMD_GPU, TARGET_HAS_APPLE_GPU, TARGET_HAS_NVIDIA_GPU
 
 #: Devices with their own lock (a root beyond this folds onto `root % 64`,
 #: which only makes two devices share a lock).
@@ -117,6 +118,21 @@ def device_work_at(vendor: Int) raises -> Int:
         return 0
     var slot = _DEVICE_WORK.get_or_create_ptr()
     return Int(slot[].words.unsafe_ptr())
+
+
+def device_work_entry() -> Int:
+    """The work address for a GPU image's published C entry (lane device-lock:
+    the entry holds the lock around its body, for every adapter): the table in
+    a binary compiled for an accelerator, 0 in one compiled for none (a host
+    column's device sources run on a CPU context and take nothing). One
+    named-slot read per call: such an entry has no state to carry the address
+    (the ask for Modular: a module-level global would make it a load)."""
+    comptime if not (TARGET_HAS_AMD_GPU or TARGET_HAS_NVIDIA_GPU or TARGET_HAS_APPLE_GPU):
+        return 0
+    try:
+        return device_work_at(1)
+    except:
+        return 0
 
 
 @always_inline

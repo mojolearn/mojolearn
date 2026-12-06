@@ -40,7 +40,7 @@ from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.neural_context import process_ctx
 from core.shared_slot import SharedSlot
-from core.device_work_lock import DeviceWorkHold, device_work_at
+from core.device_work_lock import DeviceWorkHold, device_work_entry
 
 #: IDN_HPDEV_FOLDS: the fold and index helpers on the device (see
 #: `bindings/hotpath_device.mojo`, which imports it from here).
@@ -145,7 +145,7 @@ def base_helpers_device_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
     level."""
     try:
         base_check_spans(operation, aa, na, pp, np, nf, result)
-        var hold = DeviceWorkHold(device_work_at(base_entry_vendor(COMPILED_VENDOR)))
+        var hold = DeviceWorkHold(device_work_entry())
         var value = base_helpers_device_dispatch(operation, aa, pp)
         hold.give()
         MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = value
