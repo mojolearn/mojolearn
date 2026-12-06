@@ -641,7 +641,10 @@ def describe(rows, manifest, source, lanes):
                         continue
                     # what the generated method's signature takes (python_template.method_lines: the positional
                     # order with python_positional, the keywords, the array-valued inputs)
-                    new_positional = python_template.positional_order(m) if "positional" in m else []
+                    # lane AUDIT-W2-GEN: an input with Python names ("input_names": NonlinearMixedEffects.fit's X is
+                    # ID, TIME) takes those names by position
+                    new_positional = [pn for n in python_template.positional_order(m)
+                                      for pn in python_template.input_python_names(m, n)] if "positional" in m else []
                     new_args = set(new_positional) | {p["name"] for p in m.get("params", ())} | set(
                         python_template.keyword_inputs(m))
                     missing = [x for x in old_args if x not in new_args]

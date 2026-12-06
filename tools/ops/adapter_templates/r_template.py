@@ -252,6 +252,11 @@ def method_data(m):
     text = "%s = list(output = %s, shape = %s" % (name, json.dumps(m["output"]["form"]), literal(m["output"]["shape"]))
     if any(i["name"] == "y" and (i.get("shape") or "").endswith(",t]") for i in m["inputs"]):
         text += ", y_targets = TRUE"  # y may be a matrix, one column per target (R/model.R `.check_targets`)
+    # audit-w2-gen: a y of a FIXED column count ("[n,1]" a survival fit's durations, "[n,2]" its (event, time) pairs)
+    # is n x k as R holds it (R/model.R `.ml_y_columns`), never the X-less series' one row
+    fixed_y = next((re.match(r"^\[n,(\d+)\]$", i.get("shape") or "") for i in m["inputs"] if i["name"] == "y"), None)
+    if fixed_y:
+        text += ", y_cols = %dL" % int(fixed_y.group(1))
     # (lane A2-R: no `y_optional` any more: a missing y always reaches the core, which refuses a required one in
     # Python's words and fits without an optional one; MOJOLEARN_INPUT_Y_OPTIONAL, ABI 9 amended)
     # the keywords' value types, with the array-valued inputs (lane W2-GEN, offer.KEYWORD_INPUTS: exog, lengths,
@@ -455,9 +460,16 @@ def generic_text(name, m, mapped=False):
     # get_feature_names_out's input_features, a splitter's groups), checked by the core in Python's words. Python's
     # positional keywords (manifest "python_positional") are given by name here: R's `...` is matched by name
     r = r_method(name)
-    if m.get("op") in ("FIT", "PARTIAL_FIT") and m["name"] in ("fit", "partial_fit"):
-        body = ("{\n  method <- %s\n  .ml_fitted(.ml_fit(model, method, X, y, sample_weight, ...%s), method)\n}"
-                % (target, "" if m["name"] == "fit" else ", .partial = TRUE"))
+    # every FIT / PARTIAL_FIT method is a fit (audit-w2-gen: AutoARIMA's search, KaplanMeierFitter's
+    # fit_right_censoring went through `.ml_apply`, whose mojolearn_member_call refuses those ops): an in-place one
+    # (output self) returns the fitted model; a fit of RESULT outputs (the call form "result") its outputs
+    if r_fit_like(m):
+        partial = ", .partial = TRUE" if m.get("op") == "PARTIAL_FIT" else ""
+        if r_fit_returns_model(m):
+            body = ("{\n  method <- %s\n  .ml_fitted(.ml_fit(model, method, X, y, sample_weight, ...%s), method)\n}"
+                    % (target, partial))
+        else:
+            body = "{\n  .ml_fit(model, %s, X, y, sample_weight, ...%s)$output\n}" % (target, partial)
         return ["#' %s: fit a model (the Python method `%s`)" % (r, name),
                 "%s <- function(model, ...) UseMethod(%s)" % (r, json.dumps(r)), "",
                 "%s.mojolearn_model <- function(model, X = NULL, y = NULL, sample_weight = NULL, ...) %s" % (r, body),
@@ -466,6 +478,20 @@ def generic_text(name, m, mapped=False):
             "%s <- function(model, ...) UseMethod(%s)" % (r, json.dumps(r)), "",
             "%s.mojolearn_model <- function(model, X = NULL, y = NULL, ...) "
             ".ml_apply(model, %s, X, y, keywords = list(...))" % (r, target), ""]
+
+
+def r_fit_like(m):
+    """True for a method R runs as a fit (`.ml_fit`): op FIT / PARTIAL_FIT named fit / partial_fit, in-place (output
+    self: AutoARIMA's search, KaplanMeierFitter's fit_right_censoring) or of RESULT outputs. Every other op FIT method
+    is a runtime verb (fit_predict, fit_transform: RUNTIME_METHODS)."""
+    return m.get("op") in ("FIT", "PARTIAL_FIT") and (m["name"] in ("fit", "partial_fit")
+                                                     or (m.get("output") or {}).get("form") == "self"
+                                                     or r_call(m) == "result")
+
+
+def r_fit_returns_model(m):
+    """A fit-like method returning the fitted model (in place, or named fit / partial_fit), not its outputs."""
+    return (m.get("output") or {}).get("form") == "self" or m["name"] in ("fit", "partial_fit")
 
 
 def mapped_names(estimators):
@@ -904,13 +930,26 @@ def fit_keywords_reason(e):
     return None
 
 
-def construct_r(construct):
+def r_positions_value(value):
+    """A stated value of a position parameter (the manifest's "positions": 0-based in the JSON) as R gives it: from 1
+    (R/model.R `.ml_values` takes 1 off once at the boundary, so the case must give R's count; audit-w2-gen: GBDT's
+    `sources` [0, 1] reached the core as [-1, 0]). Numbers (and lists / rows of them) gain 1; anything else as it is."""
+    if isinstance(value, bool) or value is None or isinstance(value, str):
+        return value
+    if isinstance(value, (int, float)):
+        return value + 1
+    if isinstance(value, list):
+        return [r_positions_value(v) for v in value]
+    return value
+
+
+def construct_r(construct, positions=()):
     """A case's conformance_construct values as an R list (R/model.R `.ml_values` reads each: an int an integer, a
     float a double, a tuple a double vector, an array a matrix by rows). `construct_reason` has refused every value
-    `stated_r` cannot give."""
+    `stated_r` cannot give. `positions`: the names whose values are positions (given from 1 in R)."""
     parts = []
     for c in construct:
-        shown, _ = stated_r(c["kind"], c.get("value"), c.get("cols"), plain=True)
+        shown, _ = stated_r(c["kind"], c.get("value"), c.get("cols"), plain=True, positions=c["param"] in positions)
         parts.append("%s = %s" % (r_key(c["param"]), shown))
     return "list(%s)" % ", ".join(parts)
 
@@ -923,6 +962,11 @@ def conformance_r(conformance, manifest):
     a served estimator with no generic refusal (skip kind "no_refusal") is a case with `param` NULL."""
     estimators, _ = r_offered(manifest)
     served = {e["name"] for e in estimators}
+    # the position parameters of each estimator and of its fit method (their stated values are given from 1 in R)
+    by_name = {e["name"]: e for e in manifest["estimators"]}
+    construct_pos = {n: set(position_params(e["params"])) for n, e in by_name.items()}
+    fit_pos = {n: {q["name"] for m in e["methods"] if m["name"] == "fit" for q in m.get("params") or []
+                   if q.get("positions")} for n, e in by_name.items()}
     reasons = {e["name"]: offer.estimator_reason(e) for e in manifest["estimators"]}
     fixtures = conformance.get("fixtures", {"shared": conformance["fixture"]})
     skipped = []
@@ -958,7 +1002,9 @@ def conformance_r(conformance, manifest):
         if r is not None:
             # lane FIX-TEMPLATES: the refusal value read as its kind (`stated_r`); one R cannot pass is LEFT (the case
             # replays without it, as a "no_refusal" one) with its reason in the header
-            shown, why = stated_r(r["kind"], r.get("value"), plain=True)
+            # (a position parameter's value from 1: the core then sees the stated value, R taking 1 off)
+            shown, why = stated_r(r["kind"], r.get("value"), plain=True,
+                                  positions=r.get("param") in construct_pos.get(e["name"], ()))
             if why:
                 refusal_left.append((e["name"], None, "its refusal case: %s" % why))
                 r, shown = None, "NULL"
@@ -985,7 +1031,8 @@ def conformance_r(conformance, manifest):
             json.dumps(e["name"]), json.dumps(e.get("fixture", "shared")),
             json.dumps(r["param"]) if r else "NULL", shown,
             json.dumps(r.get("stage")) if r else "NULL", json.dumps(r.get("text")) if r else "NULL",
-            construct_r(e.get("construct", [])), construct_r(e.get("fit_keywords") or []),
+            construct_r(e.get("construct", []), construct_pos.get(e["name"], ())),
+            construct_r(e.get("fit_keywords") or [], fit_pos.get(e["name"], ())),
             json.dumps(before) if before else "NULL",
             json.dumps(e.get("unknown_keyword", "")), "TRUE" if e.get("labels") else "FALSE", int(e.get("targets", 0)),
             "TRUE" if e.get("digest") else "FALSE", json.dumps(e.get("fit_form", "xy")),
@@ -1188,17 +1235,18 @@ def man_pages(manifest):
     pages = {}
     for name, m in extra_methods(estimators).items():
         r = r_method(name)
-        if m.get("op") in ("FIT", "PARTIAL_FIT") and m["name"] in ("fit", "partial_fit"):
-            # a fit under another public name (`generic_text`)
+        if r_fit_like(m):
+            # a fit under another public name, or another fit method (`generic_text`)
             pages[r] = rd_page(r, "%s: fit a model" % r,
-                               "Fits the model (the Python method %s) and returns the fitted one." % name,
+                               "Fits the model (the Python method %s) and returns the fitted one%s." % (
+                                   name, "" if r_fit_returns_model(m) else "'s outputs"),
                                [(r, None, "model, ..."),
                                 (r, "mojolearn_model", "model, X = NULL, y = NULL, sample_weight = NULL, ...")],
                                [("model", "a model."), ("X", "the data, one row per sample (NULL for a fit without X)."),
                                 ("y", "the targets or labels, where the fit takes them."),
                                 ("sample_weight", "optional weights, one per row."),
                                 ("...", "the method's keywords, by name.")],
-                               "the fitted model.")
+                               "the fitted model." if r_fit_returns_model(m) else "the fit's outputs.")
             continue
         pages[r] = rd_page(r, "%s of a fitted model" % r,
                            "The fitted model's %s (the Python method %s): the core runs the operation and gives its "
@@ -1376,7 +1424,9 @@ def case_skip_reason(c):
             return "R cannot pass %s" % why
     for a in c.get("arrays", []):
         if a.get("dtype") == "TEXT":
-            if a.get("cols", 0) or not all(isinstance(x, str) for x in a.get("data", [])):
+            # (the case form [values, bytes] holds the same texts: R passes them as a vector of texts, rank 1 [values],
+            # which the function takes too: capi/mojolearn_core.h ABI 11, "an array of LABELS ... may be TEXT")
+            if not all(isinstance(x, str) for x in a.get("data", [])):
                 return "R cannot pass the array %s: a TEXT array is a vector of texts" % a.get("key")
             continue
         if a.get("dtype") not in R_CASE_DTYPES:
@@ -1411,14 +1461,17 @@ def _plain_double(x):
     return repr(v) if v == v and v not in (float("inf"), float("-inf")) else r_double(v)
 
 
-def stated_r(kind, value, cols=None, plain=False):
+def stated_r(kind, value, cols=None, plain=False, positions=False):
     """A stated conformance value (an estimator's construct or refusal value, a function's stated refusal) read as its
     kind first (offer.py `stated_value`: a function schema states kind int, value "3", which is the int 3 the
     refused call passes, never the text "3"), then as the R value `.ml_values` sorts into that kind: (literal, None),
-    or (None, reason) for a value R cannot pass (lane FIX-TEMPLATES)."""
+    or (None, reason) for a value R cannot pass (lane FIX-TEMPLATES). `positions`: the value is a position
+    parameter's, given from 1 in R (`r_positions_value`)."""
     v, why = offer.stated_value(kind, value)
     if why:
         return None, why
+    if positions:
+        v = r_positions_value(v)
     # `plain`: a double as the construct / estimator refusal values were written before (Python's repr); else as the
     # function cases' doubles (hexadecimal, r_double)
     double = _plain_double if plain else r_double

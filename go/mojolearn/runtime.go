@@ -23,8 +23,8 @@
 //     array parameter a member lends as an auxiliary buffer is copied
 //     by the core at construction (docs/plans/C_LIBRARY_PASS3_SPEC.md 9.1 D11, core/member_host_door.mojo
 //     `_aux_copy`). So no entry borrows a Go buffer beyond its call, and this runtime never copies into C memory to
-//     outlive one. THE ONE EXCEPTION (ABI 11, decision (q), MOJOLEARN_VALUE_LENT): an ARRAY / INTEGERS / DATETIMES
-//     value given to a constructor or SetParams is LENT for the state's life (no copy); the Model pins its buffer
+//     outlive one. THE ONE EXCEPTION (ABI 11, decision (q), MOJOLEARN_VALUE_LENT): a float64 ARRAY of >= 64 elements
+//     (lane LENT's rule: Value.lendable) given to a constructor or SetParams is LENT for the state's life (no copy); the Model pins its buffer
 //     with a runtime.Pinner of its own (Go 1.21: C may keep a PINNED Go pointer until it is unpinned) and unpins it
 //     when the state is freed or SetParams replaces that value (Model.lent).
 //   - an argument that is an ARRAY OF POINTERS (a value's tuple, an estimator list's handles, a function's arrays,
@@ -334,8 +334,12 @@ func (l Labels) Shape() []int { return []int{len(l), 1} }
 // like a number array: the only copy of the labels. A label holding a NUL byte cannot be passed in that form (the
 // header's words) and is refused here: the core cannot see where such a label ends.
 func (l Labels) view() (arrayView, error) {
-	if len(l) == 0 {
+	if l == nil {
 		return arrayView{absent: true}, nil
+	}
+	if len(l) == 0 {
+		// Labels{}: given and empty (Python's y=[]: the core refuses it in its words)
+		return arrayView{rows: 0, cols: 1, dtype: int64(Text)}, nil
 	}
 	packed, err := packText(l)
 	if err != nil {
@@ -451,6 +455,21 @@ func viewOf(a Array) (arrayView, error) {
 	return a.view()
 }
 
+// emptyGiven is the non-NULL pointer of an array that is GIVEN and holds no element (a package variable: never moved,
+// never written through, since a 0-element array is never read).
+var emptyGiven [8]byte
+
+// yViewOf is y's view as mojolearn_member_fit / _call / _call_named take it: a nil y is NULL (not given); a y that is
+// given and empty (a 0-row Matrix, Labels{}) is a non-NULL pointer with 0 rows, Python's y=[] (ABI 11, decision (o):
+// refused by the core as an empty y in Python's words, not as a missing one).
+func yViewOf(y Array) (arrayView, error) {
+	v, err := viewOf(y)
+	if err == nil && !v.absent && v.ptr == nil {
+		v.ptr = unsafe.Pointer(&emptyGiven[0])
+	}
+	return v, err
+}
+
 // newMatrixOf allocates the rows x cols Matrix of dtype dt the core writes (an output, an attribute, a result).
 func newMatrixOf(dt DType, rows, cols int64) (Array, arrayView, error) {
 	var a Array
@@ -479,7 +498,8 @@ func newMatrixOf(dt DType, rows, cols int64) (Array, arrayView, error) {
 		a = NewMatrix[BFloat16](r, c)
 	default:
 		return nil, arrayView{}, newError("TypeError", fmt.Sprintf(
-			"mojolearn: an output of dtype %d (text) has no Go matrix type in this runtime", int64(dt)))
+			"mojolearn: an output of dtype %d has no Go matrix type in this runtime (a text is read as Labels; a "+
+				"state handle, MOJOLEARN_DTYPE_ESTIMATOR, is not served as a function output yet)", int64(dt)))
 	}
 	v, err := a.view()
 	return a, v, err
@@ -515,7 +535,8 @@ func newTensorOf(dt DType, extents []int) (Array, arrayView, error) {
 		a = &Tensor[BFloat16]{Extents: extents, Data: make([]BFloat16, count)}
 	default:
 		return nil, arrayView{}, newError("TypeError", fmt.Sprintf(
-			"mojolearn: an output of dtype %d (text) has no Go tensor type in this runtime", int64(dt)))
+			"mojolearn: an output of dtype %d has no Go tensor type in this runtime (a text is read as Labels; a "+
+				"state handle is not served as a function output yet)", int64(dt)))
 	}
 	v, err := a.view()
 	return a, v, err
@@ -783,6 +804,14 @@ func TimesValue(t ...time.Time) Value {
 	return Value{kind: C.MOJOLEARN_VALUE_DATETIMES, integer: int64(len(ns)), ints: ns}
 }
 
+// Callable is a Go function given where the Python parameter takes a callable (a metric, a kernel, a scorer function):
+// MOJOLEARN_VALUE_CALLABLE (ABI 11) with its type as the text. The core never calls it (no callbacks): it refuses the
+// value in the parameter's own words, naming the native alternative, so this package passes it through instead of
+// deciding the refusal itself.
+func Callable(f any) Value {
+	return Value{kind: C.MOJOLEARN_VALUE_CALLABLE, text: fmt.Sprintf("%T", f), hasText: true}
+}
+
 // Classes is a partial fit's `classes` keyword (Python's partial_fit(X, y, classes=...)): every class the fits will
 // see, given at the first call (numbers as Integers or Numbers, text labels as Texts).
 func Classes(v Value) CallOption { return Keyword("classes", v) }
@@ -953,15 +982,18 @@ func valueOptions(what string, opts []Option, grids *[]*gridEntry) ([]string, []
 // lendable: a value the core may keep for the state's life (decision (q)): an ARRAY, INTEGERS or DATETIMES value
 // with elements. Its elements are the caller's own slice (a contiguous array of the core's dtype: float64 or int64),
 // so nothing is copied to lend it.
+//
+// THE LENT RULE as lane LENT wrote it (wiring-contracts.md "## LENT" (1)): the core makes a view only of a float64
+// ARRAY of at least MOJOLEARN_LENT_MIN_ELEMENTS (64) contiguous row-major elements; a Value's tuple is exactly that (the
+// caller's []float64 / Matrix[float64].Data, row-major, no conversion), so it is lent as it is. A smaller array, and an
+// INTEGERS / DATETIMES value (the flag would mean a copy: the int64 conversion), go WITHOUT the flag: the core copies
+// them once and nothing is pinned for them.
 func (v Value) lendable() bool {
-	switch v.kind {
-	case C.MOJOLEARN_VALUE_ARRAY:
-		return len(v.tuple) > 0
-	case C.MOJOLEARN_VALUE_INTEGERS, C.MOJOLEARN_VALUE_DATETIMES:
-		return len(v.ints) > 0
-	}
-	return false
+	return v.kind == C.MOJOLEARN_VALUE_ARRAY && len(v.tuple) >= lentMinElements
 }
+
+// lentMinElements is MOJOLEARN_LENT_MIN_ELEMENTS of the header (lane LENT; 64 until the define lands there).
+const lentMinElements = 64
 
 // lentValue is one lent value a Model keeps: the value (its slice referenced) and the pin that keeps its buffer in
 // place for the C library until the state is freed or the value replaced.
@@ -979,6 +1011,8 @@ func lend(p *packed, keys []string, values []Value) map[string]*lentValue {
 		if !v.lendable() {
 			continue
 		}
+		// a pin of the value's own beside the call's (p.pin pins the same buffer for the call): the runtime COUNTS pins
+		// of one object (runtime/pinner.go, multiple pins), so the call's Unpin leaves this one holding it
 		pin := new(runtime.Pinner)
 		if v.kind == C.MOJOLEARN_VALUE_ARRAY {
 			pin.Pin(&v.tuple[0])
@@ -1002,6 +1036,48 @@ func lend(p *packed, keys []string, values []Value) map[string]*lentValue {
 func unpinAll(lent map[string]*lentValue) {
 	for _, l := range lent {
 		l.pin.Unpin()
+	}
+}
+
+// pinLent adds to dst (made when nil) every lent value of src under prefix + its key, each with a pin of ITS OWN on
+// the same buffer (the runtime counts pins: a buffer stays pinned until its last holder unpins it), and returns dst.
+// THE LENT RULE (capi/mojolearn_core.h MOJOLEARN_VALUE_LENT): a state made from a state that borrows a buffer (a
+// clone, a meta-estimator's nested clone, a state a fitted meta-estimator hands out) borrows the same buffer, so its
+// life extends to the last such state: each holder keeps it pinned. Once per construction, never per call.
+func pinLent(dst, src map[string]*lentValue, prefix string) map[string]*lentValue {
+	for k, l := range src {
+		pin := new(runtime.Pinner)
+		if l.value.kind == C.MOJOLEARN_VALUE_ARRAY {
+			pin.Pin(&l.value.tuple[0])
+		} else {
+			pin.Pin(&l.value.ints[0])
+		}
+		if dst == nil {
+			dst = make(map[string]*lentValue, len(src))
+		}
+		if old, ok := dst[prefix+k]; ok {
+			old.pin.Unpin()
+		}
+		dst[prefix+k] = &lentValue{value: l.value, pin: pin, index: -1}
+	}
+	return dst
+}
+
+// inheritNested pins, for m's life, the lent buffers of every nested estimator the construction (or SetParams) just
+// passed (p.models): the meta-estimator's nested clones borrow them (THE LENT RULE). Kept under keys no parameter
+// has ("\x00nested\x00<n>\x00<key>"), so a SetParams never unpins them; they go when m is freed. The caller holds
+// m.mu (or m is new); a nested model's lent map is read under its own lock (it is not m: a model given as its own
+// nested value is skipped).
+func (m *Model) inheritNested(p *packed) {
+	for n, nm := range p.models {
+		if nm == nil || nm == m {
+			continue
+		}
+		nm.mu.Lock()
+		if len(nm.lent) > 0 {
+			m.lent = pinLent(m.lent, nm.lent, fmt.Sprintf("\x00nested\x00%d\x00%p\x00", n, nm))
+		}
+		nm.mu.Unlock()
 	}
 }
 
@@ -1265,32 +1341,11 @@ type methodInfo struct {
 	outputs []string
 	outOnce sync.Once
 	outC    []*C.char
-
-	// opByCore: an operation the header gave no name for, read ONCE from mojolearn_estimator_method (callOp). ABI 11
-	// names every one (MOJOLEARN_OP_NAMES 64: opNames), so the generator sets it nowhere; kept while
-	// conformance_test.go (TestGeneratedMethodsMatchTheCore) still reads it.
-	opByCore bool
-	opOnce   sync.Once
-	opCore   int64
-	opErr    error
 }
 
-// callOp is the operation the method's C call takes: the generated one, or, for an operation the header names no
-// constant for, the core's own answer, read once per process.
-func (md *methodInfo) callOp(estimator string) (int64, error) {
-	if !md.opByCore {
-		return md.op, nil
-	}
-	md.opOnce.Do(func() {
-		got, err := coreMethod(estimator, md.name)
-		if err != nil {
-			md.opErr = err
-			return
-		}
-		md.opCore = got.op
-	})
-	return md.opCore, md.opErr
-}
+// TOMBSTONE (audit-w2-gen, 2026-12-06): methodInfo.opByCore / callOp (an operation read from the core once because the
+// header named no constant for it) deleted: ABI 11 names every operation (MOJOLEARN_OP_NAMES 64) and the generator set
+// it nowhere; the generated md.op is the call's operation.
 
 // The operations (capi/mojolearn_core.h MOJOLEARN_OP_*), as the generated methods name them.
 const (
@@ -1438,6 +1493,8 @@ func newModel(name string, opts []Option) (*Model, error) {
 	}
 	m := wrapState(name, cname, int64(family), int64(state))
 	m.lent = lent
+	// a meta-estimator's nested clones borrow their lent buffers too: pinned for m's life (THE LENT RULE)
+	m.inheritNested(p)
 	m.opts = append([]Option(nil), opts...)
 	for _, g := range grids {
 		if err := m.grid(g); err != nil {
@@ -1555,18 +1612,51 @@ func (m *Model) readWarnings(state C.int64_t) error {
 		if err != nil {
 			return err
 		}
-		w := Warning{Category: "Warning", Text: string(buf[:length])}
-		switch category {
-		case C.MOJOLEARN_NOTICE_CATEGORY_USER:
-			w.Category = "UserWarning"
-		case C.MOJOLEARN_NOTICE_CATEGORY_RUNTIME:
-			w.Category = "RuntimeWarning"
-		case C.MOJOLEARN_NOTICE_CATEGORY_UNDEFINED_METRIC:
-			w.Category = "UndefinedMetricWarning"
-		}
-		m.warnings = append(m.warnings, w)
+		m.warnings = append(m.warnings, Warning{Category: categoryName(category), Text: string(buf[:length])})
 	}
 	return nil
+}
+
+// categoryName is a notice category's Python class word (MOJOLEARN_NOTICE_CATEGORY_*).
+func categoryName(category C.int64_t) string {
+	switch category {
+	case C.MOJOLEARN_NOTICE_CATEGORY_USER:
+		return "UserWarning"
+	case C.MOJOLEARN_NOTICE_CATEGORY_RUNTIME:
+		return "RuntimeWarning"
+	case C.MOJOLEARN_NOTICE_CATEGORY_UNDEFINED_METRIC:
+		return "UndefinedMetricWarning"
+	}
+	return "Warning"
+}
+
+// resultNotices are the warnings a RESULT carries (ABI 11, mojolearn_result_notice: a function call's or a method's,
+// in the order Python raises them): notice 0, 1, ... until *category is -1. One call when there are none (the past-the-
+// end answer); two per warning (its length, then its text). A RESULT read takes no lock.
+func resultNotices(result C.int64_t) ([]Warning, error) {
+	var out []Warning
+	// driver-loop: over the RESULT's warnings (none to a few)
+	for i := C.int64_t(0); ; i++ {
+		var category, length C.int64_t
+		err := ccall("result_notice", func() C.int64_t {
+			return C.mojolearn_result_notice(result, i, &category, nil, 0, &length)
+		})
+		if err != nil {
+			return nil, err
+		}
+		if category < 0 {
+			return out, nil
+		}
+		buf := make([]byte, int(length)+1)
+		err = ccall("result_notice", func() C.int64_t {
+			return C.mojolearn_result_notice(result, i, &category, (*C.char)(unsafe.Pointer(&buf[0])),
+				C.int64_t(len(buf)), &length)
+		})
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, Warning{Category: categoryName(category), Text: string(buf[:length])})
+	}
 }
 
 // splitCall sorts a method's options into its sample weights and its keywords.
@@ -1601,7 +1691,7 @@ func (m *Model) fit(md *methodInfo, x, y Array, opts []CallOption) (Array, error
 	if err != nil {
 		return nil, err
 	}
-	yv, err := viewOf(y)
+	yv, err := yViewOf(y)
 	if err != nil {
 		return nil, err
 	}
@@ -1776,7 +1866,7 @@ func (m *Model) call(md *methodInfo, x, y Array, opts []CallOption) (Array, erro
 	if err != nil {
 		return nil, err
 	}
-	yv, err := viewOf(y)
+	yv, err := yViewOf(y)
 	if err != nil {
 		return nil, err
 	}
@@ -1828,7 +1918,7 @@ func (m *Model) score(md *methodInfo, x, y Array, opts []CallOption) (float64, e
 	if err != nil {
 		return 0, err
 	}
-	yv, err := viewOf(y)
+	yv, err := yViewOf(y)
 	if err != nil {
 		return 0, err
 	}
@@ -1938,7 +2028,27 @@ func (m *Model) callResult(md *methodInfo, x, y Array, opts []CallOption) (Outpu
 		return Outputs{}, nil
 	}
 	defer C.mojolearn_result_free(result)
-	return resultOutputs(result, nil)
+	out, err := resultOutputs(result, nil)
+	if err != nil {
+		return nil, err
+	}
+	return withNotices(out, result, m)
+}
+
+// withNotices appends the RESULT's warnings to out (one entry, Outputs.Warnings reads it) and, for a method's RESULT
+// (m not nil), keeps them as the model's last warnings (Model.Warnings), as Python raises them at that call.
+func withNotices(out Outputs, result C.int64_t, m *Model) (Outputs, error) {
+	ws, err := resultNotices(result)
+	if err != nil {
+		return nil, err
+	}
+	if len(ws) == 0 {
+		return out, nil
+	}
+	if m != nil {
+		m.warnings = ws
+	}
+	return append(out, Output{Absent: true, Warnings: ws}), nil
 }
 
 // callTuple runs a method of call form "result" whose outputs Python returns as a TUPLE (ABI 11: several outputs, as
@@ -1966,6 +2076,14 @@ func (m *Model) callTuple(md *methodInfo, x, y Array, opts []CallOption) ([]Arra
 	present, err := resultNames(result)
 	if err != nil {
 		return nil, err
+	}
+	// the RESULT's warnings (ABI 11) kept as the model's last (Model.Warnings): a tuple has no place for them
+	ws, err := resultNotices(result)
+	if err != nil {
+		return nil, err
+	}
+	if len(ws) > 0 {
+		m.warnings = ws
 	}
 	cnames := md.outputNames()
 	// driver-loop: over the method's outputs (one to a few)
@@ -1996,16 +2114,12 @@ func outputAs[T Number](a Array, name string) (*Matrix[T], error) {
 // callKeep is the one call of callResult / callTuple (the caller holds m.mu): the RESULT handle the core keeps (0:
 // none), which the caller frees.
 func (m *Model) callKeep(md *methodInfo, x, y Array, opts []CallOption) (C.int64_t, error) {
-	// m.name is read under m.mu (WithEstimatorName writes it there); callOp takes no model lock
-	op, err := md.callOp(m.name)
-	if err != nil {
-		return 0, err
-	}
+	op := md.op
 	xv, err := viewOf(x)
 	if err != nil {
 		return 0, err
 	}
-	yv, err := viewOf(y)
+	yv, err := yViewOf(y)
 	if err != nil {
 		return 0, err
 	}
@@ -2574,19 +2688,9 @@ func (m *Model) clone() (*Model, error) {
 		return nil, err
 	}
 	c.opts = append([]Option(nil), m.opts...)
-	// the clone's parameters are the source's: its lent arrays stay pinned for the clone's life too
-	if len(m.lent) > 0 {
-		c.lent = make(map[string]*lentValue, len(m.lent))
-		for k, l := range m.lent {
-			pin := new(runtime.Pinner)
-			if l.value.kind == C.MOJOLEARN_VALUE_ARRAY {
-				pin.Pin(&l.value.tuple[0])
-			} else {
-				pin.Pin(&l.value.ints[0])
-			}
-			c.lent[k] = &lentValue{value: l.value, pin: pin, index: l.index}
-		}
-	}
+	// the clone's parameters are the source's: its lent arrays (its nested estimators' too) stay pinned for the
+	// clone's life
+	c.lent = pinLent(c.lent, m.lent, "")
 	return c, nil
 }
 
@@ -2731,6 +2835,9 @@ func (m *Model) Estimators(name string) ([]*Model, error) {
 			}
 			return nil, err
 		}
+		// a handed-out state (a fitted estimators_ item, best_estimator_) is made from m's nested clones, which may
+		// borrow m's lent buffers: each holds them pinned for its own life (THE LENT RULE; nothing when m lends none)
+		out[i].lent = pinLent(out[i].lent, m.lent, "")
 	}
 	return out, nil
 }
@@ -2810,6 +2917,7 @@ func (m *Model) SetParams(opts ...Option) error {
 		}
 		m.lent[k] = l
 	}
+	m.inheritNested(p)
 	// the options a SavedState keeps: the new ones after the old (the core reads the last of a name)
 	m.opts = append(append([]Option(nil), m.opts...), opts...)
 	return nil
@@ -2827,7 +2935,8 @@ func CoreVersion() (string, error) {
 
 // Param returns scikit-learn's get_params()[key]: the value the model was made with, else the parameter's default,
 // as the core answers it (mojolearn_estimator_get_param): an int64, a float64, a bool, a string or nil (None); a
-// tuple or an array as []float64, a dict as map[string]float64 or map[float64]float64, Integers as []int64, Texts as
+// tuple or a vector as []float64 (a matrix as *Matrix[float64]), a dict as map[string]float64 or
+// map[float64]float64, Integers as []int64 (a matrix as *Matrix[int64]), datetimes as []time.Time, Texts as
 // []string (their elements: mojolearn_estimator_get_param_items), an estimator as an EstimatorRef, a list of them as
 // []EstimatorRef. An unknown key is refused in Python's KeyError words.
 func (m *Model) Param(key string) (any, error) {
@@ -2862,7 +2971,25 @@ func (m *Model) Param(key string) (any, error) {
 	case C.MOJOLEARN_VALUE_ESTIMATOR:
 		return m.paramHandle(key)
 	}
-	return m.paramItems(key, kind, integer)
+	items, err := m.paramItems(key, kind, integer)
+	if err != nil {
+		return nil, err
+	}
+	// ABI 11 (audit-a3-rust SHARED NEED 2): *number is an ARRAY's (or a matrix INTEGERS value's) column count, 0 for a
+	// vector: a matrix comes back as the matrix it was given as
+	if cols := int(number); cols > 0 && (kind == C.MOJOLEARN_VALUE_ARRAY || kind == C.MOJOLEARN_VALUE_INTEGERS) {
+		switch v := items.(type) {
+		case []float64:
+			if len(v)%cols == 0 {
+				return &Matrix[float64]{Rows: len(v) / cols, Cols: cols, Data: v}, nil
+			}
+		case []int64:
+			if len(v)%cols == 0 {
+				return &Matrix[int64]{Rows: len(v) / cols, Cols: cols, Data: v}, nil
+			}
+		}
+	}
+	return items, nil
 }
 
 // paramHandle is an ESTIMATOR value's handle as given (get_param's *handle). The caller holds m.mu.
@@ -2904,7 +3031,8 @@ func (m *Model) paramItems(key string, kind, count int64) (any, error) {
 		numbers = make([]float64, count)
 	case C.MOJOLEARN_VALUE_DICT:
 		numbers = make([]float64, 2*count)
-	case C.MOJOLEARN_VALUE_INTEGERS, C.MOJOLEARN_VALUE_ESTIMATOR_LIST:
+	case C.MOJOLEARN_VALUE_INTEGERS, C.MOJOLEARN_VALUE_ESTIMATOR_LIST, C.MOJOLEARN_VALUE_DATETIMES:
+		// DATETIMES (ABI 11) are laid out as INTEGERS: their int64 nanoseconds
 		integers = make([]int64, count)
 	case C.MOJOLEARN_VALUE_TEXTS:
 	default:
@@ -2947,6 +3075,12 @@ func (m *Model) paramItems(key string, kind, count int64) (any, error) {
 		return numbers, nil
 	case C.MOJOLEARN_VALUE_INTEGERS:
 		return integers, nil
+	case C.MOJOLEARN_VALUE_DATETIMES:
+		times := make([]time.Time, len(integers))
+		for i, ns := range integers {
+			times[i] = time.Unix(0, ns).UTC()
+		}
+		return times, nil
 	case C.MOJOLEARN_VALUE_TEXTS:
 		return words, nil
 	case C.MOJOLEARN_VALUE_ESTIMATOR_LIST:
@@ -3256,10 +3390,23 @@ type Output struct {
 	Scalar float64
 	Array  Array
 	Absent bool
+	// Warnings: set only on the one entry (Name "", Absent) that carries the call's warnings (Outputs.Warnings)
+	Warnings []Warning
 }
 
-// Outputs are a function's visible outputs, in the order the function documents them.
+// Outputs are a function's visible outputs, in the order the function documents them, then, when the call raised
+// warnings (ABI 11: a RESULT's notices), one entry holding them.
 type Outputs []Output
+
+// Warnings returns the warnings the call raised, in the order Python raises them (none: nil).
+func (o Outputs) Warnings() []Warning {
+	for _, x := range o {
+		if x.Warnings != nil {
+			return x.Warnings
+		}
+	}
+	return nil
+}
 
 // Get returns the output named name.
 func (o Outputs) Get(name string) (Output, bool) {
@@ -3489,8 +3636,11 @@ func (f *function) call(arrays []fnArray, opts []Option) (Outputs, error) {
 			out[k].Absent = true
 			continue
 		}
-		// a data-sized output, and a TEXT one (no Go matrix of it), are kept in the RESULT and read from it
-		if f.kinds[k] != C.MOJOLEARN_OUTPUT_KIND_ARRAY || (sranks[k] > 0 && s[0] < 0) || sdtypes[k] == C.MOJOLEARN_DTYPE_TEXT {
+		// a data-sized output, an ENTRY-MADE one (ABI 11: rank -1, its rank and extents only the RESULT knows; a dst
+		// allocated for it would be a 1 x 1 buffer handed over with rank -1), and a TEXT one (no Go matrix of it), are
+		// kept in the RESULT and read from it
+		if f.kinds[k] != C.MOJOLEARN_OUTPUT_KIND_ARRAY || sranks[k] < 0 || dataSized(s, sranks[k]) ||
+			sdtypes[k] == C.MOJOLEARN_DTYPE_TEXT {
 			if _, ok := given[f.names[k]]; ok {
 				return nil, newError("ValueError", fmt.Sprintf("mojolearn: %s's output %s is sized by its data: it "+
 					"takes no out= array", f.path, f.names[k]))
@@ -3586,7 +3736,22 @@ func (f *function) call(arrays []fnArray, opts []Option) (Outputs, error) {
 		}
 		out = append(out, more...)
 	}
+	if result != 0 {
+		// the function's warnings (ABI 11, THE ONE LIST row 2: on its RESULT)
+		return withNotices(out, result, nil)
+	}
 	return out, nil
+}
+
+// dataSized: an output whose extent on some axis is known only after the call (-1; ABI 11 "THE SIZING CALL": the
+// counted axis may be past the first), read from the RESULT.
+func dataSized(extents []C.int64_t, rank C.int64_t) bool {
+	for i := C.int64_t(0); i < rank && int(i) < len(extents); i++ {
+		if extents[i] < 0 {
+			return true
+		}
+	}
+	return false
 }
 
 // resultField copies field `name` of a RESULT once into a Go array of its dtype (a RESULT read takes no lock).

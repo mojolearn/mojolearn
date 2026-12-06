@@ -589,10 +589,15 @@ void model_files() {
     mojolearn::Estimator named = mojolearn::load(path, "KMeans");
     CHECK(named.call<std::int32_t>("predict", x).size() == kRows);
     (void)std::remove(path.c_str());
-    // the class is checked against the state's family; an Estimator without a class name is refused before any call
+    // the class is checked against the class the core keeps for the loaded state (ABI 11, mojolearn_estimator_class);
+    // an Estimator load names no class: it takes the file's own class as the core answers it
     expect_any_error(__LINE__, [&] { (void)mojolearn::load_bytes<mojolearn::LogisticRegression>(bytes); },
                      "a KMeans file loaded as a LogisticRegression");
-    expect_any_error(__LINE__, [&] { (void)mojolearn::load_bytes(bytes); }, "an Estimator load without its class");
+    expect_any_error(__LINE__, [&] { (void)mojolearn::load_bytes(bytes, "LogisticRegression"); },
+                     "a KMeans file loaded as a named LogisticRegression");
+    mojolearn::Estimator any = mojolearn::load_bytes(bytes);
+    CHECK(std::string(any.estimator()) == "KMeans");
+    CHECK(any.call<std::int32_t>("predict", x).size() == kRows);
     // bytes that are no model file: the core's reader refuses them
     const std::vector<unsigned char> junk = {1, 2, 3, 4};
     expect_any_error(__LINE__, [&] { (void)mojolearn::load_bytes<mojolearn::KMeans>(junk); }, "bytes of no model");
@@ -617,7 +622,7 @@ void shapes_and_handles() {
     // handles path is exercised by the header check and waits for the first "state" attribute)
     mojolearn::LinearRegression lr;
     lr.fit(x, kY);
-    expect_any_error(__LINE__, [&] { (void)lr.estimators_attribute("coef_", {"LinearRegression"}); },
+    expect_any_error(__LINE__, [&] { (void)lr.estimators_attribute("coef_"); },
                      "a non-handle attribute through estimators_attribute");
 }
 

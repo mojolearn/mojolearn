@@ -66,6 +66,11 @@ type conformanceCase struct {
 	mode           *conformanceMode
 	fitForm        string
 	gpuOnly        bool
+	// fitKeywords: the case's conformance_fit keywords, passed on EVERY fit of it (OrderedRMSE's permutation,
+	// NonlinearMixedEffects' AMT); beforeFit: an X-less, keyword-free partial fit first (AutoARIMA's search), as
+	// capi/tests/capi_smoke.c case_fit_call does
+	fitKeywords []CallOption
+	beforeFit   bool
 }
 
 type conformanceSkip struct {
@@ -93,11 +98,17 @@ type functionInlineCase struct {
 	refusal string
 }
 
-// functionExpect is one expected output by name: its elements as float64 and a tolerance (0: the same bits).
+// functionExpect is one expected output by name: its elements as float64 and a tolerance (0: the same bits); W2: an
+// exact TEXT (hasText: compared with the field's first value, as function_smoke.c compares up to the first NUL), the
+// field's dtype (-1: not compared; a scalar's is never compared) and its extents (nil: not compared).
 type functionExpect struct {
 	name      string
 	values    []float64
 	tolerance float64
+	text      string
+	hasText   bool
+	dtype     DType
+	shape     []int
 }
 
 func fixtureOf(t *testing.T, name string) conformanceFixture {
@@ -151,14 +162,49 @@ func caseXY(info *estimatorInfo, fx conformanceFixture, c conformanceCase) (Arra
 			y = &Matrix[float64]{Rows: 1, Cols: fx.rows, Data: fx.y}
 		}
 	}
-	if c.fitForm == "label_counts" {
+	switch c.fitForm {
+	case "label_counts":
 		ones := NewMatrix[float64](fx.rows, 1)
 		for i := range ones.Data {
 			ones.Data[i] = 1
 		}
 		x = ones
+	case "y_column":
+		// no X; y the fixture's float y, one value per row (KaplanMeierFitter's durations)
+		x, y = nil, Vector(fx.y)
+	case "y_pairs":
+		// the fixture's X; y rows x 2, each row's (class code, float y) (RandomSurvivalForest's (event, time))
+		pairs := NewMatrix[float64](fx.rows, 2)
+		for i := 0; i < fx.rows; i++ {
+			pairs.Data[2*i], pairs.Data[2*i+1] = float64(fx.yCodes[i]), fx.y[i]
+		}
+		y = pairs
 	}
 	return x, y
+}
+
+// caseFit is every fit of a case (capi/tests/capi_smoke.c case_fit_call): first its X-less partial fit when it names
+// one (beforeFit), then the fit with the case's conformance_fit keywords and `extra` (the unknown keyword).
+func caseFit(m *Model, info *estimatorInfo, c conformanceCase, x, y Array, extra ...CallOption) error {
+	if c.beforeFit {
+		if _, err := m.fit(&methodInfo{name: "partial_fit", op: opPartialFit}, nil, nil, nil); err != nil {
+			return err
+		}
+	}
+	opts := append(append([]CallOption(nil), c.fitKeywords...), extra...)
+	md := info.fit
+	if c.fitForm == "y_column" || c.fitForm == "y_pairs" {
+		// these forms pass y as values, never as labels (case_fit_of sets classes 0)
+		md = &methodInfo{name: md.name, op: md.op, fitOutput: md.fitOutput, query: md.query, takesY: md.takesY,
+			outDType: md.outDType, outDefault: md.outDefault, outVector: md.outVector, noX: md.noX}
+	}
+	if md.result {
+		// a fit whose outputs are a RESULT (call_named op FIT): the generated method's own path
+		_, err := m.callResult(md, x, y, opts)
+		return err
+	}
+	_, err := m.fit(md, x, y, opts)
+	return err
 }
 
 // gpuOnlyHere: the case's estimator has kernels on a GPU column only (IVFIndex) and the library is the CPU column:
@@ -180,7 +226,7 @@ func expectGPUOnlyRefusal(t *testing.T, info *estimatorInfo, fx conformanceFixtu
 	t.Helper()
 	m := mustModel(t, c.estimator, c.construct)
 	x, y := caseXY(info, fx, c)
-	if _, err := m.fit(info.fit, x, y, nil); err == nil {
+	if err := caseFit(m, info, c, x, y); err == nil {
 		t.Errorf("%s fitted on the CPU library; its kernels are on a GPU column only", c.estimator)
 	} else if _, ok := err.(*Error); !ok {
 		t.Errorf("%s: want an *Error, got %T", c.estimator, err)
@@ -235,50 +281,85 @@ func mustModel(t *testing.T, name string, opts []Option) *Model {
 // floats is an output's values as float64 (the tests compare labels whatever their dtype).
 func floats(t *testing.T, a Array) []float64 {
 	t.Helper()
+	// every element type of the one dtype table (W2): complex as its (re, im) parts interleaved and bfloat16 as its
+	// value, as function_smoke.c reads a field into a float64 dst
 	switch m := a.(type) {
 	case *Matrix[float64]:
 		return m.Data
 	case *Matrix[float32]:
-		out := make([]float64, len(m.Data))
-		for i, v := range m.Data {
-			out[i] = float64(v)
-		}
-		return out
+		return realFloats(m.Data)
 	case *Matrix[int64]:
-		out := make([]float64, len(m.Data))
-		for i, v := range m.Data {
-			out[i] = float64(v)
-		}
-		return out
+		return realFloats(m.Data)
 	case *Matrix[int32]:
-		out := make([]float64, len(m.Data))
-		for i, v := range m.Data {
-			out[i] = float64(v)
-		}
-		return out
+		return realFloats(m.Data)
+	case *Matrix[uint8]:
+		return realFloats(m.Data)
+	case *Matrix[uint32]:
+		return realFloats(m.Data)
+	case *Matrix[int8]:
+		return realFloats(m.Data)
+	case *Matrix[complex64]:
+		return complexFloats(m.Data)
+	case *Matrix[complex128]:
+		return complexFloats(m.Data)
+	case *Matrix[BFloat16]:
+		return bf16Floats(m.Data)
 	case *Tensor[float64]:
 		return m.Data
 	case *Tensor[float32]:
-		out := make([]float64, len(m.Data))
-		for i, v := range m.Data {
-			out[i] = float64(v)
-		}
-		return out
+		return realFloats(m.Data)
 	case *Tensor[int64]:
-		out := make([]float64, len(m.Data))
-		for i, v := range m.Data {
-			out[i] = float64(v)
-		}
-		return out
+		return realFloats(m.Data)
 	case *Tensor[int32]:
+		return realFloats(m.Data)
+	case *Tensor[uint8]:
+		return realFloats(m.Data)
+	case *Tensor[uint32]:
+		return realFloats(m.Data)
+	case *Tensor[int8]:
+		return realFloats(m.Data)
+	case *Tensor[complex64]:
+		return complexFloats(m.Data)
+	case *Tensor[complex128]:
+		return complexFloats(m.Data)
+	case *Tensor[BFloat16]:
+		return bf16Floats(m.Data)
+	case *Bools:
 		out := make([]float64, len(m.Data))
 		for i, v := range m.Data {
-			out[i] = float64(v)
+			if v {
+				out[i] = 1
+			}
 		}
 		return out
 	}
 	t.Fatalf("an output of type %T", a)
 	return nil
+}
+
+func realFloats[T float32 | float64 | int32 | int64 | uint8 | uint32 | int8](d []T) []float64 {
+	out := make([]float64, len(d))
+	for i, v := range d {
+		out[i] = float64(v)
+	}
+	return out
+}
+
+func complexFloats[T complex64 | complex128](d []T) []float64 {
+	out := make([]float64, 0, 2*len(d))
+	for _, v := range d {
+		c := complex128(v)
+		out = append(out, real(c), imag(c))
+	}
+	return out
+}
+
+func bf16Floats(d []BFloat16) []float64 {
+	out := make([]float64, len(d))
+	for i, v := range d {
+		out[i] = float64(math.Float32frombits(uint32(v) << 16))
+	}
+	return out
 }
 
 // textLabels are a case's class codes as text labels: code 0 "Ä" (U+00C4), code 1 "b" (U+0062). Python sorts str by
@@ -337,7 +418,7 @@ func refusedAtStage(t *testing.T, c conformanceCase, info *estimatorInfo, fx con
 	}
 	m := mustModel(t, estimator, opts)
 	x, y := caseXY(info, fx, c)
-	_, err := m.fit(info.fit, x, y, nil)
+	err := caseFit(m, info, c, x, y)
 	if stage != "call" {
 		expectRefusal(t, err, text)
 		return
@@ -397,7 +478,7 @@ func TestConformanceKeywordLabelsTargets(t *testing.T) {
 			}
 			fitX, fitY := caseXY(info, fx, c)
 			m := mustModel(t, c.estimator, c.construct)
-			_, err := m.fit(info.fit, fitX, fitY, []CallOption{Keyword("bogus", Bool(true))})
+			err := caseFit(m, info, c, fitX, fitY, Keyword("bogus", Bool(true)))
 			expectRefusal(t, err, c.unknownKeyword)
 			x := fx.X()
 			predict := info.method("predict")
@@ -408,7 +489,7 @@ func TestConformanceKeywordLabelsTargets(t *testing.T) {
 					labels[i] = 10 * float64(v)
 				}
 				fitted := mustModel(t, c.estimator, c.construct)
-				if _, err := fitted.fit(info.fit, x, Vector(labels), nil); err != nil {
+				if err := caseFit(fitted, info, c, x, Vector(labels)); err != nil {
 					t.Fatalf("fit on labels: %v", err)
 				}
 				classes, err := fitted.Attribute("classes_")
@@ -459,7 +540,7 @@ func TestConformanceKeywordLabelsTargets(t *testing.T) {
 				// order (code point), predict answers the labels themselves, score takes them as text
 				ty := textLabels(fx.yCodes)
 				onText := mustModel(t, c.estimator, c.construct)
-				if _, err := onText.fit(info.fit, x, ty, nil); err != nil {
+				if err := caseFit(onText, info, c, x, ty); err != nil {
 					t.Fatalf("fit on text labels: %v", err)
 				}
 				tc, err := onText.Attribute("classes_")
@@ -503,7 +584,7 @@ func TestConformanceKeywordLabelsTargets(t *testing.T) {
 					y.Data[2*i+1] = 2 * fx.y[i]
 				}
 				fitted := mustModel(t, c.estimator, c.construct)
-				if _, err := fitted.fit(info.fit, x, y, nil); err != nil {
+				if err := caseFit(fitted, info, c, x, y); err != nil {
 					t.Fatalf("fit on two targets: %v", err)
 				}
 				// one prediction column per target where the estimator has a predict: `targets` is set from the fit's y
@@ -566,8 +647,7 @@ func TestConformanceColumnDigestDeviceMode(t *testing.T) {
 			x, y := caseXY(info, fx, c)
 			fitted := func(t *testing.T, opts []Option) (*Model, error) {
 				m := mustModel(t, c.estimator, opts)
-				_, err := m.fit(info.fit, x, y, nil)
-				return m, err
+				return m, caseFit(m, info, c, x, y)
 			}
 			if c.digest {
 				a, err := fitted(t, c.construct)
@@ -652,15 +732,7 @@ func TestGeneratedMethodsMatchTheCore(t *testing.T) {
 				t.Errorf("%s.%s: %v", e.name, md.name, err)
 				continue
 			}
-			op := md.op
-			if md.opByCore {
-				// an operation the header names no constant for: the runtime reads the core's (callOp)
-				if op, err = md.callOp(e.name); err != nil {
-					t.Errorf("%s.%s: %v", e.name, md.name, err)
-					continue
-				}
-			}
-			if got.op != op || got.fitOutput != md.fitOutput || got.query != md.query || got.takesY != md.takesY ||
+			if got.op != md.op || got.fitOutput != md.fitOutput || got.query != md.query || got.takesY != md.takesY ||
 				got.yLabels != md.yLabels {
 				t.Errorf("%s.%s: generated op %d fit_output %d query %d y %v labels %v; the core answers op %d "+
 					"fit_output %d query %d y %v labels %v", e.name, md.name, md.op, md.fitOutput, md.query, md.takesY,
@@ -723,6 +795,26 @@ func replayFunctionCase(t *testing.T, fc functionCase, ic functionInlineCase) {
 		t.Fatalf("%s (%s): the second call refused: %v", fc.path, ic.source, err)
 	}
 	for _, x := range ic.expect {
+		o, found := out.Get(x.name)
+		if found && !o.Absent && o.Array != nil {
+			// W2: the field's dtype (a scalar's is not compared, as function_smoke.c) and its extents
+			if x.dtype >= 0 && o.Array.DType() != x.dtype {
+				t.Errorf("%s %s: dtype %d, expected %d (%s)", fc.path, x.name, o.Array.DType(), x.dtype, ic.source)
+			}
+			if x.shape != nil && !sameShape(o.Array, x.shape) {
+				t.Errorf("%s %s: shape %v, expected %v (%s)", fc.path, x.name, o.Array.Shape(), x.shape, ic.source)
+			}
+		}
+		if x.hasText {
+			// an exact TEXT, compared with the field's first value (function_smoke.c: up to the first NUL)
+			labels, ok := o.Array.(Labels)
+			if !found || !ok {
+				t.Errorf("%s %s: no TEXT field (%s)", fc.path, x.name, ic.source)
+			} else if first := firstLabel(labels); first != x.text {
+				t.Errorf("%s %s: text\n  got:  %s\n  want: %s\n  (%s)", fc.path, x.name, first, x.text, ic.source)
+			}
+			continue
+		}
 		got, ok := outputFloats(t, out, x.name)
 		if !ok {
 			t.Errorf("%s: no output named %s", fc.path, x.name)
@@ -755,6 +847,34 @@ func replayFunctionCase(t *testing.T, fc functionCase, ic functionInlineCase) {
 			}
 		}
 	}
+}
+
+// firstLabel is a TEXT field's first value ("" when it holds none).
+func firstLabel(l Labels) string {
+	if len(l) == 0 {
+		return ""
+	}
+	return l[0]
+}
+
+// sameShape: a Tensor's extents are the expected ones; a Matrix (rank 0 to 2: the runtime keeps rows x cols, a vector
+// rows x 1) holds the expected element count, and the expected rows and columns where two extents are expected.
+func sameShape(a Array, want []int) bool {
+	got := a.Shape()
+	if len(got) > 2 {
+		return fmt.Sprint(got) == fmt.Sprint(want)
+	}
+	n, m := 1, 1
+	for _, e := range got {
+		n *= e
+	}
+	for _, e := range want {
+		m *= e
+	}
+	if n != m {
+		return false
+	}
+	return len(want) != 2 || len(got) != 2 || (got[0] == want[0] && got[1] == want[1])
 }
 
 // outputFloats is output `name`'s elements as float64: a scalar's one value, an array's elements in order.
