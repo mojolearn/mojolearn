@@ -346,6 +346,35 @@ static void f2b_kernel_svm(void) {
         CHECK(strcmp(digest, again) == 0, "SVC: two equal fits give two digests");
         OK(mojolearn_member_free(f2, s2));
     }
+    {
+        /* SVC(probability=True).predict_proba into a float64 dst: the member writes float64 (its OUTPUTS says so) and
+         * the door hands the caller's dst through (lanes cfix-b SHARED FIX 1 / cfix-shared item 1; cfix-b's doubt: no
+         * case reached it). Each row: K finite probabilities in [0, 1] summing to 1 */
+        const char *pk[4] = {"kernel", "C", "probability", "random_state"};
+        int64_t pkk[4] = {MOJOLEARN_VALUE_TEXT, MOJOLEARN_VALUE_FLOAT, MOJOLEARN_VALUE_BOOL, MOJOLEARN_VALUE_INT};
+        double pnn[4] = {0, 10.0, 1, 0};
+        int64_t pii[4] = {0, 0, 1, 0};
+        const char *ptt[4] = {"linear", NULL, NULL, NULL};
+        double sp[F2B_R * F2B_K];
+        int64_t oc = -1, od = -1;
+        OK(mojolearn_estimator_new_named(svc, 4, pk, pkk, pnn, pii, ptt, NULL, &family, &state));
+        OK(f2b_fit_rc(family, state, x, 1));
+        OK(mojolearn_member_outputs(family, state, MOJOLEARN_OP_PREDICT_PROBA, F2B_C, 0, &oc, &od));
+        CHECK(oc == F2B_K && od == MOJOLEARN_DTYPE_F64, "SVC(probability=True) predict_proba outputs %lld, dtype %lld",
+              (long long)oc, (long long)od);
+        OK(mojolearn_member_call(family, state, MOJOLEARN_OP_PREDICT_PROBA, x, F2B_R, F2B_C, MOJOLEARN_DTYPE_F32, NULL,
+                                 0, 0, 0, NULL, 0, 0, sp, F2B_R, F2B_K, MOJOLEARN_DTYPE_F64, 0, NULL));
+        for (int i = 0; i < F2B_R; i++) {
+            double sum = 0.0;
+            for (int j = 0; j < F2B_K; j++) {
+                double p = sp[i * F2B_K + j];
+                CHECK(isfinite(p) && p >= 0.0 && p <= 1.0, "SVC predict_proba [%d][%d] %g", i, j, p);
+                sum += p;
+            }
+            CHECK(fabs(sum - 1.0) <= 1e-9, "SVC predict_proba row %d sums to %.17g", i, sum);
+        }
+        OK(mojolearn_member_free(family, state));
+    }
     f2b_refused_at_fit(svc, x, 1, "kernel", MOJOLEARN_VALUE_TEXT, 0, "bogus",
                        "mojolearn SVC: kernel='bogus' is not a kernel name; this implementation carries ['linear', "
                        "'minmax', 'poly', 'precomputed', 'rbf', 'sigmoid', 'tanimoto'] and refuses the others by name "
