@@ -10,7 +10,7 @@
       "entry": {"table": "mojolearn.tsa.stationarity.v1", "operation": 0, "host": "tsa/fn_entry.mojo tsa_fn_entry_v1", "device": "tsa/fn_entry.mojo tsa_fn_entry_v1", "layout": "descriptor", "addresses": 5, "ints": 7, "floats": 1},
       "dims": {"n": {"int": 0}, "k": {"int": 1}},
       "arrays": [
-        {"name": "y", "role": "data", "dtypes": ["F32"], "cast": "F32", "shape": "[n] or [n,k]", "pack": {"address": 0},
+        {"name": "y", "role": "data", "dtypes": ["F32"], "cast": "F32", "order": "F", "shape": "[n] or [n,k]", "pack": {"address": 0},
          "shape_text": "ValueError: mojolearn kpss_test: y must be 1-D or 2-D (n_obs, n_series)",
          "doc": "The series, one per column (n_obs, n_series); 1-D is one series. Cast once to float32."}
       ],
@@ -49,7 +49,7 @@
       "entry": {"table": "mojolearn.tsa.stationarity.v1", "operation": 1, "host": "tsa/fn_entry.mojo tsa_fn_entry_v1", "device": "tsa/fn_entry.mojo tsa_fn_entry_v1", "layout": "descriptor", "addresses": 5, "ints": 7, "floats": 1},
       "dims": {"n": {"int": 0}, "k": {"int": 1}},
       "arrays": [
-        {"name": "y", "role": "data", "dtypes": ["F32"], "cast": "F32", "shape": "[n] or [n,k]", "pack": {"address": 0},
+        {"name": "y", "role": "data", "dtypes": ["F32"], "cast": "F32", "order": "F", "shape": "[n] or [n,k]", "pack": {"address": 0},
          "shape_text": "ValueError: mojolearn select_d: y must be 1-D or 2-D (n_obs, n_series)",
          "doc": "The series, one per column (n_obs, n_series); 1-D is one series. Cast once to float32."}
       ],

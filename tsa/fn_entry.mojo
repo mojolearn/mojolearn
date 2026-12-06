@@ -14,19 +14,22 @@ column, as the Python door's `tsa_function_route` resolves them per tier. This f
 
 THE OPERATION WORD: TSA_FN_OP_KPSS (0) kpss_test, TSA_FN_OP_SELECT_D (1) select_d.
 THE REQUEST (borrowed until return):
-  addresses (TSA_FN_ADDRESSES): 0 y, float32 ROW-MAJOR (n_obs, n_series) as the function call hands it (a vector: one
-            series), 1 kpss: the `stationary` flags out (n_series uint8), 2 kpss: the `statistic` out (n_series float32;
+  addresses (TSA_FN_ADDRESSES): 0 y, float32 SERIES-MAJOR (column-major (n_obs, n_series), as the function call hands
+            it: THE LAYOUT; a vector: one series), 1 kpss: the `stationary` flags out (n_series uint8), 2 kpss: the `statistic` out (n_series float32;
             0 when return_statistic is false: the entry keeps its own), 3 select_d: the orders out (n_series int32),
             4 the tsa operations entry (the address of a `NativeDescriptorCall`)
   ints (TSA_FN_INTS): 0 n_obs, 1 n_series, 2 d, 3 D, 4 s, 5 d_max (-1: None, 2 - D), 6 return_statistic (0 / 1)
   floats (TSA_FN_FLOATS): 0 pval_threshold
 THE RESULT: n_series.
 
-THE LAYOUT. The operations entry reads the series SERIES-MAJOR (Python's door casts (n_obs, n_series) into the
-column-major float32 form, or reads an F-order float32 array in place). The function call body hands this entry
-row-major float32: a single series (or n_obs 1) is already series-major and is read in place; a matrix of several
-series is transposed ONCE into a buffer of this call, the series split across the host's cores (`host_parallelize`,
-one task per series), the one host pass the Python door's cast makes.
+THE LAYOUT. The operations entry reads the series SERIES-MAJOR, which is the COLUMN-MAJOR float32 form of
+(n_obs, n_series). The schema says so (core/schema/functions/tsa.json y `"order": "F"`), and the function call body
+then hands this entry exactly that, as Python's door does (bindings/tsa_public_native_door.mojo `_series_major`): a
+column-major float32 y (or a vector, one row or one column: either layout) is read in place, and every other y is cast
+or copied ONCE, straight into column order, by the body's parallel cast. This entry makes no pass over y. (Audit
+P3-F9: the lane's body handed row-major words and this entry transposed them, so a column-major y was copied twice and
+a row-major float64 y passed over twice; the body's `order` support is the SHARED NEED of
+~/mojolearn-evidence/briefs-20261206/audit-p3-f9-RESULT.md.)
 
 Refusals in the Python door's words, with the class word its ladder raises (a text with no class word is a
 ValueError: bindings/py_error_raise.mojo): an empty y; select_d's d_max bound. The device rule, the arrays' rank and
@@ -35,7 +38,6 @@ dtype and the scalar settings' kinds are refused before this entry, by the funct
 """
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report, native_descriptor_call
-from core.host_parallel import host_parallelize
 from core.tsa_entry_table import TSA_OP_KPSS_TEST, TSA_OP_SELECT_D
 
 comptime TSA_FN_ABI = "mojolearn.tsa.stationarity.v1"
@@ -50,25 +52,7 @@ comptime TSA_FN_FLOATS = 1
 comptime TSA_FN_OPERATIONS_TEXT = "0 kpss_test pval_threshold; 1 select_d pval_threshold"
 
 comptime _IntP = MutPointer[Int, MutUntrackedOrigin]
-comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
 comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
-
-
-def tsa_fn_series_major(y: Int, n_obs: Int, batch: Int, mut held: List[Float32]) -> Int:
-    """The address of `y`'s series-major float32 words: `y` itself for one series (or one observation), else a
-    transpose into `held` (one task per series). Once per call."""
-    if batch <= 1 or n_obs <= 1:
-        return y
-    held = List[Float32](unsafe_uninit_length=n_obs * batch)
-    var src = _F32P(unsafe_from_address=y)
-    var dst = held.unsafe_ptr()
-
-    def series(j: Int) {imm src, imm dst, imm n_obs, imm batch}:
-        for t in range(n_obs):
-            dst[j * n_obs + t] = src[t * batch + j]
-
-    host_parallelize(series, batch)
-    return Int(held.unsafe_ptr())
 
 
 def tsa_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
@@ -92,11 +76,10 @@ def tsa_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
             raise Error("ValueError: mojolearn " + name + ": y is empty")
         if not a[0]:
             raise Error("RuntimeError: tsa stationarity entry: y is not lent")
-        var held = List[Float32]()
+        var y = a[0]  # series-major float32, as the call body hands it (THE LAYOUT)
         if operation == TSA_FN_OP_KPSS:
             if not a[1]:
                 raise Error("RuntimeError: tsa stationarity entry: the flags buffer is not lent")
-            var y = tsa_fn_series_major(a[0], n_obs, batch, held)
             var own_stat = List[Float32]()
             var stat = a[2]
             if stat == 0:
@@ -108,7 +91,6 @@ def tsa_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
             var floats: List[Float64] = [f[0]]
             _ = native_descriptor_call(ops, TSA_OP_KPSS_TEST, addresses, words, floats)
             _ = own_stat
-            _ = held
         else:
             var seasonal = q[3]
             var d_max = 2 - seasonal if q[5] < 0 else q[5]
@@ -117,12 +99,10 @@ def tsa_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
                     + ", D=" + String(seasonal) + "), refused by name")
             if not a[3]:
                 raise Error("RuntimeError: tsa stationarity entry: the orders buffer is not lent")
-            var y = tsa_fn_series_major(a[0], n_obs, batch, held)
             var addresses: List[Int] = [y, a[3]]
             var words: List[Int] = [batch, n_obs, seasonal, q[4], d_max]
             var floats: List[Float64] = [f[0]]
             _ = native_descriptor_call(ops, TSA_OP_SELECT_D, addresses, words, floats)
-            _ = held
         _IntP(unsafe_from_address=result)[] = batch
         return 0
     except problem:
