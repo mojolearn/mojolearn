@@ -961,8 +961,9 @@ attribute <- function(model, name) {
 }
 
 # The class of a state the core made (made by name, loaded, cloned or minted by a fit: record.name), read from the core
-# (ABI 11, decision (m): mojolearn_estimator_class through the glue's `ml_estimator_class`).
-.ml_state_class <- function(state) .Call(C_ml_estimator_class, state)
+# (ABI 11, decision (m): mojolearn_estimator_class through the glue's `ml_class`, registered in src/init.c as
+# {"ml_class", 1}; there is no `ml_estimator_class` symbol: calling it failed every load_model and handed-out model).
+.ml_state_class <- function(state) .Call(C_ml_class, state)
 
 # The models of a handle-valued attribute (mojolearn_estimator_result: every state a NEW one, adopted by the glue),
 # each of ITS class as the core names it (ABI 11: no family matching). A nested model the parent was given of that class
