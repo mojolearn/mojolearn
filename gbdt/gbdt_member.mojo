@@ -163,7 +163,7 @@ from core.member_abi import (
     MEMBER_CAN_FIT, MEMBER_CAN_PREDICT, MEMBER_CAN_PREDICT_PROBA, MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT,
     MEMBER_CAN_SAMPLE_WEIGHT, MEMBER_HOME_DEVICE, MEMBER_GIL_FREE, MEMBER_CAN_DECISION, MEMBER_CAN_SCORE,
     MEMBER_CAN_CLASSIFIER, MEMBER_CAN_IMPORTANCES, MEMBER_BLOCK_FEATURE_IMPORTANCES,
-    MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE,
+    MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE, MEMBER_FIT_OPTIONS,
     MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE,
     member_publish, member_call_from_spans, member_unsupported,
 )
@@ -581,10 +581,73 @@ def _name(kind: Int) -> String:
     return String(_ESTIMATOR)
 
 
+#: NEW's kind word 6 (lane M-GBDT, pass 3): a HostGBDT (kind 5) whose SAVED MODEL travels in its NEW words, made
+#: by name through the C library (core/gbdt_schema.mojo `gbdt_host_hook`; core/schema/gbdt.json HostGBDT): [6, a
+#: config carrying the loss, THE SAVED MODEL (B the text's byte count, ceil(B / 4) words of four bytes each,
+#: little-endian, features, approx_dim, n_classes (0 None), bias, M, the M category-map words), the model word
+#: count, 0, 0]. NEW makes the state FITTED from them, as an import of blocks 0, 2 and 3 makes it (`_host_model`);
+#: a count of 0 makes an unfitted kind-5 state. Every other caller's kind words are unchanged.
+comptime _KIND_HOST_MODEL = 6
+
+
 def _kind_word(word: Float64) raises -> Int:
-    if word < 0.0 or word > 5.0 or word != Float64(Int(word)):
-        raise Error("member ABI: a Gbdt member's kind word is 0, 1, 2, 3, 4 or 5")
+    """NEW's kind word as the member kind (6 is a HostGBDT, kind 5, with its model in its words)."""
+    if word < 0.0 or word > 6.0 or word != Float64(Int(word)):
+        raise Error("member ABI: a Gbdt member's kind word is 0, 1, 2, 3, 4, 5 or 6")
+    if Int(word) == _KIND_HOST_MODEL:
+        return _KIND_HOST
     return Int(word)
+
+
+def _host_model(slot: _SlotPtr, words: _F64P, first: Int, count: Int) raises:
+    """THE SAVED MODEL of NEW kind word 6 (`_KIND_HOST_MODEL`) into a new slot: the state `_import` builds from the
+    text, scalars and category-map blocks at MEMBER_IMPORT_DONE (the same fields, the same checks), with no curves,
+    no importances (a saved model's are its file's: an import adds them) and nothing lent. Once per construction."""
+    if count < 7:
+        raise Error("member ABI: a HostGBDT state's saved model words are [bytes, text words, features, approx_dim, "
+                    + "n_classes, bias, map count, map words]")
+    var nbytes = Int(words[first])
+    var text_words = (nbytes + 3) // 4
+    if nbytes < 1 or 1 + text_words + 5 > count:
+        raise Error("member ABI: the HostGBDT model text words are shorter than its byte count")
+    var packed = List[Int32](length=text_words, fill=Int32(0))
+    for k in range(text_words):  # small-loop(the model text's words, once per construction)
+        packed[k] = bitcast[DType.int32](UInt32(Int(words[first + 1 + k])))
+    var at = first + 1 + text_words
+    var features = Int(words[at])
+    var dim = Int(words[at + 1])
+    var classes = Int(words[at + 2])
+    var bias = words[at + 3]
+    var map_count = Int(words[at + 4])
+    if map_count < 0 or at + 5 + map_count != first + count:
+        raise Error("member ABI: the HostGBDT category map words do not fit its model words")
+    var cat_map = List[UInt64](length=map_count, fill=0)
+    for k in range(map_count):  # small-loop(the category map's words, once per construction)
+        cat_map[k] = bitcast[DType.uint64](Int64(Int(words[at + 5 + k])))
+    if features < 1 or dim < 1:
+        raise Error("member ABI: a fitted Gbdt state needs its features and model dimension")
+    if map_count > 0:
+        _ = category_block_columns(CategoryKeyPtr(unsafe_from_address=Int(cat_map.unsafe_ptr())), map_count, features)
+    slot[].text = gbdt_string_at(Int(packed.unsafe_ptr()), nbytes)
+    _ = len(packed)  # read through the address above
+    slot[].x_text = List[Int32]()
+    slot[].host_lent = False
+    slot[].host_parsed = None
+    slot[].parse_ready = 0
+    slot[].cat_map = cat_map^
+    slot[].learn = List[Float64]()
+    slot[].test = List[Float64]()
+    slot[].has_test = False
+    slot[].imp = List[Float32]()
+    slot[].features = features
+    slot[].dim = dim
+    slot[].classes = classes
+    slot[].bias = bias
+    slot[].best_iteration = 0
+    slot[].stopped_early = False
+    slot[].rate = 0.0
+    slot[].ordered = False
+    slot[].fitted = True
 
 
 def _feature_tail(words: _F64P, count: Int, mut cat: List[Int], mut hot: List[Int]) raises -> Int:
@@ -610,6 +673,15 @@ def _mint(words: _F64P, count: Int) raises -> Int:
     var hot = List[Int]()
     var head = _feature_tail(words, count, cat, hot)
     var kind = _kind_word(words[0])
+    # Kind word 6 (lane M-GBDT): THE SAVED MODEL before the feature-list tail, its word count last (`_KIND_HOST_MODEL`)
+    var model_first = -1
+    var model_count = 0
+    if Int(words[0]) == _KIND_HOST_MODEL:
+        model_count = Int(words[head - 1]) if head >= 2 else -1
+        if model_count < 0 or head - 1 - model_count < 2:
+            raise Error("member ABI: a HostGBDT state's saved model words do not fit its words")
+        model_first = head - 1 - model_count
+        head = model_first
     # Kind 3: the FeatureFreq words before the feature-list tail (module note).
     var sources = List[Int]()
     var ff_rate = 0.0
@@ -685,6 +757,14 @@ def _mint(words: _F64P, count: Int) raises -> Int:
         slot[].resident_ready = 0
         slot[].parse_ready = 0
         slot[].host_parsed = None
+        if model_count > 0:
+            try:
+                _host_model(slot, words, model_first, model_count)
+            except error:
+                # the slot goes back to the store: a refused model leaves no live state behind
+                slot[].live = False
+                store[].free.append(index)
+                raise error^
         return slot[].generation * _INDEX_SPAN + index + 1
     finally:
         shared_slot_unlock(lock)
@@ -1909,7 +1989,23 @@ def _fit_ordered[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr) raises:
     if (call[].eval_x.rows > 0 or call[].groups.rows > 0 or call[].pairs.rows > 0 or call[].cat_keys.rows > 0
             or call[].eval_cat_keys.rows > 0):
         raise Error("TypeError: an " + name + " member's fit reads X, y, the permutation and sample weights only")
-    if call[].permutation.rows == 0:
+    # THE FIT KEYWORD (lane M-GBDT, the C path): no `call.permutation`, but the option words [n, id 0 .. id n-1] of
+    # the fit's `permutation` keyword (core/schema/gbdt.json OrderedRMSE fit; MEMBER_FIT_OPTIONS; the reader refused
+    # a non-integral id in the door's words), widened once into the int64 ids the door's view holds. One pass over
+    # the fit's rows, once per fit of a C caller; a caller that hands `call.permutation` pays one flag test.
+    var keyword_ids = List[Int64]()
+    var keyword_given = False
+    if (call[].permutation.rows == 0 and (call[].flags & MEMBER_FIT_OPTIONS) != 0 and call[].params
+            and call[].param_count >= 1):
+        var option = _F64P(unsafe_from_address=call[].params)
+        var n = Int(option[0])
+        if n < 0 or 1 + n > call[].param_count:
+            raise Error("member ABI: OrderedRMSE's permutation option words end early")
+        keyword_ids = List[Int64](length=n, fill=Int64(0))
+        for i in range(n):  # small-loop(the fit's row ids: one widening pass, C path only)
+            keyword_ids[i] = Int64(Int(option[1 + i]))
+        keyword_given = True
+    if call[].permutation.rows == 0 and not keyword_given:
         raise Error(_ORDERED_NO_PERMUTATION)
     _dense(call[].x, MEMBER_F32, "X")
     var rows = call[].x.rows
@@ -1921,9 +2017,12 @@ def _fit_ordered[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr) raises:
         raise Error("mojolearn: y must be one-dimensional with one value per row")
     gbdt_ordered_target_check(call[].y.data, rows)
     var perm = call[].permutation
-    if perm.home == MEMBER_HOME_DEVICE or not perm.dense_host(MEMBER_I64):
+    if keyword_given:
+        perm = MemberMatrix(Int(keyword_ids.unsafe_ptr()), len(keyword_ids), 1, MEMBER_I64)
+    elif perm.home == MEMBER_HOME_DEVICE or not perm.dense_host(MEMBER_I64):
         raise Error("TypeError: a Gbdt member reads the permutation as a dense host int64 view")
     var order = gbdt_ordered_order(perm.data, perm.rows * perm.cols, rows)
+    _ = len(keyword_ids)  # read through `perm` up to here
     var w_addr = call[].y.data
     var n_weights = 0
     if call[].weights.rows > 0:

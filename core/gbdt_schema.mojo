@@ -86,6 +86,8 @@ comptime GBDT_KIND_REGRESSOR = 2
 comptime GBDT_KIND_FEATURE_FREQ = 3
 comptime GBDT_KIND_ORDERED = 4
 comptime GBDT_KIND_HOST = 5
+#: NEW's kind word of a HostGBDT whose saved model travels in its words (gbdt/gbdt_member.mojo `_KIND_HOST_MODEL`)
+comptime GBDT_KIND_HOST_MODEL = 6
 
 # ---- the learner's parameters (T23 `_INIT_NAMES` but `device`): their index in the value list a hook builds
 comptime _LOSS = 0
@@ -1320,7 +1322,7 @@ def gbdt_ordered_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], mu
     var v = _learner(e, finals)
     if validate and at >= 0 and at < len(finals):
         var rate = _parsed_real(finals[at])
-        if isfinite(rate) and Float32(rate) <= 0:
+        if _real(finals[at]) and (not isfinite(rate) or Float32(rate) <= 0):
             raise Error("mojolearn: learning_rate must be finite float32 and positive")
     var config = gbdt_learner_config(v)
     _put_words(words, GBDT_KIND_ORDERED, config)
@@ -1447,7 +1449,7 @@ def gbdt_host_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], mut w
             raise error^
     var config = GbdtConfig()
     config.loss = loss.copy()
-    _put_words(words, GBDT_KIND_HOST, config)
+    _put_words(words, GBDT_KIND_HOST_MODEL, config)
     # THE SAVED MODEL (gbdt/gbdt_member.mojo GB_HOST_MODEL): [the text's byte count B, ceil(B / 4) words of four bytes
     # each (little-endian, zero padded: the export's text block form, exact in a float64), features, approx_dim,
     # n_classes (0: None), bias, the category map's word count M, its M words, then the model word count]; a text the
