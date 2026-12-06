@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
-# The Bioconductor glue (R/single_cell.R; lane R-SCE): each helper stores what the package's own estimator function
-# gives on the same matrix (identical(): the helper adds nothing numerically), with the cells' and genes' names, and
-# a label follows its cell when the cells are reordered or subset.
+# The Bioconductor glue (R/single_cell.R; lanes R-SCE, AUDIT-RSCE): each helper stores what the package's own
+# estimator function gives on the same matrix (identical(): the helper adds nothing numerically), with the cells' and
+# genes' names, and a label follows its cell when the cells are reordered or subset. Every random estimator is given
+# random_state: in identical mode the same fit on the same device gives the same bits, which is the product's contract.
 
 # 20 genes x 30 cells of counts in three groups of ten cells; gene g is high in group (g - 1) %% 3. No random draw:
 # the same experiment on every machine.
@@ -17,14 +18,23 @@ sc_counts <- function() {
 
 sc_group <- function() rep(1:3, each = 10L)
 
-# The experiment, with a "PCA" reduced dimension (any cells x components matrix: here six genes' counts per cell).
+# The experiment, with a "PCA" reduced dimension (any cells x components matrix: here six genes' dense counts per
+# cell, its rows named as the experiment's cells: none, duplicated or unique).
 sc_sce <- function(counts = sc_counts()) {
   sce <- SingleCellExperiment::SingleCellExperiment(assays = list(counts = counts))
-  SingleCellExperiment::`reducedDim<-`(sce, "PCA", value = t(sc_counts()[1:6, ]))
+  pc <- sc_counts()[1:6, , drop = FALSE]
+  dimnames(pc) <- list(NULL, colnames(counts))
+  SingleCellExperiment::`reducedDim<-`(sce, "PCA", value = t(pc))
+}
+
+sc_skip <- function() {
+  skip_if_not_installed("SingleCellExperiment")
+  skip_if_not_installed("SummarizedExperiment")
 }
 
 sc_col <- function(x, name) SummarizedExperiment::colData(x)[[name]]
 sc_labels <- function(x, name = "label") stats::setNames(as.character(sc_col(x, name)), colnames(x))
+sc_cluster_numbers <- function(x, name = "label") as.integer(as.character(sc_col(x, name)))
 
 # ---- the missing package (runs without Bioconductor) -----------------------------------------------------------
 
@@ -39,14 +49,14 @@ test_that("a helper called without its Bioconductor package says how to install 
 # ---- 1. clustering ---------------------------------------------------------------------------------------------
 
 test_that("sce_cluster stores the labels k_means gives on reducedDim PCA, one per cell", {
-  skip_if_not_installed("SingleCellExperiment")
+  sc_skip()
   sce <- sc_sce()
   out <- sce_cluster(sce, k_means(n_clusters = 3L, random_state = 0L))
   lab <- sc_col(out, "label")
   expect_s3_class(lab, "factor")
   expect_length(lab, ncol(sce))
   direct <- fit_predict(k_means(n_clusters = 3L, random_state = 0L), SingleCellExperiment::reducedDim(sce, "PCA"))
-  expect_identical(as.integer(as.character(lab)), direct)
+  expect_identical(sc_cluster_numbers(out), direct)
   # the three groups are three clusters
   expect_identical(sum(table(lab, sc_group()) > 0L), 3L)
   # the experiment is otherwise unchanged
@@ -57,7 +67,7 @@ test_that("sce_cluster stores the labels k_means gives on reducedDim PCA, one pe
 })
 
 test_that("a label follows its cell: reordered cells give reordered labels, a subset the subset's labels", {
-  skip_if_not_installed("SingleCellExperiment")
+  sc_skip()
   sce <- sc_sce()
   fitted <- fit(k_means(n_clusters = 3L, random_state = 0L), SingleCellExperiment::reducedDim(sce, "PCA"))
   all <- sc_labels(sce_cluster(sce, fitted))
@@ -71,21 +81,21 @@ test_that("a label follows its cell: reordered cells give reordered labels, a su
   # fitted here on the reordered cells: the wrapper's own labels on the reordered matrix, and the same partition
   refit <- sce_cluster(sce[, perm], k_means(n_clusters = 3L, random_state = 0L))
   direct <- fit_predict(k_means(n_clusters = 3L, random_state = 0L), SingleCellExperiment::reducedDim(sce[, perm], "PCA"))
-  expect_identical(as.integer(as.character(sc_col(refit, "label"))), direct)
+  expect_identical(sc_cluster_numbers(refit), direct)
   same <- function(l) outer(l, l, "==")
   expect_identical(same(sc_labels(refit)), same(all[colnames(sce)[perm]]))
 })
 
 test_that("sce_cluster with dbscan, and on an assay of a SummarizedExperiment", {
-  skip_if_not_installed("SingleCellExperiment")
+  sc_skip()
   sce <- sc_sce()
   rd <- SingleCellExperiment::reducedDim(sce, "PCA")
   out <- sce_cluster(sce, dbscan(eps = 6, min_samples = 3L))
-  expect_identical(as.integer(as.character(sc_col(out, "label"))), fit_predict(dbscan(eps = 6, min_samples = 3L), rd))
+  expect_identical(sc_cluster_numbers(out), fit_predict(dbscan(eps = 6, min_samples = 3L), rd))
   se <- SummarizedExperiment::SummarizedExperiment(assays = list(counts = sc_counts()))
   out <- sce_cluster(se, k_means(n_clusters = 3L, random_state = 0L), assay = "counts")
-  expect_identical(as.integer(as.character(sc_col(out, "label"))),
-                   fit_predict(k_means(n_clusters = 3L, random_state = 0L), t(sc_counts())))
+  expect_s4_class(out, "SummarizedExperiment")
+  expect_identical(sc_cluster_numbers(out), fit_predict(k_means(n_clusters = 3L, random_state = 0L), t(sc_counts())))
   expect_error(sce_cluster(se, k_means(n_clusters = 3L)), "as(x, \"SingleCellExperiment\")", fixed = TRUE)
   expect_error(sce_cluster(sce, k_means(), dimred = "UMAP"), "x has no reduced dimension 'UMAP'; it has: PCA",
                fixed = TRUE)
@@ -94,10 +104,57 @@ test_that("sce_cluster with dbscan, and on an assay of a SummarizedExperiment", 
   expect_error(sce_cluster(sce, "kmeans"), "model must be a mojolearn model", fixed = TRUE)
 })
 
+test_that("cells and genes with no names keep their results by position", {
+  sc_skip()
+  counts <- unname(sc_counts())
+  sce <- sc_sce(counts)
+  expect_null(colnames(sce))
+  out <- sce_cluster(sce, k_means(n_clusters = 3L, random_state = 0L))
+  expect_identical(sc_cluster_numbers(out),
+                   fit_predict(k_means(n_clusters = 3L, random_state = 0L), SingleCellExperiment::reducedDim(sce, "PCA")))
+  expect_null(colnames(out))
+  norm <- sce_normalize(sce)
+  X <- t(counts)
+  logged <- fit_transform(log1p_transformer(), fit_transform(total_count_normalizer(), X))
+  expect_identical(SummarizedExperiment::assay(norm, "logcounts"), t(logged))
+  red <- sce_reduce(norm, pca(n_components = 2L, random_state = 0L))
+  rd <- SingleCellExperiment::reducedDim(red, "PCA")
+  expect_null(rownames(rd))
+  expect_identical(unname(rd[, , drop = FALSE]), unname(predict(fit(pca(n_components = 2L, random_state = 0L), logged), logged)))
+  expect_null(rownames(attr(rd, "rotation")))
+  vg <- sce_variable_genes(norm, n_top_genes = 5L, n_bins = 2L)
+  fitted <- fit(highly_variable_genes(n_top_genes = 5L, n_bins = 2L), logged)
+  expect_identical(SummarizedExperiment::rowData(vg)[["highly_variable"]],
+                   as.logical(attribute(fitted, "highly_variable_")))
+})
+
+test_that("duplicated cell and gene names: results stay with their position, reordering and subsetting included", {
+  sc_skip()
+  counts <- sc_counts()
+  dimnames(counts) <- list(rep(paste0("g", 1:10), 2L), rep(c("a", "b", "c"), 10L))
+  sce <- sc_sce(counts)
+  fitted <- fit(k_means(n_clusters = 3L, random_state = 0L), SingleCellExperiment::reducedDim(sce, "PCA"))
+  all <- sc_cluster_numbers(sce_cluster(sce, fitted))
+  expect_identical(all, predict(fitted, SingleCellExperiment::reducedDim(sce, "PCA")))
+  perm <- c(30:16, 1:15)
+  out <- sce_cluster(sce[, perm], fitted)
+  expect_identical(colnames(out), colnames(counts)[perm])
+  expect_identical(sc_cluster_numbers(out), all[perm])
+  expect_identical(sc_cluster_numbers(sce_cluster(sce[, c(2L, 2L, 9L)], fitted)), all[c(2L, 2L, 9L)])
+  norm <- sce_normalize(sce)
+  expect_identical(dimnames(SummarizedExperiment::assay(norm, "logcounts")), dimnames(counts))
+  vg <- sce_variable_genes(norm, n_top_genes = 5L, n_bins = 2L)
+  X <- t(SummarizedExperiment::assay(norm, "logcounts"))
+  hv <- fit(highly_variable_genes(n_top_genes = 5L, n_bins = 2L), X)
+  expect_identical(rownames(SummarizedExperiment::rowData(vg)), rownames(counts))
+  expect_identical(SummarizedExperiment::rowData(vg)[["highly_variable"]], as.logical(attribute(hv, "highly_variable_")))
+  expect_identical(SummarizedExperiment::rowData(vg)[["means"]], as.vector(attribute(hv, "means_")))
+})
+
 # ---- 3. from counts --------------------------------------------------------------------------------------------
 
 test_that("sce_normalize stores the wrappers' normalized and log assays, genes x cells, names kept", {
-  skip_if_not_installed("SingleCellExperiment")
+  sc_skip()
   sce <- sc_sce()
   out <- sce_normalize(sce)
   norm <- fit_transform(total_count_normalizer(), t(sc_counts()))
@@ -113,11 +170,13 @@ test_that("sce_normalize stores the wrappers' normalized and log assays, genes x
   expect_identical(SummarizedExperiment::assay(out, "lc"), t(want))
   # a SummarizedExperiment
   se <- SummarizedExperiment::SummarizedExperiment(assays = list(counts = sc_counts()))
-  expect_identical(SummarizedExperiment::assay(sce_normalize(se), "logcounts"), t(logged))
+  out <- sce_normalize(se)
+  expect_s4_class(out, "SummarizedExperiment")
+  expect_identical(SummarizedExperiment::assay(out, "logcounts"), t(logged))
 })
 
 test_that("a sparse assay is made dense below the limit and refused above it, in words", {
-  skip_if_not_installed("SingleCellExperiment")
+  sc_skip()
   skip_if_not_installed("Matrix")
   sparse <- Matrix::Matrix(sc_counts(), sparse = TRUE)
   expect_s4_class(sparse, "dgCMatrix")
@@ -125,20 +184,25 @@ test_that("a sparse assay is made dense below the limit and refused above it, in
   dense <- sce_normalize(sc_sce())
   out <- sce_normalize(sce)
   expect_identical(SummarizedExperiment::assay(out, "logcounts"), SummarizedExperiment::assay(dense, "logcounts"))
-  options(mojolearn.densify_limit = 100)
+  old <- options(mojolearn.densify_limit = 100)
+  on.exit(options(old), add = TRUE)
   expect_error(sce_normalize(sce), "assay 'counts' is a dgCMatrix of 20 genes x 30 cells", fixed = TRUE)
   expect_error(sce_normalize(sce), "The package takes dense matrices only", fixed = TRUE)
+  expect_error(sce_normalize(sce), "options(mojolearn.densify_limit = 600)", fixed = TRUE)
+  expect_error(sce_variable_genes(sce, assay = "counts"), "sce_variable_genes(): assay 'counts' is a dgCMatrix",
+               fixed = TRUE)
+  expect_error(sce_reduce(sce, pca(n_components = 2L, random_state = 0L), assay = "counts"),
+               "sce_reduce(): assay 'counts' is a dgCMatrix", fixed = TRUE)
   # a dense assay is never refused: it is transposed as it is
   expect_s4_class(sce_normalize(sc_sce()), "SingleCellExperiment")
   # the genes subset first (3 genes x 30 cells = 90 values) fit under the limit, and give what the dense subset gives
-  sub <- sce_reduce(sce, pca(n_components = 2L), assay = "counts", subset_row = 1:3)
-  want <- sce_reduce(sc_sce(), pca(n_components = 2L), assay = "counts", subset_row = 1:3)
+  sub <- sce_reduce(sce, pca(n_components = 2L, random_state = 0L), assay = "counts", subset_row = 1:3)
+  want <- sce_reduce(sc_sce(), pca(n_components = 2L, random_state = 0L), assay = "counts", subset_row = 1:3)
   expect_identical(SingleCellExperiment::reducedDim(sub, "PCA"), SingleCellExperiment::reducedDim(want, "PCA"))
-  options(mojolearn.densify_limit = NULL)
 })
 
-test_that("sce_variable_genes stores the flags and the flavor's statistics in rowData", {
-  skip_if_not_installed("SingleCellExperiment")
+test_that("sce_variable_genes stores the core's flags and the flavor's statistics in rowData", {
+  sc_skip()
   sce <- sce_normalize(sc_sce())
   out <- sce_variable_genes(sce, n_top_genes = 5L, n_bins = 2L)
   rd <- SummarizedExperiment::rowData(out)
@@ -146,46 +210,59 @@ test_that("sce_variable_genes stores the flags and the flavor's statistics in ro
   fitted <- fit(highly_variable_genes(n_top_genes = 5L, n_bins = 2L), X)
   flags <- rd[["highly_variable"]]
   expect_type(flags, "logical")
+  expect_identical(flags, as.logical(attribute(fitted, "highly_variable_")))
   expect_identical(sum(flags), as.integer(attribute(fitted, "n_highly_variable_")))
   expect_identical(rownames(rd), rownames(sce))
-  # the flagged genes are the columns the wrapper's transform keeps
-  kept <- unname(predict(fitted, X))
-  chosen <- unname(X[, flags, drop = FALSE])
-  expect_identical(ncol(kept), ncol(chosen))
-  for (j in seq_len(ncol(kept))) {
-    expect_true(any(vapply(seq_len(ncol(chosen)), function(i) identical(chosen[, i], kept[, j]), logical(1))))
-  }
+  # the flagged genes are the columns the wrapper's transform keeps, in order
+  expect_identical(unname(predict(fitted, X)), unname(X[, flags, drop = FALSE]))
   expect_identical(rd[["means"]], as.vector(attribute(fitted, "means_")))
+  expect_identical(rd[["dispersions"]], as.vector(attribute(fitted, "dispersions_")))
   expect_identical(rd[["dispersions_norm"]], as.vector(attribute(fitted, "dispersions_norm_")))
+  expect_null(rd[["variances"]])
   # batches from a colData column: the wrapper fitted with the same labels
   cd <- SummarizedExperiment::colData(sce)
   cd[["batch"]] <- rep(c("a", "b"), 15L)
   sce <- SummarizedExperiment::`colData<-`(sce, value = cd)
   out <- sce_variable_genes(sce, name = "hv", batch = "batch", n_top_genes = 5L, n_bins = 2L)
   fitted <- fit(highly_variable_genes(n_top_genes = 5L, n_bins = 2L), X, rep(c("a", "b"), 15L))
-  expect_identical(SummarizedExperiment::rowData(out)[["means"]], as.vector(attribute(fitted, "means_")))
-  expect_identical(sum(SummarizedExperiment::rowData(out)[["hv"]]), as.integer(attribute(fitted, "n_highly_variable_")))
+  rd <- SummarizedExperiment::rowData(out)
+  expect_identical(rd[["hv"]], as.logical(attribute(fitted, "highly_variable_")))
+  expect_identical(rd[["means"]], as.vector(attribute(fitted, "means_")))
+  expect_identical(rd[["highly_variable_nbatches"]], as.vector(attribute(fitted, "highly_variable_nbatches_")))
   expect_error(sce_variable_genes(sce, batch = "plate"), "colData(x) has no column 'plate'", fixed = TRUE)
+  # 'seurat_v3' on the counts: its own statistics
+  out <- sce_variable_genes(sce, assay = "counts", flavor = "seurat_v3", n_top_genes = 5L)
+  fitted <- fit(highly_variable_genes(flavor = "seurat_v3", n_top_genes = 5L), t(sc_counts()))
+  rd <- SummarizedExperiment::rowData(out)
+  expect_identical(rd[["highly_variable"]], as.logical(attribute(fitted, "highly_variable_")))
+  expect_identical(rd[["variances_norm"]], as.vector(attribute(fitted, "variances_norm_")))
+  expect_identical(rd[["highly_variable_rank"]], as.vector(attribute(fitted, "highly_variable_rank_")))
+  # a SummarizedExperiment
+  se <- SummarizedExperiment::SummarizedExperiment(assays = list(logcounts = t(X)))
+  out <- sce_variable_genes(se, n_top_genes = 5L, n_bins = 2L)
+  expect_s4_class(out, "SummarizedExperiment")
+  expect_identical(SummarizedExperiment::rowData(out)[["highly_variable"]], flags)
 })
 
 # ---- 2. reduced dimensions -------------------------------------------------------------------------------------
 
 test_that("sce_reduce stores PCA as scater does: coordinates per cell, rotation, varExplained, percentVar", {
-  skip_if_not_installed("SingleCellExperiment")
+  sc_skip()
   sce <- sce_normalize(sc_sce())
-  out <- sce_reduce(sce, pca(n_components = 3L), name = "PCA3")
+  out <- sce_reduce(sce, pca(n_components = 3L, random_state = 0L), name = "PCA3")
   rd <- SingleCellExperiment::reducedDim(out, "PCA3")
   X <- t(SummarizedExperiment::assay(sce, "logcounts"))
-  fitted <- fit(pca(n_components = 3L), X)
+  fitted <- fit(pca(n_components = 3L, random_state = 0L), X)
   expect_identical(unname(rd[, , drop = FALSE]), unname(predict(fitted, X)))
   expect_identical(dimnames(rd[, , drop = FALSE]), list(colnames(sce), c("PC1", "PC2", "PC3")))
   rotation <- attr(rd, "rotation")
   expect_identical(dimnames(rotation), list(rownames(sce), c("PC1", "PC2", "PC3")))
   expect_identical(unname(rotation), unname(t(attribute(fitted, "components_"))))
   expect_identical(attr(rd, "varExplained"), as.vector(attribute(fitted, "explained_variance_")))
+  # percentVar is scater's unit (percent): 100 times the core's explained_variance_ratio_
   expect_identical(attr(rd, "percentVar"), 100 * as.vector(attribute(fitted, "explained_variance_ratio_")))
   # the default name, and a genes subset
-  out <- sce_reduce(sce, pca(n_components = 2L), subset_row = paste0("gene", 1:10))
+  out <- sce_reduce(sce, pca(n_components = 2L, random_state = 0L), subset_row = paste0("gene", 1:10))
   expect_identical(rownames(attr(SingleCellExperiment::reducedDim(out, "PCA"), "rotation")), paste0("gene", 1:10))
   # a SummarizedExperiment has no reduced dimensions
   se <- SummarizedExperiment::SummarizedExperiment(assays = list(logcounts = t(X)))
@@ -193,7 +270,7 @@ test_that("sce_reduce stores PCA as scater does: coordinates per cell, rotation,
 })
 
 test_that("sce_reduce: truncated SVD, NMF (basis), UMAP and t-SNE (the fit's embedding_), on an assay or a dimred", {
-  skip_if_not_installed("SingleCellExperiment")
+  sc_skip()
   sce <- sce_normalize(sc_sce())
   X <- t(SummarizedExperiment::assay(sce, "logcounts"))
   coords <- function(x, name) {
@@ -201,8 +278,8 @@ test_that("sce_reduce: truncated SVD, NMF (basis), UMAP and t-SNE (the fit's emb
     expect_identical(rownames(r), colnames(sce))
     unname(r[, , drop = FALSE])
   }
-  out <- sce_reduce(sce, truncated_svd(n_components = 2L))
-  fitted <- fit(truncated_svd(n_components = 2L), X)
+  out <- sce_reduce(sce, truncated_svd(n_components = 2L, random_state = 0L))
+  fitted <- fit(truncated_svd(n_components = 2L, random_state = 0L), X)
   expect_identical(coords(out, "SVD"), unname(predict(fitted, X)))
   expect_identical(colnames(SingleCellExperiment::reducedDim(out, "SVD")), c("SVD1", "SVD2"))
   out <- sce_reduce(sce, nmf(n_components = 2L, random_state = 0L))
