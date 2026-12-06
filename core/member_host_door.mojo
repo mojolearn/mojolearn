@@ -445,7 +445,7 @@ def _fit_steps(plan: MemberPlan, mut call: MemberCall, named: Int, keys: List[St
         _ = member_call(plan.member, MEMBER_OP_FIT, call)
     except error:
         if deferred:
-            member_host_entry_refuse(error, est)  # the deferred test's refusal in the door's words
+            member_host_entry_refuse(error, est, plan.family)  # the deferred test's refusal in the door's words
         raise error^
     _out_close(sink, classes)
     if labels:
@@ -564,7 +564,7 @@ def member_host_apply(plan: MemberPlan, operation: Int, mut call: MemberCall) ra
         _ = member_call(plan.member, operation, call)
     except error:
         if deferred:
-            member_host_entry_refuse(error, est)  # the deferred test's refusal in the door's words
+            member_host_entry_refuse(error, est, plan.family)  # the deferred test's refusal in the door's words
         raise error^
     # StandardScaler(copy=False) (core/schema/scaler.json FILE FIX "in_place"): the caller passes its X as the
     # transform's dst (an explicit output; an elementwise transform may alias X), so the core never writes the

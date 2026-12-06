@@ -14,7 +14,8 @@ its doors onto these functions is a later, separate change (CAPI-RESULT.md).
       X non-finite       `admitted_finite_wording(est, "X")` (core/admitted_refusals.mojo): LINEAR and FOREST
                          (the doors scan X; the members scan only under MEMBER_X_UNTESTED / not at all). On a
                          GPU column the scan is made where the Python GPU door makes it (`member_host_x_deferred`:
-                         the member or its device entry tests X, the refusal mapped to the same words).
+                         the member or its device entry tests X, the refusal mapped to the same words; Tree,
+                         ExtraTrees and IsolationForest too, lane afam2-c).
                          KMEANS: its kernel tests X itself (MEMBER_CAN_TEST_ROWS): nothing here. SCALER: NaN is
                          data (the estimators allow it): nothing here.
       y non-finite       `admitted_finite_wording(est, "y")`: LINEAR fit, FOREST regressor fit
@@ -80,6 +81,9 @@ from core.admitted_refusals import admitted_entry_nonfinite
 from core.forest_calls import xf_caps
 from core.forest_fit_request import XF_CAP_DEVICE_SCAN
 from core.forest_predict_run import forest_route, FOREST_ROUTE_RESIDENT
+from core.iforest_entry import if_entry_caps, IF_CAP_DEVICE_SCAN
+from core.trees_member_admit import TREES_IFOREST_NONFINITE
+from core.device_plan import device_plan_current
 
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
 comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
@@ -122,13 +126,24 @@ def member_host_x_deferred(plan: MemberPlan, operation: Int) raises -> Bool:
       FOREST PREDICT / PREDICT_PROBA / SCORE: the resident route tests the words it uploads on the device; the door
         scans on the host only before the sequential and strict routes (`forest_route`). Every GPU forest image
         reports the ordered resident snapshot, so every engine predicts on the resident route there.
-    Cost: a compile-time False on the CPU column; on a GPU column one capability word of the forest entry (the
+      TREE, EXTRA_TREES (lane afam2-c): the forest rule above, word for word: their Python door is the forest's
+        (bindings/member_tree_boundary_door.mojo: the fit's host scan only without XF_CAP_DEVICE_SCAN, :455-457; the
+        predict's deferred scan only off the resident route, :700-712), over the entry of their own route (the
+        RandomForest image's for Tree, the ExtraTrees image's for ExtraTrees: the caps the door reads).
+      ISOLATION_FOREST (lane afam2-c): every operation that reads X (fit, score_samples, decision_function, predict)
+        when the iforest entry has IF_CAP_DEVICE_SCAN: the Python GPU door then makes no host pass (bindings/
+        iforest_public_lifecycle_pack.mojo:141 defers the public admission's scan, bindings/
+        member_isolation_forest_boundary_door.mojo:480-486 skips the fit's), the image tests the rows it uploads.
+    Cost: a compile-time False on the CPU column; on a GPU column one capability word of the family's entry (the
     door's same read) per public call, in place of an O(rows x cols) host pass."""
     comptime if MEMBER_ROUTE_COLUMN_HOST:
         return False
     if plan.family == MEMBER_FAMILY_LINEAR:
         return operation == MEMBER_OP_FIT or operation == MEMBER_OP_PREDICT
-    if plan.family == MEMBER_FAMILY_FOREST:
+    if plan.family == MEMBER_FAMILY_ISOLATION_FOREST:
+        return (if_entry_caps(plan.route.entry) & IF_CAP_DEVICE_SCAN) != 0
+    if (plan.family == MEMBER_FAMILY_FOREST or plan.family == MEMBER_FAMILY_TREE
+            or plan.family == MEMBER_FAMILY_EXTRA_TREES):
         var caps = xf_caps(plan.route.entry)
         if operation == MEMBER_OP_FIT:
             return (caps & XF_CAP_DEVICE_SCAN) != 0
@@ -148,16 +163,41 @@ def member_host_x_flags(family: Int, deferred: Bool) -> Int:
     return 0
 
 
-def member_host_entry_refuse(error: Error, est: String) raises:
+def member_host_entry_refuse(error: Error, est: String, family: Int) raises:
     """A deferred finite test's refusal in the door's words (failure path only): an entry's or the member's own
     "X contains NaN or infinity" (or y's) becomes `admitted_finite_wording`, exactly as the Python door maps it
-    (bindings/admitted_input_run.mojo `admitted_finite_entry_refuse`). Returns for any other error: the caller
-    re-raises it."""
+    (bindings/admitted_input_run.mojo `admitted_finite_entry_refuse`). IsolationForest (lane afam2-c): the image's
+    device scan ("Input X contains NaN at flat index ...; Isolation Forest does not accept non-finite values")
+    becomes TREES_IFOREST_NONFINITE, the mapping of its Python fit door (bindings/
+    member_isolation_forest_boundary_door.mojo:596-600) and the C host column's word for the same X on every call
+    (core/trees_member_admit.mojo). Returns for any other error: the caller re-raises it."""
     var text = String(error)
+    if family == MEMBER_FAMILY_ISOLATION_FOREST:
+        if "Input X contains" in text or "does not accept non-finite" in text:
+            raise Error(String(TREES_IFOREST_NONFINITE))
+        return
     if admitted_entry_nonfinite(text, "X"):
         raise Error(admitted_finite_wording(est, "X"))
     if admitted_entry_nonfinite(text, "y"):
         raise Error(admitted_finite_wording(est, "y"))
+
+
+def member_host_iforest_one_device() raises:
+    """THE C LIMITATION OF IsolationForest's DEVICE PLAN (lane afam2-c, 2026-12-06), at a fit on a GPU column: the
+    Python GPU door reads `device_plan_current("MOJOLEARN_IFOREST_DEVICE_COUNT")` and fits over every device it names
+    (bindings/member_isolation_forest_boundary_door.mojo:303-310, `plan.devices` -> `call.devices`); the C library
+    hands the member no device list (`member_route` leaves `plan.devices` empty: the route's one device). A caller
+    asks for more devices by setting MOJOLEARN_IFOREST_DEVICE_COUNT in the process environment (core/device_plan.mojo
+    `device_plan_setting`); that request is refused here in words rather than run silently on one device. The CPU
+    column reads no plan (the host image read none): compile-time nothing there. Cost: once per C fit on a GPU column,
+    the environment read once per process (`_env_once`) and a list of the plan's ranks."""
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        return
+    var plan = device_plan_current("MOJOLEARN_IFOREST_DEVICE_COUNT")
+    if plan.count > 1:
+        raise Error("NotImplementedError: mojolearn core C API: IsolationForest fits on one device through the C "
+            + "library; MOJOLEARN_IFOREST_DEVICE_COUNT=" + plan.setting + " asks for " + String(plan.count)
+            + " (the multi-device plan of the Python GPU door is not served through C yet)")
 
 
 def _forest_body(family: Int) -> Bool:
@@ -243,7 +283,12 @@ def member_host_admit(family: Int, kind: Int, kind_mask: Int, operation: Int, x:
         xprep_classify_host_admit(family, kind, operation, x, y, classes, est)
         return
     if family == MEMBER_FAMILY_DART or family == MEMBER_FAMILY_ISOLATION_FOREST:
-        trees_member_admit(family, kind_mask, operation, x, y, classes, est)
+        # IsolationForest with X deferred (`member_host_x_deferred`: a GPU image's device scan) has nothing else
+        # here: trees_member_admit's IsolationForest part is X's host scan (lane afam2-c)
+        if not (family == MEMBER_FAMILY_ISOLATION_FOREST and x_deferred):
+            trees_member_admit(family, kind_mask, operation, x, y, classes, est)
+        if family == MEMBER_FAMILY_ISOLATION_FOREST and operation == MEMBER_OP_FIT:
+            member_host_iforest_one_device()
         return
     if family == MEMBER_FAMILY_PLS:
         pls_host_admit(operation, x, y, est)
