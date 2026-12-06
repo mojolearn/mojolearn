@@ -103,6 +103,8 @@ from gaussian_process.host.gp_theta import (
 )
 from std.python import Python, PythonObject
 from std.python._cpython import GILReleased
+# THE DEVICE-WORK LOCK (audit-device-lock; core/device_work_lock.mojo): door-level, inside every GIL release here
+from bindings.device_work_released import DeviceWorkReleased
 from std.python.bindings import PythonModuleBuilder
 from bindings.py_entry_common import entry_numeric_mode, entry_vendor
 from bindings.image_identity_pack import image_identity_register
@@ -285,7 +287,7 @@ def gpr_fit_binding(
     var x = read_f32(Int(xp), n_train * n_features)
     var y = read_f32(Int(yp), n_train)
     var info = 0
-    with GILReleased(Python()):
+    with DeviceWorkReleased():
         info = _gpr_fit_run(
             x, y, spec, n_train, n_features, alpha, lp, dp, sp
         )
@@ -416,7 +418,7 @@ def gpr_predict_binding(
         0,
     )
     var n_clamped = 0
-    with GILReleased(Python()):
+    with DeviceWorkReleased():
         n_clamped = _gpr_predict_run(
             model,
             x_star,
@@ -525,7 +527,7 @@ def gpr_sample_y_binding(
         info,
         0,
     )
-    with GILReleased(Python()):
+    with DeviceWorkReleased():
         _gpr_sample_y_run(model, x_star, n_star, n_samples, seed, out_addr, unnorm, y_std, y_mean)
     return PythonObject(n_samples)
 
@@ -570,7 +572,7 @@ def gpr_predict_cov_binding(
         xt^, yzero^, n_train, n_features, spec^, Float32(0.0), l^, dual^,
         Float32(0.0), Float32(0.0), Float32(0.0), info, 0,
     )
-    with GILReleased(Python()):
+    with DeviceWorkReleased():
         _gpr_predict_cov_run(model, x_star, n_star, mean_addr, cov_addr, unnorm, y_std, y_mean)
     return PythonObject(n_star)
 
@@ -671,7 +673,7 @@ def gpc_fit_binding(addrs: PythonObject, params: PythonObject) raises -> PythonO
     else:
         y = read_f32(Int(py=addrs[1]), max(0, n_train))
     var n_iter = 0
-    with GILReleased(Python()):
+    with DeviceWorkReleased():
         n_iter = _gpc_fit_run(
             x, y, spec, n_train, n_features, max_iter_predict, lp, pp, wp, sp
         )
@@ -744,7 +746,7 @@ def gpc_predict_binding(
     var l = read_f32(Int(py=addrs[4]), max(0, n_train * n_train))
     var x_star = read_f32(Int(py=addrs[5]), max(0, n_star * n_features))
     var rc = 0
-    with GILReleased(Python()):
+    with DeviceWorkReleased():
         rc = _gpc_predict_run(
             xt, y, pi, wsr, l, spec, x_star, n_train, n_features, n_star,
             want_proba, mean_addr, var_addr, proba_addr,
@@ -787,7 +789,7 @@ def gpc_ovr_combine_binding(
     var cols = List[Int]()
     for c in range(2, len(addrs)):  # small-loop(addrs: one column address per class): pointer list, not data
         cols.append(Int(py=addrs[c]))
-    with GILReleased(Python()):
+    with DeviceWorkReleased():
         gpc_ovr_combine_host(cols, out_addr, codes_addr, n)
     return PythonObject(0)
 
@@ -849,7 +851,7 @@ def gpr_fit_ptr_binding(addrs: PythonObject, params: PythonObject) raises -> Pyt
     var dual_addr = Int(py=addrs[7])
     var scalars_addr = Int(py=addrs[8])
     var info = 0
-    with GILReleased(Python()):
+    with DeviceWorkReleased():
         info = gpr_fit_ptr_device(
             x_addr, y_addr, n_train, n_features, spec, alpha, l_addr, dual_addr, scalars_addr
         )
@@ -903,7 +905,7 @@ def gpr_predict_ptr_binding(addrs: PythonObject, params: PythonObject) raises ->
     var std_addr = Int(py=addrs[10])
     var clamped_addr = Int(py=addrs[11])
     var n_clamped = 0
-    with GILReleased(Python()):
+    with DeviceWorkReleased():
         n_clamped = gpr_predict_ptr_device(
             xt_addr, l_addr, dual_addr, xs_addr, n_train, n_features, n_star, spec,
             return_std, info, unnorm, y_std, y_mean,
@@ -979,7 +981,7 @@ def gpc_fit_all_binding(addrs: PythonObject, params: PythonObject) raises -> Pyt
         pi_addrs.append(Int(py=addrs[8 + 5 * j]))
         wsr_addrs.append(Int(py=addrs[9 + 5 * j]))
         scalar_addrs.append(Int(py=addrs[10 + 5 * j]))
-    with GILReleased(Python()):
+    with DeviceWorkReleased():
         gpc_fit_all_device(
             x_addr, codes_addr, n_train, n_features, spec, max_iter_predict,
             ks, y_addrs, l_addrs, pi_addrs, wsr_addrs, scalar_addrs,
@@ -1064,7 +1066,7 @@ def gpc_predict_all_binding(addrs: PythonObject, params: PythonObject) raises ->
             raise Error("gpc_predict_all_resident: the lease must be 0 or a lease, got " + String(lease))
     var fold = _gp_query_fold(addrs, 7 + 4 * k)
     var words: Tuple[Int32, Int32]
-    with GILReleased(Python()):
+    with DeviceWorkReleased():
         words = gpc_predict_all_device(
             xt_addr, n_train, n_features, spec, xs_addr, n_star,
             y_addrs, pi_addrs, wsr_addrs, l_addrs, out_kind, out_addr, lease, fold,
@@ -1152,7 +1154,7 @@ def gpr_predict_resident_binding(addrs: PythonObject, params: PythonObject) rais
     var clamped_addr = Int(py=addrs[11])
     var fold = _gp_query_fold(addrs, 12)
     var result: Tuple[Int, Int32, Int32]
-    with GILReleased(Python()):
+    with DeviceWorkReleased():
         result = gpr_predict_resident_device(
             lease, xt_addr, l_addr, dual_addr, xs_addr, n_train, n_features, n_star, spec,
             return_std, info, unnorm, y_std, y_mean,
@@ -1232,7 +1234,7 @@ def gpr_optimize_binding(
     var x = read_f32(Int(py=addrs[0]), max(0, n_train * n_features))
     var y = read_f32(Int(py=addrs[1]), max(0, n_train))
     var best = 0
-    with GILReleased(Python()):
+    with DeviceWorkReleased():
         best = _gpr_optimize_run(
             x, y, spec, free, bounds, n_train, n_features, alpha, n_restarts,
             seed_lo, seed_hi, tp, vp, rp,
@@ -1288,7 +1290,7 @@ def gpr_lml_grad_binding(
     var x = read_f32(Int(py=addrs[0]), max(0, n_train * n_features))
     var y = read_f32(Int(py=addrs[1]), max(0, n_train))
     var info = 0
-    with GILReleased(Python()):
+    with DeviceWorkReleased():
         info = _gpr_lml_grad_run(x, y, spec, free, n_train, n_features, alpha, gp, sp)
     return PythonObject(info)
 
