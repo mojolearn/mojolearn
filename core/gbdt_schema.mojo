@@ -996,7 +996,7 @@ def gbdt_store(v: List[SchemaValue]) raises:
     if not _is_none(boosting) and not _in(boosting, _boosting_types()):  # R29 :2043
         raise Error("mojolearn: boosting_type must be one of " + _BOOSTING_REPR + " or None, got " + _repr(boosting))
     gbdt_check_ordered_options(  # R30 :2053 (RUN:73)
-        boosting.text if boosting.kind == SCHEMA_VALUE_TEXT else String(""),
+        boosting.text.copy() if boosting.kind == SCHEMA_VALUE_TEXT else String(""),
         _ordered_facts(v, grow, score, fraction))
     ref fold_len = v[_FOLD_LEN]
     var fold_ok = _real(fold_len) and isfinite(fold_len.number) and fold_len.number > 1.0
