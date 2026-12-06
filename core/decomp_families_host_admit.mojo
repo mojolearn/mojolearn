@@ -5,7 +5,7 @@ make before their member call and the member does NOT repeat on its own path, as
 the door's words and order, so a C / R / Mojo caller is refused the same way (AGENTS.md "The core is Mojo only").
 
   pls_host_admit(operation, x, y, est)              PLSRegression / PLSCanonical / CCA
-  decomposition_host_admit(kind, operation, x, whiten, est)
+  decomposition_host_admit(kind, operation, x, whiten, solver, mode, est)
                                                     PCA / TruncatedSVD
   xdecomp_host_admit(kind, operation, x, est)       the XDecomp kinds (core/schema/xdecomp.json)
   tsne_host_admit(operation, x)                     TSNE (the 2-sample minimum)
@@ -40,6 +40,8 @@ from core.member_families import (
     MEMBER_FAMILY_CHOLESKY, MEMBER_FAMILY_TSNE,
 )
 from x_ann.mani_tsne_run import tsne_check_samples
+from core.pca_fit_run import PCAFitRoute, pca_check_shape
+from x_decomp.tsvd_run import _too_small as tsvd_too_small
 
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
 
@@ -69,15 +71,31 @@ def pls_host_admit(operation: Int, x: MemberMatrix, y: MemberMatrix, est: String
 comptime DECOMPOSITION_HOST_KIND_PCA = 0
 
 
-def decomposition_host_admit(kind: Int, operation: Int, x: MemberMatrix, whiten: Bool, est: String) raises:
+def decomposition_host_admit(kind: Int, operation: Int, x: MemberMatrix, whiten: Bool, solver: Int, mode: Int,
+                             est: String) raises:
     """Decomposition (family 31; kind 0 PCA, 1 TruncatedSVD): the finite tests the doors make on the host and the
     member does not (bindings/member_decomposition_boundary_door.mojo `pca_public_query` :1194 admits a query's X
     with `defer_finite=not inverse and not whiten`; `tsvd_public_query` :1574 admits an inverse_transform's input
     by `decomp_admit`): an inverse_transform's X (both kinds) and a WHITENED PCA's transform X (`whiten`: the
     caller's reading of the state's whiten word, NEW word [5]; core/decomposition_member.mojo module note: "the
     caller's UNPACK admits an inverse_transform's input (and a whitened PCA transform's) finite").
+    At a FIT, the shape refusals the doors make right after X and BEFORE n_components and the randomized words
+    (audit lane afam1-e: on the C path the schema's fit_data checks of n_components run before the member's fit,
+    so without this a too-small X with a bad n_components was refused for n_components, in Python for the
+    shape): PCA `pca_public_fit` :1028 `pca_check_shape` (core/pca_fit_run.mojo, the one body: the 2-row
+    minimum, randomized's 2 columns, 'full' off identical needing rows >= cols); TruncatedSVD `tsvd_public_fit`
+    :1466 (`rows < 2 or cols < 2`, x_decomp/tsvd_run.mojo `_too_small`'s words). `solver` is NEW word [4] (0
+    exact, 1 'full', 2 'randomized'); `mode` the route's numeric mode (1 identical). The member repeats them on
+    every path (core/decomposition_member.mojo `_fit_pca` :739, `_fit_tsvd` :919): two integer compares once per
+    fit, no scan.
     Left to the member: the fit's and an unwhitened transform's finite test (in the kernel, over its own upload, in
-    admit_x's words), the 2 x 2 minimum, the n_components range, the feature widths."""
+    admit_x's words), the n_components range, the feature widths."""
+    if operation == MEMBER_OP_FIT and x.dense_host(MEMBER_F32):
+        if kind == DECOMPOSITION_HOST_KIND_PCA:
+            pca_check_shape(PCAFitRoute(solver == 1 and x.cols >= 2, solver == 2), x.rows, x.cols, mode)
+        elif x.rows < 2 or x.cols < 2:
+            raise Error(tsvd_too_small(x.rows, x.cols))
+        return
     if operation == MEMBER_OP_INVERSE_TRANSFORM or (
             operation == MEMBER_OP_TRANSFORM and kind == DECOMPOSITION_HOST_KIND_PCA and whiten):
         _finite_or_refuse(x, est, "X")
