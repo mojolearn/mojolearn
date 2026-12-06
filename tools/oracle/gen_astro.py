@@ -1015,13 +1015,17 @@ def leapfrog_f32_bound(model, p, r0, v0, t, dt, t0=0.0):
     oracle-3, 2026-12-05): each fused update rounds once, so a drift moves a position word by at most half its
     spacing and a kick a velocity word by at most half its spacing, which the drifts carry to the last output time.
     A constant acceleration on a fixed grid rounds the same way at every kick, so the errors add rather than
-    average. The largest component of every body."""
+    average. The largest component of every body. Returns (position bound, velocity bound): the velocity's own bound
+    is the same half spacing summed over every kick (lane nfix, 2026-12-06: the Linux native run of 77389f4a07 found
+    vz off 2.06e-3 m/s at t = 20 against a fixed 1e-3, linear in t: 400 kicks near 200 m/s, each rounding up to
+    7.6e-6 the same way, reach 3e-3; the product's float32 leapfrog is right, the check's velocity floor was not)."""
     f = force_rhs(model, p)
     t_end = float(t[-1])
     worst = 0.0
+    worst_v = 0.0
     for k in range(len(r0)):
         y = np.concatenate([np.asarray(r0[k], float), np.asarray(v0[k], float)])
-        tt, bound = t0, 0.0
+        tt, bound, bound_v = t0, 0.0, 0.0
         for target in t:
             span = float(target) - tt
             if span <= 0:
@@ -1030,15 +1034,20 @@ def leapfrog_f32_bound(model, p, r0, v0, t, dt, t0=0.0):
             h = span / n
             for _ in range(n):
                 y[3:] += h / 2 * f(0.0, y)[3:]
-                bound += 0.5 * float(np.max(np.spacing(np.abs(y[3:]).astype(np.float32)))) * (t_end - tt)
+                half_v = 0.5 * float(np.max(np.spacing(np.abs(y[3:]).astype(np.float32))))
+                bound += half_v * (t_end - tt)
+                bound_v += half_v
                 y[:3] += h * y[3:]
                 bound += 0.5 * float(np.max(np.spacing(np.abs(y[:3]).astype(np.float32))))
                 y[3:] += h / 2 * f(0.0, y)[3:]
-                bound += 0.5 * float(np.max(np.spacing(np.abs(y[3:]).astype(np.float32)))) * (t_end - tt - h)
+                half_v = 0.5 * float(np.max(np.spacing(np.abs(y[3:]).astype(np.float32))))
+                bound += half_v * (t_end - tt - h)
+                bound_v += half_v
                 tt += h
             tt = float(target)
         worst = max(worst, bound)
-    return worst
+        worst_v = max(worst_v, bound_v)
+    return worst, worst_v
 
 
 def leo(r, n):
@@ -1097,13 +1106,14 @@ def gen_ballistic_trajectory():
     propagate_case(fix, "rk4_drag", "RK4", "ballistic", r0, v0, t, pd, dt=0.05, floor_r=0.05, floor_v=2e-3)
     # lane oracle-3 (2026-12-05): the position bound is the worst case of float32 accumulation over the 200 steps
     # (`leapfrog_f32_bound`); the 0.02 m before (and its reason, "0.5 m near 7e6 m") was the orbit cases' text
-    bound = leapfrog_f32_bound("ballistic", p, r0, v0, t, 0.1)
+    # lane nfix (2026-12-06): the velocity bound is the same worst case over the 400 kicks (it was a fixed 1e-3)
+    bound, bound_v = leapfrog_f32_bound("ballistic", p, r0, v0, t, 0.1)
     propagate_case(fix, "leapfrog_vacuum", "leapfrog", "ballistic", r0, v0, t, p, dt=0.1, floor_r=max(0.02, bound),
-                   floor_v=1e-3,
+                   floor_v=max(1e-3, bound_v),
                    why_fixed=(f"the same method and step rule in float64: only float32 accumulation differs, at most"
                               f" half a spacing per fused update, the velocity's carried to the last time (a"
                               f" constant acceleration rounds the same way at every kick): {max(0.02, bound):.3g} m"
-                              f" and 0.001 m/s"))
+                              f" and {max(1e-3, bound_v):.3g} m/s"))
     return fix
 
 

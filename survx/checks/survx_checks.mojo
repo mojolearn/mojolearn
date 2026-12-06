@@ -350,10 +350,16 @@ def check_csh_two_causes() raises:
     var f1 = _csh_split(h1, h2, 1.0, 1.0, 0)
     var f2 = _csh_split(h1, h2, 1.0, 1.0, 1)
     var surv: List[Float64] = [1.0, exp(-0.3), exp(-1.0), exp(-1.0)]
-    require(got1[0] == 0.0 and got2[0] == 0.0, "CS before the first time")
-    require(_near(got1[1], f1[0], 1e-14) and _near(got2[1], f2[0], 1e-14), "CS at the first time")
-    require(_near(got1[2], f1[1], 1e-14) and _near(got1[3], f1[1], 1e-14), "CS F_1 after the last time")
-    require(_near(got2[2], f2[1], 1e-14) and _near(got2[3], f2[1], 1e-14), "CS F_2 after the last time")
+    # every message carries the four words and the wants (nfix 2026-12-06: the Linux run of 77389f4a07 failed "CS F_1
+    # after the last time" with no value, while the product body and this reference agree term for term by reading)
+    var said = (" got F_1 " + String(got1[0]) + ", " + String(got1[1]) + ", " + String(got1[2]) + ", "
+                + String(got1[3]) + "; F_2 " + String(got2[0]) + ", " + String(got2[1]) + ", " + String(got2[2]) + ", "
+                + String(got2[3]) + "; want F_1 0, " + String(f1[0]) + ", " + String(f1[1]) + ", " + String(f1[1])
+                + "; F_2 0, " + String(f2[0]) + ", " + String(f2[1]) + ", " + String(f2[1]))
+    require(got1[0] == 0.0 and got2[0] == 0.0, "CS before the first time:" + said)
+    require(_near(got1[1], f1[0], 1e-14) and _near(got2[1], f2[0], 1e-14), "CS at the first time:" + said)
+    require(_near(got1[2], f1[1], 1e-14) and _near(got1[3], f1[1], 1e-14), "CS F_1 after the last time:" + said)
+    require(_near(got2[2], f2[1], 1e-14) and _near(got2[3], f2[1], 1e-14), "CS F_2 after the last time:" + said)
     for j in range(4):
         require(_near(got1[j] + got2[j] + surv[j], 1.0, 1e-14), "CS F_1 + F_2 + S = 1 at " + String(j))
     # the large linear predictor: the definition's values, and a probability at every time
