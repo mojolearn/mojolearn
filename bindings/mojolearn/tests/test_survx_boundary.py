@@ -13,6 +13,22 @@ CODES = [1, 2, 1, 0]
 X6 = [[0.1], [0.7], [0.3], [0.9], [0.5], [0.2]]
 DUR6 = [2.0, 3.0, 4.0, 5.0, 6.0, 7.0]
 CODES6 = [1, 2, 1, 0, 1, 2]
+# CAUSE-SPECIFIC INCIDENCE (Aalen-Johansen, product-limit), worked from the definition, not from our output. Six
+# pairs of subjects, x = +1 and x = -1 in each pair, the pair sharing its duration and code: durations 1..6, codes
+# 1, 2, 0, 1, 2, 0. Every risk set holds whole pairs and every tied death is a pair, so each cause's Cox score is
+# zero at beta = 0 (Efron or Breslow) and both models fit beta = 0; the Breslow hazard is deaths / at risk:
+# at risk 12, 10, 8, 6, 4, 2 at t = 1..6; cause 1: 2/12 at t = 1, 2/6 at t = 4; cause 2: 2/10 at t = 2, 2/4 at t = 5.
+# All-cause steps 1/6, 1/5, 0, 1/3, 1/2, 0; S(t) = 5/6, 2/3, 2/3, 4/9, 2/9, 2/9.
+# CIF_1 = 1 * 1/6 = 1/6 (t = 1..3), + S(3) * 1/3 = 2/3 * 1/3 -> 1/6 + 2/9 = 7/18 (t >= 4);
+# CIF_2 = 0 (t = 1), S(1) * 1/5 = 5/6 * 1/5 = 1/6 (t = 2..4), + S(4) * 1/2 = 4/9 * 1/2 -> 1/6 + 2/9 = 7/18 (t >= 5).
+# CIF_1 + CIF_2 = 1 - S at every time: 1/6, 1/3, 1/3, 5/9, 7/9, 7/9.
+XCS = [[1.0], [-1.0]] * 6
+DURCS = [t for t in (1.0, 2.0, 3.0, 4.0, 5.0, 6.0) for _ in range(2)]
+CODESCS = [c for c in (1, 2, 0, 1, 2, 0) for _ in range(2)]
+TIMESCS = [1.0, 2.0, 3.0, 4.0, 5.0, 6.0]
+CIF1CS = [1 / 6, 1 / 6, 1 / 6, 7 / 18, 7 / 18, 7 / 18]
+CIF2CS = [0.0, 1 / 6, 1 / 6, 1 / 6, 7 / 18, 7 / 18]
+SURVCS = [5 / 6, 2 / 3, 2 / 3, 4 / 9, 2 / 9, 2 / 9]
 
 
 def test_defaults():
@@ -111,17 +127,26 @@ def test_finegray_refusals():
 
 
 def test_cause_specific():
-    cs = survx.CauseSpecificCoxFitter().fit(X6, DUR6, CODES6)
+    cs = survx.CauseSpecificCoxFitter().fit(XCS, DURCS, CODESCS)
     np.testing.assert_array_equal(np.asarray(cs.causes_), [1.0, 2.0])
     assert np.asarray(cs.params_).shape == (2, 1) and np.asarray(cs.standard_errors_).shape == (2, 1)
+    assert np.all(np.abs(np.asarray(cs.params_)) < 1e-9)  # the score is zero at beta = 0 (see XCS)
     assert set(cs.fitters_) == {1, 2}
     assert cs.fitters_[2].event_of_interest_ == 2
-    cif1 = np.asarray(cs.predict_cumulative_incidence(X6[:3], event_of_interest=1))
-    cif2 = np.asarray(cs.predict_cumulative_incidence(X6[:3], event_of_interest=2))
-    assert cif1.shape == cif2.shape and cif1.shape[1] == 3
+    cif1 = np.asarray(cs.predict_cumulative_incidence(XCS[:2], times=TIMESCS, event_of_interest=1))
+    cif2 = np.asarray(cs.predict_cumulative_incidence(XCS[:2], times=TIMESCS, event_of_interest=2))
+    assert cif1.shape == cif2.shape == (6, 2)
+    for j in range(2):  # both subjects: beta = 0
+        np.testing.assert_allclose(cif1[:, j], CIF1CS, rtol=1e-9, atol=1e-12)
+        np.testing.assert_allclose(cif2[:, j], CIF2CS, rtol=1e-9, atol=1e-12)
+        np.testing.assert_allclose(cif1[:, j] + cif2[:, j] + np.asarray(SURVCS), 1.0, rtol=0, atol=1e-12)
     assert np.all(cif1 + cif2 <= 1.0 + 1e-12)
+    both = np.asarray(cs.predict_cumulative_incidence(XCS[:2], times=TIMESCS))
+    assert both.shape == (2, 6, 2)
+    np.testing.assert_array_equal(both[0], cif1)
+    np.testing.assert_array_equal(both[1], cif2)
     with pytest.raises(ValueError, match="event_of_interest"):
-        cs.predict_cumulative_incidence(X6[:3], event_of_interest=7)
+        cs.predict_cumulative_incidence(XCS[:2], event_of_interest=7)
     with pytest.raises(ValueError, match="no event"):
         survx.CauseSpecificCoxFitter().fit(X6, DUR6, [0] * 6)
 
