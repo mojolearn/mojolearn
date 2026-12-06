@@ -42,8 +42,8 @@ fit or the given parameters, the drift rows and simple kriging's z - mean) and t
 returns. FIT is the C form of the same construction on new data (X n x d: the coordinate columns x, y[, z]; y the
 values), with the constructor's settings and specified drifts: the same body. PREDICT is `execute`, with no X: its
 keywords (the method's option words: headers of xpoints [0], ypoints [3], zpoints [6], specified_drift_arrays [9];
-[12] style 0 'points' / 1 'grid'; [13] backend; [14] 1 when n_closest_points is given, [15] its value; then the
-given arrays' float32 words, in that order) run the door's `geo_krige_exec`; its two outputs are kept in the state
+[12] style 0 'points' / 1 'grid'; [13] backend; [14] 1 when n_closest_points is given, [15] its value
+(UniversalKriging, which has no n_closest_points: words 0 .. 13); then the given arrays' float32 words, in that order) run the door's `geo_krige_exec`; its two outputs are kept in the state
 and read back as the RESULT's arrays (blocks MEMBER_BLOCK_FAMILY + 5 estimates, + 6 variances; core/member_host_door
 .mojo `member_host_call`): rows x cols = (ny, nx) for a 2-D grid, (nz, ny * nx) for a 3-D grid (PyKrige's (nz, ny,
 nx) row-major), 1 x nt for points. The data covariance's factor is computed at the first global execute and kept,
@@ -134,7 +134,10 @@ comptime _E_SPEC = 3
 comptime _E_STYLE = 12
 comptime _E_CLOSEST_GIVEN = 14
 comptime _E_CLOSEST = 15
+#: the option words before the arrays: 16 (the highest option word, n_closest_points, is 15), 14 for
+#: UniversalKriging, whose execute has no n_closest_points (its highest is backend, 13)
 comptime _E_WORDS = 16
+comptime _E_WORDS_UNIVERSAL = 14
 
 #: the blocks (module note)
 comptime GEO_BLOCK_PARAMS = MEMBER_BLOCK_FAMILY
@@ -794,7 +797,8 @@ def _krige_execute(slot: _Slot, call: _Call) raises:
     var est = slot[].est
     var name = _est_name(est)
     var who = name + ".execute"
-    if (call[].flags & MEMBER_FIT_OPTIONS) == 0 or not call[].params or call[].param_count < _E_WORDS:
+    var option_words = _E_WORDS_UNIVERSAL if est == GEO_EST_UNIVERSAL else _E_WORDS
+    if (call[].flags & MEMBER_FIT_OPTIONS) == 0 or not call[].params or call[].param_count < option_words:
         raise Error("TypeError: mojolearn core C API: " + name + ".execute takes its style and points as keywords "
                     + "(mojolearn_member_call_named)")
     var words = _WP(unsafe_from_address=call[].params)
@@ -808,8 +812,9 @@ def _krige_execute(slot: _Slot, call: _Call) raises:
         if words[h] != 0.0:
             total += member_words_f32_slots(Int(words[h + 1]) * Int(words[h + 2]))
     var tail = count - total
-    if tail < _E_WORDS:
-        raise Error("member ABI: " + who + "'s array words overlap its option words")
+    if tail != option_words:
+        raise Error("member ABI: " + who + " takes " + String(option_words) + " option words before its arrays, got "
+                    + String(tail))
     var arrays = List[List[Float32]]()
     var rows = List[Int]()
     var cols = List[Int]()
@@ -867,7 +872,7 @@ def _krige_execute(slot: _Slot, call: _Call) raises:
     var sig = List[Float32](length=nt, fill=Float32(0.0))
     var model = ModelWords(slot[].vkind, slot[].nu, slot[].theta[0], slot[].theta[1], slot[].theta[2])
     var n = slot[].n
-    if words[_E_CLOSEST_GIVEN] != 0.0:
+    if est != GEO_EST_UNIVERSAL and words[_E_CLOSEST_GIVEN] != 0.0:
         var k = Int(words[_E_CLOSEST])
         geo_exec_check_closest(k, m, n, who)
         var status = List[Int32](length=nt, fill=Int32(0))
