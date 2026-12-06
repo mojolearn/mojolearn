@@ -1744,7 +1744,14 @@ def meta_search_notices(entry: MemberStatePtr) raises -> MemberNoticeTexts:
     var score_failed = List[String]()
     meta_state_search_failures_read(entry[].state, fit_failed, score_failed)
     var found = MemberNoticeTexts()
-    var fitted = _fitted(entry)
+    var held = List[Float64]()
+    try:
+        held = _fitted(entry).words.copy()
+    except:
+        # a search that is not fitted (or whose fit refused before its member fit) has no warnings: every other
+        # state answers 0 then (`member_notices_take` reads nothing), never a refusal (audit p3-e1c)
+        return found^
+    var fitted = _Fitted(held^)
     _sampler_warning(found, e, record, fitted)
     for i in range(len(notices)):  # driver-loop: over the units' notices (a few warnings each)
         var plain = List[Float64]()
