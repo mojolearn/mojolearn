@@ -118,10 +118,12 @@ static void w1b_text_labels(void) {
     OK(mojolearn_member_call(family, state, MOJOLEARN_OP_SCORE, q, 2, W1B_D, MOJOLEARN_DTYPE_F32, unseen, 2, 1,
                              MOJOLEARN_DTYPE_TEXT, NULL, 0, 0, NULL, 0, 0, 0, 0, &score));
     CHECK(score == 0.5, "TEXT score with an unseen label %g (expected 0.5)", score);
-    /* digest_: Python hashes a fit on str labels by its public attributes, not this schema walk: refused in words */
+    /* digest_ of a TEXT fit (lane M-DIGEST: the core's digest hashes classes_ as its text; it was refused while the C
+       digest copied Python's save-schema fields): served, 64 lowercase hex digits */
     char digest[72];
-    REFUSED(mojolearn_member_digest(family, state, digest, (int64_t)sizeof digest, NULL), "digest of a TEXT fit");
-    CHECK(strstr(last_error(), "text labels") != NULL, "TEXT digest refusal words: %s", last_error());
+    int64_t digest_length = 0;
+    OK(mojolearn_member_digest(family, state, digest, (int64_t)sizeof digest, &digest_length));
+    CHECK(is_hex64(digest, digest_length), "TEXT-labelled digest '%s' is not 64 lowercase hex digits", digest);
     /* restore: TEXT classes given back in code-point order; a wrong order is refused */
     OK(mojolearn_member_labels_restore(family, state, "a\0b\0", 2, MOJOLEARN_DTYPE_TEXT));
     REFUSED(mojolearn_member_labels_restore(family, state, "b\0a\0", 2, MOJOLEARN_DTYPE_TEXT),

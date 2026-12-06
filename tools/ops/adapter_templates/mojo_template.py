@@ -603,8 +603,9 @@ def mojo_call_lines(tag, values, arrays):
         else:
             lines.append("    var %s = List[%s]()" % (name, elem))
         lines.append("    akeys_%s.append(String(%s))" % (tag, mojo_string(a["key"])))
-        lines.append("    arrays_%s.append(FunctionArray.%s(%s, %d, %d))" % (tag, maker, name, a["rows"],
-                                                                         a.get("cols", 0)))
+        # the list is MOVED into the array (mojo_api/functions.mojo FunctionArray: no copy of the elements)
+        lines.append("    arrays_%s.append(FunctionArray.%s(%s^, %d, %d))" % (tag, maker, name, a["rows"],
+                                                                          a.get("cols", 0)))
     return lines
 
 
@@ -659,8 +660,8 @@ def function_cases_text(function_conformance, manifest):
            "            + String(len(want)))",
            "    for i in range(len(want)):  # small-loop(one expectation's elements, a test)",
            "        var good: Bool",
-           "        if tolerance == 0.0:",
-           "            good = _same(got[i], want[i])",
+           "        if tolerance == 0.0 or want[i] != want[i]:",
+           "            good = _same(got[i], want[i])  # a NaN expectation is met by a NaN at any tolerance",
            "        elif want[i] == inf[DType.float64]() or want[i] == -inf[DType.float64]():",
            "            good = got[i] == want[i]",
            "        else:",

@@ -184,11 +184,17 @@ def test_digest_device_and_numeric_mode(case):
     y = case_y(case["estimator"], fx)
     if case["digest"] and COLUMN["numeric_mode"] == "fast":
         refuses(lambda: fit_case(make(case), X, y).fitted_digest(), "digest_ exists in identical mode only")
+        refuses(lambda: fit_case(make(case), X, y).fitted_training_digest(), "digest_ exists in identical mode only")
     elif case["digest"]:
-        a = fit_case(make(case), X, y).fitted_digest()
-        b = fit_case(make(case), X, y).fitted_digest()
+        first = fit_case(make(case), X, y)
+        second = fit_case(make(case), X, y)
+        a, b = first.fitted_digest(), second.fitted_digest()
         assert len(a) == 64 and all(ch in "0123456789abcdef" for ch in a)
         assert a == b
+        # training_digest_ (lane M-DIGEST): the training records, under "<class>#training": never digest_'s string
+        ta, tb = first.training_digest_, second.training_digest_
+        assert len(ta) == 64 and all(ch in "0123456789abcdef" for ch in ta)
+        assert ta == tb and ta != a
     dev = case["device"]
     if dev is not None:
         assert isinstance(make(case, **{dev["param"]: COLUMN["device"]}), rt._Estimator)
