@@ -15,11 +15,16 @@ adding an estimator is one schema file and a rerun of both generators.
                                                        (tools/ops/merge_checks.sh `schema`)
 
 A template module defines `LANG` and `render(manifest, conformance) -> {repo-relative path: text}`; the
-conformance cases (capi/tests/conformance.json) let a template write the language's replay data.
+conformance cases (capi/tests/conformance.json) let a template write the language's replay data. THE FUNCTION
+CONFORMANCE (lane P3-W1B): capi/tests/function_conformance.json (tools/ops/gen_function_schema.py: one entry per
+function with its cases INLINE, arrays as data) is passed to every template whose render takes the keyword
+`function_conformance` (`render(manifest, conformance, function_conformance=None)`); a template written before it
+keeps its two-argument render and is called as before, so no template reads the file itself.
 
 Reads two small JSON files and writes a few text files: serial by nature (well under a second).
 """
 import argparse
+import inspect
 import json
 import sys
 from pathlib import Path
@@ -32,6 +37,14 @@ from adapter_templates import mojo_template, r_template  # noqa: E402
 TEMPLATES = {r_template.LANG: r_template, mojo_template.LANG: mojo_template}
 MANIFEST = REPO / "capi" / "mojolearn_api.json"
 CONFORMANCE = REPO / "capi" / "tests" / "conformance.json"
+FUNCTION_CONFORMANCE = REPO / "capi" / "tests" / "function_conformance.json"
+
+
+def render(template, manifest, conformance, function_conformance):
+    """The template's files: `function_conformance` handed over when its render takes that keyword (module note)."""
+    if "function_conformance" in inspect.signature(template.render).parameters:
+        return template.render(manifest, conformance, function_conformance=function_conformance)
+    return template.render(manifest, conformance)
 
 
 def main():
@@ -42,18 +55,24 @@ def main():
     try:
         manifest = json.loads(MANIFEST.read_text())
         conformance = json.loads(CONFORMANCE.read_text())
+        function_conformance = json.loads(FUNCTION_CONFORMANCE.read_text())
     except (OSError, ValueError) as e:
-        print("gen_adapters: %s (run python3 tools/ops/gen_member_schema.py first)" % e)
+        print("gen_adapters: %s (run python3 tools/ops/gen_member_schema.py and tools/ops/gen_function_schema.py "
+              "first)" % e)
         return 1
     if conformance.get("schema_hash") != manifest.get("schema_hash"):
         print("gen_adapters: capi/tests/conformance.json and capi/mojolearn_api.json are of different schemas: run "
               "python3 tools/ops/gen_member_schema.py")
         return 1
+    if function_conformance.get("schema_hash") != manifest.get("schema_hash"):
+        print("gen_adapters: capi/tests/function_conformance.json and capi/mojolearn_api.json are of different "
+              "schemas: run python3 tools/ops/gen_function_schema.py")
+        return 1
     langs = sorted(TEMPLATES) if args.lang == "all" else [args.lang]
     differ = 0
     written = 0
     for lang in langs:
-        for rel, text in sorted(TEMPLATES[lang].render(manifest, conformance).items()):
+        for rel, text in sorted(render(TEMPLATES[lang], manifest, conformance, function_conformance).items()):
             path = REPO / rel
             old = path.read_text() if path.exists() else None
             if old == text:
