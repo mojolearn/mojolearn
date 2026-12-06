@@ -1,0 +1,638 @@
+# SPDX-License-Identifier: Apache-2.0
+"""THE PHARMADEV FAMILY'S TYPED FUNCTION ENTRY (lane P3-F5 FN-SCI, 2026-12-06; docs/plans/C_LIBRARY_PASS3_SPEC.md 4.4
+"a RUN the door sequences"): the work bindings/pharmadev_native_door.mojo does between its UNPACK and the table
+"mojolearn.pharmadev.native.v1" (its subject grouping, per-subject values, requests, failure words and the PACK of
+the result columns), as typed Mojo the generic C function call reaches through core/function_rows_f5.mojo.
+Python-free. The door's core bodies are CALLED (pkpd/door_run.mojo `pk_subject_changes`, `pk_pack_records`;
+pharmadev/door_run.mojo `pd_fill_rows`, `pd_broadcast_rows`, `pd_unit_bioavailability`, `pd_pack_points`,
+`pd_pack_curves`, `pd_pack_stats`; pharmadev/pharmadev_api.mojo `PdDriver` and its requests); what the door holds
+in its own text (the argument rules, the result-column names, the failure sentences: lines 120-801) is here with
+its words, and THE PYTHON PASS switches the door to this file's `pharmadev_fn_run` and deletes its copy.
+
+OPERATIONS: 1 nca, 2 bioequivalence, 3 drm, 4 pbpk_simulate (PHARMADEV_FN_OPERATIONS).
+
+THE C FORM (core/schema/functions/pharmadev.json; audit-p3-f5): every record column is a vector of one value per
+record (subject IDs int64). A per-subject value (nca's dose and duration; pbpk_simulate's physiology,
+bioavailability, lag, initial) is an OPTIONAL ARRAY ARGUMENT OF ANY RANK (the ABI 9 ranked form: "rank_pack" /
+"extents_pack"): absent is Python's None, rank 0 a number, rank 1 / rank 2 Python's (width,) / (subjects,) /
+(subjects, width), decided by the caller's RANK exactly as the door's `pd_per_unit` / `_pd_fill_rows` decide it
+(audit-p3-f5: the lane's lent numbers lost the rank and decided (width,) against (subjects, width) from a COUNT).
+bioequivalence's test / reference and drm's start are "[n] or [n,k]" with their rank packed (Python's 1-D / 2-D
+rules; a (n, 1) matrix is not a vector). Every function answers a RESULT the ENTRY MINTS (audit-p3-f3b SN2
+"entry_result"; the lane's S11 is this one mechanism) with the door's dict keys, dtypes and shapes: the per-subject
+and per-curve columns at their real length, the uint8 flags (bioequivalent, converged) as uint8.
+
+THE REQUEST (descriptor; all words borrowed for the call):
+  addresses (PHARMADEV_FN_ADDRESSES 25): 0 .. 8 the record arrays (conc / test / dose of the operation, ...),
+    9 .. 21 the per-subject arrays (nca: 9 dose, 10 duration; pbpk_simulate: 9 volumes .. 21 initial), 22 the
+    column's pharmadev table (the route row's companion), 23 24 the lent texts
+  ints (PHARMADEV_FN_INTS 141): 0 .. 17 the record arrays' axes (array k at 2k, 2k + 1), 18 .. 30 the per-subject
+    arrays' ranks (bioequivalence: 18 test's, 19 reference's; drm: 18 start's), 31 min_hl_points / max_it /
+    max_steps, 32 allow_tmax_in_half_life / max_ss_iter, 33 first_tmax / dense_output, 34 35 the texts' byte
+    counts, 36 unused, 37 .. 140 the per-subject arrays' extents (array 9 + j at 37 + 8 j)
+  floats (PHARMADEV_FN_FLOATS 7): 0 .. 6 the operation's floats (_F_X0 ..)
+
+CARE: once per call: the door's grouping pass (parallel), the door's fills (parallel; an array given in the entry's
+dtype is read in place: no copy), one table call, the RESULT's fields allocated once at their real size and filled by
+the body or the door's parallel packs. Nothing per record here beyond the door's work. State: none."""
+from std.memory import unsafe_memcpy, bitcast
+from core.native_descriptor_abi import NativeDescriptorError
+from core.native_descriptor_call import native_descriptor_report
+from core.member_abi import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8
+from core.result_store import ResultArray
+from core.fn_f5_shared import (
+    f5_lent_text, f5_companion, f5_ints, f5_floats, F5IntPtr, F5FloatPtr, f5_rank_shape, f5_field, f5_addr, f5_mint,
+)
+from pharmadev.door_run import (
+    pd_broadcast_rows, pd_fill_rows, pd_unit_bioavailability, pd_pack_points, pd_pack_curves, pd_pack_stats, PD_FILL,
+    PD_VOLUMES, PD_FLOWS,
+)
+from pkpd.door_run import pk_subject_changes, pk_pack_records
+from pharmadev.pharmadev_api import PdDriver, PdNcaRequest, PdDrcRequest, PdPbpkRequest, PdBeRequest
+from pharmadev.codes import (
+    PD_AUC_LINEAR, PD_AUC_LINUP_LOGDOWN, PD_AUC_LINLOG, PD_ROUTE_EXTRAVASCULAR, PD_ROUTE_INTRAVASCULAR, PD_NCA_WORDS,
+    PD_NCA_INTS, PD_ERR_TIME, PD_DRC_LL4, PD_DRC_LL5, PD_DRC_EMAX, PD_DRC_SIGEMAX, PD_DRC_STATS, PD_DRC_INTS, PB_N,
+    PB_CONC, PB_PHYS, PB_V0, PB_NV, PB_Q0, PB_NQ, PB_KP0, PB_NKP, PB_BP, PB_FU, PB_CLINT, PB_CLR, PB_KA, PB_VMAX,
+    PB_KM, PB_LUMEN, PB_LIVER,
+)
+from pkpd.codes import (
+    PK_METHOD_EXPM, PK_METHOD_RK45, PK_METHOD_BDF, PK_STAT_WORDS, PK_REC_F, PK_REC_I, PK_TERM_MM, PK_TERM_WORDS,
+    PK_TERMS_MAX, PK_ERR_RECORD, PK_ERR_RATE, PK_ERR_MAX_STEPS, PK_ERR_TOO_SMALL, PK_ERR_NONFINITE, PK_ERR_SS,
+    PK_ERR_QUEUE, PK_ERR_SINGULAR, PK_ERR_SS2_LAG, PK_ERR_PARAMS,
+)
+from pharmadev.be_bodies import (
+    PD_BE_2X2, PD_BE_PAIRED, PD_BE_PARALLEL, PD_BE_WORDS, PD_BE_EQUIV, PD_BE_ERR_VALUE, PD_BE_ERR_SEQUENCE,
+)
+
+comptime PHARMADEV_FN_ABI = "mojolearn.pharmadev.functions.v1"
+comptime PHARMADEV_FN_OPERATION_COUNT = 5
+comptime PHARMADEV_FN_ADDRESSES = 25
+comptime PHARMADEV_FN_INTS = 141
+comptime PHARMADEV_FN_FLOATS = 7
+comptime PHARMADEV_FN_OPERATIONS = "1 nca -;2 bioequivalence -;3 drm -;4 pbpk_simulate -"
+
+comptime _A_UNIT = 9       # the per-subject arrays: 9 .. 21
+comptime _A_TABLE = 22
+comptime _A_TEXT0 = 23
+comptime _A_TEXT1 = 24
+comptime _I_RANK = 18      # the per-subject arrays' ranks: 18 .. 30 (bioequivalence 18 / 19, drm 18)
+comptime _I_K0 = 31        # min_hl_points / max_it / max_steps
+comptime _I_K1 = 32        # allow_tmax_in_half_life / max_ss_iter
+comptime _I_K2 = 33        # first_tmax / dense_output
+comptime _I_TEXT0 = 34
+comptime _I_TEXT1 = 35
+comptime _I_EXTENTS = 37   # the per-subject arrays' extents: array 9 + j at 37 + 8 j
+comptime _F_X0 = 0
+comptime _F_X1 = 1
+comptime _F_X2 = 2
+comptime _F_X3 = 3
+comptime _F_X4 = 4
+comptime _F_X5 = 5
+comptime _F_X6 = 6
+
+
+@always_inline
+def _nan32() -> Float32:
+    """The quiet NaN word of an absent per-subject value (the door's `_nan32`)."""
+    return bitcast[DType.float32](UInt32(0x7FC00000))
+
+
+@fieldwise_init
+struct _Groups(Movable):
+    """The units of a call (the door's `PdGroups`): offsets (count + 1, ascending) and the ID of each unit."""
+    var offsets: List[Int32]
+    var ids: List[Int64]
+
+
+def _groups(address: Int, length: Int, rows: Int, name: String, where: String) raises -> _Groups:
+    """The door's `pd_groups`: a new unit wherever the ID changes (NONMEM's rule; one unit with ID 1 when there are
+    no IDs), found by the same parallel pass (`pk_subject_changes`)."""
+    var offsets = List[Int32]()
+    offsets.append(Int32(0))
+    var ids = List[Int64]()
+    if address == 0:
+        ids.append(Int64(1))
+        offsets.append(Int32(rows))
+        return _Groups(offsets^, ids^)
+    if length != rows:
+        raise Error("ValueError: " + where + ": " + name + " must have one value per row (" + String(rows) + ")")
+    ids.append(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=address)[0])
+    pk_subject_changes(address, rows, offsets, ids)
+    offsets.append(Int32(rows))
+    return _Groups(offsets^, ids^)
+
+
+def _column(address: Int, length: Int, rows: Int, name: String, where: String) raises:
+    """The door's `_column` length rule (the C form makes every column a vector)."""
+    if address != 0 and length != rows:
+        raise Error("ValueError: " + where + ": " + name + " must be a 1-D array with one value per row ("
+                    + String(rows) + ")")
+
+
+def _unit_shape(q: F5IntPtr, j: Int) raises -> List[Int]:
+    """Per-subject array 9 + j's shape as the caller gave it (its rank and extents, never a count)."""
+    return f5_rank_shape(q, _I_RANK + j, _I_EXTENTS + 8 * j)
+
+
+@always_inline
+def _word(address: Int) -> Float32:
+    return MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=address)[0]
+
+
+def _per_unit(a: F5IntPtr, q: F5IntPtr, j: Int, units: Int, name: String, where: String,
+              fill: Float32) raises -> List[Float32]:
+    """The door's `pd_per_unit` over per-subject array j: absent (None: every unit `fill`), rank 0 (a number: every
+    unit), or a 1-D array of one value per unit (any other shape refused in the door's words)."""
+    var address = a[_A_UNIT + j]
+    if address == 0:
+        return List[Float32](length=units, fill=fill)
+    var shape = _unit_shape(q, j)
+    if len(shape) == 0:
+        return List[Float32](length=units, fill=_word(address))
+    if len(shape) != 1 or shape[0] != units:
+        raise Error("ValueError: " + where + ": " + name + " must be a number or a 1-D array with one value per "
+                    + "subject (" + String(units) + ")")
+    var dst = List[Float32](length=units, fill=Float32(0))
+    unsafe_memcpy(dest=dst.unsafe_ptr(), src=MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=address),
+                  count=units)
+    return dst^
+
+
+def _f32_columns(names: List[String], units: Int, mut fields: List[ResultArray]):
+    """One float32 (units,) field per name (the door's `_pack_rows` arrays), written by the copy below."""
+    for w in range(len(names)):  # small-loop(the result's columns: their buffers, once per call)
+        fields.append(f5_field(names[w].copy(), MEMBER_F32, [units], False))
+
+
+def _copy_rows(table: List[Float32], words: Int, units: Int, fields: List[ResultArray], first: Int):
+    """The door's `_pack_rows`: row w of the (words x units) table into field `first + w`."""
+    var base = Int(table.unsafe_ptr())
+    for w in range(words):  # driver-loop: over the result columns (one copy each)
+        unsafe_memcpy(dest=MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=f5_addr(fields[first + w])),
+                      src=MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=base + 4 * w * units),
+                      count=units)
+    _ = len(table)
+
+
+def _ids_field(var name: String, ids: List[Int64]) -> ResultArray:
+    """The door's `_ids_array`: the units' IDs, int64."""
+    var field = f5_field(name^, MEMBER_I64, [len(ids)], False)
+    unsafe_memcpy(dest=MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=f5_addr(field)),
+                  src=ids.unsafe_ptr(), count=len(ids))
+    return field^
+
+
+def _nca_names() -> List[String]:
+    """The door's `_nca_names` (pharmadev/codes.mojo PD_NCA_* order)."""
+    var n: List[String] = [
+        "cmax", "tmax", "tlast", "clast_obs", "auclast", "aumclast", "lambda_z", "r_squared", "adj_r_squared",
+        "lambda_z_intercept", "lambda_z_time_first", "span_ratio", "half_life", "clast_pred", "aucinf_obs",
+        "aucinf_pred", "aucpext_obs", "aucpext_pred", "aumcinf_obs", "aumcinf_pred", "mrt_obs", "cl_obs", "vz_obs",
+        "vss_obs",
+    ]
+    return n^
+
+
+def _be_names() -> List[String]:
+    """The door's `_be_names` (pharmadev/be_bodies.mojo PD_BE_* order; the last, bioequivalent, is uint8)."""
+    var n: List[String] = [
+        "point_estimate", "ci_lower", "ci_upper", "p_lower", "p_upper", "p_value", "log_difference", "se", "df",
+        "mse", "cv",
+    ]
+    return n^
+
+
+# ---------------------------------------------------------------- nca
+
+
+def _nca(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, driver: PdDriver) raises -> List[ResultArray]:
+    """The door's `_pd_nca`, in its order."""
+    var where = String("nca")
+    var rows = q[0]
+    _column(a[1], q[2], rows, "time", where)
+    var groups = _groups(a[2], q[4], rows, "subject", where)
+    var s = len(groups.ids)
+    var dose = _per_unit(a, q, 0, s, "dose", where, _nan32())
+    var route_name = f5_lent_text(a[_A_TEXT0], q[_I_TEXT0])
+    var route: Int
+    if route_name == "extravascular":
+        route = PD_ROUTE_EXTRAVASCULAR
+    elif route_name == "intravascular":
+        route = PD_ROUTE_INTRAVASCULAR
+    else:
+        raise Error("ValueError: nca: route must be 'extravascular' or 'intravascular'")
+    var duration = _per_unit(a, q, 1, s, "duration", where, Float32(0))
+    var method_name = f5_lent_text(a[_A_TEXT1], q[_I_TEXT1])
+    var method: Int
+    if method_name == "lin up/log down":
+        method = PD_AUC_LINUP_LOGDOWN
+    elif method_name == "linear":
+        method = PD_AUC_LINEAR
+    elif method_name == "lin-log":
+        method = PD_AUC_LINLOG
+    else:
+        raise Error("ValueError: nca: auc_method must be 'lin up/log down', 'linear' or 'lin-log'")
+    var min_points = q[_I_K0]
+    if min_points < 3:
+        raise Error("ValueError: nca: min_hl_points must be at least 3")
+    var factor = f[_F_X0]
+    if not (factor >= 0.0) or factor - factor != 0.0:
+        raise Error("ValueError: nca: adj_r_squared_factor must be a finite non-negative number")
+    var table = List[Float32](length=PD_NCA_WORDS * s, fill=Float32(0))
+    var ints = List[Int32](length=PD_NCA_INTS * s, fill=Int32(0))
+    var request = PdNcaRequest(a[1], a[0], Int(groups.offsets.unsafe_ptr()), Int(dose.unsafe_ptr()),
+                               Int(duration.unsafe_ptr()), Int(table.unsafe_ptr()), Int(ints.unsafe_ptr()), s, rows,
+                               method, route, min_points, 1 if q[_I_K1] != 0 else 0, 1 if q[_I_K2] != 0 else 0, factor)
+    var failed = driver.nca(request)
+    _ = len(dose)
+    _ = len(duration)
+    if failed >= 0:
+        var code = Int(ints[failed * PD_NCA_INTS])
+        var row = Int(ints[failed * PD_NCA_INTS + 1])
+        var why = String("a negative or infinite concentration")
+        if code == PD_ERR_TIME:
+            why = "a time that is not finite or does not increase strictly within the subject"
+        raise Error("ValueError: nca: subject " + String(failed) + " (ID " + String(groups.ids[failed]) + "), row "
+                    + String(row) + ": " + why)
+    var fields = List[ResultArray]()
+    _f32_columns(_nca_names(), s, fields)
+    _copy_rows(table, PD_NCA_WORDS, s, fields, 0)
+    fields.append(f5_field("lambda_z_n_points", MEMBER_I32, [s], False))
+    pd_pack_points(f5_addr(fields[PD_NCA_WORDS]), Int(ints.unsafe_ptr()), s)
+    fields.append(_ids_field("subject", groups.ids))
+    _ = len(ints)
+    _ = len(groups.offsets)
+    return fields^
+
+
+# ---------------------------------------------------------------- bioequivalence
+
+
+def _bioequivalence(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, driver: PdDriver) raises -> List[ResultArray]:
+    """The door's `_pd_bioequivalence`, in its order. test and reference: "[n] or [n,k]" with their ranks (ints 18,
+    19): Python's rule, both 1-D (one metric) or both 2-D."""
+    var design_name = f5_lent_text(a[_A_TEXT0], q[_I_TEXT0])
+    var design: Int
+    if design_name == "2x2":
+        design = PD_BE_2X2
+    elif design_name == "paired":
+        design = PD_BE_PAIRED
+    elif design_name == "parallel":
+        design = PD_BE_PARALLEL
+    else:
+        raise Error("ValueError: bioequivalence: design must be '2x2', 'paired' or 'parallel'")
+    var nd = q[_I_RANK]
+    if nd != q[_I_RANK + 1] or nd < 1 or nd > 2:
+        raise Error("ValueError: bioequivalence: test and reference must both be 1-D (one metric) or both 2-D "
+                    + "(subjects, metrics)")
+    var n_t = q[0]
+    var n_r = q[2]
+    var metrics = 1 if nd == 1 else q[1]
+    if nd == 2 and q[3] != metrics:
+        raise Error("ValueError: bioequivalence: test and reference must have the same number of metrics")
+    if design != PD_BE_PARALLEL and n_t != n_r:
+        raise Error("ValueError: bioequivalence: design '" + design_name + "' pairs every test value with the same "
+                    + "subject's reference value; test and reference must have the same number of rows")
+    var seq_addr = 0
+    if design == PD_BE_2X2:
+        if a[2] == 0:
+            raise Error("ValueError: bioequivalence: design '2x2' requires sequence (0 = TR, test first; 1 = RT)")
+        if q[4] != n_t:
+            raise Error("ValueError: bioequivalence: sequence must have one value per subject (" + String(n_t) + ")")
+        seq_addr = a[2]
+    elif a[2] != 0:
+        raise Error("ValueError: bioequivalence: sequence belongs to design '2x2'")
+    var alpha = f[_F_X0]
+    if not (alpha > 0.0 and alpha < 0.5):
+        raise Error("ValueError: bioequivalence: alpha must be in (0, 0.5)")
+    var theta1 = f[_F_X1]
+    if not (theta1 > 0.0 and theta1 < 1.0):
+        raise Error("ValueError: bioequivalence: theta1 must be in (0, 1)")
+    # theta2: None (float 3 = 0, the union's none form) is 1 / theta1
+    var theta2 = 1.0 / theta1 if f[_F_X3] == 0.0 else f[_F_X2]
+    if not (theta2 > 1.0) or theta2 - theta2 != 0.0:
+        raise Error("ValueError: bioequivalence: theta2 must be a finite number above 1")
+    var table = List[Float64](length=PD_BE_WORDS * metrics, fill=0.0)
+    var err = List[Int32](length=2 * metrics, fill=Int32(0))
+    var request = PdBeRequest(a[0], a[1], seq_addr, Int(table.unsafe_ptr()), Int(err.unsafe_ptr()), design, n_t, n_r,
+                              metrics, alpha, theta1, theta2)
+    _ = driver.be(request)
+    for j in range(metrics):  # small-loop(metrics: the first refused metric is raised)
+        var code = Int(err[2 * j])
+        if code != 0:
+            var row = Int(err[2 * j + 1])
+            if code == PD_BE_ERR_VALUE:
+                var which = String("test") if row < n_t else String("reference")
+                var at = row if row < n_t else row - n_t
+                raise Error("ValueError: bioequivalence: " + which + " row " + String(at) + ", metric " + String(j)
+                            + ": every value must be positive and finite (it is analysed on the log scale)")
+            if code == PD_BE_ERR_SEQUENCE:
+                raise Error("ValueError: bioequivalence: sequence row " + String(row) + " must be 0 (TR) or 1 (RT)")
+            raise Error("ValueError: bioequivalence: too few subjects for design '" + design_name
+                        + "' (a 2x2 crossover needs both sequences and at least 3 subjects)")
+    var fields = List[ResultArray]()
+    var names = _be_names()
+    var base = Int(table.unsafe_ptr())
+    for w in range(PD_BE_EQUIV):  # driver-loop: over the float64 result columns (one copy each)
+        fields.append(f5_field(names[w].copy(), MEMBER_F64, [metrics], False))
+        unsafe_memcpy(dest=MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=f5_addr(fields[w])),
+                      src=MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=base + 8 * w * metrics),
+                      count=metrics)
+    fields.append(f5_field("bioequivalent", MEMBER_U8, [metrics], False))
+    var eq = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=f5_addr(fields[PD_BE_EQUIV]))
+    for j in range(metrics):  # small-loop(metrics: one flag each, the door's loop)
+        eq[j] = UInt8(1) if table[PD_BE_EQUIV * metrics + j] == 1.0 else UInt8(0)
+    _ = len(table)
+    _ = len(err)
+    return fields^
+
+
+# ---------------------------------------------------------------- drm
+
+
+def _drm(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, driver: PdDriver) raises -> List[ResultArray]:
+    """The door's `_pd_drm`, in its order (fct read after the columns, as the door reads it)."""
+    var where = String("drm")
+    var rows = q[0]
+    _column(a[1], q[2], rows, "response", where)
+    var groups = _groups(a[2], q[4], rows, "curveid", where)
+    var curves = len(groups.ids)
+    var fct = f5_lent_text(a[_A_TEXT0], q[_I_TEXT0])
+    var model: Int
+    var p: Int
+    if fct == "LL.4":
+        model = PD_DRC_LL4
+        p = 4
+    elif fct == "LL.5":
+        model = PD_DRC_LL5
+        p = 5
+    elif fct == "emax":
+        model = PD_DRC_EMAX
+        p = 3
+    elif fct == "sigEmax":
+        model = PD_DRC_SIGEMAX
+        p = 4
+    else:
+        raise Error("ValueError: drm: fct must be 'LL.4', 'LL.5', 'emax' or 'sigEmax'")
+    var has_w = a[3] != 0
+    if has_w:
+        _column(a[3], q[6], rows, "weights", where)
+    var has_start = a[4] != 0
+    var start = List[Float32]()
+    if has_start:
+        # the door's `pd_unit_rows`, by start's RANK (int 18): (p,) for every curve or (curves, p)
+        var rank = q[_I_RANK]
+        var shared = rank == 1 and q[8] == p
+        var each = rank == 2 and q[8] == curves and q[9] == p
+        if not shared and not each:
+            raise Error("ValueError: " + where + ": start must have shape (" + String(p) + ",) or ("
+                        + String(curves) + ", " + String(p) + ")")
+        start = List[Float32](length=curves * p, fill=Float32(0))
+        if each:
+            unsafe_memcpy(dest=start.unsafe_ptr(), src=MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=a[4]),
+                          count=curves * p)
+        else:
+            pd_broadcast_rows(Int(start.unsafe_ptr()), a[4], curves, p)
+            _ = len(start)  # written by every task above
+    var max_it = q[_I_K0]
+    if max_it < 1:
+        raise Error("ValueError: drm: max_it must be at least 1")
+    var rel_tol = f[_F_X0]
+    if not (rel_tol > 0.0) or rel_tol - rel_tol != 0.0:
+        raise Error("ValueError: drm: rel_tol must be a finite positive number")
+    var stats = List[Float32](length=PD_DRC_STATS * curves, fill=Float32(0))
+    var ints = List[Int32](length=PD_DRC_INTS * curves, fill=Int32(0))
+    var fields = List[ResultArray]()
+    fields.append(f5_field("coefficients", MEMBER_F32, [curves, p], True))
+    fields.append(f5_field("standard_errors", MEMBER_F32, [curves, p], True))
+    # coefficients and standard errors are written by the body straight into the RESULT's fields
+    var request = PdDrcRequest(a[0], a[1], a[3] if has_w else 0, Int(groups.offsets.unsafe_ptr()),
+                               Int(start.unsafe_ptr()) if has_start else 0, f5_addr(fields[0]), f5_addr(fields[1]),
+                               Int(stats.unsafe_ptr()), Int(ints.unsafe_ptr()), model, curves, rows, p, max_it,
+                               1 if has_w else 0, 1 if has_start else 0, rel_tol)
+    var failed = driver.drc(request)
+    _ = len(start)
+    if failed >= 0:
+        var row = Int(ints[failed * PD_DRC_INTS + 1])
+        raise Error("ValueError: drm: curve " + String(failed) + " (ID " + String(groups.ids[failed]) + "), row "
+                    + String(row) + ": every dose must be finite and non-negative, every response finite and every "
+                    + "weight positive")
+    fields.append(f5_field("rss", MEMBER_F32, [curves], False))
+    fields.append(f5_field("sigma", MEMBER_F32, [curves], False))
+    fields.append(f5_field("status", MEMBER_I32, [curves], False))
+    fields.append(f5_field("n_iter", MEMBER_I32, [curves], False))
+    fields.append(f5_field("df", MEMBER_I32, [curves], False))
+    fields.append(f5_field("converged", MEMBER_U8, [curves], False))
+    pd_pack_curves(f5_addr(fields[2]), f5_addr(fields[3]), f5_addr(fields[4]), f5_addr(fields[5]),
+                   f5_addr(fields[6]), f5_addr(fields[7]), Int(stats.unsafe_ptr()), Int(ints.unsafe_ptr()), curves)
+    _ = len(stats)  # read by every task above
+    _ = len(ints)
+    fields.append(_ids_field("curveid", groups.ids))
+    _ = len(groups.offsets)
+    return fields^
+
+
+# ---------------------------------------------------------------- pbpk_simulate
+
+
+def _pbpk_status_text(code: Int) -> String:
+    """The door's `_pbpk_status_text`, its words."""
+    if code == PK_ERR_RECORD:
+        return "a malformed record (times must not decrease within a subject; EVID 0-4; CMT 0..15; SS 0-2; ADDL >= 0; II > 0 with SS or ADDL)"
+    if code == PK_ERR_RATE:
+        return "an infusion whose RATE is not 0 or positive"
+    if code == PK_ERR_MAX_STEPS:
+        return "more than max_steps integration steps"
+    if code == PK_ERR_TOO_SMALL:
+        return "a step size below the smallest representable step"
+    if code == PK_ERR_NONFINITE:
+        return "a non-finite state"
+    if code == PK_ERR_SS:
+        return "a steady state that did not converge in max_ss_iter dosing intervals"
+    if code == PK_ERR_QUEUE:
+        return "more than 32 running infusions or 32 pending dose series"
+    if code == PK_ERR_SINGULAR:
+        return "a singular linear system"
+    if code == PK_ERR_SS2_LAG:
+        return "SS=2 on a compartment with a lag time, which is not supported"
+    if code == PK_ERR_PARAMS:
+        return ("an invalid parameter (volumes, partition coefficients and the blood-to-plasma ratio must be positive, "
+                + "flows, clearances, ka and Vmax non-negative, fraction_unbound in (0, 1], km positive; "
+                + "bioavailability, lag and initial amounts finite and non-negative)")
+    return "an integration failure"
+
+
+def _fill(a: F5IntPtr, q: F5IntPtr, j: Int, s: Int, width: Int, name: String, where: String,
+          mut dst: List[Float32], stride: Int, at: Int, fill: Float32, kind: Int) raises:
+    """The door's `_pd_fill_rows` over per-subject array j, by the caller's RANK: absent (None: the default of
+    `kind`), rank 0 (a number: every word), (width,) for every subject (width != 1 or one subject), (subjects,
+    width), or for width 1 also (subjects,). The array is read in place (the entry's float32)."""
+    var mode = 0
+    var value = fill
+    var src = a[_A_UNIT + j]
+    if src != 0:
+        var shape = _unit_shape(q, j)
+        var nd = len(shape)
+        if nd == 0:
+            mode = 1
+            value = _word(src)
+        elif nd == 1 and shape[0] == width and (width != 1 or s == 1):
+            mode = 2
+        elif (nd == 2 and shape[0] == s and shape[1] == width) or (width == 1 and nd == 1 and shape[0] == s):
+            mode = 3
+        else:
+            raise Error("ValueError: " + where + ": " + name + " must be a number, or have shape (" + String(width)
+                        + ",) or (" + String(s) + ", " + String(width) + ")")
+    pd_fill_rows(Int(dst.unsafe_ptr()), src, mode, value, kind, s, width, stride, at)
+    _ = len(dst)  # written by every task above
+
+
+def _pbpk(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, driver: PdDriver) raises -> List[ResultArray]:
+    """The door's `_pd_pbpk`, in its order. Per-subject arrays: 0 volumes, 1 flows, 2 partition_coefficients,
+    3 blood_to_plasma, 4 fraction_unbound, 5 hepatic_clint, 6 renal_clearance, 7 ka, 8 vmax, 9 km,
+    10 bioavailability, 11 lag, 12 initial."""
+    var where = String("pbpk_simulate")
+    var rows = q[0]
+    var mname = f5_lent_text(a[_A_TEXT0], q[_I_TEXT0])
+    var method = PK_METHOD_BDF
+    if mname == "BDF":
+        method = PK_METHOD_BDF
+    elif mname == "RK45":
+        method = PK_METHOD_RK45
+    elif mname == "expm":
+        method = PK_METHOD_EXPM
+    else:
+        raise Error("ValueError: pbpk_simulate: method must be 'BDF', 'RK45' or 'expm'")
+    # vmax / km given = their arrays present (None is absent), never a value
+    var saturable = a[_A_UNIT + 8] != 0
+    if saturable != (a[_A_UNIT + 9] != 0):
+        raise Error("ValueError: pbpk_simulate: vmax and km go together (the saturable hepatic term)")
+    if saturable and method == PK_METHOD_EXPM:
+        raise Error("ValueError: pbpk_simulate: the saturable hepatic term (vmax, km) needs method='BDF' or 'RK45'")
+    # the records: amt, rate, ii (float32), evid, cmt, ss, addl (int32), each absent or one value per row
+    _column(a[1], q[2], rows, "amt", where)
+    _column(a[5], q[10], rows, "rate", where)
+    _column(a[6], q[12], rows, "ii", where)
+    _column(a[3], q[6], rows, "evid", where)
+    _column(a[4], q[8], rows, "cmt", where)
+    _column(a[7], q[14], rows, "ss", where)
+    _column(a[8], q[16], rows, "addl", where)
+    var rf = List[Float32](length=rows * PK_REC_F, fill=Float32(0))
+    var ri = List[Int32](length=rows * PK_REC_I, fill=Int32(0))
+    pk_pack_records(Int(rf.unsafe_ptr()), Int(ri.unsafe_ptr()), a[0], a[1], a[5], a[6], a[3], a[4], a[7], a[8], rows)
+    _ = len(rf)  # written by every task above
+    _ = len(ri)
+    var groups = _groups(a[2], q[4], rows, "id", where)
+    var s = len(groups.ids)
+    var phys = List[Float32](length=s * PB_PHYS, fill=Float32(0))
+    _fill(a, q, 0, s, PB_NV, "volumes", where, phys, PB_PHYS, PB_V0, Float32(0), PD_VOLUMES)
+    _fill(a, q, 1, s, PB_NQ, "flows", where, phys, PB_PHYS, PB_Q0, Float32(0), PD_FLOWS)
+    _fill(a, q, 2, s, PB_NKP, "partition_coefficients", where, phys, PB_PHYS, PB_KP0, Float32(1.0), PD_FILL)
+    _fill(a, q, 3, s, 1, "blood_to_plasma", where, phys, PB_PHYS, PB_BP, Float32(1.0), PD_FILL)
+    _fill(a, q, 4, s, 1, "fraction_unbound", where, phys, PB_PHYS, PB_FU, Float32(1.0), PD_FILL)
+    _fill(a, q, 5, s, 1, "hepatic_clint", where, phys, PB_PHYS, PB_CLINT, Float32(0), PD_FILL)
+    _fill(a, q, 6, s, 1, "renal_clearance", where, phys, PB_PHYS, PB_CLR, Float32(0), PD_FILL)
+    _fill(a, q, 7, s, 1, "ka", where, phys, PB_PHYS, PB_KA, Float32(1.0), PD_FILL)
+    _fill(a, q, 8, s, 1, "vmax", where, phys, PB_PHYS, PB_VMAX, Float32(0), PD_FILL)
+    _fill(a, q, 9, s, 1, "km", where, phys, PB_PHYS, PB_KM, Float32(1.0), PD_FILL)
+    var dmod = List[Float32](length=s * 4 * PB_N, fill=Float32(0))
+    pd_unit_bioavailability(Int(dmod.unsafe_ptr()), s)
+    _ = len(dmod)  # written by every task above
+    _fill(a, q, 10, s, 1, "bioavailability", where, dmod, 4 * PB_N, PB_LUMEN, Float32(1.0), PD_FILL)
+    _fill(a, q, 11, s, 1, "lag", where, dmod, 4 * PB_N, PB_N + PB_LUMEN, Float32(0), PD_FILL)
+    var x0 = List[Float32](length=s * PB_N, fill=Float32(0))
+    _fill(a, q, 12, s, PB_N, "initial", where, x0, PB_N, 0, Float32(0), PD_FILL)
+    var spec = List[Int32](length=1 + PK_TERM_WORDS * PK_TERMS_MAX, fill=Int32(0))
+    if saturable:
+        spec[0] = Int32(1)
+        spec[1] = Int32(PK_TERM_MM)
+        spec[2] = Int32(PB_LIVER)
+        spec[5] = Int32(0)
+    var rtol = f[_F_X0]
+    var atol = f[_F_X1]
+    var max_step = f[_F_X2]
+    var first_given = f[_F_X4] != 0.0   # the union's none form writes 0 (first_step=None), a number 1
+    var first_step = f[_F_X3] if first_given else 0.0
+    var dense = q[_I_K2] != 0
+    var max_steps = q[_I_K0]
+    var ss_rtol = f[_F_X5]
+    var ss_atol = f[_F_X6]
+    var max_ss_iter = q[_I_K1]
+    if not (rtol > 0.0) or not (atol >= 0.0):
+        raise Error("ValueError: pbpk_simulate: rtol must be positive and atol non-negative")
+    if not (max_step > 0.0):
+        raise Error("ValueError: pbpk_simulate: max_step must be positive")
+    if first_given and not (first_step > 0.0):
+        raise Error("ValueError: pbpk_simulate: first_step must be positive")
+    if max_steps < 1 or max_ss_iter < 1:
+        raise Error("ValueError: pbpk_simulate: max_steps and max_ss_iter must be positive")
+    if not (ss_rtol >= 0.0) or not (ss_atol >= 0.0) or not (ss_rtol > 0.0 or ss_atol > 0.0):
+        raise Error("ValueError: pbpk_simulate: ss_rtol and ss_atol must be non-negative, one of them positive")
+    # amounts and concentrations zero-filled as the door's `admitted_zeros`
+    var fields = List[ResultArray]()
+    fields.append(f5_field("amounts", MEMBER_F32, [rows, PB_N], True))
+    fields.append(f5_field("concentrations", MEMBER_F32, [rows, PB_CONC], True))
+    var stats = List[Int32](length=s * PK_STAT_WORDS, fill=Int32(0))
+    var request = PdPbpkRequest(Int(rf.unsafe_ptr()), Int(ri.unsafe_ptr()), Int(groups.offsets.unsafe_ptr()),
+                                Int(phys.unsafe_ptr()), Int(dmod.unsafe_ptr()), Int(x0.unsafe_ptr()),
+                                Int(spec.unsafe_ptr()), f5_addr(fields[0]), f5_addr(fields[1]), Int(stats.unsafe_ptr()),
+                                method, s, rows, 1 if saturable else 0, 1 if dense else 0, max_steps, max_ss_iter, rtol,
+                                atol, max_step, first_step, ss_rtol, ss_atol)
+    var failed = driver.pbpk(request)
+    _ = len(rf)
+    _ = len(ri)
+    _ = len(phys)
+    _ = len(dmod)
+    _ = len(x0)
+    _ = len(spec)
+    if failed >= 0:
+        var code = Int(stats[failed * PK_STAT_WORDS])
+        var row = Int(stats[failed * PK_STAT_WORDS + 1])
+        raise Error("ValueError: pbpk_simulate: subject " + String(failed) + " (ID " + String(groups.ids[failed])
+                    + "), record " + String(row) + ": " + _pbpk_status_text(code))
+    fields.append(f5_field("nfev", MEMBER_I32, [s], True))
+    fields.append(f5_field("njev", MEMBER_I32, [s], True))
+    fields.append(f5_field("nlu", MEMBER_I32, [s], True))
+    fields.append(f5_field("nsteps", MEMBER_I32, [s], True))
+    var counts: List[Int] = [f5_addr(fields[2]), f5_addr(fields[3]), f5_addr(fields[4]), f5_addr(fields[5])]
+    pd_pack_stats(Int(counts.unsafe_ptr()), Int(stats.unsafe_ptr()), s)
+    _ = len(counts)  # read by every task above
+    _ = len(stats)
+    fields.append(_ids_field("subject", groups.ids))
+    _ = len(groups.offsets)
+    return fields^
+
+
+def pharmadev_fn_run(operation: Int, aa: Int, pp: Int, ff: Int) raises -> List[ResultArray]:
+    """ONE public pharmadev function (module note) over the request's words; answers the RESULT's fields (the door's
+    dict, in its key order)."""
+    var a = f5_ints(aa)
+    var q = f5_ints(pp)
+    var f = f5_floats(ff)
+    var driver = PdDriver(f5_companion(a[_A_TABLE]))
+    var mode = driver.mode()
+    if mode != 0 and mode != 1:
+        raise Error("pharmadev native provider: unsupported compiled numeric mode")
+    if operation == 1:
+        return _nca(a, q, f, driver)
+    if operation == 2:
+        return _bioequivalence(a, q, f, driver)
+    if operation == 3:
+        return _drm(a, q, f, driver)
+    if operation == 4:
+        return _pbpk(a, q, f, driver)
+    raise Error("RuntimeError: mojolearn.pharmadev: unknown operation " + String(operation))
+
+
+def pharmadev_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
+    ff: Int, nf: Int, result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
+    try:
+        if (na != PHARMADEV_FN_ADDRESSES or np != PHARMADEV_FN_INTS or nf != PHARMADEV_FN_FLOATS
+                or not aa or not pp or not ff or not result):
+            raise Error("RuntimeError: pharmadev function entry: the request layout differs")
+        # the RESULT the entry mints (audit-p3-f3b SN2 "entry_result"): its handle is the result word
+        f5_mint(pharmadev_fn_run(operation, aa, pp, ff), result)
+        return 0
+    except problem:
+        native_descriptor_report(problem, context, sink)
+        return 1
