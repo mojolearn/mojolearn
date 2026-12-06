@@ -25,9 +25,11 @@ from core.member_schema_types import (
     SCHEMA_STAGE_CONSTRUCT, SCHEMA_COND_TRUTHY,
     SCHEMA_ESTIMATOR_CLASSIFIER, SCHEMA_ESTIMATOR_REGRESSOR, SCHEMA_ESTIMATOR_SPLITTER,
 )
-from core.member_abi import MemberMatrix, MEMBER_CAN_PREDICT, MEMBER_CAN_PREDICT_PROBA, MEMBER_I64, MEMBER_F32
+from core.member_abi import (
+    MemberMatrix, MEMBER_CAN_PREDICT, MEMBER_CAN_PREDICT_PROBA, MEMBER_I64, MEMBER_F32, MEMBER_HOME_DEVICE,
+)
 from core.member_labels import member_labels_encode_unlabeled
-from core.member_result import MemberResult
+from core.member_result import member_result_array
 from core.function_schema import (
     FunctionSchema, FunctionArray, FunctionOutput, function_check, function_pack, function_arrays_admit,
     function_output_shape, FUNCTION_STAGE_CALL, FUNCTION_DTYPE_F32, FUNCTION_DTYPE_F64, FUNCTION_OUTPUT_SCALAR,
@@ -283,23 +285,30 @@ def unlabeled_case() raises:
 
 
 def result_case() raises:
-    """2.6 RESULT: an exported block copied in (a strided host view), found by name, copied out as it is and in
-    another dtype; an unknown name is not found."""
+    """2.6 RESULT: an exported block (a strided host view) copied once into the result store's `ResultArray`
+    (core/member_result.mojo; lane P3-R1-AUDIT: one result type, the store's), dense row-major, in the store's shape
+    words: a matrix rows x cols, a vector n x 0 (core/result_store.mojo module note "SHAPES"); a device-home view is
+    refused in words."""
     var block: List[Float32] = [1.0, 2.0, 9.0, 3.0, 4.0, 9.0]  # 2 x 2 of a block of stride 3
     var view = MemberMatrix(Int(block.unsafe_ptr()), 2, 2, MEMBER_F32)
     view.stride = 3
-    var result = MemberResult()
-    result.put(String("distances"), view)
-    _ = len(block)
-    _require(result.count() == 1 and result.find("distances") == 0 and result.find("indices") == -1, "find by name")
-    var dense = List[Float32](length=4, fill=0.0)
-    result.copy_out(0, Int(dense.unsafe_ptr()), 16, -1)
+    var matrix = member_result_array(String("distances"), view, -1)
+    _require(matrix.name == "distances" and matrix.rank == 2 and matrix.rows == 2 and matrix.cols == 2
+             and matrix.dtype == MEMBER_F32 and len(matrix.data) == 16, "a 2 x 2 float32 matrix")
+    var dense = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=Int(matrix.data.unsafe_ptr()))
     _require(dense[0] == 1.0 and dense[1] == 2.0 and dense[2] == 3.0 and dense[3] == 4.0, "dense row-major copy")
-    var wide = List[Float64](length=4, fill=0.0)
-    result.copy_out(0, Int(wide.unsafe_ptr()), 32, 1)
-    _require(wide[3] == 4.0, "copied out as float64")
-    _ = len(dense)
-    _ = len(wide)
+    _ = len(matrix.data)
+    var vector = member_result_array(String("indices"), view, 1)
+    _require(vector.rank == 1 and vector.rows == 4 and vector.cols == 0, "a vector is n x 0")
+    view.home = MEMBER_HOME_DEVICE
+    var raised = String("")
+    try:
+        _ = member_result_array(String("device"), view, -1)
+    except error:
+        raised = String(error)
+    _require(raised.startswith("RuntimeError: mojolearn core: the result array device was exported as device"),
+             "a device view: " + raised)
+    _ = len(block)
 
 
 def run_checks() raises:

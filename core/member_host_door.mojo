@@ -61,8 +61,9 @@ ABI 9 (lane R1 READER-3, 2026-12-06; docs/plans/C_LIBRARY_PASS3_SPEC.md 2.2, 2.5
                                            a non-fit call with the method's KEYWORDS (scalars such as h, steps,
                                            n_samples travel here, never as a fake X), a SECOND OUTPUT (the member's
                                            `call.y`), no X for a method the schema marks X-less, and the data-sized
-                                           outputs of a RESULT method copied into a `MemberResult`
-                                           (core/member_result.mojo); without any of
+                                           outputs of a RESULT method copied into the result store's
+                                           `ResultArray` list (core/member_result.mojo, core/result_store.mojo);
+                                           without any of
                                            them it is `member_host_apply` (one body, `_apply`)
   member_host_nested(plan, state, record, handle)
                                            what a nested state handle is (an ESTIMATOR value's SchemaNested): the
@@ -102,7 +103,8 @@ Serial by nature: one member operation per call; the member's RUN, the admission
 (core/host_finite_scan.mojo), the casts and the output writes are split over the host's cores inside.
 """
 from core.member_abi import MEMBER_SEEDS_LENT
-from core.member_result import MemberResult
+from core.member_result import member_result_array
+from core.result_store import ResultArray
 from core.member_abi import (
     MemberCall, MemberMatrix, MemberPlan, member_call,
     MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_EXPORT, MEMBER_OP_OUTPUTS,
@@ -838,15 +840,16 @@ def _call_method(e: SchemaEstimator, operation: Int, query: Int) -> Int:
 
 def member_host_call(plan: MemberPlan, record: MemberSchemaRecord, operation: Int, mut call: MemberCall,
                      keys: List[String], values: List[SchemaValue], second: MemberMatrix,
-                     mut result: MemberResult) raises:
+                     mut result: List[ResultArray]) raises:
     """A non-fit call of ABI 9 (C_LIBRARY_PASS3_SPEC.md 2.6: `mojolearn_member_call_named`; lane R1 READER-3):
     `member_host_apply` plus the METHOD'S KEYWORDS (`keys` / `values`: checked by the method's keyword view, Python's
     words for an unknown one, packed into its option words with the record's call words: the generator gives the two
     disjoint indexes, as for a fit), a SECOND OUTPUT (`second`, rows 0: none; written into the member's `call.y` in
     the schema's out_dtypes[1]), a call WITHOUT X (x not given, for a method the schema marks X-less: a sample, a
     forecaster's predict(h), whose scalars travel as keywords, never as a fake X), and a RESULT (a method whose output
-    is SCHEMA_OUTPUT_RESULT: each `out_blocks[k]` export block copied into `result` under `out_names[k]` after the
-    call). A call with none of these is `member_host_apply`'s, at its cost (one length test more). The schema is read
+    is SCHEMA_OUTPUT_RESULT: each `out_blocks[k]` export block copied once into a `ResultArray` appended to `result`
+    under `out_names[k]` after the call (core/member_result.mojo; the caller mints the list into the one result
+    store: core/result_store.mojo `result_mint(-1, result^)`). A call with none of these is `member_host_apply`'s, at its cost (one length test more). The schema is read
     (`schema_estimator`) only by a call that uses one of them: once per such call."""
     var query = call.block if (call.flags & MEMBER_FAMILY_QUERY) != 0 else -1
     var wants_result = len(record.result_ops) > 0 and record.returns_result(operation, query)
@@ -899,7 +902,8 @@ def member_host_call(plan: MemberPlan, record: MemberSchemaRecord, operation: In
             export.block = method.out_blocks[k]
             _ = member_call(plan.member, MEMBER_OP_EXPORT, export)
             var name = method.out_names[k].copy() if k < len(method.out_names) else "output" + String(k)
-            result.put(name^, export.dst)
+            var rank = method.out_ranks[k] if k < len(method.out_ranks) else -1
+            result.append(member_result_array(name^, export.dst, rank))
 
 
 def member_host_nested(plan: MemberPlan, state: Int, record: MemberSchemaRecord, handle: Int) -> SchemaNested:

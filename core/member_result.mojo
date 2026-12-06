@@ -1,93 +1,53 @@
 # SPDX-License-Identifier: Apache-2.0
-"""THE DATA-SIZED OUTPUTS OF ONE CALL (lane R1 READER-3, 2026-12-06; docs/plans/C_LIBRARY_PASS3_SPEC.md 2.6 "ragged
-outputs", 4.2 "RESULT handles"). Python-free.
+"""THE DATA-SIZED OUTPUTS OF ONE MEMBER CALL (lane R1 READER-3, 2026-12-06; docs/plans/C_LIBRARY_PASS3_SPEC.md 2.6
+"ragged outputs", 4.2 "RESULT handles"). Python-free.
 
-`MemberResult` holds the arrays whose sizes are known only after a call (radius_neighbors' distances and indices, a
-data-sized function output), copied ONCE into storage the core owns, so the state (or the inputs) may change
-afterwards. core/member_host_door.mojo `member_host_call` fills one from a member's export blocks after a RESULT
-method; the owner of the RESULT handle (the C library's result store, core/result_store.mojo, lane F0) keeps the
-value and answers `mojolearn_result_get(result, name, ...)` with `find` then `copy_out`, `mojolearn_result_count` with
-`count`. Each array: its name, MEMBER_* dtype, rows, cols and first byte in `bytes` (dense row-major).
+A member method whose outputs' sizes are known only after the call (radius_neighbors' distances and indices) writes
+them as export blocks of its state; core/member_host_door.mojo `member_host_call` copies each block ONCE into a
+`ResultArray` of the ONE result store (core/result_store.mojo, lane F0), so the state may change afterwards. The
+caller of `member_host_call` (the C library, lane W1) hands the list to `result_mint(-1, arrays^)` and answers
+`mojolearn_result_get` / `_count` / `_free` through that store's `result_at` / `result_field` / `result_copy` /
+`result_release`, the same calls as a function's RESULT.
 
-Kept in its own small file (no route, no member) so the result store and the native checks import it alone.
-Cost: one copy of each array per call that returns a RESULT; nothing for any other call. Serial by nature (one
-memcpy per row of a block; core/member_convert.mojo splits a converted copy over row tasks).
+Lane P3-R1-AUDIT: this file held a second result type (`MemberResult`: names, dtypes, rows, cols, starts, bytes with
+its own find / copy_out) beside the store's `ResultArray`; the C library would have converted one into the other (a
+second copy per RESULT call). Deleted: one result type, one copy. Recoverable at 8d2d120d92.
+
+Kept in its own small file (no route, no member) so the native checks import it alone.
+Cost: one copy of each array per call that returns a RESULT (one memcpy per row of a block); nothing for any other
+call. Serial by nature (a handful of rows-copies per result).
 """
 from std.memory import unsafe_memcpy
-from core.member_abi import MemberMatrix
-from core.member_convert import member_convert
-
-#: core/member_host_door.mojo MEMBER_LAYOUT_COLUMN_MAJOR (an adapter's layout bit on a dtype word), restated: that
-#: module imports this one (the same value; core/function_schema.mojo restates it too)
-comptime _LAYOUT_COLUMN_MAJOR = 256
+from core.member_abi import MemberMatrix, MEMBER_HOME_HOST
+from core.result_store import ResultArray
 
 
-struct MemberResult(Movable):
-    var names: List[String]
-    var dtypes: List[Int]
-    var rows: List[Int]
-    var cols: List[Int]
-    var starts: List[Int]
-    var bytes: List[UInt8]
-
-    def __init__(out self):
-        self.names = List[String]()
-        self.dtypes = List[Int]()
-        self.rows = List[Int]()
-        self.cols = List[Int]()
-        self.starts = List[Int]()
-        self.bytes = List[UInt8]()
-
-    def count(self) -> Int:
-        return len(self.names)
-
-    def find(self, name: String) -> Int:
-        """The index of array `name`, -1 when the result has none."""
-        for k in range(len(self.names)):  # small-loop(the arrays of one result: a handful)
-            if self.names[k] == name:
-                return k
-        return -1
-
-    def put(mut self, var name: String, view: MemberMatrix) raises:
-        """Copy a HOST view (an export block) in as array `name`, dense row-major (one memcpy per row)."""
-        var element = view.element_bytes()
-        var rows = view.rows if view.rows > 0 else 0
-        var cols = view.cols if view.cols > 0 else 0
-        var start = len(self.bytes)
-        var row_bytes = cols * element
-        self.bytes.resize(start + rows * row_bytes, UInt8(0))
-        var base = Int(self.bytes.unsafe_ptr()) + start
-        var first = view.data + view.offset * view.stride * element
-        for i in range(rows):  # small-loop(the rows of one exported block, once per result)
-            unsafe_memcpy(dest=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=base + i * row_bytes),
-                          src=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=first + i * view.stride * element),
-                          count=row_bytes)
-        _ = len(self.bytes)  # written through `base` above
-        self.names.append(name^)
-        self.dtypes.append(view.dtype)
-        self.rows.append(rows)
-        self.cols.append(cols)
-        self.starts.append(start)
-
-    def copy_out(self, k: Int, dst: Int, dst_bytes: Int, dst_dtype: Int) raises:
-        """Array `k` into the caller's `dst` (`dst_bytes` must hold it): its own dtype (`dst_dtype` -1), or the
-        dtype the caller names (float32 / float64 / int32 / int64, or-ed with the column-major layout bit), written
-        once by core/member_convert.mojo."""
-        if k < 0 or k >= len(self.names):
-            raise Error("ValueError: mojolearn core: the result has no array " + String(k))
-        var rows = self.rows[k]
-        var cols = self.cols[k]
-        var src = Int(self.bytes.unsafe_ptr()) + self.starts[k]
-        var dtype = self.dtypes[k] if dst_dtype < 0 else dst_dtype & (_LAYOUT_COLUMN_MAJOR - 1)
-        var need = rows * cols * MemberMatrix(0, 1, 1, dtype).element_bytes()
-        if dst_bytes < need:
-            raise Error("ValueError: mojolearn core: the result's " + self.names[k] + " needs " + String(need)
-                + " bytes, dst holds " + String(dst_bytes))
-        if need == 0:
-            return
-        if dst_dtype < 0:
-            unsafe_memcpy(dest=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=dst),
-                          src=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=src), count=need)
-            return
-        var column_major = (dst_dtype & _LAYOUT_COLUMN_MAJOR) != 0 and rows > 1 and cols > 1
-        member_convert(src, self.dtypes[k], cols, dst, dtype, rows, cols, column_major)
+def member_result_array(var name: String, view: MemberMatrix, rank: Int) raises -> ResultArray:
+    """A HOST view (a member's export block, any row stride) copied dense row-major into a `ResultArray` named
+    `name`, in the store's shape words: `rank` 2 a `rows` x `cols` matrix; `rank` 1 a vector of rows * cols
+    elements (`cols` 0); `rank` 0 a scalar (1 x 0). `rank` -1: 2 when the block has several columns and several rows,
+    else 1. The block's own dtype (MEMBER_*) is kept. A view that is not host words is refused in words (never read
+    as host memory)."""
+    if view.home != MEMBER_HOME_HOST:
+        raise Error("RuntimeError: mojolearn core: the result array " + name + " was exported as device words; a "
+            + "RESULT copies host words")
+    var element = view.element_bytes()
+    var rows = view.rows if view.rows > 0 else 0
+    var cols = view.cols if view.cols > 0 else 0
+    var row_bytes = cols * element
+    var data = List[UInt8](length=rows * row_bytes, fill=UInt8(0))
+    var base = Int(data.unsafe_ptr())
+    var first = view.data + view.offset * view.stride * element
+    for i in range(rows):  # small-loop(the rows of one exported block, once per result)
+        unsafe_memcpy(dest=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=base + i * row_bytes),
+                      src=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=first + i * view.stride * element),
+                      count=row_bytes)
+    _ = len(data)  # written through `base` above
+    var shape = rank
+    if shape < 0:
+        shape = 2 if rows > 1 and cols > 1 else 1
+    if shape == 2:
+        return ResultArray(name^, view.dtype, 2, rows, cols, data^)
+    if shape == 0:
+        return ResultArray(name^, view.dtype, 0, 1, 0, data^)
+    return ResultArray(name^, view.dtype, 1, rows * cols, 0, data^)

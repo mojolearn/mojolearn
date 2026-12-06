@@ -205,7 +205,8 @@ comptime SCHEMA_OUTPUT_ROWS = 1            # rows x (mojolearn_member_outputs co
 comptime SCHEMA_OUTPUT_SCALAR = 2          # one float64 (the call's value: score)
 # lane R1 READER-3 (C_LIBRARY_PASS3_SPEC.md 2.6 "ragged outputs"): the outputs' sizes are known only after the call
 # (radius_neighbors, a data-sized query): the member writes them as export blocks of its state (SchemaMethod.out_blocks)
-# and the door copies them, once, into a RESULT the core owns (core/member_host_door.mojo `MemberResult`), read by name
+# and the door copies them, once, into a RESULT the core owns (core/member_host_door.mojo `member_host_call`: the
+# result store's `ResultArray`s, core/result_store.mojo), read by name
 comptime SCHEMA_OUTPUT_RESULT = 3
 #: ABI 9's text dtype (C_LIBRARY_PASS3_SPEC.md 2.6: MOJOLEARN_DTYPE_TEXT 5): UTF-8 values, each ended by a NUL byte
 comptime SCHEMA_DTYPE_TEXT = 5
