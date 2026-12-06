@@ -34,7 +34,10 @@ the same order (`sequence/ops_impl.mojo` documents each `*_impl`):
   XS_VAR_FIT                a [y, params, sigma, resid]   p [n, k, p, trend]
   XS_VAR_FORECAST           a [history, params, out]      p [k, p, trend, steps]
   XS_STL                    a [y, season, trend, weights, resid] p [the STL plan words]
-The result word is the body's Int result.
+  XS_GARCH_SIMULATE         a [params, y, sigma, values, volatility|variance, mean variance] p [11]
+                            (audit-new-finance: sequence/garch_sim_impl.mojo; simulate, and the simulation forecast)
+The result word is the body's Int result. (XS_GARCH_SIMULATE was appended as operation 15: every earlier operation
+keeps its number and layout, so the V1 name stands; XS_OP_COUNT grew with it.)
 
 Extending a table's layout requires a new V suffix, never a new loader.
 Publication and lookup are small metadata operations with no independent
@@ -60,7 +63,8 @@ comptime XS_PROPHET_PREDICT_DAYS = 11
 comptime XS_VAR_FIT = 12
 comptime XS_VAR_FORECAST = 13
 comptime XS_STL = 14
-comptime XS_OP_COUNT = 15
+comptime XS_GARCH_SIMULATE = 15
+comptime XS_OP_COUNT = 16
 
 comptime XSEQ_ENTRY_GLUE = 0
 # Lane vdf-scope-neural (2026-11-24): entry 1 of a GPU image's table is its

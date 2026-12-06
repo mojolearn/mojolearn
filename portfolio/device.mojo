@@ -24,9 +24,12 @@ from core.hostptr import f32_ptr
 from optimize.linalg_body import PF, PI
 from portfolio.qp_form import pf_qp_problem, pf_qp_scratch, pf_qp_plan, pf_qp_settings
 from portfolio.rp_body import pf_rp_problem, pf_rp_scratch
+from portfolio.cvar_body import pf_cvar_problem, pf_cvar_scratch, pf_cvar_plan, pf_cvar_settings
 from portfolio.words import (
     PW_N, PW_BATCH, PW_METHOD, PW_HAS_MU, PW_HAS_TARGET, PW_SMU, PW_SCOV, PW_SLO, PW_SHI, PW_STARGET, PW_MAX_ITER,
     PF_EPS_ABS, PF_EPS_REL, RW_N, RW_BATCH, RW_HAS_MU, RW_SCOV, RW_SMU, RW_SB, PI_LEN, pf_words32, pf_floats32,
+    CW_N, CW_BATCH, CW_T, CW_K, CW_HAS_MU, CW_HAS_TARGET, CW_SR, CW_SMU, CW_SLO, CW_SHI, CW_STARGET, CW_SA, CW_SB,
+    CW_MAX_ITER, CF_EPS_ABS, CF_EPS_REL, CI_LEN,
 )
 
 #: Threads per block: one portfolio per thread, each a long chain of small dense loops.
@@ -62,6 +65,17 @@ def pf_qp_kernel(mu: PF, cov: PF, lo: PF, hi: PF, tgt: PF, wo: PF, rco: PF, info
     if t >= Int(count_in):
         return
     pf_qp_problem(Int(first_in) + t, mu, cov, lo, hi, tgt, wo, rco, info, pi, pf, qpi, qpf, ws + t * Int(words_in))
+
+
+def pf_cvar_kernel(r: PF, mu: PF, lo: PF, hi: PF, tgt: PF, am: PF, bv: PF, wo: PF, info: PF, pi: PI, pf: PF,
+                   lpi: PI, lpf: PF, ws: PF, words_in: Int32, first_in: Int32, count_in: Int32):
+    """Minimum-CVaR portfolio first + t of the batch on thread t (lane new-finance), its scratch slice t of `ws`
+    (`words_in` words each): portfolio/cvar_body.mojo `pf_cvar_problem`."""
+    var t = _gid()
+    if t >= Int(count_in):
+        return
+    pf_cvar_problem(Int(first_in) + t, r, mu, lo, hi, tgt, am, bv, wo, info, pi, pf, lpi, lpf,
+                    ws + t * Int(words_in))
 
 
 def pf_rp_kernel(cov: PF, mu: PF, bud: PF, wo: PF, rco: PF, info: PF, pi: PI, pf: PF, ws: PF, first_in: Int32,
@@ -178,6 +192,67 @@ def portfolio_qp_device(a: List[Int], p: List[Int], f: List[Float64]) raises:
     _ = floats^
     _ = qwords^
     _ = qfloats^
+
+
+def portfolio_cvar_device(a: List[Int], p: List[Int], f: List[Float64]) raises:
+    """Operation 3 (lane new-finance): the batch of minimum-CVaR portfolios, one thread per portfolio
+    (portfolio/cvar_body.mojo). One upload of the inputs, the launches, one download of each output."""
+    var n = p[CW_N]
+    var batch = p[CW_BATCH]
+    var T = p[CW_T]
+    var k = p[CW_K]
+    var has_mu = p[CW_HAS_MU] != 0
+    var has_t = p[CW_HAS_TARGET] != 0
+    var ctx = _pf_ctx()
+    var dr = _up(ctx, a[0], pf_input_count(p[CW_SR], T * n, batch))
+    var dmu = _up(ctx, a[1], pf_input_count(p[CW_SMU], n if has_mu else 0, batch))
+    var dlo = _up(ctx, a[2], pf_input_count(p[CW_SLO], n, batch))
+    var dhi = _up(ctx, a[3], pf_input_count(p[CW_SHI], n, batch))
+    var dt = _up(ctx, a[4], pf_input_count(p[CW_STARGET], 1 if has_t else 0, batch))
+    var da = _up(ctx, a[5], pf_input_count(p[CW_SA], k * n, batch))
+    var db = _up(ctx, a[6], pf_input_count(p[CW_SB], k, batch))
+    var dw = ctx.enqueue_create_buffer[DType.float32](batch * n)
+    var dinfo = ctx.enqueue_create_buffer[DType.float32](batch * CI_LEN)
+    var words = pf_words32(p)
+    var floats = pf_floats32(f)
+    var lwords = pf_words32(pf_cvar_plan(n, T, k, has_t, p[CW_MAX_ITER]))
+    var lfloats = pf_floats32(pf_cvar_settings(f[CF_EPS_ABS], f[CF_EPS_REL]))
+    var pib = _up_i32(ctx, words)
+    var pfb = _up_f32(ctx, floats)
+    var lpib = _up_i32(ctx, lwords)
+    var lpfb = _up_f32(ctx, lfloats)
+    var per = pf_cvar_scratch(n, T, k, has_t)
+    var span = pf_range(per, batch)
+    var ws = ctx.enqueue_create_buffer[DType.float32](span * per)
+    var first = 0
+    while first < batch:  # driver-loop: over the launch ranges of one batch (one launch unless the batch is huge)
+        var count = min(span, batch - first)
+        ctx.enqueue_function[pf_cvar_kernel](
+            dr.unsafe_ptr(), dmu.unsafe_ptr(), dlo.unsafe_ptr(), dhi.unsafe_ptr(), dt.unsafe_ptr(), da.unsafe_ptr(),
+            db.unsafe_ptr(), dw.unsafe_ptr(), dinfo.unsafe_ptr(), pib.unsafe_ptr(), pfb.unsafe_ptr(),
+            lpib.unsafe_ptr(), lpfb.unsafe_ptr(), ws.unsafe_ptr(), Int32(per), Int32(first), Int32(count),
+            grid_dim=(_grid(count), 1, 1), block_dim=(PF_TPB, 1, 1))
+        first += count
+    ctx.synchronize()
+    _download(ctx, dw, batch * n, a[7])
+    _download(ctx, dinfo, batch * CI_LEN, a[8])
+    # the buffers the queued launches read stay alive past the last download (AGENTS.md part 6)
+    _ = dr^
+    _ = dmu^
+    _ = dlo^
+    _ = dhi^
+    _ = dt^
+    _ = da^
+    _ = db^
+    _ = ws^
+    _ = pib^
+    _ = pfb^
+    _ = lpib^
+    _ = lpfb^
+    _ = words^
+    _ = floats^
+    _ = lwords^
+    _ = lfloats^
 
 
 def portfolio_rp_device(a: List[Int], p: List[Int], f: List[Float64]) raises:

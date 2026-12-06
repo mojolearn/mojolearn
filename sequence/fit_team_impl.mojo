@@ -31,6 +31,9 @@ from sequence.fit_team import (
     prophet_team_shared,
 )
 from sequence.prophet_coop import PROPHET_COOP, PROPHET_COOP_TPB, prophet_coop_priv, prophet_coop_shared
+# lane new-finance (2026-12-06): the fit words' innovation density (the optional tenth word)
+from sequence.garch import garch_words_dist, garch_words_stall_given
+from sequence.garch_words import GARCH_DIST_T
 from sequence.ops import FP, OP_FILL, OP_GARCH, OP_PROPHET_FIT, Args
 from sequence.ops_impl import (
     GARCH_FAST_STALL_ITERS,
@@ -132,8 +135,8 @@ def _group(B: Int, shared: Int, priv: Int) -> Int:
 
 def garch_team_impl(mut ex: DeviceExec, addrs: List[Int], ip: List[Int]) raises -> Int:
     """garch_py's contract (providers/python/sequence_pyapi.mojo) over one block per series."""
-    if len(addrs) != 5 or (len(ip) != 7 and len(ip) != 9):
-        raise Error("garch: requires 5 addresses and 7 (or 9) integer parameters")
+    if len(addrs) != 5 or (len(ip) != 7 and len(ip) != 9 and len(ip) != 10):
+        raise Error("garch: requires 5 addresses and 7, 9 or 10 integer parameters")
     var B = ival(ip, 0)
     var n = ival(ip, 1)
     var h = ival(ip, 2)
@@ -141,15 +144,18 @@ def garch_team_impl(mut ex: DeviceExec, addrs: List[Int], ip: List[Int]) raises 
     var o = ival(ip, 4)
     var q = ival(ip, 5)
     var cm = ival(ip, 6)
-    if B < 1 or n < 10 or h < 1 or p < 0 or o < 0 or q < 0 or p + o + q < 1 or 1 + p + o + q + cm > 8:
+    var dist = garch_words_dist(ip)
+    var tw = 1 if dist == GARCH_DIST_T else 0
+    if B < 1 or n < 10 or h < 1 or p < 0 or o < 0 or q < 0 or p + o + q < 1 or 1 + p + o + q + cm + tw > 8:
         raise Error("garch: B >= 1, n >= 10, h >= 1, p + o + q >= 1 and at most 8 parameters")
     var m = max(p, max(o, q))
     var R = garch_team_priv(h, m)
     var SH = garch_team_shared(n)
     var G = _group(B, SH, R)
+    var width = 1 + 1 + p + o + q + tw
     var Y = ex.alloc(B * n)
     ex.upload(Y, fptr(addrs[0], "y"), B * n)
-    var Pp = ex.alloc(B * (1 + 1 + p + o + q))
+    var Pp = ex.alloc(B * width)
     var I = ex.alloc(B * 4)
     var Sg = ex.alloc(B * n)
     var F = ex.alloc(B * h)
@@ -173,8 +179,10 @@ def garch_team_impl(mut ex: DeviceExec, addrs: List[Int], ip: List[Int]) raises 
     a.i3 = o
     a.i4 = q
     a.i5 = cm
-    a.i7 = ival(ip, 7) if len(ip) == 9 else GARCH_FAST_STALL_ITERS
-    a.f0 = Float32(Float64(ival(ip, 8)) * 1e-9) if len(ip) == 9 else GARCH_FAST_STALL_REL
+    var stall = garch_words_stall_given(ip)
+    a.i7 = ival(ip, 7) if stall else GARCH_FAST_STALL_ITERS
+    a.f0 = Float32(Float64(ival(ip, 8)) * 1e-9) if stall else GARCH_FAST_STALL_REL
+    a.f1 = Float32(dist)
     a.i10 = R
     a.i11 = SH
     var s0 = 0
@@ -188,7 +196,7 @@ def garch_team_impl(mut ex: DeviceExec, addrs: List[Int], ip: List[Int]) raises 
                             sv[0], sv[1])
         s0 += g
     ex.sync()
-    ex.download(fptr(addrs[1], "params"), Pp, B * (1 + 1 + p + o + q))
+    ex.download(fptr(addrs[1], "params"), Pp, B * width)
     ex.download(fptr(addrs[2], "info"), I, B * 4)
     ex.download(fptr(addrs[3], "sigma"), Sg, B * n)
     ex.download(fptr(addrs[4], "forecast"), F, B * h)

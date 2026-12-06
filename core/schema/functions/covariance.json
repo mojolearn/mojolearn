@@ -1,0 +1,186 @@
+{
+  "module": "covariance",
+  "source": "scikit-learn 1.x sklearn/covariance/_empirical_covariance.py (empirical_covariance, log_likelihood) and _shrunk_covariance.py (shrunk_covariance, ledoit_wolf, ledoit_wolf_shrinkage, oas): names, signatures and the `validate_params` refusal words (InvalidParameterError is a ValueError). Entry: covariance/fn_entry.mojo `covariance_fn_v1` (table mojolearn.covariance.v1, request layout covariance/words.mojo); the programs are the estimators' (covariance/run.mojo), so ledoit_wolf(X) and LedoitWolf().fit(X) give the same words. Lane new-finance, 2026-12-06.",
+  "note": "float32 throughout (the x_prep family's dtype); scikit-learn answers float64. A non-finite input is refused (scikit-learn's empirical_covariance passes NaN through; Mojolearn refuses it, its docstring says so). shrunk_covariance takes one d x d matrix here (scikit-learn also takes a stack of them, (..., d, d); the entry's batch word serves it once the call surface has a rank-2-or-3 array form: RESULT PROPOSED NEXT).",
+  "functions": [
+    {
+      "name": "empirical_covariance",
+      "python": "covariance.empirical_covariance",
+      "doc": "Maximum likelihood covariance estimator: the covariance of X's rows with divisor n_samples.",
+      "signature": ["X", "*", "assume_centered"],
+      "devices": ["cpu", "gpu"],
+      "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.covariance.v1", "operation": 0, "layout": "descriptor",
+                "host": "covariance/fn_entry.mojo covariance_fn_v1", "device": "covariance/fn_entry.mojo covariance_fn_v1"},
+      "dims": {"n": {"int": 0}, "d": {"int": 1}},
+      "fixed": [{"int": 2, "value": 0}, {"int": 4, "value": 1}],
+      "arrays": [
+        {"name": "X", "role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n,d]",
+         "min_rows": 1, "pack": {"address": 0},
+         "finite_text": "ValueError: Input {name} contains NaN or infinity.",
+         "shape_text": "ValueError: {fn}: {name} must be a 2-D array (n_samples, n_features) with at least one row",
+         "doc": "Data, n_samples x n_features."}
+      ],
+      "params": [
+        {"name": "assume_centered", "type": "truthy", "default": false, "pack": {"int": 3},
+         "kind_texts": ["ValueError: The 'assume_centered' parameter of empirical_covariance must be an instance of 'bool' or an instance of 'numpy.bool_'. Got {repr} instead.", "ValueError: The 'assume_centered' parameter of empirical_covariance must be an instance of 'bool' or an instance of 'numpy.bool_'. Got {repr} instead.", "", "ValueError: The 'assume_centered' parameter of empirical_covariance must be an instance of 'bool' or an instance of 'numpy.bool_'. Got {repr} instead.", "ValueError: The 'assume_centered' parameter of empirical_covariance must be an instance of 'bool' or an instance of 'numpy.bool_'. Got {repr} instead."],
+         "stage": "fit", "value": "bool", "doc": "True: X is taken as centred (the covariance is X'X / n)."}
+      ],
+      "outputs": [
+        {"name": "covariance", "kind": "array", "dtype": "F32", "shape": "[d,d]", "pack": {"address": 2}, "doc": "The empirical covariance."}
+      ]
+    },
+    {
+      "name": "shrunk_covariance",
+      "python": "covariance.shrunk_covariance",
+      "doc": "Shrink a covariance towards a scaled identity: (1 - shrinkage) emp_cov + shrinkage trace(emp_cov) / d I.",
+      "signature": ["emp_cov", "shrinkage"],
+      "devices": ["cpu", "gpu"],
+      "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.covariance.v1", "operation": 1, "layout": "descriptor",
+                "host": "covariance/fn_entry.mojo covariance_fn_v1", "device": "covariance/fn_entry.mojo covariance_fn_v1"},
+      "dims": {"d": {"int": 1}},
+      "fixed": [{"int": 0, "value": 1}, {"int": 2, "value": 1}, {"int": 4, "value": 1}],
+      "mismatch_text": "ValueError: {fn}: {name} must be a square matrix: its {dim} axis has {got} entries, the other {expected}",
+      "arrays": [
+        {"name": "emp_cov", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[d,d]",
+         "min_rows": 1, "pack": {"address": 0},
+         "finite_text": "ValueError: Input {name} contains NaN or infinity.",
+         "shape_text": "ValueError: {fn}: {name} must be a 2-D square matrix",
+         "doc": "The covariance to shrink, n_features x n_features."}
+      ],
+      "params": [
+        {"name": "shrinkage", "type": "number", "default": 0.1, "pack": {"float": 0},
+         "min": {"value": 0, "inclusive": true, "text": "ValueError: The 'shrinkage' parameter of shrunk_covariance must be a float in the range [0.0, 1.0]. Got {repr} instead."},
+         "max": {"value": 1, "inclusive": true, "text": "ValueError: The 'shrinkage' parameter of shrunk_covariance must be a float in the range [0.0, 1.0]. Got {repr} instead."},
+         "nan_refused": true,
+         "kind_texts": ["", "", "ValueError: The 'shrinkage' parameter of shrunk_covariance must be a float in the range [0.0, 1.0]. Got {repr} instead.", "ValueError: The 'shrinkage' parameter of shrunk_covariance must be a float in the range [0.0, 1.0]. Got {repr} instead.", "ValueError: The 'shrinkage' parameter of shrunk_covariance must be a float in the range [0.0, 1.0]. Got {repr} instead."],
+         "stage": "fit", "value": "float", "doc": "The shrinkage coefficient in [0, 1]."}
+      ],
+      "outputs": [
+        {"name": "shrunk_cov", "kind": "array", "dtype": "F32", "shape": "[d,d]", "pack": {"address": 2}, "doc": "The shrunk covariance."}
+      ]
+    },
+    {
+      "name": "ledoit_wolf",
+      "python": "covariance.ledoit_wolf",
+      "doc": "The Ledoit-Wolf shrunk covariance of X and its shrinkage coefficient.",
+      "signature": ["X", "*", "assume_centered", "block_size"],
+      "devices": ["cpu", "gpu"],
+      "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.covariance.v1", "operation": 0, "layout": "descriptor",
+                "host": "covariance/fn_entry.mojo covariance_fn_v1", "device": "covariance/fn_entry.mojo covariance_fn_v1"},
+      "dims": {"n": {"int": 0}, "d": {"int": 1}},
+      "fixed": [{"int": 2, "value": 2}],
+      "arrays": [
+        {"name": "X", "role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n,d]",
+         "min_rows": 1, "pack": {"address": 0},
+         "finite_text": "ValueError: Input {name} contains NaN or infinity.",
+         "shape_text": "ValueError: {fn}: {name} must be a 2-D array (n_samples, n_features) with at least one row",
+         "doc": "Data, n_samples x n_features."}
+      ],
+      "params": [
+        {"name": "assume_centered", "type": "truthy", "default": false, "pack": {"int": 3},
+         "kind_texts": ["ValueError: The 'assume_centered' parameter of ledoit_wolf must be an instance of 'bool' or an instance of 'numpy.bool_'. Got {repr} instead.", "ValueError: The 'assume_centered' parameter of ledoit_wolf must be an instance of 'bool' or an instance of 'numpy.bool_'. Got {repr} instead.", "", "ValueError: The 'assume_centered' parameter of ledoit_wolf must be an instance of 'bool' or an instance of 'numpy.bool_'. Got {repr} instead.", "ValueError: The 'assume_centered' parameter of ledoit_wolf must be an instance of 'bool' or an instance of 'numpy.bool_'. Got {repr} instead."],
+         "stage": "fit", "value": "bool", "doc": "True: X is taken as centred."},
+        {"name": "block_size", "type": "number", "default": 1000, "pack": {"int": 4}, "integral_only": true,
+         "min": {"value": 1, "inclusive": true, "text": "ValueError: The 'block_size' parameter of ledoit_wolf must be an int in the range [1, inf). Got {repr} instead."},
+         "kind_texts": ["", "ValueError: The 'block_size' parameter of ledoit_wolf must be an int in the range [1, inf). Got {repr} instead.", "ValueError: The 'block_size' parameter of ledoit_wolf must be an int in the range [1, inf). Got {repr} instead.", "ValueError: The 'block_size' parameter of ledoit_wolf must be an int in the range [1, inf). Got {repr} instead.", "ValueError: The 'block_size' parameter of ledoit_wolf must be an int in the range [1, inf). Got {repr} instead."],
+         "stage": "fit", "value": "int", "doc": "Accepted for scikit-learn compatibility (a memory bound there); the result does not depend on it."}
+      ],
+      "outputs": [
+        {"name": "shrunk_cov", "kind": "array", "dtype": "F32", "shape": "[d,d]", "pack": {"address": 2}, "doc": "The shrunk covariance."},
+        {"name": "shrinkage", "kind": "scalar", "dtype": "F64", "pack": {"address": 3}, "elements": 1, "doc": "The shrinkage coefficient in [0, 1]."}
+      ]
+    },
+    {
+      "name": "ledoit_wolf_shrinkage",
+      "python": "covariance.ledoit_wolf_shrinkage",
+      "doc": "The Ledoit-Wolf shrinkage coefficient of X.",
+      "signature": ["X", "assume_centered", "block_size"],
+      "devices": ["cpu", "gpu"],
+      "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.covariance.v1", "operation": 0, "layout": "descriptor",
+                "host": "covariance/fn_entry.mojo covariance_fn_v1", "device": "covariance/fn_entry.mojo covariance_fn_v1"},
+      "dims": {"n": {"int": 0}, "d": {"int": 1}},
+      "fixed": [{"int": 2, "value": 2}],
+      "arrays": [
+        {"name": "X", "role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n,d]",
+         "min_rows": 1, "pack": {"address": 0},
+         "finite_text": "ValueError: Input {name} contains NaN or infinity.",
+         "shape_text": "ValueError: {fn}: {name} must be a 2-D array (n_samples, n_features) with at least one row",
+         "doc": "Data, n_samples x n_features."}
+      ],
+      "params": [
+        {"name": "assume_centered", "type": "truthy", "default": false, "pack": {"int": 3},
+         "kind_texts": ["ValueError: The 'assume_centered' parameter of ledoit_wolf_shrinkage must be an instance of 'bool' or an instance of 'numpy.bool_'. Got {repr} instead.", "ValueError: The 'assume_centered' parameter of ledoit_wolf_shrinkage must be an instance of 'bool' or an instance of 'numpy.bool_'. Got {repr} instead.", "", "ValueError: The 'assume_centered' parameter of ledoit_wolf_shrinkage must be an instance of 'bool' or an instance of 'numpy.bool_'. Got {repr} instead.", "ValueError: The 'assume_centered' parameter of ledoit_wolf_shrinkage must be an instance of 'bool' or an instance of 'numpy.bool_'. Got {repr} instead."],
+         "stage": "fit", "value": "bool", "doc": "True: X is taken as centred."},
+        {"name": "block_size", "type": "number", "default": 1000, "pack": {"int": 4}, "integral_only": true,
+         "min": {"value": 1, "inclusive": true, "text": "ValueError: The 'block_size' parameter of ledoit_wolf_shrinkage must be an int in the range [1, inf). Got {repr} instead."},
+         "kind_texts": ["", "ValueError: The 'block_size' parameter of ledoit_wolf_shrinkage must be an int in the range [1, inf). Got {repr} instead.", "ValueError: The 'block_size' parameter of ledoit_wolf_shrinkage must be an int in the range [1, inf). Got {repr} instead.", "ValueError: The 'block_size' parameter of ledoit_wolf_shrinkage must be an int in the range [1, inf). Got {repr} instead.", "ValueError: The 'block_size' parameter of ledoit_wolf_shrinkage must be an int in the range [1, inf). Got {repr} instead."],
+         "stage": "fit", "value": "int", "doc": "Accepted for scikit-learn compatibility; the result does not depend on it."}
+      ],
+      "outputs": [
+        {"name": "shrinkage", "kind": "scalar", "dtype": "F64", "pack": {"address": 3}, "elements": 1, "doc": "The shrinkage coefficient in [0, 1]."}
+      ]
+    },
+    {
+      "name": "oas",
+      "python": "covariance.oas",
+      "doc": "The Oracle Approximating Shrinkage covariance of X and its shrinkage coefficient.",
+      "signature": ["X", "*", "assume_centered"],
+      "devices": ["cpu", "gpu"],
+      "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.covariance.v1", "operation": 0, "layout": "descriptor",
+                "host": "covariance/fn_entry.mojo covariance_fn_v1", "device": "covariance/fn_entry.mojo covariance_fn_v1"},
+      "dims": {"n": {"int": 0}, "d": {"int": 1}},
+      "fixed": [{"int": 2, "value": 3}, {"int": 4, "value": 1}],
+      "arrays": [
+        {"name": "X", "role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n,d]",
+         "min_rows": 1, "pack": {"address": 0},
+         "finite_text": "ValueError: Input {name} contains NaN or infinity.",
+         "shape_text": "ValueError: {fn}: {name} must be a 2-D array (n_samples, n_features) with at least one row",
+         "doc": "Data, n_samples x n_features."}
+      ],
+      "params": [
+        {"name": "assume_centered", "type": "truthy", "default": false, "pack": {"int": 3},
+         "kind_texts": ["ValueError: The 'assume_centered' parameter of oas must be an instance of 'bool' or an instance of 'numpy.bool_'. Got {repr} instead.", "ValueError: The 'assume_centered' parameter of oas must be an instance of 'bool' or an instance of 'numpy.bool_'. Got {repr} instead.", "", "ValueError: The 'assume_centered' parameter of oas must be an instance of 'bool' or an instance of 'numpy.bool_'. Got {repr} instead.", "ValueError: The 'assume_centered' parameter of oas must be an instance of 'bool' or an instance of 'numpy.bool_'. Got {repr} instead."],
+         "stage": "fit", "value": "bool", "doc": "True: X is taken as centred."}
+      ],
+      "outputs": [
+        {"name": "shrunk_cov", "kind": "array", "dtype": "F32", "shape": "[d,d]", "pack": {"address": 2}, "doc": "The shrunk covariance."},
+        {"name": "shrinkage", "kind": "scalar", "dtype": "F64", "pack": {"address": 3}, "elements": 1, "doc": "The shrinkage coefficient in [0, 1]."}
+      ]
+    },
+    {
+      "name": "log_likelihood",
+      "python": "covariance.log_likelihood",
+      "doc": "The Gaussian log-likelihood of an empirical covariance under a precision matrix.",
+      "signature": ["emp_cov", "precision"],
+      "devices": ["cpu", "gpu"],
+      "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.covariance.v1", "operation": 2, "layout": "descriptor",
+                "host": "covariance/fn_entry.mojo covariance_fn_v1", "device": "covariance/fn_entry.mojo covariance_fn_v1"},
+      "dims": {"d": {"int": 1}},
+      "fixed": [{"int": 0, "value": 1}, {"int": 4, "value": 1}],
+      "mismatch_text": "ValueError: {fn}: emp_cov and precision must be square matrices of one size: {name} has {got} where {expected} was bound",
+      "arrays": [
+        {"name": "emp_cov", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[d,d]",
+         "min_rows": 1, "pack": {"address": 0},
+         "finite_text": "ValueError: Input {name} contains NaN or infinity.",
+         "shape_text": "ValueError: {fn}: {name} must be a 2-D square matrix",
+         "doc": "The empirical covariance (of the test data about the model's location)."},
+        {"name": "precision", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[d,d]",
+         "min_rows": 1, "pack": {"address": 1},
+         "finite_text": "ValueError: Input {name} contains NaN or infinity.",
+         "shape_text": "ValueError: {fn}: {name} must be a 2-D square matrix",
+         "doc": "The precision matrix (the inverse covariance) of the model."}
+      ],
+      "params": [],
+      "outputs": [
+        {"name": "log_likelihood", "kind": "scalar", "dtype": "F64", "pack": {"address": 3}, "elements": 1,
+         "doc": "(-sum(emp_cov * precision) + log det(precision) - d log(2 pi)) / 2; -inf when the precision's determinant is not positive."}
+      ]
+    }
+  ]
+}
