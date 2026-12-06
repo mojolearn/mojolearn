@@ -74,7 +74,9 @@ fills the cores with groups, at most one group per core. Only with
 MOJOLEARN_COMPILE_JOBS=auto does each group's compiler get the free cores at
 its launch shared among the groups starting then (the split used until
 2026-12-06); that value is keyed like any compile job count, and the cache
-remembers which value built each group so the next plan reuses it. Each group's
+remembers which value built each group so the next plan reuses it. A count
+above one is refused at the compile line (bindings/compile_jobs.sh) unless
+MOJOLEARN_REPRODUCE_COMPILER_DEFECT=1 is set as well. Each group's
 RSS limit is its need; the run stops a compiler when available memory falls
 below the 20% kept for the system. --jobs N is the older spelling of
 --parallel N. --group-seconds, --stall-seconds and --lock-seconds bound active
@@ -553,7 +555,11 @@ def auto_compile_jobs(mode, env, plat=None):
     picks threads only when the caller asks for it with
     MOJOLEARN_COMPILE_JOBS=auto (how a later check that the compiler is fixed
     can run the old sum-to-cores split; a numeric value is used as is). AMD
-    identical groups keep their fixed count (build_environment) even then."""
+    identical groups keep their fixed count (build_environment) even then.
+    Any count above one reaches the compile line through bindings/compile_jobs.sh
+    (merged_build.sh sources it), which refuses it unless
+    MOJOLEARN_REPRODUCE_COMPILER_DEFECT=1: `auto` and N > 1 are arms of that
+    check only, never a speed setting."""
     plat = plat or merged.default_platform()
     if env.get("MOJOLEARN_COMPILE_JOBS") != "auto":
         return False

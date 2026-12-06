@@ -190,7 +190,11 @@ def build_case(case, args, compiler):
     if errors:
         write_json(directory / "result.json", record)
         return record
-    flags = ["-D", "MOJOLEARN_NUMERIC_IDENTICAL=1", "-I", str(args.source_root)]
+    # ONE COMPILER THREAD PER UNIT (AGENTS.md "Compiles", Andrew 2026-12-06): mojo's default is every thread, and a
+    # build at that default came out with wrong constants (bindings/compile_jobs.sh). The `-j` is in `flags`, so it
+    # is in the cache key: a smoke binary built at the old default is never reused. The cases compile side by side
+    # (--jobs) to fill the cores.
+    flags = ["-j", str(args.compile_threads), "-D", "MOJOLEARN_NUMERIC_IDENTICAL=1", "-I", str(args.source_root)]
     if args.accelerator:
         flags += ["--target-accelerator", args.accelerator]
     inputs = {"sources": sources, "compiler": compiler, "compiler_sha256": digest(args.mojo),
@@ -296,13 +300,38 @@ def main(argv=None):
     parser.add_argument("--mojo", type=Path, default=Path(shutil.which("mojo") or "mojo"))
     parser.add_argument("--backend", choices=("cpu", "metal", "cuda", "hip"), default="cpu")
     parser.add_argument("--accelerator", default="")
-    parser.add_argument("--jobs", type=int, default=2)
-    parser.add_argument("--compile-timeout", type=float, default=600)
+    parser.add_argument("--jobs", default="auto",
+                        help="cases compiled (and CPU-run) at once: auto (default) = the cores this process may use, "
+                             "bounded by tools/build_sizing.py's memory per unit; 1 on macOS (the laptop compiles "
+                             "one unit at a time, tools/compile_slot.sh)")
+    # One compiler thread per case: 1 since 2026-12-06 (from tools/build_sizing.py compile_threads, the same gate
+    # as bindings/compile_jobs.sh: more is refused unless MOJOLEARN_REPRODUCE_COMPILER_DEFECT=1). At one thread a
+    # case compiles more slowly than it did at every thread, so the per-case bound is 1800 s (it was 600 s).
+    parser.add_argument("--compile-timeout", type=float, default=1800)
     parser.add_argument("--run-timeout", type=float, default=10)
     parser.add_argument("--isolated", action="store_true")
     parser.add_argument("--only", default="")
     parser.add_argument("--plan", action="store_true")
     args = parser.parse_args(argv)
+    import build_sizing
+    try:
+        args.compile_threads = build_sizing.compile_threads()
+        if args.jobs == "auto":
+            if sys.platform == "darwin":
+                args.jobs = 1
+            else:
+                cores, available = build_sizing.box_resources()
+                args.jobs = build_sizing.size_build(cores, available, threads=args.compile_threads)["jobs"]
+        elif str(args.jobs).isdigit():
+            args.jobs = int(args.jobs)
+        else:
+            parser.error("--jobs must be auto or a positive count")
+    except build_sizing.TooSmall:
+        args.jobs = 1
+    except ValueError as exc:
+        parser.error(str(exc))
+    print(f"native_only_smoke: {args.jobs} case(s) at once x {args.compile_threads} compiler thread(s) per case",
+          file=sys.stderr, flush=True)
     if args.jobs < 1 or args.run_timeout <= 0 or args.compile_timeout <= 0:
         parser.error("job count and timeouts must be positive")
     if args.isolated and args.backend != "cpu":
