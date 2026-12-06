@@ -126,6 +126,9 @@ from core.member_abi import (
 )
 from core.member_abi import MEMBER_BORROWS_FIT, MEMBER_EXPORT_OWN, MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE
 from core.member_abi import MEMBER_REFS_LENT
+# the C path's method keywords as option words (lane M-GP's sample_y / log_marginal_likelihood; audit-p3-m-gp: used
+# but never imported, a first-build compile error)
+from core.member_abi import MEMBER_FIT_OPTIONS
 from core.member_abi import (
     MEMBER_X_TESTED, MEMBER_ENTRY_TESTS, MEMBER_FAMILY_QUERY, MEMBER_HOME_DEVICE, MEMBER_I64, MEMBER_NO_RESIDENT,
 )
