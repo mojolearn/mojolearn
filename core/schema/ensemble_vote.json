@@ -114,7 +114,7 @@
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:F32[n]", "sample_weight:F32[n]?"], "output": "self"},
         {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "F64[n]"},
         {"name": "score", "op": "SCORE", "score": "r2_weighted", "inputs": ["X:F32[n,d]", "y:F32[n]", "sample_weight:F32[n]?"], "output": "F64",
-         "c_pending": "NotImplementedError: mojolearn core C API: VotingRegressor.score is not served yet (its predict writes float64, core/ensemble_member.mojo `vote_regress_run`, and the core's composed R^2 predicts into a float32 buffer, core/member_host_door.mojo `_score_composed`: owed, a float64 prediction for the R^2 as bindings/trees_public_meta_door.mojo `_regressor_score` reads it)"},
+         "note": "The Python public score (bindings/trees_public_meta_door.mojo `_regressor_score`): the float64 vote rounded to float32 (`admit_f32`), then the R^2 table (`trees_r2`: MR_R2 / MR_R2_WEIGHTED), the composed SCORE's r2_weighted. The member writes predict only as float64 (core/ensemble_member.mojo `_predict_vote`), so the composed SCORE predicts in the member's own dtype and rounds once: RESULT audit-p3-e1a SHARED NEED 2 (core/member_host_door.mojo `_score_composed`), applied with this file."},
         {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F64[n,m]",
          "c_pending": "NotImplementedError: mojolearn core C API: VotingRegressor.transform is not served yet (every member's prediction side by side: bindings/trees_public_meta_door.mojo `_meta_transform` has no MEMBER_OP_TRANSFORM in the META member, core/ensemble_member.mojo)"},
         {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]", "y:F32[n]", "sample_weight:F32[n]?"], "output": "F64[n,m]",
@@ -402,8 +402,8 @@
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:F32[n,t]", "sample_weight:F32[n]?"], "output": "self"},
         {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "F64[n,t]",
          "note": "Each output's prediction in the base's own dtype (float32 or float64, core/ensemble_member.mojo `_outputs`); F64 is the wide request."},
-        {"name": "score", "op": "SCORE", "score": "member", "inputs": ["X:F32[n,d]", "y:F32[n,t]", "sample_weight:F32[n]?"], "output": "F64",
-         "note": "The META member's own SCORE (core/ensemble_member.mojo `_score_multi`: r2_score uniformly over the outputs, float64 sums, scikit-learn's force_finite; weighted with sample_weight)."}
+        {"name": "score", "op": "SCORE", "score": "r2_weighted", "inputs": ["X:F32[n,d]", "y:F32[n,t]", "sample_weight:F32[n]?"], "output": "F64",
+         "note": "The Python public score (bindings/trees_public_meta_door.mojo:5297-5299 -> `_regressor_score`): the meta predict rounded to float32 (`admit_f32`), then for a 2-D y the metrics family's r2_score program (uniform_average, force_finite), for a 1-D y the R^2 table (`trees_r2`): the composed SCORE's r2_weighted (core/member_score.mojo `member_score_r2_weighted`: REG_R2 of the x_metrics program for several targets, MR_R2 / MR_R2_WEIGHTED for one). Not the META member's own SCORE (`_score_multi`: float64 predictions, its own float64 sums), which is the score a search reads of a nested MultiOutputRegressor, not the public one (audit-p3-e1a: was \"member\", other bits than Python's public score). A float64 base's predict is rounded once by RESULT audit-p3-e1a SHARED NEED 2."}
       ],
       "attributes": [
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen in fit."},

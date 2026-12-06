@@ -15,7 +15,8 @@
  *               repeated names :132, every entry 'drop' :141, weights of the wrong count :159 (after the nested fits);
  *               a regressor inside a VotingClassifier: refused in the C words of the fallback list (spec 3.2 item 4)
  *   regressor   VotingRegressor over LinearRegression and Ridge predicts the mean of the two members' own predictions
- *               (scikit-learn's VotingRegressor: np.average of the members' predict); its score is c_pending
+ *               (scikit-learn's VotingRegressor: np.average of the members' predict); its score is the R^2 of its
+ *               predict rounded to float32 (the Python door's `_regressor_score`), twice the same bytes
  *   stack       StackingClassifier (cv=2) predicts the groups; a VotingClassifier STATE nested in a StackingClassifier
  *               (a nested META, its handle freed before the fit) too; cv=1 refused (:78); explicit folds refused
  *               (c_pending); StackingRegressor's score equals the R^2 of its own predict (score's definition)
@@ -313,11 +314,28 @@ static void pv_regressor_case(void) {
         CHECK(fabs(vote[i] - mean) <= 1e-9 * (1.0 + fabs(mean)), "VotingRegressor row %d: %.17g, the members' mean "
               "%.17g", i, vote[i], mean);
     }
-    double score = 0.0;
-    REFUSED(mojolearn_member_call(family, state, MOJOLEARN_OP_SCORE, PVR_X, PVR_N, PVR_D, MOJOLEARN_DTYPE_F32, y,
-                                  PVR_N, 1, MOJOLEARN_DTYPE_F32, NULL, 0, 0, NULL, 0, 0, 0, 0, &score),
-            "VotingRegressor.score (c_pending)");
-    CHECK(strstr(last_error(), "VotingRegressor.score is not served yet") != NULL, "score words: %s", last_error());
+    /* score (audit-p3-e1a: served): RegressorMixin.score = r2_score(y, predict(X)), the Python door's R^2 of the vote
+     * rounded to float32 (bindings/trees_public_meta_door.mojo `_regressor_score`: `admit_f32` of the prediction); the
+     * float32 R^2 program, so a float32-sized tolerance (needs RESULT audit-p3-e1a SHARED NEED 2: the member writes
+     * predict only as float64) */
+    double ymean = 0.0, ss_tot = 0.0, ss_res = 0.0;
+    for (int i = 0; i < PVR_N; i++) ymean += y[i];
+    ymean /= PVR_N;
+    for (int i = 0; i < PVR_N; i++) {
+        double v = (double)(float)vote[i];
+        ss_tot += ((double)y[i] - ymean) * ((double)y[i] - ymean);
+        ss_res += ((double)y[i] - v) * ((double)y[i] - v);
+    }
+    double score = -2.0;
+    OK(mojolearn_member_call(family, state, MOJOLEARN_OP_SCORE, PVR_X, PVR_N, PVR_D, MOJOLEARN_DTYPE_F32, y, PVR_N, 1,
+                             MOJOLEARN_DTYPE_F32, NULL, 0, 0, NULL, 0, 0, 0, 0, &score));
+    CHECK(fabs(score - (1.0 - ss_res / ss_tot)) < 1e-5, "VotingRegressor score %.17g, R^2 of its predict %.17g", score,
+          1.0 - ss_res / ss_tot);
+    /* the same call twice: the same bytes */
+    double again = -3.0;
+    OK(mojolearn_member_call(family, state, MOJOLEARN_OP_SCORE, PVR_X, PVR_N, PVR_D, MOJOLEARN_DTYPE_F32, y, PVR_N, 1,
+                             MOJOLEARN_DTYPE_F32, NULL, 0, 0, NULL, 0, 0, 0, 0, &again));
+    CHECK(memcmp(&score, &again, sizeof score) == 0, "VotingRegressor score twice: %.17g then %.17g", score, again);
     OK(mojolearn_member_free(family, state));
 }
 
@@ -501,6 +519,8 @@ static void pv_multi_case(void) {
             double v = pred[i * 2 + j];
             CHECK(fabs(v - (double)own[j][i]) <= 1e-9 * (1.0 + fabs(v)), "MultiOutputRegressor output %d row %d: %.17g, "
                   "LinearRegression on that column %.9g", j, i, v, (double)own[j][i]);
+            /* the Python public score's prediction is float32 (`_regressor_score` `admit_f32`) */
+            v = (double)(float)v;
             ss_tot += ((double)y01[i * 2 + j] - mean) * ((double)y01[i * 2 + j] - mean);
             ss_res += ((double)y01[i * 2 + j] - v) * ((double)y01[i * 2 + j] - v);
         }
@@ -509,7 +529,9 @@ static void pv_multi_case(void) {
     double score = -1.0;
     OK(mojolearn_member_call(family, state, MOJOLEARN_OP_SCORE, PVR_X, PVR_N, PVR_D, MOJOLEARN_DTYPE_F32, y01, PVR_N,
                              2, MOJOLEARN_DTYPE_F32, NULL, 0, 0, NULL, 0, 0, 0, 0, &score));
-    CHECK(fabs(score - r2) < 1e-9, "MultiOutputRegressor score %.17g, the uniform R^2 of its predict %.17g", score, r2);
+    /* the uniform R^2 of its predict (the metrics program on float32 blocks, audit-p3-e1a: was the member's own float64
+     * `_score_multi`, which is not Python's public score): a float32-sized tolerance */
+    CHECK(fabs(score - r2) < 1e-5, "MultiOutputRegressor score %.17g, the uniform R^2 of its predict %.17g", score, r2);
     OK(mojolearn_member_free(family, state));
     /* MultiOutputClassifier: refused by name until the host fit encodes each output's labels (c_pending) */
     int64_t f2 = -1;
