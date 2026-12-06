@@ -1,0 +1,138 @@
+{
+  "module": "",
+  "source": "lane P3-F9 (2026-12-06): the runtime functions of the top-level module (bindings/mojolearn/__init__.py:89-109, :662; bindings/mojolearn/_native_backend_public.py, bindings/backend_public_native_door.mojo; bindings/mojolearn/_numeric_profile.py, bindings/numeric_profile_native_door.mojo; bindings/mojolearn/_mode.py digest, bindings/fitted_digest_door.mojo digest_value_text), through core/runtime_fn_entry.mojo. Every output is ONE text: the Python return value as JSON (a str as a JSON string, None as null, a dict as an object, a tuple as an array), U8 bytes, its byte count the result word (SHARED NEEDS of p3-f9-RESULT.md: the U8 output dtype and the json marker).",
+  "functions": [
+    {
+      "name": "numeric_mode", "python": "bindings/mojolearn/_native_backend_public.py numeric_mode",
+      "doc": "The numeric mode of this core library ('identical' or 'fast'), as JSON text. A C library is one column and one mode, so this is also the mode every estimator of it runs in.",
+      "signature": [], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.runtime.v1", "operation": 0, "host": "core/runtime_fn_entry.mojo runtime_entry_v1", "device": "core/runtime_fn_entry.mojo runtime_entry_v1", "layout": "descriptor", "addresses": 4, "ints": 8, "floats": 0},
+      "dims": {"m": null},
+      "arrays": [], "params": [],
+      "outputs": [{"name": "value", "kind": "data", "dtype": "U8", "shape": "[m]", "pack": {"address": 0}, "capacity": {"int": 0}, "bound": "4096", "count": "result", "doc": "The JSON text of the answer (a JSON string)."}]
+    },
+    {
+      "name": "vendor", "python": "bindings/mojolearn/_native_backend_public.py vendor",
+      "doc": "The GPU programming interface this core library was compiled for ('metal', 'cuda', 'hip', or 'cpu' for the CPU column), as JSON text.",
+      "signature": [], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.runtime.v1", "operation": 1, "host": "core/runtime_fn_entry.mojo runtime_entry_v1", "device": "core/runtime_fn_entry.mojo runtime_entry_v1", "layout": "descriptor", "addresses": 4, "ints": 8, "floats": 0},
+      "dims": {"m": null},
+      "arrays": [], "params": [],
+      "outputs": [{"name": "value", "kind": "data", "dtype": "U8", "shape": "[m]", "pack": {"address": 0}, "capacity": {"int": 0}, "bound": "4096", "count": "result", "doc": "The JSON text of the answer (a JSON string)."}]
+    },
+    {
+      "name": "gpu_arch", "python": "bindings/mojolearn/_native_backend_public.py gpu_arch",
+      "doc": "The GPU architecture this core library was built for, such as 'sm_80' or 'gfx942'; null for the CPU column and for Apple GPUs. JSON text.",
+      "signature": [], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.runtime.v1", "operation": 2, "host": "core/runtime_fn_entry.mojo runtime_entry_v1", "device": "core/runtime_fn_entry.mojo runtime_entry_v1", "layout": "descriptor", "addresses": 4, "ints": 8, "floats": 0},
+      "dims": {"m": null},
+      "arrays": [], "params": [],
+      "outputs": [{"name": "value", "kind": "data", "dtype": "U8", "shape": "[m]", "pack": {"address": 0}, "capacity": {"int": 0}, "bound": "4096", "count": "result", "doc": "The JSON text of the answer (a JSON string or null)."}]
+    },
+    {
+      "name": "gpu_arch_how", "python": "bindings/mojolearn/_native_backend_public.py gpu_arch_how",
+      "doc": "How the GPU architecture of this core library was chosen, as a sentence; null for Apple GPUs. JSON text.",
+      "signature": [], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.runtime.v1", "operation": 3, "host": "core/runtime_fn_entry.mojo runtime_entry_v1", "device": "core/runtime_fn_entry.mojo runtime_entry_v1", "layout": "descriptor", "addresses": 4, "ints": 8, "floats": 0},
+      "dims": {"m": null},
+      "arrays": [], "params": [],
+      "outputs": [{"name": "value", "kind": "data", "dtype": "U8", "shape": "[m]", "pack": {"address": 0}, "capacity": {"int": 0}, "bound": "4096", "count": "result", "doc": "The JSON text of the answer (a JSON string or null)."}]
+    },
+    {
+      "name": "runtime_report", "python": "bindings/mojolearn/_native_backend_public.py runtime_report",
+      "doc": "What this core library is, as a JSON object with the keys of the Python package's runtime_report (version, vendor, numeric_mode, default_mode, code_mode, code_kind, cpu_only, gpu_arch, gpu_arch_how, vendor_how, and the file keys, which a core library answers as null or empty), plus library and schema_hash.",
+      "signature": [], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.runtime.v1", "operation": 4, "host": "core/runtime_fn_entry.mojo runtime_entry_v1", "device": "core/runtime_fn_entry.mojo runtime_entry_v1", "layout": "descriptor", "addresses": 4, "ints": 8, "floats": 0},
+      "dims": {"m": null},
+      "arrays": [], "params": [],
+      "outputs": [{"name": "value", "kind": "data", "dtype": "U8", "shape": "[m]", "pack": {"address": 0}, "capacity": {"int": 0}, "bound": "16384", "count": "result", "doc": "The JSON text of the report (a JSON object)."}]
+    },
+    {
+      "name": "numeric_profile", "python": "bindings/mojolearn/_numeric_profile.py default_profile",
+      "doc": "The numeric profile used when a call names none: the number format the matrix products of the neural models compute in. The inference default is 'fixed15_v1' (or MOJOLEARN_NUMERIC_PROFILE, or what set_numeric_profile set) and the training default 'fp32_v1'. JSON text.",
+      "signature": ["use"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.runtime.v1", "operation": 5, "host": "core/runtime_fn_entry.mojo runtime_entry_v1", "device": "core/runtime_fn_entry.mojo runtime_entry_v1", "layout": "descriptor", "addresses": 4, "ints": 8, "floats": 0},
+      "dims": {"m": null},
+      "arrays": [],
+      "params": [
+        {"name": "use", "type": "enum", "default": "inference", "pack": {"int": 3},
+         "spellings": {"inference": 0, "training": 1},
+         "enum_text": "ValueError: mojolearn: use must be one of ('inference', 'training'), got {repr}",
+         "kind_texts": ["ValueError: mojolearn: use must be one of ('inference', 'training'), got {repr}", "ValueError: mojolearn: use must be one of ('inference', 'training'), got {repr}", "ValueError: mojolearn: use must be one of ('inference', 'training'), got {repr}", "", "ValueError: mojolearn: use must be one of ('inference', 'training'), got {repr}", "ValueError: mojolearn: use must be one of ('inference', 'training'), got {repr}", "ValueError: mojolearn: use must be one of ('inference', 'training'), got {repr}", "ValueError: mojolearn: use must be one of ('inference', 'training'), got {repr}"],
+         "stage": "construct", "value": "str",
+         "doc": "Which default to return: 'inference' or 'training'.",
+         "note": "bindings/numeric_profile_native_door.mojo `_use`: every value not in USES is refused with these words (`_passive` admits any plain value first)."}
+      ],
+      "outputs": [{"name": "value", "kind": "data", "dtype": "U8", "shape": "[m]", "pack": {"address": 0}, "capacity": {"int": 0}, "bound": "4096", "count": "result", "doc": "The JSON text of the profile name (a JSON string)."}],
+      "conformance": {"refusal": {"param": "use", "kind": "str", "value": "both", "text": "ValueError: mojolearn: use must be one of ('inference', 'training'), got 'both'"}}
+    },
+    {
+      "name": "set_numeric_profile", "python": "bindings/mojolearn/_numeric_profile.py set_default_profile",
+      "doc": "Set the process-wide default numeric profile for 'inference' or 'training' and return the previous one. The name is checked at once: a profile that is not registered, or not available for that use, is refused here. Only 'fp32_v1' is available for training. JSON text.",
+      "signature": ["name", "use"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.runtime.v1", "operation": 6, "host": "core/runtime_fn_entry.mojo runtime_entry_v1", "device": "core/runtime_fn_entry.mojo runtime_entry_v1", "layout": "descriptor", "addresses": 4, "ints": 8, "floats": 0},
+      "dims": {"m": null},
+      "arrays": [],
+      "params": [
+        {"name": "use", "type": "enum", "default": "inference", "pack": {"int": 3},
+         "spellings": {"inference": 0, "training": 1},
+         "enum_text": "ValueError: mojolearn: use must be one of ('inference', 'training'), got {repr}",
+         "kind_texts": ["ValueError: mojolearn: use must be one of ('inference', 'training'), got {repr}", "ValueError: mojolearn: use must be one of ('inference', 'training'), got {repr}", "ValueError: mojolearn: use must be one of ('inference', 'training'), got {repr}", "", "ValueError: mojolearn: use must be one of ('inference', 'training'), got {repr}", "ValueError: mojolearn: use must be one of ('inference', 'training'), got {repr}", "ValueError: mojolearn: use must be one of ('inference', 'training'), got {repr}", "ValueError: mojolearn: use must be one of ('inference', 'training'), got {repr}"],
+         "stage": "construct", "value": "str",
+         "doc": "Which default to set: 'inference' or 'training'.",
+         "note": "Listed first: Python reads the previous default (`_default(use)`, which checks use) before the name (numeric_profile_operation 'set_default')."},
+        {"name": "name", "type": "ignored", "required": true,
+         "kind_texts": ["TypeError: mojolearn: set_numeric_profile must be a profile name (an ordinary str)", "TypeError: mojolearn: set_numeric_profile must be a profile name (an ordinary str)", "TypeError: mojolearn: set_numeric_profile must be a profile name (an ordinary str)", "", "TypeError: mojolearn: set_numeric_profile must be a profile name (an ordinary str)", "TypeError: mojolearn: set_numeric_profile must be a profile name (an ordinary str)", "TypeError: mojolearn: set_numeric_profile must be a profile name (an ordinary str)", "TypeError: mojolearn: set_numeric_profile must be a profile name (an ordinary str)"],
+         "stage": "construct", "value": "str",
+         "doc": "A registered profile name, such as 'fp32_v1' or 'fixed15_v1' (see numeric_profiles).",
+         "note": "Lent to the entry as text (texts); its registry check and refusal texts are core/numeric_profile_table.mojo `np_canonical` / `np_available`."}
+      ],
+      "texts": [{"param": "name", "address": 1, "length": {"int": 1}}],
+      "outputs": [{"name": "value", "kind": "data", "dtype": "U8", "shape": "[m]", "pack": {"address": 0}, "capacity": {"int": 0}, "bound": "4096", "count": "result", "doc": "The JSON text of the previous default (a JSON string)."}],
+      "conformance": {"refusal": {"param": "name", "kind": "int", "value": "3", "text": "TypeError: mojolearn: set_numeric_profile must be a profile name (an ordinary str)"}}
+    },
+    {
+      "name": "numeric_profiles", "python": "bindings/mojolearn/_numeric_profile.py profiles",
+      "doc": "Every registered numeric profile, the baseline first: one record per profile with its name, default and training_default flags, inference and training availability, products, computes, default_for, the measured quality, a note and the measured speed rows per vendor. JSON text (an array of objects).",
+      "signature": [], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.runtime.v1", "operation": 7, "host": "core/runtime_fn_entry.mojo runtime_entry_v1", "device": "core/runtime_fn_entry.mojo runtime_entry_v1", "layout": "descriptor", "addresses": 4, "ints": 8, "floats": 0},
+      "dims": {"m": null},
+      "arrays": [], "params": [],
+      "outputs": [{"name": "value", "kind": "data", "dtype": "U8", "shape": "[m]", "pack": {"address": 0}, "capacity": {"int": 0}, "bound": "16384", "count": "result", "doc": "The JSON text of the records (a JSON array)."}]
+    },
+    {
+      "name": "numeric_profile_measured", "python": "bindings/mojolearn/_numeric_profile.py measured",
+      "doc": "Measured speed of a numeric profile relative to 'fp32_v1': with vendor None an object from vendor to its row; with a vendor ('metal', 'cuda' or 'hip') that vendor's row, or null when it was not measured. A row's 'over' is the range of the profile's time over fp32_v1's on the same shapes. JSON text.",
+      "signature": ["profile", "vendor"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.runtime.v1", "operation": 8, "host": "core/runtime_fn_entry.mojo runtime_entry_v1", "device": "core/runtime_fn_entry.mojo runtime_entry_v1", "layout": "descriptor", "addresses": 4, "ints": 8, "floats": 0},
+      "dims": {"m": null},
+      "arrays": [],
+      "params": [
+        {"name": "profile", "type": "ignored", "required": true,
+         "kind_texts": ["TypeError: mojolearn: numeric_profile must be a profile name (an ordinary str)", "TypeError: mojolearn: numeric_profile must be a profile name (an ordinary str)", "TypeError: mojolearn: numeric_profile must be a profile name (an ordinary str)", "", "TypeError: mojolearn: numeric_profile must be a profile name (an ordinary str)", "TypeError: mojolearn: numeric_profile must be a profile name (an ordinary str)", "TypeError: mojolearn: numeric_profile must be a profile name (an ordinary str)", "TypeError: mojolearn: numeric_profile must be a profile name (an ordinary str)"],
+         "stage": "construct", "value": "str",
+         "doc": "A registered profile name (see numeric_profiles)."},
+        {"name": "vendor", "type": "ignored", "default": null,
+         "kind_texts": ["TypeError: mojolearn core C API: numeric_profile_measured(): vendor is a str or None (a vendor of another type has no measured row)", "TypeError: mojolearn core C API: numeric_profile_measured(): vendor is a str or None (a vendor of another type has no measured row)", "TypeError: mojolearn core C API: numeric_profile_measured(): vendor is a str or None (a vendor of another type has no measured row)", "", "", "TypeError: mojolearn core C API: numeric_profile_measured(): vendor is a str or None (a vendor of another type has no measured row)", "TypeError: mojolearn core C API: numeric_profile_measured(): vendor is a str or None (a vendor of another type has no measured row)", "TypeError: mojolearn core C API: numeric_profile_measured(): vendor is a str or None (a vendor of another type has no measured row)"],
+         "stage": "construct", "value": "str|None",
+         "doc": "One vendor ('metal', 'cuda' or 'hip'), or None for every measured vendor.",
+         "note": "C-only refusal of a non-str vendor (Python answers None for it: rows.get(5)); the lent text cannot tell None from a number. DOUBT in p3-f9-RESULT.md."}
+      ],
+      "texts": [{"param": "profile", "address": 1, "length": {"int": 1}}, {"param": "vendor", "address": 2, "length": {"int": 2}}],
+      "outputs": [{"name": "value", "kind": "data", "dtype": "U8", "shape": "[m]", "pack": {"address": 0}, "capacity": {"int": 0}, "bound": "8192", "count": "result", "doc": "The JSON text of the rows (an object, or null)."}],
+      "conformance": {"refusal": {"param": "profile", "kind": "None", "value": "", "text": "TypeError: mojolearn: numeric_profile must be a profile name (an ordinary str)"}}
+    },
+    {
+      "name": "digest", "python": "bindings/mojolearn/_mode.py digest",
+      "doc": "The hash of an array, as 64 lower-case hex digits (JSON text): the same string as the Python package's digest of the same array (a Result holding it as value_). In identical mode the same call on the same data gives the same digest on every device. A fitted model's digest is mojolearn_member_digest.",
+      "signature": ["value"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.runtime.v1", "operation": 9, "host": "core/runtime_fn_entry.mojo runtime_entry_v1", "device": "core/runtime_fn_entry.mojo runtime_entry_v1", "layout": "descriptor", "addresses": 4, "ints": 8, "floats": 0},
+      "dims": {"n": {"int": 4}, "k": {"int": 5}, "m": null},
+      "arrays": [{"name": "value", "role": "data", "dtypes": ["F32", "F64", "I32", "I64"], "shape": "[n] or [n,k]", "pack": {"address": 3}, "dtype_pack": {"int": 6}, "doc": "The array to hash, in its own dtype (never cast)."}],
+      "params": [],
+      "outputs": [{"name": "value", "kind": "data", "dtype": "U8", "shape": "[m]", "pack": {"address": 0}, "capacity": {"int": 0}, "bound": "4096", "count": "result", "doc": "The JSON text of the digest (a JSON string)."}],
+      "c_pending": "NotImplementedError: mojolearn core C API: digest(value) waits for the array's rank word (rank_pack: (n,) and (n, 1) hash differently in Python); the body is core/runtime_fn_entry.mojo runtime_digest_array. A fitted model's digest is mojolearn_member_digest; a scalar, text, container or result object is not given to this function yet",
+      "note": "When F0 / R2 add rank_pack (SHARED NEED of p3-f9-RESULT.md), the array gains \"rank_pack\": {\"int\": 7} and c_pending goes."
+    }
+  ]
+}

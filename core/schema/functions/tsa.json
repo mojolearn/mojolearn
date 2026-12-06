@@ -1,0 +1,81 @@
+{
+  "module": "",
+  "source": "lane P3-F9 (2026-12-06): kpss_test and select_d (bindings/mojolearn/_tsa_impl.py:170, :259; their door bindings/tsa_public_native_door.mojo `tsa_kpss` / `tsa_select_d`, scalar admission bindings/tsa_admission_door.mojo `tsa_scalar` then Python's int() / float()), through tsa/fn_entry.mojo and the tsa operations entry of the library's column (core/function_rows_f9.mojo). Stages follow the door's order: kpss_test reads device, then y, then d, D, s, pval_threshold, return_statistic; select_d reads device, D and d_max, then y, then s and pval_threshold.",
+  "functions": [
+    {
+      "name": "kpss_test", "python": "bindings/mojolearn/_tsa_impl.py kpss_test",
+      "doc": "KPSS stationarity test for a batch of series, one per column (a 1-D y is one series), after d simple and D seasonal differences (cuml.tsa.stationarity.kpss_test). Computation is float32. Returns the stationarity flags (1 stationary, 0 not) and, with return_statistic=True, the KPSS statistics.",
+      "signature": ["y", "d", "D", "s", "pval_threshold", "return_statistic", "*", "device"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.tsa.stationarity.v1", "operation": 0, "host": "tsa/fn_entry.mojo tsa_fn_entry_v1", "device": "tsa/fn_entry.mojo tsa_fn_entry_v1", "layout": "descriptor", "addresses": 5, "ints": 7, "floats": 1},
+      "dims": {"n": {"int": 0}, "k": {"int": 1}},
+      "arrays": [
+        {"name": "y", "role": "data", "dtypes": ["F32"], "cast": "F32", "order": "F", "shape": "[n] or [n,k]", "pack": {"address": 0},
+         "shape_text": "ValueError: mojolearn kpss_test: y must be 1-D or 2-D (n_obs, n_series)",
+         "doc": "The series, one per column (n_obs, n_series); 1-D is one series. Cast once to float32."}
+      ],
+      "params": [
+        {"name": "device", "type": "device", "default": null,
+         "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""],
+         "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+         "stage": "construct", "value": "str|None",
+         "doc": "Where the computation runs: None uses this library's device; another column's device is refused naming the library that serves it."},
+        {"name": "d", "type": "number", "truncate": true, "default": 0, "pack": {"int": 2}, "text_read": "int",
+         "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"],
+         "stage": "fit_data", "value": "int", "doc": "Order of simple differencing."},
+        {"name": "D", "type": "number", "truncate": true, "default": 0, "pack": {"int": 3}, "text_read": "int",
+         "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"],
+         "stage": "fit_data", "value": "int", "doc": "Order of seasonal differencing; D > 0 needs s >= 2, and d + D is at most 2."},
+        {"name": "s", "type": "number", "truncate": true, "default": 0, "pack": {"int": 4}, "text_read": "int",
+         "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"],
+         "stage": "fit_data", "value": "int", "doc": "Seasonal period."},
+        {"name": "pval_threshold", "type": "number", "default": 0.05, "pack": {"float": 0}, "text_read": "float",
+         "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"],
+         "stage": "fit_data", "value": "float", "doc": "Significance level."},
+        {"name": "return_statistic", "type": "truthy", "default": false, "pack": {"int": 6},
+         "stage": "fit_data", "value": "bool", "doc": "Also return the test statistic (cuML returns the flags only)."}
+      ],
+      "outputs": [
+        {"name": "stationary", "kind": "array", "dtype": "U8", "shape": "[k]", "pack": {"address": 1}, "doc": "1 where the series is judged stationary after differencing, else 0."},
+        {"name": "statistic", "kind": "array", "dtype": "F32", "shape": "[k]", "pack": {"address": 2}, "when": {"int": 6, "not": 0}, "doc": "The KPSS statistic; only with return_statistic=True."}
+      ],
+      "conformance": {"refusal": {"param": "d", "kind": "str", "value": "one", "text": "ValueError: invalid literal for int() with base 10: 'one'"}}
+    },
+    {
+      "name": "select_d", "python": "bindings/mojolearn/_tsa_impl.py select_d",
+      "doc": "Choose the differencing order d of each series (one per column) by the KPSS test: the first d in 0 .. d_max - 1 at which it tests stationary, else d_max (the d step of cuML's AutoARIMA.search). D is not chosen: pass the one you want.",
+      "signature": ["y", "D", "s", "d_max", "pval_threshold", "*", "device"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.tsa.stationarity.v1", "operation": 1, "host": "tsa/fn_entry.mojo tsa_fn_entry_v1", "device": "tsa/fn_entry.mojo tsa_fn_entry_v1", "layout": "descriptor", "addresses": 5, "ints": 7, "floats": 1},
+      "dims": {"n": {"int": 0}, "k": {"int": 1}},
+      "arrays": [
+        {"name": "y", "role": "data", "dtypes": ["F32"], "cast": "F32", "order": "F", "shape": "[n] or [n,k]", "pack": {"address": 0},
+         "shape_text": "ValueError: mojolearn select_d: y must be 1-D or 2-D (n_obs, n_series)",
+         "doc": "The series, one per column (n_obs, n_series); 1-D is one series. Cast once to float32."}
+      ],
+      "params": [
+        {"name": "device", "type": "device", "default": null,
+         "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""],
+         "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+         "stage": "construct", "value": "str|None",
+         "doc": "Where the computation runs: None uses this library's device; another column's device is refused naming the library that serves it."},
+        {"name": "D", "type": "number", "truncate": true, "default": 0, "pack": {"int": 3}, "text_read": "int",
+         "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"],
+         "stage": "fit", "value": "int", "doc": "Seasonal differencing applied before the test."},
+        {"name": "d_max", "type": "number", "truncate": true, "default": null, "none": -1, "pack": {"int": 5}, "text_read": "int",
+         "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", ""],
+         "stage": "fit", "value": "int|None", "doc": "Largest d returned; None means 2 - D. Must satisfy 0 <= d_max <= 2 - D (checked by the entry, in the door's words)."},
+        {"name": "s", "type": "number", "truncate": true, "default": 0, "pack": {"int": 4}, "text_read": "int",
+         "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"],
+         "stage": "fit_data", "value": "int", "doc": "Seasonal period."},
+        {"name": "pval_threshold", "type": "number", "default": 0.05, "pack": {"float": 0}, "text_read": "float",
+         "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"],
+         "stage": "fit_data", "value": "float", "doc": "Significance level of the KPSS test."}
+      ],
+      "outputs": [
+        {"name": "d", "kind": "array", "dtype": "I32", "shape": "[k]", "pack": {"address": 3}, "doc": "The chosen d of each series."}
+      ],
+      "conformance": {"refusal": {"param": "D", "kind": "None", "value": "", "text": "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"}}
+    }
+  ]
+}
