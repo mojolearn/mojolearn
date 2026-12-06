@@ -1639,6 +1639,48 @@ def test_w2_model_formats_and_core_first(tmp_path, monkeypatch):
     assert gen.signature_problems([est([param()], python=""), est([param()], python="mojolearn.CoxTime")]) == []
 
 
+def test_w2_signature_forms(tmp_path, monkeypatch):
+    # V1 / V2 validation: a module def as a method (python_function), a method the Python class lacks (python_pending),
+    # defined_in read first, input_names, an __init__-free class, construct_input's data argument, python_def
+    py = tmp_path / "bindings" / "mojolearn"
+    py.mkdir(parents=True)
+    (py / "m.py").write_text(
+        "class _Results:\n    def conf_int(self, alpha=0.05):\n        pass\n\n\n"
+        "class Exchangeable:\n    pass\n\n\n"
+        "class W:\n    def __init__(self, data, wavelet='db1'):\n        pass\n\n\n"
+        "class N:\n    def __init__(self, k=1):\n        pass\n\n    def fit(self, ID, TIME, DV, *, AMT=None):\n        pass\n\n\n"
+        "def approximate_predict(clusterer, points_to_predict, *, device=None):\n    pass\n\n\n"
+        "def make_scorer(score_func, *, greater_is_better=True, **kwargs):\n    pass\n")
+    monkeypatch.setattr(gen, "REPO", tmp_path)
+    rel = "bindings/mojolearn/m.py"
+    k = param("k", type="number", value="int", default=1, stage="construct")
+    alpha = param("alpha", default=0.05, pack={"option": 0})
+    amt = param("AMT", type="number_list", value="list|None", default=None, pack={"count_tail": 0})
+    dev = param("device", type="device", value="str|None", default=None)
+    n = est([k], name="N", python=rel, methods=[
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,m]", "y:F32[n]"], "output": "self",
+         "input_names": {"X": ["ID", "TIME"], "y": "DV"}, "params": [amt]},
+        {"name": "conf_int", "op": "PREDICT", "query": 1, "inputs": [], "output": "F64[p,2]", "defined_in": "_Results",
+         "params": [alpha]},
+        {"name": "approximate_predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "I32[n]",
+         "python_function": "approximate_predict", "params": [dev]},
+        {"name": "simulate", "op": "PREDICT", "query": 2, "inputs": [], "output": "F64[t]", "python_pending": True,
+         "params": [alpha]}])
+    assert gen.signature_problems([n]) == []
+    assert gen.signature_problems([est([], name="Exchangeable", python=rel)]) == []
+    w = est([param("wavelet", type="enum", value="str", default="db1", stage="construct")], name="W", python=rel,
+            construct_input="data")
+    assert gen.signature_problems([w]) == []
+    sf = param("score_func", type="number", value="str", default=None, required=True, stage="construct")
+    gib = param("greater_is_better", type="truthy", value="bool", default=True, stage="construct")
+    extra = param("average", type="number", value="str", default=None, kwarg=True, stage="construct")
+    ms = est([sf, gib, extra], name="MakeScorer", python=rel, python_def="make_scorer",
+             signature=["score_func", "*", "greater_is_better", "average"])
+    assert gen.signature_problems([ms]) == []
+    assert any("Python def make_scorer" in x for x in gen.signature_problems([dict(ms, params=[sf, gib, dict(
+        extra, kwarg=None)])]))
+
+
 def test_w2_offer_call_forms():
     rows = manifest_method("predict", ["X:F32[n,d]"])
     assert offer.call_form(rows) == "rows"
