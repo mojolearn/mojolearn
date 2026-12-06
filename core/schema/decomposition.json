@@ -11,6 +11,7 @@
       "python": "bindings/mojolearn/decomposition.py",
       "doc": "Principal component analysis.",
       "signature": ["n_components", "*", "copy", "whiten", "svd_solver", "tol", "iterated_power", "n_oversamples", "power_iteration_normalizer", "random_state", "numeric_mode", "device"],
+      "added_at_import": ["device"],
       "words": 9,
       "fixed": {"0": 0.0},
       "params": [
@@ -130,6 +131,7 @@
       "python": "bindings/mojolearn/decomposition.py",
       "doc": "Dimensionality reduction by truncated singular value decomposition.",
       "signature": ["n_components", "*", "algorithm", "n_iter", "n_oversamples", "power_iteration_normalizer", "random_state", "tol", "numeric_mode", "device"],
+      "added_at_import": ["device"],
       "words": 9,
       "fixed": {"0": 1.0, "2": 0.0, "5": 0.0},
       "params": [
