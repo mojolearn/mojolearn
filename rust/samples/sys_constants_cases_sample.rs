@@ -13,7 +13,10 @@
 //! `mojolearn` keeps them in its runtime. build.rs links the library (MOJOLEARN_LIB_DIR,
 //! MOJOLEARN_RUNTIME_LIB_DIR, MOJOLEARN_LIB_NAME) and generates nothing.
 #![no_std]
+#![deny(missing_docs)]
+// the C names are kept as the header writes them (MOJOLEARN_X_STEPS is a function-like macro)
 #![allow(non_snake_case)]
+// generated declarations: one form per C declaration, not written for a reader of lints
 #![allow(clippy::all)]
 
 use core::ffi::{CStr, c_char, c_void};

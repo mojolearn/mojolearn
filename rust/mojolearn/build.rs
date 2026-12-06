@@ -10,6 +10,7 @@ use std::env;
 fn main() {
     println!("cargo:rerun-if-changed=build.rs");
     for key in ["DEP_MOJOLEARN_CORE_LIB_DIR", "DEP_MOJOLEARN_CORE_RUNTIME_LIB_DIR"] {
+        println!("cargo:rerun-if-env-changed={key}");
         if let Ok(dir) = env::var(key) {
             println!("cargo:rustc-link-arg-tests=-Wl,-rpath,{dir}");
             println!("cargo:rustc-link-arg-examples=-Wl,-rpath,{dir}");

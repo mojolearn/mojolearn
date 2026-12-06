@@ -16,6 +16,6 @@ pub use estimators::*;
 pub use runtime::{
     call_function, column, linked_library, ArrayData, ArrayRef, Attribute, Column, ConstValue, Device, Dict, Element,
     Error, ErrorKind, Estimator, FunctionOutput, Labels, Layout, Matrix, MatrixView, MatrixViewMut, MethodInfo, Mode,
-    NdArray, Nested, Options, Output, Outputs, ParamValue, Params, Result, StateRef, Target, TextLabels, Value, Vendor,
-    View, Warning, WarningCategory,
+    NdArray, Nested, Options, Output, Outputs, ParamValue, Params, Result, StateRef, Target, Value, Vendor, View, Warning,
+    WarningCategory,
 };

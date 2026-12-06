@@ -45,9 +45,9 @@ sample weights or keywords also has `<method>_with(.., &Options)`:
 # use mojolearn::{MatrixView, Options, RandomForestClassifier};
 # fn main() -> mojolearn::Result<()> {
 # let data = vec![0f32; 12]; let x = MatrixView::new(&data, 4, 3)?; let w = vec![1.0f64; 4];
-let y = ["low", "low", "high", "high"];
+let y: Vec<i64> = vec![10, 10, 20, 20]; // numeric labels: predictions come back as these labels
 let mut forest = RandomForestClassifier::builder().n_estimators(50).random_state(Some(1)).build()?;
-forest.fit_with(x, &y[..], &Options::new().sample_weight(&w).keyword("feature_importances", true))?;
+forest.fit_with(x, &y, &Options::new().sample_weight(&w).keyword("feature_importances", true))?;
 let importances = forest.feature_importances_()?;
 # Ok(()) }
 ```
@@ -67,9 +67,9 @@ order, no copy).
 Outputs are a `Matrix<T>` (one `Vec`, row-major), or written into your own buffer by `<method>_into(x,
 MatrixViewMut)`, in its element type and layout, with no allocation.
 
-Labels: a regressor takes numbers; a classifier takes numeric labels (the core keeps `classes_` and predicts the
-labels back), text labels (`&[&str]`, `&[String]`: predictions come back as the same strings), or class codes with
-`Target::codes`.
+Labels: a regressor takes numbers; a classifier takes numeric labels (`f32`, `f64`, `i32` or `i64`: the core keeps
+`classes_` and predicts the labels back) or class codes 0 .. classes-1 with `Target::codes`. Text labels are not taken
+yet: map them to numbers in your program.
 
 ## Errors
 
@@ -79,7 +79,8 @@ word as `ErrorKind` (`ValueError`, `TypeError`, `AttributeError`, ...). Nothing 
 ## Threads
 
 An estimator may move to another thread (`Send`) and is used from one thread at a time (never `Sync`). Families the
-core marks as free-threaded run on several threads at once; calls of other families are serialized by the crate.
+core marks as free-threaded run on several threads at once; calls of other families are serialized by the crate, and
+so, for now, are constructions, attribute and method lookups and function calls.
 
 ## Devices and modes
 

@@ -14,6 +14,7 @@
 //!   KMeans.fit_transform: Rust: a training output of shape [n,k] cannot be sized before the fit
 //!   (... one line per item ...)
 #![forbid(unsafe_code)]
+// the naming rule keeps a Python class name as it is (PCA, TSNE)
 #![allow(clippy::upper_case_acronyms)]
 // one generated form for every method: `'a` names the borrow of every input, also where one could be elided
 #![allow(clippy::needless_lifetimes)]

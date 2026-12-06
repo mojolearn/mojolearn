@@ -34,22 +34,25 @@ conformance cases are Rust data.
 ## Rules the runtime keeps
 
 - Inputs are passed by pointer from the caller's slices; the adapter copies none. The core reads a float32 row-major
-  X as it is and converts any other accepted dtype (float64, int32, int64) or a column-major layout once. Text labels
-  are the program's own: a fit on them makes one int32 code vector (sorted distinct strings) and maps predictions
-  back. Parameter values are owned by the builder (an array parameter is copied once into it, at construction).
+  X as it is and converts any other accepted dtype (float64, int32, int64) or a column-major layout once. A
+  classifier takes numeric labels (the core encodes them) or class codes; text labels are not taken until the core
+  takes them through C (encoding them is computation, the core's). Parameter values are owned by the builder (an
+  array parameter is copied once into it, at construction).
 - Outputs are one zero-filled `Vec` per call that the core writes in the requested dtype, or the caller's buffer
   (`*_into`, no allocation). Rows outputs are sized by one `mojolearn_member_outputs` call; a function's data-sized
   outputs are copied once out of its RESULT handle, which is then freed.
 - A method's operation, inputs, query and output are asked of the core once per process (a static `OnceLock`); a
   function's id and outputs likewise. The per-call cost is the C call, the output allocation, the keyword packing
-  when keywords are given, and the process lock for a family without `MOJOLEARN_GIL_FREE`.
+  when keywords are given, and the process lock for a family without `MOJOLEARN_GIL_FREE`. Construction, the schema
+  reads, the functions and the result handles take the same lock, in one helper (`ffi_unruled` in runtime.rs), until
+  the header states a thread rule for them.
 - An `Estimator` owns its state: `Drop` frees it once; `close()` frees it and reports the status. `Send`, never
   `Sync`, no `Clone`. A handle given as a nested estimator (`Value::from(&est)`) is checked by the core's state table:
   a freed handle is refused in words.
 
 ## What a publication to crates.io would need (nothing is published)
 
-A prebuilt or discoverable `libmojolearn_core` for users (a `-sys` crate cannot build it: the core is Mojo); a
+Both manifests say `publish = false` until Andrew decides otherwise. A prebuilt or discoverable `libmojolearn_core` for users (a `-sys` crate cannot build it: the core is Mojo); a
 decision on the crate names `mojolearn` / `mojolearn-sys` (check they are free); a repository URL in the manifests;
 the generated files committed (crates.io packages the tree as it is); `cargo publish --dry-run` of both crates; and
 docs.rs builds, which have no core library (a `docs` feature or a `DOCS_RS` branch in `build.rs` that skips linking).

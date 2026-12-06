@@ -11,14 +11,15 @@
 //! MOJOLEARN_CAPI_DIR (the header's directory) is not needed: the declarations were generated from the header.
 use std::env;
 use std::path::Path;
-use std::process::exit;
 
+/// Stops the build with a message naming what is missing (a build script's panic is the message cargo prints).
 fn fail(message: &str) -> ! {
-    eprintln!("mojolearn-sys: {message}");
-    eprintln!("  set MOJOLEARN_LIB_DIR (the directory of libmojolearn_core) and MOJOLEARN_RUNTIME_LIB_DIR (the directory");
-    eprintln!("  of libKGENCompilerRTShared and libAsyncRTMojoBindings, <repo>/.pixi/envs/default/lib); optionally");
-    eprintln!("  MOJOLEARN_LIB_NAME (mojolearn_core, or mojolearn_core_<target>_<identical|fast>); see rust/README.md");
-    exit(1);
+    panic!(
+        "mojolearn-sys: {message}\n  set MOJOLEARN_LIB_DIR (the directory of libmojolearn_core) and \
+         MOJOLEARN_RUNTIME_LIB_DIR (the directory of libKGENCompilerRTShared and libAsyncRTMojoBindings, \
+         <repo>/.pixi/envs/default/lib); optionally MOJOLEARN_LIB_NAME (mojolearn_core, or \
+         mojolearn_core_<target>_<identical|fast>); see rust/README.md"
+    );
 }
 
 fn var(name: &str) -> Option<String> {
@@ -38,8 +39,8 @@ fn is_core_name(name: &str) -> bool {
     };
     let digits = |s: &str| !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit());
     target == "metal"
-        || target.strip_prefix("sm_").map_or(false, digits)
-        || target.strip_prefix("gfx").map_or(false, digits)
+        || target.strip_prefix("sm_").is_some_and(digits)
+        || target.strip_prefix("gfx").is_some_and(digits)
 }
 
 fn has_library(dir: &Path, stem: &str) -> bool {

@@ -25,6 +25,7 @@
 //! optional ones; `call()` runs it. Arrays are borrowed views (no copy); the outputs come back by name.
 //!
 #![forbid(unsafe_code)]
+// a wrapper takes every required argument of the Python function, as many as it has
 #![allow(clippy::too_many_arguments)]
 
 /// The public module `metrics`.

@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 //! Hand tests of the runtime (src/runtime.rs) through the generated API: handle release, a freed handle refused in
 //! words, the core's error text and class word, a view read where it lies vs the core's one cast, the caller's own
-//! output buffer, an in-place transform, text labels, float64 weights, and a nested estimator value. Expectations are
+//! output buffer, an in-place transform, integer labels, float64 weights, and a nested estimator value (the manifest
+//! has no parameter that takes an estimator yet, so the nested value is checked only as refused where it is not
+//! taken). Expectations are
 //! the R package's for the same calls (file:line given) or properties (two runs agree, two layouts agree); no number
 //! is computed here as a reference.
 
@@ -120,8 +122,10 @@ fn release_is_once_and_a_freed_handle_is_refused_in_words() -> TestResult {
     let km = KMeans::builder().n_clusters(2).build()?;
     let handle = km.as_estimator().state_ref();
     km.close()?;
-    // the freed handle given as a nested estimator: the core's state table refuses it in words (never a dangling
-    // pointer); KMeans' n_clusters takes no estimator either (core/member_schema.mojo:824)
+    // the freed handle given as a value: refused in words, never a crash. KMeans' n_clusters takes no estimator
+    // (core/member_schema.mojo:824), so this shows a stale handle is harmless, not which check refuses it: the
+    // manifest has no parameter that takes an estimator yet (a test of the state table's freed-handle refusal is owed
+    // when one is served)
     let got = KMeans::builder()
         .set("n_clusters", Value::Estimator(Nested::State(handle)))
         .build()
@@ -182,25 +186,27 @@ fn an_output_into_the_callers_buffer_and_in_place() -> TestResult {
 }
 
 #[test]
-fn text_labels_and_float64_weights() -> TestResult {
-    // test-conformance.R:116-128: a forest on text labels, feature_importances by fit keyword, float64 weights
+fn integer_labels_and_float64_weights() -> TestResult {
+    // test-conformance.R:116-128 (a forest on labels, feature_importances by fit keyword, float64 weights), with
+    // integer labels: the core encodes them, keeps classes_ in their dtype and predicts them back (text labels are not
+    // taken: the C library takes numeric labels only)
     let x = smoke_x();
     let view = MatrixView::new(&x, 12, 3)?;
-    let y: Vec<&str> = (0..12).map(|i| if i < 6 { "low" } else { "high" }).collect();
+    let y: Vec<i64> = (0..12).map(|i| if i < 6 { 20 } else { 10 }).collect();
     let mut rf = RandomForestClassifier::builder().n_estimators(5).random_state(Some(1)).build()?;
-    rf.fit_with(view, y.as_slice(), &Options::new().keyword("feature_importances", true))?;
+    rf.fit_with(view, &y, &Options::new().keyword("feature_importances", true))?;
     match rf.classes_()? {
-        Labels::Text(c) => assert_eq!(c, vec!["high".to_owned(), "low".to_owned()]),
+        Labels::I64(c) => assert_eq!(c, vec![10, 20]),
         other => panic!("classes_ is {other:?}"),
     }
     match rf.predict(view)? {
-        Labels::Text(p) => assert!(p.len() == 12 && p.iter().all(|l| l == "low" || l == "high")),
+        Labels::I64(p) => assert!(p.len() == 12 && p.iter().all(|&l| l == 10 || l == 20)),
         other => panic!("predict gave {other:?}"),
     }
     let imp = rf.feature_importances_()?;
     assert_eq!(imp.as_slice().len(), 3);
     assert!((imp.as_slice().iter().map(|&v| f64::from(v)).sum::<f64>() - 1.0).abs() <= 1e-4);
-    // the same fit by codes is the same model (the text is this program's; the core sees codes)
+    // float64 and float32 weights of the same values give the same model (the core casts float64 once)
     let w64: Vec<f64> = (0..12).map(|i| [1.0, 2.0, 3.0][i % 3]).collect();
     let w32: Vec<f32> = w64.iter().map(|&v| v as f32).collect();
     let target: Vec<f64> = (1..=12).map(f64::from).collect();
@@ -228,8 +234,25 @@ fn an_attribute_by_name_and_an_unknown_one() -> TestResult {
 }
 
 #[test]
-fn an_estimator_moves_between_threads() {
+fn an_estimator_moves_between_threads() -> TestResult {
     fn send<T: Send>() {}
     send::<Estimator>();
     send::<KMeans>();
+    // moved to another thread, fitted and dropped there (freed once, on that thread)
+    let x = smoke_x();
+    let handle = std::thread::spawn(move || -> TestResult {
+        let view = MatrixView::new(&x, 12, 3)?;
+        let mut km = KMeans::builder().n_clusters(2).random_state(7).build()?;
+        km.fit(view)?;
+        let moved = std::thread::spawn(move || km.n_features_in_());
+        match moved.join() {
+            Ok(n) => assert_eq!(n?, 3),
+            Err(_) => panic!("the thread holding the moved estimator panicked"),
+        }
+        Ok(())
+    });
+    match handle.join() {
+        Ok(r) => r,
+        Err(_) => panic!("the test thread panicked"),
+    }
 }

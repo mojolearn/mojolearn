@@ -8,6 +8,8 @@ license.workspace = true
 homepage.workspace = true
 readme = "README.md"
 build = "build.rs"
+# nothing is published until Andrew says otherwise
+publish = false
 
 [dependencies]
 mojolearn-sys = { path = "../mojolearn-sys", version = "0.0.0" }

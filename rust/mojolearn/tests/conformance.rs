@@ -78,10 +78,12 @@ fn fit_case(case: &Case, p: &Params) -> Result<Estimator, Error> {
     Ok(est)
 }
 
+/// The refusal's text must be the case's text EXACTLY: the adapter passes the core's whole text through, so any
+/// difference (a word, a prefix, a suffix) is a failure, never matched loosely.
 fn expect_refused(failures: &mut Vec<String>, what: &str, got: Result<(), Error>, text: &str) {
     match got {
         Ok(()) => failures.push(format!("{what}: not refused (expected {text:?})")),
-        Err(e) if e.text().contains(text) => {}
+        Err(e) if e.text() == text => {}
         Err(e) => failures.push(format!("{what}: refused with {:?}, expected {text:?}", e.text())),
     }
 }
@@ -92,8 +94,8 @@ fn report(mut failures: Vec<String>) {
 }
 
 /// The cases are independent: they run over every core of the machine (MOJOLEARN_TEST_WORKERS caps the workers,
-/// e.g. 4 on a laptop), each worker taking the next case; the core serializes the families that are not
-/// free-threaded itself. Returns every failure.
+/// e.g. 4 on a laptop), each worker taking the next case; the crate's process lock serializes the calls of families
+/// that are not free-threaded (and, for now, construction and the schema reads). Returns every failure.
 fn each_case(check: impl Fn(&'static Case, &mut Vec<String>) + Sync) -> Vec<String> {
     each(CASES, check)
 }
@@ -281,7 +283,11 @@ fn the_abi_7_cases_column_device_mode_digest() {
             let a = fit_case(case, &params(case, None)).and_then(|m| m.digest());
             if col.mode == Mode::Fast {
                 // a fast library's model has no digest, in digest_'s words (fast promises no identical bits)
-                expect_refused(failures, &format!("{est} digest"), a.map(|_| ()), "digest_ exists in identical mode only");
+                // the case carries no text for it: the words of digest_'s refusal (test-conformance.R:155-158)
+                match a {
+                    Err(e) if e.text().contains("digest_ exists in identical mode only") => {}
+                    other => failures.push(format!("{est} digest: {other:?}, expected digest_'s fast-mode refusal")),
+                }
             } else {
                 let b = fit_case(case, &params(case, None)).and_then(|m| m.digest());
                 match (a, b) {
