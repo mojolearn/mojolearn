@@ -71,6 +71,9 @@
       "attributes": [
         {"name": "classes_", "labels": true, "shape": "[c]", "dtype": "labels", "doc": "Class labels in sorted order."},
         {"name": "centroids_", "block": "FAMILY", "shape": "[c,d]", "dtype": "F32", "doc": "Centroid of each class."},
+        {"name": "deviations_", "block": "FAMILY", "offset": 2, "shape": "[c,d]", "dtype": "F32", "doc": "Deviation of each class centroid from the overall centroid."},
+        {"name": "within_class_std_dev_", "block": "FAMILY", "offset": 1, "shape": "[d]", "dtype": "F32", "doc": "Pooled within-class standard deviation of each feature."},
+        {"name": "class_prior_", "block": "FAMILY", "offset": 3, "shape": "[c]", "dtype": "F64", "doc": "Prior probability of each class."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen at `fit`."}
       ]
     },
@@ -172,6 +175,10 @@
         {"name": "score_samples", "op": "SCORE_SAMPLES", "inputs": ["X:F32[n,d]"], "output": "F32[n]"}
       ],
       "attributes": [
+        {"name": "negative_outlier_factor_", "block": "FAMILY", "offset": 3, "shape": "[n]", "dtype": "F32", "doc": "Opposite of the local outlier factor of each training row (higher is more normal)."},
+        {"name": "offset_", "block": "FAMILY", "offset": 4, "at": 0, "shape": "scalar", "dtype": "F64", "doc": "Offset subtracted from score_samples to give decision_function."},
+        {"name": "n_neighbors_", "block": "FAMILY", "offset": 1, "block_dim": 1, "shape": "scalar", "dtype": "I64", "doc": "Number of neighbors actually used (at most the training rows minus one)."},
+        {"name": "n_samples_fit_", "shape_query": "rows", "shape": "scalar", "dtype": "I64", "doc": "Number of training rows."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen at `fit`."}
       ]
     },
@@ -289,6 +296,13 @@
         {"name": "score_samples", "op": "SCORE_SAMPLES", "inputs": ["X:F32[n,d]"], "output": "F32[n]"}
       ],
       "attributes": [
+        {"name": "support_", "block": "FAMILY", "offset": 2, "shape": "[s]", "dtype": "I32", "doc": "Indices of the support vectors."},
+        {"name": "support_vectors_", "block": "FAMILY", "shape": "[s,d]", "dtype": "F32", "doc": "The support vectors."},
+        {"name": "dual_coef_", "block": "FAMILY", "offset": 1, "shape": "[1,s]", "dtype": "F32", "doc": "Coefficients of the support vectors in the decision function."},
+        {"name": "intercept_", "block": "FAMILY", "offset": 3, "at": 1, "negate": true, "shape": "[1]", "dtype": "F32", "doc": "Constant in the decision function (minus `offset_`)."},
+        {"name": "offset_", "block": "FAMILY", "offset": 3, "at": 1, "shape": "scalar", "dtype": "F64", "doc": "Offset (rho) subtracted from the raw scores to give decision_function."},
+        {"name": "n_iter_", "block": "FAMILY", "offset": 3, "at": 2, "integer": true, "shape": "scalar", "dtype": "F64", "doc": "Number of iterations of the solve."},
+        {"name": "fit_status_", "constant": 0, "shape": "scalar", "dtype": "I64", "doc": "0 when the fit succeeded (a failed fit raises)."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen at `fit`."}
       ]
     },
@@ -426,6 +440,8 @@
         {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]"}
       ],
       "attributes": [
+        {"name": "eigenvalues_", "block": "FAMILY", "offset": 1, "shape": "[c]", "dtype": "F32", "doc": "Eigenvalues of the centered kernel matrix, in decreasing order."},
+        {"name": "eigenvectors_", "block": "FAMILY", "offset": 2, "shape": "[n,c]", "dtype": "F32", "doc": "Eigenvectors of the centered kernel matrix."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen at `fit`."}
       ]
     },
@@ -451,6 +467,8 @@
         {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]"}
       ],
       "attributes": [
+        {"name": "indexHash_", "block": "FAMILY", "shape": "[g,h]", "dtype": "I32", "doc": "Hash indices of each degree, over the features and the constant column."},
+        {"name": "bitHash_", "block": "FAMILY", "offset": 1, "shape": "[g,h]", "dtype": "I32", "doc": "Hash signs of each degree, over the features and the constant column."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen at `fit`."}
       ]
     },
@@ -536,6 +554,8 @@
         {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]"}
       ],
       "attributes": [
+        {"name": "random_weights_", "block": "FAMILY", "shape": "[d,c]", "dtype": "F32", "doc": "Random projection weights."},
+        {"name": "random_offset_", "block": "FAMILY", "offset": 1, "shape": "[c]", "dtype": "F32", "doc": "Random offsets."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen at `fit`."}
       ]
     },
@@ -595,6 +615,10 @@
       ],
       "attributes": [
         {"name": "classes_", "labels": true, "shape": "[c]", "dtype": "labels", "doc": "Class labels (the unlabeled marker -1 left out)."},
+        {"name": "X_", "block": "FAMILY", "shape": "[n,d]", "dtype": "F32", "doc": "The training rows."},
+        {"name": "label_distributions_", "block": "FAMILY", "offset": 1, "shape": "[n,c]", "dtype": "F32", "doc": "Class distribution of each training row."},
+        {"name": "transduction_", "block": "FAMILY", "offset": 2, "codes_as_labels": true, "shape": "[n]", "dtype": "labels", "doc": "Label assigned to each training row."},
+        {"name": "n_iter_", "block": "FAMILY", "offset": 3, "at": 0, "integer": true, "shape": "scalar", "dtype": "F64", "doc": "Number of iterations run."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen at `fit`."}
       ]
     },
@@ -667,6 +691,10 @@
       ],
       "attributes": [
         {"name": "classes_", "labels": true, "shape": "[c]", "dtype": "labels", "doc": "Class labels (the unlabeled marker -1 left out)."},
+        {"name": "X_", "block": "FAMILY", "shape": "[n,d]", "dtype": "F32", "doc": "The training rows."},
+        {"name": "label_distributions_", "block": "FAMILY", "offset": 1, "shape": "[n,c]", "dtype": "F32", "doc": "Class distribution of each training row."},
+        {"name": "transduction_", "block": "FAMILY", "offset": 2, "codes_as_labels": true, "shape": "[n]", "dtype": "labels", "doc": "Label assigned to each training row."},
+        {"name": "n_iter_", "block": "FAMILY", "offset": 3, "at": 0, "integer": true, "shape": "scalar", "dtype": "F64", "doc": "Number of iterations run."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen at `fit`."}
       ]
     },
@@ -789,9 +817,14 @@
         {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]", "y:F32[n]"], "output": "F64"}
       ],
       "attributes": [
+        {"name": "Z_", "block": "FAMILY", "shape": "[m,d]", "dtype": "F32", "doc": "The inducing points."},
+        {"name": "q_mu_", "block": "FAMILY", "offset": 3, "shape": "[m]", "dtype": "F32", "doc": "Mean of the variational distribution over the inducing values."},
+        {"name": "q_sqrt_", "block": "FAMILY", "offset": 4, "shape": "[m,m]", "dtype": "F32", "doc": "Cholesky factor of the variational covariance."},
+        {"name": "elbo_", "block": "FAMILY", "offset": 5, "at": 0, "shape": "scalar", "dtype": "F64", "doc": "Evidence lower bound at the end of the fit."},
+        {"name": "precision_", "constant_text": "float-float", "shape": "scalar", "dtype": "text", "doc": "Arithmetic of the fit: 'float-float'."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen at `fit`."}
       ]
     }
   ],
-  "stages": "NearestCentroid: metric (fit, before X), X, the labels and their rows, more than one class, priors ('empirical' / 'uniform' / one per class), shrink_threshold (falsy is none) (fit_data). LocalOutlierFactor: fit_predict refuses novelty=True first; then metric with p, metric_params, contamination ('auto' or float() in (0, 0.5]), n_neighbors (int() >= 1) before X (fit); the rows and k at the member's FIT. OneClassSVM: kernel (a callable refused by the door: a live object), nu (float() in (0, 1]) before X; X, the precomputed square check, the weights; degree, coef0, gamma ('scale' / 'auto' / None / a float), max_iter, tol (fit_data). KernelPCA: kernel, fit_inverse_transform, kernel_params before X; X, the precomputed square check; gamma, the route, n_components, eigen_solver, degree, coef0 (fit_xy). PolynomialCountSketch / the chi2 samplers: X first, then their numbers (fit_xy); random_state None draws from NumPy's global random state in the Python door (a live object: ANDREW'S CALL in the RESULT). LabelPropagation / LabelSpreading: LabelSpreading's alpha first (fit), X, the labels (the unlabeled marker -1), the rows check, then kernel, n_neighbors or gamma, tol, max_iter (fit_data). KNNImputer: missing_values, metric, weights (fit), X (NaN allowed), n_neighbors and the flags (fit_xy). SVGP: X, y and the rows check, the inducing points or n_inducing, then lengthscale, the variances, jitter (fit_xy). Several of these classes carry no device (OneClassSVM, KernelPCA, PolynomialCountSketch) or no numeric_mode (NearestCentroid, LocalOutlierFactor, PolynomialCountSketch, KNNImputer) in their signatures: FINDING."
+  "stages": "NearestCentroid: metric (fit, before X), X, the labels and their rows, more than one class, priors ('empirical' / 'uniform' / one per class), shrink_threshold (falsy is none) (fit_data). LocalOutlierFactor: fit_predict refuses novelty=True first; then metric with p, metric_params, contamination ('auto' or float() in (0, 0.5]), n_neighbors (int() >= 1) before X (fit); the rows and k at the member's FIT. OneClassSVM: kernel (a callable refused by the door: a live object), nu (float() in (0, 1]) before X; X, the precomputed square check, the weights; degree, coef0, gamma ('scale' / 'auto' / None / a float), max_iter, tol (fit_data). KernelPCA: kernel, fit_inverse_transform, kernel_params before X; X, the precomputed square check; gamma, the route, n_components, eigen_solver, degree, coef0 (fit_xy). PolynomialCountSketch / the chi2 samplers: X first, then their numbers (fit_xy); random_state None draws from NumPy's global random state in the Python door (a live object: ANDREW'S CALL in the RESULT). LabelPropagation / LabelSpreading: LabelSpreading's alpha first (fit), X, the labels (the unlabeled marker -1), the rows check, then kernel, n_neighbors or gamma, tol, max_iter (fit_data). KNNImputer: missing_values, metric, weights (fit), X (NaN allowed), n_neighbors and the flags (fit_xy). SVGP: X, y and the rows check, the inducing points or n_inducing, then lengthscale, the variances, jitter (fit_xy). The classes whose written __init__ has no numeric_mode (NearestCentroid, LocalOutlierFactor, PolynomialCountSketch, KNNImputer; and no device: OneClassSVM, KernelPCA, PolynomialCountSketch) TAKE it at run time: NumericModeMixin wraps their constructor with a keyword-only numeric_mode=None (bindings/mojolearn/_mode.py:864-878 `_install_numeric_mode`), and `device=` joins that wrapper when `install_device` (:891) admits the class; the schema signature states the written __init__ only (the generator reads it with ast), so these injected keywords are a SCHEMA READER NEED (afam1-d RESULT), not a missing parameter. Attributes (audit lane afam1-d): member blocks per core/xneighbors_member.mojo:45-232; LabelPropagation's fit_loop_ (iterations, milliseconds) has no member block (the milliseconds are the door's clock) and is not stated."
 }
