@@ -85,7 +85,9 @@
           "c_pending": "NotImplementedError: mojolearn core C API: Pelt.fit_predict(signal, pen) is fit(signal) then predict(pen) (its breakpoints are known only after the call, and a fit's output has no RESULT form): call fit, then predict"
         }
       ],
-      "attributes": []
+      "attributes": [
+        {"name": "_signal", "block": "FAMILY", "shape": "[n,d]", "dtype": "F64", "note": "Python's Pelt keeps the admitted signal as `_signal` (bindings/mojolearn/_signal_api.py:1032, float64; None before fit): the one fitted array of the class, so the core's digest (core/member_digest.mojo: the schema's fitted attributes) hashes it, as Python's digest_ hashes the signal (bindings/mojolearn/_signal_api.py:1013-1017). A 1-D signal is n x 1 here.", "doc": "The signal kept by fit, float64."}
+      ]
     },
     {
       "name": "WaveletPacket",
