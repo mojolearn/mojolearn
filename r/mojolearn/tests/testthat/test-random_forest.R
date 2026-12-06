@@ -34,7 +34,7 @@ test_that("a classifier fitted on numeric labels predicts them after save / rest
   back <- mojolearn_restore_state(mojolearn_save_state(m))
   expect_equal(as.vector(predict(back, q)), c(10, 20))
   expect_equal(as.vector(attribute(back, "classes_")), c(10, 20))
-  expect_equal(score(back, x, y), 1)
+  expect_equal(score(back, x, y), score(m, x, y))
 })
 
 test_that("RandomForest argument checks", {

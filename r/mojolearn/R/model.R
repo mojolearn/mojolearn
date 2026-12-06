@@ -102,8 +102,9 @@ centers <- function(model, ...) UseMethod("centers")
 # numeric vector of other than one element is a tuple of numbers (MOJOLEARN_VALUE_NUMBERS: c(0, 1) for Python's
 # (0, 1)) when the parameter's manifest value type takes a tuple; its length and values are the core's to check.
 .ml_values <- function(estimator, params, types = .ml_estimators[[estimator]]$values) {
-  keys <- names(params)
   n <- length(params)
+  # names() of an empty list is NULL; the glue takes a character vector for every n, zero included
+  keys <- if (n == 0L) character(0) else names(params)
   kinds <- integer(n)
   numbers <- double(n)
   integers <- double(n)
