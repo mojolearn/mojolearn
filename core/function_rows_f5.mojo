@@ -1,0 +1,41 @@
+# SPDX-License-Identifier: Apache-2.0
+"""The function route rows of lane P3-F5 FN-SCI (2026-12-06; core/function_route.mojo THE ROUTE ROWS): the typed
+function entries of astro, pde, portfolio, optimize, mcrisk, pharmadev and pharmacometrics. Each typed entry is ONE
+core entry for every column (core/<family>_fn_entry.mojo: the door's RUN, Python-free); the row names the column's
+family table as the entry's COMPANION (address slot `_*_TABLE_SLOT`): the host image's table on the CPU column, the
+device table on a GPU column (`comptime if MEMBER_ROUTE_COLUMN_HOST`), exactly the table the Python door's provider
+selects for device="cpu" / the GPU. The wiring lane adds the two dispatch lines to `_rows_route` (p3-f5-RESULT.md
+WIRING LINES). No state (a plan holds the row it returns)."""
+from core.function_call import FunctionRoute
+from core.entry_table import EntryRef, entry_ref_word
+from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_MODE, MEMBER_ROUTE_VENDOR
+# astro (core/astro_fn_entry.mojo; the family tables astro/host/native.mojo and astro/native.mojo)
+from core.astro_fn_entry import astro_fn_entry_v1, ASTRO_FN_ABI, ASTRO_FN_OPERATION_COUNT
+from astro.host.native import astro_native_v1 as astro_table_host_v1
+from astro.native import astro_native_v1 as astro_table_device_v1
+
+#: the tables this file routes, for the refusal's words (one line)
+comptime FN_F5_ROUTE_TABLES = "mojolearn.astro.functions.v1"
+
+#: the companion slot of each typed entry (its request's address of the column's family table)
+comptime _ASTRO_TABLE_SLOT = 12
+
+
+def fn_f5_route_serves(table: String) -> Bool:
+    """One compare per table; no state."""
+    return table == ASTRO_FN_ABI
+
+
+def fn_f5_route(table: String) raises -> FunctionRoute:
+    """The row of one of this lane's tables on this library's column (once per function per process, at its
+    plan)."""
+    comptime m = MEMBER_ROUTE_MODE
+    comptime v = MEMBER_ROUTE_VENDOR
+    if table == ASTRO_FN_ABI:
+        var route = FunctionRoute(EntryRef(astro_fn_entry_v1, entry_ref_word(m, v, ASTRO_FN_OPERATION_COUNT)))
+        comptime if MEMBER_ROUTE_COLUMN_HOST:
+            route.companion(_ASTRO_TABLE_SLOT, astro_table_host_v1)
+        else:
+            route.companion(_ASTRO_TABLE_SLOT, astro_table_device_v1)
+        return route^
+    raise Error("RuntimeError: mojolearn core: no P3-F5 row for table '" + table + "'")
