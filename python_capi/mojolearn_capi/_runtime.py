@@ -765,7 +765,13 @@ def _x3_in(X, arg="X"):
     if _np is not None:
         arr = _np.asarray(X)
         if arr.ndim != 3:
-            return None
+            if arr is X or not hasattr(X, "__len__") or hasattr(X, "__array_interface__"):
+                return None
+            # a list (or another sequence) numpy has converted once already: that conversion is the copy, never a
+            # second one by the matrix rule (audit of lane A3-PYTHON's doubt)
+            found = _matrix_in(arr, arg)
+            found.copied = found.copied or arr.base is None  # a DataFrame's block is a view: not a copy
+            return found
         code = _TYPECODE.get(arr.dtype.str)
         copied = arr is not X and arr.base is None
         if code is None or not arr.flags.c_contiguous:
