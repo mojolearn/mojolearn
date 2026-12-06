@@ -411,9 +411,11 @@ def method_form(e, m):
             # MOJOLEARN_SIZE_FIT_OUTPUT): the core answers it or refuses in the member's words; no width rule here
             if form != "rows":
                 return None, "C++ runtime: a fit output answering %s has no C++ form in this pass" % form
-            if x is None:
-                return None, ("C++ runtime: a fit output without X (mojolearn_member_outputs sizes it from X's rows; "
-                              "SHARED NEED: sizing by y's rows)")
+            if x is None and (y is None or y.get("optional")):
+                return None, ("C++ runtime: a fit output without X or a required y (mojolearn_member_outputs sizes it "
+                              "from the rows given; its rows come from neither)")
+            # audit-a3-cpp: without X (a label transformer's fit_transform(y)) the runtime asks with y's rows, which the
+            # core sizes it by (core/member_host_door.mojo member_host_outputs_sized `label_sized`) or refuses in words
             return "fit_output", None
         if form != "self":
             return None, "C++ runtime: a fit answering %s without a fit output has no C++ form" % form
@@ -422,9 +424,14 @@ def method_form(e, m):
         # ABI 10 (lanes M-NB / M-MLPSEQ): a partial fit takes labels; its `classes` travels as its keyword
         return "partial_fit", None
     if form == "rows":
-        if x is None:
-            return None, ("C++ runtime: a rows output without X (mojolearn_member_outputs refuses to size a method "
-                          "without X: SHARED NEED, sizing by y's rows)")
+        if x is None and (y is None or y.get("optional")):
+            # its rows come from a keyword (sample's n_samples, a forecaster's h): mojolearn_member_outputs takes no
+            # keywords and refuses to size it (capi/mojolearn_core.h "THE TWO-CALL PROTOCOL")
+            return None, ("C++ runtime: a rows output whose rows come from a keyword (mojolearn_member_outputs takes no "
+                          "keywords and refuses to size a method without X: SHARED NEED)")
+        # audit-a3-cpp: without X but with a required y (a label transformer's transform(y)) the runtime asks with y's
+        # rows, which the core sizes it by (core/member_host_door.mojo member_host_outputs_sized `label_sized`) or
+        # refuses in words (the round-two LEFT "sizing by y's rows" is served by the core already)
         if input_of(m, "sample_weight") is not None:
             return None, ("C++ runtime: takes sample_weight for a rows output (mojolearn_member_call reads weights for "
                           "SCORE only)")
@@ -668,24 +675,28 @@ def method_lines(e, cls, m, form, names):
         ignored = (" (Python's y=None of this method is ignored there and is not a C++ argument)"
                    if y is not None and not takes_y else "")
         index = (" (a model fitted on text labels answers the class index into classes_text(): %s_text gives the "
-                 "texts)" % m["name"]) if m["output"].get("role") == "class_codes" and fit_takes_labels(e) else ""
+                 "texts)" % m["name"]) if (m["output"].get("role") == "class_codes" and fit_takes_labels(e)
+                                           and input_of(m, "X") is not None) else ""
+        args_doc = ", ".join(n for n, on in (("X", input_of(m, "X") is not None), ("y", takes_y)) if on)
         out.append("    /// %s(%s): %s %s rows, role %s%s%s, sized by the core for the call; T: the element type wanted "
                    "(the core converts once), or write into your own Output view." % (
-                       m["name"], "X, y" if takes_y else "X", m["output"].get("dtype"), m["output"].get("shape"),
+                       m["name"], args_doc, m["output"].get("dtype"), m["output"].get("shape"),
                        m["output"].get("role", "values"), index, ignored))
         out += keyword_doc(m)
         # lane A3-CPP (ABI 10): a transform that takes y (RegressOut's covariates, a label transformer's labels, numbers
-        # or text) passes it with the call
-        y_param, y_arg = (", const Input &y", ", y") if takes_y else ("", "")
+        # or text) passes it with the call; audit-a3-cpp: a method WITHOUT X takes y alone (sized by y's rows)
+        has_x = input_of(m, "X") is not None
+        x_param, x_arg = ("const Input &X", "X") if has_x else ("", "Input()")
+        y_param, y_arg = ("const Input &y", ", y") if takes_y else ("", "")
+        first = ", ".join(p for p in (x_param, y_param) if p)
         out.append("    template <class T = %s>" % element_of(e, m))
-        out.append("    Matrix<T> %s(const Input &X%s, const Keywords &keywords = Keywords()) {" % (name, y_param))
-        out.append("        return call_rows<T>(%s, X, keywords%s);" % (lit, y_arg))
+        out.append("    Matrix<T> %s(%s, const Keywords &keywords = Keywords()) {" % (name, first))
+        out.append("        return call_rows<T>(%s, %s, keywords%s);" % (lit, x_arg, y_arg))
         out.append("    }")
-        out.append("    void %s(const Input &X%s, const Output &out, const Keywords &keywords = Keywords()) {" % (
-            name, y_param))
-        out.append("        call_into(%s, X, out, keywords%s);" % (lit, y_arg))
+        out.append("    void %s(%s, const Output &out, const Keywords &keywords = Keywords()) {" % (name, first))
+        out.append("        call_into(%s, %s, out, keywords%s);" % (lit, x_arg, y_arg))
         out.append("    }")
-        if m["output"].get("role") == "class_codes" and fit_takes_labels(e):
+        if has_x and m["output"].get("role") == "class_codes" and fit_takes_labels(e):
             text = cpp_name(m["name"] + "_text", "method")
             claim("class %s" % cls, names, text, "the text form of method %s" % m["name"])
             out.append("    /// %s(X): the labels of a model fitted on TEXT labels, as those texts (the class index "

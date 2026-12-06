@@ -11,6 +11,7 @@
 // The threads case runs two fits at once to show the process-wide lock (ABI 10) serializes them; it is not a parallel speed-up.
 #include <cmath>
 #include <cstdint>
+#include <cstdio>  // std::remove(path) (audit-a3-cpp: libc++ does not promise it through another header)
 #include <cstring>
 #include <limits>
 #include <string>
@@ -351,50 +352,76 @@ void text_labels() {
     mojolearn::Estimator rf("RandomForestClassifier", forest);
     rf.fit(x, three);
     CHECK(rf.classes_text() == (std::vector<std::string>{"B", "a", "b"}));
-    // a refused refit (a NaN in X: the forests' admission, capi/mojolearn_core.h "ADMISSION") changes nothing of the
-    // model's view of its labels
-    std::vector<float> holed(kX);
-    holed[0] = std::numeric_limits<float>::quiet_NaN();
-    // The core's whole words (core/admitted_rows_plan.mojo:36; capi/tests/capi_smoke.c and mojo_api_smoke assert the
-    // same form). Lane A3-CPP: round two asked for a Python class word here (cpp-ctest.log "FAIL line 342"), which this
-    // admission text does not carry (Python raises it as ValueError: a SHARED NEED of the core's text, not the adapter's).
-    check::expect_error(__LINE__, [&] { rf.fit(Input(holed.data(), kRows, kCols), three); },
-                        "Input X contains NaN or infinity (RandomForestClassifier).", "a refused refit");
-    CHECK(rf.classes_text() == (std::vector<std::string>{"B", "a", "b"}));
     const std::vector<std::string> before = rf.call_text("predict", x);
     const double score_before = rf.call_number("score", x, three);
 
-    // SAVE / RESTORE: the blocks hold class codes only; the save keeps classes_ as TEXT bytes and the restore hands
-    // them back (mojolearn_member_labels_restore), so the restored model predicts the same texts
+    // SAVE / RESTORE, THE MODEL-FILE FORM (audit-a3-cpp): RandomForestClassifier has a model file
+    // (core/archive_member_entry.mojo: randomforest-1), so save() holds the file Python's save writes (its classes
+    // inside) and no blocks; restore loads it and reads its TEXT classes_ once (adopt), so the restored model predicts
+    // the same texts. Round two held blocks here: the two mechanisms overlapped for every estimator with a format.
     const mojolearn::SavedModel saved = rf.save();
-    CHECK(!saved.blocks.empty());
-    CHECK(saved.labels_dtype == MOJOLEARN_DTYPE_TEXT && saved.labels_count == 3);
-    CHECK(saved.labels.size() == 6 && std::memcmp(saved.labels.data(), "B\0a\0b\0", 6) == 0);
+    CHECK(!saved.file.empty() && saved.blocks.empty() && saved.labels_dtype == -1);
+    CHECK(mojolearn::model_format(saved.file).rfind("mojolearn-", 0) == 0);
     mojolearn::Estimator back("RandomForestClassifier", forest);
     back.restore(saved);
     CHECK(back.classes_text() == rf.classes_text());
     CHECK(back.call_text("predict", x) == before);
     CHECK(back.call_number("score", x, three) == score_before);
+    // a model file loaded directly reads its TEXT classes_ too (audit-a3-cpp: a loaded model had no classes_text(), so
+    // its predict_text refused)
+    mojolearn::Estimator loaded = mojolearn::load_bytes(saved.file, "RandomForestClassifier");
+    CHECK(loaded.classes_text() == rf.classes_text());
+    CHECK(loaded.call_text("predict", x) == before);
     mojolearn::Estimator other("KMeans");
     check::expect_error(__LINE__, [&] { other.restore(saved); },
                         "ValueError: mojolearn: this state was saved from a RandomForestClassifier model, not a KMeans",
                         "a restore into another estimator");
 
-    // the same on numeric labels: classes_ saved as its stored words, predicted back as the labels
+    // THE BLOCK FORM: SGDClassifier has no model file (no `save` in Python: the core answers AttributeError), so save()
+    // holds every fitted block and classes_ as TEXT bytes, and restore hands them back (mojolearn_member_labels_restore)
+    const Keywords sgd_params{{"random_state", 0}};
+    mojolearn::Estimator sgd("SGDClassifier", sgd_params);
+    sgd.fit(x, labels);
+    const std::vector<std::string> sgd_before = sgd.call_text("predict", x);
+    const mojolearn::SavedModel blocks = sgd.save();
+    CHECK(blocks.file.empty() && !blocks.blocks.empty());
+    CHECK(blocks.labels_dtype == MOJOLEARN_DTYPE_TEXT && blocks.labels_count == 2);
+    CHECK(blocks.labels.size() == 4 && std::memcmp(blocks.labels.data(), "a\0b\0", 4) == 0);
+    mojolearn::Estimator sgd_back("SGDClassifier", sgd_params);
+    sgd_back.restore(blocks);
+    CHECK(sgd_back.classes_text() == (std::vector<std::string>{"a", "b"}));
+    CHECK(sgd_back.call_text("predict", x) == sgd_before);
+
+    // the same on numeric labels: the file holds the labels, predicted back as the labels
     std::vector<double> tens;
     for (std::int64_t i = 0; i < kRows; ++i) tens.push_back(i < kRows / 2 ? 10.0 : 20.0);
     mojolearn::Estimator rn("RandomForestClassifier", forest);
     rn.fit(x, tens);
     const Matrix<double> numbers_before = rn.call<double>("predict", x);
     const mojolearn::SavedModel saved_numbers = rn.save();
-    CHECK(saved_numbers.labels_count == 2 &&
-          (saved_numbers.labels_dtype == MOJOLEARN_DTYPE_F64 || saved_numbers.labels_dtype == MOJOLEARN_DTYPE_I64));
+    CHECK(!saved_numbers.file.empty());
     mojolearn::Estimator rn_back("RandomForestClassifier", forest);
     rn_back.restore(saved_numbers);
     const Matrix<double> numbers_after = rn_back.call<double>("predict", x);
     CHECK(numbers_after.size() == numbers_before.size() &&
           std::memcmp(numbers_after.data(), numbers_before.data(),
                       static_cast<std::size_t>(numbers_before.size()) * sizeof(double)) == 0);
+
+    // a refused refit (a NaN in X: the forests' admission, capi/mojolearn_core.h "ADMISSION") changes nothing of the
+    // model's view of its labels. Nothing is predicted after it: Python leaves a forest UNFITTED after a refused refit
+    // (bindings/mojolearn/tests/test_forest_protocol.py:106-118), which the core's state need not match yet (SHARED
+    // NEED of audit-a3-cpp), so no test here pins either answer.
+    std::vector<float> holed(kX);
+    holed[0] = std::numeric_limits<float>::quiet_NaN();
+    // KNOWN FAILING UNTIL THE CORE IS FIXED (audit-a3-cpp SHARED NEED 1): every refusal of the core carries its Python
+    // class word by rule, and Python raises this one as ValueError (bindings/mojolearn/tests/test_trees_nonfinite_
+    // refusals.py:54-64); the core's text (core/admitted_rows_plan.mojo:36) has none, so an adapter cannot map it to
+    // its exception type. Round two's lane dropped the class word from this expectation to match the defect; the test
+    // keeps Python's form.
+    check::expect_error(__LINE__, [&] { rf.fit(Input(holed.data(), kRows, kCols), three); },
+                        "ValueError: Input X contains NaN or infinity (RandomForestClassifier).",
+                        "a refused refit [KNOWN FAILING: core/admitted_rows_plan.mojo:36 has no class word]");
+    CHECK(rf.classes_text() == (std::vector<std::string>{"B", "a", "b"}));
 }
 
 void output_sizes() {
@@ -626,6 +653,30 @@ void result_outputs() {
     CHECK(scores.array("y_scores").size() == kRows);
 }
 
+void x_less_rows() {
+    // audit-a3-cpp: a label transformer's methods take y alone and are sized by y's rows (core/member_host_door.mojo
+    // member_host_outputs_sized `label_sized`); round two LEFT them ("sizing by y's rows" was asked as X's absent 0)
+    std::vector<std::string> labels;
+    for (std::int64_t i = 0; i < kRows; ++i) labels.push_back(i < kRows / 2 ? "b" : "a");
+    mojolearn::LabelEncoder enc;
+    enc.fit(labels);
+    CHECK(enc.classes_text() == (std::vector<std::string>{"a", "b"}));
+    const Matrix<std::int32_t> codes = enc.transform<std::int32_t>(labels);
+    CHECK(codes.rows() == kRows && codes.cols() == 1 && codes[0] == 1 && codes[kRows - 1] == 0);
+    mojolearn::LabelEncoder again;
+    const Matrix<std::int32_t> fitted = again.fit_transform<std::int32_t>(labels);
+    CHECK(fitted.rows() == kRows && fitted.size() == codes.size() &&
+          std::memcmp(fitted.data(), codes.data(), static_cast<std::size_t>(codes.size()) * sizeof(std::int32_t)) == 0);
+    // three rows in, three rows out: the call's y, never the fit's
+    const std::vector<std::string> three = {"a", "b", "a"};
+    const Matrix<std::int32_t> few = enc.transform<std::int32_t>(three);
+    CHECK(few.rows() == 3 && few[0] == 0 && few[1] == 1 && few[2] == 0);
+    // a pattern matrix (data nullptr: every stored value is 1) names no value type: its own overload takes it
+    const std::vector<std::int32_t> indptr = {0, 1, 2}, indices = {1, 0};
+    const mojolearn::SparseMatrix pattern = mojolearn::SparseMatrix::csr(2, 2, nullptr, indices.data(), indptr.data(), 2);
+    CHECK(pattern.descriptor().data == nullptr && pattern.descriptor().index_dtype == MOJOLEARN_DTYPE_I32);
+}
+
 void partial_fit_labels() {
     // a partial fit on TEXT labels with its classes (ABI 10): the first call's classes hold for the next ones
     const Input x(kX.data(), kRows, kCols);
@@ -727,6 +778,7 @@ int main() {
     check::expect_ok(__LINE__, shapes_and_handles, "run-time shapes and handle-valued attributes");
     check::expect_ok(__LINE__, result_outputs, "RESULT, X-less and two-output methods");
     check::expect_ok(__LINE__, partial_fit_labels, "a partial fit on text labels with its classes");
+    check::expect_ok(__LINE__, x_less_rows, "X-less rows methods sized by y's rows; a sparse pattern matrix");
     check::expect_ok(__LINE__, sparse_and_values, "a sparse X, INTEGERS and TEXTS values");
     return check::summary("runtime");
 }

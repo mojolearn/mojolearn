@@ -77,8 +77,9 @@ written into the program as run-time search paths.
 - **Saving.** `model.save("model.bin")` writes the same model file Python's `save` writes (Python loads it, and a file
   Python saved loads here): `auto km = mojolearn::load<mojolearn::KMeans>("model.bin")`, or
   `mojolearn::load("model.bin", "KMeans")` for an `Estimator`; `save_bytes()` / `load_bytes` keep it in memory, and
-  `mojolearn::model_format(bytes)` names its format. `mojolearn::SavedModel saved = model.save();` also holds every
-  fitted block and the classes, for `restore(saved)` on a new model with the same parameters.
+  `mojolearn::model_format(bytes)` names its format. `mojolearn::SavedModel saved = model.save();` holds that same
+  model file where the estimator has one, and otherwise (an estimator Python's `save` does not cover) every fitted
+  block and the classes; `restore(saved)` on a model of the same estimator brings either back.
 - **Parameters after construction.** `model.set_params({{"alpha", 0.5}})` (a fitted model keeps its fit),
   `model.get_param("alpha")` (a `Value`; a list's elements in `elements()`, `exact()` or `items()`), and
   `model.clone()` (a new unfitted model with the same parameters; `clone<mojolearn::KMeans>()` for the typed class).

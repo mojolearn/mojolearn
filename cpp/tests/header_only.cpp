@@ -84,6 +84,11 @@ void mojolearn_cpp_header_check(mojolearn::Estimator &e, const std::vector<float
         mojolearn::SparseMatrix::csr(1, 1, values.data(), indices.data(), indptr.data(), 1);
     const mojolearn::Input sparse_in(sparse);
     (void)sparse_in;
+    // audit-a3-cpp: a pattern matrix (data nullptr) and SavedModel's model-file form
+    const mojolearn::SparseMatrix pattern =
+        mojolearn::SparseMatrix::coo(1, 1, nullptr, indices.data(), indices.data(), 1);
+    (void)pattern;
+    (void)saved.file.size();
 #if MOJOLEARN_CPP_HAS_SPAN
     const mojolearn::Input s{std::span<const float>(x)};
     (void)s;
