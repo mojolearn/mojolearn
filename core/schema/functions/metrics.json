@@ -667,6 +667,283 @@
         {"name": "loss", "kind": "scalar", "dtype": "F64", "pack": {"address": 3}, "capacity": {"int": 6}, "elements": 1, "doc": "The log loss."}
       ],
       "conformance": {"refusal": {"param": "normalize", "kind": "int", "value": 1, "text": "normalize must be a bool"}}
+    },
+    {
+      "name": "accuracy_score", "python": "bindings/mojolearn/_metrics_impl.py", "doc": "Fraction (or count) of correct labels (scikit-learn's accuracy_score).",
+      "signature": ["y_true", "y_pred", "*", "normalize", "sample_weight", "numeric_mode", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.metrics.functions.v1", "operation": 3, "host": "core/metrics_fn_entry.mojo metrics_fn_entry_v1", "layout": "descriptor", "addresses": 10, "ints": 10, "floats": 2},
+      "c_pending": "NotImplementedError: mojolearn core C API: metrics.accuracy_score is not served by the C library yet (owed: op 3 of core/metrics_fn_entry.mojo holding bindings/mcls_classify_door.mojo _accuracy, then this row's packs and outputs; p3-f1-RESULT.md OWED)",
+      "dims": {"n": {"int": 0}},
+      "arrays": [{"name": "y_true", "role": "labels", "dtypes": ["labels"], "dtype_pack": {"int": 1}, "shape": "[n]", "pack": {"address": 0}}, {"name": "y_pred", "role": "labels", "dtypes": ["labels"], "dtype_pack": {"int": 2}, "shape": "[n]", "pack": {"address": 1}}, {"name": "sample_weight", "role": "weights", "dtypes": ["F32"], "cast": "F32", "shape": "[n]", "optional": true, "pack": {"address": 2}}],
+      "params": [
+        {"name": "normalize", "type": "ignored", "default": true, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "bool", "doc": "Read by the owed typed op (c_pending)."},
+        {"name": "numeric_mode", "type": "mode", "default": null, "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""], "enum_text": "ValueError: numeric_mode must be fast, identical or None", "stage": "fit_data", "value": "str|None", "doc": "Numeric mode of this call: None or this library's own."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
+      ],
+      "outputs": [{"name": "score", "kind": "scalar", "dtype": "F64", "pack": {"address": 3}, "elements": 1, "doc": "The accuracy."}]
+    },
+    {
+      "name": "confusion_matrix", "python": "bindings/mojolearn/_metrics_impl.py", "doc": "Confusion matrix of the true and predicted labels (scikit-learn's confusion_matrix).",
+      "signature": ["y_true", "y_pred", "*", "labels", "sample_weight", "normalize", "numeric_mode", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.metrics.functions.v1", "operation": 4, "host": "core/metrics_fn_entry.mojo metrics_fn_entry_v1", "layout": "descriptor", "addresses": 10, "ints": 10, "floats": 2},
+      "c_pending": "NotImplementedError: mojolearn core C API: metrics.confusion_matrix is not served by the C library yet (owed: op 4 of core/metrics_fn_entry.mojo holding bindings/mcls_classify_door.mojo _confusion / _confusion_weighted, then this row's packs and outputs; p3-f1-RESULT.md OWED)",
+      "dims": {"n": {"int": 0}},
+      "arrays": [{"name": "y_true", "role": "labels", "dtypes": ["labels"], "dtype_pack": {"int": 1}, "shape": "[n]", "pack": {"address": 0}}, {"name": "y_pred", "role": "labels", "dtypes": ["labels"], "dtype_pack": {"int": 2}, "shape": "[n]", "pack": {"address": 1}}, {"name": "sample_weight", "role": "weights", "dtypes": ["F32"], "cast": "F32", "shape": "[n]", "optional": true, "pack": {"address": 2}}],
+      "params": [
+        {"name": "labels", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "list|None", "doc": "Read by the owed typed op (c_pending)."},
+        {"name": "normalize", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "str|None", "doc": "Read by the owed typed op (c_pending)."},
+        {"name": "numeric_mode", "type": "mode", "default": null, "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""], "enum_text": "ValueError: numeric_mode must be fast, identical or None", "stage": "fit_data", "value": "str|None", "doc": "Numeric mode of this call: None or this library's own."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
+      ],
+      "outputs": [{"name": "matrix", "kind": "data", "dtype": "F64", "pack": {"address": 3}, "bound": "n + 1", "count": {"output": "counts", "at": 0}, "doc": "The k x k matrix, row-major (layout provisional until the op exists)."}, {"name": "counts", "kind": "scalar", "dtype": "I64", "pack": {"address": 6}, "elements": 4, "hidden": true, "doc": "The output lengths."}]
+    },
+    {
+      "name": "precision_score", "python": "bindings/mojolearn/_metrics_impl.py", "doc": "Precision (scikit-learn's precision_score).",
+      "signature": ["y_true", "y_pred", "*", "labels", "pos_label", "average", "sample_weight", "zero_division", "numeric_mode", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.metrics.functions.v1", "operation": 5, "host": "core/metrics_fn_entry.mojo metrics_fn_entry_v1", "layout": "descriptor", "addresses": 10, "ints": 10, "floats": 2},
+      "c_pending": "NotImplementedError: mojolearn core C API: metrics.precision_score is not served by the C library yet (owed: op 5 of core/metrics_fn_entry.mojo holding bindings/mcls_classify_door.mojo _prf / _prf_weighted / _prf_pack, then this row's packs and outputs; p3-f1-RESULT.md OWED)",
+      "dims": {"n": {"int": 0}},
+      "arrays": [{"name": "y_true", "role": "labels", "dtypes": ["labels"], "dtype_pack": {"int": 1}, "shape": "[n]", "pack": {"address": 0}}, {"name": "y_pred", "role": "labels", "dtypes": ["labels"], "dtype_pack": {"int": 2}, "shape": "[n]", "pack": {"address": 1}}, {"name": "sample_weight", "role": "weights", "dtypes": ["F32"], "cast": "F32", "shape": "[n]", "optional": true, "pack": {"address": 2}}],
+      "params": [
+        {"name": "labels", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "list|None", "doc": "Read by the owed typed op (c_pending)."},
+        {"name": "pos_label", "type": "ignored", "default": 1, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "int|str", "doc": "Read by the owed typed op (c_pending)."},
+        {"name": "average", "type": "ignored", "default": "binary", "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "str|None", "doc": "Read by the owed typed op (c_pending)."},
+        {"name": "zero_division", "type": "ignored", "default": "warn", "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "str|float", "doc": "Read by the owed typed op (c_pending)."},
+        {"name": "numeric_mode", "type": "mode", "default": null, "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""], "enum_text": "ValueError: numeric_mode must be fast, identical or None", "stage": "fit_data", "value": "str|None", "doc": "Numeric mode of this call: None or this library's own."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
+      ],
+      "outputs": [{"name": "score", "kind": "scalar", "dtype": "F64", "pack": {"address": 3}, "elements": 1, "doc": "The precision (per-class values with average=None: layout provisional)."}]
+    },
+    {
+      "name": "recall_score", "python": "bindings/mojolearn/_metrics_impl.py", "doc": "Recall (scikit-learn's recall_score).",
+      "signature": ["y_true", "y_pred", "*", "labels", "pos_label", "average", "sample_weight", "zero_division", "numeric_mode", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.metrics.functions.v1", "operation": 6, "host": "core/metrics_fn_entry.mojo metrics_fn_entry_v1", "layout": "descriptor", "addresses": 10, "ints": 10, "floats": 2},
+      "c_pending": "NotImplementedError: mojolearn core C API: metrics.recall_score is not served by the C library yet (owed: op 6 of core/metrics_fn_entry.mojo holding bindings/mcls_classify_door.mojo _prf / _prf_weighted / _prf_pack, then this row's packs and outputs; p3-f1-RESULT.md OWED)",
+      "dims": {"n": {"int": 0}},
+      "arrays": [{"name": "y_true", "role": "labels", "dtypes": ["labels"], "dtype_pack": {"int": 1}, "shape": "[n]", "pack": {"address": 0}}, {"name": "y_pred", "role": "labels", "dtypes": ["labels"], "dtype_pack": {"int": 2}, "shape": "[n]", "pack": {"address": 1}}, {"name": "sample_weight", "role": "weights", "dtypes": ["F32"], "cast": "F32", "shape": "[n]", "optional": true, "pack": {"address": 2}}],
+      "params": [
+        {"name": "labels", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "list|None", "doc": "Read by the owed typed op (c_pending)."},
+        {"name": "pos_label", "type": "ignored", "default": 1, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "int|str", "doc": "Read by the owed typed op (c_pending)."},
+        {"name": "average", "type": "ignored", "default": "binary", "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "str|None", "doc": "Read by the owed typed op (c_pending)."},
+        {"name": "zero_division", "type": "ignored", "default": "warn", "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "str|float", "doc": "Read by the owed typed op (c_pending)."},
+        {"name": "numeric_mode", "type": "mode", "default": null, "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""], "enum_text": "ValueError: numeric_mode must be fast, identical or None", "stage": "fit_data", "value": "str|None", "doc": "Numeric mode of this call: None or this library's own."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
+      ],
+      "outputs": [{"name": "score", "kind": "scalar", "dtype": "F64", "pack": {"address": 3}, "elements": 1, "doc": "The recall (per-class values with average=None: layout provisional)."}]
+    },
+    {
+      "name": "f1_score", "python": "bindings/mojolearn/_metrics_impl.py", "doc": "F1 score (scikit-learn's f1_score).",
+      "signature": ["y_true", "y_pred", "*", "labels", "pos_label", "average", "sample_weight", "zero_division", "numeric_mode", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.metrics.functions.v1", "operation": 7, "host": "core/metrics_fn_entry.mojo metrics_fn_entry_v1", "layout": "descriptor", "addresses": 10, "ints": 10, "floats": 2},
+      "c_pending": "NotImplementedError: mojolearn core C API: metrics.f1_score is not served by the C library yet (owed: op 7 of core/metrics_fn_entry.mojo holding bindings/mcls_classify_door.mojo _prf / _prf_weighted / _prf_pack, then this row's packs and outputs; p3-f1-RESULT.md OWED)",
+      "dims": {"n": {"int": 0}},
+      "arrays": [{"name": "y_true", "role": "labels", "dtypes": ["labels"], "dtype_pack": {"int": 1}, "shape": "[n]", "pack": {"address": 0}}, {"name": "y_pred", "role": "labels", "dtypes": ["labels"], "dtype_pack": {"int": 2}, "shape": "[n]", "pack": {"address": 1}}, {"name": "sample_weight", "role": "weights", "dtypes": ["F32"], "cast": "F32", "shape": "[n]", "optional": true, "pack": {"address": 2}}],
+      "params": [
+        {"name": "labels", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "list|None", "doc": "Read by the owed typed op (c_pending)."},
+        {"name": "pos_label", "type": "ignored", "default": 1, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "int|str", "doc": "Read by the owed typed op (c_pending)."},
+        {"name": "average", "type": "ignored", "default": "binary", "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "str|None", "doc": "Read by the owed typed op (c_pending)."},
+        {"name": "zero_division", "type": "ignored", "default": "warn", "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "str|float", "doc": "Read by the owed typed op (c_pending)."},
+        {"name": "numeric_mode", "type": "mode", "default": null, "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""], "enum_text": "ValueError: numeric_mode must be fast, identical or None", "stage": "fit_data", "value": "str|None", "doc": "Numeric mode of this call: None or this library's own."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
+      ],
+      "outputs": [{"name": "score", "kind": "scalar", "dtype": "F64", "pack": {"address": 3}, "elements": 1, "doc": "The F1 score (per-class values with average=None: layout provisional)."}]
+    },
+    {
+      "name": "roc_auc_score", "python": "bindings/mojolearn/_metrics_impl.py", "doc": "Area under the ROC curve (scikit-learn's roc_auc_score).",
+      "signature": ["y_true", "y_score", "*", "average", "sample_weight", "max_fpr", "multi_class", "labels", "numeric_mode", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.metrics.functions.v1", "operation": 8, "host": "core/metrics_fn_entry.mojo metrics_fn_entry_v1", "layout": "descriptor", "addresses": 10, "ints": 10, "floats": 2},
+      "c_pending": "NotImplementedError: mojolearn core C API: metrics.roc_auc_score is not served by the C library yet (owed: op 8 of core/metrics_fn_entry.mojo holding the roc_auc door of bindings/mcls_classify_door.mojo and roc_auc_options (cluster table CLUSTER_OP_ROC_AUC, the x_metrics curve), then this row's packs and outputs; p3-f1-RESULT.md OWED)",
+      "dims": {"n": {"int": 0}, "c": {"int": 5}},
+      "arrays": [{"name": "y_true", "role": "labels", "dtypes": ["labels"], "dtype_pack": {"int": 1}, "shape": "[n]", "pack": {"address": 0}}, {"name": "y_score", "role": "scores", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64"], "shape": "[n] or [n,c]", "pack": {"address": 1}}, {"name": "sample_weight", "role": "weights", "dtypes": ["F32"], "cast": "F32", "shape": "[n]", "optional": true, "pack": {"address": 2}}],
+      "params": [
+        {"name": "average", "type": "ignored", "default": "macro", "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "str|None", "doc": "Read by the owed typed op (c_pending)."},
+        {"name": "max_fpr", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "float|None", "doc": "Read by the owed typed op (c_pending)."},
+        {"name": "multi_class", "type": "ignored", "default": "raise", "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "str", "doc": "Read by the owed typed op (c_pending)."},
+        {"name": "labels", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "list|None", "doc": "Read by the owed typed op (c_pending)."},
+        {"name": "numeric_mode", "type": "mode", "default": null, "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""], "enum_text": "ValueError: numeric_mode must be fast, identical or None", "stage": "fit_data", "value": "str|None", "doc": "Numeric mode of this call: None or this library's own."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
+      ],
+      "outputs": [{"name": "score", "kind": "scalar", "dtype": "F64", "pack": {"address": 3}, "elements": 1, "doc": "The area under the ROC curve."}]
+    },
+    {
+      "name": "precision_recall_curve", "python": "bindings/mojolearn/_metrics_impl.py", "doc": "Precision-recall pairs over thresholds (scikit-learn's precision_recall_curve).",
+      "signature": ["y_true", "y_score", "*", "pos_label", "sample_weight", "drop_intermediate", "numeric_mode", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.metrics.functions.v1", "operation": 9, "host": "core/metrics_fn_entry.mojo metrics_fn_entry_v1", "layout": "descriptor", "addresses": 10, "ints": 10, "floats": 2},
+      "c_pending": "NotImplementedError: mojolearn core C API: metrics.precision_recall_curve is not served by the C library yet (owed: op 9 of core/metrics_fn_entry.mojo holding the pr_curve door of bindings/mcls_classify_door.mojo (cluster table CLUSTER_OP_PR_CURVE), then this row's packs and outputs; p3-f1-RESULT.md OWED)",
+      "dims": {"n": {"int": 0}},
+      "arrays": [{"name": "y_true", "role": "labels", "dtypes": ["labels"], "dtype_pack": {"int": 1}, "shape": "[n]", "pack": {"address": 0}}, {"name": "y_score", "role": "scores", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64"], "shape": "[n]", "pack": {"address": 1}}, {"name": "sample_weight", "role": "weights", "dtypes": ["F32"], "cast": "F32", "shape": "[n]", "optional": true, "pack": {"address": 2}}],
+      "params": [
+        {"name": "pos_label", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "int|str|None", "doc": "Read by the owed typed op (c_pending)."},
+        {"name": "drop_intermediate", "type": "ignored", "default": false, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "bool", "doc": "Read by the owed typed op (c_pending)."},
+        {"name": "numeric_mode", "type": "mode", "default": null, "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""], "enum_text": "ValueError: numeric_mode must be fast, identical or None", "stage": "fit_data", "value": "str|None", "doc": "Numeric mode of this call: None or this library's own."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
+      ],
+      "outputs": [
+        {"name": "precision", "kind": "data", "dtype": "F64", "pack": {"address": 3}, "bound": "n + 1", "count": {"output": "counts", "at": 0}, "doc": "Precision values."},
+        {"name": "recall", "kind": "data", "dtype": "F64", "pack": {"address": 4}, "bound": "n + 1", "count": {"output": "counts", "at": 0}, "doc": "Recall values."},
+        {"name": "thresholds", "kind": "data", "dtype": "F64", "pack": {"address": 5}, "bound": "n + 1", "count": {"output": "counts", "at": 0}, "count_minus": 1, "doc": "Increasing thresholds (one fewer)."},
+        {"name": "counts", "kind": "scalar", "dtype": "I64", "pack": {"address": 6}, "elements": 1, "hidden": true, "doc": "The curve's length."}
+      ]
+    },
+    {
+      "name": "adjusted_rand_score", "python": "bindings/mojolearn/_metrics_impl.py", "doc": "Rand index adjusted for chance (scikit-learn's adjusted_rand_score).",
+      "signature": ["labels_true", "labels_pred", "*", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.metrics.functions.v1", "operation": 10, "host": "core/metrics_fn_entry.mojo metrics_fn_entry_v1", "layout": "descriptor", "addresses": 10, "ints": 10, "floats": 2},
+      "c_pending": "NotImplementedError: mojolearn core C API: metrics.adjusted_rand_score is not served by the C library yet (owed: op 10 of core/metrics_fn_entry.mojo holding bindings/mcls_cluster_door.mojo _cluster_pair (cluster table CLUSTER_OP_ADJUSTED_RAND), then this row's packs and outputs; p3-f1-RESULT.md OWED)",
+      "dims": {"n": {"int": 0}},
+      "arrays": [{"name": "labels_true", "role": "labels", "dtypes": ["labels"], "dtype_pack": {"int": 1}, "shape": "[n]", "pack": {"address": 0}}, {"name": "labels_pred", "role": "labels", "dtypes": ["labels"], "dtype_pack": {"int": 2}, "shape": "[n]", "pack": {"address": 1}}],
+      "params": [{"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}],
+      "outputs": [{"name": "score", "kind": "scalar", "dtype": "F64", "pack": {"address": 3}, "elements": 1, "doc": "The score."}]
+    },
+    {
+      "name": "completeness_score", "python": "bindings/mojolearn/_metrics_impl.py", "doc": "Completeness of a clustering (scikit-learn's completeness_score).",
+      "signature": ["labels_true", "labels_pred", "*", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.metrics.functions.v1", "operation": 11, "host": "core/metrics_fn_entry.mojo metrics_fn_entry_v1", "layout": "descriptor", "addresses": 10, "ints": 10, "floats": 2},
+      "c_pending": "NotImplementedError: mojolearn core C API: metrics.completeness_score is not served by the C library yet (owed: op 11 of core/metrics_fn_entry.mojo holding bindings/mcls_cluster_door.mojo _cluster_pair (cluster table CLUSTER_OP_COMPLETENESS), then this row's packs and outputs; p3-f1-RESULT.md OWED)",
+      "dims": {"n": {"int": 0}},
+      "arrays": [{"name": "labels_true", "role": "labels", "dtypes": ["labels"], "dtype_pack": {"int": 1}, "shape": "[n]", "pack": {"address": 0}}, {"name": "labels_pred", "role": "labels", "dtypes": ["labels"], "dtype_pack": {"int": 2}, "shape": "[n]", "pack": {"address": 1}}],
+      "params": [{"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}],
+      "outputs": [{"name": "score", "kind": "scalar", "dtype": "F64", "pack": {"address": 3}, "elements": 1, "doc": "The score."}]
+    },
+    {
+      "name": "entropy", "python": "bindings/mojolearn/_metrics_impl.py", "doc": "Entropy of a labeling (scikit-learn's metrics.cluster entropy).",
+      "signature": ["clustering", "*", "base", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.metrics.functions.v1", "operation": 12, "host": "core/metrics_fn_entry.mojo metrics_fn_entry_v1", "layout": "descriptor", "addresses": 10, "ints": 10, "floats": 2},
+      "c_pending": "NotImplementedError: mojolearn core C API: metrics.entropy is not served by the C library yet (owed: op 12 of core/metrics_fn_entry.mojo holding bindings/mcls_cluster_door.mojo _entropy (cluster table CLUSTER_OP_ENTROPY), then this row's packs and outputs; p3-f1-RESULT.md OWED)",
+      "dims": {"n": {"int": 0}},
+      "arrays": [{"name": "clustering", "role": "labels", "dtypes": ["labels"], "dtype_pack": {"int": 1}, "shape": "[n]", "pack": {"address": 0}}],
+      "params": [
+        {"name": "base", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "float|None", "doc": "Read by the owed typed op (c_pending)."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
+      ],
+      "outputs": [{"name": "score", "kind": "scalar", "dtype": "F64", "pack": {"address": 3}, "elements": 1, "doc": "The entropy."}]
+    },
+    {
+      "name": "fowlkes_mallows_score", "python": "bindings/mojolearn/_metrics_impl.py", "doc": "Fowlkes-Mallows index (scikit-learn's fowlkes_mallows_score).",
+      "signature": ["labels_true", "labels_pred", "*", "sparse", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.metrics.functions.v1", "operation": 13, "host": "core/metrics_fn_entry.mojo metrics_fn_entry_v1", "layout": "descriptor", "addresses": 10, "ints": 10, "floats": 2},
+      "c_pending": "NotImplementedError: mojolearn core C API: metrics.fowlkes_mallows_score is not served by the C library yet (owed: op 13 of core/metrics_fn_entry.mojo holding bindings/mcls_cluster_door.mojo mcls_cluster_operation's FOWLKES_MALLOWS row and _cluster_pair, then this row's packs and outputs; p3-f1-RESULT.md OWED)",
+      "dims": {"n": {"int": 0}},
+      "arrays": [{"name": "labels_true", "role": "labels", "dtypes": ["labels"], "dtype_pack": {"int": 1}, "shape": "[n]", "pack": {"address": 0}}, {"name": "labels_pred", "role": "labels", "dtypes": ["labels"], "dtype_pack": {"int": 2}, "shape": "[n]", "pack": {"address": 1}}],
+      "params": [
+        {"name": "sparse", "type": "ignored", "default": "deprecated", "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "str|bool", "doc": "Read by the owed typed op (c_pending)."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
+      ],
+      "outputs": [{"name": "score", "kind": "scalar", "dtype": "F64", "pack": {"address": 3}, "elements": 1, "doc": "The score."}]
+    },
+    {
+      "name": "homogeneity_completeness_v_measure", "python": "bindings/mojolearn/_metrics_impl.py", "doc": "Homogeneity, completeness and V-measure in one pass (scikit-learn's homogeneity_completeness_v_measure).",
+      "signature": ["labels_true", "labels_pred", "*", "beta", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.metrics.functions.v1", "operation": 14, "host": "core/metrics_fn_entry.mojo metrics_fn_entry_v1", "layout": "descriptor", "addresses": 10, "ints": 10, "floats": 2},
+      "c_pending": "NotImplementedError: mojolearn core C API: metrics.homogeneity_completeness_v_measure is not served by the C library yet (owed: op 14 of core/metrics_fn_entry.mojo holding bindings/mcls_cluster_door.mojo mcls_cluster_operation's HCV row (cluster_hcv_run), then this row's packs and outputs; p3-f1-RESULT.md OWED)",
+      "dims": {"n": {"int": 0}},
+      "arrays": [{"name": "labels_true", "role": "labels", "dtypes": ["labels"], "dtype_pack": {"int": 1}, "shape": "[n]", "pack": {"address": 0}}, {"name": "labels_pred", "role": "labels", "dtypes": ["labels"], "dtype_pack": {"int": 2}, "shape": "[n]", "pack": {"address": 1}}],
+      "params": [
+        {"name": "beta", "type": "ignored", "default": 1.0, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "float", "doc": "Read by the owed typed op (c_pending)."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
+      ],
+      "outputs": [{"name": "homogeneity", "kind": "scalar", "dtype": "F64", "pack": {"address": 3}, "elements": 1, "doc": "Homogeneity."}, {"name": "completeness", "kind": "scalar", "dtype": "F64", "pack": {"address": 4}, "elements": 1, "doc": "Completeness."}, {"name": "v_measure", "kind": "scalar", "dtype": "F64", "pack": {"address": 5}, "elements": 1, "doc": "V-measure."}]
+    },
+    {
+      "name": "homogeneity_score", "python": "bindings/mojolearn/_metrics_impl.py", "doc": "Homogeneity of a clustering (scikit-learn's homogeneity_score).",
+      "signature": ["labels_true", "labels_pred", "*", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.metrics.functions.v1", "operation": 15, "host": "core/metrics_fn_entry.mojo metrics_fn_entry_v1", "layout": "descriptor", "addresses": 10, "ints": 10, "floats": 2},
+      "c_pending": "NotImplementedError: mojolearn core C API: metrics.homogeneity_score is not served by the C library yet (owed: op 15 of core/metrics_fn_entry.mojo holding bindings/mcls_cluster_door.mojo _cluster_pair (cluster table CLUSTER_OP_HOMOGENEITY), then this row's packs and outputs; p3-f1-RESULT.md OWED)",
+      "dims": {"n": {"int": 0}},
+      "arrays": [{"name": "labels_true", "role": "labels", "dtypes": ["labels"], "dtype_pack": {"int": 1}, "shape": "[n]", "pack": {"address": 0}}, {"name": "labels_pred", "role": "labels", "dtypes": ["labels"], "dtype_pack": {"int": 2}, "shape": "[n]", "pack": {"address": 1}}],
+      "params": [{"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}],
+      "outputs": [{"name": "score", "kind": "scalar", "dtype": "F64", "pack": {"address": 3}, "elements": 1, "doc": "The score."}]
+    },
+    {
+      "name": "kl_divergence", "python": "bindings/mojolearn/_metrics_impl.py", "doc": "Kullback-Leibler divergence sum p (log p - log q), in float32 (cuML's kl_divergence).",
+      "signature": ["P", "Q", "*", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.metrics.functions.v1", "operation": 16, "host": "core/metrics_fn_entry.mojo metrics_fn_entry_v1", "layout": "descriptor", "addresses": 10, "ints": 10, "floats": 2},
+      "c_pending": "NotImplementedError: mojolearn core C API: metrics.kl_divergence is not served by the C library yet (owed: op 16 of core/metrics_fn_entry.mojo holding bindings/mcls_cluster_door.mojo _kl_divergence (cluster table CLUSTER_OP_KL_DIVERGENCE, whose per-operation spans the fixed function layout cannot name), then this row's packs and outputs; p3-f1-RESULT.md OWED)",
+      "dims": {"n": {"int": 0}},
+      "arrays": [{"name": "P", "role": "x", "dtypes": ["F32"], "cast": "F32", "shape": "[n]", "pack": {"address": 0}}, {"name": "Q", "role": "x", "dtypes": ["F32"], "cast": "F32", "shape": "[n]", "pack": {"address": 1}}],
+      "params": [{"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}],
+      "outputs": [{"name": "score", "kind": "scalar", "dtype": "F64", "pack": {"address": 3}, "elements": 1, "doc": "The divergence."}]
+    },
+    {
+      "name": "mutual_info_score", "python": "bindings/mojolearn/_metrics_impl.py", "doc": "Mutual information of two labelings (scikit-learn's mutual_info_score).",
+      "signature": ["labels_true", "labels_pred", "*", "contingency", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.metrics.functions.v1", "operation": 17, "host": "core/metrics_fn_entry.mojo metrics_fn_entry_v1", "layout": "descriptor", "addresses": 10, "ints": 10, "floats": 2},
+      "c_pending": "NotImplementedError: mojolearn core C API: metrics.mutual_info_score is not served by the C library yet (owed: op 17 of core/metrics_fn_entry.mojo holding bindings/mcls_cluster_door.mojo mcls_cluster_operation's MUTUAL_INFO row and _cluster_pair, then this row's packs and outputs; p3-f1-RESULT.md OWED)",
+      "dims": {"n": {"int": 0}},
+      "arrays": [{"name": "labels_true", "role": "labels", "dtypes": ["labels"], "dtype_pack": {"int": 1}, "shape": "[n]", "pack": {"address": 0}}, {"name": "labels_pred", "role": "labels", "dtypes": ["labels"], "dtype_pack": {"int": 2}, "shape": "[n]", "pack": {"address": 1}}],
+      "params": [
+        {"name": "contingency", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "array|None", "doc": "Read by the owed typed op (c_pending)."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
+      ],
+      "outputs": [{"name": "score", "kind": "scalar", "dtype": "F64", "pack": {"address": 3}, "elements": 1, "doc": "The mutual information."}]
+    },
+    {
+      "name": "rand_score", "python": "bindings/mojolearn/_metrics_impl.py", "doc": "Rand index (scikit-learn's rand_score).",
+      "signature": ["labels_true", "labels_pred", "*", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.metrics.functions.v1", "operation": 18, "host": "core/metrics_fn_entry.mojo metrics_fn_entry_v1", "layout": "descriptor", "addresses": 10, "ints": 10, "floats": 2},
+      "c_pending": "NotImplementedError: mojolearn core C API: metrics.rand_score is not served by the C library yet (owed: op 18 of core/metrics_fn_entry.mojo holding bindings/mcls_cluster_door.mojo _cluster_pair (cluster table CLUSTER_OP_RAND), then this row's packs and outputs; p3-f1-RESULT.md OWED)",
+      "dims": {"n": {"int": 0}},
+      "arrays": [{"name": "labels_true", "role": "labels", "dtypes": ["labels"], "dtype_pack": {"int": 1}, "shape": "[n]", "pack": {"address": 0}}, {"name": "labels_pred", "role": "labels", "dtypes": ["labels"], "dtype_pack": {"int": 2}, "shape": "[n]", "pack": {"address": 1}}],
+      "params": [{"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}],
+      "outputs": [{"name": "score", "kind": "scalar", "dtype": "F64", "pack": {"address": 3}, "elements": 1, "doc": "The score."}]
+    },
+    {
+      "name": "silhouette_samples", "python": "bindings/mojolearn/_metrics_impl.py", "doc": "Silhouette coefficient of each sample (scikit-learn's silhouette_samples).",
+      "signature": ["X", "labels", "*", "metric", "chunksize", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.metrics.functions.v1", "operation": 19, "host": "core/metrics_fn_entry.mojo metrics_fn_entry_v1", "layout": "descriptor", "addresses": 10, "ints": 10, "floats": 2},
+      "c_pending": "NotImplementedError: mojolearn core C API: metrics.silhouette_samples is not served by the C library yet (owed: op 19 of core/metrics_fn_entry.mojo holding bindings/mcls_cluster_door.mojo _silhouette (cluster table CLUSTER_OP_SILHOUETTE), then this row's packs and outputs; p3-f1-RESULT.md OWED)",
+      "dims": {"n": {"int": 0}, "c": {"int": 5}},
+      "arrays": [{"name": "X", "role": "x", "dtypes": ["F32"], "cast": "F32", "shape": "[n,c]", "pack": {"address": 0}}, {"name": "labels", "role": "labels", "dtypes": ["labels"], "dtype_pack": {"int": 2}, "shape": "[n]", "pack": {"address": 1}}],
+      "params": [
+        {"name": "metric", "type": "ignored", "default": "euclidean", "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "str", "doc": "Read by the owed typed op (c_pending)."},
+        {"name": "chunksize", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "int|None", "doc": "Read by the owed typed op (c_pending)."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
+      ],
+      "outputs": [{"name": "scores", "kind": "array", "dtype": "F64", "shape": "[n]", "pack": {"address": 3}, "doc": "One silhouette value per sample."}]
+    },
+    {
+      "name": "silhouette_score", "python": "bindings/mojolearn/_metrics_impl.py", "doc": "Mean silhouette coefficient (scikit-learn's silhouette_score).",
+      "signature": ["X", "labels", "*", "metric", "sample_size", "random_state", "chunksize", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.metrics.functions.v1", "operation": 20, "host": "core/metrics_fn_entry.mojo metrics_fn_entry_v1", "layout": "descriptor", "addresses": 10, "ints": 10, "floats": 2},
+      "c_pending": "NotImplementedError: mojolearn core C API: metrics.silhouette_score is not served by the C library yet (owed: op 20 of core/metrics_fn_entry.mojo holding bindings/mcls_cluster_door.mojo _silhouette (cluster table CLUSTER_OP_SILHOUETTE), then this row's packs and outputs; p3-f1-RESULT.md OWED)",
+      "dims": {"n": {"int": 0}, "c": {"int": 5}},
+      "arrays": [{"name": "X", "role": "x", "dtypes": ["F32"], "cast": "F32", "shape": "[n,c]", "pack": {"address": 0}}, {"name": "labels", "role": "labels", "dtypes": ["labels"], "dtype_pack": {"int": 2}, "shape": "[n]", "pack": {"address": 1}}],
+      "params": [
+        {"name": "metric", "type": "ignored", "default": "euclidean", "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "str", "doc": "Read by the owed typed op (c_pending)."},
+        {"name": "sample_size", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "int|None", "doc": "Read by the owed typed op (c_pending)."},
+        {"name": "random_state", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "int|None", "doc": "Read by the owed typed op (c_pending)."},
+        {"name": "chunksize", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "int|None", "doc": "Read by the owed typed op (c_pending)."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
+      ],
+      "outputs": [{"name": "score", "kind": "scalar", "dtype": "F64", "pack": {"address": 3}, "elements": 1, "doc": "The mean silhouette."}]
+    },
+    {
+      "name": "trustworthiness", "python": "bindings/mojolearn/_metrics_impl.py", "doc": "How well an embedding keeps the local neighbourhoods (scikit-learn's manifold trustworthiness).",
+      "signature": ["X", "X_embedded", "*", "n_neighbors", "metric", "batch_size", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.metrics.functions.v1", "operation": 21, "host": "core/metrics_fn_entry.mojo metrics_fn_entry_v1", "layout": "descriptor", "addresses": 10, "ints": 10, "floats": 2},
+      "c_pending": "NotImplementedError: mojolearn core C API: metrics.trustworthiness is not served by the C library yet (owed: op 21 of core/metrics_fn_entry.mojo holding bindings/mcls_cluster_door.mojo _trustworthiness (cluster table CLUSTER_OP_TRUSTWORTHINESS), then this row's packs and outputs; p3-f1-RESULT.md OWED)",
+      "dims": {"n": {"int": 0}, "c": {"int": 5}, "e": null},
+      "arrays": [{"name": "X", "role": "x", "dtypes": ["F32"], "cast": "F32", "shape": "[n,c]", "pack": {"address": 0}}, {"name": "X_embedded", "role": "x", "dtypes": ["F32"], "cast": "F32", "shape": "[n,e]", "pack": {"address": 1}}],
+      "params": [
+        {"name": "n_neighbors", "type": "ignored", "default": 5, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "int", "doc": "Read by the owed typed op (c_pending)."},
+        {"name": "metric", "type": "ignored", "default": "euclidean", "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "str", "doc": "Read by the owed typed op (c_pending)."},
+        {"name": "batch_size", "type": "ignored", "default": 512, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "int", "doc": "Read by the owed typed op (c_pending)."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
+      ],
+      "outputs": [{"name": "score", "kind": "scalar", "dtype": "F64", "pack": {"address": 3}, "elements": 1, "doc": "The trustworthiness."}]
+    },
+    {
+      "name": "v_measure_score", "python": "bindings/mojolearn/_metrics_impl.py", "doc": "V-measure of a clustering (scikit-learn's v_measure_score).",
+      "signature": ["labels_true", "labels_pred", "*", "beta", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.metrics.functions.v1", "operation": 22, "host": "core/metrics_fn_entry.mojo metrics_fn_entry_v1", "layout": "descriptor", "addresses": 10, "ints": 10, "floats": 2},
+      "c_pending": "NotImplementedError: mojolearn core C API: metrics.v_measure_score is not served by the C library yet (owed: op 22 of core/metrics_fn_entry.mojo holding bindings/mcls_cluster_door.mojo _cluster_pair (cluster table CLUSTER_OP_V_MEASURE), then this row's packs and outputs; p3-f1-RESULT.md OWED)",
+      "dims": {"n": {"int": 0}},
+      "arrays": [{"name": "labels_true", "role": "labels", "dtypes": ["labels"], "dtype_pack": {"int": 1}, "shape": "[n]", "pack": {"address": 0}}, {"name": "labels_pred", "role": "labels", "dtypes": ["labels"], "dtype_pack": {"int": 2}, "shape": "[n]", "pack": {"address": 1}}],
+      "params": [
+        {"name": "beta", "type": "ignored", "default": 1.0, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "float", "doc": "Read by the owed typed op (c_pending)."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
+      ],
+      "outputs": [{"name": "score", "kind": "scalar", "dtype": "F64", "pack": {"address": 3}, "elements": 1, "doc": "The V-measure."}]
     }
   ]
 }
