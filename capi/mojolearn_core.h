@@ -761,11 +761,15 @@ int64_t mojolearn_estimator_set_params(int64_t state, int64_t n, const char *con
 
 /* scikit-learn's get_params()[key] of a state made by name: the value it was made with, else the parameter's
  * default. *kind MOJOLEARN_VALUE_*, *number, *integer (an INT's exact value, the element count of a NUMBERS /
- * ARRAY / DICT value, the count of an ESTIMATOR_LIST), a TEXT into text_buf (a buffer too short is refused, nothing
- * written), *handle (an ESTIMATOR's handle as given, an ESTIMATOR_LIST's first). Every pointer may be NULL. An
- * unknown key is refused with Python's KeyError words. */
+ * ARRAY / DICT value, the count of an ESTIMATOR_LIST), a TEXT into text_buf with its NUL, *text_length the TEXT's
+ * length in bytes without the NUL (0 for every other kind), *handle (an ESTIMATOR's handle as given, an
+ * ESTIMATOR_LIST's first). THE TEXT BUFFER PROTOCOL (as every text entry): *text_length is ALWAYS written; a buffer
+ * too short (text_cap <= *text_length) is refused and nothing is written into it: call again with *text_length + 1
+ * bytes; text_buf NULL asks the length alone. ABI 9 (amended, lane P3-W1B: text_length added before handle). Every
+ * pointer but key may be NULL. An unknown key is refused with Python's KeyError words. */
 int64_t mojolearn_estimator_get_param(int64_t state, const char *key, int64_t *kind, double *number,
-                                      int64_t *integer, char *text_buf, int64_t text_cap, int64_t *handle);
+                                      int64_t *integer, char *text_buf, int64_t text_cap, int64_t *text_length,
+                                      int64_t *handle);
 
 /* One entry of a search's param_grid (or param_distributions): `grid` the index of its dict in a list of dicts
  * (0 for one dict), `key` the parameter, its n candidate values (kinds[i], numbers[i], integers[i], texts[i],
@@ -805,10 +809,12 @@ int64_t mojolearn_function_name(int64_t index, char *buf, int64_t cap, int64_t *
 /* The id of the function whose path is `name`: resolve it once and keep it (a call by id looks nothing up). */
 int64_t mojolearn_function_find(const char *name, int64_t *function);
 
-/* Its parameter, array and VISIBLE output counts, and the devices / modes this library serves it on (as
- * mojolearn_member_capabilities answers them). */
+/* Its parameter, array and VISIBLE output counts, the devices / modes this library serves it on (as
+ * mojolearn_member_capabilities answers them), and *flags (ABI 9 amended, lane P3-W1B) its thread word:
+ * MOJOLEARN_GIL_FREE when calls of it may run on several threads at once ("THREADS"). No function is traced for that
+ * yet: every function answers 0 today (one call of it at a time per process). Every pointer may be NULL. */
 int64_t mojolearn_function_describe(int64_t function, int64_t *n_params, int64_t *n_arrays, int64_t *n_outputs,
-                                    int64_t *devices, int64_t *modes);
+                                    int64_t *devices, int64_t *modes, int64_t *flags);
 
 /* Parameter `index`: as mojolearn_estimator_param answers an estimator's. */
 int64_t mojolearn_function_param(int64_t function, int64_t index, char *name_buf, int64_t name_cap, int64_t *reads,
@@ -820,9 +826,11 @@ int64_t mojolearn_function_param(int64_t function, int64_t index, char *name_buf
 int64_t mojolearn_function_array(int64_t function, int64_t index, char *name_buf, int64_t cap, int64_t *dtypes,
                                  int64_t *rank, int64_t *optional);
 
-/* Visible output `index`: its name, *kind (MOJOLEARN_OUTPUT_KIND_*), *dtype and *rank. */
-int64_t mojolearn_function_output(int64_t function, int64_t index, char *name_buf, int64_t cap, int64_t *kind,
-                                  int64_t *dtype, int64_t *rank);
+/* Visible output `index`: its name into name_buf with its NUL, *length the name's length in bytes (always written; a
+ * buffer too short is refused, nothing written into it: the text buffer protocol of mojolearn_estimator_get_param;
+ * ABI 9 amended, lane P3-W1B), *kind (MOJOLEARN_OUTPUT_KIND_*), *dtype and *rank. */
+int64_t mojolearn_function_output(int64_t function, int64_t index, char *name_buf, int64_t cap, int64_t *length,
+                                  int64_t *kind, int64_t *dtype, int64_t *rank);
 
 /* The size of each visible output for these values and array shapes, BEFORE a call (to allocate the dsts): per
  * output k, dst_ranks[k], dst_dtypes[k] and its MOJOLEARN_FUNCTION_RANK_MAX extents at dst_shapes[8k .. 8k+7] (the

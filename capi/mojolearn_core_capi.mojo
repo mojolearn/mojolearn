@@ -1422,12 +1422,14 @@ def mojolearn_estimator_set_params(state: Int, n: Int, keys: Int, kinds: Int, nu
 
 @export
 def mojolearn_estimator_get_param(state: Int, key: Int, kind: Int, number: Int, integer: Int, text_buf: Int,
-                                  text_cap: Int, handle: Int) abi("C") -> Int:
+                                  text_cap: Int, text_length: Int, handle: Int) abi("C") -> Int:
     """scikit-learn's get_params()[key] of a state made by name (spec 3.3): the value it was made (or set_params) with,
     else the parameter's default: *kind MOJOLEARN_VALUE_*, *number, *integer (an INT's exact value; the element count
     of a NUMBERS / ARRAY / DICT value, the handle count of an ESTIMATOR_LIST), the TEXT into text_buf (a buffer too
-    short is refused, nothing written), *handle (an ESTIMATOR's handle as given; an ESTIMATOR_LIST's first). Every
-    pointer may be NULL. An unknown key is refused with Python's KeyError words."""
+    short is refused, nothing written into it), *text_length the TEXT's length in bytes without its NUL (0 for any
+    other kind; written also when the buffer is refused: lane P3-W1B, the buffer protocol of the other text entries),
+    *handle (an ESTIMATOR's handle as given; an ESTIMATOR_LIST's first). Every pointer may be NULL. An unknown key is
+    refused with Python's KeyError words."""
     if state == 0 or key == 0:
         return _arguments("mojolearn_estimator_get_param: state and key must not be 0 / NULL")
     try:
@@ -1451,6 +1453,7 @@ def mojolearn_estimator_get_param(state: Int, key: Int, kind: Int, number: Int, 
                     found = True
         if not found:
             raise Error("KeyError: '" + wanted + "'")
+        _put_or_skip(text_length, value.text.byte_length() if value.kind == SCHEMA_VALUE_TEXT else 0)
         if value.kind == SCHEMA_VALUE_TEXT:
             _copy_name(value.text, text_buf, text_cap, "the text")  # a short buffer: refused, nothing written
         _put_or_skip(kind, value.kind)
@@ -1637,7 +1640,14 @@ def mojolearn_function_find(name: Int, function: Int) abi("C") -> Int:
 
 @export
 def mojolearn_function_describe(function: Int, n_params: Int, n_arrays: Int, n_outputs: Int, devices: Int,
-                                modes: Int) abi("C") -> Int:
+                                modes: Int, flags: Int) abi("C") -> Int:
+    """The function's counts and the devices / modes it is served on; *flags (ABI 9 amended, lane P3-W1B) its thread
+    word: MOJOLEARN_GIL_FREE when calls of it may run on several threads at once. No function's host state has been
+    traced for that yet (the member kinds' MEMBER_GIL_FREE trace has no function counterpart: F0's route rows carry
+    no such bit), so every function answers 0 today: one call of it at a time per process. A function lane that
+    traces its body adds the bit to its route row and this answer reads it. Every pointer may be NULL."""
+    if flags != 0:
+        _put(flags, 0)
     try:
         var plan = function_plan_at(function)
         if n_params != 0:
@@ -1706,14 +1716,17 @@ def mojolearn_function_array(function: Int, index: Int, name_buf: Int, cap: Int,
 
 
 @export
-def mojolearn_function_output(function: Int, index: Int, name_buf: Int, cap: Int, kind: Int, dtype: Int,
+def mojolearn_function_output(function: Int, index: Int, name_buf: Int, cap: Int, length: Int, kind: Int, dtype: Int,
                               rank: Int) abi("C") -> Int:
+    """Visible output `index`: its name into name_buf (a buffer too short for the name and its NUL is refused, nothing
+    written into it; *length the name's length in bytes, written also then: lane P3-W1B), *kind, *dtype, *rank."""
     try:
         var plan = function_plan_at(function)
         if index < 0 or index >= len(plan[].visible):
             return _arguments("mojolearn_function_output: index " + String(index) + " is not in 0 .. "
                 + String(len(plan[].visible) - 1))
         ref o = plan[].layout.outputs[plan[].visible[index]]
+        _put_or_skip(length, o.name.byte_length())
         _copy_name(o.name, name_buf, cap, "the output name")
         if kind != 0:
             _put(kind, o.kind)

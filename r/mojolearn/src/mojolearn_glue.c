@@ -471,7 +471,8 @@ SEXP ml_function_call(SEXP id_, SEXP keys, SEXP kinds, SEXP numbers, SEXP intege
     }
     /* the visible outputs: their kinds, dtypes and sizes for these values and shapes */
     int64_t n_params = 0, n_arrays = 0, n_out = 0, devices = 0, modes = 0;
-    ML_CHECK("function_describe", mojolearn_function_describe(id, &n_params, &n_arrays, &n_out, &devices, &modes));
+    ML_CHECK("function_describe", mojolearn_function_describe(id, &n_params, &n_arrays, &n_out, &devices, &modes,
+                                                              NULL));
     int64_t *okind = (int64_t *)ml_alloc(n_out > 0 ? n_out : 1, sizeof(int64_t));
     char **oname = (char **)ml_alloc(n_out > 0 ? n_out : 1, sizeof(char *));
     int64_t *sranks = (int64_t *)ml_alloc(n_out > 0 ? n_out : 1, sizeof(int64_t));
@@ -480,7 +481,8 @@ SEXP ml_function_call(SEXP id_, SEXP keys, SEXP kinds, SEXP numbers, SEXP intege
     for (int64_t k = 0; k < n_out; k++) {
         oname[k] = (char *)ml_alloc(ML_NAME_CAP, 1);
         int64_t dtype = 0, rank = 0;
-        ML_CHECK("function_output", mojolearn_function_output(id, k, oname[k], ML_NAME_CAP, &okind[k], &dtype, &rank));
+        ML_CHECK("function_output", mojolearn_function_output(id, k, oname[k], ML_NAME_CAP, NULL, &okind[k], &dtype,
+                                                              &rank));
     }
     ML_CHECK("function_outputs", mojolearn_function_outputs(id, v.n, v.keys, v.kinds, v.numbers, v.integers, v.texts,
                                                             v.tuples, v.handles, na, akeys, aranks, ashapes, sranks,
