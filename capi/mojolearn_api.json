@@ -1,7 +1,7 @@
 {
   "generated": "tools/ops/gen_member_schema.py from core/schema/*.json; do not edit",
   "abi_version": 11,
-  "schema_hash": 801068633305049757,
+  "schema_hash": 600546916868639890,
   "package_version": "0.9.1",
   "value_kinds": {
     "int": 0,
@@ -10522,7 +10522,7 @@
           "rank": 1,
           "dtype": "I64",
           "doc": "The fitted members.",
-          "c_pending": "NotImplementedError: mojolearn core C API: estimators_ is a RESULT: read it with mojolearn_estimator_result(state, 'estimators_'): its field estimators_ holds NEW state handles the caller owns (free each with mojolearn_member_free), its field family their families (core/meta_admit_result.mojo; THE BATCHED ROUTE's one forest is refused in words there)"
+          "result": true
         },
         {
           "name": "estimators_features_",
@@ -10543,8 +10543,8 @@
       "modules": [
         "ensemble"
       ],
-      "model_file": false,
-      "model_format": null
+      "model_file": true,
+      "model_format": "mojolearn-meta-1"
     },
     {
       "name": "BaggingRegressor",
@@ -10821,7 +10821,7 @@
           "rank": 1,
           "dtype": "I64",
           "doc": "The fitted members.",
-          "c_pending": "NotImplementedError: mojolearn core C API: estimators_ is a RESULT: read it with mojolearn_estimator_result(state, 'estimators_'): its field estimators_ holds NEW state handles the caller owns (free each with mojolearn_member_free), its field family their families (core/meta_admit_result.mojo; THE BATCHED ROUTE's one forest is refused in words there)"
+          "result": true
         },
         {
           "name": "estimators_features_",
@@ -10842,8 +10842,8 @@
       "modules": [
         "ensemble"
       ],
-      "model_file": false,
-      "model_format": null
+      "model_file": true,
+      "model_format": "mojolearn-meta-1"
     },
     {
       "name": "AdaBoostClassifier",
@@ -11136,7 +11136,7 @@
           "rank": 1,
           "dtype": "I64",
           "doc": "The fitted members.",
-          "c_pending": "NotImplementedError: mojolearn core C API: estimators_ is a RESULT: read it with mojolearn_estimator_result(state, 'estimators_'): its field estimators_ holds NEW state handles the caller owns (free each with mojolearn_member_free), its field family their families (core/meta_admit_result.mojo)"
+          "result": true
         },
         {
           "name": "fit_loop_",
@@ -11149,8 +11149,8 @@
       "modules": [
         "ensemble"
       ],
-      "model_file": false,
-      "model_format": null
+      "model_file": true,
+      "model_format": "mojolearn-meta-1"
     },
     {
       "name": "AdaBoostRegressor",
@@ -11381,7 +11381,7 @@
           "rank": 1,
           "dtype": "I64",
           "doc": "The fitted members.",
-          "c_pending": "NotImplementedError: mojolearn core C API: estimators_ is a RESULT: read it with mojolearn_estimator_result(state, 'estimators_'): its field estimators_ holds NEW state handles the caller owns (free each with mojolearn_member_free), its field family their families (core/meta_admit_result.mojo)"
+          "result": true
         },
         {
           "name": "fit_loop_",
@@ -11394,8 +11394,8 @@
       "modules": [
         "ensemble"
       ],
-      "model_file": false,
-      "model_format": null
+      "model_file": true,
+      "model_format": "mojolearn-meta-1"
     },
     {
       "name": "GridSearchCV",
@@ -11717,7 +11717,7 @@
           "rank": 0,
           "dtype": "F64",
           "doc": "The per-candidate scores, ranks and parameters.",
-          "c_pending": "NotImplementedError: mojolearn core C API: cv_results_ is a RESULT: read it with mojolearn_estimator_result(state, 'cv_results_') (core/meta_admit_search.mojo `meta_search_attribute`; the candidates' parameters as indexes into the values given to mojolearn_estimator_grid)"
+          "result": true
         },
         {
           "name": "best_params_",
@@ -11725,7 +11725,7 @@
           "rank": 0,
           "dtype": "I64",
           "doc": "The best candidate's parameters.",
-          "c_pending": "NotImplementedError: mojolearn core C API: best_params_ is a RESULT: read it with mojolearn_estimator_result(state, 'best_params_') (core/meta_admit_search.mojo `meta_search_attribute`)"
+          "result": true
         },
         {
           "name": "best_index_",
@@ -11733,7 +11733,7 @@
           "rank": 0,
           "dtype": "I64",
           "doc": "Index of the best candidate in cv_results_.",
-          "c_pending": "NotImplementedError: mojolearn core C API: best_index_ is a RESULT: read it with mojolearn_estimator_result(state, 'best_index_') (it does not exist for a multi-metric search with refit=False)"
+          "result": true
         },
         {
           "name": "best_score_",
@@ -11741,7 +11741,7 @@
           "rank": 0,
           "dtype": "F64",
           "doc": "Mean cross-validated score of the best candidate.",
-          "c_pending": "NotImplementedError: mojolearn core C API: best_score_ is a RESULT: read it with mojolearn_estimator_result(state, 'best_score_') (it does not exist for a multi-metric search with refit=False)"
+          "result": true
         },
         {
           "name": "n_splits_",
@@ -11749,7 +11749,7 @@
           "rank": 0,
           "dtype": "I64",
           "doc": "Number of cross-validation splits.",
-          "c_pending": "NotImplementedError: mojolearn core C API: n_splits_ is a RESULT: read it with mojolearn_estimator_result(state, 'n_splits_')"
+          "result": true
         },
         {
           "name": "multimetric_",
@@ -11757,7 +11757,7 @@
           "rank": 0,
           "dtype": "I64",
           "doc": "Whether several metrics were scored.",
-          "c_pending": "NotImplementedError: mojolearn core C API: multimetric_ is a RESULT: read it with mojolearn_estimator_result(state, 'multimetric_')"
+          "result": true
         },
         {
           "name": "best_estimator_",
@@ -11765,7 +11765,7 @@
           "rank": 0,
           "dtype": "I64",
           "doc": "The best candidate refit on the whole data.",
-          "c_pending": "NotImplementedError: mojolearn core C API: best_estimator_ is a RESULT: read it with mojolearn_estimator_result(state, 'best_estimator_'): its field best_estimator_ is a NEW state handle of the base's class holding the refit (yours: free it with mojolearn_member_free(family, handle), its field family) (core/meta_admit_search.mojo `_best_estimator`; a meta-estimator base: not served yet)"
+          "result": true
         },
         {
           "name": "scorer_",
@@ -11779,8 +11779,8 @@
       "modules": [
         "model_selection"
       ],
-      "model_file": false,
-      "model_format": null
+      "model_file": true,
+      "model_format": "mojolearn-meta-1"
     },
     {
       "name": "RandomizedSearchCV",
@@ -12118,7 +12118,7 @@
           "rank": 0,
           "dtype": "F64",
           "doc": "The per-candidate scores, ranks and parameters.",
-          "c_pending": "NotImplementedError: mojolearn core C API: cv_results_ is a RESULT: read it with mojolearn_estimator_result(state, 'cv_results_') (core/meta_admit_search.mojo `meta_search_attribute`; the candidates' parameters as indexes into the values given to mojolearn_estimator_grid)"
+          "result": true
         },
         {
           "name": "best_params_",
@@ -12126,7 +12126,7 @@
           "rank": 0,
           "dtype": "I64",
           "doc": "The best candidate's parameters.",
-          "c_pending": "NotImplementedError: mojolearn core C API: best_params_ is a RESULT: read it with mojolearn_estimator_result(state, 'best_params_') (core/meta_admit_search.mojo `meta_search_attribute`)"
+          "result": true
         },
         {
           "name": "best_index_",
@@ -12134,7 +12134,7 @@
           "rank": 0,
           "dtype": "I64",
           "doc": "Index of the best candidate in cv_results_.",
-          "c_pending": "NotImplementedError: mojolearn core C API: best_index_ is a RESULT: read it with mojolearn_estimator_result(state, 'best_index_') (it does not exist for a multi-metric search with refit=False)"
+          "result": true
         },
         {
           "name": "best_score_",
@@ -12142,7 +12142,7 @@
           "rank": 0,
           "dtype": "F64",
           "doc": "Mean cross-validated score of the best candidate.",
-          "c_pending": "NotImplementedError: mojolearn core C API: best_score_ is a RESULT: read it with mojolearn_estimator_result(state, 'best_score_') (it does not exist for a multi-metric search with refit=False)"
+          "result": true
         },
         {
           "name": "n_splits_",
@@ -12150,7 +12150,7 @@
           "rank": 0,
           "dtype": "I64",
           "doc": "Number of cross-validation splits.",
-          "c_pending": "NotImplementedError: mojolearn core C API: n_splits_ is a RESULT: read it with mojolearn_estimator_result(state, 'n_splits_')"
+          "result": true
         },
         {
           "name": "multimetric_",
@@ -12158,7 +12158,7 @@
           "rank": 0,
           "dtype": "I64",
           "doc": "Whether several metrics were scored.",
-          "c_pending": "NotImplementedError: mojolearn core C API: multimetric_ is a RESULT: read it with mojolearn_estimator_result(state, 'multimetric_')"
+          "result": true
         },
         {
           "name": "best_estimator_",
@@ -12166,7 +12166,7 @@
           "rank": 0,
           "dtype": "I64",
           "doc": "The best candidate refit on the whole data.",
-          "c_pending": "NotImplementedError: mojolearn core C API: best_estimator_ is a RESULT: read it with mojolearn_estimator_result(state, 'best_estimator_'): its field best_estimator_ is a NEW state handle of the base's class holding the refit (yours: free it with mojolearn_member_free(family, handle), its field family) (core/meta_admit_search.mojo `_best_estimator`; a meta-estimator base: not served yet)"
+          "result": true
         },
         {
           "name": "scorer_",
@@ -12180,8 +12180,8 @@
       "modules": [
         "model_selection"
       ],
-      "model_file": false,
-      "model_format": null
+      "model_file": true,
+      "model_format": "mojolearn-meta-1"
     },
     {
       "name": "RFE",
@@ -12520,7 +12520,7 @@
           "rank": 0,
           "dtype": "I64",
           "doc": "Estimator fitted on the selected features.",
-          "c_pending": "NotImplementedError: mojolearn core C API: estimator_ is a RESULT: read it with mojolearn_estimator_result(state, 'estimator_'): its field estimator_ is a NEW state handle the caller owns (free it with mojolearn_member_free), labelled with RFE's classes, its field family its family (core/meta_admit_result.mojo)"
+          "result": true
         },
         {
           "name": "numeric_mode_",
@@ -12534,8 +12534,8 @@
       "modules": [
         "feature_selection"
       ],
-      "model_file": false,
-      "model_format": null
+      "model_file": true,
+      "model_format": "mojolearn-meta-1"
     },
     {
       "name": "IterativeImputer",
@@ -12844,7 +12844,7 @@
           "rank": 0,
           "dtype": "I64",
           "doc": "The fitted steps in the order they are applied.",
-          "c_pending": "NotImplementedError: mojolearn core C API: imputation_sequence_ is a RESULT: read it with mojolearn_estimator_result(state, 'imputation_sequence_'): its field imputation_sequence_ holds each step's fitted estimator as a NEW state handle the caller owns, family their families, feat_idx each step's feature, neighbor_feat_idx every step's neighbours one step after the other, neighbor_counts each step's count (core/meta_admit_result.mojo; the built-in estimator's steps are refused in words there)"
+          "result": true
         },
         {
           "name": "numeric_mode_",
@@ -13192,7 +13192,7 @@
           "rank": 1,
           "dtype": "I64",
           "doc": "The fitted clones, in order (fitted on integer class codes).",
-          "c_pending": "NotImplementedError: mojolearn core C API: estimators_ is a RESULT: read it with mojolearn_estimator_result(state, 'estimators_'): its field estimators_ holds NEW state handles the caller owns (free each with mojolearn_member_free), its field family their families (core/meta_admit_result.mojo)"
+          "result": true
         },
         {
           "name": "named_estimators_",
@@ -13200,14 +13200,14 @@
           "rank": 1,
           "dtype": "I64",
           "doc": "The fitted clones by name.",
-          "c_pending": "NotImplementedError: mojolearn core C API: named_estimators_ is a RESULT: read it with mojolearn_estimator_result(state, 'named_estimators_'): one NEW state handle per entry of estimators, in their order (0 for an entry 'drop'), the caller owns them; its field family their families (core/meta_admit_result.mojo)"
+          "result": true
         }
       ],
       "modules": [
         "ensemble"
       ],
-      "model_file": false,
-      "model_format": null
+      "model_file": true,
+      "model_format": "mojolearn-meta-1"
     },
     {
       "name": "VotingRegressor",
@@ -13481,7 +13481,7 @@
           "rank": 1,
           "dtype": "I64",
           "doc": "The fitted clones, in order.",
-          "c_pending": "NotImplementedError: mojolearn core C API: estimators_ is a RESULT: read it with mojolearn_estimator_result(state, 'estimators_'): its field estimators_ holds NEW state handles the caller owns (free each with mojolearn_member_free), its field family their families (core/meta_admit_result.mojo)"
+          "result": true
         },
         {
           "name": "named_estimators_",
@@ -13489,14 +13489,14 @@
           "rank": 1,
           "dtype": "I64",
           "doc": "The fitted clones by name.",
-          "c_pending": "NotImplementedError: mojolearn core C API: named_estimators_ is a RESULT: read it with mojolearn_estimator_result(state, 'named_estimators_'): one NEW state handle per entry of estimators, in their order (0 for an entry 'drop'), the caller owns them; its field family their families (core/meta_admit_result.mojo)"
+          "result": true
         }
       ],
       "modules": [
         "ensemble"
       ],
-      "model_file": false,
-      "model_format": null
+      "model_file": true,
+      "model_format": "mojolearn-meta-1"
     },
     {
       "name": "StackingClassifier",
@@ -13838,7 +13838,7 @@
           "rank": 1,
           "dtype": "I64",
           "doc": "The members refitted on all rows (fitted on integer class codes).",
-          "c_pending": "NotImplementedError: mojolearn core C API: estimators_ is a RESULT: read it with mojolearn_estimator_result(state, 'estimators_'): its field estimators_ holds NEW state handles the caller owns (free each with mojolearn_member_free), its field family their families (core/meta_admit_result.mojo)"
+          "result": true
         },
         {
           "name": "named_estimators_",
@@ -13846,7 +13846,7 @@
           "rank": 1,
           "dtype": "I64",
           "doc": "The fitted members by name.",
-          "c_pending": "NotImplementedError: mojolearn core C API: named_estimators_ is a RESULT: read it with mojolearn_estimator_result(state, 'named_estimators_'): one NEW state handle per entry of estimators, in their order (0 for an entry 'drop'), the caller owns them; its field family their families (core/meta_admit_result.mojo)"
+          "result": true
         },
         {
           "name": "final_estimator_",
@@ -13854,7 +13854,7 @@
           "rank": 0,
           "dtype": "I64",
           "doc": "The fitted final classifier.",
-          "c_pending": "NotImplementedError: mojolearn core C API: final_estimator_ is a RESULT: read it with mojolearn_estimator_result(state, 'final_estimator_'): its field final_estimator_ is a NEW state handle the caller owns (free it with mojolearn_member_free), its field family its family (core/meta_admit_result.mojo)"
+          "result": true
         },
         {
           "name": "stack_method_",
@@ -13867,8 +13867,8 @@
       "modules": [
         "ensemble"
       ],
-      "model_file": false,
-      "model_format": null
+      "model_file": true,
+      "model_format": "mojolearn-meta-1"
     },
     {
       "name": "StackingRegressor",
@@ -14165,7 +14165,7 @@
           "rank": 1,
           "dtype": "I64",
           "doc": "The members refitted on all rows.",
-          "c_pending": "NotImplementedError: mojolearn core C API: estimators_ is a RESULT: read it with mojolearn_estimator_result(state, 'estimators_'): its field estimators_ holds NEW state handles the caller owns (free each with mojolearn_member_free), its field family their families (core/meta_admit_result.mojo)"
+          "result": true
         },
         {
           "name": "named_estimators_",
@@ -14173,7 +14173,7 @@
           "rank": 1,
           "dtype": "I64",
           "doc": "The fitted members by name.",
-          "c_pending": "NotImplementedError: mojolearn core C API: named_estimators_ is a RESULT: read it with mojolearn_estimator_result(state, 'named_estimators_'): one NEW state handle per entry of estimators, in their order (0 for an entry 'drop'), the caller owns them; its field family their families (core/meta_admit_result.mojo)"
+          "result": true
         },
         {
           "name": "final_estimator_",
@@ -14181,7 +14181,7 @@
           "rank": 0,
           "dtype": "I64",
           "doc": "The fitted final regressor.",
-          "c_pending": "NotImplementedError: mojolearn core C API: final_estimator_ is a RESULT: read it with mojolearn_estimator_result(state, 'final_estimator_'): its field final_estimator_ is a NEW state handle the caller owns (free it with mojolearn_member_free), its field family its family (core/meta_admit_result.mojo)"
+          "result": true
         },
         {
           "name": "stack_method_",
@@ -14194,8 +14194,8 @@
       "modules": [
         "ensemble"
       ],
-      "model_file": false,
-      "model_format": null
+      "model_file": true,
+      "model_format": "mojolearn-meta-1"
     },
     {
       "name": "OneVsRestClassifier",
@@ -14413,14 +14413,14 @@
           "rank": 1,
           "dtype": "I64",
           "doc": "The fitted clones, one per class (one in total for two classes).",
-          "c_pending": "NotImplementedError: mojolearn core C API: estimators_ is a RESULT: read it with mojolearn_estimator_result(state, 'estimators_'): its field estimators_ holds NEW state handles the caller owns (free each with mojolearn_member_free), its field family their families (core/meta_admit_result.mojo)"
+          "result": true
         }
       ],
       "modules": [
         "multiclass"
       ],
-      "model_file": false,
-      "model_format": null
+      "model_file": true,
+      "model_format": "mojolearn-meta-1"
     },
     {
       "name": "CalibratedClassifierCV",
@@ -14662,14 +14662,14 @@
           "rank": 1,
           "dtype": "I64",
           "doc": "One (fitted classifier, calibrators) pair per fold, or a single pair when ensemble=False.",
-          "c_pending": "NotImplementedError: mojolearn core C API: calibrated_classifiers_ is a RESULT: read it with mojolearn_estimator_result(state, 'calibrated_classifiers_'): its field calibrated_classifiers_ holds each kept pair's fitted classifier as a NEW state handle the caller owns (its calibrators stay in the state, which predict_proba reads), its field family their families (core/meta_admit_result.mojo)"
+          "result": true
         }
       ],
       "modules": [
         "calibration"
       ],
-      "model_file": false,
-      "model_format": null
+      "model_file": true,
+      "model_format": "mojolearn-meta-1"
     },
     {
       "name": "MultiOutputRegressor",
@@ -14857,14 +14857,14 @@
           "rank": 1,
           "dtype": "I64",
           "doc": "One fitted clone per column of y.",
-          "c_pending": "NotImplementedError: mojolearn core C API: estimators_ is a RESULT: read it with mojolearn_estimator_result(state, 'estimators_'): its field estimators_ holds NEW state handles the caller owns (free each with mojolearn_member_free), its field family their families (core/meta_admit_result.mojo)"
+          "result": true
         }
       ],
       "modules": [
         "multioutput"
       ],
-      "model_file": false,
-      "model_format": null
+      "model_file": true,
+      "model_format": "mojolearn-meta-1"
     },
     {
       "name": "MultiOutputClassifier",
@@ -15075,7 +15075,7 @@
           "rank": 1,
           "dtype": "F64",
           "doc": "The sorted class labels of each output column.",
-          "c_pending": "NotImplementedError: mojolearn core C API: classes_ is a RESULT: read it with mojolearn_estimator_result(state, 'classes_'): its field classes_ holds every output's sorted labels one output after the other (float64), its field class_counts each output's count (core/meta_admit_result.mojo)"
+          "result": true
         },
         {
           "name": "estimators_",
@@ -15083,14 +15083,14 @@
           "rank": 1,
           "dtype": "I64",
           "doc": "One fitted clone per column of y.",
-          "c_pending": "NotImplementedError: mojolearn core C API: estimators_ is a RESULT: read it with mojolearn_estimator_result(state, 'estimators_'): one NEW state handle per output, labelled with that output's classes, the caller owns them; its field family their families (core/meta_admit_result.mojo)"
+          "result": true
         }
       ],
       "modules": [
         "multioutput"
       ],
-      "model_file": false,
-      "model_format": null
+      "model_file": true,
+      "model_format": "mojolearn-meta-1"
     },
     {
       "name": "ExtraTreesClassifier",
@@ -146091,6 +146091,163 @@
           "shape": "[m]",
           "rank": 1,
           "conditional": false
+        }
+      ],
+      "takes_estimator": false,
+      "result_object": false,
+      "entry_result": false,
+      "fixture": null
+    },
+    {
+      "name": "activity_begin",
+      "module": "",
+      "path": "activity_begin",
+      "doc": "Start this library's activity record: from now on it counts the GPU launches, the uploads and downloads and the host tasks its calls make, until activity_end reads it. Returns true, as JSON text. check() uses it to show what each side ran.",
+      "devices": [
+        "cpu",
+        "gpu"
+      ],
+      "modes": [
+        "identical",
+        "fast"
+      ],
+      "c_pending": null,
+      "signature": [],
+      "params": [],
+      "arrays": [],
+      "outputs": [
+        {
+          "name": "value",
+          "kind": "data",
+          "dtype": "U8",
+          "shape": "[m]",
+          "rank": 1,
+          "conditional": false,
+          "text": "json"
+        }
+      ],
+      "takes_estimator": false,
+      "result_object": false,
+      "entry_result": false,
+      "fixture": null
+    },
+    {
+      "name": "activity_end",
+      "module": "",
+      "path": "activity_end",
+      "doc": "Stop this library's activity record and return what it counted since activity_begin: the format word, the launch, upload, download and host-task counts and the names of the kernels and host routines with their counts, as a JSON object.",
+      "devices": [
+        "cpu",
+        "gpu"
+      ],
+      "modes": [
+        "identical",
+        "fast"
+      ],
+      "c_pending": null,
+      "signature": [],
+      "params": [],
+      "arrays": [],
+      "outputs": [
+        {
+          "name": "value",
+          "kind": "data",
+          "dtype": "U8",
+          "shape": "[m]",
+          "rank": 1,
+          "conditional": false,
+          "text": "json"
+        }
+      ],
+      "takes_estimator": false,
+      "result_object": false,
+      "entry_result": false,
+      "fixture": null
+    },
+    {
+      "name": "check_verdict",
+      "module": "",
+      "path": "check_verdict",
+      "doc": "The verdict of check(): compares the outputs of the same call on the GPU library and on the CPU library. MATCH when their digests are equal, else MISMATCH with the first difference (the output count, a dtype, a shape, or the first element whose bytes differ), plus each side's outputs described (shape, dtype, SHA-256, first values). JSON text.",
+      "devices": [
+        "cpu",
+        "gpu"
+      ],
+      "modes": [
+        "identical",
+        "fast"
+      ],
+      "c_pending": null,
+      "signature": [
+        {
+          "name": "gpu",
+          "array": true,
+          "keyword_only": false
+        },
+        {
+          "name": "cpu",
+          "array": true,
+          "keyword_only": false
+        }
+      ],
+      "params": [],
+      "arrays": [
+        {
+          "name": "gpu",
+          "role": "data",
+          "dtypes": [
+            "F32",
+            "F64",
+            "I32",
+            "I64",
+            "U8"
+          ],
+          "cast": null,
+          "cast_from": [],
+          "shape": "[...]",
+          "rank": "any",
+          "optional": true,
+          "inplace": false,
+          "order": "C",
+          "any_rank": true,
+          "list": true,
+          "named": false,
+          "same_rows": true,
+          "min_items": 0
+        },
+        {
+          "name": "cpu",
+          "role": "data",
+          "dtypes": [
+            "F32",
+            "F64",
+            "I32",
+            "I64",
+            "U8"
+          ],
+          "cast": null,
+          "cast_from": [],
+          "shape": "[...]",
+          "rank": "any",
+          "optional": true,
+          "inplace": false,
+          "order": "C",
+          "any_rank": true,
+          "list": true,
+          "named": false,
+          "same_rows": true,
+          "min_items": 0
+        }
+      ],
+      "outputs": [
+        {
+          "name": "value",
+          "kind": "data",
+          "dtype": "U8",
+          "shape": "[m]",
+          "rank": 1,
+          "conditional": false,
+          "text": "json"
         }
       ],
       "takes_estimator": false,

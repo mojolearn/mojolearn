@@ -132,7 +132,7 @@ pub struct FunctionCase {
     pub cases: &'static [FnCase],
 }
 
-pub const SCHEMA_HASH: i64 = 801068633305049757;
+pub const SCHEMA_HASH: i64 = 600546916868639890;
 
 pub static FIXTURES: &[Fixture] = &[
     Fixture {
@@ -7176,12 +7176,12 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         unknown_keyword: "TypeError: default_folds() got an unexpected keyword argument 'bogus'",
         required_arrays: 1,
         owes_case: false,
-        refusal: Some(Refusal { param: "n_splits", value: CaseValue::Int(1), stage: "", text: "cv must specify at least two folds" }),
+        refusal: Some(Refusal { param: "n_splits", value: CaseValue::Int(1), stage: "", text: "ValueError: cv must specify at least two folds" }),
         twice: true,
         cases: &[
             FnCase { source: "checks/oracle_fixtures/model_selection/KFold.oracle case n10_k3 (the default folds of a non-classifier are KFold's unshuffled blocks: model_selection.py:216-218)", values: &[("n_splits", CaseValue::Int(3))], arrays: &[FnArray { key: "y", dtype: "F64", rows: 10, cols: 0, data: &[0.5, 1.5, 2.5, 3.5, 4.5, 5.5, 6.5, 7.5, 8.5, 9.5], texts: &[], shape: &[] }], expect: &[FnExpect { name: "train", values: &[4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 0.0, 1.0, 2.0, 3.0, 7.0, 8.0, 9.0, 0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0], tolerance: 0.0, text: None, dtype: None, shape: None }, FnExpect { name: "train_ends", values: &[6.0, 13.0, 20.0], tolerance: 0.0, text: None, dtype: None, shape: None }, FnExpect { name: "test", values: &[0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0], tolerance: 0.0, text: None, dtype: None, shape: None }, FnExpect { name: "test_ends", values: &[4.0, 7.0, 10.0], tolerance: 0.0, text: None, dtype: None, shape: None }], refusal: None },
             FnCase { source: "bindings/msel_split_door.mojo:535-536 (msel_default_folds: more folds than samples)", values: &[("n_splits", CaseValue::Int(11))], arrays: &[FnArray { key: "y", dtype: "I64", rows: 10, cols: 0, data: &[0.0, 1.0, 0.0, 1.0, 0.0, 1.0, 0.0, 1.0, 0.0, 1.0], texts: &[], shape: &[] }], expect: &[], refusal: Some("cv cannot exceed the number of samples") },
-            FnCase { source: "bindings/msel_split_door.mojo:533-534 (audit p3-f8: a bool n_splits)", values: &[("n_splits", CaseValue::Bool(true))], arrays: &[FnArray { key: "y", dtype: "I64", rows: 4, cols: 0, data: &[0.0, 1.0, 0.0, 1.0], texts: &[], shape: &[] }], expect: &[], refusal: Some("cv must specify at least two folds") },
+            FnCase { source: "bindings/msel_split_door.mojo:533-534 (audit p3-f8: a bool n_splits)", values: &[("n_splits", CaseValue::Bool(true))], arrays: &[FnArray { key: "y", dtype: "I64", rows: 4, cols: 0, data: &[0.0, 1.0, 0.0, 1.0], texts: &[], shape: &[] }], expect: &[], refusal: Some("ValueError: cv must specify at least two folds") },
         ],
     },
     FunctionCase {
@@ -7193,7 +7193,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "shuffle", value: CaseValue::Int(1), stage: "", text: "TypeError: shuffle must be True or False" }),
         twice: true,
         cases: &[
-            FnCase { source: "bindings/msel_split_door.mojo:291-295 (msel_new_kfold: msel_check_splits' words, as KFold's schema min text, core/schema/split.json KFold n_splits)", values: &[("cv", CaseValue::Int(1))], arrays: &[], expect: &[], refusal: Some("k-fold cross-validation requires at least one train/test split by setting n_splits=2 or more, got n_splits=1.") },
+            FnCase { source: "bindings/msel_split_door.mojo:291-295 (msel_new_kfold: msel_check_splits' words, as KFold's schema min text, core/schema/split.json KFold n_splits)", values: &[("cv", CaseValue::Int(1))], arrays: &[], expect: &[], refusal: Some("ValueError: k-fold cross-validation requires at least one train/test split by setting n_splits=2 or more, got n_splits=1.") },
             FnCase { source: "bindings/msel_split_door.mojo:1393, :1424-1425 (audit p3-f8: a float cv is not integral)", values: &[("cv", CaseValue::Float(5.0))], arrays: &[], expect: &[], refusal: Some("TypeError: cv must be an integer, native splitter, or list/tuple of index pairs; Python protocols cannot execute") },
             FnCase { source: "bindings/msel_split_door.mojo:1393, :1424-1425 (audit p3-f8: a bool cv is excluded from the int path)", values: &[("cv", CaseValue::Bool(true))], arrays: &[], expect: &[], refusal: Some("TypeError: cv must be an integer, native splitter, or list/tuple of index pairs; Python protocols cannot execute") },
             FnCase { source: "bindings/msel_split_door.mojo:1392, :295-297 (audit p3-f8: None is 5 folds, then KFold's exact-bool shuffle check)", values: &[("cv", CaseValue::None), ("shuffle", CaseValue::Str("yes"))], arrays: &[], expect: &[], refusal: Some("TypeError: shuffle must be True or False") },
@@ -8102,6 +8102,36 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         owes_case: false,
         refusal: None,
         twice: false,
+        cases: &[],
+    },
+    FunctionCase {
+        path: "activity_begin",
+        skip: None,
+        unknown_keyword: "TypeError: activity_begin() got an unexpected keyword argument 'bogus'",
+        required_arrays: 0,
+        owes_case: true,
+        refusal: None,
+        twice: true,
+        cases: &[],
+    },
+    FunctionCase {
+        path: "activity_end",
+        skip: None,
+        unknown_keyword: "TypeError: activity_end() got an unexpected keyword argument 'bogus'",
+        required_arrays: 0,
+        owes_case: true,
+        refusal: None,
+        twice: true,
+        cases: &[],
+    },
+    FunctionCase {
+        path: "check_verdict",
+        skip: None,
+        unknown_keyword: "TypeError: check_verdict() got an unexpected keyword argument 'bogus'",
+        required_arrays: 0,
+        owes_case: true,
+        refusal: None,
+        twice: true,
         cases: &[],
     },
     FunctionCase {

@@ -726,6 +726,12 @@ comptime FN_SET_NUMERIC_PROFILE = "set_numeric_profile"
 comptime FN_NUMERIC_PROFILES = "numeric_profiles"
 #: Measured speed of a numeric profile relative to 'fp32_v1': with vendor None an object from vendor to its row; with a vendor ('metal', 'cuda' or 'hip') that vendor's row, or null when it was not measured. A row's 'over' is the range of the profile's time over fp32_v1's on the same shapes. JSON text.
 comptime FN_NUMERIC_PROFILE_MEASURED = "numeric_profile_measured"
+#: Start this library's activity record: from now on it counts the GPU launches, the uploads and downloads and the host tasks its calls make, until activity_end reads it. Returns true, as JSON text. check() uses it to show what each side ran.
+comptime FN_ACTIVITY_BEGIN = "activity_begin"
+#: Stop this library's activity record and return what it counted since activity_begin: the format word, the launch, upload, download and host-task counts and the names of the kernels and host routines with their counts, as a JSON object.
+comptime FN_ACTIVITY_END = "activity_end"
+#: The verdict of check(): compares the outputs of the same call on the GPU library and on the CPU library. MATCH when their digests are equal, else MISMATCH with the first difference (the output count, a dtype, a shape, or the first element whose bytes differ), plus each side's outputs described (shape, dtype, SHA-256, first values). JSON text.
+comptime FN_CHECK_VERDICT = "check_verdict"
 #: Optimal weight-of-evidence binning of every feature against a binary target (optbinning's OptimalBinning per column).
 comptime FN_WOE_BINNING = "woe_binning"
 #: Transform values to the WoE, event rate or bin index of their bin (optbinning's OptimalBinning.transform).

@@ -14,49 +14,49 @@
 //   ComBat.mean_only_: no typed accessor for dtype BOOL: read it with Attribute
 //   LinearDiscriminantAnalysis.numeric_mode_: no typed accessor for dtype text: read it with Attribute
 //   QuadraticDiscriminantAnalysis.numeric_mode_: no typed accessor for dtype text: read it with Attribute
-//   BaggingClassifier.estimators_: C path: NotImplementedError: mojolearn core C API: estimators_ is a RESULT: read it with mojolearn_estimator_result(state, 'estimators_'): its field estimators_ holds NEW state handles the caller owns (free each with mojolearn_member_free), its field family their families (core/meta_admit_result.mojo; THE BATCHED ROUTE's one forest is refused in words there)
-//   BaggingRegressor.estimators_: C path: NotImplementedError: mojolearn core C API: estimators_ is a RESULT: read it with mojolearn_estimator_result(state, 'estimators_'): its field estimators_ holds NEW state handles the caller owns (free each with mojolearn_member_free), its field family their families (core/meta_admit_result.mojo; THE BATCHED ROUTE's one forest is refused in words there)
-//   AdaBoostClassifier.estimators_: C path: NotImplementedError: mojolearn core C API: estimators_ is a RESULT: read it with mojolearn_estimator_result(state, 'estimators_'): its field estimators_ holds NEW state handles the caller owns (free each with mojolearn_member_free), its field family their families (core/meta_admit_result.mojo)
-//   AdaBoostRegressor.estimators_: C path: NotImplementedError: mojolearn core C API: estimators_ is a RESULT: read it with mojolearn_estimator_result(state, 'estimators_'): its field estimators_ holds NEW state handles the caller owns (free each with mojolearn_member_free), its field family their families (core/meta_admit_result.mojo)
-//   GridSearchCV.cv_results_: C path: NotImplementedError: mojolearn core C API: cv_results_ is a RESULT: read it with mojolearn_estimator_result(state, 'cv_results_') (core/meta_admit_search.mojo `meta_search_attribute`; the candidates' parameters as indexes into the values given to mojolearn_estimator_grid)
-//   GridSearchCV.best_params_: C path: NotImplementedError: mojolearn core C API: best_params_ is a RESULT: read it with mojolearn_estimator_result(state, 'best_params_') (core/meta_admit_search.mojo `meta_search_attribute`)
-//   GridSearchCV.best_index_: C path: NotImplementedError: mojolearn core C API: best_index_ is a RESULT: read it with mojolearn_estimator_result(state, 'best_index_') (it does not exist for a multi-metric search with refit=False)
-//   GridSearchCV.best_score_: C path: NotImplementedError: mojolearn core C API: best_score_ is a RESULT: read it with mojolearn_estimator_result(state, 'best_score_') (it does not exist for a multi-metric search with refit=False)
-//   GridSearchCV.n_splits_: C path: NotImplementedError: mojolearn core C API: n_splits_ is a RESULT: read it with mojolearn_estimator_result(state, 'n_splits_')
-//   GridSearchCV.multimetric_: C path: NotImplementedError: mojolearn core C API: multimetric_ is a RESULT: read it with mojolearn_estimator_result(state, 'multimetric_')
-//   GridSearchCV.best_estimator_: C path: NotImplementedError: mojolearn core C API: best_estimator_ is a RESULT: read it with mojolearn_estimator_result(state, 'best_estimator_'): its field best_estimator_ is a NEW state handle of the base's class holding the refit (yours: free it with mojolearn_member_free(family, handle), its field family) (core/meta_admit_search.mojo `_best_estimator`; a meta-estimator base: not served yet)
+//   BaggingClassifier.estimators_: a RESULT attribute (mojolearn_estimator_result): no Go reader of its fields here yet
+//   BaggingRegressor.estimators_: a RESULT attribute (mojolearn_estimator_result): no Go reader of its fields here yet
+//   AdaBoostClassifier.estimators_: a RESULT attribute (mojolearn_estimator_result): no Go reader of its fields here yet
+//   AdaBoostRegressor.estimators_: a RESULT attribute (mojolearn_estimator_result): no Go reader of its fields here yet
+//   GridSearchCV.cv_results_: a RESULT attribute (mojolearn_estimator_result): no Go reader of its fields here yet
+//   GridSearchCV.best_params_: a RESULT attribute (mojolearn_estimator_result): no Go reader of its fields here yet
+//   GridSearchCV.best_index_: a RESULT attribute (mojolearn_estimator_result): no Go reader of its fields here yet
+//   GridSearchCV.best_score_: a RESULT attribute (mojolearn_estimator_result): no Go reader of its fields here yet
+//   GridSearchCV.n_splits_: a RESULT attribute (mojolearn_estimator_result): no Go reader of its fields here yet
+//   GridSearchCV.multimetric_: a RESULT attribute (mojolearn_estimator_result): no Go reader of its fields here yet
+//   GridSearchCV.best_estimator_: a RESULT attribute (mojolearn_estimator_result): no Go reader of its fields here yet
 //   GridSearchCV.scorer_: C path: NotImplementedError: mojolearn core C API: scorer_ has no C form (a scorer object); the scorer names are get_param('scoring')
-//   RandomizedSearchCV.cv_results_: C path: NotImplementedError: mojolearn core C API: cv_results_ is a RESULT: read it with mojolearn_estimator_result(state, 'cv_results_') (core/meta_admit_search.mojo `meta_search_attribute`; the candidates' parameters as indexes into the values given to mojolearn_estimator_grid)
-//   RandomizedSearchCV.best_params_: C path: NotImplementedError: mojolearn core C API: best_params_ is a RESULT: read it with mojolearn_estimator_result(state, 'best_params_') (core/meta_admit_search.mojo `meta_search_attribute`)
-//   RandomizedSearchCV.best_index_: C path: NotImplementedError: mojolearn core C API: best_index_ is a RESULT: read it with mojolearn_estimator_result(state, 'best_index_') (it does not exist for a multi-metric search with refit=False)
-//   RandomizedSearchCV.best_score_: C path: NotImplementedError: mojolearn core C API: best_score_ is a RESULT: read it with mojolearn_estimator_result(state, 'best_score_') (it does not exist for a multi-metric search with refit=False)
-//   RandomizedSearchCV.n_splits_: C path: NotImplementedError: mojolearn core C API: n_splits_ is a RESULT: read it with mojolearn_estimator_result(state, 'n_splits_')
-//   RandomizedSearchCV.multimetric_: C path: NotImplementedError: mojolearn core C API: multimetric_ is a RESULT: read it with mojolearn_estimator_result(state, 'multimetric_')
-//   RandomizedSearchCV.best_estimator_: C path: NotImplementedError: mojolearn core C API: best_estimator_ is a RESULT: read it with mojolearn_estimator_result(state, 'best_estimator_'): its field best_estimator_ is a NEW state handle of the base's class holding the refit (yours: free it with mojolearn_member_free(family, handle), its field family) (core/meta_admit_search.mojo `_best_estimator`; a meta-estimator base: not served yet)
+//   RandomizedSearchCV.cv_results_: a RESULT attribute (mojolearn_estimator_result): no Go reader of its fields here yet
+//   RandomizedSearchCV.best_params_: a RESULT attribute (mojolearn_estimator_result): no Go reader of its fields here yet
+//   RandomizedSearchCV.best_index_: a RESULT attribute (mojolearn_estimator_result): no Go reader of its fields here yet
+//   RandomizedSearchCV.best_score_: a RESULT attribute (mojolearn_estimator_result): no Go reader of its fields here yet
+//   RandomizedSearchCV.n_splits_: a RESULT attribute (mojolearn_estimator_result): no Go reader of its fields here yet
+//   RandomizedSearchCV.multimetric_: a RESULT attribute (mojolearn_estimator_result): no Go reader of its fields here yet
+//   RandomizedSearchCV.best_estimator_: a RESULT attribute (mojolearn_estimator_result): no Go reader of its fields here yet
 //   RandomizedSearchCV.scorer_: C path: NotImplementedError: mojolearn core C API: scorer_ has no C form (a scorer object); the scorer names are get_param('scoring')
 //   RFE.support_: no typed accessor for dtype BOOL: read it with Attribute
-//   RFE.estimator_: C path: NotImplementedError: mojolearn core C API: estimator_ is a RESULT: read it with mojolearn_estimator_result(state, 'estimator_'): its field estimator_ is a NEW state handle the caller owns (free it with mojolearn_member_free), labelled with RFE's classes, its field family its family (core/meta_admit_result.mojo)
+//   RFE.estimator_: a RESULT attribute (mojolearn_estimator_result): no Go reader of its fields here yet
 //   RFE.numeric_mode_: C path: AttributeError: mojolearn core C API: RFE.numeric_mode_ is not served yet (the library's own mode: the runtime function numeric_mode of lane F9 answers it for every state of this library)
 //   IterativeImputer.initial_imputer_: C path: NotImplementedError: mojolearn core C API: IterativeImputer.initial_imputer_ is not handed out as a state yet (owed: a SimpleImputer state made from the kept statistics_, the Prep member's IMPORT of its statistics block; core/meta_iterimp_owner.mojo keeps them; mojolearn_estimator_result(state, 'initial_imputer_') answers these words)
-//   IterativeImputer.imputation_sequence_: C path: NotImplementedError: mojolearn core C API: imputation_sequence_ is a RESULT: read it with mojolearn_estimator_result(state, 'imputation_sequence_'): its field imputation_sequence_ holds each step's fitted estimator as a NEW state handle the caller owns, family their families, feat_idx each step's feature, neighbor_feat_idx every step's neighbours one step after the other, neighbor_counts each step's count (core/meta_admit_result.mojo; the built-in estimator's steps are refused in words there)
+//   IterativeImputer.imputation_sequence_: a RESULT attribute (mojolearn_estimator_result): no Go reader of its fields here yet
 //   IterativeImputer.numeric_mode_: C path: AttributeError: mojolearn core C API: IterativeImputer.numeric_mode_ is not served yet (the library's own mode: the runtime function numeric_mode of lane F9 answers it for every state of this library)
-//   VotingClassifier.estimators_: C path: NotImplementedError: mojolearn core C API: estimators_ is a RESULT: read it with mojolearn_estimator_result(state, 'estimators_'): its field estimators_ holds NEW state handles the caller owns (free each with mojolearn_member_free), its field family their families (core/meta_admit_result.mojo)
-//   VotingClassifier.named_estimators_: C path: NotImplementedError: mojolearn core C API: named_estimators_ is a RESULT: read it with mojolearn_estimator_result(state, 'named_estimators_'): one NEW state handle per entry of estimators, in their order (0 for an entry 'drop'), the caller owns them; its field family their families (core/meta_admit_result.mojo)
-//   VotingRegressor.estimators_: C path: NotImplementedError: mojolearn core C API: estimators_ is a RESULT: read it with mojolearn_estimator_result(state, 'estimators_'): its field estimators_ holds NEW state handles the caller owns (free each with mojolearn_member_free), its field family their families (core/meta_admit_result.mojo)
-//   VotingRegressor.named_estimators_: C path: NotImplementedError: mojolearn core C API: named_estimators_ is a RESULT: read it with mojolearn_estimator_result(state, 'named_estimators_'): one NEW state handle per entry of estimators, in their order (0 for an entry 'drop'), the caller owns them; its field family their families (core/meta_admit_result.mojo)
-//   StackingClassifier.estimators_: C path: NotImplementedError: mojolearn core C API: estimators_ is a RESULT: read it with mojolearn_estimator_result(state, 'estimators_'): its field estimators_ holds NEW state handles the caller owns (free each with mojolearn_member_free), its field family their families (core/meta_admit_result.mojo)
-//   StackingClassifier.named_estimators_: C path: NotImplementedError: mojolearn core C API: named_estimators_ is a RESULT: read it with mojolearn_estimator_result(state, 'named_estimators_'): one NEW state handle per entry of estimators, in their order (0 for an entry 'drop'), the caller owns them; its field family their families (core/meta_admit_result.mojo)
-//   StackingClassifier.final_estimator_: C path: NotImplementedError: mojolearn core C API: final_estimator_ is a RESULT: read it with mojolearn_estimator_result(state, 'final_estimator_'): its field final_estimator_ is a NEW state handle the caller owns (free it with mojolearn_member_free), its field family its family (core/meta_admit_result.mojo)
+//   VotingClassifier.estimators_: a RESULT attribute (mojolearn_estimator_result): no Go reader of its fields here yet
+//   VotingClassifier.named_estimators_: a RESULT attribute (mojolearn_estimator_result): no Go reader of its fields here yet
+//   VotingRegressor.estimators_: a RESULT attribute (mojolearn_estimator_result): no Go reader of its fields here yet
+//   VotingRegressor.named_estimators_: a RESULT attribute (mojolearn_estimator_result): no Go reader of its fields here yet
+//   StackingClassifier.estimators_: a RESULT attribute (mojolearn_estimator_result): no Go reader of its fields here yet
+//   StackingClassifier.named_estimators_: a RESULT attribute (mojolearn_estimator_result): no Go reader of its fields here yet
+//   StackingClassifier.final_estimator_: a RESULT attribute (mojolearn_estimator_result): no Go reader of its fields here yet
 //   StackingClassifier.stack_method_: no typed accessor for dtype text: read it with Attribute
-//   StackingRegressor.estimators_: C path: NotImplementedError: mojolearn core C API: estimators_ is a RESULT: read it with mojolearn_estimator_result(state, 'estimators_'): its field estimators_ holds NEW state handles the caller owns (free each with mojolearn_member_free), its field family their families (core/meta_admit_result.mojo)
-//   StackingRegressor.named_estimators_: C path: NotImplementedError: mojolearn core C API: named_estimators_ is a RESULT: read it with mojolearn_estimator_result(state, 'named_estimators_'): one NEW state handle per entry of estimators, in their order (0 for an entry 'drop'), the caller owns them; its field family their families (core/meta_admit_result.mojo)
-//   StackingRegressor.final_estimator_: C path: NotImplementedError: mojolearn core C API: final_estimator_ is a RESULT: read it with mojolearn_estimator_result(state, 'final_estimator_'): its field final_estimator_ is a NEW state handle the caller owns (free it with mojolearn_member_free), its field family its family (core/meta_admit_result.mojo)
+//   StackingRegressor.estimators_: a RESULT attribute (mojolearn_estimator_result): no Go reader of its fields here yet
+//   StackingRegressor.named_estimators_: a RESULT attribute (mojolearn_estimator_result): no Go reader of its fields here yet
+//   StackingRegressor.final_estimator_: a RESULT attribute (mojolearn_estimator_result): no Go reader of its fields here yet
 //   StackingRegressor.stack_method_: no typed accessor for dtype text: read it with Attribute
-//   OneVsRestClassifier.estimators_: C path: NotImplementedError: mojolearn core C API: estimators_ is a RESULT: read it with mojolearn_estimator_result(state, 'estimators_'): its field estimators_ holds NEW state handles the caller owns (free each with mojolearn_member_free), its field family their families (core/meta_admit_result.mojo)
-//   CalibratedClassifierCV.calibrated_classifiers_: C path: NotImplementedError: mojolearn core C API: calibrated_classifiers_ is a RESULT: read it with mojolearn_estimator_result(state, 'calibrated_classifiers_'): its field calibrated_classifiers_ holds each kept pair's fitted classifier as a NEW state handle the caller owns (its calibrators stay in the state, which predict_proba reads), its field family their families (core/meta_admit_result.mojo)
-//   MultiOutputRegressor.estimators_: C path: NotImplementedError: mojolearn core C API: estimators_ is a RESULT: read it with mojolearn_estimator_result(state, 'estimators_'): its field estimators_ holds NEW state handles the caller owns (free each with mojolearn_member_free), its field family their families (core/meta_admit_result.mojo)
-//   MultiOutputClassifier.classes_: C path: NotImplementedError: mojolearn core C API: classes_ is a RESULT: read it with mojolearn_estimator_result(state, 'classes_'): its field classes_ holds every output's sorted labels one output after the other (float64), its field class_counts each output's count (core/meta_admit_result.mojo)
-//   MultiOutputClassifier.estimators_: C path: NotImplementedError: mojolearn core C API: estimators_ is a RESULT: read it with mojolearn_estimator_result(state, 'estimators_'): one NEW state handle per output, labelled with that output's classes, the caller owns them; its field family their families (core/meta_admit_result.mojo)
+//   OneVsRestClassifier.estimators_: a RESULT attribute (mojolearn_estimator_result): no Go reader of its fields here yet
+//   CalibratedClassifierCV.calibrated_classifiers_: a RESULT attribute (mojolearn_estimator_result): no Go reader of its fields here yet
+//   MultiOutputRegressor.estimators_: a RESULT attribute (mojolearn_estimator_result): no Go reader of its fields here yet
+//   MultiOutputClassifier.classes_: a RESULT attribute (mojolearn_estimator_result): no Go reader of its fields here yet
+//   MultiOutputClassifier.estimators_: a RESULT attribute (mojolearn_estimator_result): no Go reader of its fields here yet
 //   ExtraTreesClassifier.inference_engine_: no typed accessor for dtype text: read it with Attribute
 //   ExtraTreesRegressor.inference_engine_: no typed accessor for dtype text: read it with Attribute
 //   RealSHT.csphase: no typed accessor for dtype BOOL: read it with Attribute
@@ -223,7 +223,7 @@ package mojolearn
 // built from others.
 const abiVersion = 11
 
-const schemaHash int64 = 801068633305049757
+const schemaHash int64 = 600546916868639890
 
 // PackageVersion is the Mojolearn version these wrappers were generated with (CoreVersion answers the loaded library's).
 const PackageVersion = "0.9.1"
@@ -6706,7 +6706,23 @@ func RestoreBaggingClassifier(s *SavedState) (*BaggingClassifier, error) {
 	return &BaggingClassifier{m}, nil
 }
 
-// (No LoadBaggingClassifier: the model file does not serve BaggingClassifier; its MarshalBinary and WriteFile are refused in the core's words.)
+// LoadBaggingClassifier makes a fitted BaggingClassifier from a model file's bytes (MarshalBinary, or the Python package's save): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1.
+func LoadBaggingClassifier(data []byte) (*BaggingClassifier, error) {
+	m, err := loadModel("BaggingClassifier", data)
+	if err != nil {
+		return nil, err
+	}
+	return &BaggingClassifier{m}, nil
+}
+
+// LoadBaggingClassifierFile is LoadBaggingClassifier of the model file at path (WriteFile).
+func LoadBaggingClassifierFile(path string) (*BaggingClassifier, error) {
+	m, err := loadModelFile("BaggingClassifier", path)
+	if err != nil {
+		return nil, err
+	}
+	return &BaggingClassifier{m}, nil
+}
 
 // Clone returns scikit-learn's clone of the model: a new unfitted BaggingClassifier of the same parameters, which the caller owns.
 func (e *BaggingClassifier) Clone() (*BaggingClassifier, error) {
@@ -6907,7 +6923,23 @@ func RestoreBaggingRegressor(s *SavedState) (*BaggingRegressor, error) {
 	return &BaggingRegressor{m}, nil
 }
 
-// (No LoadBaggingRegressor: the model file does not serve BaggingRegressor; its MarshalBinary and WriteFile are refused in the core's words.)
+// LoadBaggingRegressor makes a fitted BaggingRegressor from a model file's bytes (MarshalBinary, or the Python package's save): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1.
+func LoadBaggingRegressor(data []byte) (*BaggingRegressor, error) {
+	m, err := loadModel("BaggingRegressor", data)
+	if err != nil {
+		return nil, err
+	}
+	return &BaggingRegressor{m}, nil
+}
+
+// LoadBaggingRegressorFile is LoadBaggingRegressor of the model file at path (WriteFile).
+func LoadBaggingRegressorFile(path string) (*BaggingRegressor, error) {
+	m, err := loadModelFile("BaggingRegressor", path)
+	if err != nil {
+		return nil, err
+	}
+	return &BaggingRegressor{m}, nil
+}
 
 // Clone returns scikit-learn's clone of the model: a new unfitted BaggingRegressor of the same parameters, which the caller owns.
 func (e *BaggingRegressor) Clone() (*BaggingRegressor, error) {
@@ -7091,7 +7123,23 @@ func RestoreAdaBoostClassifier(s *SavedState) (*AdaBoostClassifier, error) {
 	return &AdaBoostClassifier{m}, nil
 }
 
-// (No LoadAdaBoostClassifier: the model file does not serve AdaBoostClassifier; its MarshalBinary and WriteFile are refused in the core's words.)
+// LoadAdaBoostClassifier makes a fitted AdaBoostClassifier from a model file's bytes (MarshalBinary, or the Python package's save): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1.
+func LoadAdaBoostClassifier(data []byte) (*AdaBoostClassifier, error) {
+	m, err := loadModel("AdaBoostClassifier", data)
+	if err != nil {
+		return nil, err
+	}
+	return &AdaBoostClassifier{m}, nil
+}
+
+// LoadAdaBoostClassifierFile is LoadAdaBoostClassifier of the model file at path (WriteFile).
+func LoadAdaBoostClassifierFile(path string) (*AdaBoostClassifier, error) {
+	m, err := loadModelFile("AdaBoostClassifier", path)
+	if err != nil {
+		return nil, err
+	}
+	return &AdaBoostClassifier{m}, nil
+}
 
 // Clone returns scikit-learn's clone of the model: a new unfitted AdaBoostClassifier of the same parameters, which the caller owns.
 func (e *AdaBoostClassifier) Clone() (*AdaBoostClassifier, error) {
@@ -7263,7 +7311,23 @@ func RestoreAdaBoostRegressor(s *SavedState) (*AdaBoostRegressor, error) {
 	return &AdaBoostRegressor{m}, nil
 }
 
-// (No LoadAdaBoostRegressor: the model file does not serve AdaBoostRegressor; its MarshalBinary and WriteFile are refused in the core's words.)
+// LoadAdaBoostRegressor makes a fitted AdaBoostRegressor from a model file's bytes (MarshalBinary, or the Python package's save): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1.
+func LoadAdaBoostRegressor(data []byte) (*AdaBoostRegressor, error) {
+	m, err := loadModel("AdaBoostRegressor", data)
+	if err != nil {
+		return nil, err
+	}
+	return &AdaBoostRegressor{m}, nil
+}
+
+// LoadAdaBoostRegressorFile is LoadAdaBoostRegressor of the model file at path (WriteFile).
+func LoadAdaBoostRegressorFile(path string) (*AdaBoostRegressor, error) {
+	m, err := loadModelFile("AdaBoostRegressor", path)
+	if err != nil {
+		return nil, err
+	}
+	return &AdaBoostRegressor{m}, nil
+}
 
 // Clone returns scikit-learn's clone of the model: a new unfitted AdaBoostRegressor of the same parameters, which the caller owns.
 func (e *AdaBoostRegressor) Clone() (*AdaBoostRegressor, error) {
@@ -7407,7 +7471,23 @@ func RestoreGridSearchCV(s *SavedState) (*GridSearchCV, error) {
 	return &GridSearchCV{m}, nil
 }
 
-// (No LoadGridSearchCV: the model file does not serve GridSearchCV; its MarshalBinary and WriteFile are refused in the core's words.)
+// LoadGridSearchCV makes a fitted GridSearchCV from a model file's bytes (MarshalBinary, or the Python package's save): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1.
+func LoadGridSearchCV(data []byte) (*GridSearchCV, error) {
+	m, err := loadModel("GridSearchCV", data)
+	if err != nil {
+		return nil, err
+	}
+	return &GridSearchCV{m}, nil
+}
+
+// LoadGridSearchCVFile is LoadGridSearchCV of the model file at path (WriteFile).
+func LoadGridSearchCVFile(path string) (*GridSearchCV, error) {
+	m, err := loadModelFile("GridSearchCV", path)
+	if err != nil {
+		return nil, err
+	}
+	return &GridSearchCV{m}, nil
+}
 
 // Clone returns scikit-learn's clone of the model: a new unfitted GridSearchCV of the same parameters, which the caller owns.
 func (e *GridSearchCV) Clone() (*GridSearchCV, error) {
@@ -7589,7 +7669,23 @@ func RestoreRandomizedSearchCV(s *SavedState) (*RandomizedSearchCV, error) {
 	return &RandomizedSearchCV{m}, nil
 }
 
-// (No LoadRandomizedSearchCV: the model file does not serve RandomizedSearchCV; its MarshalBinary and WriteFile are refused in the core's words.)
+// LoadRandomizedSearchCV makes a fitted RandomizedSearchCV from a model file's bytes (MarshalBinary, or the Python package's save): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1.
+func LoadRandomizedSearchCV(data []byte) (*RandomizedSearchCV, error) {
+	m, err := loadModel("RandomizedSearchCV", data)
+	if err != nil {
+		return nil, err
+	}
+	return &RandomizedSearchCV{m}, nil
+}
+
+// LoadRandomizedSearchCVFile is LoadRandomizedSearchCV of the model file at path (WriteFile).
+func LoadRandomizedSearchCVFile(path string) (*RandomizedSearchCV, error) {
+	m, err := loadModelFile("RandomizedSearchCV", path)
+	if err != nil {
+		return nil, err
+	}
+	return &RandomizedSearchCV{m}, nil
+}
 
 // Clone returns scikit-learn's clone of the model: a new unfitted RandomizedSearchCV of the same parameters, which the caller owns.
 func (e *RandomizedSearchCV) Clone() (*RandomizedSearchCV, error) {
@@ -7786,7 +7882,23 @@ func RestoreRFE(s *SavedState) (*RFE, error) {
 	return &RFE{m}, nil
 }
 
-// (No LoadRFE: the model file does not serve RFE; its MarshalBinary and WriteFile are refused in the core's words.)
+// LoadRFE makes a fitted RFE from a model file's bytes (MarshalBinary, or the Python package's save): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1.
+func LoadRFE(data []byte) (*RFE, error) {
+	m, err := loadModel("RFE", data)
+	if err != nil {
+		return nil, err
+	}
+	return &RFE{m}, nil
+}
+
+// LoadRFEFile is LoadRFE of the model file at path (WriteFile).
+func LoadRFEFile(path string) (*RFE, error) {
+	m, err := loadModelFile("RFE", path)
+	if err != nil {
+		return nil, err
+	}
+	return &RFE{m}, nil
+}
 
 // Clone returns scikit-learn's clone of the model: a new unfitted RFE of the same parameters, which the caller owns.
 func (e *RFE) Clone() (*RFE, error) {
@@ -8157,7 +8269,23 @@ func RestoreVotingClassifier(s *SavedState) (*VotingClassifier, error) {
 	return &VotingClassifier{m}, nil
 }
 
-// (No LoadVotingClassifier: the model file does not serve VotingClassifier; its MarshalBinary and WriteFile are refused in the core's words.)
+// LoadVotingClassifier makes a fitted VotingClassifier from a model file's bytes (MarshalBinary, or the Python package's save): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1.
+func LoadVotingClassifier(data []byte) (*VotingClassifier, error) {
+	m, err := loadModel("VotingClassifier", data)
+	if err != nil {
+		return nil, err
+	}
+	return &VotingClassifier{m}, nil
+}
+
+// LoadVotingClassifierFile is LoadVotingClassifier of the model file at path (WriteFile).
+func LoadVotingClassifierFile(path string) (*VotingClassifier, error) {
+	m, err := loadModelFile("VotingClassifier", path)
+	if err != nil {
+		return nil, err
+	}
+	return &VotingClassifier{m}, nil
+}
 
 // Clone returns scikit-learn's clone of the model: a new unfitted VotingClassifier of the same parameters, which the caller owns.
 func (e *VotingClassifier) Clone() (*VotingClassifier, error) {
@@ -8330,7 +8458,23 @@ func RestoreVotingRegressor(s *SavedState) (*VotingRegressor, error) {
 	return &VotingRegressor{m}, nil
 }
 
-// (No LoadVotingRegressor: the model file does not serve VotingRegressor; its MarshalBinary and WriteFile are refused in the core's words.)
+// LoadVotingRegressor makes a fitted VotingRegressor from a model file's bytes (MarshalBinary, or the Python package's save): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1.
+func LoadVotingRegressor(data []byte) (*VotingRegressor, error) {
+	m, err := loadModel("VotingRegressor", data)
+	if err != nil {
+		return nil, err
+	}
+	return &VotingRegressor{m}, nil
+}
+
+// LoadVotingRegressorFile is LoadVotingRegressor of the model file at path (WriteFile).
+func LoadVotingRegressorFile(path string) (*VotingRegressor, error) {
+	m, err := loadModelFile("VotingRegressor", path)
+	if err != nil {
+		return nil, err
+	}
+	return &VotingRegressor{m}, nil
+}
 
 // Clone returns scikit-learn's clone of the model: a new unfitted VotingRegressor of the same parameters, which the caller owns.
 func (e *VotingRegressor) Clone() (*VotingRegressor, error) {
@@ -8476,7 +8620,23 @@ func RestoreStackingClassifier(s *SavedState) (*StackingClassifier, error) {
 	return &StackingClassifier{m}, nil
 }
 
-// (No LoadStackingClassifier: the model file does not serve StackingClassifier; its MarshalBinary and WriteFile are refused in the core's words.)
+// LoadStackingClassifier makes a fitted StackingClassifier from a model file's bytes (MarshalBinary, or the Python package's save): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1.
+func LoadStackingClassifier(data []byte) (*StackingClassifier, error) {
+	m, err := loadModel("StackingClassifier", data)
+	if err != nil {
+		return nil, err
+	}
+	return &StackingClassifier{m}, nil
+}
+
+// LoadStackingClassifierFile is LoadStackingClassifier of the model file at path (WriteFile).
+func LoadStackingClassifierFile(path string) (*StackingClassifier, error) {
+	m, err := loadModelFile("StackingClassifier", path)
+	if err != nil {
+		return nil, err
+	}
+	return &StackingClassifier{m}, nil
+}
 
 // Clone returns scikit-learn's clone of the model: a new unfitted StackingClassifier of the same parameters, which the caller owns.
 func (e *StackingClassifier) Clone() (*StackingClassifier, error) {
@@ -8649,7 +8809,23 @@ func RestoreStackingRegressor(s *SavedState) (*StackingRegressor, error) {
 	return &StackingRegressor{m}, nil
 }
 
-// (No LoadStackingRegressor: the model file does not serve StackingRegressor; its MarshalBinary and WriteFile are refused in the core's words.)
+// LoadStackingRegressor makes a fitted StackingRegressor from a model file's bytes (MarshalBinary, or the Python package's save): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1.
+func LoadStackingRegressor(data []byte) (*StackingRegressor, error) {
+	m, err := loadModel("StackingRegressor", data)
+	if err != nil {
+		return nil, err
+	}
+	return &StackingRegressor{m}, nil
+}
+
+// LoadStackingRegressorFile is LoadStackingRegressor of the model file at path (WriteFile).
+func LoadStackingRegressorFile(path string) (*StackingRegressor, error) {
+	m, err := loadModelFile("StackingRegressor", path)
+	if err != nil {
+		return nil, err
+	}
+	return &StackingRegressor{m}, nil
+}
 
 // Clone returns scikit-learn's clone of the model: a new unfitted StackingRegressor of the same parameters, which the caller owns.
 func (e *StackingRegressor) Clone() (*StackingRegressor, error) {
@@ -8805,7 +8981,23 @@ func RestoreOneVsRestClassifier(s *SavedState) (*OneVsRestClassifier, error) {
 	return &OneVsRestClassifier{m}, nil
 }
 
-// (No LoadOneVsRestClassifier: the model file does not serve OneVsRestClassifier; its MarshalBinary and WriteFile are refused in the core's words.)
+// LoadOneVsRestClassifier makes a fitted OneVsRestClassifier from a model file's bytes (MarshalBinary, or the Python package's save): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1.
+func LoadOneVsRestClassifier(data []byte) (*OneVsRestClassifier, error) {
+	m, err := loadModel("OneVsRestClassifier", data)
+	if err != nil {
+		return nil, err
+	}
+	return &OneVsRestClassifier{m}, nil
+}
+
+// LoadOneVsRestClassifierFile is LoadOneVsRestClassifier of the model file at path (WriteFile).
+func LoadOneVsRestClassifierFile(path string) (*OneVsRestClassifier, error) {
+	m, err := loadModelFile("OneVsRestClassifier", path)
+	if err != nil {
+		return nil, err
+	}
+	return &OneVsRestClassifier{m}, nil
+}
 
 // Clone returns scikit-learn's clone of the model: a new unfitted OneVsRestClassifier of the same parameters, which the caller owns.
 func (e *OneVsRestClassifier) Clone() (*OneVsRestClassifier, error) {
@@ -8931,7 +9123,23 @@ func RestoreCalibratedClassifierCV(s *SavedState) (*CalibratedClassifierCV, erro
 	return &CalibratedClassifierCV{m}, nil
 }
 
-// (No LoadCalibratedClassifierCV: the model file does not serve CalibratedClassifierCV; its MarshalBinary and WriteFile are refused in the core's words.)
+// LoadCalibratedClassifierCV makes a fitted CalibratedClassifierCV from a model file's bytes (MarshalBinary, or the Python package's save): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1.
+func LoadCalibratedClassifierCV(data []byte) (*CalibratedClassifierCV, error) {
+	m, err := loadModel("CalibratedClassifierCV", data)
+	if err != nil {
+		return nil, err
+	}
+	return &CalibratedClassifierCV{m}, nil
+}
+
+// LoadCalibratedClassifierCVFile is LoadCalibratedClassifierCV of the model file at path (WriteFile).
+func LoadCalibratedClassifierCVFile(path string) (*CalibratedClassifierCV, error) {
+	m, err := loadModelFile("CalibratedClassifierCV", path)
+	if err != nil {
+		return nil, err
+	}
+	return &CalibratedClassifierCV{m}, nil
+}
 
 // Clone returns scikit-learn's clone of the model: a new unfitted CalibratedClassifierCV of the same parameters, which the caller owns.
 func (e *CalibratedClassifierCV) Clone() (*CalibratedClassifierCV, error) {
@@ -9072,7 +9280,23 @@ func RestoreMultiOutputRegressor(s *SavedState) (*MultiOutputRegressor, error) {
 	return &MultiOutputRegressor{m}, nil
 }
 
-// (No LoadMultiOutputRegressor: the model file does not serve MultiOutputRegressor; its MarshalBinary and WriteFile are refused in the core's words.)
+// LoadMultiOutputRegressor makes a fitted MultiOutputRegressor from a model file's bytes (MarshalBinary, or the Python package's save): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1.
+func LoadMultiOutputRegressor(data []byte) (*MultiOutputRegressor, error) {
+	m, err := loadModel("MultiOutputRegressor", data)
+	if err != nil {
+		return nil, err
+	}
+	return &MultiOutputRegressor{m}, nil
+}
+
+// LoadMultiOutputRegressorFile is LoadMultiOutputRegressor of the model file at path (WriteFile).
+func LoadMultiOutputRegressorFile(path string) (*MultiOutputRegressor, error) {
+	m, err := loadModelFile("MultiOutputRegressor", path)
+	if err != nil {
+		return nil, err
+	}
+	return &MultiOutputRegressor{m}, nil
+}
 
 // Clone returns scikit-learn's clone of the model: a new unfitted MultiOutputRegressor of the same parameters, which the caller owns.
 func (e *MultiOutputRegressor) Clone() (*MultiOutputRegressor, error) {
@@ -9181,7 +9405,23 @@ func RestoreMultiOutputClassifier(s *SavedState) (*MultiOutputClassifier, error)
 	return &MultiOutputClassifier{m}, nil
 }
 
-// (No LoadMultiOutputClassifier: the model file does not serve MultiOutputClassifier; its MarshalBinary and WriteFile are refused in the core's words.)
+// LoadMultiOutputClassifier makes a fitted MultiOutputClassifier from a model file's bytes (MarshalBinary, or the Python package's save): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1.
+func LoadMultiOutputClassifier(data []byte) (*MultiOutputClassifier, error) {
+	m, err := loadModel("MultiOutputClassifier", data)
+	if err != nil {
+		return nil, err
+	}
+	return &MultiOutputClassifier{m}, nil
+}
+
+// LoadMultiOutputClassifierFile is LoadMultiOutputClassifier of the model file at path (WriteFile).
+func LoadMultiOutputClassifierFile(path string) (*MultiOutputClassifier, error) {
+	m, err := loadModelFile("MultiOutputClassifier", path)
+	if err != nil {
+		return nil, err
+	}
+	return &MultiOutputClassifier{m}, nil
+}
 
 // Clone returns scikit-learn's clone of the model: a new unfitted MultiOutputClassifier of the same parameters, which the caller owns.
 func (e *MultiOutputClassifier) Clone() (*MultiOutputClassifier, error) {

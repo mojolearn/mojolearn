@@ -13627,6 +13627,34 @@ func NumericProfileMeasuredVendorNone() Option {
 	return With("vendor", None())
 }
 
+var fnActivityBegin = &function{path: "activity_begin"}
+
+// ActivityBegin is activity_begin: Start this library's activity record: from now on it counts the GPU launches, the uploads and downloads and the host tasks its calls make, until activity_end reads it. Returns true, as JSON text. check() uses it to show what each side ran.
+// It returns the function's outputs by name: value (data).
+func ActivityBegin(opts ...Option) (Outputs, error) {
+	return fnActivityBegin.call(nil, opts)
+}
+
+var fnActivityEnd = &function{path: "activity_end"}
+
+// ActivityEnd is activity_end: Stop this library's activity record and return what it counted since activity_begin: the format word, the launch, upload, download and host-task counts and the names of the kernels and host routines with their counts, as a JSON object.
+// It returns the function's outputs by name: value (data).
+func ActivityEnd(opts ...Option) (Outputs, error) {
+	return fnActivityEnd.call(nil, opts)
+}
+
+var fnCheckVerdict = &function{path: "check_verdict"}
+
+// CheckVerdict is check_verdict: The verdict of check(): compares the outputs of the same call on the GPU library and on the CPU library. MATCH when their digests are equal, else MISMATCH with the first difference (the output count, a dtype, a shape, or the first element whose bytes differ), plus each side's outputs described (shape, dtype, SHA-256, first values). JSON text.
+// Its arrays: gpu (a list of arrays, F32/F64/I32/I64/U8); cpu (a list of arrays, F32/F64/I32/I64/U8).
+// It returns the function's outputs by name: value (data).
+func CheckVerdict(gpu []Array, cpu []Array, opts ...Option) (Outputs, error) {
+	arrays := make([]fnArray, 0, 2)
+	arrays = appendList(arrays, "gpu", gpu, rankAsGiven)
+	arrays = appendList(arrays, "cpu", cpu, rankAsGiven)
+	return fnCheckVerdict.call(arrays, opts)
+}
+
 var fnWoeBinning = &function{path: "woe_binning"}
 
 // WoeBinning is woe_binning: Optimal weight-of-evidence binning of every feature against a binary target (optbinning's OptimalBinning per column).

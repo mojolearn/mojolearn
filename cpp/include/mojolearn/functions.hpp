@@ -34,7 +34,7 @@
 
 #include "mojolearn.hpp"
 
-static_assert(801068633305049757LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
+static_assert(600546916868639890LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
               "functions.hpp was generated from another schema than capi/mojolearn_estimators.h: regenerate (python3 tools/ops/gen_adapters.py --lang cpp)");
 
 namespace mojolearn {
@@ -12472,6 +12472,57 @@ inline AnyArray numeric_profile_measured(const numeric_profile_measured_params &
     detail::Pack values = params.pack();
     values.add_all(keywords);
     Outputs answer = table.call(nullptr, nullptr, 0, values);
+    return answer.take(0);
+}
+
+
+
+/// Start this library's activity record: from now on it counts the GPU launches, the uploads and downloads and the host tasks its calls make, until activity_end reads it. Returns true, as JSON text. check() uses it to show what each side ran.
+/// Python: activity_begin(). Returns the array value (U8 [m]).
+inline AnyArray activity_begin(const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("activity_begin");  // found once per process
+    detail::Pack values;
+    values.add_all(keywords);
+    Outputs answer = table.call(nullptr, nullptr, 0, values);
+    return answer.take(0);
+}
+
+
+
+/// Stop this library's activity record and return what it counted since activity_begin: the format word, the launch, upload, download and host-task counts and the names of the kernels and host routines with their counts, as a JSON object.
+/// Python: activity_end(). Returns the array value (U8 [m]).
+inline AnyArray activity_end(const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("activity_end");  // found once per process
+    detail::Pack values;
+    values.add_all(keywords);
+    Outputs answer = table.call(nullptr, nullptr, 0, values);
+    return answer.take(0);
+}
+
+
+
+/// The verdict of check(): compares the outputs of the same call on the GPU library and on the CPU library. MATCH when their digests are equal, else MISMATCH with the first difference (the output count, a dtype, a shape, or the first element whose bytes differ), plus each side's outputs described (shape, dtype, SHA-256, first values). JSON text.
+/// Python: check_verdict(gpu=None, cpu=None). Returns the array value (U8 [m]).
+inline AnyArray check_verdict(const std::vector<Input> &gpu = {}, const std::vector<Input> &cpu = {}, const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("check_verdict");  // found once per process
+    std::vector<const char *> names;
+    std::vector<Input> arrays;
+    std::vector<std::string> keys;
+    const std::size_t count = gpu.size() + cpu.size();
+    names.reserve(count);
+    arrays.reserve(count);
+    keys.reserve(count);  // no reallocation: each key's c_str stays put
+    for (const Input &item : gpu) {
+        names.push_back("gpu");
+        arrays.push_back(item);
+    }
+    for (const Input &item : cpu) {
+        names.push_back("cpu");
+        arrays.push_back(item);
+    }
+    detail::Pack values;
+    values.add_all(keywords);
+    Outputs answer = table.call(names.data(), arrays.data(), arrays.size(), values);
     return answer.take(0);
 }
 

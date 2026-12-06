@@ -15,46 +15,46 @@
 #   HostMinMaxScaler: an alias of MinMaxScaler (a private Python twin, spec C9 / Q3): reached by name through the C library only
 #   HostForest: C path: NotImplementedError: mojolearn core C API: HostForest is not served by name yet (an import constructor: owed, `HostForest.from_file` as lane S1's mojolearn_model_load of a mojolearn-randomforest-1 / -extratrees-1 (and -parallel-groves-1) archive into the forest member's predict-only kinds 2 / 3, NEW words core/forest_member_run.mojo `fm_saved_words`; the arrays constructor as mojolearn_member_new + mojolearn_member_import of the six forest blocks; model_sha256 needs a text output form for methods; n_trees, inference_engine, estimator, device as attributes of the loaded state)
 #   ImportedTreeModel: C path: NotImplementedError: mojolearn core C API: ImportedTreeModel is not served yet (an import constructor from model text: owed, a member over the x_trees glue entry's XT_IMPORT_LOAD / XT_IMPORT_TEXTS / XT_IMPORT_PREDICT (bindings/trees_import_door.mojo `_construct` :74, `_predict` :312) whose NEW takes the model text as a lent byte buffer (no text value is packed into NEW words today), its predict keywords (output_margin, pred_leaf, iteration_range, raw_score, start_iteration, num_iteration, missing, pred_contribs, pred_interactions, approx_contribs, pred_contrib, validate_features, strict_shape) as call options and its text attributes (format_, objective_, feature_names))
-#   BaggingClassifier.estimators_: C path: NotImplementedError: mojolearn core C API: estimators_ is a RESULT: read it with mojolearn_estimator_result(state, 'estimators_'): its field estimators_ holds NEW state handles the caller owns (free each with mojolearn_member_free), its field family their families (core/meta_admit_result.mojo; THE BATCHED ROUTE's one forest is refused in words there)
-#   BaggingRegressor.estimators_: C path: NotImplementedError: mojolearn core C API: estimators_ is a RESULT: read it with mojolearn_estimator_result(state, 'estimators_'): its field estimators_ holds NEW state handles the caller owns (free each with mojolearn_member_free), its field family their families (core/meta_admit_result.mojo; THE BATCHED ROUTE's one forest is refused in words there)
-#   AdaBoostClassifier.estimators_: C path: NotImplementedError: mojolearn core C API: estimators_ is a RESULT: read it with mojolearn_estimator_result(state, 'estimators_'): its field estimators_ holds NEW state handles the caller owns (free each with mojolearn_member_free), its field family their families (core/meta_admit_result.mojo)
-#   AdaBoostRegressor.estimators_: C path: NotImplementedError: mojolearn core C API: estimators_ is a RESULT: read it with mojolearn_estimator_result(state, 'estimators_'): its field estimators_ holds NEW state handles the caller owns (free each with mojolearn_member_free), its field family their families (core/meta_admit_result.mojo)
-#   GridSearchCV.cv_results_: C path: NotImplementedError: mojolearn core C API: cv_results_ is a RESULT: read it with mojolearn_estimator_result(state, 'cv_results_') (core/meta_admit_search.mojo `meta_search_attribute`; the candidates' parameters as indexes into the values given to mojolearn_estimator_grid)
-#   GridSearchCV.best_params_: C path: NotImplementedError: mojolearn core C API: best_params_ is a RESULT: read it with mojolearn_estimator_result(state, 'best_params_') (core/meta_admit_search.mojo `meta_search_attribute`)
-#   GridSearchCV.best_index_: C path: NotImplementedError: mojolearn core C API: best_index_ is a RESULT: read it with mojolearn_estimator_result(state, 'best_index_') (it does not exist for a multi-metric search with refit=False)
-#   GridSearchCV.best_score_: C path: NotImplementedError: mojolearn core C API: best_score_ is a RESULT: read it with mojolearn_estimator_result(state, 'best_score_') (it does not exist for a multi-metric search with refit=False)
-#   GridSearchCV.n_splits_: C path: NotImplementedError: mojolearn core C API: n_splits_ is a RESULT: read it with mojolearn_estimator_result(state, 'n_splits_')
-#   GridSearchCV.multimetric_: C path: NotImplementedError: mojolearn core C API: multimetric_ is a RESULT: read it with mojolearn_estimator_result(state, 'multimetric_')
-#   GridSearchCV.best_estimator_: C path: NotImplementedError: mojolearn core C API: best_estimator_ is a RESULT: read it with mojolearn_estimator_result(state, 'best_estimator_'): its field best_estimator_ is a NEW state handle of the base's class holding the refit (yours: free it with mojolearn_member_free(family, handle), its field family) (core/meta_admit_search.mojo `_best_estimator`; a meta-estimator base: not served yet)
+#   BaggingClassifier.estimators_: a RESULT attribute (mojolearn_estimator_result): no Julia reader of its fields here yet
+#   BaggingRegressor.estimators_: a RESULT attribute (mojolearn_estimator_result): no Julia reader of its fields here yet
+#   AdaBoostClassifier.estimators_: a RESULT attribute (mojolearn_estimator_result): no Julia reader of its fields here yet
+#   AdaBoostRegressor.estimators_: a RESULT attribute (mojolearn_estimator_result): no Julia reader of its fields here yet
+#   GridSearchCV.cv_results_: a RESULT attribute (mojolearn_estimator_result): no Julia reader of its fields here yet
+#   GridSearchCV.best_params_: a RESULT attribute (mojolearn_estimator_result): no Julia reader of its fields here yet
+#   GridSearchCV.best_index_: a RESULT attribute (mojolearn_estimator_result): no Julia reader of its fields here yet
+#   GridSearchCV.best_score_: a RESULT attribute (mojolearn_estimator_result): no Julia reader of its fields here yet
+#   GridSearchCV.n_splits_: a RESULT attribute (mojolearn_estimator_result): no Julia reader of its fields here yet
+#   GridSearchCV.multimetric_: a RESULT attribute (mojolearn_estimator_result): no Julia reader of its fields here yet
+#   GridSearchCV.best_estimator_: a RESULT attribute (mojolearn_estimator_result): no Julia reader of its fields here yet
 #   GridSearchCV.scorer_: C path: NotImplementedError: mojolearn core C API: scorer_ has no C form (a scorer object); the scorer names are get_param('scoring')
-#   RandomizedSearchCV.cv_results_: C path: NotImplementedError: mojolearn core C API: cv_results_ is a RESULT: read it with mojolearn_estimator_result(state, 'cv_results_') (core/meta_admit_search.mojo `meta_search_attribute`; the candidates' parameters as indexes into the values given to mojolearn_estimator_grid)
-#   RandomizedSearchCV.best_params_: C path: NotImplementedError: mojolearn core C API: best_params_ is a RESULT: read it with mojolearn_estimator_result(state, 'best_params_') (core/meta_admit_search.mojo `meta_search_attribute`)
-#   RandomizedSearchCV.best_index_: C path: NotImplementedError: mojolearn core C API: best_index_ is a RESULT: read it with mojolearn_estimator_result(state, 'best_index_') (it does not exist for a multi-metric search with refit=False)
-#   RandomizedSearchCV.best_score_: C path: NotImplementedError: mojolearn core C API: best_score_ is a RESULT: read it with mojolearn_estimator_result(state, 'best_score_') (it does not exist for a multi-metric search with refit=False)
-#   RandomizedSearchCV.n_splits_: C path: NotImplementedError: mojolearn core C API: n_splits_ is a RESULT: read it with mojolearn_estimator_result(state, 'n_splits_')
-#   RandomizedSearchCV.multimetric_: C path: NotImplementedError: mojolearn core C API: multimetric_ is a RESULT: read it with mojolearn_estimator_result(state, 'multimetric_')
-#   RandomizedSearchCV.best_estimator_: C path: NotImplementedError: mojolearn core C API: best_estimator_ is a RESULT: read it with mojolearn_estimator_result(state, 'best_estimator_'): its field best_estimator_ is a NEW state handle of the base's class holding the refit (yours: free it with mojolearn_member_free(family, handle), its field family) (core/meta_admit_search.mojo `_best_estimator`; a meta-estimator base: not served yet)
+#   RandomizedSearchCV.cv_results_: a RESULT attribute (mojolearn_estimator_result): no Julia reader of its fields here yet
+#   RandomizedSearchCV.best_params_: a RESULT attribute (mojolearn_estimator_result): no Julia reader of its fields here yet
+#   RandomizedSearchCV.best_index_: a RESULT attribute (mojolearn_estimator_result): no Julia reader of its fields here yet
+#   RandomizedSearchCV.best_score_: a RESULT attribute (mojolearn_estimator_result): no Julia reader of its fields here yet
+#   RandomizedSearchCV.n_splits_: a RESULT attribute (mojolearn_estimator_result): no Julia reader of its fields here yet
+#   RandomizedSearchCV.multimetric_: a RESULT attribute (mojolearn_estimator_result): no Julia reader of its fields here yet
+#   RandomizedSearchCV.best_estimator_: a RESULT attribute (mojolearn_estimator_result): no Julia reader of its fields here yet
 #   RandomizedSearchCV.scorer_: C path: NotImplementedError: mojolearn core C API: scorer_ has no C form (a scorer object); the scorer names are get_param('scoring')
-#   RFE.estimator_: C path: NotImplementedError: mojolearn core C API: estimator_ is a RESULT: read it with mojolearn_estimator_result(state, 'estimator_'): its field estimator_ is a NEW state handle the caller owns (free it with mojolearn_member_free), labelled with RFE's classes, its field family its family (core/meta_admit_result.mojo)
+#   RFE.estimator_: a RESULT attribute (mojolearn_estimator_result): no Julia reader of its fields here yet
 #   RFE.numeric_mode_: C path: AttributeError: mojolearn core C API: RFE.numeric_mode_ is not served yet (the library's own mode: the runtime function numeric_mode of lane F9 answers it for every state of this library)
 #   IterativeImputer.initial_imputer_: C path: NotImplementedError: mojolearn core C API: IterativeImputer.initial_imputer_ is not handed out as a state yet (owed: a SimpleImputer state made from the kept statistics_, the Prep member's IMPORT of its statistics block; core/meta_iterimp_owner.mojo keeps them; mojolearn_estimator_result(state, 'initial_imputer_') answers these words)
-#   IterativeImputer.imputation_sequence_: C path: NotImplementedError: mojolearn core C API: imputation_sequence_ is a RESULT: read it with mojolearn_estimator_result(state, 'imputation_sequence_'): its field imputation_sequence_ holds each step's fitted estimator as a NEW state handle the caller owns, family their families, feat_idx each step's feature, neighbor_feat_idx every step's neighbours one step after the other, neighbor_counts each step's count (core/meta_admit_result.mojo; the built-in estimator's steps are refused in words there)
+#   IterativeImputer.imputation_sequence_: a RESULT attribute (mojolearn_estimator_result): no Julia reader of its fields here yet
 #   IterativeImputer.numeric_mode_: C path: AttributeError: mojolearn core C API: IterativeImputer.numeric_mode_ is not served yet (the library's own mode: the runtime function numeric_mode of lane F9 answers it for every state of this library)
-#   VotingClassifier.estimators_: C path: NotImplementedError: mojolearn core C API: estimators_ is a RESULT: read it with mojolearn_estimator_result(state, 'estimators_'): its field estimators_ holds NEW state handles the caller owns (free each with mojolearn_member_free), its field family their families (core/meta_admit_result.mojo)
-#   VotingClassifier.named_estimators_: C path: NotImplementedError: mojolearn core C API: named_estimators_ is a RESULT: read it with mojolearn_estimator_result(state, 'named_estimators_'): one NEW state handle per entry of estimators, in their order (0 for an entry 'drop'), the caller owns them; its field family their families (core/meta_admit_result.mojo)
-#   VotingRegressor.estimators_: C path: NotImplementedError: mojolearn core C API: estimators_ is a RESULT: read it with mojolearn_estimator_result(state, 'estimators_'): its field estimators_ holds NEW state handles the caller owns (free each with mojolearn_member_free), its field family their families (core/meta_admit_result.mojo)
-#   VotingRegressor.named_estimators_: C path: NotImplementedError: mojolearn core C API: named_estimators_ is a RESULT: read it with mojolearn_estimator_result(state, 'named_estimators_'): one NEW state handle per entry of estimators, in their order (0 for an entry 'drop'), the caller owns them; its field family their families (core/meta_admit_result.mojo)
-#   StackingClassifier.estimators_: C path: NotImplementedError: mojolearn core C API: estimators_ is a RESULT: read it with mojolearn_estimator_result(state, 'estimators_'): its field estimators_ holds NEW state handles the caller owns (free each with mojolearn_member_free), its field family their families (core/meta_admit_result.mojo)
-#   StackingClassifier.named_estimators_: C path: NotImplementedError: mojolearn core C API: named_estimators_ is a RESULT: read it with mojolearn_estimator_result(state, 'named_estimators_'): one NEW state handle per entry of estimators, in their order (0 for an entry 'drop'), the caller owns them; its field family their families (core/meta_admit_result.mojo)
-#   StackingClassifier.final_estimator_: C path: NotImplementedError: mojolearn core C API: final_estimator_ is a RESULT: read it with mojolearn_estimator_result(state, 'final_estimator_'): its field final_estimator_ is a NEW state handle the caller owns (free it with mojolearn_member_free), its field family its family (core/meta_admit_result.mojo)
-#   StackingRegressor.estimators_: C path: NotImplementedError: mojolearn core C API: estimators_ is a RESULT: read it with mojolearn_estimator_result(state, 'estimators_'): its field estimators_ holds NEW state handles the caller owns (free each with mojolearn_member_free), its field family their families (core/meta_admit_result.mojo)
-#   StackingRegressor.named_estimators_: C path: NotImplementedError: mojolearn core C API: named_estimators_ is a RESULT: read it with mojolearn_estimator_result(state, 'named_estimators_'): one NEW state handle per entry of estimators, in their order (0 for an entry 'drop'), the caller owns them; its field family their families (core/meta_admit_result.mojo)
-#   StackingRegressor.final_estimator_: C path: NotImplementedError: mojolearn core C API: final_estimator_ is a RESULT: read it with mojolearn_estimator_result(state, 'final_estimator_'): its field final_estimator_ is a NEW state handle the caller owns (free it with mojolearn_member_free), its field family its family (core/meta_admit_result.mojo)
-#   OneVsRestClassifier.estimators_: C path: NotImplementedError: mojolearn core C API: estimators_ is a RESULT: read it with mojolearn_estimator_result(state, 'estimators_'): its field estimators_ holds NEW state handles the caller owns (free each with mojolearn_member_free), its field family their families (core/meta_admit_result.mojo)
-#   CalibratedClassifierCV.calibrated_classifiers_: C path: NotImplementedError: mojolearn core C API: calibrated_classifiers_ is a RESULT: read it with mojolearn_estimator_result(state, 'calibrated_classifiers_'): its field calibrated_classifiers_ holds each kept pair's fitted classifier as a NEW state handle the caller owns (its calibrators stay in the state, which predict_proba reads), its field family their families (core/meta_admit_result.mojo)
-#   MultiOutputRegressor.estimators_: C path: NotImplementedError: mojolearn core C API: estimators_ is a RESULT: read it with mojolearn_estimator_result(state, 'estimators_'): its field estimators_ holds NEW state handles the caller owns (free each with mojolearn_member_free), its field family their families (core/meta_admit_result.mojo)
-#   MultiOutputClassifier.classes_: C path: NotImplementedError: mojolearn core C API: classes_ is a RESULT: read it with mojolearn_estimator_result(state, 'classes_'): its field classes_ holds every output's sorted labels one output after the other (float64), its field class_counts each output's count (core/meta_admit_result.mojo)
-#   MultiOutputClassifier.estimators_: C path: NotImplementedError: mojolearn core C API: estimators_ is a RESULT: read it with mojolearn_estimator_result(state, 'estimators_'): one NEW state handle per output, labelled with that output's classes, the caller owns them; its field family their families (core/meta_admit_result.mojo)
+#   VotingClassifier.estimators_: a RESULT attribute (mojolearn_estimator_result): no Julia reader of its fields here yet
+#   VotingClassifier.named_estimators_: a RESULT attribute (mojolearn_estimator_result): no Julia reader of its fields here yet
+#   VotingRegressor.estimators_: a RESULT attribute (mojolearn_estimator_result): no Julia reader of its fields here yet
+#   VotingRegressor.named_estimators_: a RESULT attribute (mojolearn_estimator_result): no Julia reader of its fields here yet
+#   StackingClassifier.estimators_: a RESULT attribute (mojolearn_estimator_result): no Julia reader of its fields here yet
+#   StackingClassifier.named_estimators_: a RESULT attribute (mojolearn_estimator_result): no Julia reader of its fields here yet
+#   StackingClassifier.final_estimator_: a RESULT attribute (mojolearn_estimator_result): no Julia reader of its fields here yet
+#   StackingRegressor.estimators_: a RESULT attribute (mojolearn_estimator_result): no Julia reader of its fields here yet
+#   StackingRegressor.named_estimators_: a RESULT attribute (mojolearn_estimator_result): no Julia reader of its fields here yet
+#   StackingRegressor.final_estimator_: a RESULT attribute (mojolearn_estimator_result): no Julia reader of its fields here yet
+#   OneVsRestClassifier.estimators_: a RESULT attribute (mojolearn_estimator_result): no Julia reader of its fields here yet
+#   CalibratedClassifierCV.calibrated_classifiers_: a RESULT attribute (mojolearn_estimator_result): no Julia reader of its fields here yet
+#   MultiOutputRegressor.estimators_: a RESULT attribute (mojolearn_estimator_result): no Julia reader of its fields here yet
+#   MultiOutputClassifier.classes_: a RESULT attribute (mojolearn_estimator_result): no Julia reader of its fields here yet
+#   MultiOutputClassifier.estimators_: a RESULT attribute (mojolearn_estimator_result): no Julia reader of its fields here yet
 #   RealSHT.__call__: Julia: an output of dtype C64 has no Julia array form here
 #   RealSHT.grid: Julia: a field of the model struct has this name; read it with attribute(model, :grid)
 #   InverseRealSHT.grid: Julia: a field of the model struct has this name; read it with attribute(model, :grid)
@@ -2542,7 +2542,6 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 """
 const BaggingClassifier = Estimator{:BaggingClassifier}
 (::Type{Estimator{:BaggingClassifier}})(; estimator = _UNSET, n_estimators = _UNSET, max_samples = _UNSET, max_features = _UNSET, bootstrap = _UNSET, bootstrap_features = _UNSET, oob_score = _UNSET, warm_start = _UNSET, n_jobs = _UNSET, random_state = _UNSET, verbose = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:BaggingClassifier}, (estimator = estimator, n_estimators = n_estimators, max_samples = max_samples, max_features = max_features, bootstrap = bootstrap, bootstrap_features = bootstrap_features, oob_score = oob_score, warm_start = warm_start, n_jobs = n_jobs, random_state = random_state, verbose = verbose, numeric_mode = numeric_mode, device = device), kwargs)
-_model_file(::Type{Estimator{:BaggingClassifier}}) = false
 _readings(::Type{Estimator{:BaggingClassifier}}) = Dict{String,String}("estimator" => "estimator")
 _param_names(::Type{Estimator{:BaggingClassifier}}) = ("estimator", "n_estimators", "max_samples", "max_features", "bootstrap", "bootstrap_features", "oob_score", "warm_start", "n_jobs", "random_state", "verbose", "numeric_mode", "device")
 const _A_BaggingClassifier = Dict{String,Tuple{Int64,Int64}}("classes_" => (1, -1), "n_classes_" => (0, -1), "n_features_in_" => (0, -1), "oob_score_" => (0, -1), "oob_decision_function_" => (2, -1), "estimators_features_" => (-1, -1), "fit_loop_" => (1, -1))
@@ -2593,7 +2592,6 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 """
 const BaggingRegressor = Estimator{:BaggingRegressor}
 (::Type{Estimator{:BaggingRegressor}})(; estimator = _UNSET, n_estimators = _UNSET, max_samples = _UNSET, max_features = _UNSET, bootstrap = _UNSET, bootstrap_features = _UNSET, oob_score = _UNSET, warm_start = _UNSET, n_jobs = _UNSET, random_state = _UNSET, verbose = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:BaggingRegressor}, (estimator = estimator, n_estimators = n_estimators, max_samples = max_samples, max_features = max_features, bootstrap = bootstrap, bootstrap_features = bootstrap_features, oob_score = oob_score, warm_start = warm_start, n_jobs = n_jobs, random_state = random_state, verbose = verbose, numeric_mode = numeric_mode, device = device), kwargs)
-_model_file(::Type{Estimator{:BaggingRegressor}}) = false
 _readings(::Type{Estimator{:BaggingRegressor}}) = Dict{String,String}("estimator" => "estimator")
 _param_names(::Type{Estimator{:BaggingRegressor}}) = ("estimator", "n_estimators", "max_samples", "max_features", "bootstrap", "bootstrap_features", "oob_score", "warm_start", "n_jobs", "random_state", "verbose", "numeric_mode", "device")
 const _A_BaggingRegressor = Dict{String,Tuple{Int64,Int64}}("n_features_in_" => (0, -1), "oob_score_" => (0, -1), "oob_prediction_" => (1, -1), "estimators_features_" => (-1, -1), "fit_loop_" => (1, -1))
@@ -2637,7 +2635,6 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 """
 const AdaBoostClassifier = Estimator{:AdaBoostClassifier}
 (::Type{Estimator{:AdaBoostClassifier}})(; estimator = _UNSET, n_estimators = _UNSET, learning_rate = _UNSET, algorithm = _UNSET, random_state = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:AdaBoostClassifier}, (estimator = estimator, n_estimators = n_estimators, learning_rate = learning_rate, algorithm = algorithm, random_state = random_state, numeric_mode = numeric_mode, device = device), kwargs)
-_model_file(::Type{Estimator{:AdaBoostClassifier}}) = false
 _readings(::Type{Estimator{:AdaBoostClassifier}}) = Dict{String,String}("estimator" => "estimator")
 _param_names(::Type{Estimator{:AdaBoostClassifier}}) = ("estimator", "n_estimators", "learning_rate", "algorithm", "random_state", "numeric_mode", "device")
 const _A_AdaBoostClassifier = Dict{String,Tuple{Int64,Int64}}("classes_" => (1, -1), "n_classes_" => (0, -1), "n_features_in_" => (0, -1), "estimator_weights_" => (1, -1), "estimator_errors_" => (1, -1), "fit_loop_" => (1, -1))
@@ -2683,7 +2680,6 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 """
 const AdaBoostRegressor = Estimator{:AdaBoostRegressor}
 (::Type{Estimator{:AdaBoostRegressor}})(; estimator = _UNSET, n_estimators = _UNSET, learning_rate = _UNSET, loss = _UNSET, random_state = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:AdaBoostRegressor}, (estimator = estimator, n_estimators = n_estimators, learning_rate = learning_rate, loss = loss, random_state = random_state, numeric_mode = numeric_mode, device = device), kwargs)
-_model_file(::Type{Estimator{:AdaBoostRegressor}}) = false
 _readings(::Type{Estimator{:AdaBoostRegressor}}) = Dict{String,String}("estimator" => "estimator")
 _param_names(::Type{Estimator{:AdaBoostRegressor}}) = ("estimator", "n_estimators", "learning_rate", "loss", "random_state", "numeric_mode", "device")
 const _A_AdaBoostRegressor = Dict{String,Tuple{Int64,Int64}}("n_features_in_" => (0, -1), "estimator_weights_" => (1, -1), "estimator_errors_" => (1, -1), "fit_loop_" => (1, -1))
@@ -2727,7 +2723,6 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 """
 const GridSearchCV = Estimator{:GridSearchCV}
 (::Type{Estimator{:GridSearchCV}})(; estimator, param_grid, scoring = _UNSET, n_jobs = _UNSET, refit = _UNSET, cv = _UNSET, verbose = _UNSET, pre_dispatch = _UNSET, error_score = _UNSET, return_train_score = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:GridSearchCV}, (estimator = estimator, param_grid = param_grid, scoring = scoring, n_jobs = n_jobs, refit = refit, cv = cv, verbose = verbose, pre_dispatch = pre_dispatch, error_score = error_score, return_train_score = return_train_score, device = device), kwargs)
-_model_file(::Type{Estimator{:GridSearchCV}}) = false
 _param_types(::Type{Estimator{:GridSearchCV}}) = _T_GridSearchCV
 _readings(::Type{Estimator{:GridSearchCV}}) = Dict{String,String}("estimator" => "estimator", "param_grid" => "param_grid", "scoring" => "scorer", "cv" => "cv")
 _param_names(::Type{Estimator{:GridSearchCV}}) = ("estimator", "param_grid", "scoring", "n_jobs", "refit", "cv", "verbose", "pre_dispatch", "error_score", "return_train_score", "device")
@@ -2780,7 +2775,6 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 """
 const RandomizedSearchCV = Estimator{:RandomizedSearchCV}
 (::Type{Estimator{:RandomizedSearchCV}})(; estimator, param_distributions, n_iter = _UNSET, scoring = _UNSET, n_jobs = _UNSET, refit = _UNSET, cv = _UNSET, verbose = _UNSET, pre_dispatch = _UNSET, random_state = _UNSET, error_score = _UNSET, return_train_score = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:RandomizedSearchCV}, (estimator = estimator, param_distributions = param_distributions, n_iter = n_iter, scoring = scoring, n_jobs = n_jobs, refit = refit, cv = cv, verbose = verbose, pre_dispatch = pre_dispatch, random_state = random_state, error_score = error_score, return_train_score = return_train_score, device = device), kwargs)
-_model_file(::Type{Estimator{:RandomizedSearchCV}}) = false
 _param_types(::Type{Estimator{:RandomizedSearchCV}}) = _T_RandomizedSearchCV
 _readings(::Type{Estimator{:RandomizedSearchCV}}) = Dict{String,String}("estimator" => "estimator", "param_distributions" => "param_grid", "scoring" => "scorer", "cv" => "cv")
 _param_names(::Type{Estimator{:RandomizedSearchCV}}) = ("estimator", "param_distributions", "n_iter", "scoring", "n_jobs", "refit", "cv", "verbose", "pre_dispatch", "random_state", "error_score", "return_train_score", "device")
@@ -2828,7 +2822,6 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 """
 const RFE = Estimator{:RFE}
 (::Type{Estimator{:RFE}})(; estimator, n_features_to_select = _UNSET, step = _UNSET, verbose = _UNSET, importance_getter = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:RFE}, (estimator = estimator, n_features_to_select = n_features_to_select, step = step, verbose = verbose, importance_getter = importance_getter, device = device), kwargs)
-_model_file(::Type{Estimator{:RFE}}) = false
 _readings(::Type{Estimator{:RFE}}) = Dict{String,String}("estimator" => "estimator")
 _param_names(::Type{Estimator{:RFE}}) = ("estimator", "n_features_to_select", "step", "verbose", "importance_getter", "device")
 const _A_RFE = Dict{String,Tuple{Int64,Int64}}("n_features_in_" => (0, 3), "n_features_" => (0, 3), "support_" => (1, -1), "ranking_" => (1, 3))
@@ -2932,7 +2925,6 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 """
 const VotingClassifier = Estimator{:VotingClassifier}
 (::Type{Estimator{:VotingClassifier}})(; estimators, voting = _UNSET, weights = _UNSET, n_jobs = _UNSET, flatten_transform = _UNSET, verbose = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:VotingClassifier}, (estimators = estimators, voting = voting, weights = weights, n_jobs = n_jobs, flatten_transform = flatten_transform, verbose = verbose, numeric_mode = numeric_mode, device = device), kwargs)
-_model_file(::Type{Estimator{:VotingClassifier}}) = false
 _param_types(::Type{Estimator{:VotingClassifier}}) = _T_VotingClassifier
 _readings(::Type{Estimator{:VotingClassifier}}) = Dict{String,String}("estimators" => "estimator_list")
 _param_names(::Type{Estimator{:VotingClassifier}}) = ("estimators", "voting", "weights", "n_jobs", "flatten_transform", "verbose", "numeric_mode", "device")
@@ -2978,7 +2970,6 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 """
 const VotingRegressor = Estimator{:VotingRegressor}
 (::Type{Estimator{:VotingRegressor}})(; estimators, weights = _UNSET, n_jobs = _UNSET, verbose = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:VotingRegressor}, (estimators = estimators, weights = weights, n_jobs = n_jobs, verbose = verbose, numeric_mode = numeric_mode, device = device), kwargs)
-_model_file(::Type{Estimator{:VotingRegressor}}) = false
 _param_types(::Type{Estimator{:VotingRegressor}}) = _T_VotingRegressor
 _readings(::Type{Estimator{:VotingRegressor}}) = Dict{String,String}("estimators" => "estimator_list")
 _param_names(::Type{Estimator{:VotingRegressor}}) = ("estimators", "weights", "n_jobs", "verbose", "numeric_mode", "device")
@@ -3026,7 +3017,6 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 """
 const StackingClassifier = Estimator{:StackingClassifier}
 (::Type{Estimator{:StackingClassifier}})(; estimators, final_estimator = _UNSET, cv = _UNSET, stack_method = _UNSET, n_jobs = _UNSET, passthrough = _UNSET, verbose = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:StackingClassifier}, (estimators = estimators, final_estimator = final_estimator, cv = cv, stack_method = stack_method, n_jobs = n_jobs, passthrough = passthrough, verbose = verbose, numeric_mode = numeric_mode, device = device), kwargs)
-_model_file(::Type{Estimator{:StackingClassifier}}) = false
 _readings(::Type{Estimator{:StackingClassifier}}) = Dict{String,String}("estimators" => "estimator_list", "final_estimator" => "estimator", "cv" => "cv")
 _param_names(::Type{Estimator{:StackingClassifier}}) = ("estimators", "final_estimator", "cv", "stack_method", "n_jobs", "passthrough", "verbose", "numeric_mode", "device")
 const _A_StackingClassifier = Dict{String,Tuple{Int64,Int64}}("classes_" => (1, -1), "n_features_in_" => (0, -1), "stack_method_" => (1, -1))
@@ -3073,7 +3063,6 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 """
 const StackingRegressor = Estimator{:StackingRegressor}
 (::Type{Estimator{:StackingRegressor}})(; estimators, final_estimator = _UNSET, cv = _UNSET, n_jobs = _UNSET, passthrough = _UNSET, verbose = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:StackingRegressor}, (estimators = estimators, final_estimator = final_estimator, cv = cv, n_jobs = n_jobs, passthrough = passthrough, verbose = verbose, numeric_mode = numeric_mode, device = device), kwargs)
-_model_file(::Type{Estimator{:StackingRegressor}}) = false
 _readings(::Type{Estimator{:StackingRegressor}}) = Dict{String,String}("estimators" => "estimator_list", "final_estimator" => "estimator", "cv" => "cv")
 _param_names(::Type{Estimator{:StackingRegressor}}) = ("estimators", "final_estimator", "cv", "n_jobs", "passthrough", "verbose", "numeric_mode", "device")
 const _A_StackingRegressor = Dict{String,Tuple{Int64,Int64}}("n_features_in_" => (0, -1), "stack_method_" => (1, -1))
@@ -3115,7 +3104,6 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 """
 const OneVsRestClassifier = Estimator{:OneVsRestClassifier}
 (::Type{Estimator{:OneVsRestClassifier}})(; estimator, n_jobs = _UNSET, verbose = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:OneVsRestClassifier}, (estimator = estimator, n_jobs = n_jobs, verbose = verbose, numeric_mode = numeric_mode, device = device), kwargs)
-_model_file(::Type{Estimator{:OneVsRestClassifier}}) = false
 _readings(::Type{Estimator{:OneVsRestClassifier}}) = Dict{String,String}("estimator" => "estimator")
 _param_names(::Type{Estimator{:OneVsRestClassifier}}) = ("estimator", "n_jobs", "verbose", "numeric_mode", "device")
 const _A_OneVsRestClassifier = Dict{String,Tuple{Int64,Int64}}("classes_" => (1, -1), "n_features_in_" => (0, -1))
@@ -3157,7 +3145,6 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 """
 const CalibratedClassifierCV = Estimator{:CalibratedClassifierCV}
 (::Type{Estimator{:CalibratedClassifierCV}})(; estimator = _UNSET, method = _UNSET, cv = _UNSET, n_jobs = _UNSET, ensemble = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:CalibratedClassifierCV}, (estimator = estimator, method = method, cv = cv, n_jobs = n_jobs, ensemble = ensemble, numeric_mode = numeric_mode, device = device), kwargs)
-_model_file(::Type{Estimator{:CalibratedClassifierCV}}) = false
 _readings(::Type{Estimator{:CalibratedClassifierCV}}) = Dict{String,String}("estimator" => "estimator", "cv" => "cv")
 _param_names(::Type{Estimator{:CalibratedClassifierCV}}) = ("estimator", "method", "cv", "n_jobs", "ensemble", "numeric_mode", "device")
 const _A_CalibratedClassifierCV = Dict{String,Tuple{Int64,Int64}}("classes_" => (1, -1), "n_features_in_" => (0, -1))
@@ -3195,7 +3182,6 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 """
 const MultiOutputRegressor = Estimator{:MultiOutputRegressor}
 (::Type{Estimator{:MultiOutputRegressor}})(; estimator, n_jobs = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:MultiOutputRegressor}, (estimator = estimator, n_jobs = n_jobs, numeric_mode = numeric_mode, device = device), kwargs)
-_model_file(::Type{Estimator{:MultiOutputRegressor}}) = false
 _readings(::Type{Estimator{:MultiOutputRegressor}}) = Dict{String,String}("estimator" => "estimator")
 _param_names(::Type{Estimator{:MultiOutputRegressor}}) = ("estimator", "n_jobs", "numeric_mode", "device")
 const _A_MultiOutputRegressor = Dict{String,Tuple{Int64,Int64}}("n_features_in_" => (0, -1))
@@ -3231,7 +3217,6 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 """
 const MultiOutputClassifier = Estimator{:MultiOutputClassifier}
 (::Type{Estimator{:MultiOutputClassifier}})(; estimator, n_jobs = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:MultiOutputClassifier}, (estimator = estimator, n_jobs = n_jobs, numeric_mode = numeric_mode, device = device), kwargs)
-_model_file(::Type{Estimator{:MultiOutputClassifier}}) = false
 _readings(::Type{Estimator{:MultiOutputClassifier}}) = Dict{String,String}("estimator" => "estimator")
 _param_names(::Type{Estimator{:MultiOutputClassifier}}) = ("estimator", "n_jobs", "numeric_mode", "device")
 const _A_MultiOutputClassifier = Dict{String,Tuple{Int64,Int64}}("n_features_in_" => (0, -1))

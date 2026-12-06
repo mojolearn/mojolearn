@@ -4,7 +4,7 @@
 # row-major, refusal texts; doubles as hexadecimal constants, read back to the same bits);
 # test-function-conformance.R replays them.
 function_conformance <- list(
-  schema_hash = "801068633305049757",
+  schema_hash = "600546916868639890",
   functions = list(
     list(path = "refine", skip = NULL, unknown_keyword = "TypeError: refine() got an unexpected keyword argument 'bogus'", refusal = list(param = "metric", value = "inner_product", text = "mojolearn refine: metric must be 'sqeuclidean' or 'euclidean' (inner product is not implemented), got 'inner_product'"),
          required_arrays = 3L, owes_case = FALSE, twice = TRUE,
@@ -2805,7 +2805,7 @@ function_conformance <- list(
            arrays = list("X" = matrix(c(0, 0x1.0000000000000p+0, 0x1.0000000000000p+1, 0x1.8000000000000p+1, 0x1.0000000000000p+2, 0x1.4000000000000p+2, 0x1.8000000000000p+2, 0x1.c000000000000p+2), nrow = 4L, ncol = 2L, byrow = TRUE), "y" = c(0, 0x1.0000000000000p+0, 0, 0x1.0000000000000p+0)),
            expect = list(),
            refusal = "TypeError: Python fold iterator callbacks are not accepted; provide native splitters or explicit list/tuple index pairs"))),
-    list(path = "model_selection.default_folds", skip = NULL, unknown_keyword = "TypeError: default_folds() got an unexpected keyword argument 'bogus'", refusal = list(param = "n_splits", value = 1L, text = "cv must specify at least two folds"),
+    list(path = "model_selection.default_folds", skip = NULL, unknown_keyword = "TypeError: default_folds() got an unexpected keyword argument 'bogus'", refusal = list(param = "n_splits", value = 1L, text = "ValueError: cv must specify at least two folds"),
          required_arrays = 1L, owes_case = FALSE, twice = TRUE,
          cases = list(
       list(source = "checks/oracle_fixtures/model_selection/KFold.oracle case n10_k3 (the default folds of a non-classifier are KFold's unshuffled blocks: model_selection.py:216-218)", skip = NULL,
@@ -2822,7 +2822,7 @@ function_conformance <- list(
            values = list("n_splits" = TRUE),
            arrays = list("y" = c(0L, 1L, 0L, 1L)),
            expect = list(),
-           refusal = "cv must specify at least two folds"))),
+           refusal = "ValueError: cv must specify at least two folds"))),
     list(path = "model_selection.check_cv", skip = NULL, unknown_keyword = "TypeError: check_cv() got an unexpected keyword argument 'bogus'", refusal = list(param = "shuffle", value = 1L, text = "TypeError: shuffle must be True or False"),
          required_arrays = 0L, owes_case = FALSE, twice = TRUE,
          cases = list(
@@ -2830,7 +2830,7 @@ function_conformance <- list(
            values = list("cv" = 1L),
            arrays = list(),
            expect = list(),
-           refusal = "k-fold cross-validation requires at least one train/test split by setting n_splits=2 or more, got n_splits=1."),
+           refusal = "ValueError: k-fold cross-validation requires at least one train/test split by setting n_splits=2 or more, got n_splits=1."),
       list(source = "bindings/msel_split_door.mojo:1393, :1424-1425 (audit p3-f8: a float cv is not integral)", skip = NULL,
            values = list("cv" = 0x1.4000000000000p+2),
            arrays = list(),
@@ -3746,6 +3746,18 @@ function_conformance <- list(
            expect = list(list(name = "value", values = c(0x1.ec00000000000p+6, 0x1.f400000000000p+6), tolerance = 0)),
            refusal = NULL))),
     list(path = "digest", skip = "c_pending"),
+    list(path = "activity_begin", skip = NULL, unknown_keyword = "TypeError: activity_begin() got an unexpected keyword argument 'bogus'", refusal = NULL,
+         required_arrays = 0L, owes_case = TRUE, twice = TRUE,
+         cases = list(
+)),
+    list(path = "activity_end", skip = NULL, unknown_keyword = "TypeError: activity_end() got an unexpected keyword argument 'bogus'", refusal = NULL,
+         required_arrays = 0L, owes_case = TRUE, twice = TRUE,
+         cases = list(
+)),
+    list(path = "check_verdict", skip = NULL, unknown_keyword = "TypeError: check_verdict() got an unexpected keyword argument 'bogus'", refusal = NULL,
+         required_arrays = 0L, owes_case = TRUE, twice = TRUE,
+         cases = list(
+)),
     list(path = "woe_binning", skip = NULL, unknown_keyword = "TypeError: woe_binning() got an unexpected keyword argument 'bogus'", refusal = list(param = "max_pvalue", value = 0x1.999999999999ap-5, text = "NotImplementedError: woe_binning: max_pvalue is not supported (the bin p-value constraint needs a statistical test between bins)"),
          required_arrays = 2L, owes_case = FALSE, twice = TRUE,
          cases = list(

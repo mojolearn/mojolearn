@@ -10,7 +10,7 @@
 
 #define MOJOLEARN_ESTIMATOR_COUNT 301
 /* the schema hash (mojolearn_core_schema_hash() of a library built from the same schema) */
-#define MOJOLEARN_SCHEMA_HASH 801068633305049757LL
+#define MOJOLEARN_SCHEMA_HASH 600546916868639890LL
 
 /* the fit notices of a state (core/member_notices.mojo): the codes of MOJOLEARN_BLOCK_NOTICES' triples
  * [code, a, b]; mojolearn_estimator_notice gives each warning's category and text (core/member_notice_text
@@ -1141,7 +1141,7 @@
  *   n_features_in_         mojolearn_member_shape features scalar I64
  *   oob_score_             MOJOLEARN_BLOCK_FAMILY+11 scalar F64
  *   oob_decision_function_ MOJOLEARN_BLOCK_FAMILY+10 [n,c] F64
- *   estimators_            not served yet [k] I64
+ *   estimators_            mojolearn_estimator_result [k] I64
  *   estimators_features_   MOJOLEARN_BLOCK_FAMILY+4096 [f] I32
  *   fit_loop_              MOJOLEARN_BLOCK_FAMILY+19 [2] F64
  */
@@ -1174,7 +1174,7 @@
  *   n_features_in_         mojolearn_member_shape features scalar I64
  *   oob_score_             MOJOLEARN_BLOCK_FAMILY+11 scalar F64
  *   oob_prediction_        MOJOLEARN_BLOCK_FAMILY+10 [n] F64
- *   estimators_            not served yet [k] I64
+ *   estimators_            mojolearn_estimator_result [k] I64
  *   estimators_features_   MOJOLEARN_BLOCK_FAMILY+4096 [f] I32
  *   fit_loop_              MOJOLEARN_BLOCK_FAMILY+19 [2] F64
  */
@@ -1205,7 +1205,7 @@
  *   n_features_in_         mojolearn_member_shape features scalar I64
  *   estimator_weights_     MOJOLEARN_BLOCK_FAMILY+12 [k] F64
  *   estimator_errors_      MOJOLEARN_BLOCK_FAMILY+13 [k] F64
- *   estimators_            not served yet [k] I64
+ *   estimators_            mojolearn_estimator_result [k] I64
  *   fit_loop_              MOJOLEARN_BLOCK_FAMILY+19 [2] F64
  */
 
@@ -1231,7 +1231,7 @@
  *   n_features_in_         mojolearn_member_shape features scalar I64
  *   estimator_weights_     MOJOLEARN_BLOCK_FAMILY+12 [k] F64
  *   estimator_errors_      MOJOLEARN_BLOCK_FAMILY+13 [k] F64
- *   estimators_            not served yet [k] I64
+ *   estimators_            mojolearn_estimator_result [k] I64
  *   fit_loop_              MOJOLEARN_BLOCK_FAMILY+19 [2] F64
  */
 
@@ -1262,13 +1262,13 @@
  *   score              MOJOLEARN_OP_SCORE (X:F32[n,d], y:labels[n]?) -> F64
  * GridSearchCV attributes:
  *   classes_               the fit's numeric labels (core/member_labels.mojo) [c] labels
- *   cv_results_            not served yet scalar F64
- *   best_params_           not served yet scalar I64
- *   best_index_            not served yet scalar I64
- *   best_score_            not served yet scalar F64
- *   n_splits_              not served yet scalar I64
- *   multimetric_           not served yet scalar I64
- *   best_estimator_        not served yet scalar I64
+ *   cv_results_            mojolearn_estimator_result scalar F64
+ *   best_params_           mojolearn_estimator_result scalar I64
+ *   best_index_            mojolearn_estimator_result scalar I64
+ *   best_score_            mojolearn_estimator_result scalar F64
+ *   n_splits_              mojolearn_estimator_result scalar I64
+ *   multimetric_           mojolearn_estimator_result scalar I64
+ *   best_estimator_        mojolearn_estimator_result scalar I64
  *   scorer_                not served yet scalar I64
  */
 
@@ -1301,13 +1301,13 @@
  *   score              MOJOLEARN_OP_SCORE (X:F32[n,d], y:labels[n]?) -> F64
  * RandomizedSearchCV attributes:
  *   classes_               the fit's numeric labels (core/member_labels.mojo) [c] labels
- *   cv_results_            not served yet scalar F64
- *   best_params_           not served yet scalar I64
- *   best_index_            not served yet scalar I64
- *   best_score_            not served yet scalar F64
- *   n_splits_              not served yet scalar I64
- *   multimetric_           not served yet scalar I64
- *   best_estimator_        not served yet scalar I64
+ *   cv_results_            mojolearn_estimator_result scalar F64
+ *   best_params_           mojolearn_estimator_result scalar I64
+ *   best_index_            mojolearn_estimator_result scalar I64
+ *   best_score_            mojolearn_estimator_result scalar F64
+ *   n_splits_              mojolearn_estimator_result scalar I64
+ *   multimetric_           mojolearn_estimator_result scalar I64
+ *   best_estimator_        mojolearn_estimator_result scalar I64
  *   scorer_                not served yet scalar I64
  */
 
@@ -1337,7 +1337,7 @@
  *   n_features_            MOJOLEARN_BLOCK_FAMILY+8 scalar F64
  *   support_               MOJOLEARN_BLOCK_FAMILY+17 [d] F32
  *   ranking_               MOJOLEARN_BLOCK_FAMILY+18 [d] F32
- *   estimator_             not served yet scalar I64
+ *   estimator_             mojolearn_estimator_result scalar I64
  *   numeric_mode_          not served yet scalar text
  */
 
@@ -1374,7 +1374,7 @@
  *   n_iter_                MOJOLEARN_BLOCK_SCALARS scalar F64
  *   n_features_with_missing_ MOJOLEARN_BLOCK_SCALARS scalar F64
  *   initial_imputer_       not served yet scalar I64
- *   imputation_sequence_   not served yet scalar I64
+ *   imputation_sequence_   mojolearn_estimator_result scalar I64
  *   numeric_mode_          not served yet scalar text
  */
 
@@ -1404,8 +1404,8 @@
  *   classes_               the fit's numeric labels (core/member_labels.mojo) [k] labels
  *   n_classes_             mojolearn_member_shape classes scalar I64
  *   n_features_in_         mojolearn_member_shape features scalar I64
- *   estimators_            not served yet [m] I64
- *   named_estimators_      not served yet [m] I64
+ *   estimators_            mojolearn_estimator_result [m] I64
+ *   named_estimators_      mojolearn_estimator_result [m] I64
  */
 
 #define MOJOLEARN_EST_VOTINGREGRESSOR "VotingRegressor"
@@ -1429,8 +1429,8 @@
  *   fit_transform      MOJOLEARN_OP_FIT fit_output TRANSFORM (X:F32[n,d], y:F32[n], sample_weight:F32[n]?) -> F64[n,m]
  * VotingRegressor attributes:
  *   n_features_in_         mojolearn_member_shape features scalar I64
- *   estimators_            not served yet [m] I64
- *   named_estimators_      not served yet [m] I64
+ *   estimators_            mojolearn_estimator_result [m] I64
+ *   named_estimators_      mojolearn_estimator_result [m] I64
  */
 
 #define MOJOLEARN_EST_STACKINGCLASSIFIER "StackingClassifier"
@@ -1459,9 +1459,9 @@
  * StackingClassifier attributes:
  *   classes_               the fit's numeric labels (core/member_labels.mojo) [k] labels
  *   n_features_in_         mojolearn_member_shape features scalar I64
- *   estimators_            not served yet [m] I64
- *   named_estimators_      not served yet [m] I64
- *   final_estimator_       not served yet scalar I64
+ *   estimators_            mojolearn_estimator_result [m] I64
+ *   named_estimators_      mojolearn_estimator_result [m] I64
+ *   final_estimator_       mojolearn_estimator_result scalar I64
  *   stack_method_          MOJOLEARN_BLOCK_FAMILY+14 [m] text
  */
 
@@ -1488,9 +1488,9 @@
  *   fit_transform      MOJOLEARN_OP_FIT fit_output TRANSFORM (X:F32[n,d], y:F32[n], sample_weight:F32[n]?) -> F64[n,m]
  * StackingRegressor attributes:
  *   n_features_in_         mojolearn_member_shape features scalar I64
- *   estimators_            not served yet [m] I64
- *   named_estimators_      not served yet [m] I64
- *   final_estimator_       not served yet scalar I64
+ *   estimators_            mojolearn_estimator_result [m] I64
+ *   named_estimators_      mojolearn_estimator_result [m] I64
+ *   final_estimator_       mojolearn_estimator_result scalar I64
  *   stack_method_          MOJOLEARN_BLOCK_FAMILY+14 [m] text
  */
 
@@ -1514,7 +1514,7 @@
  * OneVsRestClassifier attributes:
  *   classes_               the fit's numeric labels (core/member_labels.mojo) [k] labels
  *   n_features_in_         mojolearn_member_shape features scalar I64
- *   estimators_            not served yet [m] I64
+ *   estimators_            mojolearn_estimator_result [m] I64
  */
 
 #define MOJOLEARN_EST_CALIBRATEDCLASSIFIERCV "CalibratedClassifierCV"
@@ -1539,7 +1539,7 @@
  * CalibratedClassifierCV attributes:
  *   classes_               the fit's numeric labels (core/member_labels.mojo) [k] labels
  *   n_features_in_         mojolearn_member_shape features scalar I64
- *   calibrated_classifiers_ not served yet [m] I64
+ *   calibrated_classifiers_ mojolearn_estimator_result [m] I64
  */
 
 #define MOJOLEARN_EST_MULTIOUTPUTREGRESSOR "MultiOutputRegressor"
@@ -1559,7 +1559,7 @@
  *   score              MOJOLEARN_OP_SCORE (X:F32[n,d], y:F32[n,t], sample_weight:F32[n]?) -> F64
  * MultiOutputRegressor attributes:
  *   n_features_in_         mojolearn_member_shape features scalar I64
- *   estimators_            not served yet [m] I64
+ *   estimators_            mojolearn_estimator_result [m] I64
  */
 
 #define MOJOLEARN_EST_MULTIOUTPUTCLASSIFIER "MultiOutputClassifier"
@@ -1580,8 +1580,8 @@
  *   score              MOJOLEARN_OP_SCORE (X:F32[n,d], y:labels[n,t], sample_weight:F32[n]?) -> F64
  * MultiOutputClassifier attributes:
  *   n_features_in_         mojolearn_member_shape features scalar I64
- *   classes_               not served yet [t] F64
- *   estimators_            not served yet [m] I64
+ *   classes_               mojolearn_estimator_result [t] F64
+ *   estimators_            mojolearn_estimator_result [m] I64
  */
 
 #define MOJOLEARN_EST_EXTRATREESCLASSIFIER "ExtraTreesClassifier"

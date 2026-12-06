@@ -1,6 +1,6 @@
 {
   "generated": "tools/ops/gen_function_schema.py from core/schema/functions/*.json and capi/tests/function_conformance_<lane>.json; do not edit",
-  "schema_hash": 801068633305049757,
+  "schema_hash": 600546916868639890,
   "case_elements_max": 4096,
   "functions": [
     {
@@ -23174,7 +23174,7 @@
             }
           ],
           "expect": [],
-          "refusal": "cv must specify at least two folds"
+          "refusal": "ValueError: cv must specify at least two folds"
         }
       ],
       "owes_case": false,
@@ -23182,7 +23182,7 @@
         "param": "n_splits",
         "kind": "int",
         "value": 1,
-        "text": "cv must specify at least two folds"
+        "text": "ValueError: cv must specify at least two folds"
       },
       "unknown_keyword": "TypeError: default_folds() got an unexpected keyword argument 'bogus'",
       "data_outputs": [
@@ -23208,7 +23208,7 @@
           ],
           "arrays": [],
           "expect": [],
-          "refusal": "k-fold cross-validation requires at least one train/test split by setting n_splits=2 or more, got n_splits=1."
+          "refusal": "ValueError: k-fold cross-validation requires at least one train/test split by setting n_splits=2 or more, got n_splits=1."
         },
         {
           "source": "bindings/msel_split_door.mojo:1393, :1424-1425 (audit p3-f8: a float cv is not integral)",
@@ -31347,6 +31347,42 @@
     {
       "function": "digest",
       "skip": "c_pending"
+    },
+    {
+      "function": "activity_begin",
+      "source": null,
+      "cases": [],
+      "owes_case": true,
+      "refusal": null,
+      "unknown_keyword": "TypeError: activity_begin() got an unexpected keyword argument 'bogus'",
+      "data_outputs": [
+        "value"
+      ],
+      "twice": true
+    },
+    {
+      "function": "activity_end",
+      "source": null,
+      "cases": [],
+      "owes_case": true,
+      "refusal": null,
+      "unknown_keyword": "TypeError: activity_end() got an unexpected keyword argument 'bogus'",
+      "data_outputs": [
+        "value"
+      ],
+      "twice": true
+    },
+    {
+      "function": "check_verdict",
+      "source": null,
+      "cases": [],
+      "owes_case": true,
+      "refusal": null,
+      "unknown_keyword": "TypeError: check_verdict() got an unexpected keyword argument 'bogus'",
+      "data_outputs": [
+        "value"
+      ],
+      "twice": true
     },
     {
       "function": "woe_binning",

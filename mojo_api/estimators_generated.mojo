@@ -65,51 +65,51 @@ One public call is one member operation (serial by nature; the member's RUN is p
    KernelDensity.sample: its keywords random_state have no Mojo form here (the core's defaults hold)
    LinearDiscriminantAnalysis.numeric_mode_: a text attribute (or one whose dtype the read decides): no Member accessor for it
    QuadraticDiscriminantAnalysis.numeric_mode_: a text attribute (or one whose dtype the read decides): no Member accessor for it
-   BaggingClassifier.estimators_: C path: NotImplementedError: mojolearn core C API: estimators_ is a RESULT: read it with mojolearn_estimator_result(state, 'estimators_'): its field estimators_ holds NEW state handles the caller owns (free each with mojolearn_member_free), its field family their families (core/meta_admit_result.mojo; THE BATCHED ROUTE's one forest is refused in words there)
-   BaggingRegressor.estimators_: C path: NotImplementedError: mojolearn core C API: estimators_ is a RESULT: read it with mojolearn_estimator_result(state, 'estimators_'): its field estimators_ holds NEW state handles the caller owns (free each with mojolearn_member_free), its field family their families (core/meta_admit_result.mojo; THE BATCHED ROUTE's one forest is refused in words there)
-   AdaBoostClassifier.estimators_: C path: NotImplementedError: mojolearn core C API: estimators_ is a RESULT: read it with mojolearn_estimator_result(state, 'estimators_'): its field estimators_ holds NEW state handles the caller owns (free each with mojolearn_member_free), its field family their families (core/meta_admit_result.mojo)
-   AdaBoostRegressor.estimators_: C path: NotImplementedError: mojolearn core C API: estimators_ is a RESULT: read it with mojolearn_estimator_result(state, 'estimators_'): its field estimators_ holds NEW state handles the caller owns (free each with mojolearn_member_free), its field family their families (core/meta_admit_result.mojo)
-   GridSearchCV.cv_results_: C path: NotImplementedError: mojolearn core C API: cv_results_ is a RESULT: read it with mojolearn_estimator_result(state, 'cv_results_') (core/meta_admit_search.mojo `meta_search_attribute`; the candidates' parameters as indexes into the values given to mojolearn_estimator_grid)
-   GridSearchCV.best_params_: C path: NotImplementedError: mojolearn core C API: best_params_ is a RESULT: read it with mojolearn_estimator_result(state, 'best_params_') (core/meta_admit_search.mojo `meta_search_attribute`)
-   GridSearchCV.best_index_: C path: NotImplementedError: mojolearn core C API: best_index_ is a RESULT: read it with mojolearn_estimator_result(state, 'best_index_') (it does not exist for a multi-metric search with refit=False)
-   GridSearchCV.best_score_: C path: NotImplementedError: mojolearn core C API: best_score_ is a RESULT: read it with mojolearn_estimator_result(state, 'best_score_') (it does not exist for a multi-metric search with refit=False)
-   GridSearchCV.n_splits_: C path: NotImplementedError: mojolearn core C API: n_splits_ is a RESULT: read it with mojolearn_estimator_result(state, 'n_splits_')
-   GridSearchCV.multimetric_: C path: NotImplementedError: mojolearn core C API: multimetric_ is a RESULT: read it with mojolearn_estimator_result(state, 'multimetric_')
-   GridSearchCV.best_estimator_: C path: NotImplementedError: mojolearn core C API: best_estimator_ is a RESULT: read it with mojolearn_estimator_result(state, 'best_estimator_'): its field best_estimator_ is a NEW state handle of the base's class holding the refit (yours: free it with mojolearn_member_free(family, handle), its field family) (core/meta_admit_search.mojo `_best_estimator`; a meta-estimator base: not served yet)
+   BaggingClassifier.estimators_: a RESULT attribute (mojolearn_estimator_result): no Member reader of its fields here yet
+   BaggingRegressor.estimators_: a RESULT attribute (mojolearn_estimator_result): no Member reader of its fields here yet
+   AdaBoostClassifier.estimators_: a RESULT attribute (mojolearn_estimator_result): no Member reader of its fields here yet
+   AdaBoostRegressor.estimators_: a RESULT attribute (mojolearn_estimator_result): no Member reader of its fields here yet
+   GridSearchCV.cv_results_: a RESULT attribute (mojolearn_estimator_result): no Member reader of its fields here yet
+   GridSearchCV.best_params_: a RESULT attribute (mojolearn_estimator_result): no Member reader of its fields here yet
+   GridSearchCV.best_index_: a RESULT attribute (mojolearn_estimator_result): no Member reader of its fields here yet
+   GridSearchCV.best_score_: a RESULT attribute (mojolearn_estimator_result): no Member reader of its fields here yet
+   GridSearchCV.n_splits_: a RESULT attribute (mojolearn_estimator_result): no Member reader of its fields here yet
+   GridSearchCV.multimetric_: a RESULT attribute (mojolearn_estimator_result): no Member reader of its fields here yet
+   GridSearchCV.best_estimator_: a RESULT attribute (mojolearn_estimator_result): no Member reader of its fields here yet
    GridSearchCV.scorer_: C path: NotImplementedError: mojolearn core C API: scorer_ has no C form (a scorer object); the scorer names are get_param('scoring')
-   RandomizedSearchCV.cv_results_: C path: NotImplementedError: mojolearn core C API: cv_results_ is a RESULT: read it with mojolearn_estimator_result(state, 'cv_results_') (core/meta_admit_search.mojo `meta_search_attribute`; the candidates' parameters as indexes into the values given to mojolearn_estimator_grid)
-   RandomizedSearchCV.best_params_: C path: NotImplementedError: mojolearn core C API: best_params_ is a RESULT: read it with mojolearn_estimator_result(state, 'best_params_') (core/meta_admit_search.mojo `meta_search_attribute`)
-   RandomizedSearchCV.best_index_: C path: NotImplementedError: mojolearn core C API: best_index_ is a RESULT: read it with mojolearn_estimator_result(state, 'best_index_') (it does not exist for a multi-metric search with refit=False)
-   RandomizedSearchCV.best_score_: C path: NotImplementedError: mojolearn core C API: best_score_ is a RESULT: read it with mojolearn_estimator_result(state, 'best_score_') (it does not exist for a multi-metric search with refit=False)
-   RandomizedSearchCV.n_splits_: C path: NotImplementedError: mojolearn core C API: n_splits_ is a RESULT: read it with mojolearn_estimator_result(state, 'n_splits_')
-   RandomizedSearchCV.multimetric_: C path: NotImplementedError: mojolearn core C API: multimetric_ is a RESULT: read it with mojolearn_estimator_result(state, 'multimetric_')
-   RandomizedSearchCV.best_estimator_: C path: NotImplementedError: mojolearn core C API: best_estimator_ is a RESULT: read it with mojolearn_estimator_result(state, 'best_estimator_'): its field best_estimator_ is a NEW state handle of the base's class holding the refit (yours: free it with mojolearn_member_free(family, handle), its field family) (core/meta_admit_search.mojo `_best_estimator`; a meta-estimator base: not served yet)
+   RandomizedSearchCV.cv_results_: a RESULT attribute (mojolearn_estimator_result): no Member reader of its fields here yet
+   RandomizedSearchCV.best_params_: a RESULT attribute (mojolearn_estimator_result): no Member reader of its fields here yet
+   RandomizedSearchCV.best_index_: a RESULT attribute (mojolearn_estimator_result): no Member reader of its fields here yet
+   RandomizedSearchCV.best_score_: a RESULT attribute (mojolearn_estimator_result): no Member reader of its fields here yet
+   RandomizedSearchCV.n_splits_: a RESULT attribute (mojolearn_estimator_result): no Member reader of its fields here yet
+   RandomizedSearchCV.multimetric_: a RESULT attribute (mojolearn_estimator_result): no Member reader of its fields here yet
+   RandomizedSearchCV.best_estimator_: a RESULT attribute (mojolearn_estimator_result): no Member reader of its fields here yet
    RandomizedSearchCV.scorer_: C path: NotImplementedError: mojolearn core C API: scorer_ has no C form (a scorer object); the scorer names are get_param('scoring')
    RFE.fit_transform: the fit keywords are not offered on it (Member.fit_output takes none)
-   RFE.estimator_: C path: NotImplementedError: mojolearn core C API: estimator_ is a RESULT: read it with mojolearn_estimator_result(state, 'estimator_'): its field estimator_ is a NEW state handle the caller owns (free it with mojolearn_member_free), labelled with RFE's classes, its field family its family (core/meta_admit_result.mojo)
+   RFE.estimator_: a RESULT attribute (mojolearn_estimator_result): no Member reader of its fields here yet
    RFE.numeric_mode_: C path: AttributeError: mojolearn core C API: RFE.numeric_mode_ is not served yet (the library's own mode: the runtime function numeric_mode of lane F9 answers it for every state of this library)
    IterativeImputer.initial_imputer_: C path: NotImplementedError: mojolearn core C API: IterativeImputer.initial_imputer_ is not handed out as a state yet (owed: a SimpleImputer state made from the kept statistics_, the Prep member's IMPORT of its statistics block; core/meta_iterimp_owner.mojo keeps them; mojolearn_estimator_result(state, 'initial_imputer_') answers these words)
-   IterativeImputer.imputation_sequence_: C path: NotImplementedError: mojolearn core C API: imputation_sequence_ is a RESULT: read it with mojolearn_estimator_result(state, 'imputation_sequence_'): its field imputation_sequence_ holds each step's fitted estimator as a NEW state handle the caller owns, family their families, feat_idx each step's feature, neighbor_feat_idx every step's neighbours one step after the other, neighbor_counts each step's count (core/meta_admit_result.mojo; the built-in estimator's steps are refused in words there)
+   IterativeImputer.imputation_sequence_: a RESULT attribute (mojolearn_estimator_result): no Member reader of its fields here yet
    IterativeImputer.numeric_mode_: C path: AttributeError: mojolearn core C API: IterativeImputer.numeric_mode_ is not served yet (the library's own mode: the runtime function numeric_mode of lane F9 answers it for every state of this library)
-   VotingClassifier.estimators_: C path: NotImplementedError: mojolearn core C API: estimators_ is a RESULT: read it with mojolearn_estimator_result(state, 'estimators_'): its field estimators_ holds NEW state handles the caller owns (free each with mojolearn_member_free), its field family their families (core/meta_admit_result.mojo)
-   VotingClassifier.named_estimators_: C path: NotImplementedError: mojolearn core C API: named_estimators_ is a RESULT: read it with mojolearn_estimator_result(state, 'named_estimators_'): one NEW state handle per entry of estimators, in their order (0 for an entry 'drop'), the caller owns them; its field family their families (core/meta_admit_result.mojo)
-   VotingRegressor.estimators_: C path: NotImplementedError: mojolearn core C API: estimators_ is a RESULT: read it with mojolearn_estimator_result(state, 'estimators_'): its field estimators_ holds NEW state handles the caller owns (free each with mojolearn_member_free), its field family their families (core/meta_admit_result.mojo)
-   VotingRegressor.named_estimators_: C path: NotImplementedError: mojolearn core C API: named_estimators_ is a RESULT: read it with mojolearn_estimator_result(state, 'named_estimators_'): one NEW state handle per entry of estimators, in their order (0 for an entry 'drop'), the caller owns them; its field family their families (core/meta_admit_result.mojo)
+   VotingClassifier.estimators_: a RESULT attribute (mojolearn_estimator_result): no Member reader of its fields here yet
+   VotingClassifier.named_estimators_: a RESULT attribute (mojolearn_estimator_result): no Member reader of its fields here yet
+   VotingRegressor.estimators_: a RESULT attribute (mojolearn_estimator_result): no Member reader of its fields here yet
+   VotingRegressor.named_estimators_: a RESULT attribute (mojolearn_estimator_result): no Member reader of its fields here yet
    StackingClassifier.predict: an output of dtype I64 has no Mojo form here
-   StackingClassifier.estimators_: C path: NotImplementedError: mojolearn core C API: estimators_ is a RESULT: read it with mojolearn_estimator_result(state, 'estimators_'): its field estimators_ holds NEW state handles the caller owns (free each with mojolearn_member_free), its field family their families (core/meta_admit_result.mojo)
-   StackingClassifier.named_estimators_: C path: NotImplementedError: mojolearn core C API: named_estimators_ is a RESULT: read it with mojolearn_estimator_result(state, 'named_estimators_'): one NEW state handle per entry of estimators, in their order (0 for an entry 'drop'), the caller owns them; its field family their families (core/meta_admit_result.mojo)
-   StackingClassifier.final_estimator_: C path: NotImplementedError: mojolearn core C API: final_estimator_ is a RESULT: read it with mojolearn_estimator_result(state, 'final_estimator_'): its field final_estimator_ is a NEW state handle the caller owns (free it with mojolearn_member_free), its field family its family (core/meta_admit_result.mojo)
+   StackingClassifier.estimators_: a RESULT attribute (mojolearn_estimator_result): no Member reader of its fields here yet
+   StackingClassifier.named_estimators_: a RESULT attribute (mojolearn_estimator_result): no Member reader of its fields here yet
+   StackingClassifier.final_estimator_: a RESULT attribute (mojolearn_estimator_result): no Member reader of its fields here yet
    StackingClassifier.stack_method_: a text attribute (or one whose dtype the read decides): no Member accessor for it
-   StackingRegressor.estimators_: C path: NotImplementedError: mojolearn core C API: estimators_ is a RESULT: read it with mojolearn_estimator_result(state, 'estimators_'): its field estimators_ holds NEW state handles the caller owns (free each with mojolearn_member_free), its field family their families (core/meta_admit_result.mojo)
-   StackingRegressor.named_estimators_: C path: NotImplementedError: mojolearn core C API: named_estimators_ is a RESULT: read it with mojolearn_estimator_result(state, 'named_estimators_'): one NEW state handle per entry of estimators, in their order (0 for an entry 'drop'), the caller owns them; its field family their families (core/meta_admit_result.mojo)
-   StackingRegressor.final_estimator_: C path: NotImplementedError: mojolearn core C API: final_estimator_ is a RESULT: read it with mojolearn_estimator_result(state, 'final_estimator_'): its field final_estimator_ is a NEW state handle the caller owns (free it with mojolearn_member_free), its field family its family (core/meta_admit_result.mojo)
+   StackingRegressor.estimators_: a RESULT attribute (mojolearn_estimator_result): no Member reader of its fields here yet
+   StackingRegressor.named_estimators_: a RESULT attribute (mojolearn_estimator_result): no Member reader of its fields here yet
+   StackingRegressor.final_estimator_: a RESULT attribute (mojolearn_estimator_result): no Member reader of its fields here yet
    StackingRegressor.stack_method_: a text attribute (or one whose dtype the read decides): no Member accessor for it
-   OneVsRestClassifier.estimators_: C path: NotImplementedError: mojolearn core C API: estimators_ is a RESULT: read it with mojolearn_estimator_result(state, 'estimators_'): its field estimators_ holds NEW state handles the caller owns (free each with mojolearn_member_free), its field family their families (core/meta_admit_result.mojo)
-   CalibratedClassifierCV.calibrated_classifiers_: C path: NotImplementedError: mojolearn core C API: calibrated_classifiers_ is a RESULT: read it with mojolearn_estimator_result(state, 'calibrated_classifiers_'): its field calibrated_classifiers_ holds each kept pair's fitted classifier as a NEW state handle the caller owns (its calibrators stay in the state, which predict_proba reads), its field family their families (core/meta_admit_result.mojo)
-   MultiOutputRegressor.estimators_: C path: NotImplementedError: mojolearn core C API: estimators_ is a RESULT: read it with mojolearn_estimator_result(state, 'estimators_'): its field estimators_ holds NEW state handles the caller owns (free each with mojolearn_member_free), its field family their families (core/meta_admit_result.mojo)
+   OneVsRestClassifier.estimators_: a RESULT attribute (mojolearn_estimator_result): no Member reader of its fields here yet
+   CalibratedClassifierCV.calibrated_classifiers_: a RESULT attribute (mojolearn_estimator_result): no Member reader of its fields here yet
+   MultiOutputRegressor.estimators_: a RESULT attribute (mojolearn_estimator_result): no Member reader of its fields here yet
    MultiOutputClassifier.predict: an output of dtype I64 has no Mojo form here
-   MultiOutputClassifier.classes_: C path: NotImplementedError: mojolearn core C API: classes_ is a RESULT: read it with mojolearn_estimator_result(state, 'classes_'): its field classes_ holds every output's sorted labels one output after the other (float64), its field class_counts each output's count (core/meta_admit_result.mojo)
-   MultiOutputClassifier.estimators_: C path: NotImplementedError: mojolearn core C API: estimators_ is a RESULT: read it with mojolearn_estimator_result(state, 'estimators_'): one NEW state handle per output, labelled with that output's classes, the caller owns them; its field family their families (core/meta_admit_result.mojo)
+   MultiOutputClassifier.classes_: a RESULT attribute (mojolearn_estimator_result): no Member reader of its fields here yet
+   MultiOutputClassifier.estimators_: a RESULT attribute (mojolearn_estimator_result): no Member reader of its fields here yet
    ExtraTreesClassifier.inference_engine_: a text attribute (or one whose dtype the read decides): no Member accessor for it
    ExtraTreesRegressor.inference_engine_: a text attribute (or one whose dtype the read decides): no Member accessor for it
    RealSHT.__call__: an output of dtype C64 has no Mojo form here
@@ -446,22 +446,7 @@ One public call is one member operation (serial by nature; the member's RUN is p
    DARTClassifier: save / load: the model file does not serve this class
    LinearDiscriminantAnalysis: save / load: the model file does not serve this class
    QuadraticDiscriminantAnalysis: save / load: the model file does not serve this class
-   BaggingClassifier: save / load: the model file does not serve this class
-   BaggingRegressor: save / load: the model file does not serve this class
-   AdaBoostClassifier: save / load: the model file does not serve this class
-   AdaBoostRegressor: save / load: the model file does not serve this class
-   GridSearchCV: save / load: the model file does not serve this class
-   RandomizedSearchCV: save / load: the model file does not serve this class
-   RFE: save / load: the model file does not serve this class
    IterativeImputer: save / load: the model file does not serve this class
-   VotingClassifier: save / load: the model file does not serve this class
-   VotingRegressor: save / load: the model file does not serve this class
-   StackingClassifier: save / load: the model file does not serve this class
-   StackingRegressor: save / load: the model file does not serve this class
-   OneVsRestClassifier: save / load: the model file does not serve this class
-   CalibratedClassifierCV: save / load: the model file does not serve this class
-   MultiOutputRegressor: save / load: the model file does not serve this class
-   MultiOutputClassifier: save / load: the model file does not serve this class
    RealSHT: save / load: the model file does not serve this class
    InverseRealSHT: save / load: the model file does not serve this class
    RealVectorSHT: save / load: the model file does not serve this class
@@ -688,7 +673,7 @@ from mojo_api.member import (
 )
 
 #: The schema these structs were generated from (mojolearn_core_schema_hash of the core built with them).
-comptime MOJO_API_SCHEMA_HASH = 801068633305049757
+comptime MOJO_API_SCHEMA_HASH = 600546916868639890
 
 #: The Mojolearn version these structs were generated with (the manifest's package_version).
 comptime MOJO_API_PACKAGE_VERSION = "0.9.1"
@@ -4694,6 +4679,14 @@ struct BaggingClassifier(Movable):
         """The number of members the last fit built and the time in milliseconds its member loop took (shape [2], F64)."""
         return self.member.attribute_f64(String("fit_loop_"))
 
+    @staticmethod
+    def load(bytes: List[UInt8]) raises -> Self:
+        """A fitted BaggingClassifier from a model file's bytes (format mojolearn-meta-1) (`save`, or the Python package's save); a file of another class is refused in words."""
+        var member = Member.load(bytes)
+        if member.estimator() != "BaggingClassifier":
+            raise Error("ValueError: mojolearn Mojo API: this model file holds a " + member.estimator() + ", not a BaggingClassifier")
+        return Self(wrapped=member^)
+
     def clone(self) raises -> Self:
         """scikit-learn's clone: a new unfitted BaggingClassifier of the same parameters."""
         return Self(wrapped=self.member.clone())
@@ -4717,6 +4710,10 @@ struct BaggingClassifier(Movable):
     def vendor_used(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
+
+    def save(self) raises -> List[UInt8]:
+        """The model file's bytes (the Python package's format); `load` reads them back."""
+        return self.member.save()
 
     @staticmethod
     def devices() -> List[String]:
@@ -4816,6 +4813,14 @@ struct BaggingRegressor(Movable):
         """The number of members the last fit built and the time in milliseconds its member loop took (shape [2], F64)."""
         return self.member.attribute_f64(String("fit_loop_"))
 
+    @staticmethod
+    def load(bytes: List[UInt8]) raises -> Self:
+        """A fitted BaggingRegressor from a model file's bytes (format mojolearn-meta-1) (`save`, or the Python package's save); a file of another class is refused in words."""
+        var member = Member.load(bytes)
+        if member.estimator() != "BaggingRegressor":
+            raise Error("ValueError: mojolearn Mojo API: this model file holds a " + member.estimator() + ", not a BaggingRegressor")
+        return Self(wrapped=member^)
+
     def clone(self) raises -> Self:
         """scikit-learn's clone: a new unfitted BaggingRegressor of the same parameters."""
         return Self(wrapped=self.member.clone())
@@ -4835,6 +4840,10 @@ struct BaggingRegressor(Movable):
     def vendor_used(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
+
+    def save(self) raises -> List[UInt8]:
+        """The model file's bytes (the Python package's format); `load` reads them back."""
+        return self.member.save()
 
     @staticmethod
     def devices() -> List[String]:
@@ -4968,6 +4977,14 @@ struct AdaBoostClassifier(Movable):
         """The number of boosting rounds the last fit ran and the time in milliseconds its boosting loop took (shape [2], F64)."""
         return self.member.attribute_f64(String("fit_loop_"))
 
+    @staticmethod
+    def load(bytes: List[UInt8]) raises -> Self:
+        """A fitted AdaBoostClassifier from a model file's bytes (format mojolearn-meta-1) (`save`, or the Python package's save); a file of another class is refused in words."""
+        var member = Member.load(bytes)
+        if member.estimator() != "AdaBoostClassifier":
+            raise Error("ValueError: mojolearn Mojo API: this model file holds a " + member.estimator() + ", not a AdaBoostClassifier")
+        return Self(wrapped=member^)
+
     def clone(self) raises -> Self:
         """scikit-learn's clone: a new unfitted AdaBoostClassifier of the same parameters."""
         return Self(wrapped=self.member.clone())
@@ -4991,6 +5008,10 @@ struct AdaBoostClassifier(Movable):
     def vendor_used(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
+
+    def save(self) raises -> List[UInt8]:
+        """The model file's bytes (the Python package's format); `load` reads them back."""
+        return self.member.save()
 
     @staticmethod
     def devices() -> List[String]:
@@ -5068,6 +5089,14 @@ struct AdaBoostRegressor(Movable):
         """The number of boosting rounds the last fit ran and the time in milliseconds its boosting loop took (shape [2], F64)."""
         return self.member.attribute_f64(String("fit_loop_"))
 
+    @staticmethod
+    def load(bytes: List[UInt8]) raises -> Self:
+        """A fitted AdaBoostRegressor from a model file's bytes (format mojolearn-meta-1) (`save`, or the Python package's save); a file of another class is refused in words."""
+        var member = Member.load(bytes)
+        if member.estimator() != "AdaBoostRegressor":
+            raise Error("ValueError: mojolearn Mojo API: this model file holds a " + member.estimator() + ", not a AdaBoostRegressor")
+        return Self(wrapped=member^)
+
     def clone(self) raises -> Self:
         """scikit-learn's clone: a new unfitted AdaBoostRegressor of the same parameters."""
         return Self(wrapped=self.member.clone())
@@ -5087,6 +5116,10 @@ struct AdaBoostRegressor(Movable):
     def vendor_used(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
+
+    def save(self) raises -> List[UInt8]:
+        """The model file's bytes (the Python package's format); `load` reads them back."""
+        return self.member.save()
 
     @staticmethod
     def devices() -> List[String]:
@@ -5196,6 +5229,14 @@ struct GridSearchCV(Movable):
         """The class labels of best_estimator_ (a fit on labels) (shape [c], the labels' dtype; as float64)."""
         return self.member.attribute_as_f64(String("classes_"))
 
+    @staticmethod
+    def load(bytes: List[UInt8]) raises -> Self:
+        """A fitted GridSearchCV from a model file's bytes (format mojolearn-meta-1) (`save`, or the Python package's save); a file of another class is refused in words."""
+        var member = Member.load(bytes)
+        if member.estimator() != "GridSearchCV":
+            raise Error("ValueError: mojolearn Mojo API: this model file holds a " + member.estimator() + ", not a GridSearchCV")
+        return Self(wrapped=member^)
+
     def clone(self) raises -> Self:
         """scikit-learn's clone: a new unfitted GridSearchCV of the same parameters."""
         return Self(wrapped=self.member.clone())
@@ -5219,6 +5260,10 @@ struct GridSearchCV(Movable):
     def vendor_used(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
+
+    def save(self) raises -> List[UInt8]:
+        """The model file's bytes (the Python package's format); `load` reads them back."""
+        return self.member.save()
 
     @staticmethod
     def devices() -> List[String]:
@@ -5332,6 +5377,14 @@ struct RandomizedSearchCV(Movable):
         """The class labels of best_estimator_ (a fit on labels) (shape [c], the labels' dtype; as float64)."""
         return self.member.attribute_as_f64(String("classes_"))
 
+    @staticmethod
+    def load(bytes: List[UInt8]) raises -> Self:
+        """A fitted RandomizedSearchCV from a model file's bytes (format mojolearn-meta-1) (`save`, or the Python package's save); a file of another class is refused in words."""
+        var member = Member.load(bytes)
+        if member.estimator() != "RandomizedSearchCV":
+            raise Error("ValueError: mojolearn Mojo API: this model file holds a " + member.estimator() + ", not a RandomizedSearchCV")
+        return Self(wrapped=member^)
+
     def clone(self) raises -> Self:
         """scikit-learn's clone: a new unfitted RandomizedSearchCV of the same parameters."""
         return Self(wrapped=self.member.clone())
@@ -5355,6 +5408,10 @@ struct RandomizedSearchCV(Movable):
     def vendor_used(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
+
+    def save(self) raises -> List[UInt8]:
+        """The model file's bytes (the Python package's format); `load` reads them back."""
+        return self.member.save()
 
     @staticmethod
     def devices() -> List[String]:
@@ -5464,6 +5521,14 @@ struct RFE(Movable):
         """Rank of each feature; selected features have rank 1 (shape [d], I64)."""
         return self.member.attribute_as_f64(String("ranking_"))
 
+    @staticmethod
+    def load(bytes: List[UInt8]) raises -> Self:
+        """A fitted RFE from a model file's bytes (format mojolearn-meta-1) (`save`, or the Python package's save); a file of another class is refused in words."""
+        var member = Member.load(bytes)
+        if member.estimator() != "RFE":
+            raise Error("ValueError: mojolearn Mojo API: this model file holds a " + member.estimator() + ", not a RFE")
+        return Self(wrapped=member^)
+
     def clone(self) raises -> Self:
         """scikit-learn's clone: a new unfitted RFE of the same parameters."""
         return Self(wrapped=self.member.clone())
@@ -5483,6 +5548,10 @@ struct RFE(Movable):
     def vendor_used(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
+
+    def save(self) raises -> List[UInt8]:
+        """The model file's bytes (the Python package's format); `load` reads them back."""
+        return self.member.save()
 
     @staticmethod
     def devices() -> List[String]:
@@ -5745,6 +5814,14 @@ struct VotingClassifier(Movable):
         """Number of features seen in fit (shape scalar, I64)."""
         return self.member.attribute_int(String("n_features_in_"))
 
+    @staticmethod
+    def load(bytes: List[UInt8]) raises -> Self:
+        """A fitted VotingClassifier from a model file's bytes (format mojolearn-meta-1) (`save`, or the Python package's save); a file of another class is refused in words."""
+        var member = Member.load(bytes)
+        if member.estimator() != "VotingClassifier":
+            raise Error("ValueError: mojolearn Mojo API: this model file holds a " + member.estimator() + ", not a VotingClassifier")
+        return Self(wrapped=member^)
+
     def clone(self) raises -> Self:
         """scikit-learn's clone: a new unfitted VotingClassifier of the same parameters."""
         return Self(wrapped=self.member.clone())
@@ -5768,6 +5845,10 @@ struct VotingClassifier(Movable):
     def vendor_used(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
+
+    def save(self) raises -> List[UInt8]:
+        """The model file's bytes (the Python package's format); `load` reads them back."""
+        return self.member.save()
 
     @staticmethod
     def devices() -> List[String]:
@@ -5850,6 +5931,14 @@ struct VotingRegressor(Movable):
         """Number of features seen in fit (shape scalar, I64)."""
         return self.member.attribute_int(String("n_features_in_"))
 
+    @staticmethod
+    def load(bytes: List[UInt8]) raises -> Self:
+        """A fitted VotingRegressor from a model file's bytes (format mojolearn-meta-1) (`save`, or the Python package's save); a file of another class is refused in words."""
+        var member = Member.load(bytes)
+        if member.estimator() != "VotingRegressor":
+            raise Error("ValueError: mojolearn Mojo API: this model file holds a " + member.estimator() + ", not a VotingRegressor")
+        return Self(wrapped=member^)
+
     def clone(self) raises -> Self:
         """scikit-learn's clone: a new unfitted VotingRegressor of the same parameters."""
         return Self(wrapped=self.member.clone())
@@ -5869,6 +5958,10 @@ struct VotingRegressor(Movable):
     def vendor_used(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
+
+    def save(self) raises -> List[UInt8]:
+        """The model file's bytes (the Python package's format); `load` reads them back."""
+        return self.member.save()
 
     @staticmethod
     def devices() -> List[String]:
@@ -6004,6 +6097,14 @@ struct StackingClassifier(Movable):
         """Number of features seen in fit (shape scalar, I64)."""
         return self.member.attribute_int(String("n_features_in_"))
 
+    @staticmethod
+    def load(bytes: List[UInt8]) raises -> Self:
+        """A fitted StackingClassifier from a model file's bytes (format mojolearn-meta-1) (`save`, or the Python package's save); a file of another class is refused in words."""
+        var member = Member.load(bytes)
+        if member.estimator() != "StackingClassifier":
+            raise Error("ValueError: mojolearn Mojo API: this model file holds a " + member.estimator() + ", not a StackingClassifier")
+        return Self(wrapped=member^)
+
     def clone(self) raises -> Self:
         """scikit-learn's clone: a new unfitted StackingClassifier of the same parameters."""
         return Self(wrapped=self.member.clone())
@@ -6027,6 +6128,10 @@ struct StackingClassifier(Movable):
     def vendor_used(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
+
+    def save(self) raises -> List[UInt8]:
+        """The model file's bytes (the Python package's format); `load` reads them back."""
+        return self.member.save()
 
     @staticmethod
     def devices() -> List[String]:
@@ -6110,6 +6215,14 @@ struct StackingRegressor(Movable):
         """Number of features seen in fit (shape scalar, I64)."""
         return self.member.attribute_int(String("n_features_in_"))
 
+    @staticmethod
+    def load(bytes: List[UInt8]) raises -> Self:
+        """A fitted StackingRegressor from a model file's bytes (format mojolearn-meta-1) (`save`, or the Python package's save); a file of another class is refused in words."""
+        var member = Member.load(bytes)
+        if member.estimator() != "StackingRegressor":
+            raise Error("ValueError: mojolearn Mojo API: this model file holds a " + member.estimator() + ", not a StackingRegressor")
+        return Self(wrapped=member^)
+
     def clone(self) raises -> Self:
         """scikit-learn's clone: a new unfitted StackingRegressor of the same parameters."""
         return Self(wrapped=self.member.clone())
@@ -6129,6 +6242,10 @@ struct StackingRegressor(Movable):
     def vendor_used(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
+
+    def save(self) raises -> List[UInt8]:
+        """The model file's bytes (the Python package's format); `load` reads them back."""
+        return self.member.save()
 
     @staticmethod
     def devices() -> List[String]:
@@ -6226,6 +6343,14 @@ struct OneVsRestClassifier(Movable):
         """Number of features seen in fit (shape scalar, I64)."""
         return self.member.attribute_int(String("n_features_in_"))
 
+    @staticmethod
+    def load(bytes: List[UInt8]) raises -> Self:
+        """A fitted OneVsRestClassifier from a model file's bytes (format mojolearn-meta-1) (`save`, or the Python package's save); a file of another class is refused in words."""
+        var member = Member.load(bytes)
+        if member.estimator() != "OneVsRestClassifier":
+            raise Error("ValueError: mojolearn Mojo API: this model file holds a " + member.estimator() + ", not a OneVsRestClassifier")
+        return Self(wrapped=member^)
+
     def clone(self) raises -> Self:
         """scikit-learn's clone: a new unfitted OneVsRestClassifier of the same parameters."""
         return Self(wrapped=self.member.clone())
@@ -6249,6 +6374,10 @@ struct OneVsRestClassifier(Movable):
     def vendor_used(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
+
+    def save(self) raises -> List[UInt8]:
+        """The model file's bytes (the Python package's format); `load` reads them back."""
+        return self.member.save()
 
     @staticmethod
     def devices() -> List[String]:
@@ -6350,6 +6479,14 @@ struct CalibratedClassifierCV(Movable):
         """Number of features seen in fit (shape scalar, I64)."""
         return self.member.attribute_int(String("n_features_in_"))
 
+    @staticmethod
+    def load(bytes: List[UInt8]) raises -> Self:
+        """A fitted CalibratedClassifierCV from a model file's bytes (format mojolearn-meta-1) (`save`, or the Python package's save); a file of another class is refused in words."""
+        var member = Member.load(bytes)
+        if member.estimator() != "CalibratedClassifierCV":
+            raise Error("ValueError: mojolearn Mojo API: this model file holds a " + member.estimator() + ", not a CalibratedClassifierCV")
+        return Self(wrapped=member^)
+
     def clone(self) raises -> Self:
         """scikit-learn's clone: a new unfitted CalibratedClassifierCV of the same parameters."""
         return Self(wrapped=self.member.clone())
@@ -6373,6 +6510,10 @@ struct CalibratedClassifierCV(Movable):
     def vendor_used(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
+
+    def save(self) raises -> List[UInt8]:
+        """The model file's bytes (the Python package's format); `load` reads them back."""
+        return self.member.save()
 
     @staticmethod
     def devices() -> List[String]:
@@ -6432,6 +6573,14 @@ struct MultiOutputRegressor(Movable):
         """Number of features seen in fit (shape scalar, I64)."""
         return self.member.attribute_int(String("n_features_in_"))
 
+    @staticmethod
+    def load(bytes: List[UInt8]) raises -> Self:
+        """A fitted MultiOutputRegressor from a model file's bytes (format mojolearn-meta-1) (`save`, or the Python package's save); a file of another class is refused in words."""
+        var member = Member.load(bytes)
+        if member.estimator() != "MultiOutputRegressor":
+            raise Error("ValueError: mojolearn Mojo API: this model file holds a " + member.estimator() + ", not a MultiOutputRegressor")
+        return Self(wrapped=member^)
+
     def clone(self) raises -> Self:
         """scikit-learn's clone: a new unfitted MultiOutputRegressor of the same parameters."""
         return Self(wrapped=self.member.clone())
@@ -6451,6 +6600,10 @@ struct MultiOutputRegressor(Movable):
     def vendor_used(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
+
+    def save(self) raises -> List[UInt8]:
+        """The model file's bytes (the Python package's format); `load` reads them back."""
+        return self.member.save()
 
     @staticmethod
     def devices() -> List[String]:
@@ -6542,6 +6695,14 @@ struct MultiOutputClassifier(Movable):
         """Number of features seen in fit (shape scalar, I64)."""
         return self.member.attribute_int(String("n_features_in_"))
 
+    @staticmethod
+    def load(bytes: List[UInt8]) raises -> Self:
+        """A fitted MultiOutputClassifier from a model file's bytes (format mojolearn-meta-1) (`save`, or the Python package's save); a file of another class is refused in words."""
+        var member = Member.load(bytes)
+        if member.estimator() != "MultiOutputClassifier":
+            raise Error("ValueError: mojolearn Mojo API: this model file holds a " + member.estimator() + ", not a MultiOutputClassifier")
+        return Self(wrapped=member^)
+
     def clone(self) raises -> Self:
         """scikit-learn's clone: a new unfitted MultiOutputClassifier of the same parameters."""
         return Self(wrapped=self.member.clone())
@@ -6565,6 +6726,10 @@ struct MultiOutputClassifier(Movable):
     def vendor_used(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
+
+    def save(self) raises -> List[UInt8]:
+        """The model file's bytes (the Python package's format); `load` reads them back."""
+        return self.member.save()
 
     @staticmethod
     def devices() -> List[String]:

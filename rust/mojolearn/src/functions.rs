@@ -2743,6 +2743,107 @@ impl<'a> NumericProfileMeasured<'a> {
 
 static F_NUMERIC_PROFILE_MEASURED: FunctionCell = FunctionCell::new(c"numeric_profile_measured");
 
+/// Start this library's activity record: from now on it counts the GPU launches, the uploads and downloads and the host tasks its calls make, until activity_end reads it. Returns true, as JSON text. check() uses it to show what each side ran.
+///
+/// Its outputs: `value` (data). Optional arguments through [`ActivityBegin`].
+pub fn activity_begin<'a>() -> ActivityBegin<'a> {
+    let call = FunctionCall::new();
+    ActivityBegin { call }
+}
+
+/// The call of [`activity_begin`]: its optional arguments, then [`ActivityBegin::call`].
+#[must_use]
+pub struct ActivityBegin<'a> {
+    call: FunctionCall<'a>,
+}
+
+impl<'a> ActivityBegin<'a> {
+    /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+    pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+        self.call.keyword(name, value.into());
+        self
+    }
+
+    /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+    pub fn call(self) -> Result<Outputs> {
+        self.call.run(&F_ACTIVITY_BEGIN)
+    }
+}
+
+static F_ACTIVITY_BEGIN: FunctionCell = FunctionCell::new(c"activity_begin");
+
+/// Stop this library's activity record and return what it counted since activity_begin: the format word, the launch, upload, download and host-task counts and the names of the kernels and host routines with their counts, as a JSON object.
+///
+/// Its outputs: `value` (data). Optional arguments through [`ActivityEnd`].
+pub fn activity_end<'a>() -> ActivityEnd<'a> {
+    let call = FunctionCall::new();
+    ActivityEnd { call }
+}
+
+/// The call of [`activity_end`]: its optional arguments, then [`ActivityEnd::call`].
+#[must_use]
+pub struct ActivityEnd<'a> {
+    call: FunctionCall<'a>,
+}
+
+impl<'a> ActivityEnd<'a> {
+    /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+    pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+        self.call.keyword(name, value.into());
+        self
+    }
+
+    /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+    pub fn call(self) -> Result<Outputs> {
+        self.call.run(&F_ACTIVITY_END)
+    }
+}
+
+static F_ACTIVITY_END: FunctionCell = FunctionCell::new(c"activity_end");
+
+/// The verdict of check(): compares the outputs of the same call on the GPU library and on the CPU library. MATCH when their digests are equal, else MISMATCH with the first difference (the output count, a dtype, a shape, or the first element whose bytes differ), plus each side's outputs described (shape, dtype, SHA-256, first values). JSON text.
+///
+/// Its outputs: `value` (data). Optional arguments through [`CheckVerdict`].
+pub fn check_verdict<'a>() -> CheckVerdict<'a> {
+    let call = FunctionCall::new();
+    CheckVerdict { call }
+}
+
+/// The call of [`check_verdict`]: its optional arguments, then [`CheckVerdict::call`].
+#[must_use]
+pub struct CheckVerdict<'a> {
+    call: FunctionCall<'a>,
+}
+
+impl<'a> CheckVerdict<'a> {
+    /// the arrays `gpu` (F32/F64/I32/I64/U8), in order.
+    pub fn gpu(mut self, gpu: impl IntoIterator<Item = ArrayRef<'a>>) -> Self {
+        let call = &mut self.call;
+        for array in gpu { call.array(c"gpu", array); }
+        self
+    }
+
+    /// the arrays `cpu` (F32/F64/I32/I64/U8), in order.
+    pub fn cpu(mut self, cpu: impl IntoIterator<Item = ArrayRef<'a>>) -> Self {
+        let call = &mut self.call;
+        for array in cpu { call.array(c"cpu", array); }
+        self
+    }
+
+    /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+    pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+        self.call.keyword(name, value.into());
+        self
+    }
+
+    /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+    pub fn call(self) -> Result<Outputs> {
+        self.call.run(&F_CHECK_VERDICT)
+    }
+}
+
+static F_CHECK_VERDICT: FunctionCell = FunctionCell::new(c"check_verdict");
+
 /// Optimal weight-of-evidence binning of every feature against a binary target (optbinning's OptimalBinning per column).
 ///
 /// Its outputs: `n_features` (data), `max_n_bins` (data), `dtype` (data), `n_bins` (data), `n_prebins` (data), `n_valid` (data), `splits` (data), `n_splits` (data), `categories` (data), `category_bins` (data), `n_categories` (data), `status` (data), `monotonic_trend` (data), `count` (data), `event` (data), `non_event` (data), `event_rate` (data), `woe` (data), `iv` (data), `js` (data), `total_iv` (data), `total_js` (data), `_binning` (data). Optional arguments through [`WoeBinning`].

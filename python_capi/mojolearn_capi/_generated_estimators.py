@@ -16,46 +16,11 @@
 #   LogLogisticAFTFitter: fit its required argument y follows an optional one: no Python signature has that order
 #   HostForest: C path: NotImplementedError: mojolearn core C API: HostForest is not served by name yet (an import constructor: owed, `HostForest.from_file` as lane S1's mojolearn_model_load of a mojolearn-randomforest-1 / -extratrees-1 (and -parallel-groves-1) archive into the forest member's predict-only kinds 2 / 3, NEW words core/forest_member_run.mojo `fm_saved_words`; the arrays constructor as mojolearn_member_new + mojolearn_member_import of the six forest blocks; model_sha256 needs a text output form for methods; n_trees, inference_engine, estimator, device as attributes of the loaded state)
 #   ImportedTreeModel: C path: NotImplementedError: mojolearn core C API: ImportedTreeModel is not served yet (an import constructor from model text: owed, a member over the x_trees glue entry's XT_IMPORT_LOAD / XT_IMPORT_TEXTS / XT_IMPORT_PREDICT (bindings/trees_import_door.mojo `_construct` :74, `_predict` :312) whose NEW takes the model text as a lent byte buffer (no text value is packed into NEW words today), its predict keywords (output_margin, pred_leaf, iteration_range, raw_score, start_iteration, num_iteration, missing, pred_contribs, pred_interactions, approx_contribs, pred_contrib, validate_features, strict_shape) as call options and its text attributes (format_, objective_, feature_names))
-#   BaggingClassifier.estimators_: C path: NotImplementedError: mojolearn core C API: estimators_ is a RESULT: read it with mojolearn_estimator_result(state, 'estimators_'): its field estimators_ holds NEW state handles the caller owns (free each with mojolearn_member_free), its field family their families (core/meta_admit_result.mojo; THE BATCHED ROUTE's one forest is refused in words there)
-#   BaggingRegressor.estimators_: C path: NotImplementedError: mojolearn core C API: estimators_ is a RESULT: read it with mojolearn_estimator_result(state, 'estimators_'): its field estimators_ holds NEW state handles the caller owns (free each with mojolearn_member_free), its field family their families (core/meta_admit_result.mojo; THE BATCHED ROUTE's one forest is refused in words there)
-#   AdaBoostClassifier.estimators_: C path: NotImplementedError: mojolearn core C API: estimators_ is a RESULT: read it with mojolearn_estimator_result(state, 'estimators_'): its field estimators_ holds NEW state handles the caller owns (free each with mojolearn_member_free), its field family their families (core/meta_admit_result.mojo)
-#   AdaBoostRegressor.estimators_: C path: NotImplementedError: mojolearn core C API: estimators_ is a RESULT: read it with mojolearn_estimator_result(state, 'estimators_'): its field estimators_ holds NEW state handles the caller owns (free each with mojolearn_member_free), its field family their families (core/meta_admit_result.mojo)
-#   GridSearchCV.cv_results_: C path: NotImplementedError: mojolearn core C API: cv_results_ is a RESULT: read it with mojolearn_estimator_result(state, 'cv_results_') (core/meta_admit_search.mojo `meta_search_attribute`; the candidates' parameters as indexes into the values given to mojolearn_estimator_grid)
-#   GridSearchCV.best_params_: C path: NotImplementedError: mojolearn core C API: best_params_ is a RESULT: read it with mojolearn_estimator_result(state, 'best_params_') (core/meta_admit_search.mojo `meta_search_attribute`)
-#   GridSearchCV.best_index_: C path: NotImplementedError: mojolearn core C API: best_index_ is a RESULT: read it with mojolearn_estimator_result(state, 'best_index_') (it does not exist for a multi-metric search with refit=False)
-#   GridSearchCV.best_score_: C path: NotImplementedError: mojolearn core C API: best_score_ is a RESULT: read it with mojolearn_estimator_result(state, 'best_score_') (it does not exist for a multi-metric search with refit=False)
-#   GridSearchCV.n_splits_: C path: NotImplementedError: mojolearn core C API: n_splits_ is a RESULT: read it with mojolearn_estimator_result(state, 'n_splits_')
-#   GridSearchCV.multimetric_: C path: NotImplementedError: mojolearn core C API: multimetric_ is a RESULT: read it with mojolearn_estimator_result(state, 'multimetric_')
-#   GridSearchCV.best_estimator_: C path: NotImplementedError: mojolearn core C API: best_estimator_ is a RESULT: read it with mojolearn_estimator_result(state, 'best_estimator_'): its field best_estimator_ is a NEW state handle of the base's class holding the refit (yours: free it with mojolearn_member_free(family, handle), its field family) (core/meta_admit_search.mojo `_best_estimator`; a meta-estimator base: not served yet)
 #   GridSearchCV.scorer_: C path: NotImplementedError: mojolearn core C API: scorer_ has no C form (a scorer object); the scorer names are get_param('scoring')
-#   RandomizedSearchCV.cv_results_: C path: NotImplementedError: mojolearn core C API: cv_results_ is a RESULT: read it with mojolearn_estimator_result(state, 'cv_results_') (core/meta_admit_search.mojo `meta_search_attribute`; the candidates' parameters as indexes into the values given to mojolearn_estimator_grid)
-#   RandomizedSearchCV.best_params_: C path: NotImplementedError: mojolearn core C API: best_params_ is a RESULT: read it with mojolearn_estimator_result(state, 'best_params_') (core/meta_admit_search.mojo `meta_search_attribute`)
-#   RandomizedSearchCV.best_index_: C path: NotImplementedError: mojolearn core C API: best_index_ is a RESULT: read it with mojolearn_estimator_result(state, 'best_index_') (it does not exist for a multi-metric search with refit=False)
-#   RandomizedSearchCV.best_score_: C path: NotImplementedError: mojolearn core C API: best_score_ is a RESULT: read it with mojolearn_estimator_result(state, 'best_score_') (it does not exist for a multi-metric search with refit=False)
-#   RandomizedSearchCV.n_splits_: C path: NotImplementedError: mojolearn core C API: n_splits_ is a RESULT: read it with mojolearn_estimator_result(state, 'n_splits_')
-#   RandomizedSearchCV.multimetric_: C path: NotImplementedError: mojolearn core C API: multimetric_ is a RESULT: read it with mojolearn_estimator_result(state, 'multimetric_')
-#   RandomizedSearchCV.best_estimator_: C path: NotImplementedError: mojolearn core C API: best_estimator_ is a RESULT: read it with mojolearn_estimator_result(state, 'best_estimator_'): its field best_estimator_ is a NEW state handle of the base's class holding the refit (yours: free it with mojolearn_member_free(family, handle), its field family) (core/meta_admit_search.mojo `_best_estimator`; a meta-estimator base: not served yet)
 #   RandomizedSearchCV.scorer_: C path: NotImplementedError: mojolearn core C API: scorer_ has no C form (a scorer object); the scorer names are get_param('scoring')
-#   RFE.estimator_: C path: NotImplementedError: mojolearn core C API: estimator_ is a RESULT: read it with mojolearn_estimator_result(state, 'estimator_'): its field estimator_ is a NEW state handle the caller owns (free it with mojolearn_member_free), labelled with RFE's classes, its field family its family (core/meta_admit_result.mojo)
 #   RFE.numeric_mode_: C path: AttributeError: mojolearn core C API: RFE.numeric_mode_ is not served yet (the library's own mode: the runtime function numeric_mode of lane F9 answers it for every state of this library)
 #   IterativeImputer.initial_imputer_: C path: NotImplementedError: mojolearn core C API: IterativeImputer.initial_imputer_ is not handed out as a state yet (owed: a SimpleImputer state made from the kept statistics_, the Prep member's IMPORT of its statistics block; core/meta_iterimp_owner.mojo keeps them; mojolearn_estimator_result(state, 'initial_imputer_') answers these words)
-#   IterativeImputer.imputation_sequence_: C path: NotImplementedError: mojolearn core C API: imputation_sequence_ is a RESULT: read it with mojolearn_estimator_result(state, 'imputation_sequence_'): its field imputation_sequence_ holds each step's fitted estimator as a NEW state handle the caller owns, family their families, feat_idx each step's feature, neighbor_feat_idx every step's neighbours one step after the other, neighbor_counts each step's count (core/meta_admit_result.mojo; the built-in estimator's steps are refused in words there)
 #   IterativeImputer.numeric_mode_: C path: AttributeError: mojolearn core C API: IterativeImputer.numeric_mode_ is not served yet (the library's own mode: the runtime function numeric_mode of lane F9 answers it for every state of this library)
-#   VotingClassifier.estimators_: C path: NotImplementedError: mojolearn core C API: estimators_ is a RESULT: read it with mojolearn_estimator_result(state, 'estimators_'): its field estimators_ holds NEW state handles the caller owns (free each with mojolearn_member_free), its field family their families (core/meta_admit_result.mojo)
-#   VotingClassifier.named_estimators_: C path: NotImplementedError: mojolearn core C API: named_estimators_ is a RESULT: read it with mojolearn_estimator_result(state, 'named_estimators_'): one NEW state handle per entry of estimators, in their order (0 for an entry 'drop'), the caller owns them; its field family their families (core/meta_admit_result.mojo)
-#   VotingRegressor.estimators_: C path: NotImplementedError: mojolearn core C API: estimators_ is a RESULT: read it with mojolearn_estimator_result(state, 'estimators_'): its field estimators_ holds NEW state handles the caller owns (free each with mojolearn_member_free), its field family their families (core/meta_admit_result.mojo)
-#   VotingRegressor.named_estimators_: C path: NotImplementedError: mojolearn core C API: named_estimators_ is a RESULT: read it with mojolearn_estimator_result(state, 'named_estimators_'): one NEW state handle per entry of estimators, in their order (0 for an entry 'drop'), the caller owns them; its field family their families (core/meta_admit_result.mojo)
-#   StackingClassifier.estimators_: C path: NotImplementedError: mojolearn core C API: estimators_ is a RESULT: read it with mojolearn_estimator_result(state, 'estimators_'): its field estimators_ holds NEW state handles the caller owns (free each with mojolearn_member_free), its field family their families (core/meta_admit_result.mojo)
-#   StackingClassifier.named_estimators_: C path: NotImplementedError: mojolearn core C API: named_estimators_ is a RESULT: read it with mojolearn_estimator_result(state, 'named_estimators_'): one NEW state handle per entry of estimators, in their order (0 for an entry 'drop'), the caller owns them; its field family their families (core/meta_admit_result.mojo)
-#   StackingClassifier.final_estimator_: C path: NotImplementedError: mojolearn core C API: final_estimator_ is a RESULT: read it with mojolearn_estimator_result(state, 'final_estimator_'): its field final_estimator_ is a NEW state handle the caller owns (free it with mojolearn_member_free), its field family its family (core/meta_admit_result.mojo)
-#   StackingRegressor.estimators_: C path: NotImplementedError: mojolearn core C API: estimators_ is a RESULT: read it with mojolearn_estimator_result(state, 'estimators_'): its field estimators_ holds NEW state handles the caller owns (free each with mojolearn_member_free), its field family their families (core/meta_admit_result.mojo)
-#   StackingRegressor.named_estimators_: C path: NotImplementedError: mojolearn core C API: named_estimators_ is a RESULT: read it with mojolearn_estimator_result(state, 'named_estimators_'): one NEW state handle per entry of estimators, in their order (0 for an entry 'drop'), the caller owns them; its field family their families (core/meta_admit_result.mojo)
-#   StackingRegressor.final_estimator_: C path: NotImplementedError: mojolearn core C API: final_estimator_ is a RESULT: read it with mojolearn_estimator_result(state, 'final_estimator_'): its field final_estimator_ is a NEW state handle the caller owns (free it with mojolearn_member_free), its field family its family (core/meta_admit_result.mojo)
-#   OneVsRestClassifier.estimators_: C path: NotImplementedError: mojolearn core C API: estimators_ is a RESULT: read it with mojolearn_estimator_result(state, 'estimators_'): its field estimators_ holds NEW state handles the caller owns (free each with mojolearn_member_free), its field family their families (core/meta_admit_result.mojo)
-#   CalibratedClassifierCV.calibrated_classifiers_: C path: NotImplementedError: mojolearn core C API: calibrated_classifiers_ is a RESULT: read it with mojolearn_estimator_result(state, 'calibrated_classifiers_'): its field calibrated_classifiers_ holds each kept pair's fitted classifier as a NEW state handle the caller owns (its calibrators stay in the state, which predict_proba reads), its field family their families (core/meta_admit_result.mojo)
-#   MultiOutputRegressor.estimators_: C path: NotImplementedError: mojolearn core C API: estimators_ is a RESULT: read it with mojolearn_estimator_result(state, 'estimators_'): its field estimators_ holds NEW state handles the caller owns (free each with mojolearn_member_free), its field family their families (core/meta_admit_result.mojo)
-#   MultiOutputClassifier.classes_: C path: NotImplementedError: mojolearn core C API: classes_ is a RESULT: read it with mojolearn_estimator_result(state, 'classes_'): its field classes_ holds every output's sorted labels one output after the other (float64), its field class_counts each output's count (core/meta_admit_result.mojo)
-#   MultiOutputClassifier.estimators_: C path: NotImplementedError: mojolearn core C API: estimators_ is a RESULT: read it with mojolearn_estimator_result(state, 'estimators_'): one NEW state handle per output, labelled with that output's classes, the caller owns them; its field family their families (core/meta_admit_result.mojo)
 #   RealSHT.nlat: Python: the attribute nlat has the name of a parameter or a method
 #   RealSHT.nlon: Python: the attribute nlon has the name of a parameter or a method
 #   RealSHT.lmax: Python: the attribute lmax has the name of a parameter or a method
@@ -4911,6 +4876,8 @@ class BaggingClassifier(_Estimator):
     oob_decision_function_ : array of shape [n,c]
         Out-of-bag class scores, normalized per row; present when oob_score=True. A row that no member left out gets
         the uniform 1 / n_classes.
+    estimators_ : array of shape [k]
+        The fitted members.
     estimators_features_ : list of arrays
         The feature indices each member was fitted on.
     fit_loop_ : array of shape [2]
@@ -4920,13 +4887,10 @@ class BaggingClassifier(_Estimator):
     _NAME = 'BaggingClassifier'
     _PARAMS = ('estimator', 'n_estimators', 'max_samples', 'max_features', 'bootstrap', 'bootstrap_features', 'oob_score', 'warm_start', 'n_jobs', 'random_state', 'verbose', 'numeric_mode', 'device')
     _estimator_type = 'classifier'
-    _ATTRIBUTE_NAMES = ('classes_', 'n_classes_', 'n_features_in_', 'oob_score_', 'oob_decision_function_', 'estimators_features_', 'fit_loop_')
+    _ATTRIBUTE_NAMES = ('classes_', 'n_classes_', 'n_features_in_', 'oob_score_', 'oob_decision_function_', 'estimators_', 'estimators_features_', 'fit_loop_')
     _FIT = _M_BaggingClassifier_fit
-    _MODEL_FILE = False
-    save = _Unavailable('the core writes no model file for BaggingClassifier')
-    load = _Unavailable('the core writes no model file for BaggingClassifier')
-    save_bytes = _Unavailable('the core writes no model file for BaggingClassifier')
-    load_bytes = _Unavailable('the core writes no model file for BaggingClassifier')
+    _MODEL_FILE = True
+    _MODEL_FORMAT = 'mojolearn-meta-1'
 
     def __init__(self, estimator=None, n_estimators=10, *, max_samples=None, max_features=1.0, bootstrap=True, bootstrap_features=False, oob_score=False, warm_start=False, n_jobs=None, random_state=None, verbose=0, numeric_mode=None, device=None):
         self._construct((estimator, n_estimators, max_samples, max_features, bootstrap, bootstrap_features, oob_score, warm_start, n_jobs, random_state, verbose, numeric_mode, device))
@@ -5004,6 +4968,7 @@ class BaggingClassifier(_Estimator):
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of features seen in fit.')
     oob_score_ = _Attribute('oob_score_', 0, -1, 'Out-of-bag accuracy; present when oob_score=True.')
     oob_decision_function_ = _Attribute('oob_decision_function_', 2, -1, 'Out-of-bag class scores, normalized per row; present when oob_score=True. A row that no member left out gets the uniform 1 / n_classes.')
+    estimators_ = _ResultAttribute('estimators_', 'The fitted members.')
     estimators_features_ = _Attribute('estimators_features_', -1, -1, 'The feature indices each member was fitted on.')
     fit_loop_ = _Attribute('fit_loop_', 1, -1, 'The number of members the last fit built and the time in milliseconds its member loop took.')
 
@@ -5060,6 +5025,8 @@ class BaggingRegressor(_Estimator):
         Out-of-bag R^2; present when oob_score=True.
     oob_prediction_ : array of shape [n]
         Out-of-bag prediction of each row; present when oob_score=True.
+    estimators_ : array of shape [k]
+        The fitted members.
     estimators_features_ : list of arrays
         The feature indices each member was fitted on.
     fit_loop_ : array of shape [2]
@@ -5069,13 +5036,10 @@ class BaggingRegressor(_Estimator):
     _NAME = 'BaggingRegressor'
     _PARAMS = ('estimator', 'n_estimators', 'max_samples', 'max_features', 'bootstrap', 'bootstrap_features', 'oob_score', 'warm_start', 'n_jobs', 'random_state', 'verbose', 'numeric_mode', 'device')
     _estimator_type = 'regressor'
-    _ATTRIBUTE_NAMES = ('n_features_in_', 'oob_score_', 'oob_prediction_', 'estimators_features_', 'fit_loop_')
+    _ATTRIBUTE_NAMES = ('n_features_in_', 'oob_score_', 'oob_prediction_', 'estimators_', 'estimators_features_', 'fit_loop_')
     _FIT = _M_BaggingRegressor_fit
-    _MODEL_FILE = False
-    save = _Unavailable('the core writes no model file for BaggingRegressor')
-    load = _Unavailable('the core writes no model file for BaggingRegressor')
-    save_bytes = _Unavailable('the core writes no model file for BaggingRegressor')
-    load_bytes = _Unavailable('the core writes no model file for BaggingRegressor')
+    _MODEL_FILE = True
+    _MODEL_FORMAT = 'mojolearn-meta-1'
 
     def __init__(self, estimator=None, n_estimators=10, *, max_samples=None, max_features=1.0, bootstrap=True, bootstrap_features=False, oob_score=False, warm_start=False, n_jobs=None, random_state=None, verbose=0, numeric_mode=None, device=None):
         self._construct((estimator, n_estimators, max_samples, max_features, bootstrap, bootstrap_features, oob_score, warm_start, n_jobs, random_state, verbose, numeric_mode, device))
@@ -5137,6 +5101,7 @@ class BaggingRegressor(_Estimator):
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of features seen in fit.')
     oob_score_ = _Attribute('oob_score_', 0, -1, 'Out-of-bag R^2; present when oob_score=True.')
     oob_prediction_ = _Attribute('oob_prediction_', 1, -1, 'Out-of-bag prediction of each row; present when oob_score=True.')
+    estimators_ = _ResultAttribute('estimators_', 'The fitted members.')
     estimators_features_ = _Attribute('estimators_features_', -1, -1, 'The feature indices each member was fitted on.')
     fit_loop_ = _Attribute('fit_loop_', 1, -1, 'The number of members the last fit built and the time in milliseconds its member loop took.')
 
@@ -5186,6 +5151,8 @@ class AdaBoostClassifier(_Estimator):
         Weight of each member.
     estimator_errors_ : array of shape [k]
         Weighted training error of each member.
+    estimators_ : array of shape [k]
+        The fitted members.
     fit_loop_ : array of shape [2]
         The number of boosting rounds the last fit ran and the time in milliseconds its boosting loop took.
     """
@@ -5193,13 +5160,10 @@ class AdaBoostClassifier(_Estimator):
     _NAME = 'AdaBoostClassifier'
     _PARAMS = ('estimator', 'n_estimators', 'learning_rate', 'algorithm', 'random_state', 'numeric_mode', 'device')
     _estimator_type = 'classifier'
-    _ATTRIBUTE_NAMES = ('classes_', 'n_classes_', 'n_features_in_', 'estimator_weights_', 'estimator_errors_', 'fit_loop_')
+    _ATTRIBUTE_NAMES = ('classes_', 'n_classes_', 'n_features_in_', 'estimator_weights_', 'estimator_errors_', 'estimators_', 'fit_loop_')
     _FIT = _M_AdaBoostClassifier_fit
-    _MODEL_FILE = False
-    save = _Unavailable('the core writes no model file for AdaBoostClassifier')
-    load = _Unavailable('the core writes no model file for AdaBoostClassifier')
-    save_bytes = _Unavailable('the core writes no model file for AdaBoostClassifier')
-    load_bytes = _Unavailable('the core writes no model file for AdaBoostClassifier')
+    _MODEL_FILE = True
+    _MODEL_FORMAT = 'mojolearn-meta-1'
 
     def __init__(self, estimator=None, *, n_estimators=50, learning_rate=1.0, algorithm='SAMME', random_state=None, numeric_mode=None, device=None):
         self._construct((estimator, n_estimators, learning_rate, algorithm, random_state, numeric_mode, device))
@@ -5291,6 +5255,7 @@ class AdaBoostClassifier(_Estimator):
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of features seen in fit.')
     estimator_weights_ = _Attribute('estimator_weights_', 1, -1, 'Weight of each member.')
     estimator_errors_ = _Attribute('estimator_errors_', 1, -1, 'Weighted training error of each member.')
+    estimators_ = _ResultAttribute('estimators_', 'The fitted members.')
     fit_loop_ = _Attribute('fit_loop_', 1, -1, 'The number of boosting rounds the last fit ran and the time in milliseconds its boosting loop took.')
 
 
@@ -5333,6 +5298,8 @@ class AdaBoostRegressor(_Estimator):
         Weight of each member.
     estimator_errors_ : array of shape [k]
         Weighted average loss of each member.
+    estimators_ : array of shape [k]
+        The fitted members.
     fit_loop_ : array of shape [2]
         The number of boosting rounds the last fit ran and the time in milliseconds its boosting loop took.
     """
@@ -5340,13 +5307,10 @@ class AdaBoostRegressor(_Estimator):
     _NAME = 'AdaBoostRegressor'
     _PARAMS = ('estimator', 'n_estimators', 'learning_rate', 'loss', 'random_state', 'numeric_mode', 'device')
     _estimator_type = 'regressor'
-    _ATTRIBUTE_NAMES = ('n_features_in_', 'estimator_weights_', 'estimator_errors_', 'fit_loop_')
+    _ATTRIBUTE_NAMES = ('n_features_in_', 'estimator_weights_', 'estimator_errors_', 'estimators_', 'fit_loop_')
     _FIT = _M_AdaBoostRegressor_fit
-    _MODEL_FILE = False
-    save = _Unavailable('the core writes no model file for AdaBoostRegressor')
-    load = _Unavailable('the core writes no model file for AdaBoostRegressor')
-    save_bytes = _Unavailable('the core writes no model file for AdaBoostRegressor')
-    load_bytes = _Unavailable('the core writes no model file for AdaBoostRegressor')
+    _MODEL_FILE = True
+    _MODEL_FORMAT = 'mojolearn-meta-1'
 
     def __init__(self, estimator=None, *, n_estimators=50, learning_rate=1.0, loss='linear', random_state=None, numeric_mode=None, device=None):
         self._construct((estimator, n_estimators, learning_rate, loss, random_state, numeric_mode, device))
@@ -5408,6 +5372,7 @@ class AdaBoostRegressor(_Estimator):
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of features seen in fit.')
     estimator_weights_ = _Attribute('estimator_weights_', 1, -1, 'Weight of each member.')
     estimator_errors_ = _Attribute('estimator_errors_', 1, -1, 'Weighted average loss of each member.')
+    estimators_ = _ResultAttribute('estimators_', 'The fitted members.')
     fit_loop_ = _Attribute('fit_loop_', 1, -1, 'The number of boosting rounds the last fit ran and the time in milliseconds its boosting loop took.')
 
 
@@ -5464,6 +5429,20 @@ class GridSearchCV(_Estimator):
     ----------
     classes_ : array of shape [c]
         The class labels of best_estimator_ (a fit on labels).
+    cv_results_ : scalar
+        The per-candidate scores, ranks and parameters.
+    best_params_ : scalar
+        The best candidate's parameters.
+    best_index_ : scalar
+        Index of the best candidate in cv_results_.
+    best_score_ : scalar
+        Mean cross-validated score of the best candidate.
+    n_splits_ : scalar
+        Number of cross-validation splits.
+    multimetric_ : scalar
+        Whether several metrics were scored.
+    best_estimator_ : scalar
+        The best candidate refit on the whole data.
     """
 
     _NAME = 'GridSearchCV'
@@ -5471,13 +5450,10 @@ class GridSearchCV(_Estimator):
     _VALUE_TYPES = {'param_grid': 'dict|list'}
     _GRID_PARAMS = frozenset(('param_grid',))
     _estimator_type = 'regressor'
-    _ATTRIBUTE_NAMES = ('classes_',)
+    _ATTRIBUTE_NAMES = ('classes_', 'cv_results_', 'best_params_', 'best_index_', 'best_score_', 'n_splits_', 'multimetric_', 'best_estimator_')
     _FIT = _M_GridSearchCV_fit
-    _MODEL_FILE = False
-    save = _Unavailable('the core writes no model file for GridSearchCV')
-    load = _Unavailable('the core writes no model file for GridSearchCV')
-    save_bytes = _Unavailable('the core writes no model file for GridSearchCV')
-    load_bytes = _Unavailable('the core writes no model file for GridSearchCV')
+    _MODEL_FILE = True
+    _MODEL_FORMAT = 'mojolearn-meta-1'
 
     def __init__(self, estimator, param_grid, *, scoring=None, n_jobs=None, refit=True, cv=None, verbose=0, pre_dispatch='2*n_jobs', error_score=_NAN, return_train_score=False, device=None):
         self._construct((estimator, param_grid, scoring, n_jobs, refit, cv, verbose, pre_dispatch, error_score, return_train_score, device))
@@ -5578,6 +5554,13 @@ class GridSearchCV(_Estimator):
         return self._apply(_M_GridSearchCV_score, X, y, None, None)
 
     classes_ = _Attribute('classes_', 1, -1, 'The class labels of best_estimator_ (a fit on labels).')
+    cv_results_ = _ResultAttribute('cv_results_', 'The per-candidate scores, ranks and parameters.')
+    best_params_ = _ResultAttribute('best_params_', "The best candidate's parameters.")
+    best_index_ = _ResultAttribute('best_index_', 'Index of the best candidate in cv_results_.')
+    best_score_ = _ResultAttribute('best_score_', 'Mean cross-validated score of the best candidate.')
+    n_splits_ = _ResultAttribute('n_splits_', 'Number of cross-validation splits.')
+    multimetric_ = _ResultAttribute('multimetric_', 'Whether several metrics were scored.')
+    best_estimator_ = _ResultAttribute('best_estimator_', 'The best candidate refit on the whole data.')
 
 
 # ---- RandomizedSearchCV
@@ -5630,6 +5613,20 @@ class RandomizedSearchCV(_Estimator):
     ----------
     classes_ : array of shape [c]
         The class labels of best_estimator_ (a fit on labels).
+    cv_results_ : scalar
+        The per-candidate scores, ranks and parameters.
+    best_params_ : scalar
+        The best candidate's parameters.
+    best_index_ : scalar
+        Index of the best candidate in cv_results_.
+    best_score_ : scalar
+        Mean cross-validated score of the best candidate.
+    n_splits_ : scalar
+        Number of cross-validation splits.
+    multimetric_ : scalar
+        Whether several metrics were scored.
+    best_estimator_ : scalar
+        The best candidate refit on the whole data.
     """
 
     _NAME = 'RandomizedSearchCV'
@@ -5637,13 +5634,10 @@ class RandomizedSearchCV(_Estimator):
     _VALUE_TYPES = {'param_distributions': 'dict|list'}
     _GRID_PARAMS = frozenset(('param_distributions',))
     _estimator_type = 'regressor'
-    _ATTRIBUTE_NAMES = ('classes_',)
+    _ATTRIBUTE_NAMES = ('classes_', 'cv_results_', 'best_params_', 'best_index_', 'best_score_', 'n_splits_', 'multimetric_', 'best_estimator_')
     _FIT = _M_RandomizedSearchCV_fit
-    _MODEL_FILE = False
-    save = _Unavailable('the core writes no model file for RandomizedSearchCV')
-    load = _Unavailable('the core writes no model file for RandomizedSearchCV')
-    save_bytes = _Unavailable('the core writes no model file for RandomizedSearchCV')
-    load_bytes = _Unavailable('the core writes no model file for RandomizedSearchCV')
+    _MODEL_FILE = True
+    _MODEL_FORMAT = 'mojolearn-meta-1'
 
     def __init__(self, estimator, param_distributions, *, n_iter=10, scoring=None, n_jobs=None, refit=True, cv=None, verbose=0, pre_dispatch='2*n_jobs', random_state=None, error_score=_NAN, return_train_score=False, device=None):
         self._construct((estimator, param_distributions, n_iter, scoring, n_jobs, refit, cv, verbose, pre_dispatch, random_state, error_score, return_train_score, device))
@@ -5744,6 +5738,13 @@ class RandomizedSearchCV(_Estimator):
         return self._apply(_M_RandomizedSearchCV_score, X, y, None, None)
 
     classes_ = _Attribute('classes_', 1, -1, 'The class labels of best_estimator_ (a fit on labels).')
+    cv_results_ = _ResultAttribute('cv_results_', 'The per-candidate scores, ranks and parameters.')
+    best_params_ = _ResultAttribute('best_params_', "The best candidate's parameters.")
+    best_index_ = _ResultAttribute('best_index_', 'Index of the best candidate in cv_results_.')
+    best_score_ = _ResultAttribute('best_score_', 'Mean cross-validated score of the best candidate.')
+    n_splits_ = _ResultAttribute('n_splits_', 'Number of cross-validation splits.')
+    multimetric_ = _ResultAttribute('multimetric_', 'Whether several metrics were scored.')
+    best_estimator_ = _ResultAttribute('best_estimator_', 'The best candidate refit on the whole data.')
 
 
 # ---- RFE
@@ -5792,17 +5793,16 @@ class RFE(_Estimator):
         Mask of selected features.
     ranking_ : array of shape [d]
         Rank of each feature; selected features have rank 1.
+    estimator_ : scalar
+        Estimator fitted on the selected features.
     """
 
     _NAME = 'RFE'
     _PARAMS = ('estimator', 'n_features_to_select', 'step', 'verbose', 'importance_getter', 'device')
-    _ATTRIBUTE_NAMES = ('n_features_in_', 'n_features_', 'support_', 'ranking_')
+    _ATTRIBUTE_NAMES = ('n_features_in_', 'n_features_', 'support_', 'ranking_', 'estimator_')
     _FIT = _M_RFE_fit
-    _MODEL_FILE = False
-    save = _Unavailable('the core writes no model file for RFE')
-    load = _Unavailable('the core writes no model file for RFE')
-    save_bytes = _Unavailable('the core writes no model file for RFE')
-    load_bytes = _Unavailable('the core writes no model file for RFE')
+    _MODEL_FILE = True
+    _MODEL_FORMAT = 'mojolearn-meta-1'
 
     def __init__(self, estimator, *, n_features_to_select=None, step=1, verbose=0, importance_getter='auto', device=None):
         self._construct((estimator, n_features_to_select, step, verbose, importance_getter, device))
@@ -5925,6 +5925,7 @@ class RFE(_Estimator):
     n_features_ = _Attribute('n_features_', 0, 3, 'Number of selected features.')
     support_ = _Attribute('support_', 1, -1, 'Mask of selected features.')
     ranking_ = _Attribute('ranking_', 1, 3, 'Rank of each feature; selected features have rank 1.')
+    estimator_ = _ResultAttribute('estimator_', 'Estimator fitted on the selected features.')
 
 
 # ---- IterativeImputer
@@ -5986,12 +5987,14 @@ class IterativeImputer(_Estimator):
         Number of rounds run.
     n_features_with_missing_ : scalar
         Number of features with missing values in fit.
+    imputation_sequence_ : scalar
+        The fitted steps in the order they are applied.
     """
 
     _NAME = 'IterativeImputer'
     _PARAMS = ('estimator', 'missing_values', 'sample_posterior', 'max_iter', 'tol', 'n_nearest_features', 'initial_strategy', 'fill_value', 'imputation_order', 'skip_complete', 'min_value', 'max_value', 'verbose', 'random_state', 'add_indicator', 'keep_empty_features', 'device')
     _VALUE_TYPES = {'min_value': 'float|array', 'max_value': 'float|array'}
-    _ATTRIBUTE_NAMES = ('n_features_in_', 'n_iter_', 'n_features_with_missing_')
+    _ATTRIBUTE_NAMES = ('n_features_in_', 'n_iter_', 'n_features_with_missing_', 'imputation_sequence_')
     _FIT = _M_IterativeImputer_fit
     _MODEL_FILE = False
     save = _Unavailable('the core writes no model file for IterativeImputer')
@@ -6053,6 +6056,7 @@ class IterativeImputer(_Estimator):
     n_features_in_ = _Attribute('n_features_in_', 0, 3, 'Number of columns seen in fit.')
     n_iter_ = _Attribute('n_iter_', 0, 3, 'Number of rounds run.')
     n_features_with_missing_ = _Attribute('n_features_with_missing_', 0, 3, 'Number of features with missing values in fit.')
+    imputation_sequence_ = _ResultAttribute('imputation_sequence_', 'The fitted steps in the order they are applied.')
 
 
 # ---- VotingClassifier
@@ -6101,19 +6105,20 @@ class VotingClassifier(_Estimator):
         Number of classes.
     n_features_in_ : scalar
         Number of features seen in fit.
+    estimators_ : array of shape [m]
+        The fitted clones, in order (fitted on integer class codes).
+    named_estimators_ : array of shape [m]
+        The fitted clones by name.
     """
 
     _NAME = 'VotingClassifier'
     _PARAMS = ('estimators', 'voting', 'weights', 'n_jobs', 'flatten_transform', 'verbose', 'numeric_mode', 'device')
     _VALUE_TYPES = {'weights': 'list|None'}
     _estimator_type = 'classifier'
-    _ATTRIBUTE_NAMES = ('classes_', 'n_classes_', 'n_features_in_')
+    _ATTRIBUTE_NAMES = ('classes_', 'n_classes_', 'n_features_in_', 'estimators_', 'named_estimators_')
     _FIT = _M_VotingClassifier_fit
-    _MODEL_FILE = False
-    save = _Unavailable('the core writes no model file for VotingClassifier')
-    load = _Unavailable('the core writes no model file for VotingClassifier')
-    save_bytes = _Unavailable('the core writes no model file for VotingClassifier')
-    load_bytes = _Unavailable('the core writes no model file for VotingClassifier')
+    _MODEL_FILE = True
+    _MODEL_FORMAT = 'mojolearn-meta-1'
 
     def __init__(self, estimators, *, voting='hard', weights=None, n_jobs=None, flatten_transform=True, verbose=False, numeric_mode=None, device=None):
         self._construct((estimators, voting, weights, n_jobs, flatten_transform, verbose, numeric_mode, device))
@@ -6221,6 +6226,8 @@ class VotingClassifier(_Estimator):
     classes_ = _Attribute('classes_', 1, -1, 'The class labels seen in fit, sorted.')
     n_classes_ = _Attribute('n_classes_', 0, -1, 'Number of classes.')
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of features seen in fit.')
+    estimators_ = _ResultAttribute('estimators_', 'The fitted clones, in order (fitted on integer class codes).')
+    named_estimators_ = _ResultAttribute('named_estimators_', 'The fitted clones by name.')
 
 
 # ---- VotingRegressor
@@ -6259,19 +6266,20 @@ class VotingRegressor(_Estimator):
     ----------
     n_features_in_ : scalar
         Number of features seen in fit.
+    estimators_ : array of shape [m]
+        The fitted clones, in order.
+    named_estimators_ : array of shape [m]
+        The fitted clones by name.
     """
 
     _NAME = 'VotingRegressor'
     _PARAMS = ('estimators', 'weights', 'n_jobs', 'verbose', 'numeric_mode', 'device')
     _VALUE_TYPES = {'weights': 'list|None'}
     _estimator_type = 'regressor'
-    _ATTRIBUTE_NAMES = ('n_features_in_',)
+    _ATTRIBUTE_NAMES = ('n_features_in_', 'estimators_', 'named_estimators_')
     _FIT = _M_VotingRegressor_fit
-    _MODEL_FILE = False
-    save = _Unavailable('the core writes no model file for VotingRegressor')
-    load = _Unavailable('the core writes no model file for VotingRegressor')
-    save_bytes = _Unavailable('the core writes no model file for VotingRegressor')
-    load_bytes = _Unavailable('the core writes no model file for VotingRegressor')
+    _MODEL_FILE = True
+    _MODEL_FORMAT = 'mojolearn-meta-1'
 
     def __init__(self, estimators, *, weights=None, n_jobs=None, verbose=False, numeric_mode=None, device=None):
         self._construct((estimators, weights, n_jobs, verbose, numeric_mode, device))
@@ -6363,6 +6371,8 @@ class VotingRegressor(_Estimator):
         return self._fit(_M_VotingRegressor_fit_transform, X, y, sample_weight, None)
 
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of features seen in fit.')
+    estimators_ = _ResultAttribute('estimators_', 'The fitted clones, in order.')
+    named_estimators_ = _ResultAttribute('named_estimators_', 'The fitted clones by name.')
 
 
 # ---- StackingClassifier
@@ -6411,6 +6421,12 @@ class StackingClassifier(_Estimator):
         The class labels seen in fit, sorted.
     n_features_in_ : scalar
         Number of features seen in fit.
+    estimators_ : array of shape [m]
+        The members refitted on all rows (fitted on integer class codes).
+    named_estimators_ : array of shape [m]
+        The fitted members by name.
+    final_estimator_ : scalar
+        The fitted final classifier.
     stack_method_ : array of shape [m]
         The method stacked for each member.
     """
@@ -6418,13 +6434,10 @@ class StackingClassifier(_Estimator):
     _NAME = 'StackingClassifier'
     _PARAMS = ('estimators', 'final_estimator', 'cv', 'stack_method', 'n_jobs', 'passthrough', 'verbose', 'numeric_mode', 'device')
     _estimator_type = 'classifier'
-    _ATTRIBUTE_NAMES = ('classes_', 'n_features_in_', 'stack_method_')
+    _ATTRIBUTE_NAMES = ('classes_', 'n_features_in_', 'estimators_', 'named_estimators_', 'final_estimator_', 'stack_method_')
     _FIT = _M_StackingClassifier_fit
-    _MODEL_FILE = False
-    save = _Unavailable('the core writes no model file for StackingClassifier')
-    load = _Unavailable('the core writes no model file for StackingClassifier')
-    save_bytes = _Unavailable('the core writes no model file for StackingClassifier')
-    load_bytes = _Unavailable('the core writes no model file for StackingClassifier')
+    _MODEL_FILE = True
+    _MODEL_FORMAT = 'mojolearn-meta-1'
 
     def __init__(self, estimators, final_estimator=None, *, cv=None, stack_method='auto', n_jobs=None, passthrough=False, verbose=0, numeric_mode=None, device=None):
         self._construct((estimators, final_estimator, cv, stack_method, n_jobs, passthrough, verbose, numeric_mode, device))
@@ -6531,6 +6544,9 @@ class StackingClassifier(_Estimator):
 
     classes_ = _Attribute('classes_', 1, -1, 'The class labels seen in fit, sorted.')
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of features seen in fit.')
+    estimators_ = _ResultAttribute('estimators_', 'The members refitted on all rows (fitted on integer class codes).')
+    named_estimators_ = _ResultAttribute('named_estimators_', 'The fitted members by name.')
+    final_estimator_ = _ResultAttribute('final_estimator_', 'The fitted final classifier.')
     stack_method_ = _Attribute('stack_method_', 1, -1, 'The method stacked for each member.')
 
 
@@ -6574,6 +6590,12 @@ class StackingRegressor(_Estimator):
     ----------
     n_features_in_ : scalar
         Number of features seen in fit.
+    estimators_ : array of shape [m]
+        The members refitted on all rows.
+    named_estimators_ : array of shape [m]
+        The fitted members by name.
+    final_estimator_ : scalar
+        The fitted final regressor.
     stack_method_ : array of shape [m]
         The method stacked for each member.
     """
@@ -6581,13 +6603,10 @@ class StackingRegressor(_Estimator):
     _NAME = 'StackingRegressor'
     _PARAMS = ('estimators', 'final_estimator', 'cv', 'n_jobs', 'passthrough', 'verbose', 'numeric_mode', 'device')
     _estimator_type = 'regressor'
-    _ATTRIBUTE_NAMES = ('n_features_in_', 'stack_method_')
+    _ATTRIBUTE_NAMES = ('n_features_in_', 'estimators_', 'named_estimators_', 'final_estimator_', 'stack_method_')
     _FIT = _M_StackingRegressor_fit
-    _MODEL_FILE = False
-    save = _Unavailable('the core writes no model file for StackingRegressor')
-    load = _Unavailable('the core writes no model file for StackingRegressor')
-    save_bytes = _Unavailable('the core writes no model file for StackingRegressor')
-    load_bytes = _Unavailable('the core writes no model file for StackingRegressor')
+    _MODEL_FILE = True
+    _MODEL_FORMAT = 'mojolearn-meta-1'
 
     def __init__(self, estimators, final_estimator=None, *, cv=None, n_jobs=None, passthrough=False, verbose=0, numeric_mode=None, device=None):
         self._construct((estimators, final_estimator, cv, n_jobs, passthrough, verbose, numeric_mode, device))
@@ -6679,6 +6698,9 @@ class StackingRegressor(_Estimator):
         return self._fit(_M_StackingRegressor_fit_transform, X, y, sample_weight, None)
 
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of features seen in fit.')
+    estimators_ = _ResultAttribute('estimators_', 'The members refitted on all rows.')
+    named_estimators_ = _ResultAttribute('named_estimators_', 'The fitted members by name.')
+    final_estimator_ = _ResultAttribute('final_estimator_', 'The fitted final regressor.')
     stack_method_ = _Attribute('stack_method_', 1, -1, 'The method stacked for each member.')
 
 
@@ -6715,18 +6737,17 @@ class OneVsRestClassifier(_Estimator):
         The class labels seen in fit, sorted.
     n_features_in_ : scalar
         Number of features seen in fit.
+    estimators_ : array of shape [m]
+        The fitted clones, one per class (one in total for two classes).
     """
 
     _NAME = 'OneVsRestClassifier'
     _PARAMS = ('estimator', 'n_jobs', 'verbose', 'numeric_mode', 'device')
     _estimator_type = 'classifier'
-    _ATTRIBUTE_NAMES = ('classes_', 'n_features_in_')
+    _ATTRIBUTE_NAMES = ('classes_', 'n_features_in_', 'estimators_')
     _FIT = _M_OneVsRestClassifier_fit
-    _MODEL_FILE = False
-    save = _Unavailable('the core writes no model file for OneVsRestClassifier')
-    load = _Unavailable('the core writes no model file for OneVsRestClassifier')
-    save_bytes = _Unavailable('the core writes no model file for OneVsRestClassifier')
-    load_bytes = _Unavailable('the core writes no model file for OneVsRestClassifier')
+    _MODEL_FILE = True
+    _MODEL_FORMAT = 'mojolearn-meta-1'
 
     def __init__(self, estimator, *, n_jobs=None, verbose=0, numeric_mode=None, device=None):
         self._construct((estimator, n_jobs, verbose, numeric_mode, device))
@@ -6799,6 +6820,7 @@ class OneVsRestClassifier(_Estimator):
 
     classes_ = _Attribute('classes_', 1, -1, 'The class labels seen in fit, sorted.')
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of features seen in fit.')
+    estimators_ = _ResultAttribute('estimators_', 'The fitted clones, one per class (one in total for two classes).')
 
 
 # ---- CalibratedClassifierCV
@@ -6841,18 +6863,17 @@ class CalibratedClassifierCV(_Estimator):
         The class labels seen in fit, sorted.
     n_features_in_ : scalar
         Number of features seen in fit.
+    calibrated_classifiers_ : array of shape [m]
+        One (fitted classifier, calibrators) pair per fold, or a single pair when ensemble=False.
     """
 
     _NAME = 'CalibratedClassifierCV'
     _PARAMS = ('estimator', 'method', 'cv', 'n_jobs', 'ensemble', 'numeric_mode', 'device')
     _estimator_type = 'classifier'
-    _ATTRIBUTE_NAMES = ('classes_', 'n_features_in_')
+    _ATTRIBUTE_NAMES = ('classes_', 'n_features_in_', 'calibrated_classifiers_')
     _FIT = _M_CalibratedClassifierCV_fit
-    _MODEL_FILE = False
-    save = _Unavailable('the core writes no model file for CalibratedClassifierCV')
-    load = _Unavailable('the core writes no model file for CalibratedClassifierCV')
-    save_bytes = _Unavailable('the core writes no model file for CalibratedClassifierCV')
-    load_bytes = _Unavailable('the core writes no model file for CalibratedClassifierCV')
+    _MODEL_FILE = True
+    _MODEL_FORMAT = 'mojolearn-meta-1'
 
     def __init__(self, estimator=None, *, method='sigmoid', cv=None, n_jobs=None, ensemble=True, numeric_mode=None, device=None):
         self._construct((estimator, method, cv, n_jobs, ensemble, numeric_mode, device))
@@ -6925,6 +6946,7 @@ class CalibratedClassifierCV(_Estimator):
 
     classes_ = _Attribute('classes_', 1, -1, 'The class labels seen in fit, sorted.')
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of features seen in fit.')
+    calibrated_classifiers_ = _ResultAttribute('calibrated_classifiers_', 'One (fitted classifier, calibrators) pair per fold, or a single pair when ensemble=False.')
 
 
 # ---- MultiOutputRegressor
@@ -6955,18 +6977,17 @@ class MultiOutputRegressor(_Estimator):
     ----------
     n_features_in_ : scalar
         Number of features seen in fit.
+    estimators_ : array of shape [m]
+        One fitted clone per column of y.
     """
 
     _NAME = 'MultiOutputRegressor'
     _PARAMS = ('estimator', 'n_jobs', 'numeric_mode', 'device')
     _estimator_type = 'regressor'
-    _ATTRIBUTE_NAMES = ('n_features_in_',)
+    _ATTRIBUTE_NAMES = ('n_features_in_', 'estimators_')
     _FIT = _M_MultiOutputRegressor_fit
-    _MODEL_FILE = False
-    save = _Unavailable('the core writes no model file for MultiOutputRegressor')
-    load = _Unavailable('the core writes no model file for MultiOutputRegressor')
-    save_bytes = _Unavailable('the core writes no model file for MultiOutputRegressor')
-    load_bytes = _Unavailable('the core writes no model file for MultiOutputRegressor')
+    _MODEL_FILE = True
+    _MODEL_FORMAT = 'mojolearn-meta-1'
 
     def __init__(self, estimator, *, n_jobs=None, numeric_mode=None, device=None):
         self._construct((estimator, n_jobs, numeric_mode, device))
@@ -7026,6 +7047,7 @@ class MultiOutputRegressor(_Estimator):
         return self._apply(_M_MultiOutputRegressor_score, X, y, sample_weight, None)
 
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of features seen in fit.')
+    estimators_ = _ResultAttribute('estimators_', 'One fitted clone per column of y.')
 
 
 # ---- MultiOutputClassifier
@@ -7057,18 +7079,19 @@ class MultiOutputClassifier(_Estimator):
     ----------
     n_features_in_ : scalar
         Number of features seen in fit.
+    classes_ : array of shape [t]
+        The sorted class labels of each output column.
+    estimators_ : array of shape [m]
+        One fitted clone per column of y.
     """
 
     _NAME = 'MultiOutputClassifier'
     _PARAMS = ('estimator', 'n_jobs', 'numeric_mode', 'device')
     _estimator_type = 'classifier'
-    _ATTRIBUTE_NAMES = ('n_features_in_',)
+    _ATTRIBUTE_NAMES = ('n_features_in_', 'classes_', 'estimators_')
     _FIT = _M_MultiOutputClassifier_fit
-    _MODEL_FILE = False
-    save = _Unavailable('the core writes no model file for MultiOutputClassifier')
-    load = _Unavailable('the core writes no model file for MultiOutputClassifier')
-    save_bytes = _Unavailable('the core writes no model file for MultiOutputClassifier')
-    load_bytes = _Unavailable('the core writes no model file for MultiOutputClassifier')
+    _MODEL_FILE = True
+    _MODEL_FORMAT = 'mojolearn-meta-1'
 
     def __init__(self, estimator, *, n_jobs=None, numeric_mode=None, device=None):
         self._construct((estimator, n_jobs, numeric_mode, device))
@@ -7142,6 +7165,8 @@ class MultiOutputClassifier(_Estimator):
         return self._apply(_M_MultiOutputClassifier_score, X, y, sample_weight, None)
 
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of features seen in fit.')
+    classes_ = _ResultAttribute('classes_', 'The sorted class labels of each output column.')
+    estimators_ = _ResultAttribute('estimators_', 'One fitted clone per column of y.')
 
 
 # ---- ExtraTreesClassifier

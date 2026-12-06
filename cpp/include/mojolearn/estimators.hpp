@@ -41,46 +41,46 @@
 //   HostForest: C path: NotImplementedError: mojolearn core C API: HostForest is not served by name yet (an import constructor: owed, `HostForest.from_file` as lane S1's mojolearn_model_load of a mojolearn-randomforest-1 / -extratrees-1 (and -parallel-groves-1) archive into the forest member's predict-only kinds 2 / 3, NEW words core/forest_member_run.mojo `fm_saved_words`; the arrays constructor as mojolearn_member_new + mojolearn_member_import of the six forest blocks; model_sha256 needs a text output form for methods; n_trees, inference_engine, estimator, device as attributes of the loaded state)
 //   ImportedTreeModel: C path: NotImplementedError: mojolearn core C API: ImportedTreeModel is not served yet (an import constructor from model text: owed, a member over the x_trees glue entry's XT_IMPORT_LOAD / XT_IMPORT_TEXTS / XT_IMPORT_PREDICT (bindings/trees_import_door.mojo `_construct` :74, `_predict` :312) whose NEW takes the model text as a lent byte buffer (no text value is packed into NEW words today), its predict keywords (output_margin, pred_leaf, iteration_range, raw_score, start_iteration, num_iteration, missing, pred_contribs, pred_interactions, approx_contribs, pred_contrib, validate_features, strict_shape) as call options and its text attributes (format_, objective_, feature_names))
 //   SparseCoder.get_feature_names_out: C path: NotImplementedError: mojolearn core C API: SparseCoder.get_feature_names_out is not served yet (Python counts the rows of the dictionary parameter and needs no fit; the core's names form reads a fitted attribute: owed, a names source over a parameter's array)
-//   BaggingClassifier.estimators_ (attribute): C path: NotImplementedError: mojolearn core C API: estimators_ is a RESULT: read it with mojolearn_estimator_result(state, 'estimators_'): its field estimators_ holds NEW state handles the caller owns (free each with mojolearn_member_free), its field family their families (core/meta_admit_result.mojo; THE BATCHED ROUTE's one forest is refused in words there)
-//   BaggingRegressor.estimators_ (attribute): C path: NotImplementedError: mojolearn core C API: estimators_ is a RESULT: read it with mojolearn_estimator_result(state, 'estimators_'): its field estimators_ holds NEW state handles the caller owns (free each with mojolearn_member_free), its field family their families (core/meta_admit_result.mojo; THE BATCHED ROUTE's one forest is refused in words there)
-//   AdaBoostClassifier.estimators_ (attribute): C path: NotImplementedError: mojolearn core C API: estimators_ is a RESULT: read it with mojolearn_estimator_result(state, 'estimators_'): its field estimators_ holds NEW state handles the caller owns (free each with mojolearn_member_free), its field family their families (core/meta_admit_result.mojo)
-//   AdaBoostRegressor.estimators_ (attribute): C path: NotImplementedError: mojolearn core C API: estimators_ is a RESULT: read it with mojolearn_estimator_result(state, 'estimators_'): its field estimators_ holds NEW state handles the caller owns (free each with mojolearn_member_free), its field family their families (core/meta_admit_result.mojo)
-//   GridSearchCV.cv_results_ (attribute): C path: NotImplementedError: mojolearn core C API: cv_results_ is a RESULT: read it with mojolearn_estimator_result(state, 'cv_results_') (core/meta_admit_search.mojo `meta_search_attribute`; the candidates' parameters as indexes into the values given to mojolearn_estimator_grid)
-//   GridSearchCV.best_params_ (attribute): C path: NotImplementedError: mojolearn core C API: best_params_ is a RESULT: read it with mojolearn_estimator_result(state, 'best_params_') (core/meta_admit_search.mojo `meta_search_attribute`)
-//   GridSearchCV.best_index_ (attribute): C path: NotImplementedError: mojolearn core C API: best_index_ is a RESULT: read it with mojolearn_estimator_result(state, 'best_index_') (it does not exist for a multi-metric search with refit=False)
-//   GridSearchCV.best_score_ (attribute): C path: NotImplementedError: mojolearn core C API: best_score_ is a RESULT: read it with mojolearn_estimator_result(state, 'best_score_') (it does not exist for a multi-metric search with refit=False)
-//   GridSearchCV.n_splits_ (attribute): C path: NotImplementedError: mojolearn core C API: n_splits_ is a RESULT: read it with mojolearn_estimator_result(state, 'n_splits_')
-//   GridSearchCV.multimetric_ (attribute): C path: NotImplementedError: mojolearn core C API: multimetric_ is a RESULT: read it with mojolearn_estimator_result(state, 'multimetric_')
-//   GridSearchCV.best_estimator_ (attribute): C path: NotImplementedError: mojolearn core C API: best_estimator_ is a RESULT: read it with mojolearn_estimator_result(state, 'best_estimator_'): its field best_estimator_ is a NEW state handle of the base's class holding the refit (yours: free it with mojolearn_member_free(family, handle), its field family) (core/meta_admit_search.mojo `_best_estimator`; a meta-estimator base: not served yet)
+//   BaggingClassifier.estimators_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
+//   BaggingRegressor.estimators_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
+//   AdaBoostClassifier.estimators_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
+//   AdaBoostRegressor.estimators_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
+//   GridSearchCV.cv_results_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
+//   GridSearchCV.best_params_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
+//   GridSearchCV.best_index_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
+//   GridSearchCV.best_score_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
+//   GridSearchCV.n_splits_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
+//   GridSearchCV.multimetric_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
+//   GridSearchCV.best_estimator_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
 //   GridSearchCV.scorer_ (attribute): C path: NotImplementedError: mojolearn core C API: scorer_ has no C form (a scorer object); the scorer names are get_param('scoring')
-//   RandomizedSearchCV.cv_results_ (attribute): C path: NotImplementedError: mojolearn core C API: cv_results_ is a RESULT: read it with mojolearn_estimator_result(state, 'cv_results_') (core/meta_admit_search.mojo `meta_search_attribute`; the candidates' parameters as indexes into the values given to mojolearn_estimator_grid)
-//   RandomizedSearchCV.best_params_ (attribute): C path: NotImplementedError: mojolearn core C API: best_params_ is a RESULT: read it with mojolearn_estimator_result(state, 'best_params_') (core/meta_admit_search.mojo `meta_search_attribute`)
-//   RandomizedSearchCV.best_index_ (attribute): C path: NotImplementedError: mojolearn core C API: best_index_ is a RESULT: read it with mojolearn_estimator_result(state, 'best_index_') (it does not exist for a multi-metric search with refit=False)
-//   RandomizedSearchCV.best_score_ (attribute): C path: NotImplementedError: mojolearn core C API: best_score_ is a RESULT: read it with mojolearn_estimator_result(state, 'best_score_') (it does not exist for a multi-metric search with refit=False)
-//   RandomizedSearchCV.n_splits_ (attribute): C path: NotImplementedError: mojolearn core C API: n_splits_ is a RESULT: read it with mojolearn_estimator_result(state, 'n_splits_')
-//   RandomizedSearchCV.multimetric_ (attribute): C path: NotImplementedError: mojolearn core C API: multimetric_ is a RESULT: read it with mojolearn_estimator_result(state, 'multimetric_')
-//   RandomizedSearchCV.best_estimator_ (attribute): C path: NotImplementedError: mojolearn core C API: best_estimator_ is a RESULT: read it with mojolearn_estimator_result(state, 'best_estimator_'): its field best_estimator_ is a NEW state handle of the base's class holding the refit (yours: free it with mojolearn_member_free(family, handle), its field family) (core/meta_admit_search.mojo `_best_estimator`; a meta-estimator base: not served yet)
+//   RandomizedSearchCV.cv_results_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
+//   RandomizedSearchCV.best_params_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
+//   RandomizedSearchCV.best_index_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
+//   RandomizedSearchCV.best_score_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
+//   RandomizedSearchCV.n_splits_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
+//   RandomizedSearchCV.multimetric_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
+//   RandomizedSearchCV.best_estimator_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
 //   RandomizedSearchCV.scorer_ (attribute): C path: NotImplementedError: mojolearn core C API: scorer_ has no C form (a scorer object); the scorer names are get_param('scoring')
-//   RFE.estimator_ (attribute): C path: NotImplementedError: mojolearn core C API: estimator_ is a RESULT: read it with mojolearn_estimator_result(state, 'estimator_'): its field estimator_ is a NEW state handle the caller owns (free it with mojolearn_member_free), labelled with RFE's classes, its field family its family (core/meta_admit_result.mojo)
+//   RFE.estimator_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
 //   RFE.numeric_mode_ (attribute): C path: AttributeError: mojolearn core C API: RFE.numeric_mode_ is not served yet (the library's own mode: the runtime function numeric_mode of lane F9 answers it for every state of this library)
 //   IterativeImputer.initial_imputer_ (attribute): C path: NotImplementedError: mojolearn core C API: IterativeImputer.initial_imputer_ is not handed out as a state yet (owed: a SimpleImputer state made from the kept statistics_, the Prep member's IMPORT of its statistics block; core/meta_iterimp_owner.mojo keeps them; mojolearn_estimator_result(state, 'initial_imputer_') answers these words)
-//   IterativeImputer.imputation_sequence_ (attribute): C path: NotImplementedError: mojolearn core C API: imputation_sequence_ is a RESULT: read it with mojolearn_estimator_result(state, 'imputation_sequence_'): its field imputation_sequence_ holds each step's fitted estimator as a NEW state handle the caller owns, family their families, feat_idx each step's feature, neighbor_feat_idx every step's neighbours one step after the other, neighbor_counts each step's count (core/meta_admit_result.mojo; the built-in estimator's steps are refused in words there)
+//   IterativeImputer.imputation_sequence_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
 //   IterativeImputer.numeric_mode_ (attribute): C path: AttributeError: mojolearn core C API: IterativeImputer.numeric_mode_ is not served yet (the library's own mode: the runtime function numeric_mode of lane F9 answers it for every state of this library)
-//   VotingClassifier.estimators_ (attribute): C path: NotImplementedError: mojolearn core C API: estimators_ is a RESULT: read it with mojolearn_estimator_result(state, 'estimators_'): its field estimators_ holds NEW state handles the caller owns (free each with mojolearn_member_free), its field family their families (core/meta_admit_result.mojo)
-//   VotingClassifier.named_estimators_ (attribute): C path: NotImplementedError: mojolearn core C API: named_estimators_ is a RESULT: read it with mojolearn_estimator_result(state, 'named_estimators_'): one NEW state handle per entry of estimators, in their order (0 for an entry 'drop'), the caller owns them; its field family their families (core/meta_admit_result.mojo)
-//   VotingRegressor.estimators_ (attribute): C path: NotImplementedError: mojolearn core C API: estimators_ is a RESULT: read it with mojolearn_estimator_result(state, 'estimators_'): its field estimators_ holds NEW state handles the caller owns (free each with mojolearn_member_free), its field family their families (core/meta_admit_result.mojo)
-//   VotingRegressor.named_estimators_ (attribute): C path: NotImplementedError: mojolearn core C API: named_estimators_ is a RESULT: read it with mojolearn_estimator_result(state, 'named_estimators_'): one NEW state handle per entry of estimators, in their order (0 for an entry 'drop'), the caller owns them; its field family their families (core/meta_admit_result.mojo)
-//   StackingClassifier.estimators_ (attribute): C path: NotImplementedError: mojolearn core C API: estimators_ is a RESULT: read it with mojolearn_estimator_result(state, 'estimators_'): its field estimators_ holds NEW state handles the caller owns (free each with mojolearn_member_free), its field family their families (core/meta_admit_result.mojo)
-//   StackingClassifier.named_estimators_ (attribute): C path: NotImplementedError: mojolearn core C API: named_estimators_ is a RESULT: read it with mojolearn_estimator_result(state, 'named_estimators_'): one NEW state handle per entry of estimators, in their order (0 for an entry 'drop'), the caller owns them; its field family their families (core/meta_admit_result.mojo)
-//   StackingClassifier.final_estimator_ (attribute): C path: NotImplementedError: mojolearn core C API: final_estimator_ is a RESULT: read it with mojolearn_estimator_result(state, 'final_estimator_'): its field final_estimator_ is a NEW state handle the caller owns (free it with mojolearn_member_free), its field family its family (core/meta_admit_result.mojo)
-//   StackingRegressor.estimators_ (attribute): C path: NotImplementedError: mojolearn core C API: estimators_ is a RESULT: read it with mojolearn_estimator_result(state, 'estimators_'): its field estimators_ holds NEW state handles the caller owns (free each with mojolearn_member_free), its field family their families (core/meta_admit_result.mojo)
-//   StackingRegressor.named_estimators_ (attribute): C path: NotImplementedError: mojolearn core C API: named_estimators_ is a RESULT: read it with mojolearn_estimator_result(state, 'named_estimators_'): one NEW state handle per entry of estimators, in their order (0 for an entry 'drop'), the caller owns them; its field family their families (core/meta_admit_result.mojo)
-//   StackingRegressor.final_estimator_ (attribute): C path: NotImplementedError: mojolearn core C API: final_estimator_ is a RESULT: read it with mojolearn_estimator_result(state, 'final_estimator_'): its field final_estimator_ is a NEW state handle the caller owns (free it with mojolearn_member_free), its field family its family (core/meta_admit_result.mojo)
-//   OneVsRestClassifier.estimators_ (attribute): C path: NotImplementedError: mojolearn core C API: estimators_ is a RESULT: read it with mojolearn_estimator_result(state, 'estimators_'): its field estimators_ holds NEW state handles the caller owns (free each with mojolearn_member_free), its field family their families (core/meta_admit_result.mojo)
-//   CalibratedClassifierCV.calibrated_classifiers_ (attribute): C path: NotImplementedError: mojolearn core C API: calibrated_classifiers_ is a RESULT: read it with mojolearn_estimator_result(state, 'calibrated_classifiers_'): its field calibrated_classifiers_ holds each kept pair's fitted classifier as a NEW state handle the caller owns (its calibrators stay in the state, which predict_proba reads), its field family their families (core/meta_admit_result.mojo)
-//   MultiOutputRegressor.estimators_ (attribute): C path: NotImplementedError: mojolearn core C API: estimators_ is a RESULT: read it with mojolearn_estimator_result(state, 'estimators_'): its field estimators_ holds NEW state handles the caller owns (free each with mojolearn_member_free), its field family their families (core/meta_admit_result.mojo)
-//   MultiOutputClassifier.classes_ (attribute): C path: NotImplementedError: mojolearn core C API: classes_ is a RESULT: read it with mojolearn_estimator_result(state, 'classes_'): its field classes_ holds every output's sorted labels one output after the other (float64), its field class_counts each output's count (core/meta_admit_result.mojo)
-//   MultiOutputClassifier.estimators_ (attribute): C path: NotImplementedError: mojolearn core C API: estimators_ is a RESULT: read it with mojolearn_estimator_result(state, 'estimators_'): one NEW state handle per output, labelled with that output's classes, the caller owns them; its field family their families (core/meta_admit_result.mojo)
+//   VotingClassifier.estimators_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
+//   VotingClassifier.named_estimators_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
+//   VotingRegressor.estimators_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
+//   VotingRegressor.named_estimators_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
+//   StackingClassifier.estimators_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
+//   StackingClassifier.named_estimators_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
+//   StackingClassifier.final_estimator_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
+//   StackingRegressor.estimators_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
+//   StackingRegressor.named_estimators_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
+//   StackingRegressor.final_estimator_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
+//   OneVsRestClassifier.estimators_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
+//   CalibratedClassifierCV.calibrated_classifiers_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
+//   MultiOutputRegressor.estimators_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
+//   MultiOutputClassifier.classes_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
+//   MultiOutputClassifier.estimators_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
 //   ARIMA.input_copied_ (attribute): C path: AttributeError: mojolearn core C API: ARIMA.input_copied_ is not served yet (owed: the core's door records at the fit whether member_host_cast copied y to float32 row-major, core/member_host_door.mojo _fit_steps, kept in the state's record and read as an attribute)
 //   GradientBoosting.fit_loop_ (attribute): C path: AttributeError: mojolearn core C API: fit_loop_ is not served yet (iterations and milliseconds the Python fit door measures, bindings/trees_public_gbdt_fit_door.mojo GB_FLAG_FIT_REQUEST's last three words; the member's own fit does not export them yet)
 //   GradientBoosting.model_ (attribute): C path: AttributeError: mojolearn core C API: model_ is not served yet (the model text: a UTF-8 text block attribute, spec 9.6 open; export block MEMBER_BLOCK_FAMILY gives its bytes)
@@ -126,7 +126,7 @@ namespace mojolearn {
 
 namespace generated {
 /// The estimator schema and C API version these wrappers were generated from (capi/mojolearn_api.json).
-inline constexpr std::int64_t schema_hash = 801068633305049757LL;
+inline constexpr std::int64_t schema_hash = 600546916868639890LL;
 inline constexpr std::int64_t abi_version = 11;
 /// The Mojolearn package version these wrappers were generated with (the manifest's "package_version").
 inline constexpr std::string_view package_version = "0.9.1";
@@ -4017,12 +4017,8 @@ public:
     /// The Python class this C++ class wraps (a model file is loaded as it: mojolearn::load<BaggingClassifier>(path)).
     static constexpr const char *python_class = "BaggingClassifier";
     /// Does the core serve this class's MODEL FILE (mojolearn_model_save / _load)? Its format tag, or nullptr.
-    static constexpr bool has_model_file = false;
-    static constexpr const char *file_format = nullptr;
-    /// No model file for this class (Python has no save): save() gives the block form only.
-    std::vector<unsigned char> save_bytes() = delete;
-    void save(const std::string &path) = delete;
-    SavedModel save() { return Model::save(); }
+    static constexpr bool has_model_file = true;
+    static constexpr const char *file_format = "mojolearn-meta-1";
     /// A model of a state the core made for the caller (clone<BaggingClassifier>(), mojolearn::load<BaggingClassifier>), of this class.
     explicit BaggingClassifier(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
@@ -4146,12 +4142,8 @@ public:
     /// The Python class this C++ class wraps (a model file is loaded as it: mojolearn::load<BaggingRegressor>(path)).
     static constexpr const char *python_class = "BaggingRegressor";
     /// Does the core serve this class's MODEL FILE (mojolearn_model_save / _load)? Its format tag, or nullptr.
-    static constexpr bool has_model_file = false;
-    static constexpr const char *file_format = nullptr;
-    /// No model file for this class (Python has no save): save() gives the block form only.
-    std::vector<unsigned char> save_bytes() = delete;
-    void save(const std::string &path) = delete;
-    SavedModel save() { return Model::save(); }
+    static constexpr bool has_model_file = true;
+    static constexpr const char *file_format = "mojolearn-meta-1";
     /// A model of a state the core made for the caller (clone<BaggingRegressor>(), mojolearn::load<BaggingRegressor>), of this class.
     explicit BaggingRegressor(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
@@ -4237,12 +4229,8 @@ public:
     /// The Python class this C++ class wraps (a model file is loaded as it: mojolearn::load<AdaBoostClassifier>(path)).
     static constexpr const char *python_class = "AdaBoostClassifier";
     /// Does the core serve this class's MODEL FILE (mojolearn_model_save / _load)? Its format tag, or nullptr.
-    static constexpr bool has_model_file = false;
-    static constexpr const char *file_format = nullptr;
-    /// No model file for this class (Python has no save): save() gives the block form only.
-    std::vector<unsigned char> save_bytes() = delete;
-    void save(const std::string &path) = delete;
-    SavedModel save() { return Model::save(); }
+    static constexpr bool has_model_file = true;
+    static constexpr const char *file_format = "mojolearn-meta-1";
     /// A model of a state the core made for the caller (clone<AdaBoostClassifier>(), mojolearn::load<AdaBoostClassifier>), of this class.
     explicit AdaBoostClassifier(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
@@ -4355,12 +4343,8 @@ public:
     /// The Python class this C++ class wraps (a model file is loaded as it: mojolearn::load<AdaBoostRegressor>(path)).
     static constexpr const char *python_class = "AdaBoostRegressor";
     /// Does the core serve this class's MODEL FILE (mojolearn_model_save / _load)? Its format tag, or nullptr.
-    static constexpr bool has_model_file = false;
-    static constexpr const char *file_format = nullptr;
-    /// No model file for this class (Python has no save): save() gives the block form only.
-    std::vector<unsigned char> save_bytes() = delete;
-    void save(const std::string &path) = delete;
-    SavedModel save() { return Model::save(); }
+    static constexpr bool has_model_file = true;
+    static constexpr const char *file_format = "mojolearn-meta-1";
     /// A model of a state the core made for the caller (clone<AdaBoostRegressor>(), mojolearn::load<AdaBoostRegressor>), of this class.
     explicit AdaBoostRegressor(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
@@ -4456,12 +4440,8 @@ public:
     /// The Python class this C++ class wraps (a model file is loaded as it: mojolearn::load<GridSearchCV>(path)).
     static constexpr const char *python_class = "GridSearchCV";
     /// Does the core serve this class's MODEL FILE (mojolearn_model_save / _load)? Its format tag, or nullptr.
-    static constexpr bool has_model_file = false;
-    static constexpr const char *file_format = nullptr;
-    /// No model file for this class (Python has no save): save() gives the block form only.
-    std::vector<unsigned char> save_bytes() = delete;
-    void save(const std::string &path) = delete;
-    SavedModel save() { return Model::save(); }
+    static constexpr bool has_model_file = true;
+    static constexpr const char *file_format = "mojolearn-meta-1";
     /// A model of a state the core made for the caller (clone<GridSearchCV>(), mojolearn::load<GridSearchCV>), of this class.
     explicit GridSearchCV(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
@@ -4580,12 +4560,8 @@ public:
     /// The Python class this C++ class wraps (a model file is loaded as it: mojolearn::load<RandomizedSearchCV>(path)).
     static constexpr const char *python_class = "RandomizedSearchCV";
     /// Does the core serve this class's MODEL FILE (mojolearn_model_save / _load)? Its format tag, or nullptr.
-    static constexpr bool has_model_file = false;
-    static constexpr const char *file_format = nullptr;
-    /// No model file for this class (Python has no save): save() gives the block form only.
-    std::vector<unsigned char> save_bytes() = delete;
-    void save(const std::string &path) = delete;
-    SavedModel save() { return Model::save(); }
+    static constexpr bool has_model_file = true;
+    static constexpr const char *file_format = "mojolearn-meta-1";
     /// A model of a state the core made for the caller (clone<RandomizedSearchCV>(), mojolearn::load<RandomizedSearchCV>), of this class.
     explicit RandomizedSearchCV(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
@@ -4683,12 +4659,8 @@ public:
     /// The Python class this C++ class wraps (a model file is loaded as it: mojolearn::load<RFE>(path)).
     static constexpr const char *python_class = "RFE";
     /// Does the core serve this class's MODEL FILE (mojolearn_model_save / _load)? Its format tag, or nullptr.
-    static constexpr bool has_model_file = false;
-    static constexpr const char *file_format = nullptr;
-    /// No model file for this class (Python has no save): save() gives the block form only.
-    std::vector<unsigned char> save_bytes() = delete;
-    void save(const std::string &path) = delete;
-    SavedModel save() { return Model::save(); }
+    static constexpr bool has_model_file = true;
+    static constexpr const char *file_format = "mojolearn-meta-1";
     /// A model of a state the core made for the caller (clone<RFE>(), mojolearn::load<RFE>), of this class.
     explicit RFE(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
@@ -4921,12 +4893,8 @@ public:
     /// The Python class this C++ class wraps (a model file is loaded as it: mojolearn::load<VotingClassifier>(path)).
     static constexpr const char *python_class = "VotingClassifier";
     /// Does the core serve this class's MODEL FILE (mojolearn_model_save / _load)? Its format tag, or nullptr.
-    static constexpr bool has_model_file = false;
-    static constexpr const char *file_format = nullptr;
-    /// No model file for this class (Python has no save): save() gives the block form only.
-    std::vector<unsigned char> save_bytes() = delete;
-    void save(const std::string &path) = delete;
-    SavedModel save() { return Model::save(); }
+    static constexpr bool has_model_file = true;
+    static constexpr const char *file_format = "mojolearn-meta-1";
     /// A model of a state the core made for the caller (clone<VotingClassifier>(), mojolearn::load<VotingClassifier>), of this class.
     explicit VotingClassifier(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
@@ -5030,12 +4998,8 @@ public:
     /// The Python class this C++ class wraps (a model file is loaded as it: mojolearn::load<VotingRegressor>(path)).
     static constexpr const char *python_class = "VotingRegressor";
     /// Does the core serve this class's MODEL FILE (mojolearn_model_save / _load)? Its format tag, or nullptr.
-    static constexpr bool has_model_file = false;
-    static constexpr const char *file_format = nullptr;
-    /// No model file for this class (Python has no save): save() gives the block form only.
-    std::vector<unsigned char> save_bytes() = delete;
-    void save(const std::string &path) = delete;
-    SavedModel save() { return Model::save(); }
+    static constexpr bool has_model_file = true;
+    static constexpr const char *file_format = "mojolearn-meta-1";
     /// A model of a state the core made for the caller (clone<VotingRegressor>(), mojolearn::load<VotingRegressor>), of this class.
     explicit VotingRegressor(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
@@ -5128,12 +5092,8 @@ public:
     /// The Python class this C++ class wraps (a model file is loaded as it: mojolearn::load<StackingClassifier>(path)).
     static constexpr const char *python_class = "StackingClassifier";
     /// Does the core serve this class's MODEL FILE (mojolearn_model_save / _load)? Its format tag, or nullptr.
-    static constexpr bool has_model_file = false;
-    static constexpr const char *file_format = nullptr;
-    /// No model file for this class (Python has no save): save() gives the block form only.
-    std::vector<unsigned char> save_bytes() = delete;
-    void save(const std::string &path) = delete;
-    SavedModel save() { return Model::save(); }
+    static constexpr bool has_model_file = true;
+    static constexpr const char *file_format = "mojolearn-meta-1";
     /// A model of a state the core made for the caller (clone<StackingClassifier>(), mojolearn::load<StackingClassifier>), of this class.
     explicit StackingClassifier(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
@@ -5243,12 +5203,8 @@ public:
     /// The Python class this C++ class wraps (a model file is loaded as it: mojolearn::load<StackingRegressor>(path)).
     static constexpr const char *python_class = "StackingRegressor";
     /// Does the core serve this class's MODEL FILE (mojolearn_model_save / _load)? Its format tag, or nullptr.
-    static constexpr bool has_model_file = false;
-    static constexpr const char *file_format = nullptr;
-    /// No model file for this class (Python has no save): save() gives the block form only.
-    std::vector<unsigned char> save_bytes() = delete;
-    void save(const std::string &path) = delete;
-    SavedModel save() { return Model::save(); }
+    static constexpr bool has_model_file = true;
+    static constexpr const char *file_format = "mojolearn-meta-1";
     /// A model of a state the core made for the caller (clone<StackingRegressor>(), mojolearn::load<StackingRegressor>), of this class.
     explicit StackingRegressor(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
@@ -5332,12 +5288,8 @@ public:
     /// The Python class this C++ class wraps (a model file is loaded as it: mojolearn::load<OneVsRestClassifier>(path)).
     static constexpr const char *python_class = "OneVsRestClassifier";
     /// Does the core serve this class's MODEL FILE (mojolearn_model_save / _load)? Its format tag, or nullptr.
-    static constexpr bool has_model_file = false;
-    static constexpr const char *file_format = nullptr;
-    /// No model file for this class (Python has no save): save() gives the block form only.
-    std::vector<unsigned char> save_bytes() = delete;
-    void save(const std::string &path) = delete;
-    SavedModel save() { return Model::save(); }
+    static constexpr bool has_model_file = true;
+    static constexpr const char *file_format = "mojolearn-meta-1";
     /// A model of a state the core made for the caller (clone<OneVsRestClassifier>(), mojolearn::load<OneVsRestClassifier>), of this class.
     explicit OneVsRestClassifier(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
@@ -5426,12 +5378,8 @@ public:
     /// The Python class this C++ class wraps (a model file is loaded as it: mojolearn::load<CalibratedClassifierCV>(path)).
     static constexpr const char *python_class = "CalibratedClassifierCV";
     /// Does the core serve this class's MODEL FILE (mojolearn_model_save / _load)? Its format tag, or nullptr.
-    static constexpr bool has_model_file = false;
-    static constexpr const char *file_format = nullptr;
-    /// No model file for this class (Python has no save): save() gives the block form only.
-    std::vector<unsigned char> save_bytes() = delete;
-    void save(const std::string &path) = delete;
-    SavedModel save() { return Model::save(); }
+    static constexpr bool has_model_file = true;
+    static constexpr const char *file_format = "mojolearn-meta-1";
     /// A model of a state the core made for the caller (clone<CalibratedClassifierCV>(), mojolearn::load<CalibratedClassifierCV>), of this class.
     explicit CalibratedClassifierCV(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
@@ -5511,12 +5459,8 @@ public:
     /// The Python class this C++ class wraps (a model file is loaded as it: mojolearn::load<MultiOutputRegressor>(path)).
     static constexpr const char *python_class = "MultiOutputRegressor";
     /// Does the core serve this class's MODEL FILE (mojolearn_model_save / _load)? Its format tag, or nullptr.
-    static constexpr bool has_model_file = false;
-    static constexpr const char *file_format = nullptr;
-    /// No model file for this class (Python has no save): save() gives the block form only.
-    std::vector<unsigned char> save_bytes() = delete;
-    void save(const std::string &path) = delete;
-    SavedModel save() { return Model::save(); }
+    static constexpr bool has_model_file = true;
+    static constexpr const char *file_format = "mojolearn-meta-1";
     /// A model of a state the core made for the caller (clone<MultiOutputRegressor>(), mojolearn::load<MultiOutputRegressor>), of this class.
     explicit MultiOutputRegressor(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
@@ -5579,12 +5523,8 @@ public:
     /// The Python class this C++ class wraps (a model file is loaded as it: mojolearn::load<MultiOutputClassifier>(path)).
     static constexpr const char *python_class = "MultiOutputClassifier";
     /// Does the core serve this class's MODEL FILE (mojolearn_model_save / _load)? Its format tag, or nullptr.
-    static constexpr bool has_model_file = false;
-    static constexpr const char *file_format = nullptr;
-    /// No model file for this class (Python has no save): save() gives the block form only.
-    std::vector<unsigned char> save_bytes() = delete;
-    void save(const std::string &path) = delete;
-    SavedModel save() { return Model::save(); }
+    static constexpr bool has_model_file = true;
+    static constexpr const char *file_format = "mojolearn-meta-1";
     /// A model of a state the core made for the caller (clone<MultiOutputClassifier>(), mojolearn::load<MultiOutputClassifier>), of this class.
     explicit MultiOutputClassifier(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 

@@ -6,8 +6,8 @@
 #ifndef MOJOLEARN_FUNCTIONS_H
 #define MOJOLEARN_FUNCTIONS_H
 
-#define MOJOLEARN_FUNCTION_COUNT 416
-#define MOJOLEARN_FUNCTION_SCHEMA_HASH 801068633305049757LL
+#define MOJOLEARN_FUNCTION_COUNT 419
+#define MOJOLEARN_FUNCTION_SCHEMA_HASH 600546916868639890LL
 
 #define MOJOLEARN_FN_REFINE "refine"
 /* refine: Re-rank candidate neighbors by exact distance (cuVS refine): the k nearest of each query's candidates, ties by row id.
@@ -4910,6 +4910,26 @@
  *   (not served by the C library yet: NotImplementedError: mojolearn core C API: digest(value) waits for the array's rank word (rank_pack: (n,) and (n, 1) hash differently in Python); the body is core/runtime_fn_entry.mojo runtime_digest_array. A fitted model's digest is mojolearn_member_digest; a scalar, text, container or result object is not given to this function yet)
  *   devices cpu, gpu, modes identical, fast
  *   array  value                data       F32/F64/I32/I64 [n] or [n,k]
+ *   output value                data   U8 [m]
+ */
+
+#define MOJOLEARN_FN_ACTIVITY_BEGIN "activity_begin"
+/* activity_begin: Start this library's activity record: from now on it counts the GPU launches, the uploads and downloads and the host tasks its calls make, until activity_end reads it. Returns true, as JSON text. check() uses it to show what each side ran.
+ *   devices cpu, gpu, modes identical, fast
+ *   output value                data   U8 [m]
+ */
+
+#define MOJOLEARN_FN_ACTIVITY_END "activity_end"
+/* activity_end: Stop this library's activity record and return what it counted since activity_begin: the format word, the launch, upload, download and host-task counts and the names of the kernels and host routines with their counts, as a JSON object.
+ *   devices cpu, gpu, modes identical, fast
+ *   output value                data   U8 [m]
+ */
+
+#define MOJOLEARN_FN_CHECK_VERDICT "check_verdict"
+/* check_verdict: The verdict of check(): compares the outputs of the same call on the GPU library and on the CPU library. MATCH when their digests are equal, else MISMATCH with the first difference (the output count, a dtype, a shape, or the first element whose bytes differ), plus each side's outputs described (shape, dtype, SHA-256, first values). JSON text.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  gpu                  data       F32/F64/I32/I64/U8 [...] (optional)
+ *   array  cpu                  data       F32/F64/I32/I64/U8 [...] (optional)
  *   output value                data   U8 [m]
  */
 

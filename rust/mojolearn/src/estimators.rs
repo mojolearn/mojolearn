@@ -6,46 +6,46 @@
 //! `python3 tools/ops/gen_member_schema.py && python3 tools/ops/gen_adapters.py --lang rust`.
 //!
 //! NOT OFFERED IN THIS PASS (tools/ops/adapter_templates/offer.py; the manifest lists them):
-//!   BaggingClassifier.estimators_: C path: NotImplementedError: mojolearn core C API: estimators_ is a RESULT: read it with mojolearn_estimator_result(state, 'estimators_'): its field estimators_ holds NEW state handles the caller owns (free each with mojolearn_member_free), its field family their families (core/meta_admit_result.mojo; THE BATCHED ROUTE's one forest is refused in words there)
-//!   BaggingRegressor.estimators_: C path: NotImplementedError: mojolearn core C API: estimators_ is a RESULT: read it with mojolearn_estimator_result(state, 'estimators_'): its field estimators_ holds NEW state handles the caller owns (free each with mojolearn_member_free), its field family their families (core/meta_admit_result.mojo; THE BATCHED ROUTE's one forest is refused in words there)
-//!   AdaBoostClassifier.estimators_: C path: NotImplementedError: mojolearn core C API: estimators_ is a RESULT: read it with mojolearn_estimator_result(state, 'estimators_'): its field estimators_ holds NEW state handles the caller owns (free each with mojolearn_member_free), its field family their families (core/meta_admit_result.mojo)
-//!   AdaBoostRegressor.estimators_: C path: NotImplementedError: mojolearn core C API: estimators_ is a RESULT: read it with mojolearn_estimator_result(state, 'estimators_'): its field estimators_ holds NEW state handles the caller owns (free each with mojolearn_member_free), its field family their families (core/meta_admit_result.mojo)
-//!   GridSearchCV.cv_results_: C path: NotImplementedError: mojolearn core C API: cv_results_ is a RESULT: read it with mojolearn_estimator_result(state, 'cv_results_') (core/meta_admit_search.mojo `meta_search_attribute`; the candidates' parameters as indexes into the values given to mojolearn_estimator_grid)
-//!   GridSearchCV.best_params_: C path: NotImplementedError: mojolearn core C API: best_params_ is a RESULT: read it with mojolearn_estimator_result(state, 'best_params_') (core/meta_admit_search.mojo `meta_search_attribute`)
-//!   GridSearchCV.best_index_: C path: NotImplementedError: mojolearn core C API: best_index_ is a RESULT: read it with mojolearn_estimator_result(state, 'best_index_') (it does not exist for a multi-metric search with refit=False)
-//!   GridSearchCV.best_score_: C path: NotImplementedError: mojolearn core C API: best_score_ is a RESULT: read it with mojolearn_estimator_result(state, 'best_score_') (it does not exist for a multi-metric search with refit=False)
-//!   GridSearchCV.n_splits_: C path: NotImplementedError: mojolearn core C API: n_splits_ is a RESULT: read it with mojolearn_estimator_result(state, 'n_splits_')
-//!   GridSearchCV.multimetric_: C path: NotImplementedError: mojolearn core C API: multimetric_ is a RESULT: read it with mojolearn_estimator_result(state, 'multimetric_')
-//!   GridSearchCV.best_estimator_: C path: NotImplementedError: mojolearn core C API: best_estimator_ is a RESULT: read it with mojolearn_estimator_result(state, 'best_estimator_'): its field best_estimator_ is a NEW state handle of the base's class holding the refit (yours: free it with mojolearn_member_free(family, handle), its field family) (core/meta_admit_search.mojo `_best_estimator`; a meta-estimator base: not served yet)
+//!   BaggingClassifier.estimators_: a RESULT attribute (mojolearn_estimator_result): no Rust reader of its fields here yet
+//!   BaggingRegressor.estimators_: a RESULT attribute (mojolearn_estimator_result): no Rust reader of its fields here yet
+//!   AdaBoostClassifier.estimators_: a RESULT attribute (mojolearn_estimator_result): no Rust reader of its fields here yet
+//!   AdaBoostRegressor.estimators_: a RESULT attribute (mojolearn_estimator_result): no Rust reader of its fields here yet
+//!   GridSearchCV.cv_results_: a RESULT attribute (mojolearn_estimator_result): no Rust reader of its fields here yet
+//!   GridSearchCV.best_params_: a RESULT attribute (mojolearn_estimator_result): no Rust reader of its fields here yet
+//!   GridSearchCV.best_index_: a RESULT attribute (mojolearn_estimator_result): no Rust reader of its fields here yet
+//!   GridSearchCV.best_score_: a RESULT attribute (mojolearn_estimator_result): no Rust reader of its fields here yet
+//!   GridSearchCV.n_splits_: a RESULT attribute (mojolearn_estimator_result): no Rust reader of its fields here yet
+//!   GridSearchCV.multimetric_: a RESULT attribute (mojolearn_estimator_result): no Rust reader of its fields here yet
+//!   GridSearchCV.best_estimator_: a RESULT attribute (mojolearn_estimator_result): no Rust reader of its fields here yet
 //!   GridSearchCV.scorer_: C path: NotImplementedError: mojolearn core C API: scorer_ has no C form (a scorer object); the scorer names are get_param('scoring')
-//!   RandomizedSearchCV.cv_results_: C path: NotImplementedError: mojolearn core C API: cv_results_ is a RESULT: read it with mojolearn_estimator_result(state, 'cv_results_') (core/meta_admit_search.mojo `meta_search_attribute`; the candidates' parameters as indexes into the values given to mojolearn_estimator_grid)
-//!   RandomizedSearchCV.best_params_: C path: NotImplementedError: mojolearn core C API: best_params_ is a RESULT: read it with mojolearn_estimator_result(state, 'best_params_') (core/meta_admit_search.mojo `meta_search_attribute`)
-//!   RandomizedSearchCV.best_index_: C path: NotImplementedError: mojolearn core C API: best_index_ is a RESULT: read it with mojolearn_estimator_result(state, 'best_index_') (it does not exist for a multi-metric search with refit=False)
-//!   RandomizedSearchCV.best_score_: C path: NotImplementedError: mojolearn core C API: best_score_ is a RESULT: read it with mojolearn_estimator_result(state, 'best_score_') (it does not exist for a multi-metric search with refit=False)
-//!   RandomizedSearchCV.n_splits_: C path: NotImplementedError: mojolearn core C API: n_splits_ is a RESULT: read it with mojolearn_estimator_result(state, 'n_splits_')
-//!   RandomizedSearchCV.multimetric_: C path: NotImplementedError: mojolearn core C API: multimetric_ is a RESULT: read it with mojolearn_estimator_result(state, 'multimetric_')
-//!   RandomizedSearchCV.best_estimator_: C path: NotImplementedError: mojolearn core C API: best_estimator_ is a RESULT: read it with mojolearn_estimator_result(state, 'best_estimator_'): its field best_estimator_ is a NEW state handle of the base's class holding the refit (yours: free it with mojolearn_member_free(family, handle), its field family) (core/meta_admit_search.mojo `_best_estimator`; a meta-estimator base: not served yet)
+//!   RandomizedSearchCV.cv_results_: a RESULT attribute (mojolearn_estimator_result): no Rust reader of its fields here yet
+//!   RandomizedSearchCV.best_params_: a RESULT attribute (mojolearn_estimator_result): no Rust reader of its fields here yet
+//!   RandomizedSearchCV.best_index_: a RESULT attribute (mojolearn_estimator_result): no Rust reader of its fields here yet
+//!   RandomizedSearchCV.best_score_: a RESULT attribute (mojolearn_estimator_result): no Rust reader of its fields here yet
+//!   RandomizedSearchCV.n_splits_: a RESULT attribute (mojolearn_estimator_result): no Rust reader of its fields here yet
+//!   RandomizedSearchCV.multimetric_: a RESULT attribute (mojolearn_estimator_result): no Rust reader of its fields here yet
+//!   RandomizedSearchCV.best_estimator_: a RESULT attribute (mojolearn_estimator_result): no Rust reader of its fields here yet
 //!   RandomizedSearchCV.scorer_: C path: NotImplementedError: mojolearn core C API: scorer_ has no C form (a scorer object); the scorer names are get_param('scoring')
-//!   RFE.estimator_: C path: NotImplementedError: mojolearn core C API: estimator_ is a RESULT: read it with mojolearn_estimator_result(state, 'estimator_'): its field estimator_ is a NEW state handle the caller owns (free it with mojolearn_member_free), labelled with RFE's classes, its field family its family (core/meta_admit_result.mojo)
+//!   RFE.estimator_: a RESULT attribute (mojolearn_estimator_result): no Rust reader of its fields here yet
 //!   RFE.numeric_mode_: C path: AttributeError: mojolearn core C API: RFE.numeric_mode_ is not served yet (the library's own mode: the runtime function numeric_mode of lane F9 answers it for every state of this library)
 //!   IterativeImputer.initial_imputer_: C path: NotImplementedError: mojolearn core C API: IterativeImputer.initial_imputer_ is not handed out as a state yet (owed: a SimpleImputer state made from the kept statistics_, the Prep member's IMPORT of its statistics block; core/meta_iterimp_owner.mojo keeps them; mojolearn_estimator_result(state, 'initial_imputer_') answers these words)
-//!   IterativeImputer.imputation_sequence_: C path: NotImplementedError: mojolearn core C API: imputation_sequence_ is a RESULT: read it with mojolearn_estimator_result(state, 'imputation_sequence_'): its field imputation_sequence_ holds each step's fitted estimator as a NEW state handle the caller owns, family their families, feat_idx each step's feature, neighbor_feat_idx every step's neighbours one step after the other, neighbor_counts each step's count (core/meta_admit_result.mojo; the built-in estimator's steps are refused in words there)
+//!   IterativeImputer.imputation_sequence_: a RESULT attribute (mojolearn_estimator_result): no Rust reader of its fields here yet
 //!   IterativeImputer.numeric_mode_: C path: AttributeError: mojolearn core C API: IterativeImputer.numeric_mode_ is not served yet (the library's own mode: the runtime function numeric_mode of lane F9 answers it for every state of this library)
-//!   VotingClassifier.estimators_: C path: NotImplementedError: mojolearn core C API: estimators_ is a RESULT: read it with mojolearn_estimator_result(state, 'estimators_'): its field estimators_ holds NEW state handles the caller owns (free each with mojolearn_member_free), its field family their families (core/meta_admit_result.mojo)
-//!   VotingClassifier.named_estimators_: C path: NotImplementedError: mojolearn core C API: named_estimators_ is a RESULT: read it with mojolearn_estimator_result(state, 'named_estimators_'): one NEW state handle per entry of estimators, in their order (0 for an entry 'drop'), the caller owns them; its field family their families (core/meta_admit_result.mojo)
-//!   VotingRegressor.estimators_: C path: NotImplementedError: mojolearn core C API: estimators_ is a RESULT: read it with mojolearn_estimator_result(state, 'estimators_'): its field estimators_ holds NEW state handles the caller owns (free each with mojolearn_member_free), its field family their families (core/meta_admit_result.mojo)
-//!   VotingRegressor.named_estimators_: C path: NotImplementedError: mojolearn core C API: named_estimators_ is a RESULT: read it with mojolearn_estimator_result(state, 'named_estimators_'): one NEW state handle per entry of estimators, in their order (0 for an entry 'drop'), the caller owns them; its field family their families (core/meta_admit_result.mojo)
-//!   StackingClassifier.estimators_: C path: NotImplementedError: mojolearn core C API: estimators_ is a RESULT: read it with mojolearn_estimator_result(state, 'estimators_'): its field estimators_ holds NEW state handles the caller owns (free each with mojolearn_member_free), its field family their families (core/meta_admit_result.mojo)
-//!   StackingClassifier.named_estimators_: C path: NotImplementedError: mojolearn core C API: named_estimators_ is a RESULT: read it with mojolearn_estimator_result(state, 'named_estimators_'): one NEW state handle per entry of estimators, in their order (0 for an entry 'drop'), the caller owns them; its field family their families (core/meta_admit_result.mojo)
-//!   StackingClassifier.final_estimator_: C path: NotImplementedError: mojolearn core C API: final_estimator_ is a RESULT: read it with mojolearn_estimator_result(state, 'final_estimator_'): its field final_estimator_ is a NEW state handle the caller owns (free it with mojolearn_member_free), its field family its family (core/meta_admit_result.mojo)
-//!   StackingRegressor.estimators_: C path: NotImplementedError: mojolearn core C API: estimators_ is a RESULT: read it with mojolearn_estimator_result(state, 'estimators_'): its field estimators_ holds NEW state handles the caller owns (free each with mojolearn_member_free), its field family their families (core/meta_admit_result.mojo)
-//!   StackingRegressor.named_estimators_: C path: NotImplementedError: mojolearn core C API: named_estimators_ is a RESULT: read it with mojolearn_estimator_result(state, 'named_estimators_'): one NEW state handle per entry of estimators, in their order (0 for an entry 'drop'), the caller owns them; its field family their families (core/meta_admit_result.mojo)
-//!   StackingRegressor.final_estimator_: C path: NotImplementedError: mojolearn core C API: final_estimator_ is a RESULT: read it with mojolearn_estimator_result(state, 'final_estimator_'): its field final_estimator_ is a NEW state handle the caller owns (free it with mojolearn_member_free), its field family its family (core/meta_admit_result.mojo)
-//!   OneVsRestClassifier.estimators_: C path: NotImplementedError: mojolearn core C API: estimators_ is a RESULT: read it with mojolearn_estimator_result(state, 'estimators_'): its field estimators_ holds NEW state handles the caller owns (free each with mojolearn_member_free), its field family their families (core/meta_admit_result.mojo)
-//!   CalibratedClassifierCV.calibrated_classifiers_: C path: NotImplementedError: mojolearn core C API: calibrated_classifiers_ is a RESULT: read it with mojolearn_estimator_result(state, 'calibrated_classifiers_'): its field calibrated_classifiers_ holds each kept pair's fitted classifier as a NEW state handle the caller owns (its calibrators stay in the state, which predict_proba reads), its field family their families (core/meta_admit_result.mojo)
-//!   MultiOutputRegressor.estimators_: C path: NotImplementedError: mojolearn core C API: estimators_ is a RESULT: read it with mojolearn_estimator_result(state, 'estimators_'): its field estimators_ holds NEW state handles the caller owns (free each with mojolearn_member_free), its field family their families (core/meta_admit_result.mojo)
-//!   MultiOutputClassifier.classes_: C path: NotImplementedError: mojolearn core C API: classes_ is a RESULT: read it with mojolearn_estimator_result(state, 'classes_'): its field classes_ holds every output's sorted labels one output after the other (float64), its field class_counts each output's count (core/meta_admit_result.mojo)
-//!   MultiOutputClassifier.estimators_: C path: NotImplementedError: mojolearn core C API: estimators_ is a RESULT: read it with mojolearn_estimator_result(state, 'estimators_'): one NEW state handle per output, labelled with that output's classes, the caller owns them; its field family their families (core/meta_admit_result.mojo)
+//!   VotingClassifier.estimators_: a RESULT attribute (mojolearn_estimator_result): no Rust reader of its fields here yet
+//!   VotingClassifier.named_estimators_: a RESULT attribute (mojolearn_estimator_result): no Rust reader of its fields here yet
+//!   VotingRegressor.estimators_: a RESULT attribute (mojolearn_estimator_result): no Rust reader of its fields here yet
+//!   VotingRegressor.named_estimators_: a RESULT attribute (mojolearn_estimator_result): no Rust reader of its fields here yet
+//!   StackingClassifier.estimators_: a RESULT attribute (mojolearn_estimator_result): no Rust reader of its fields here yet
+//!   StackingClassifier.named_estimators_: a RESULT attribute (mojolearn_estimator_result): no Rust reader of its fields here yet
+//!   StackingClassifier.final_estimator_: a RESULT attribute (mojolearn_estimator_result): no Rust reader of its fields here yet
+//!   StackingRegressor.estimators_: a RESULT attribute (mojolearn_estimator_result): no Rust reader of its fields here yet
+//!   StackingRegressor.named_estimators_: a RESULT attribute (mojolearn_estimator_result): no Rust reader of its fields here yet
+//!   StackingRegressor.final_estimator_: a RESULT attribute (mojolearn_estimator_result): no Rust reader of its fields here yet
+//!   OneVsRestClassifier.estimators_: a RESULT attribute (mojolearn_estimator_result): no Rust reader of its fields here yet
+//!   CalibratedClassifierCV.calibrated_classifiers_: a RESULT attribute (mojolearn_estimator_result): no Rust reader of its fields here yet
+//!   MultiOutputRegressor.estimators_: a RESULT attribute (mojolearn_estimator_result): no Rust reader of its fields here yet
+//!   MultiOutputClassifier.classes_: a RESULT attribute (mojolearn_estimator_result): no Rust reader of its fields here yet
+//!   MultiOutputClassifier.estimators_: a RESULT attribute (mojolearn_estimator_result): no Rust reader of its fields here yet
 //!   RealSHT.__call__: Rust: an output of dtype C64 has no Rust form here
 //!   RealVectorSHT.__call__: Rust: an output of dtype C64 has no Rust form here
 //!   ARIMA.input_copied_: C path: AttributeError: mojolearn core C API: ARIMA.input_copied_ is not served yet (owed: the core's door records at the fit whether member_host_cast copied y to float32 row-major, core/member_host_door.mojo _fit_steps, kept in the state's record and read as an attribute)
@@ -130,7 +130,7 @@ use crate::runtime::{
 
 /// The estimator schema these wrappers were generated from: the linked library must be of the same
 /// (`mojolearn_core_schema_hash`), else every construction is refused in words.
-pub const SCHEMA_HASH: i64 = 801068633305049757;
+pub const SCHEMA_HASH: i64 = 600546916868639890;
 
 /// The Mojolearn package version these wrappers were generated with (the manifest's `package_version`).
 pub const PACKAGE_VERSION: &str = "0.9.1";
@@ -9886,10 +9886,31 @@ impl BaggingClassifier {
     }
 
     /// Does the core serve this class's MODEL FILE (save / load)?
-    pub const HAS_MODEL_FILE: bool = false;
+    pub const HAS_MODEL_FILE: bool = true;
 
     /// The format tag of its model file (None: no model file).
-    pub const MODEL_FORMAT: Option<&'static str> = None;
+    pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+
+    /// The model file's bytes, Python's `save` format ([`Estimator::save`]).
+    pub fn save(&self) -> Result<Vec<u8>> {
+        self.inner.save()
+    }
+
+    /// The model file written to `path` ([`Estimator::save_to`]).
+    pub fn save_to(&self, path: impl AsRef<std::path::Path>) -> Result<()> {
+        self.inner.save_to(path)
+    }
+
+    /// A fitted `BaggingClassifier` from a model file's bytes (a file Python saved included; one of another class is
+    /// refused in words), on `device` (None: the library's column) ([`Estimator::load`]).
+    pub fn load(bytes: &[u8], device: Option<Device>) -> Result<Self> {
+        Ok(BaggingClassifier { inner: Estimator::load_static(c"BaggingClassifier", bytes, device)? })
+    }
+
+    /// [`Self::load`] from a file.
+    pub fn load_from(path: impl AsRef<std::path::Path>, device: Option<Device>) -> Result<Self> {
+        Ok(BaggingClassifier { inner: Estimator::load_from_static(c"BaggingClassifier", path.as_ref(), device)? })
+    }
 
     /// scikit-learn's `clone`: a new unfitted `BaggingClassifier` with these parameters ([`Estimator::clone_unfitted`]).
     pub fn clone_unfitted(&self) -> Result<Self> {
@@ -10157,10 +10178,31 @@ impl BaggingRegressor {
     }
 
     /// Does the core serve this class's MODEL FILE (save / load)?
-    pub const HAS_MODEL_FILE: bool = false;
+    pub const HAS_MODEL_FILE: bool = true;
 
     /// The format tag of its model file (None: no model file).
-    pub const MODEL_FORMAT: Option<&'static str> = None;
+    pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+
+    /// The model file's bytes, Python's `save` format ([`Estimator::save`]).
+    pub fn save(&self) -> Result<Vec<u8>> {
+        self.inner.save()
+    }
+
+    /// The model file written to `path` ([`Estimator::save_to`]).
+    pub fn save_to(&self, path: impl AsRef<std::path::Path>) -> Result<()> {
+        self.inner.save_to(path)
+    }
+
+    /// A fitted `BaggingRegressor` from a model file's bytes (a file Python saved included; one of another class is
+    /// refused in words), on `device` (None: the library's column) ([`Estimator::load`]).
+    pub fn load(bytes: &[u8], device: Option<Device>) -> Result<Self> {
+        Ok(BaggingRegressor { inner: Estimator::load_static(c"BaggingRegressor", bytes, device)? })
+    }
+
+    /// [`Self::load`] from a file.
+    pub fn load_from(path: impl AsRef<std::path::Path>, device: Option<Device>) -> Result<Self> {
+        Ok(BaggingRegressor { inner: Estimator::load_from_static(c"BaggingRegressor", path.as_ref(), device)? })
+    }
 
     /// scikit-learn's `clone`: a new unfitted `BaggingRegressor` with these parameters ([`Estimator::clone_unfitted`]).
     pub fn clone_unfitted(&self) -> Result<Self> {
@@ -10417,10 +10459,31 @@ impl AdaBoostClassifier {
     }
 
     /// Does the core serve this class's MODEL FILE (save / load)?
-    pub const HAS_MODEL_FILE: bool = false;
+    pub const HAS_MODEL_FILE: bool = true;
 
     /// The format tag of its model file (None: no model file).
-    pub const MODEL_FORMAT: Option<&'static str> = None;
+    pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+
+    /// The model file's bytes, Python's `save` format ([`Estimator::save`]).
+    pub fn save(&self) -> Result<Vec<u8>> {
+        self.inner.save()
+    }
+
+    /// The model file written to `path` ([`Estimator::save_to`]).
+    pub fn save_to(&self, path: impl AsRef<std::path::Path>) -> Result<()> {
+        self.inner.save_to(path)
+    }
+
+    /// A fitted `AdaBoostClassifier` from a model file's bytes (a file Python saved included; one of another class is
+    /// refused in words), on `device` (None: the library's column) ([`Estimator::load`]).
+    pub fn load(bytes: &[u8], device: Option<Device>) -> Result<Self> {
+        Ok(AdaBoostClassifier { inner: Estimator::load_static(c"AdaBoostClassifier", bytes, device)? })
+    }
+
+    /// [`Self::load`] from a file.
+    pub fn load_from(path: impl AsRef<std::path::Path>, device: Option<Device>) -> Result<Self> {
+        Ok(AdaBoostClassifier { inner: Estimator::load_from_static(c"AdaBoostClassifier", path.as_ref(), device)? })
+    }
 
     /// scikit-learn's `clone`: a new unfitted `AdaBoostClassifier` with these parameters ([`Estimator::clone_unfitted`]).
     pub fn clone_unfitted(&self) -> Result<Self> {
@@ -10647,10 +10710,31 @@ impl AdaBoostRegressor {
     }
 
     /// Does the core serve this class's MODEL FILE (save / load)?
-    pub const HAS_MODEL_FILE: bool = false;
+    pub const HAS_MODEL_FILE: bool = true;
 
     /// The format tag of its model file (None: no model file).
-    pub const MODEL_FORMAT: Option<&'static str> = None;
+    pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+
+    /// The model file's bytes, Python's `save` format ([`Estimator::save`]).
+    pub fn save(&self) -> Result<Vec<u8>> {
+        self.inner.save()
+    }
+
+    /// The model file written to `path` ([`Estimator::save_to`]).
+    pub fn save_to(&self, path: impl AsRef<std::path::Path>) -> Result<()> {
+        self.inner.save_to(path)
+    }
+
+    /// A fitted `AdaBoostRegressor` from a model file's bytes (a file Python saved included; one of another class is
+    /// refused in words), on `device` (None: the library's column) ([`Estimator::load`]).
+    pub fn load(bytes: &[u8], device: Option<Device>) -> Result<Self> {
+        Ok(AdaBoostRegressor { inner: Estimator::load_static(c"AdaBoostRegressor", bytes, device)? })
+    }
+
+    /// [`Self::load`] from a file.
+    pub fn load_from(path: impl AsRef<std::path::Path>, device: Option<Device>) -> Result<Self> {
+        Ok(AdaBoostRegressor { inner: Estimator::load_from_static(c"AdaBoostRegressor", path.as_ref(), device)? })
+    }
 
     /// scikit-learn's `clone`: a new unfitted `AdaBoostRegressor` with these parameters ([`Estimator::clone_unfitted`]).
     pub fn clone_unfitted(&self) -> Result<Self> {
@@ -10924,10 +11008,31 @@ impl GridSearchCV {
     }
 
     /// Does the core serve this class's MODEL FILE (save / load)?
-    pub const HAS_MODEL_FILE: bool = false;
+    pub const HAS_MODEL_FILE: bool = true;
 
     /// The format tag of its model file (None: no model file).
-    pub const MODEL_FORMAT: Option<&'static str> = None;
+    pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+
+    /// The model file's bytes, Python's `save` format ([`Estimator::save`]).
+    pub fn save(&self) -> Result<Vec<u8>> {
+        self.inner.save()
+    }
+
+    /// The model file written to `path` ([`Estimator::save_to`]).
+    pub fn save_to(&self, path: impl AsRef<std::path::Path>) -> Result<()> {
+        self.inner.save_to(path)
+    }
+
+    /// A fitted `GridSearchCV` from a model file's bytes (a file Python saved included; one of another class is
+    /// refused in words), on `device` (None: the library's column) ([`Estimator::load`]).
+    pub fn load(bytes: &[u8], device: Option<Device>) -> Result<Self> {
+        Ok(GridSearchCV { inner: Estimator::load_static(c"GridSearchCV", bytes, device)? })
+    }
+
+    /// [`Self::load`] from a file.
+    pub fn load_from(path: impl AsRef<std::path::Path>, device: Option<Device>) -> Result<Self> {
+        Ok(GridSearchCV { inner: Estimator::load_from_static(c"GridSearchCV", path.as_ref(), device)? })
+    }
 
     /// scikit-learn's `clone`: a new unfitted `GridSearchCV` with these parameters ([`Estimator::clone_unfitted`]).
     pub fn clone_unfitted(&self) -> Result<Self> {
@@ -11213,10 +11318,31 @@ impl RandomizedSearchCV {
     }
 
     /// Does the core serve this class's MODEL FILE (save / load)?
-    pub const HAS_MODEL_FILE: bool = false;
+    pub const HAS_MODEL_FILE: bool = true;
 
     /// The format tag of its model file (None: no model file).
-    pub const MODEL_FORMAT: Option<&'static str> = None;
+    pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+
+    /// The model file's bytes, Python's `save` format ([`Estimator::save`]).
+    pub fn save(&self) -> Result<Vec<u8>> {
+        self.inner.save()
+    }
+
+    /// The model file written to `path` ([`Estimator::save_to`]).
+    pub fn save_to(&self, path: impl AsRef<std::path::Path>) -> Result<()> {
+        self.inner.save_to(path)
+    }
+
+    /// A fitted `RandomizedSearchCV` from a model file's bytes (a file Python saved included; one of another class is
+    /// refused in words), on `device` (None: the library's column) ([`Estimator::load`]).
+    pub fn load(bytes: &[u8], device: Option<Device>) -> Result<Self> {
+        Ok(RandomizedSearchCV { inner: Estimator::load_static(c"RandomizedSearchCV", bytes, device)? })
+    }
+
+    /// [`Self::load`] from a file.
+    pub fn load_from(path: impl AsRef<std::path::Path>, device: Option<Device>) -> Result<Self> {
+        Ok(RandomizedSearchCV { inner: Estimator::load_from_static(c"RandomizedSearchCV", path.as_ref(), device)? })
+    }
 
     /// scikit-learn's `clone`: a new unfitted `RandomizedSearchCV` with these parameters ([`Estimator::clone_unfitted`]).
     pub fn clone_unfitted(&self) -> Result<Self> {
@@ -11488,10 +11614,31 @@ impl RFE {
     }
 
     /// Does the core serve this class's MODEL FILE (save / load)?
-    pub const HAS_MODEL_FILE: bool = false;
+    pub const HAS_MODEL_FILE: bool = true;
 
     /// The format tag of its model file (None: no model file).
-    pub const MODEL_FORMAT: Option<&'static str> = None;
+    pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+
+    /// The model file's bytes, Python's `save` format ([`Estimator::save`]).
+    pub fn save(&self) -> Result<Vec<u8>> {
+        self.inner.save()
+    }
+
+    /// The model file written to `path` ([`Estimator::save_to`]).
+    pub fn save_to(&self, path: impl AsRef<std::path::Path>) -> Result<()> {
+        self.inner.save_to(path)
+    }
+
+    /// A fitted `RFE` from a model file's bytes (a file Python saved included; one of another class is
+    /// refused in words), on `device` (None: the library's column) ([`Estimator::load`]).
+    pub fn load(bytes: &[u8], device: Option<Device>) -> Result<Self> {
+        Ok(RFE { inner: Estimator::load_static(c"RFE", bytes, device)? })
+    }
+
+    /// [`Self::load`] from a file.
+    pub fn load_from(path: impl AsRef<std::path::Path>, device: Option<Device>) -> Result<Self> {
+        Ok(RFE { inner: Estimator::load_from_static(c"RFE", path.as_ref(), device)? })
+    }
 
     /// scikit-learn's `clone`: a new unfitted `RFE` with these parameters ([`Estimator::clone_unfitted`]).
     pub fn clone_unfitted(&self) -> Result<Self> {
@@ -12023,10 +12170,31 @@ impl VotingClassifier {
     }
 
     /// Does the core serve this class's MODEL FILE (save / load)?
-    pub const HAS_MODEL_FILE: bool = false;
+    pub const HAS_MODEL_FILE: bool = true;
 
     /// The format tag of its model file (None: no model file).
-    pub const MODEL_FORMAT: Option<&'static str> = None;
+    pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+
+    /// The model file's bytes, Python's `save` format ([`Estimator::save`]).
+    pub fn save(&self) -> Result<Vec<u8>> {
+        self.inner.save()
+    }
+
+    /// The model file written to `path` ([`Estimator::save_to`]).
+    pub fn save_to(&self, path: impl AsRef<std::path::Path>) -> Result<()> {
+        self.inner.save_to(path)
+    }
+
+    /// A fitted `VotingClassifier` from a model file's bytes (a file Python saved included; one of another class is
+    /// refused in words), on `device` (None: the library's column) ([`Estimator::load`]).
+    pub fn load(bytes: &[u8], device: Option<Device>) -> Result<Self> {
+        Ok(VotingClassifier { inner: Estimator::load_static(c"VotingClassifier", bytes, device)? })
+    }
+
+    /// [`Self::load`] from a file.
+    pub fn load_from(path: impl AsRef<std::path::Path>, device: Option<Device>) -> Result<Self> {
+        Ok(VotingClassifier { inner: Estimator::load_from_static(c"VotingClassifier", path.as_ref(), device)? })
+    }
 
     /// scikit-learn's `clone`: a new unfitted `VotingClassifier` with these parameters ([`Estimator::clone_unfitted`]).
     pub fn clone_unfitted(&self) -> Result<Self> {
@@ -12259,10 +12427,31 @@ impl VotingRegressor {
     }
 
     /// Does the core serve this class's MODEL FILE (save / load)?
-    pub const HAS_MODEL_FILE: bool = false;
+    pub const HAS_MODEL_FILE: bool = true;
 
     /// The format tag of its model file (None: no model file).
-    pub const MODEL_FORMAT: Option<&'static str> = None;
+    pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+
+    /// The model file's bytes, Python's `save` format ([`Estimator::save`]).
+    pub fn save(&self) -> Result<Vec<u8>> {
+        self.inner.save()
+    }
+
+    /// The model file written to `path` ([`Estimator::save_to`]).
+    pub fn save_to(&self, path: impl AsRef<std::path::Path>) -> Result<()> {
+        self.inner.save_to(path)
+    }
+
+    /// A fitted `VotingRegressor` from a model file's bytes (a file Python saved included; one of another class is
+    /// refused in words), on `device` (None: the library's column) ([`Estimator::load`]).
+    pub fn load(bytes: &[u8], device: Option<Device>) -> Result<Self> {
+        Ok(VotingRegressor { inner: Estimator::load_static(c"VotingRegressor", bytes, device)? })
+    }
+
+    /// [`Self::load`] from a file.
+    pub fn load_from(path: impl AsRef<std::path::Path>, device: Option<Device>) -> Result<Self> {
+        Ok(VotingRegressor { inner: Estimator::load_from_static(c"VotingRegressor", path.as_ref(), device)? })
+    }
 
     /// scikit-learn's `clone`: a new unfitted `VotingRegressor` with these parameters ([`Estimator::clone_unfitted`]).
     pub fn clone_unfitted(&self) -> Result<Self> {
@@ -12529,10 +12718,31 @@ impl StackingClassifier {
     }
 
     /// Does the core serve this class's MODEL FILE (save / load)?
-    pub const HAS_MODEL_FILE: bool = false;
+    pub const HAS_MODEL_FILE: bool = true;
 
     /// The format tag of its model file (None: no model file).
-    pub const MODEL_FORMAT: Option<&'static str> = None;
+    pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+
+    /// The model file's bytes, Python's `save` format ([`Estimator::save`]).
+    pub fn save(&self) -> Result<Vec<u8>> {
+        self.inner.save()
+    }
+
+    /// The model file written to `path` ([`Estimator::save_to`]).
+    pub fn save_to(&self, path: impl AsRef<std::path::Path>) -> Result<()> {
+        self.inner.save_to(path)
+    }
+
+    /// A fitted `StackingClassifier` from a model file's bytes (a file Python saved included; one of another class is
+    /// refused in words), on `device` (None: the library's column) ([`Estimator::load`]).
+    pub fn load(bytes: &[u8], device: Option<Device>) -> Result<Self> {
+        Ok(StackingClassifier { inner: Estimator::load_static(c"StackingClassifier", bytes, device)? })
+    }
+
+    /// [`Self::load`] from a file.
+    pub fn load_from(path: impl AsRef<std::path::Path>, device: Option<Device>) -> Result<Self> {
+        Ok(StackingClassifier { inner: Estimator::load_from_static(c"StackingClassifier", path.as_ref(), device)? })
+    }
 
     /// scikit-learn's `clone`: a new unfitted `StackingClassifier` with these parameters ([`Estimator::clone_unfitted`]).
     pub fn clone_unfitted(&self) -> Result<Self> {
@@ -12782,10 +12992,31 @@ impl StackingRegressor {
     }
 
     /// Does the core serve this class's MODEL FILE (save / load)?
-    pub const HAS_MODEL_FILE: bool = false;
+    pub const HAS_MODEL_FILE: bool = true;
 
     /// The format tag of its model file (None: no model file).
-    pub const MODEL_FORMAT: Option<&'static str> = None;
+    pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+
+    /// The model file's bytes, Python's `save` format ([`Estimator::save`]).
+    pub fn save(&self) -> Result<Vec<u8>> {
+        self.inner.save()
+    }
+
+    /// The model file written to `path` ([`Estimator::save_to`]).
+    pub fn save_to(&self, path: impl AsRef<std::path::Path>) -> Result<()> {
+        self.inner.save_to(path)
+    }
+
+    /// A fitted `StackingRegressor` from a model file's bytes (a file Python saved included; one of another class is
+    /// refused in words), on `device` (None: the library's column) ([`Estimator::load`]).
+    pub fn load(bytes: &[u8], device: Option<Device>) -> Result<Self> {
+        Ok(StackingRegressor { inner: Estimator::load_static(c"StackingRegressor", bytes, device)? })
+    }
+
+    /// [`Self::load`] from a file.
+    pub fn load_from(path: impl AsRef<std::path::Path>, device: Option<Device>) -> Result<Self> {
+        Ok(StackingRegressor { inner: Estimator::load_from_static(c"StackingRegressor", path.as_ref(), device)? })
+    }
 
     /// scikit-learn's `clone`: a new unfitted `StackingRegressor` with these parameters ([`Estimator::clone_unfitted`]).
     pub fn clone_unfitted(&self) -> Result<Self> {
@@ -12989,10 +13220,31 @@ impl OneVsRestClassifier {
     }
 
     /// Does the core serve this class's MODEL FILE (save / load)?
-    pub const HAS_MODEL_FILE: bool = false;
+    pub const HAS_MODEL_FILE: bool = true;
 
     /// The format tag of its model file (None: no model file).
-    pub const MODEL_FORMAT: Option<&'static str> = None;
+    pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+
+    /// The model file's bytes, Python's `save` format ([`Estimator::save`]).
+    pub fn save(&self) -> Result<Vec<u8>> {
+        self.inner.save()
+    }
+
+    /// The model file written to `path` ([`Estimator::save_to`]).
+    pub fn save_to(&self, path: impl AsRef<std::path::Path>) -> Result<()> {
+        self.inner.save_to(path)
+    }
+
+    /// A fitted `OneVsRestClassifier` from a model file's bytes (a file Python saved included; one of another class is
+    /// refused in words), on `device` (None: the library's column) ([`Estimator::load`]).
+    pub fn load(bytes: &[u8], device: Option<Device>) -> Result<Self> {
+        Ok(OneVsRestClassifier { inner: Estimator::load_static(c"OneVsRestClassifier", bytes, device)? })
+    }
+
+    /// [`Self::load`] from a file.
+    pub fn load_from(path: impl AsRef<std::path::Path>, device: Option<Device>) -> Result<Self> {
+        Ok(OneVsRestClassifier { inner: Estimator::load_from_static(c"OneVsRestClassifier", path.as_ref(), device)? })
+    }
 
     /// scikit-learn's `clone`: a new unfitted `OneVsRestClassifier` with these parameters ([`Estimator::clone_unfitted`]).
     pub fn clone_unfitted(&self) -> Result<Self> {
@@ -13208,10 +13460,31 @@ impl CalibratedClassifierCV {
     }
 
     /// Does the core serve this class's MODEL FILE (save / load)?
-    pub const HAS_MODEL_FILE: bool = false;
+    pub const HAS_MODEL_FILE: bool = true;
 
     /// The format tag of its model file (None: no model file).
-    pub const MODEL_FORMAT: Option<&'static str> = None;
+    pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+
+    /// The model file's bytes, Python's `save` format ([`Estimator::save`]).
+    pub fn save(&self) -> Result<Vec<u8>> {
+        self.inner.save()
+    }
+
+    /// The model file written to `path` ([`Estimator::save_to`]).
+    pub fn save_to(&self, path: impl AsRef<std::path::Path>) -> Result<()> {
+        self.inner.save_to(path)
+    }
+
+    /// A fitted `CalibratedClassifierCV` from a model file's bytes (a file Python saved included; one of another class is
+    /// refused in words), on `device` (None: the library's column) ([`Estimator::load`]).
+    pub fn load(bytes: &[u8], device: Option<Device>) -> Result<Self> {
+        Ok(CalibratedClassifierCV { inner: Estimator::load_static(c"CalibratedClassifierCV", bytes, device)? })
+    }
+
+    /// [`Self::load`] from a file.
+    pub fn load_from(path: impl AsRef<std::path::Path>, device: Option<Device>) -> Result<Self> {
+        Ok(CalibratedClassifierCV { inner: Estimator::load_from_static(c"CalibratedClassifierCV", path.as_ref(), device)? })
+    }
 
     /// scikit-learn's `clone`: a new unfitted `CalibratedClassifierCV` with these parameters ([`Estimator::clone_unfitted`]).
     pub fn clone_unfitted(&self) -> Result<Self> {
@@ -13405,10 +13678,31 @@ impl MultiOutputRegressor {
     }
 
     /// Does the core serve this class's MODEL FILE (save / load)?
-    pub const HAS_MODEL_FILE: bool = false;
+    pub const HAS_MODEL_FILE: bool = true;
 
     /// The format tag of its model file (None: no model file).
-    pub const MODEL_FORMAT: Option<&'static str> = None;
+    pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+
+    /// The model file's bytes, Python's `save` format ([`Estimator::save`]).
+    pub fn save(&self) -> Result<Vec<u8>> {
+        self.inner.save()
+    }
+
+    /// The model file written to `path` ([`Estimator::save_to`]).
+    pub fn save_to(&self, path: impl AsRef<std::path::Path>) -> Result<()> {
+        self.inner.save_to(path)
+    }
+
+    /// A fitted `MultiOutputRegressor` from a model file's bytes (a file Python saved included; one of another class is
+    /// refused in words), on `device` (None: the library's column) ([`Estimator::load`]).
+    pub fn load(bytes: &[u8], device: Option<Device>) -> Result<Self> {
+        Ok(MultiOutputRegressor { inner: Estimator::load_static(c"MultiOutputRegressor", bytes, device)? })
+    }
+
+    /// [`Self::load`] from a file.
+    pub fn load_from(path: impl AsRef<std::path::Path>, device: Option<Device>) -> Result<Self> {
+        Ok(MultiOutputRegressor { inner: Estimator::load_from_static(c"MultiOutputRegressor", path.as_ref(), device)? })
+    }
 
     /// scikit-learn's `clone`: a new unfitted `MultiOutputRegressor` with these parameters ([`Estimator::clone_unfitted`]).
     pub fn clone_unfitted(&self) -> Result<Self> {
@@ -13616,10 +13910,31 @@ impl MultiOutputClassifier {
     }
 
     /// Does the core serve this class's MODEL FILE (save / load)?
-    pub const HAS_MODEL_FILE: bool = false;
+    pub const HAS_MODEL_FILE: bool = true;
 
     /// The format tag of its model file (None: no model file).
-    pub const MODEL_FORMAT: Option<&'static str> = None;
+    pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+
+    /// The model file's bytes, Python's `save` format ([`Estimator::save`]).
+    pub fn save(&self) -> Result<Vec<u8>> {
+        self.inner.save()
+    }
+
+    /// The model file written to `path` ([`Estimator::save_to`]).
+    pub fn save_to(&self, path: impl AsRef<std::path::Path>) -> Result<()> {
+        self.inner.save_to(path)
+    }
+
+    /// A fitted `MultiOutputClassifier` from a model file's bytes (a file Python saved included; one of another class is
+    /// refused in words), on `device` (None: the library's column) ([`Estimator::load`]).
+    pub fn load(bytes: &[u8], device: Option<Device>) -> Result<Self> {
+        Ok(MultiOutputClassifier { inner: Estimator::load_static(c"MultiOutputClassifier", bytes, device)? })
+    }
+
+    /// [`Self::load`] from a file.
+    pub fn load_from(path: impl AsRef<std::path::Path>, device: Option<Device>) -> Result<Self> {
+        Ok(MultiOutputClassifier { inner: Estimator::load_from_static(c"MultiOutputClassifier", path.as_ref(), device)? })
+    }
 
     /// scikit-learn's `clone`: a new unfitted `MultiOutputClassifier` with these parameters ([`Estimator::clone_unfitted`]).
     pub fn clone_unfitted(&self) -> Result<Self> {

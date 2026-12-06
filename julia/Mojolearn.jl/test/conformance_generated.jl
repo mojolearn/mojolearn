@@ -3,7 +3,7 @@
 # The language-neutral conformance cases as Julia data; test/runtests.jl replays them (a case's fixture:
 # FIXTURES[case.fixture]; its construct values: case.construct).
 
-const CONFORMANCE_SCHEMA_HASH = 801068633305049757
+const CONFORMANCE_SCHEMA_HASH = 600546916868639890
 
 const FIXTURES = Dict{String,Any}(
   "shared" => (rows = 12, cols = 3, x = Float64[-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0], y = Float64[0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0], y_codes = Int32[0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1], classes = 2),
@@ -3135,18 +3135,18 @@ const FUNCTION_CASES = Any[
       expect = Any[], refusal = "split_descriptor: the default folds are stratified for a classifier and plain KFold otherwise, so estimator is required when cv is None or an integer (pass the estimator cross_val_score was given)"),
     (source = "bindings/msel_cv_door.mojo:175-187 (audit p3-f8: a float cv is no int and no splitter: msel_fold_source's words, not check_cv's)", values = Pair{Symbol,Any}[Symbol("cv") => 2.5], arrays = Pair{Symbol,Any}[Symbol("X") => permutedims(reshape(Float32[0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0], 2, 4)), Symbol("y") => Float32[0.0, 1.0, 0.0, 1.0]],
       expect = Any[], refusal = "TypeError: Python fold iterator callbacks are not accepted; provide native splitters or explicit list/tuple index pairs"),]),
-  (path = "model_selection.default_folds", skip = nothing, owes_case = false, unknown_keyword = "TypeError: default_folds() got an unexpected keyword argument 'bogus'", refusal = (param = "n_splits", value = 1, stage = "", text = "cv must specify at least two folds"),
+  (path = "model_selection.default_folds", skip = nothing, owes_case = false, unknown_keyword = "TypeError: default_folds() got an unexpected keyword argument 'bogus'", refusal = (param = "n_splits", value = 1, stage = "", text = "ValueError: cv must specify at least two folds"),
    cases = Any[
     (source = "checks/oracle_fixtures/model_selection/KFold.oracle case n10_k3 (the default folds of a non-classifier are KFold's unshuffled blocks: model_selection.py:216-218)", values = Pair{Symbol,Any}[Symbol("n_splits") => 3], arrays = Pair{Symbol,Any}[Symbol("y") => Float64[0.5, 1.5, 2.5, 3.5, 4.5, 5.5, 6.5, 7.5, 8.5, 9.5]],
       expect = Any[(name = "train", values = Float64[4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 0.0, 1.0, 2.0, 3.0, 7.0, 8.0, 9.0, 0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0], tolerance = 0.0), (name = "train_ends", values = Float64[6.0, 13.0, 20.0], tolerance = 0.0), (name = "test", values = Float64[0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0], tolerance = 0.0), (name = "test_ends", values = Float64[4.0, 7.0, 10.0], tolerance = 0.0)], refusal = nothing),
     (source = "bindings/msel_split_door.mojo:535-536 (msel_default_folds: more folds than samples)", values = Pair{Symbol,Any}[Symbol("n_splits") => 11], arrays = Pair{Symbol,Any}[Symbol("y") => Int64[0, 1, 0, 1, 0, 1, 0, 1, 0, 1]],
       expect = Any[], refusal = "cv cannot exceed the number of samples"),
     (source = "bindings/msel_split_door.mojo:533-534 (audit p3-f8: a bool n_splits)", values = Pair{Symbol,Any}[Symbol("n_splits") => true], arrays = Pair{Symbol,Any}[Symbol("y") => Int64[0, 1, 0, 1]],
-      expect = Any[], refusal = "cv must specify at least two folds"),]),
+      expect = Any[], refusal = "ValueError: cv must specify at least two folds"),]),
   (path = "model_selection.check_cv", skip = nothing, owes_case = false, unknown_keyword = "TypeError: check_cv() got an unexpected keyword argument 'bogus'", refusal = (param = "shuffle", value = 1, stage = "", text = "TypeError: shuffle must be True or False"),
    cases = Any[
     (source = "bindings/msel_split_door.mojo:291-295 (msel_new_kfold: msel_check_splits' words, as KFold's schema min text, core/schema/split.json KFold n_splits)", values = Pair{Symbol,Any}[Symbol("cv") => 1], arrays = Pair{Symbol,Any}[],
-      expect = Any[], refusal = "k-fold cross-validation requires at least one train/test split by setting n_splits=2 or more, got n_splits=1."),
+      expect = Any[], refusal = "ValueError: k-fold cross-validation requires at least one train/test split by setting n_splits=2 or more, got n_splits=1."),
     (source = "bindings/msel_split_door.mojo:1393, :1424-1425 (audit p3-f8: a float cv is not integral)", values = Pair{Symbol,Any}[Symbol("cv") => 5.0], arrays = Pair{Symbol,Any}[],
       expect = Any[], refusal = "TypeError: cv must be an integer, native splitter, or list/tuple of index pairs; Python protocols cannot execute"),
     (source = "bindings/msel_split_door.mojo:1393, :1424-1425 (audit p3-f8: a bool cv is excluded from the int path)", values = Pair{Symbol,Any}[Symbol("cv") => true], arrays = Pair{Symbol,Any}[],
@@ -3566,6 +3566,12 @@ const FUNCTION_CASES = Any[
     (source = "audit P3-F9: bindings/numeric_profile_native_door.mojo:173 `_canonical` strips with Python's str.strip(), which removes U+00A0 and U+3000 too; fp32_v1 has no measured rows: {}", values = Pair{Symbol,Any}[Symbol("profile") => " fp32_v1　"], arrays = Pair{Symbol,Any}[],
       expect = Any[(name = "value", values = Float64[123.0, 125.0], tolerance = 0.0)], refusal = nothing),]),
   (path = "digest", skip = "c_pending", owes_case = false, unknown_keyword = nothing, refusal = nothing,
+   cases = Any[]),
+  (path = "activity_begin", skip = nothing, owes_case = true, unknown_keyword = "TypeError: activity_begin() got an unexpected keyword argument 'bogus'", refusal = nothing,
+   cases = Any[]),
+  (path = "activity_end", skip = nothing, owes_case = true, unknown_keyword = "TypeError: activity_end() got an unexpected keyword argument 'bogus'", refusal = nothing,
+   cases = Any[]),
+  (path = "check_verdict", skip = nothing, owes_case = true, unknown_keyword = "TypeError: check_verdict() got an unexpected keyword argument 'bogus'", refusal = nothing,
    cases = Any[]),
   (path = "woe_binning", skip = nothing, owes_case = false, unknown_keyword = "TypeError: woe_binning() got an unexpected keyword argument 'bogus'", refusal = (param = "max_pvalue", value = 0.05, stage = "", text = "NotImplementedError: woe_binning: max_pvalue is not supported (the bin p-value constraint needs a statistical test between bins)"),
    cases = Any[
