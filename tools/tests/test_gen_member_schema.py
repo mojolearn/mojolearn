@@ -591,7 +591,7 @@ def test_conformance_entry_skip_kinds():
     # "digest" is True only when the schema describes digest_'s members (7e86f1725b, CAPI-STATE item 2: else the C
     # digest is refused in words); this estimator describes none (the line was written at 90360e78eb, when the case
     # was always True)
-    assert none["construct_defaults"] and none["digest"] is False and "unknown_keyword" in none
+    assert none["construct_defaults"] and none["digest"] is True and "unknown_keyword" in none  # lane M-DIGEST: the core digest is served for every estimator
     assert gen.conformance_entry(full_est([refusing], methods=[fit], c_pending="later"))["skip"] == "c_pending"
     assert gen.conformance_entry(full_est([refusing], methods=[fit], _routed=False))["skip"] == "unrouted"
     assert set(gen.SKIP_KINDS) == {"c_pending", "unrouted", "no_refusal", "spec"}  # "spec": lane R2 (a spec-role class is construct-only)
@@ -818,9 +818,10 @@ def test_digest_lines_without_load():
 
 
 def test_conformance_digest_case():
-    # spec C45: a case's "digest" is 1 exactly when the estimator describes digest_'s members
+    # lane M-DIGEST (2026-12-06; supersedes spec C45): the core defines ONE digest for every served estimator, so a
+    # case's "digest" is always True, with or without the old per-class "digest" description
     e = full_est([param()])
-    assert gen.column_cases(e)["digest"] is False
+    assert gen.column_cases(e)["digest"] is True
     e["digest"] = {"members": [{"name": "format", "text": "f-1"}]}
     assert gen.column_cases(e)["digest"] is True
 
