@@ -14,6 +14,10 @@ This file resolves a NAME to those words and reads an attribute from a fitted me
                                          of it), or the value of a fitted-shape entry (n_features_in_ ...)
   schema_attribute_copy(read, dst, dst_bytes)
                                          the attribute as dense row-major elements into the caller's buffer
+  schema_attribute_items(plan, record, state, e, which), schema_attribute_item(..., item)
+                                         a LIST attribute's item count (-1: not a list) and one item (lane R1
+                                         READER-3, ABI 9: coefs_, category_count_, graph_); a TEXT attribute
+                                         (model_) reads as NUL-ended UTF-8 values (`SchemaAttributeRead.text`)
   (`classes_` of a classifier fitted on numeric labels is the labels the state's record keeps:
   core/member_schema_state.mojo, encoded by core/member_labels.mojo)
 
@@ -35,7 +39,7 @@ from core.member_schema_types import (
     SchemaEstimator, SchemaAttribute, SCHEMA_ATTR_BLOCK, SCHEMA_ATTR_BLOCK_ROW, SCHEMA_ATTR_BLOCK_AT,
     SCHEMA_ATTR_SHAPE, SCHEMA_ATTR_BLOCK_LEAD, SCHEMA_ATTR_LABELS, SCHEMA_ATTR_COLUMN, SCHEMA_ATTR_STRIDE,
     SCHEMA_ATTR_COLUMNS, SCHEMA_ATTR_BLOCK_DIM, SCHEMA_ATTR_CONSTANT, SCHEMA_ATTR_CODES_AS_LABELS, SCHEMA_ATTR_PART,
-    SCHEMA_ATTR_PENDING, SCHEMA_ATTR_LIST_FROM, SCHEMA_AS_BOOL,
+    SCHEMA_ATTR_PENDING, SCHEMA_ATTR_LIST_FROM, SCHEMA_AS_BOOL, SCHEMA_ATTR_LIST, SCHEMA_ATTR_TEXT_CODES,
 )
 from core.member_convert import member_convert
 
@@ -68,6 +72,9 @@ struct SchemaAttributeRead(Copyable, Movable):
     var held: Bool
     var value: Int64
     var owned: List[UInt64]  # the words themselves when they are no state's (the classes of a labelled fit)
+    # lane R1 READER-3 (C_LIBRARY_PASS3_SPEC.md 2.6): the bytes (dtype MEMBER_U8) are TEXT values, each followed by
+    # a NUL byte (the C library answers MOJOLEARN_DTYPE_TEXT 5)
+    var text: Bool
 
     def __init__(out self, rows: Int, cols: Int, dtype: Int, data: Int, stride: Int):
         self.rows = rows
@@ -78,6 +85,7 @@ struct SchemaAttributeRead(Copyable, Movable):
         self.held = False
         self.value = Int64(0)
         self.owned = List[UInt64]()
+        self.text = False
 
     def __init__(out self, value: Int):
         self.rows = 1
@@ -88,6 +96,7 @@ struct SchemaAttributeRead(Copyable, Movable):
         self.held = True
         self.value = Int64(value)
         self.owned = List[UInt64]()
+        self.text = False
 
     def __init__(out self, var owned: List[UInt64], dtype: Int):
         """A vector of 8-byte words the read owns (int64 or float64 by `dtype`)."""
@@ -99,6 +108,7 @@ struct SchemaAttributeRead(Copyable, Movable):
         self.held = False
         self.value = Int64(0)
         self.owned = owned^
+        self.text = False
 
     def element_bytes(self) -> Int:
         return MemberMatrix(0, 1, 1, self.dtype).element_bytes()
@@ -122,6 +132,11 @@ def schema_attribute_read(plan: MemberPlan, record: MemberSchemaRecord, state: I
     var a = e.attributes[which].copy()
     if a.source == SCHEMA_ATTR_PENDING:
         raise Error(a.text)  # not served by the C library yet (spec C26), in the schema's words
+    if a.source == SCHEMA_ATTR_LIST:
+        # a list of arrays (lane R1 READER-3): its count by `schema_attribute_items`, each item by
+        # `schema_attribute_item` (the C library's mojolearn_estimator_attribute_info / _item)
+        raise Error("TypeError: mojolearn core C API: " + e.name + "." + a.name + " is a list of arrays: read its count "
+            + "with mojolearn_estimator_attribute_info and each item with mojolearn_estimator_attribute_item")
     if a.source == SCHEMA_ATTR_CONSTANT:
         if a.text.byte_length() > 0:
             # a constant text (dtype text): its UTF-8 bytes
@@ -160,7 +175,8 @@ def schema_attribute_read(plan: MemberPlan, record: MemberSchemaRecord, state: I
     var converted = a.as_dtype != -1 or a.negate or a.source == SCHEMA_ATTR_CODES_AS_LABELS
     # a block_dim attribute is the block's row or column count (below), whatever the block's dtype: its schema
     # dtype is the count's (lane cfix-d SHARED FIX 2: LocalOutlierFactor.n_neighbors_, the cols of a float32 block)
-    if view.dtype != a.dtype and not converted and a.source != SCHEMA_ATTR_BLOCK_DIM:
+    if (view.dtype != a.dtype and not converted and a.source != SCHEMA_ATTR_BLOCK_DIM
+            and a.source != SCHEMA_ATTR_TEXT_CODES):
         raise Error("RuntimeError: mojolearn core: " + e.name + "." + a.name + " is stored with dtype "
             + String(view.dtype) + ", the schema says " + String(a.dtype))
     var element = view.element_bytes()
@@ -175,6 +191,8 @@ def schema_attribute_read(plan: MemberPlan, record: MemberSchemaRecord, state: I
             raise Error(a.text.replace("{value}", String(Int(word))))
     if a.source == SCHEMA_ATTR_BLOCK_DIM:
         return SchemaAttributeRead(view.rows if a.arg0 == 0 else view.cols)
+    if a.source == SCHEMA_ATTR_TEXT_CODES:
+        return _text_codes(e, a, view, first)
     if a.source == SCHEMA_ATTR_COLUMN:
         if a.arg0 >= view.cols:
             raise Error("RuntimeError: mojolearn core: " + e.name + "." + a.name + " is column " + String(a.arg0)
@@ -259,6 +277,91 @@ def schema_attribute_read(plan: MemberPlan, record: MemberSchemaRecord, state: I
         return _converted(a, SchemaAttributeRead(1, count, view.dtype, first + (row * view.stride + col) * element,
                                                  count))
     return _converted(a, SchemaAttributeRead(view.rows, view.cols, view.dtype, first, view.stride))
+
+
+def _text_codes(e: SchemaEstimator, a: SchemaAttribute, view: MemberMatrix, first: Int) raises -> SchemaAttributeRead:
+    """SCHEMA_ATTR_TEXT_CODES (lane R1 READER-3, C_LIBRARY_PASS3_SPEC.md 2.6): each code of the block (float64 or
+    int32 words, row-major) printed as `a.texts[code]`, every value followed by a NUL byte (Theta's model_ per series:
+    'STM', 'OTM', ...). A code outside the texts is refused in words. One pass over the block, once per read."""
+    if view.dtype != MEMBER_F64 and view.dtype != MEMBER_I32:
+        raise Error("RuntimeError: mojolearn core: " + e.name + "." + a.name + " reads text codes from a float64 or "
+            + "int32 block, not dtype " + String(view.dtype))
+    var element = view.element_bytes()
+    var shown = List[UInt8]()
+    for i in range(view.rows):  # small-loop(the rows of one text attribute, once per read)
+        for j in range(view.cols):  # small-loop(the codes of one row)
+            var at = first + (i * view.stride + j) * element
+            var code: Int
+            if view.dtype == MEMBER_F64:
+                code = Int(MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=at)[])
+            else:
+                code = Int(MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=at)[])
+            if code < 0 or code >= len(a.texts):
+                raise Error("RuntimeError: mojolearn core: " + e.name + "." + a.name + " holds the code " + String(code)
+                    + ", which names none of its " + String(len(a.texts)) + " texts")
+            var bytes = a.texts[code].as_bytes()
+            for b in range(len(bytes)):  # small-loop(the bytes of one text value)
+                shown.append(bytes[b])
+            shown.append(UInt8(0))
+    var words = List[UInt64](length=(len(shown) + 7) // 8 + 1, fill=UInt64(0))
+    var dst = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=Int(words.unsafe_ptr()))
+    for b in range(len(shown)):  # small-loop(the bytes of one text attribute)
+        dst[b] = shown[b]
+    var read = SchemaAttributeRead(words^, MEMBER_U8)
+    read.cols = len(shown)
+    read.stride = len(shown)
+    read.text = True
+    return read^
+
+
+def schema_attribute_items(plan: MemberPlan, record: MemberSchemaRecord, state: Int, e: SchemaEstimator,
+                           which: Int) raises -> Int:
+    """The item count of LIST attribute `which` (lane R1 READER-3, C_LIBRARY_PASS3_SPEC.md 2.6
+    `mojolearn_estimator_attribute_info`'s *items), -1 for an attribute that is not a list: `list_count`, or the
+    float64 word SCALARS[list_count_at] of the fitted state (an unfitted state is refused by its export, in the
+    member's words). Once per read."""
+    if which < 0 or which >= len(e.attributes):
+        raise Error("ValueError: mojolearn core: " + e.name + " has no attribute " + String(which))
+    ref a = e.attributes[which]
+    if a.source != SCHEMA_ATTR_LIST:
+        return -1
+    if record.name != e.name:
+        raise Error("ValueError: mojolearn core: this state is a " + record.name + ", not a " + e.name)
+    if a.list_count > 0:
+        return a.list_count
+    var scalars = MemberCall(plan.route, state)
+    scalars.block = MEMBER_BLOCK_SCALARS
+    _ = member_call(plan.member, MEMBER_OP_EXPORT, scalars)
+    if scalars.dst.dtype != MEMBER_F64 or a.list_count_at >= scalars.dst.rows * scalars.dst.cols:
+        raise Error("RuntimeError: mojolearn core: " + e.name + "." + a.name + " counts its items at SCALARS["
+            + String(a.list_count_at) + "], which the state does not hold")
+    var count = Int(MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=scalars.dst.data)[a.list_count_at])
+    return count if count > 0 else 0
+
+
+def schema_attribute_item(plan: MemberPlan, record: MemberSchemaRecord, state: Int, e: SchemaEstimator,
+                          which: Int, item: Int) raises -> SchemaAttributeRead:
+    """Item `item` of LIST attribute `which` (lane R1 READER-3; C_LIBRARY_PASS3_SPEC.md 2.6
+    `mojolearn_estimator_attribute_item`): the whole export block `block + item * list_step` of the fitted state,
+    in its dtype (`list_dtypes[item]`, else the attribute's), a view valid until the next operation on the state
+    (`schema_attribute_copy` writes it out). Once per item read."""
+    var count = schema_attribute_items(plan, record, state, e, which)
+    if count < 0:
+        raise Error("TypeError: mojolearn core C API: " + e.name + "." + e.attributes[which].name + " is not a list")
+    if item < 0 or item >= count:
+        raise Error("IndexError: list index out of range (" + e.name + "." + e.attributes[which].name + " has "
+            + String(count) + " items, item " + String(item) + " was asked)")
+    ref a = e.attributes[which]
+    var call = MemberCall(plan.route, state)
+    call.block = a.block + item * (a.list_step if a.list_step > 0 else 1)
+    _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
+    var view = call.dst
+    var want = a.list_dtypes[item] if item < len(a.list_dtypes) else a.dtype
+    if view.dtype != want:
+        raise Error("RuntimeError: mojolearn core: " + e.name + "." + a.name + "[" + String(item) + "] is stored with "
+            + "dtype " + String(view.dtype) + ", the schema says " + String(want))
+    var first = view.data + view.offset * view.stride * view.element_bytes()
+    return SchemaAttributeRead(view.rows, view.cols, view.dtype, first, view.stride)
 
 
 def _element(view: SchemaAttributeRead, i: Int, j: Int) -> Float64:
