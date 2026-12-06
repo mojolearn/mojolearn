@@ -239,14 +239,14 @@ def _admit_stack(e: SchemaEstimator, given: SchemaGiven, packed: SchemaPacked, k
         _clone_default(e, "final_estimator", made)
     else:
         return _refused(kind, cap, _not_estimator(e, last_given), made)
-    var at = len(made) - 1
-    var cw_final = _cw_dict_refusal(e, made[at])
+    var last = len(made) - 1
+    var cw_final = _cw_dict_refusal(e, made[last])
     if cw_final.byte_length() > 0:
         return _refused(kind, cap, cw_final^, made)
     # the final estimator is only fitted by a fit (wave 4i): its native fit is asked, as the door's clone set did
-    if not meta_nested_serves(made[at], MEMBER_CAN_FIT | (MEMBER_CAN_CLASSIFIER if classifier else 0), classifier):
-        var refusal = _unserved(e, made[at], "the final estimator must be a " + role + " with a native fit")
-        return _refused(kind, cap, refusal^, made)
+    if not meta_nested_serves(made[last], MEMBER_CAN_FIT | (MEMBER_CAN_CLASSIFIER if classifier else 0), classifier):
+        var final_refusal = _unserved(e, made[last], "the final estimator must be a " + role + " with a native fit")
+        return _refused(kind, cap, final_refusal^, made)
     return _admitted(kind, flag, folds, cap, made, List[Float64](), stack_kinds^, List[Float64](), String(""), nested)
 
 
