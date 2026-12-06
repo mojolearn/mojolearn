@@ -23,9 +23,13 @@ band-pass is the signal family's Butterworth sosfiltfilt, signal/sig_body.mojo `
                a beat unless it is within 360 ms of the previous beat with less than half its maximal slope (a T
                wave); an RR outside [0.92, 1.16] of the mean of the last eight halves the thresholds; when no beat
                came for 1.66 mean RR, the largest candidate of the gap above the noise threshold is taken (search-back)
-  the beat     the sample of largest |f| in the 150 ms before the integrator's peak (the band-passed R peak)
+  the beat     the sample of largest |f| in the 150 ms window CENTRED on the integrator's peak (the band-passed R
+               peak; the reference implementation's causal integrator lags by half its width, so it searches the
+               150 ms BEFORE its peak: the same samples)
 The reference implementation divides the band-passed signal and the derivative by their maxima: a positive scaling,
-under which every decision above is unchanged, so it is not done. The candidates' order, the RR history and the
+under which every decision above is unchanged, so it is not done. It takes the signed maximum of the band-passed
+signal; the absolute value here also finds a QRS of negative polarity (wfdb's correct_peaks picks the direction
+afterwards). The candidates' order, the RR history and the
 thresholds are SERIAL BY NATURE (each decision reads the previous ones): one line per task item or device thread.
 
 wfdb.processing.correct_peaks (`cp_smooth_point`, `cp_shift_point`, `cp_line_choose`): the signal less its moving
@@ -205,7 +209,7 @@ def pt_line_body(line: Int, n: Int, fs: Float32, f: SigPtr, w: SigPtr, beats: IP
         # the decision of candidate `decide`
         var loc = decide
         var pk = _at(w, line, loc, n)
-        var found = _peak_abs(f, line, loc - half_win, loc, n)
+        var found = _peak_abs(f, line, loc - half_win // 2, loc + half_win // 2, n)
         var x_i = found[0]
         var y_i = found[1]
         if n_qrs >= 9:
@@ -236,7 +240,7 @@ def pt_line_body(line: Int, n: Int, fs: Float32, f: SigPtr, w: SigPtr, beats: IP
                     if pks_temp > thr_noise and n_qrs < cap:
                         mwi_beats[row + n_qrs] = Int32(locs_temp)
                         n_qrs += 1
-                        var back = _peak_abs(f, line, locs_temp - half_win, locs_temp, n)
+                        var back = _peak_abs(f, line, locs_temp - half_win // 2, locs_temp + half_win // 2, n)
                         if back[1] > thr_noise1 and n_raw < cap:
                             beats[row + n_raw] = Int32(back[0])
                             n_raw += 1

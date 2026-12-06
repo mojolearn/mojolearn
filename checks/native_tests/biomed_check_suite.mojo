@@ -1,0 +1,394 @@
+# SPDX-License-Identifier: Apache-2.0
+"""The biomedical additions' host column against values that follow from the mathematics (lane NEW-BIOMED,
+2026-12-06; suite module, no `main`: checks/native_tests/biomed_check.mojo runs `run_checks`). The reference-library
+comparisons are checks/native_tests/oracle_biomed_suite.mojo's.
+
+TIME-VARYING COX, the counting-process risk set (survival/cox_tv.mojo module note). Rows (start, stop, event):
+A (0, 4] event, B (4, 9] event, C (0, 9] censored. At beta = 0 a Breslow tie-free log partial likelihood is
+-sum over events of log |risk set|. At t = 4: A and C are at risk, B is NOT (start 4 is not < 4) -> log 2; at t = 9:
+B (4 < 9 <= 9) and C -> log 2: loglik = -2 log 2. With B's start moved to 3.999, B is at risk at t = 4 too:
+-log 3 - log 2. SPLITTING: a subject's (0, 10] cut into (0, 5] (no event) and (5, 10] (the event) with the same
+covariate leaves every risk set unchanged, so at any beta the loglik and gradient are the uncut table's. ONE
+INTERVAL PER SUBJECT starting at 0 is the plain fit (no entry is >= any event time > 0): the same words.
+CONCORDANCE: rows (start, stop, event, eta): A (0,5] 1 2, B (0,8] 0 1, C (0,3] 1 0, D (4,8] 1 3. t = 3 (C, eta 0):
+A, B at risk, both larger: 2 pairs, 0 concordant; t = 5 (A, eta 2): B (1 < 2, concordant), D (3 > 2): 2 pairs, 1;
+t = 8 (D, eta 3): B (stop 8, censored, at risk; 1 < 3): 1 pair, 1. C = 2 / 5.
+THE LONG TABLE: base (id 7, start 0, stop 10, event 1, age 50); changes x = 1 at 3, x = 1 at 6 (redundant), x = 2 at
+8, x = 5 at 10 (at the stop: dropped) -> (0, 3] x NaN, (3, 8] x 1, (8, 10] x 2 with the event on the last row only.
+With cumulative_sum the redundant change counts: (0, 3] 0, (3, 6] 1, (6, 8] 2, (8, 10] 4.
+SURVIVAL ALONG A PATH: params 0.5, mean 0, baseline cumulative hazard 0.1 at t = 2 and 0.3 at t = 5. A constant
+path x = 1 on (0, 10]: H(5) = 0.3 e^0.5. A path x = 0 on (0, 3], x = 1 on (3, 10]: H(5) = 0.1 + 0.2 e^0.5.
+COMBAT with eb=False and no covariates: the design is the batch indicators, so gamma_hat_j is batch j's mean of the
+standardized data and delta_hat_j its variance; the adjusted batch j is ((s - gamma_hat_j) / sqrt(delta_hat_j))
+sqrt(var_pooled) + grand: its mean is the grand mean and its variance (ddof 1) var_pooled, for every batch.
+ECG: compare_annotations of ref [100, 200, 300] and test [102, 205, 400] with window 10 (wfdb's walk traced in the
+test): two matches, one false detection, one missed beat; mean |error| 3.5, mean error -3.5. HRV of beats
+[0, 100, 200, 310, 400] at fs = 100: RR 1000, 1000, 1100, 900 ms: mean 1000; SDNN sqrt(20000 / 3); differences 0,
+100, -200: RMSSD sqrt(50000 / 3), pNN50 200 / 3 percent, SDSD sqrt(70000 / 3 / 2) (deviations 100/3, 400/3,
+-500/3: squares sum 420000 / 9 = 46666.67, over 2); mean HR 60.
+"""
+from std.math import exp, log, sqrt, nan
+from checks.native_tests.testsuite_cases import require
+from survival.common import F64P, I32P
+from survival.cox import HostCoxSteps, cox_prepare, column_moments, COX_BRESLOW, COX_EFRON
+from survival.cox_tv import CoxTvTable, cox_tv_concordance_host
+from survival.cox_tv_long import covariate_timeline
+from survival.cox_tv_diag import tv_path_bounds, tv_path_host
+from survival.cox_path import CoxPathSpec, cox_path_host
+from combat.combat_work import CombatSpec, COMBAT_CONFOUNDED_TEXT
+from combat.combat import combat_fit, combat_transform
+from ecg.qrs import pt_design, pt_detect_host, correct_peaks_host, compare_host, rr_host, hrv_host
+from ecg.qrs_body import CMP_WORDS, HRV_WORDS, CP_UP
+
+
+def _near(a: Float64, b: Float64, tol: Float64) -> Bool:
+    return abs(a - b) <= tol * max(1.0, abs(b))
+
+
+def _p(values: List[Float64]) -> F64P:
+    return F64P(unsafe_from_address=Int(values.unsafe_ptr()))
+
+
+def _loglik(x: List[Float64], start: List[Float64], stop: List[Float64], e: List[Float64], mean: List[Float64],
+            std: List[Float64], beta: Float64, ties: Int) raises -> Tuple[Float64, Float64]:
+    """The step of a one-covariate (start, stop] table at standardized beta, with the given moments."""
+    var n = len(stop)
+    var w = List[Float64](length=n, fill=1.0)
+    var codes = List[Int32](length=n, fill=Int32(0))
+    var d = cox_prepare(_p(x), _p(stop), _p(e), _p(w), I32P(unsafe_from_address=Int(codes.unsafe_ptr())), False,
+                        _p(start), True, n, 1, 1, mean.copy(), std.copy())
+    var steps = HostCoxSteps(d^)
+    var b = List[Float64](length=1, fill=beta)
+    var step = steps.evaluate(b, ties)
+    _ = len(w)
+    _ = len(codes)
+    return (step.loglik, step.grad[0])
+
+
+def check_tv_boundaries() raises:
+    var x: List[Float64] = [0.0, 1.0, 2.0]
+    var start: List[Float64] = [0.0, 4.0, 0.0]
+    var stop: List[Float64] = [4.0, 9.0, 9.0]
+    var e: List[Float64] = [1.0, 1.0, 0.0]
+    var mean: List[Float64] = [1.0]
+    var std: List[Float64] = [1.0]
+    var got = _loglik(x, start, stop, e, mean, std, 0.0, COX_BRESLOW)[0]
+    require(_near(got, -2.0 * log(2.0), 1e-14), "an event at another interval's start: -2 log 2, got " + String(got))
+    var start2: List[Float64] = [0.0, 3.999, 0.0]
+    var got2 = _loglik(x, start2, stop, e, mean, std, 0.0, COX_BRESLOW)[0]
+    require(_near(got2, -log(3.0) - log(2.0), 1e-14), "B at risk at t = 4: -log 3 - log 2, got " + String(got2))
+
+
+def check_tv_split_invariance() raises:
+    var mean: List[Float64] = [1.0]
+    var std: List[Float64] = [1.0]
+    var x1: List[Float64] = [1.0, 0.0, 2.0]
+    var s1: List[Float64] = [0.0, 0.0, 0.0]
+    var t1: List[Float64] = [10.0, 6.0, 8.0]
+    var e1: List[Float64] = [1.0, 1.0, 0.0]
+    var x2: List[Float64] = [1.0, 1.0, 0.0, 2.0]
+    var s2: List[Float64] = [0.0, 5.0, 0.0, 0.0]
+    var t2: List[Float64] = [5.0, 10.0, 6.0, 8.0]
+    var e2: List[Float64] = [0.0, 1.0, 1.0, 0.0]
+    var forms: List[Int] = [COX_EFRON, COX_BRESLOW]
+    for f in range(len(forms)):  # small-loop(both tie forms)
+        var ties = forms[f]
+        var a = _loglik(x1, s1, t1, e1, mean, std, 0.4, ties)
+        var b = _loglik(x2, s2, t2, e2, mean, std, 0.4, ties)
+        require(_near(a[0], b[0], 1e-13) and _near(a[1], b[1], 1e-13),
+                "splitting an interval moved the partial likelihood: " + String(a[0]) + " vs " + String(b[0]))
+
+
+def check_tv_equals_plain() raises:
+    var x: List[Float64] = [0.5, -1.0, 2.0, 0.0, 1.5]
+    var stop: List[Float64] = [3.0, 5.0, 5.0, 7.0, 9.0]
+    var e: List[Float64] = [1.0, 1.0, 0.0, 1.0, 1.0]
+    var zeros: List[Float64] = [0.0, 0.0, 0.0, 0.0, 0.0]
+    var m = column_moments(_p(x), 5, 1)
+    var n = 5
+    var w = List[Float64](length=n, fill=1.0)
+    var codes = List[Int32](length=n, fill=Int32(0))
+    var plain = HostCoxSteps(cox_prepare(_p(x), _p(stop), _p(e), _p(w), I32P(unsafe_from_address=Int(codes.unsafe_ptr())),
+                                         False, _p(zeros), False, n, 1, 1, m[0].copy(), m[1].copy()))
+    var tv = HostCoxSteps(cox_prepare(_p(x), _p(stop), _p(e), _p(w), I32P(unsafe_from_address=Int(codes.unsafe_ptr())),
+                                      False, _p(zeros), True, n, 1, 1, m[0].copy(), m[1].copy()))
+    var beta: List[Float64] = [0.7]
+    var a = plain.evaluate(beta, COX_EFRON)
+    var b = tv.evaluate(beta, COX_EFRON)
+    require(a.loglik == b.loglik and a.grad[0] == b.grad[0] and a.hess[0] == b.hess[0],
+            "one interval per subject from 0: the time-varying step differs from the plain step")
+    _ = len(w)
+    _ = len(codes)
+
+
+def check_tv_concordance() raises:
+    var t = CoxTvTable()
+    t.n = 4
+    t.p = 1
+    t.start = [0.0, 0.0, 0.0, 4.0]
+    t.stop = [5.0, 8.0, 3.0, 8.0]
+    t.event = [1.0, 0.0, 1.0, 1.0]
+    var eta: List[Float64] = [2.0, 1.0, 0.0, 3.0]
+    var c = cox_tv_concordance_host(t, eta)
+    require(_near(c, 0.4, 1e-15), "start-stop concordance 2 / 5, got " + String(c))
+
+
+def check_timeline() raises:
+    # columns: id, start, stop, event, age
+    var base: List[Float64] = [7.0, 0.0, 10.0, 1.0, 50.0]
+    var cid: List[Float64] = [7.0, 7.0, 7.0, 7.0]
+    var ct: List[Float64] = [3.0, 6.0, 8.0, 10.0]
+    var cv: List[Float64] = [1.0, 1.0, 2.0, 5.0]
+    var tl = covariate_timeline(_p(base), 1, 5, 0, 1, 2, 3, _p(cid), _p(ct), _p(cv), 4, 1, False, 0.0)
+    require(tl.rows == 3, "three intervals (a redundant change and one at the stop dropped), got " + String(tl.rows))
+    var want_start: List[Float64] = [0.0, 3.0, 8.0]
+    var want_stop: List[Float64] = [3.0, 8.0, 10.0]
+    var want_event: List[Float64] = [0.0, 0.0, 1.0]
+    for r in range(3):  # small-loop(the three intervals)
+        require(tl.base[r * 5 + 1] == want_start[r] and tl.base[r * 5 + 2] == want_stop[r]
+                and tl.base[r * 5 + 3] == want_event[r] and tl.base[r * 5 + 4] == 50.0 and tl.base[r * 5] == 7.0,
+                "interval " + String(r) + " of the split table")
+    require(tl.covariates[0] != tl.covariates[0], "before the first change the covariate is NaN")
+    require(tl.covariates[1] == 1.0 and tl.covariates[2] == 2.0, "the covariates in force")
+    var cs = covariate_timeline(_p(base), 1, 5, 0, 1, 2, 3, _p(cid), _p(ct), _p(cv), 4, 1, True, 0.0)
+    require(cs.rows == 4, "cumulative_sum keeps the repeated change: four intervals, got " + String(cs.rows))
+    var want_sum: List[Float64] = [0.0, 1.0, 2.0, 4.0]
+    for r in range(4):  # small-loop(the four intervals)
+        require(cs.covariates[r] == want_sum[r], "the running sum on interval " + String(r))
+
+
+def check_path_survival() raises:
+    var ids: List[Float64] = [1.0, 2.0, 2.0]
+    var start: List[Float64] = [0.0, 0.0, 3.0]
+    var stop: List[Float64] = [10.0, 3.0, 10.0]
+    var x: List[Float64] = [1.0, 0.0, 1.0]
+    var codes = List[Int32](length=3, fill=Int32(0))
+    var mean: List[Float64] = [0.0]
+    var params: List[Float64] = [0.5]
+    var bt: List[Float64] = [2.0, 5.0]
+    var bh: List[Float64] = [0.1, 0.3]
+    var times: List[Float64] = [5.0]
+    var cum = List[Float64](length=2, fill=0.0)
+    var surv = List[Float64](length=2, fill=0.0)
+    var bounds = tv_path_bounds(_p(ids), _p(start), 3)
+    tv_path_host(bounds, _p(start), _p(stop), _p(x), I32P(unsafe_from_address=Int(codes.unsafe_ptr())), False,
+                 _p(mean), _p(params), 1, _p(bt), _p(bh), 2, 1, _p(times), 1, _p(cum), _p(surv))
+    require(_near(cum[0], 0.3 * exp(0.5), 1e-14), "a constant path: H(5) = 0.3 e^0.5, got " + String(cum[0]))
+    require(_near(cum[1], 0.1 + 0.2 * exp(0.5), 1e-14), "a switching path: H(5) = 0.1 + 0.2 e^0.5, got "
+            + String(cum[1]))
+    require(_near(surv[1], exp(-cum[1]), 1e-15), "survival is exp(-H)")
+    _ = len(codes)
+
+
+def _combat_table() -> List[Float32]:
+    """Two sites (1, 2) of five subjects, two features; site 2 shifted and scaled."""
+    var t: List[Float32] = [
+        1, 1.0, 10.0, 1, 1.4, 10.6, 1, 0.8, 9.7, 1, 1.2, 10.1, 1, 0.9, 10.4,
+        2, 3.0, 14.0, 2, 3.9, 15.1, 2, 2.4, 13.2, 2, 3.3, 14.8, 2, 2.7, 13.9,
+    ]
+    return t^
+
+
+def check_combat_least_squares() raises:
+    var table = _combat_table()
+    var spec = CombatSpec()
+    spec.batch_col = 0
+    spec.eb = False
+    var model = combat_fit(Int(table.unsafe_ptr()), 10, 3, spec, True)
+    var out = List[Float32](length=20, fill=Float32(0))
+    combat_transform(model, spec, Int(table.unsafe_ptr()), 10, 3, Int(out.unsafe_ptr()), True)
+    for f in range(2):  # small-loop(the two features)
+        for j in range(2):  # small-loop(the two sites)
+            var s = 0.0
+            for i in range(5):
+                s += Float64(out[(5 * j + i) * 2 + f])
+            var m = s / 5.0
+            var ss = 0.0
+            for i in range(5):
+                var v = Float64(out[(5 * j + i) * 2 + f]) - m
+                ss += v * v
+            require(_near(m, model.grand_mean[f], 1e-5), "site " + String(j) + " mean after harmonization equals"
+                    + " the grand mean (feature " + String(f) + ")")
+            require(_near(ss / 4.0, model.var_pooled[f], 1e-4), "site " + String(j) + " variance after"
+                    + " harmonization equals the pooled variance (feature " + String(f) + ")")
+
+
+def check_combat_refusals() raises:
+    var table = _combat_table()
+    var spec = CombatSpec()
+    spec.batch_col = 0
+    var model = combat_fit(Int(table.unsafe_ptr()), 10, 3, spec, True)
+    var held: List[Float32] = [3, 1.0, 10.0]
+    var out = List[Float32](length=2, fill=Float32(0))
+    var refused = False
+    try:
+        combat_transform(model, spec, Int(held.unsafe_ptr()), 1, 3, Int(out.unsafe_ptr()), True)
+    except e:
+        refused = String(e).find("are not part of the training dataset") >= 0
+    require(refused, "a site never seen at fit is refused in neuroCombatFromTraining's words")
+    # a categorical covariate equal to the site: confounded
+    var conf: List[Float32] = [
+        1, 0, 1.0, 1, 0, 1.4, 1, 0, 0.8, 2, 1, 3.0, 2, 1, 3.9, 2, 1, 2.4,
+    ]
+    var cspec = CombatSpec()
+    cspec.batch_col = 0
+    cspec.categorical.append(1)
+    var text = String("")
+    try:
+        _ = combat_fit(Int(conf.unsafe_ptr()), 6, 3, cspec, True)
+    except e:
+        text = String(e)
+    require(text == COMBAT_CONFOUNDED_TEXT, "a covariate confounded with the sites is refused in words, got: " + text)
+
+
+def check_combat_reference() raises:
+    var table = _combat_table()
+    var spec = CombatSpec()
+    spec.batch_col = 0
+    spec.has_ref = True
+    spec.ref_label = 1.0
+    var model = combat_fit(Int(table.unsafe_ptr()), 10, 3, spec, True)
+    var out = List[Float32](length=20, fill=Float32(0))
+    combat_transform(model, spec, Int(table.unsafe_ptr()), 10, 3, Int(out.unsafe_ptr()), True)
+    for i in range(5):  # small-loop(the reference site's rows)
+        for f in range(2):
+            require(out[i * 2 + f] == table[i * 3 + 1 + f], "the reference site's rows are unchanged")
+
+
+def check_ecg_compare_and_hrv() raises:
+    var ref: List[Int32] = [100, 200, 300]
+    var test: List[Int32] = [102, 205, 400]
+    var matching = List[Int32](length=3, fill=Int32(-1))
+    var stats = List[List[Float64]]()
+    var addresses = List[Int]()
+    for j in range(CMP_WORDS):  # small-loop(the statistics' buffers)
+        stats.append(List[Float64](length=1, fill=0.0))
+    for j in range(CMP_WORDS):  # small-loop(their addresses)
+        addresses.append(Int(stats[j].unsafe_ptr()))
+    compare_host(1, Int(ref.unsafe_ptr()), 3, Int(test.unsafe_ptr()), 3, 10, Int(matching.unsafe_ptr()), addresses)
+    require(stats[0][0] == 2.0 and stats[1][0] == 1.0 and stats[2][0] == 1.0, "tp 2, fp 1, fn 1")
+    require(_near(stats[3][0], 2.0 / 3.0, 1e-15) and _near(stats[4][0], 2.0 / 3.0, 1e-15), "sensitivity and +P 2/3")
+    require(stats[6][0] == 3.5 and stats[7][0] == -3.5, "timing error: mean |e| 3.5, mean e -3.5")
+    require(matching[0] == 0 and matching[1] == 1 and matching[2] == -1, "the matching")
+    var beats: List[Int32] = [0, 100, 200, 310, 400]
+    var hrv = List[List[Float64]]()
+    var hrv_at = List[Int]()
+    for j in range(HRV_WORDS):  # small-loop(the measures' buffers)
+        hrv.append(List[Float64](length=1, fill=0.0))
+    for j in range(HRV_WORDS):  # small-loop(their addresses)
+        hrv_at.append(Int(hrv[j].unsafe_ptr()))
+    hrv_host(1, Int(beats.unsafe_ptr()), 5, 100.0, hrv_at)
+    require(_near(hrv[0][0], 1000.0, 1e-15), "mean NN 1000 ms")
+    require(_near(hrv[1][0], sqrt(20000.0 / 3.0), 1e-14), "SDNN sqrt(20000 / 3)")
+    require(_near(hrv[2][0], sqrt(50000.0 / 3.0), 1e-14), "RMSSD sqrt(50000 / 3)")
+    require(_near(hrv[3][0], sqrt(420000.0 / 9.0 / 2.0), 1e-14), "SDSD sqrt(46666.67 / 2)")
+    require(_near(hrv[4][0], 200.0 / 3.0, 1e-14), "pNN50 200 / 3 percent")
+    require(_near(hrv[5][0], 60.0, 1e-15), "mean heart rate 60")
+    var rr = List[Float64](length=5, fill=0.0)
+    var counts = List[Int32](length=1, fill=Int32(0))
+    rr_host(1, Int(beats.unsafe_ptr()), 5, 100.0, True, 0.95, True, 1.05, True, Int(rr.unsafe_ptr()),
+            Int(counts.unsafe_ptr()))
+    require(counts[0] == 2 and rr[0] == 1.0 and rr[1] == 1.0 and rr[2] != rr[2],
+            "calc_rr in seconds with [0.95, 1.05]: the two 1 s intervals kept, NaN after")
+
+
+def check_ecg_detect_and_correct() raises:
+    """A pulse train (narrow Gaussian beats of width 4 samples every 288 samples at fs = 360, 75 beats per minute,
+    a slow baseline wave): every beat found within 8 samples, none extra; a second identical line gives the same
+    beats (lines are independent units); correct_peaks moves a guess 5 samples off back onto the peak."""
+    var fs = 360.0
+    var n = 360 * 12
+    var sig = List[Float32](length=2 * n, fill=Float32(0))
+    var truth = List[Int]()
+    var p0 = 300
+    while p0 < n - 100:  # small-loop(the beats of the fixture)
+        truth.append(p0)
+        p0 += 288
+    for t in range(n):  # small-loop(the samples of the fixture)
+        var v = 0.1 * Float64(sin_approx(Float64(t) / 720.0))
+        for k in range(len(truth)):
+            var d = Float64(t - truth[k]) / 4.0
+            if abs(d) < 10.0:
+                v += exp(-0.5 * d * d)
+        sig[t] = Float32(v)
+        sig[n + t] = Float32(v)
+    var design = pt_design(fs, 5.0, 15.0, 3, n)
+    var beats = List[Int32](length=2 * n, fill=Int32(-1))
+    var counts = List[Int32](length=2, fill=Int32(0))
+    pt_detect_host(Int(sig.unsafe_ptr()), 2, n, fs, design, Int(beats.unsafe_ptr()), Int(counts.unsafe_ptr()))
+    require(Int(counts[0]) == len(truth), "every beat found once: " + String(counts[0]) + " of " + String(len(truth)))
+    for k in range(len(truth)):  # small-loop(the beats)
+        require(abs(Int(beats[k]) - truth[k]) <= 8, "beat " + String(k) + " within 8 samples")
+        require(beats[k] == beats[n + k], "the second line's beats are the first line's")
+    var guess: List[Int32] = [Int32(truth[3] - 5), -1]
+    var fixed = List[Int32](length=2, fill=Int32(-1))
+    correct_peaks_host(Int(sig.unsafe_ptr()), 1, n, Int(guess.unsafe_ptr()), 2, 20, 50, CP_UP, Int(fixed.unsafe_ptr()))
+    require(Int(fixed[0]) == truth[3] and fixed[1] == -1, "correct_peaks moved the guess onto the peak")
+
+
+def sin_approx(x: Float64) -> Float64:
+    """sin(x) by its Taylor series around the nearest multiple of 2 pi (a fixture's slow wave only)."""
+    var two_pi = 6.283185307179586
+    var y = x - two_pi * Float64(Int(x / two_pi))
+    var term = y
+    var s = y
+    for k in range(1, 12):  # small-loop(twelve series terms)
+        term = -term * y * y / Float64((2 * k) * (2 * k + 1))
+        s += term
+    return s
+
+
+def check_cox_path() raises:
+    """At the grid's first alpha (alpha_max) every coefficient of the smoothed L1 problem is near 0; the deviance
+    ratio grows along the path; l1_ratio 0 has no grid (scikit-survival's refusal)."""
+    var n = 40
+    var p = 3
+    var x = List[Float64](length=n * p, fill=0.0)
+    var t = List[Float64](length=n, fill=0.0)
+    var e = List[Float64](length=n, fill=1.0)
+    for i in range(n):  # small-loop(the fixture's rows: a fixed pattern)
+        x[i * p] = Float64(i % 5) - 2.0
+        x[i * p + 1] = Float64((i * 7) % 11) / 5.0
+        x[i * p + 2] = Float64((i * 3) % 4)
+        t[i] = 1.0 + Float64((i * 13) % 17) + 0.5 * Float64(i % 5)
+        if i % 6 == 0:
+            e[i] = 0.0
+    var w = List[Float64](length=n, fill=1.0)
+    var codes = List[Int32](length=n, fill=Int32(0))
+    var entry = List[Float64](length=1, fill=0.0)
+    var factor = List[Float64](length=p, fill=1.0)
+    var spec = CoxPathSpec()
+    spec.n_alphas = 6
+    spec.ties = COX_BRESLOW
+    var path = cox_path_host(_p(x), _p(t), _p(e), _p(w), I32P(unsafe_from_address=Int(codes.unsafe_ptr())), False, 1,
+                             _p(entry), False, n, p, factor, List[Float64](), spec)
+    require(path.r == 6, "six alphas")
+    for k in range(p):  # small-loop(p)
+        require(abs(path.coef[k]) < 2e-2, "at alpha_max every coefficient is near 0, got " + String(path.coef[k]))
+    for i in range(1, path.r):  # small-loop(the path)
+        require(path.dev_ratio[i] >= path.dev_ratio[i - 1] - 1e-9, "the deviance ratio grows along the path")
+        require(path.alphas[i] < path.alphas[i - 1], "the grid descends")
+    spec.l1_ratio = 0.0
+    var refused = False
+    try:
+        _ = cox_path_host(_p(x), _p(t), _p(e), _p(w), I32P(unsafe_from_address=Int(codes.unsafe_ptr())), False, 1,
+                          _p(entry), False, n, p, factor, List[Float64](), spec)
+    except err:
+        refused = String(err).find("l1_ratio must be in interval ]0;1]") >= 0
+    require(refused, "l1_ratio 0 has no grid")
+    _ = len(codes)
+
+
+def run_checks() raises:
+    check_tv_boundaries()
+    check_tv_split_invariance()
+    check_tv_equals_plain()
+    check_tv_concordance()
+    check_timeline()
+    check_path_survival()
+    check_combat_least_squares()
+    check_combat_refusals()
+    check_combat_reference()
+    check_ecg_compare_and_hrv()
+    check_ecg_detect_and_correct()
+    check_cox_path()

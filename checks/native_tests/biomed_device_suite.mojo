@@ -1,0 +1,165 @@
+# SPDX-License-Identifier: Apache-2.0
+"""The biomedical additions' GPU column equals their host column, word for word (lane NEW-BIOMED, 2026-12-06;
+suite module, no `main`: checks/native_tests/biomed_device.mojo runs `run_checks` on a GPU build). The same bodies run
+on both columns (ecg/qrs_body.mojo, combat/combat_body.mojo, survival/cox_tv.mojo, survival/cox_tv_diag.mojo, the
+shared Cox step), so the beat indices, the harmonized features, the fitted ComBat words, the concordance, the path
+survival and the Cox path's coefficients must be the same bits: the cross-vendor contract, checked on one device
+against the host here, and across vendors by the release's verification.
+"""
+from std.math import exp
+from checks.native_tests.testsuite_cases import require
+from survival.common import F64P, I32P
+from survival.cox import COX_BRESLOW
+from survival.cox_tv import CoxTvTable, cox_tv_concordance_host
+from survival.cox_tv_device import cox_tv_concordance_device, tv_path_device
+from survival.cox_tv_diag import tv_path_bounds, tv_path_host
+from survival.cox_path import CoxPathSpec, cox_path_host
+from survival.cox_path_device import cox_path_device
+from combat.combat_work import CombatSpec
+from combat.combat import combat_fit, combat_transform
+from ecg.qrs import pt_design, pt_detect_host
+from ecg.qrs_device import pt_detect_device
+
+
+def _p(values: List[Float64]) -> F64P:
+    return F64P(unsafe_from_address=Int(values.unsafe_ptr()))
+
+
+def _ecg_lines(m: Int, n: Int) -> List[Float32]:
+    """m lines of beats every 250 + 20 line samples (a different rhythm per line), Gaussian QRS of width 4."""
+    var sig = List[Float32](length=m * n, fill=Float32(0))
+    for line in range(m):  # small-loop(the fixture's lines)
+        var period = 250 + 20 * line
+        for t in range(n):
+            var v = 0.0
+            var p0 = 200
+            while p0 < n:
+                var d = Float64(t - p0) / 4.0
+                if abs(d) < 10.0:
+                    v += exp(-0.5 * d * d)
+                p0 += period
+            sig[line * n + t] = Float32(v)
+    return sig^
+
+
+def check_ecg_columns() raises:
+    var m = 4
+    var n = 360 * 10
+    var sig = _ecg_lines(m, n)
+    var design = pt_design(360.0, 5.0, 15.0, 3, n)
+    var hb = List[Int32](length=m * n, fill=Int32(-1))
+    var hc = List[Int32](length=m, fill=Int32(0))
+    var db = List[Int32](length=m * n, fill=Int32(-1))
+    var dc = List[Int32](length=m, fill=Int32(0))
+    pt_detect_host(Int(sig.unsafe_ptr()), m, n, 360.0, design, Int(hb.unsafe_ptr()), Int(hc.unsafe_ptr()))
+    pt_detect_device(Int(sig.unsafe_ptr()), m, n, 360.0, design, Int(db.unsafe_ptr()), Int(dc.unsafe_ptr()))
+    for line in range(m):  # small-loop(the lines)
+        require(hc[line] == dc[line], "line " + String(line) + ": the device found " + String(dc[line])
+                + " beats, the host " + String(hc[line]))
+    for i in range(m * n):  # small-loop(every index word)
+        require(hb[i] == db[i], "beat word " + String(i) + " differs between the columns")
+
+
+def _combat_table() -> List[Float32]:
+    var t = List[Float32](length=30 * 5, fill=Float32(0))
+    for i in range(30):  # small-loop(three sites of ten subjects, an age covariate, three features)
+        var site = i // 10
+        t[i * 5] = Float32(site + 1)
+        t[i * 5 + 1] = Float32(20 + (i * 7) % 50)
+        for f in range(3):
+            t[i * 5 + 2 + f] = Float32(0.03 * Float64(20 + (i * 7) % 50) + Float64(site) * (0.5 + 0.2 * Float64(f))
+                                       + 0.1 * Float64((i * (f + 3)) % 7))
+    return t^
+
+
+def check_combat_columns() raises:
+    var table = _combat_table()
+    for form in range(3):  # small-loop(parametric, non-parametric, least squares)
+        var spec = CombatSpec()
+        spec.batch_col = 0
+        spec.continuous.append(1)
+        spec.parametric = form != 1
+        spec.eb = form != 2
+        var hm = combat_fit(Int(table.unsafe_ptr()), 30, 5, spec, True)
+        var dm = combat_fit(Int(table.unsafe_ptr()), 30, 5, spec, False)
+        for i in range(len(hm.gamma_star)):  # small-loop(the fitted words)
+            require(hm.gamma_star[i] == dm.gamma_star[i] and hm.delta_star[i] == dm.delta_star[i],
+                    "ComBat form " + String(form) + ": gamma* / delta* word " + String(i) + " differs")
+        var hout = List[Float32](length=90, fill=Float32(0))
+        var dout = List[Float32](length=90, fill=Float32(0))
+        combat_transform(hm, spec, Int(table.unsafe_ptr()), 30, 5, Int(hout.unsafe_ptr()), True)
+        combat_transform(dm, spec, Int(table.unsafe_ptr()), 30, 5, Int(dout.unsafe_ptr()), False)
+        for i in range(90):  # small-loop(the harmonized words)
+            require(hout[i] == dout[i], "ComBat form " + String(form) + ": harmonized word " + String(i)
+                    + " differs")
+
+
+def check_survival_columns() raises:
+    var t = CoxTvTable()
+    t.n = 6
+    t.p = 1
+    t.start = [0.0, 0.0, 0.0, 4.0, 2.0, 0.0]
+    t.stop = [5.0, 8.0, 3.0, 8.0, 6.0, 6.0]
+    t.event = [1.0, 0.0, 1.0, 1.0, 1.0, 0.0]
+    t.x = [2.0, 1.0, 0.0, 3.0, 1.0, 2.0]
+    var mean: List[Float64] = [0.0]
+    var one: List[Float64] = [1.0]
+    var host = cox_tv_concordance_host(t, t.x)
+    var dev = cox_tv_concordance_device(t, mean, one)
+    require(host == dev, "the start-stop concordance differs between the columns")
+    var ids: List[Float64] = [1.0, 2.0, 2.0]
+    var start: List[Float64] = [0.0, 0.0, 3.0]
+    var stop: List[Float64] = [10.0, 3.0, 10.0]
+    var x: List[Float64] = [1.0, 0.0, 1.0]
+    var codes = List[Int32](length=3, fill=Int32(0))
+    var params: List[Float64] = [0.5]
+    var bt: List[Float64] = [2.0, 5.0, 9.0]
+    var bh: List[Float64] = [0.1, 0.3, 0.45]
+    var times: List[Float64] = [1.0, 5.0, 9.5]
+    var hc = List[Float64](length=6, fill=0.0)
+    var hs = List[Float64](length=6, fill=0.0)
+    var dcum = List[Float64](length=6, fill=0.0)
+    var dsur = List[Float64](length=6, fill=0.0)
+    var bounds = tv_path_bounds(_p(ids), _p(start), 3)
+    tv_path_host(bounds, _p(start), _p(stop), _p(x), I32P(unsafe_from_address=Int(codes.unsafe_ptr())), False,
+                 _p(mean), _p(params), 1, _p(bt), _p(bh), 3, 1, _p(times), 3, _p(hc), _p(hs))
+    tv_path_device(bounds, Int(start.unsafe_ptr()), Int(stop.unsafe_ptr()), Int(x.unsafe_ptr()),
+                   Int(codes.unsafe_ptr()), False, 3, Int(mean.unsafe_ptr()), Int(params.unsafe_ptr()), 1,
+                   Int(bt.unsafe_ptr()), Int(bh.unsafe_ptr()), 3, 1, Int(times.unsafe_ptr()), 3,
+                   Int(dcum.unsafe_ptr()), Int(dsur.unsafe_ptr()))
+    for i in range(6):  # small-loop(the times x subjects words)
+        require(hc[i] == dcum[i] and hs[i] == dsur[i], "path survival word " + String(i) + " differs")
+
+
+def check_path_columns() raises:
+    var n = 30
+    var p = 2
+    var x = List[Float64](length=n * p, fill=0.0)
+    var tt = List[Float64](length=n, fill=0.0)
+    var e = List[Float64](length=n, fill=1.0)
+    for i in range(n):  # small-loop(the fixture's rows)
+        x[i * p] = Float64(i % 5) - 2.0
+        x[i * p + 1] = Float64((i * 7) % 11) / 5.0
+        tt[i] = 1.0 + Float64((i * 13) % 17)
+    var w = List[Float64](length=n, fill=1.0)
+    var codes = List[Int32](length=n, fill=Int32(0))
+    var entry = List[Float64](length=1, fill=0.0)
+    var factor = List[Float64](length=p, fill=1.0)
+    var spec = CoxPathSpec()
+    spec.n_alphas = 4
+    spec.ties = COX_BRESLOW
+    var hp = cox_path_host(_p(x), _p(tt), _p(e), _p(w), I32P(unsafe_from_address=Int(codes.unsafe_ptr())), False, 1,
+                           _p(entry), False, n, p, factor, List[Float64](), spec)
+    var dp = cox_path_device(Int(x.unsafe_ptr()), Int(tt.unsafe_ptr()), Int(e.unsafe_ptr()), Int(w.unsafe_ptr()),
+                             Int(codes.unsafe_ptr()), False, 1, Int(entry.unsafe_ptr()), False, n, p, factor,
+                             List[Float64](), spec)
+    require(hp.r == dp.r, "the path lengths differ")
+    for i in range(hp.r * p):  # small-loop(the path's words)
+        require(hp.coef[i] == dp.coef[i], "path coefficient word " + String(i) + " differs between the columns")
+
+
+def run_checks() raises:
+    check_ecg_columns()
+    check_combat_columns()
+    check_survival_columns()
+    check_path_columns()
