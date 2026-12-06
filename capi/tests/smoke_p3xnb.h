@@ -19,7 +19,9 @@
  *   SVGP(inducing_points=<rows 0, 5, 7 of X>, noise_variance=0.5) on y = the row numbers: Z_ is the given array;
  *     predict_f's mean is predict's (the class doc: "the mean of predict_f"); predict_y's variance is predict_f's plus
  *     noise_variance (bindings/mojolearn/_neighbors_svgp.py:138-152); refusal: an inducing array of 2 columns
- *     (core/xneighbors_member.mojo `_sv_fit`, the door's words).
+ *     (core/xneighbors_member.mojo `_sv_fit`, the door's words). Lane AUDIT-P3-M-XNB: an empty inducing array
+ *     refused in the door's words; lengthscale +-0.8 predict the same bytes (gamma = 1 / (2 ls^2)); lengthscale 0
+ *     refused; LabelPropagation / LabelSpreading score on the fit's y with -1 is 4 / 12 (the -1 rows are misses).
  *   LogisticRegressionCV.Cs_: refused in its c_pending words until the reader's "new_words" attribute form lands
  *     (p3-m-xnb-RESULT.md SHARED NEED 1 gives the case that replaces this one).
  */
@@ -134,6 +136,15 @@ static void xnb_semi_case(const char *est, int64_t n, const char *const *keys, c
                              MOJOLEARN_DTYPE_F32, groups, XNB_N, 1, MOJOLEARN_DTYPE_F64, NULL, 0, 0, NULL, 0, 0, 0, 0,
                              &score));
     CHECK(score == 1.0, "%s.score %g (its predict is every group label)", est, score);
+    /* score on the fit's y with -1 (lane AUDIT-P3-M-XNB): scikit-learn's ClassifierMixin.score is accuracy_score(y,
+     * predict(X)); predict never answers -1, so the 8 unlabeled rows are misses and the 4 labeled rows hits: 4 / 12
+     * (core/member_host_door.mojo `_score_composed`: a label the fit did not see is a miss) */
+    double semi_score = -1.0;
+    OK(mojolearn_member_call(family, state, MOJOLEARN_OP_SCORE, MOJOLEARN_CONFORMANCE_X, XNB_N, XNB_D,
+                             MOJOLEARN_DTYPE_F32, y, XNB_N, 1, MOJOLEARN_DTYPE_F64, NULL, 0, 0, NULL, 0, 0, 0, 0,
+                             &semi_score));
+    CHECK(semi_score == 4.0 / 12.0, "%s.score on the fit's y with -1: %g (want 4 / 12: the -1 rows are misses)", est,
+          semi_score);
     /* the digest of two equal fits */
     OK(mojolearn_estimator_new_named(est, n, keys, kinds, numbers, integers, texts, NULL, &f2, &s2));
     if (s2 != 0) {
@@ -326,6 +337,48 @@ static void xnb_svgp(void) {
     if (state != 0) {
         REFUSED(xnb_x_fit(family, state, MOJOLEARN_CONFORMANCE_Y, 0, NULL, 0), "inducing_points of 2 columns");
         EXPECT_TEXT("ValueError: inducing_points has 2 features, but X has 3 features");
+        OK(mojolearn_member_free(family, state));
+    }
+    /* an EMPTY inducing array of 3 columns (lane AUDIT-P3-M-XNB): Python's admission refuses it at fit
+     * (bindings/admitted_family_door.mojo:134-142 `admit_family_refuse_empty`); the C path had lent nothing and fitted
+     * rows picked from X */
+    double unused[1] = {0.0};
+    const double *etuples[1] = {unused};
+    int64_t eint[1] = {0};
+    double enumb[1] = {3};
+    OK(mojolearn_estimator_new_named("SVGP", 1, keys, nkinds, enumb, eint, NULL, etuples, &family, &state));
+    if (state != 0) {
+        REFUSED(xnb_x_fit(family, state, MOJOLEARN_CONFORMANCE_Y, 0, NULL, 0), "an empty inducing_points");
+        EXPECT_TEXT("mojolearn: inducing_points is empty, shape (0, 3): Found array with 0 sample(s) (shape=(0, 3)) "
+                    "while a minimum of 1 is required.");
+        OK(mojolearn_member_free(family, state));
+    }
+    /* lengthscale is read as the door reads it, gamma = 1 / (2 lengthscale^2) (bindings/neighbors_graph_native_door.mojo
+     * `_svgp_gamma`; lane AUDIT-P3-M-XNB: the C path had run gamma = lengthscale): lengthscale 0.8 and -0.8 give one
+     * gamma, so their predictions are the same bytes; lengthscale 0 is refused at fit in the division's words */
+    const char *lk[1] = {"lengthscale"};
+    int64_t lkind[1] = {MOJOLEARN_VALUE_FLOAT}, lint[1] = {0};
+    double lnum[1] = {0.8};
+    float plus[XNB_N], minus[XNB_N];
+    int64_t fp = -1, sp = 0, fm = -1, sm = 0;
+    OK(mojolearn_estimator_new_named("SVGP", 1, lk, lkind, lnum, lint, NULL, NULL, &fp, &sp));
+    lnum[0] = -0.8;
+    OK(mojolearn_estimator_new_named("SVGP", 1, lk, lkind, lnum, lint, NULL, NULL, &fm, &sm));
+    if (sp != 0 && sm != 0) {
+        OK(xnb_x_fit(fp, sp, MOJOLEARN_CONFORMANCE_Y, 0, NULL, 0));
+        OK(xnb_x_fit(fm, sm, MOJOLEARN_CONFORMANCE_Y, 0, NULL, 0));
+        OK(xnb_query(fp, sp, MOJOLEARN_OP_PREDICT, plus, MOJOLEARN_DTYPE_F32));
+        OK(xnb_query(fm, sm, MOJOLEARN_OP_PREDICT, minus, MOJOLEARN_DTYPE_F32));
+        CHECK(memcmp(plus, minus, sizeof plus) == 0,
+              "SVGP: lengthscale 0.8 and -0.8 predict differently (gamma is not 1 / (2 lengthscale^2))");
+    }
+    if (sp != 0) OK(mojolearn_member_free(fp, sp));
+    if (sm != 0) OK(mojolearn_member_free(fm, sm));
+    lnum[0] = 0.0;
+    OK(mojolearn_estimator_new_named("SVGP", 1, lk, lkind, lnum, lint, NULL, NULL, &family, &state));
+    if (state != 0) {
+        REFUSED(xnb_x_fit(family, state, MOJOLEARN_CONFORMANCE_Y, 0, NULL, 0), "lengthscale=0");
+        EXPECT_TEXT("ZeroDivisionError: float division by zero");
         OK(mojolearn_member_free(family, state));
     }
 }
