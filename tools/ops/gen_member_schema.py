@@ -812,7 +812,8 @@ def check_param(e, p, j, where, ctx):
     texts5 = kind_texts(p) if ("kind_texts" in p or t in ("mode", "device")) else [""] * 8
     str_text = texts5[3]
     wanted = next((k for k, text in TEXT_READ_TEXTS.items() if text == str_text), None)
-    if wanted and p.get("text_read") != wanted:
+    if wanted and p.get("text_read") != wanted and "str_as_sequence" not in p:
+        # (a str_as_sequence param iterates a str: its characters are parsed by its element, C3)
         problem(where, "its str kind text is Python's %s() failure: \"text_read\": \"%s\" is required (C2)" % (
             wanted, wanted))
     if "text_read" in p:

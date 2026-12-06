@@ -139,7 +139,7 @@
         },
         {
           "name": "threshold", "type": "number", "default": 0.0, "pack": {"word": 1},
-          "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"],
+          "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"],
           "python_stage": "transform",
           "stage": "fit", "value": "float",
           "doc": "Values above this become 1."
@@ -286,21 +286,21 @@
         {
           "name": "subsample", "type": "number", "truncate": true, "default": 10000, "none": -1, "pack": {"word": 3},
           "min": {"value": 1, "inclusive": true, "text": "ValueError: The 'subsample' parameter of QuantileTransformer must be an int in the range [1, inf) or None. Got {repr} instead."},
-          "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", ""],
+          "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", ""],
           "stage": "fit_xy", "value": "int|None",
           "doc": "Above this many rows, fit uses ``subsample`` rows drawn without replacement."
         },
         {
           "name": "random_state", "type": "number", "truncate": true, "default": null, "none": 0, "pack": {"seed32": 4},
           "only_when": "the fit subsamples (rows > subsample): the door reads random_state only then",
-          "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", ""],
+          "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", ""],
           "stage": "fit_xy", "value": "int|None",
           "doc": "Seed for the subsample."
         },
         {
           "name": "n_quantiles", "type": "number", "truncate": true, "default": 1000, "pack": {"word": 2},
           "clamp_min": 1,
-          "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"],
+          "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"],
           "stage": "fit_xy", "value": "int",
           "doc": "Number of quantiles; capped at the number of rows used in fit."
         },
@@ -417,7 +417,7 @@
         {
           "name": "missing_values", "type": "number", "default": null, "pack": {"mark": 2},
           "default_python": "float('nan')",
-          "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", ""],
+          "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", ""],
           "stage": "fit_xy", "value": "float|None",
           "doc": "Value that marks a missing entry."
         },
@@ -586,7 +586,7 @@
           "name": "degree", "type": "number", "truncate": true, "default": 3, "pack": {"word": 1},
           "min": {"value": 0, "inclusive": true, "text": "mojolearn: SplineTransformer needs 0 <= degree <= 7"},
           "max": {"value": 7, "inclusive": true, "text": "mojolearn: SplineTransformer needs 0 <= degree <= 7"},
-          "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"],
+          "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"],
           "stage": "fit", "value": "int",
           "doc": "Polynomial degree of the splines, from 0 to 7 (``ValueError`` otherwise)."
         },
@@ -607,7 +607,7 @@
         {
           "name": "n_knots", "type": "number", "truncate": true, "default": 5, "pack": {"word": 3},
           "only_when": {"param": "knots", "is": ["uniform", "quantile"]},
-          "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"],
+          "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"],
           "stage": "fit_xy", "value": "int",
           "doc": "Number of base knots, at least 2 (``ValueError`` otherwise)."
         }
@@ -854,7 +854,7 @@
         },
         {
           "name": "random_state", "type": "number", "truncate": true, "default": null, "none": 0, "pack": {"seed32": 8},
-          "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", ""],
+          "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", ""],
           "stage": "fit_xy", "value": "int|None",
           "doc": "Seed for the shuffle."
         }

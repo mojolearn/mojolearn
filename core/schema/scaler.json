@@ -128,13 +128,22 @@
             "X:F32[n,d]"
           ],
           "output": "F32[n,d]",
-          "call_params": [
+          "params": [
             {
               "name": "copy",
+              "type": "ignored",
               "default": null,
+              "kind_texts": [
+                "copy, with_mean and with_std must be bools",
+                "copy, with_mean and with_std must be bools",
+                "",
+                "copy, with_mean and with_std must be bools",
+                ""
+              ],
+              "stage": "call",
               "value": "bool|None",
-              "read": "None: the constructor's copy; else checked as copy is (`_bool`: 'copy, with_mean and with_std must be bools'); False writes the result back into X when X is a writable C-contiguous float32 buffer (bindings/scaler_standard_public_door.mojo:515 -> bindings/scaler_lifecycle_unpack.mojo:103 `_write_back`)",
-              "in_place": "the C path: the member ALWAYS writes a separate dst and, for copy=False, the result is copied into X after the member returned (the door's order: output buffer, member TRANSFORM, then `_write_back`; nothing is written into X on a refusal). dst must NEVER alias X: core/scaler_core.mojo:544-566 `scaler_transform_core` writes dst, then on a NaN / infinity re-reads X for `scaler_nan_fill` and `_transform_restore`, so an aliased X would be filled from already-transformed words (lane afam1-f)"
+              "doc": "None uses the constructor's `copy`; False writes the result back into `X` when `X` is a writable C-contiguous float32 buffer.",
+              "note": "None: the constructor's copy; else checked as copy is (`_bool`: 'copy, with_mean and with_std must be bools'); False writes the result back into X when X is a writable C-contiguous float32 buffer (bindings/scaler_standard_public_door.mojo:515 -> bindings/scaler_lifecycle_unpack.mojo:103 `_write_back`). The C path (READER, member_host_apply): the member ALWAYS writes a separate dst and, for copy=False, the result is copied into X after the member returned (the door's order: output buffer, member TRANSFORM, then `_write_back`; nothing is written into X on a refusal). dst must NEVER alias X: core/scaler_core.mojo:544-566 `scaler_transform_core` writes dst, then on a NaN / infinity re-reads X for `scaler_nan_fill` and `_transform_restore`, so an aliased X would be filled from already-transformed words (lane afam1-f). No pack: the value is read from the call's named values."
             }
           ]
         },
@@ -155,12 +164,22 @@
             "X:F32[n,d]"
           ],
           "output": "F32[n,d]",
-          "call_params": [
+          "params": [
             {
               "name": "copy",
+              "type": "ignored",
               "default": null,
+              "kind_texts": [
+                "copy, with_mean and with_std must be bools",
+                "copy, with_mean and with_std must be bools",
+                "",
+                "copy, with_mean and with_std must be bools",
+                ""
+              ],
+              "stage": "call",
               "value": "bool|None",
-              "read": "as transform's copy (bindings/scaler_standard_public_door.mojo:466)"
+              "doc": "None uses the constructor's `copy`; False writes the result back into `X` when `X` is a writable C-contiguous float32 buffer.",
+              "note": "as transform's copy (bindings/scaler_standard_public_door.mojo:466)"
             }
           ]
         },
@@ -425,6 +444,22 @@
           "doc": "Per-feature offset."
         }
       ]
+    },
+    {
+      "name": "HostStandardScaler",
+      "alias_of": "StandardScaler",
+      "python": "bindings/mojolearn/_host_prep.py",
+      "doc": "StandardScaler fitted and applied on the CPU in identical mode (a saved model's host twin).",
+      "fixed_params": {"device": "cpu", "numeric_mode": "identical"},
+      "note": "C9 alias (bindings/mojolearn/_host_prep.py:36-45). Q3 by reading: the Host* classes are published into the private module mojolearn._classical_host (bindings/mojolearn/_host_common.py:335 `publish`), not as top-level mojolearn names (bindings/mojolearn/__init__.py exports HostForest and HostGBDT only); the spec's two users are added, the other Host* twins are not public names."
+    },
+    {
+      "name": "HostMinMaxScaler",
+      "alias_of": "MinMaxScaler",
+      "python": "bindings/mojolearn/_host_prep.py",
+      "doc": "MinMaxScaler fitted and applied on the CPU in identical mode (a saved model's host twin).",
+      "fixed_params": {"device": "cpu", "numeric_mode": "identical"},
+      "note": "C9 alias (bindings/mojolearn/_host_prep.py:47-55)."
     }
   ],
   "stages": "copy / with_mean / with_std / numeric_mode: fit, before X (scaler_standard_public_door.mojo standard_public_fit: `_bool` x3 then the mode, then X); device: construct (StandardScaler.__init__)."

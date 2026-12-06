@@ -21,7 +21,7 @@
           "truncate": true,
           "default": 1,
           "pack": {"route_word": 11},
-          "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"],
+          "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"],
           "min": {"value": 1, "inclusive": true, "text": "n_init and max_iter must be >= 1"},
           "stage": "fit",
           "value": "int",
@@ -128,7 +128,7 @@
           "truncate": true,
           "default": 100,
           "pack": {"word": 1},
-          "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"],
+          "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"],
           "stage": "fit_xy",
           "value": "int",
           "doc": "Maximum number of EM iterations."

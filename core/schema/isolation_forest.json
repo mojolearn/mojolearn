@@ -56,6 +56,7 @@
           "pack": {
             "word": 1
           },
+          "text_read": "int",
           "kind_texts": [
             "",
             "",
@@ -108,6 +109,7 @@
           "pack": {
             "word": 5
           },
+          "text_read": "int",
           "kind_texts": [
             "",
             "",
@@ -179,6 +181,7 @@
           "pack": {
             "word": 10
           },
+          "text_read": "int",
           "kind_texts": [
             "",
             "",

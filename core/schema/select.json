@@ -24,7 +24,7 @@
         },
         {
           "name": "threshold", "type": "number", "default": 0.0, "pack": {"word": 1},
-          "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"],
+          "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"],
           "stage": "fit_xy", "value": "float",
           "doc": "Columns with variance at or below this are removed."
         }
@@ -69,7 +69,7 @@
         {
           "name": "k", "type": "count_or_all", "default": 10, "pack": {"word": 2},
           "all_flag_word": 5,
-          "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"],
+          "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"],
           "stage": "fit_xy", "value": "int|str",
           "doc": "Number of columns to keep, ``0 <= k <= n_features`` (``ValueError`` otherwise), or ``'all'``."
         }

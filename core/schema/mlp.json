@@ -130,6 +130,7 @@
           "type": "number",
           "default": 0.001,
           "pack": {"word": 4},
+          "text_read": "float",
           "kind_texts": [
             "",
             "",
@@ -149,6 +150,7 @@
           "truncate": true,
           "default": 200,
           "pack": {"word": 15},
+          "text_read": "float",
           "kind_texts": [
             "",
             "",
@@ -169,6 +171,7 @@
           "type": "number",
           "default": 0.0001,
           "pack": {"word": 10},
+          "text_read": "float",
           "kind_texts": [
             "",
             "",
@@ -241,6 +244,7 @@
           "default": null,
           "pack": {"seed32": 17},
           "fresh_word": 20,
+          "text_read": "int",
           "kind_texts": [
             "",
             "",
@@ -257,6 +261,7 @@
           "type": "number",
           "default": 0.9,
           "pack": {"word": 5},
+          "text_read": "float",
           "kind_texts": [
             "",
             "",
@@ -273,6 +278,7 @@
           "type": "number",
           "default": 0.999,
           "pack": {"word": 6},
+          "text_read": "float",
           "kind_texts": [
             "",
             "",
@@ -289,6 +295,7 @@
           "type": "number",
           "default": 1e-08,
           "pack": {"word": 7},
+          "text_read": "float",
           "kind_texts": [
             "",
             "",
@@ -305,6 +312,7 @@
           "type": "number",
           "default": 0.9,
           "pack": {"word": 8},
+          "text_read": "float",
           "kind_texts": [
             "",
             "",
@@ -321,6 +329,7 @@
           "type": "number",
           "default": 0.5,
           "pack": {"word": 9},
+          "text_read": "float",
           "kind_texts": [
             "",
             "",
@@ -337,6 +346,7 @@
           "type": "number",
           "default": 0.0001,
           "pack": {"word": 11},
+          "text_read": "float",
           "kind_texts": [
             "",
             "",
@@ -374,6 +384,7 @@
           "truncate": true,
           "default": 10,
           "pack": {"word": 16},
+          "text_read": "int",
           "kind_texts": [
             "",
             "",
@@ -568,6 +579,7 @@
           "type": "number",
           "default": 0.001,
           "pack": {"word": 4},
+          "text_read": "float",
           "kind_texts": [
             "",
             "",
@@ -587,6 +599,7 @@
           "truncate": true,
           "default": 200,
           "pack": {"word": 15},
+          "text_read": "float",
           "kind_texts": [
             "",
             "",
@@ -607,6 +620,7 @@
           "type": "number",
           "default": 0.0001,
           "pack": {"word": 10},
+          "text_read": "float",
           "kind_texts": [
             "",
             "",
@@ -663,6 +677,7 @@
           "default": null,
           "pack": {"seed32": 17},
           "fresh_word": 20,
+          "text_read": "int",
           "kind_texts": [
             "",
             "",
@@ -679,6 +694,7 @@
           "type": "number",
           "default": 0.9,
           "pack": {"word": 5},
+          "text_read": "float",
           "kind_texts": [
             "",
             "",
@@ -695,6 +711,7 @@
           "type": "number",
           "default": 0.999,
           "pack": {"word": 6},
+          "text_read": "float",
           "kind_texts": [
             "",
             "",
@@ -711,6 +728,7 @@
           "type": "number",
           "default": 1e-08,
           "pack": {"word": 7},
+          "text_read": "float",
           "kind_texts": [
             "",
             "",
@@ -727,6 +745,7 @@
           "type": "number",
           "default": 0.9,
           "pack": {"word": 8},
+          "text_read": "float",
           "kind_texts": [
             "",
             "",
@@ -743,6 +762,7 @@
           "type": "number",
           "default": 0.5,
           "pack": {"word": 9},
+          "text_read": "float",
           "kind_texts": [
             "",
             "",
@@ -759,6 +779,7 @@
           "type": "number",
           "default": 0.0001,
           "pack": {"word": 11},
+          "text_read": "float",
           "kind_texts": [
             "",
             "",
@@ -796,6 +817,7 @@
           "truncate": true,
           "default": 10,
           "pack": {"word": 16},
+          "text_read": "int",
           "kind_texts": [
             "",
             "",

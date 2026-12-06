@@ -59,6 +59,7 @@
           "pack": {"word": 3},
           "read_when": {"param": "metric", "codes": [9]},
           "inert_text": "mojolearn {estimator}: p is read only by metric='minkowski' (or 'lp'); metric={metric_repr} never reads it, so p={repr} would change nothing. Leave p at its default (2) or ask for metric='minkowski'.",
+          "text_read": "float",
           "kind_texts": [
             "",
             "",
@@ -218,6 +219,7 @@
           "pack": {"word": 3},
           "read_when": {"param": "metric", "codes": [9]},
           "inert_text": "mojolearn {estimator}: p is read only by metric='minkowski' (or 'lp'); metric={metric_repr} never reads it, so p={repr} would change nothing. Leave p at its default (2) or ask for metric='minkowski'.",
+          "text_read": "float",
           "kind_texts": [
             "",
             "",
@@ -375,6 +377,7 @@
           "pack": {"word": 3},
           "read_when": {"param": "metric", "codes": [9]},
           "inert_text": "mojolearn {estimator}: p is read only by metric='minkowski' (or 'lp'); metric={metric_repr} never reads it, so p={repr} would change nothing. Leave p at its default (2) or ask for metric='minkowski'.",
+          "text_read": "float",
           "kind_texts": [
             "",
             "",
@@ -519,6 +522,7 @@
           "pack": {"word": 3},
           "read_when": {"param": "metric", "codes": [9]},
           "inert_text": "mojolearn RadiusNeighbors: p is read only by metric='minkowski' (or 'lp'); metric={metric_repr} never reads it, so p={repr} would change nothing. Leave p at its default (2) or ask for metric='minkowski'.",
+          "text_read": "float",
           "kind_texts": [
             "",
             "",
@@ -554,6 +558,7 @@
           "name": "radius",
           "type": "number",
           "default": 1.0,
+          "text_read": "float",
           "kind_texts": [
             "",
             "",
@@ -692,6 +697,7 @@
           "pack": {"word": 3},
           "read_when": {"param": "metric", "codes": [9]},
           "inert_text": "mojolearn RadiusNeighbors: p is read only by metric='minkowski' (or 'lp'); metric={metric_repr} never reads it, so p={repr} would change nothing. Leave p at its default (2) or ask for metric='minkowski'.",
+          "text_read": "float",
           "kind_texts": [
             "",
             "",
@@ -710,6 +716,7 @@
           "name": "radius",
           "type": "number",
           "default": 1.0,
+          "text_read": "float",
           "kind_texts": [
             "",
             "",
@@ -864,6 +871,7 @@
           "pack": {"word": 3},
           "read_when": {"param": "metric", "codes": [9]},
           "inert_text": "mojolearn RadiusNeighbors: p is read only by metric='minkowski' (or 'lp'); metric={metric_repr} never reads it, so p={repr} would change nothing. Leave p at its default (2) or ask for metric='minkowski'.",
+          "text_read": "float",
           "kind_texts": [
             "",
             "",
@@ -882,6 +890,7 @@
           "name": "radius",
           "type": "number",
           "default": 1.0,
+          "text_read": "float",
           "kind_texts": [
             "",
             "",

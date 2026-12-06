@@ -45,7 +45,7 @@
           "none": 0,
           "falsy_as_none": true,
           "pack": {"word": 3},
-          "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", ""],
+          "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", ""],
           "stage": "fit_data",
           "value": "float|None",
           "doc": "Threshold for shrinking the centroids toward the overall centroid; None (or 0) disables it."
@@ -137,7 +137,7 @@
           "truncate": true,
           "default": 20,
           "pack": {"word": 1},
-          "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"],
+          "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"],
           "min": {"value": 1, "inclusive": true, "text": "n_neighbors must be >= 1"},
           "stage": "fit",
           "value": "int",
@@ -210,7 +210,7 @@
           "type": "number",
           "default": 0.5,
           "pack": {"word": 2},
-          "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"],
+          "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"],
           "min": {"value": 0, "inclusive": false, "text": "nu must be in (0, 1]"},
           "max": {"value": 1, "inclusive": true, "text": "nu must be in (0, 1]"},
           "nan_refused": true,
@@ -224,7 +224,7 @@
           "truncate": true,
           "default": 3,
           "pack": {"word": 3},
-          "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"],
+          "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"],
           "stage": "fit_data",
           "value": "int",
           "doc": "Degree of the 'poly' kernel."
@@ -234,7 +234,7 @@
           "type": "number",
           "default": 0.0,
           "pack": {"word": 4},
-          "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"],
+          "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"],
           "stage": "fit_data",
           "value": "float",
           "doc": "Independent term of the 'poly' and 'sigmoid' kernels."
@@ -259,7 +259,7 @@
           "default": -1,
           "minus_one_as": 10000000,
           "pack": {"word": 7},
-          "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"],
+          "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"],
           "stage": "fit_data",
           "value": "int",
           "doc": "Iteration cap of the solve; -1 for no cap."
@@ -269,7 +269,7 @@
           "type": "number",
           "default": 0.001,
           "pack": {"word": 8},
-          "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"],
+          "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"],
           "stage": "fit_data",
           "value": "float",
           "doc": "Stopping tolerance of the solve."
@@ -356,7 +356,7 @@
           "default": null,
           "given_word": 5,
           "pack": {"word": 6},
-          "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", ""],
+          "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", ""],
           "stage": "fit_xy",
           "value": "float|None",
           "doc": "Kernel coefficient; None uses 1 / n_features."
@@ -368,7 +368,7 @@
           "default": null,
           "none": -1,
           "pack": {"word": 2},
-          "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", ""],
+          "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", ""],
           "stage": "fit_xy",
           "value": "int|None",
           "doc": "Number of components; None keeps every non-zero one."
@@ -391,7 +391,7 @@
           "truncate": true,
           "default": 3,
           "pack": {"word": 7},
-          "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"],
+          "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"],
           "stage": "fit_xy",
           "value": "int",
           "doc": "Degree of the 'poly' kernel."
@@ -401,7 +401,7 @@
           "type": "number",
           "default": 1,
           "pack": {"word": 8},
-          "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"],
+          "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"],
           "stage": "fit_xy",
           "value": "float",
           "doc": "Independent term of the 'poly' and 'sigmoid' kernels."
@@ -455,10 +455,10 @@
       "words": 6,
       "fixed": {"0": 4.0},
       "params": [
-        {"name": "gamma", "type": "number", "default": 1.0, "pack": {"word": 1}, "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"], "stage": "fit_xy", "value": "float", "doc": "Coefficient of the polynomial kernel."},
-        {"name": "degree", "type": "number", "truncate": true, "default": 2, "pack": {"word": 2}, "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"], "stage": "fit_xy", "value": "int", "doc": "Degree of the polynomial kernel."},
-        {"name": "coef0", "type": "number", "default": 0, "pack": {"word": 3}, "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"], "stage": "fit_xy", "value": "float", "doc": "Constant term of the polynomial kernel."},
-        {"name": "n_components", "type": "number", "truncate": true, "default": 100, "pack": {"word": 4}, "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"], "stage": "fit_xy", "value": "int", "doc": "Dimension of the output feature space."},
+        {"name": "gamma", "type": "number", "default": 1.0, "pack": {"word": 1}, "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"], "stage": "fit_xy", "value": "float", "doc": "Coefficient of the polynomial kernel."},
+        {"name": "degree", "type": "number", "truncate": true, "default": 2, "pack": {"word": 2}, "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"], "stage": "fit_xy", "value": "int", "doc": "Degree of the polynomial kernel."},
+        {"name": "coef0", "type": "number", "default": 0, "pack": {"word": 3}, "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"], "stage": "fit_xy", "value": "float", "doc": "Constant term of the polynomial kernel."},
+        {"name": "n_components", "type": "number", "truncate": true, "default": 100, "pack": {"word": 4}, "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"], "stage": "fit_xy", "value": "int", "doc": "Dimension of the output feature space."},
         {"name": "random_state", "type": "number", "default": null, "none": 0, "pack": {"word_bits": 5}, "kind_texts": ["", "TypeError: PolynomialCountSketch random_state requires an exact int, native numpy.random.RandomState, or None; Python RNG callbacks are not supported", "TypeError: PolynomialCountSketch random_state requires an exact int, native numpy.random.RandomState, or None; Python RNG callbacks are not supported", "TypeError: PolynomialCountSketch random_state requires an exact int, native numpy.random.RandomState, or None; Python RNG callbacks are not supported", ""], "stage": "fit_xy", "value": "int|None", "doc": "Seed of the hash draws; None is seed 0 on the C path (the Python adapter draws one from NumPy's global random state)."}
       ],
       "methods": [
@@ -482,8 +482,8 @@
       "words": 5,
       "fixed": {"0": 5.0},
       "params": [
-        {"name": "sample_interval", "type": "number", "default": null, "given_word": 3, "pack": {"word": 2}, "rule": "achi2_interval_unpack", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", ""], "stage": "fit_xy", "value": "float|None", "doc": "Sampling interval; None uses scikit-learn's default for `sample_steps`."},
-        {"name": "sample_steps", "type": "number", "truncate": true, "default": 2, "pack": {"word": 1}, "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"], "stage": "fit_xy", "value": "int", "doc": "Number of sampling points."},
+        {"name": "sample_interval", "type": "number", "default": null, "given_word": 3, "pack": {"word": 2}, "rule": "achi2_interval_unpack", "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", ""], "stage": "fit_xy", "value": "float|None", "doc": "Sampling interval; None uses scikit-learn's default for `sample_steps`."},
+        {"name": "sample_steps", "type": "number", "truncate": true, "default": 2, "pack": {"word": 1}, "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"], "stage": "fit_xy", "value": "int", "doc": "Number of sampling points."},
         {
           "name": "numeric_mode",
           "type": "mode",
@@ -524,9 +524,9 @@
       "words": 5,
       "fixed": {"0": 6.0},
       "params": [
-        {"name": "n_components", "type": "number", "truncate": true, "default": 100, "pack": {"word": 1}, "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"], "stage": "fit_xy", "value": "int", "doc": "Dimension of the output feature space."},
+        {"name": "n_components", "type": "number", "truncate": true, "default": 100, "pack": {"word": 1}, "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"], "stage": "fit_xy", "value": "int", "doc": "Dimension of the output feature space."},
         {"name": "random_state", "type": "number", "default": null, "none": 0, "pack": {"word": 3}, "low_bits": 32, "kind_texts": ["", "{repr} cannot be used to seed a numpy.random.RandomState instance", "{repr} cannot be used to seed a numpy.random.RandomState instance", "{repr} cannot be used to seed a numpy.random.RandomState instance", ""], "stage": "fit_xy", "value": "int|None", "doc": "Seed of the random weights; None is seed 0 on the C path (the Python adapter draws one from NumPy's global random state)."},
-        {"name": "skewedness", "type": "number", "default": 1.0, "pack": {"word": 2}, "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"], "stage": "fit_xy", "value": "float", "doc": "The kernel's skewedness parameter."},
+        {"name": "skewedness", "type": "number", "default": 1.0, "pack": {"word": 2}, "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"], "stage": "fit_xy", "value": "float", "doc": "The kernel's skewedness parameter."},
         {
           "name": "numeric_mode",
           "type": "mode",
@@ -581,10 +581,10 @@
           "value": "str",
           "doc": "Graph kernel: 'rbf' or 'knn'."
         },
-        {"name": "n_neighbors", "type": "number", "truncate": true, "default": 7, "pack": {"word": 2}, "read_when": {"param": "kernel", "codes": [1]}, "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"], "stage": "fit_data", "value": "int", "doc": "Neighbors of the 'knn' kernel."},
-        {"name": "gamma", "type": "number", "default": 20, "pack": {"word": 4}, "read_when": {"param": "kernel", "codes": [0]}, "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"], "stage": "fit_data", "value": "float", "doc": "Coefficient of the 'rbf' kernel."},
-        {"name": "tol", "type": "number", "default": 0.001, "pack": {"word": 5}, "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"], "stage": "fit_data", "value": "float", "doc": "Convergence tolerance."},
-        {"name": "max_iter", "type": "number", "truncate": true, "default": 1000, "pack": {"word": 6}, "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"], "stage": "fit_data", "value": "int", "doc": "Maximum number of iterations."},
+        {"name": "n_neighbors", "type": "number", "truncate": true, "default": 7, "pack": {"word": 2}, "read_when": {"param": "kernel", "codes": [1]}, "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"], "stage": "fit_data", "value": "int", "doc": "Neighbors of the 'knn' kernel."},
+        {"name": "gamma", "type": "number", "default": 20, "pack": {"word": 4}, "read_when": {"param": "kernel", "codes": [0]}, "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"], "stage": "fit_data", "value": "float", "doc": "Coefficient of the 'rbf' kernel."},
+        {"name": "tol", "type": "number", "default": 0.001, "pack": {"word": 5}, "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"], "stage": "fit_data", "value": "float", "doc": "Convergence tolerance."},
+        {"name": "max_iter", "type": "number", "truncate": true, "default": 1000, "pack": {"word": 6}, "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"], "stage": "fit_data", "value": "int", "doc": "Maximum number of iterations."},
         {"name": "n_jobs", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "int|None", "doc": "Accepted for scikit-learn compatibility; ignored."},
         {
           "name": "numeric_mode",
@@ -637,7 +637,7 @@
           "type": "number",
           "default": 0.2,
           "pack": {"word": 7},
-          "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"],
+          "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"],
           "min": {"value": 0, "inclusive": false, "text": "alpha must be in (0, 1)"},
           "max": {"value": 1, "inclusive": false, "text": "alpha must be in (0, 1)"},
           "nan_refused": true,
@@ -657,10 +657,10 @@
           "value": "str",
           "doc": "Graph kernel: 'rbf' or 'knn'."
         },
-        {"name": "n_neighbors", "type": "number", "truncate": true, "default": 7, "pack": {"word": 2}, "read_when": {"param": "kernel", "codes": [1]}, "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"], "stage": "fit_data", "value": "int", "doc": "Neighbors of the 'knn' kernel."},
-        {"name": "gamma", "type": "number", "default": 20, "pack": {"word": 4}, "read_when": {"param": "kernel", "codes": [0]}, "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"], "stage": "fit_data", "value": "float", "doc": "Coefficient of the 'rbf' kernel."},
-        {"name": "tol", "type": "number", "default": 0.001, "pack": {"word": 5}, "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"], "stage": "fit_data", "value": "float", "doc": "Convergence tolerance."},
-        {"name": "max_iter", "type": "number", "truncate": true, "default": 30, "pack": {"word": 6}, "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"], "stage": "fit_data", "value": "int", "doc": "Maximum number of iterations."},
+        {"name": "n_neighbors", "type": "number", "truncate": true, "default": 7, "pack": {"word": 2}, "read_when": {"param": "kernel", "codes": [1]}, "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"], "stage": "fit_data", "value": "int", "doc": "Neighbors of the 'knn' kernel."},
+        {"name": "gamma", "type": "number", "default": 20, "pack": {"word": 4}, "read_when": {"param": "kernel", "codes": [0]}, "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"], "stage": "fit_data", "value": "float", "doc": "Coefficient of the 'rbf' kernel."},
+        {"name": "tol", "type": "number", "default": 0.001, "pack": {"word": 5}, "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"], "stage": "fit_data", "value": "float", "doc": "Convergence tolerance."},
+        {"name": "max_iter", "type": "number", "truncate": true, "default": 30, "pack": {"word": 6}, "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"], "stage": "fit_data", "value": "int", "doc": "Maximum number of iterations."},
         {"name": "n_jobs", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "int|None", "doc": "Accepted for scikit-learn compatibility; ignored."},
         {
           "name": "numeric_mode",
@@ -750,7 +750,7 @@
           "value": "str",
           "doc": "'uniform' or 'distance' weighting of the neighbors."
         },
-        {"name": "n_neighbors", "type": "number", "truncate": true, "default": 5, "pack": {"word": 1}, "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"], "stage": "fit_xy", "value": "int", "doc": "Number of neighbors used to impute."},
+        {"name": "n_neighbors", "type": "number", "truncate": true, "default": 5, "pack": {"word": 1}, "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"], "stage": "fit_xy", "value": "int", "doc": "Number of neighbors used to impute."},
         {"name": "keep_empty_features", "type": "truthy", "default": false, "pack": {"word": 5}, "kind_texts": ["", "", "", "", ""], "stage": "fit_xy", "value": "bool", "doc": "Keep features with no observed value (imputed as 0)."},
         {"name": "add_indicator", "type": "truthy", "default": false, "pack": {"word": 6}, "kind_texts": ["", "", "", "", ""], "stage": "fit_xy", "value": "bool", "doc": "Append the missing-value indicator columns."},
         {"name": "copy", "type": "ignored", "default": true, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "bool", "doc": "Accepted for scikit-learn compatibility; X is never modified."},
@@ -785,11 +785,11 @@
       "fixed": {"0": 10.0},
       "params": [
         {"name": "inducing_points", "type": "array", "default": null, "pack": {"aux": "inducing_points"}, "kind_texts": ["", "", "", "", ""], "stage": "fit_xy", "value": "array|None", "doc": "Inducing points; None takes min(n_inducing, n_samples) of the rows."},
-        {"name": "n_inducing", "type": "number", "truncate": true, "default": 32, "pack": {"word": 1}, "read_when": {"param": "inducing_points", "none": true}, "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"], "stage": "fit_xy", "value": "int", "doc": "Number of inducing points when `inducing_points` is None."},
-        {"name": "lengthscale", "type": "number", "default": 1.0, "pack": {"word": 2}, "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"], "stage": "fit_xy", "value": "float", "doc": "RBF kernel lengthscale."},
-        {"name": "kernel_variance", "type": "number", "default": 1.0, "pack": {"word": 3}, "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"], "stage": "fit_xy", "value": "float", "doc": "RBF kernel variance."},
-        {"name": "noise_variance", "type": "number", "default": 1.0, "pack": {"word": 4}, "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"], "stage": "fit_xy", "value": "float", "doc": "Observation noise variance."},
-        {"name": "jitter", "type": "number", "default": 1e-06, "pack": {"word": 5}, "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"], "stage": "fit_xy", "value": "float", "doc": "Diagonal jitter added to the inducing covariance."},
+        {"name": "n_inducing", "type": "number", "truncate": true, "default": 32, "pack": {"word": 1}, "read_when": {"param": "inducing_points", "none": true}, "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"], "stage": "fit_xy", "value": "int", "doc": "Number of inducing points when `inducing_points` is None."},
+        {"name": "lengthscale", "type": "number", "default": 1.0, "pack": {"word": 2}, "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"], "stage": "fit_xy", "value": "float", "doc": "RBF kernel lengthscale."},
+        {"name": "kernel_variance", "type": "number", "default": 1.0, "pack": {"word": 3}, "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"], "stage": "fit_xy", "value": "float", "doc": "RBF kernel variance."},
+        {"name": "noise_variance", "type": "number", "default": 1.0, "pack": {"word": 4}, "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"], "stage": "fit_xy", "value": "float", "doc": "Observation noise variance."},
+        {"name": "jitter", "type": "number", "default": 1e-06, "pack": {"word": 5}, "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"], "stage": "fit_xy", "value": "float", "doc": "Diagonal jitter added to the inducing covariance."},
         {
           "name": "numeric_mode",
           "type": "mode",

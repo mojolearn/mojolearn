@@ -285,6 +285,7 @@
           "pack": {
             "slot": 4
           },
+          "text_read": "int",
           "kind_texts": [
             "",
             "",
@@ -329,6 +330,7 @@
           "pack": {
             "slot": 7
           },
+          "text_read": "int",
           "kind_texts": [
             "",
             "",
@@ -348,6 +350,7 @@
           "pack": {
             "slot": 8
           },
+          "text_read": "int",
           "kind_texts": [
             "",
             "",
@@ -367,6 +370,7 @@
           "pack": {
             "slot": 9
           },
+          "text_read": "int",
           "kind_texts": [
             "",
             "",
@@ -385,6 +389,7 @@
           "pack": {
             "slot": 10
           },
+          "text_read": "float",
           "kind_texts": [
             "",
             "",
@@ -405,6 +410,7 @@
           "pack": {
             "slot": 13
           },
+          "text_read": "int",
           "kind_texts": [
             "",
             "",
@@ -739,6 +745,7 @@
           "pack": {
             "slot": 4
           },
+          "text_read": "int",
           "kind_texts": [
             "",
             "",
@@ -785,6 +792,7 @@
           "pack": {
             "slot": 7
           },
+          "text_read": "int",
           "kind_texts": [
             "",
             "",
@@ -804,6 +812,7 @@
           "pack": {
             "slot": 8
           },
+          "text_read": "int",
           "kind_texts": [
             "",
             "",
@@ -823,6 +832,7 @@
           "pack": {
             "slot": 9
           },
+          "text_read": "int",
           "kind_texts": [
             "",
             "",
@@ -841,6 +851,7 @@
           "pack": {
             "slot": 10
           },
+          "text_read": "float",
           "kind_texts": [
             "",
             "",
@@ -861,6 +872,7 @@
           "pack": {
             "slot": 13
           },
+          "text_read": "int",
           "kind_texts": [
             "",
             "",

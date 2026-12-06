@@ -86,12 +86,12 @@
         },
         {
           "name": "max_iter", "type": "number", "truncate": true, "default": 1000, "pack": {"word": 2},
-          "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"],
+          "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"],
           "stage": "fit_data", "value": "int", "doc": "Maximum number of coordinate-descent epochs."
         },
         {
           "name": "tol", "type": "number", "default": 0.001, "pack": {"word": 5},
-          "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"],
+          "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"],
           "stage": "fit_data", "value": "float", "doc": "Stopping tolerance."
         }
       ],
@@ -182,12 +182,12 @@
         },
         {
           "name": "max_iter", "type": "number", "truncate": true, "default": 1000, "pack": {"word": 2},
-          "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"],
+          "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"],
           "stage": "fit_data", "value": "int", "doc": "Maximum number of coordinate-descent epochs."
         },
         {
           "name": "tol", "type": "number", "default": 0.001, "pack": {"word": 5},
-          "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"],
+          "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"],
           "stage": "fit_data", "value": "float", "doc": "Stopping tolerance."
         }
       ],

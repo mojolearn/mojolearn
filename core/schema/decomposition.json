@@ -38,7 +38,7 @@
         },
         {
           "name": "tol", "type": "number", "default": 0.0,
-          "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"],
+          "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"],
           "min": {"value": 0.0, "inclusive": true, "text": "NotImplementedError: mojolearn PCA: tol is ARPACK's convergence tolerance and svd_solver='arpack' is not implemented; leave tol=0.0"},
           "max": {"value": 0.0, "inclusive": true, "text": "NotImplementedError: mojolearn PCA: tol is ARPACK's convergence tolerance and svd_solver='arpack' is not implemented; leave tol=0.0"},
           "nan_refused": true,
@@ -55,7 +55,7 @@
           "name": "n_components", "type": "pca_n_components", "default": null, "pack": {"word": 1},
           "keep_word": 2, "fraction_word": 3,
           "fraction_text": "mojolearn PCA: a float n_components must be in (0, 1)",
-          "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", ""],
+          "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", ""],
           "stage": "fit_data", "value": "int|float|str|None",
           "doc": "Number of components to keep: an int in [1, n_features], None for min(n_samples, n_features), a float in (0, 1) for an explained-variance fraction, or 'mle'."
         },
@@ -78,7 +78,7 @@
         {
           "name": "n_oversamples", "type": "number", "truncate": true, "default": 10, "pack": {"word": 6},
           "when": {"param": "svd_solver", "spellings": ["randomized"]},
-          "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"],
+          "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"],
           "min": {"value": 0, "inclusive": true, "text": "n_oversamples must be nonnegative"},
           "stage": "fit_data", "value": "int",
           "doc": "Extra random vectors for 'randomized'."
@@ -137,7 +137,7 @@
       "params": [
         {
           "name": "tol", "type": "number", "default": 0.0,
-          "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"],
+          "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"],
           "min": {"value": 0.0, "inclusive": true, "text": "NotImplementedError: mojolearn TruncatedSVD: tol is ARPACK's convergence tolerance and algorithm='arpack' is not implemented; leave tol=0.0"},
           "max": {"value": 0.0, "inclusive": true, "text": "NotImplementedError: mojolearn TruncatedSVD: tol is ARPACK's convergence tolerance and algorithm='arpack' is not implemented; leave tol=0.0"},
           "nan_refused": true,
@@ -167,7 +167,7 @@
         },
         {
           "name": "n_components", "type": "number", "truncate": true, "default": 2, "none": -1, "pack": {"word": 1},
-          "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", ""],
+          "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", ""],
           "stage": "fit_data", "value": "int|None",
           "doc": "Number of components, in [1, n_features]."
         },
@@ -192,7 +192,7 @@
         {
           "name": "n_oversamples", "type": "number", "truncate": true, "default": 10, "pack": {"word": 6},
           "when": {"param": "algorithm", "spellings": ["randomized"]},
-          "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"],
+          "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"],
           "stage": "fit_data", "value": "int",
           "doc": "Extra random vectors for 'randomized'."
         },

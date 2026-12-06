@@ -122,6 +122,7 @@
           "pack": {
             "word": 4
           },
+          "text_read": "float",
           "kind_texts": [
             "",
             "",
@@ -141,6 +142,7 @@
           "pack": {
             "word_bits": 5
           },
+          "text_read": "int",
           "kind_texts": [
             "",
             "",

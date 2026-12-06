@@ -60,21 +60,21 @@
           "name": "max_iter", "type": "number", "truncate": true, "default": 1000, "pack": {"word": 2},
           "min": {"value": 1.0, "inclusive": true, "text": "mojolearn {estimator}: max_iter must be a positive integer, got {str}"},
           "whole_text": "mojolearn {estimator}: max_iter must be a positive integer, got {str}",
-          "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"],
+          "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"],
           "stage": "fit", "value": "int", "doc": "Maximum number of solver iterations per machine."
         },
         {
           "name": "linesearch_max_iter", "type": "number", "truncate": true, "default": 100, "pack": {"word": 3},
           "min": {"value": 1.0, "inclusive": true, "text": "mojolearn {estimator}: linesearch_max_iter must be a positive integer, got {str}"},
           "whole_text": "mojolearn {estimator}: linesearch_max_iter must be a positive integer, got {str}",
-          "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"],
+          "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"],
           "stage": "fit", "value": "int", "doc": "Maximum number of line-search steps per iteration."
         },
         {
           "name": "lbfgs_memory", "type": "number", "truncate": true, "default": 5, "pack": {"word": 4},
           "min": {"value": 1.0, "inclusive": true, "text": "mojolearn {estimator}: lbfgs_memory must be a positive integer, got {str}"},
           "whole_text": "mojolearn {estimator}: lbfgs_memory must be a positive integer, got {str}",
-          "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"],
+          "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"],
           "stage": "fit", "value": "int", "doc": "Number of past updates kept by L-BFGS."
         },
         {
@@ -174,21 +174,21 @@
           "name": "max_iter", "type": "number", "truncate": true, "default": 1000, "pack": {"word": 2},
           "min": {"value": 1.0, "inclusive": true, "text": "mojolearn {estimator}: max_iter must be a positive integer, got {str}"},
           "whole_text": "mojolearn {estimator}: max_iter must be a positive integer, got {str}",
-          "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"],
+          "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"],
           "stage": "fit", "value": "int", "doc": "Maximum number of solver iterations."
         },
         {
           "name": "linesearch_max_iter", "type": "number", "truncate": true, "default": 100, "pack": {"word": 3},
           "min": {"value": 1.0, "inclusive": true, "text": "mojolearn {estimator}: linesearch_max_iter must be a positive integer, got {str}"},
           "whole_text": "mojolearn {estimator}: linesearch_max_iter must be a positive integer, got {str}",
-          "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"],
+          "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"],
           "stage": "fit", "value": "int", "doc": "Maximum number of line-search steps per iteration."
         },
         {
           "name": "lbfgs_memory", "type": "number", "truncate": true, "default": 5, "pack": {"word": 4},
           "min": {"value": 1.0, "inclusive": true, "text": "mojolearn {estimator}: lbfgs_memory must be a positive integer, got {str}"},
           "whole_text": "mojolearn {estimator}: lbfgs_memory must be a positive integer, got {str}",
-          "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"],
+          "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"],
           "stage": "fit", "value": "int", "doc": "Number of past updates kept by L-BFGS."
         },
         {
