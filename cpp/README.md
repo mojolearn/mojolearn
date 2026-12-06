@@ -106,7 +106,13 @@ written into the program as run-time search paths.
 - **Errors** are `mojolearn::Error` (a `std::runtime_error`): `what()` is the library's message and `kind()` its
   Python class (`"ValueError"`, `"TypeError"`, ...).
 - **Warnings** a fit raises are kept in `warnings()` and printed to stderr as Python prints them; change that with
-  `mojolearn::set_warning_handler`.
+  `mojolearn::set_warning_handler`. A function's (or a method's) warnings are on its `Outputs::warnings()` and go to
+  the same handler.
+- **Datetimes and callables as parameters.** `mojolearn::Value::datetimes(time_points)` where Python takes datetimes
+  (ProphetForecaster's `changepoints`); `mojolearn::Value::callable("name")` where Python takes a callable: the library
+  never calls back into your program and refuses it with the native alternative in its message.
+- **Estimators a function returns** (`pharmacometrics.from_nmtran`, ...) are new models you own:
+  `outputs.take_models("name")`.
 - **Lifetime.** A model owns its native state: it frees it when destroyed, it can be moved but not copied, and a
   moved-from model is empty. `reset()` frees it early.
 - **Threads.** Use a model from one thread at a time. Different models may run on different threads at once: the

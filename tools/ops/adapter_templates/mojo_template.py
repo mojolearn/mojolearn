@@ -135,6 +135,10 @@ def init_text(e):
         mojo_type, helper = param_type(p)
         if mojo_type is None:
             continue
+        # audit-w2-gen (AGENTS.md part 6: a reserved word as an argument breaks the build): the ARGUMENT is
+        # mojo_field(name) (Croston's `alias` -> alias_value); the core's KEY stays the Python name
+        key = json.dumps(p["name"])
+        p = dict(p, name=mojo_field(p["name"]))
         if p["keyword_only"] and not star:
             args.append("*")
             star = True
@@ -147,7 +151,7 @@ def init_text(e):
                 args.append("%s: List[Float64]" % p["name"])
                 if mojo_type == ARRAY:
                     args.append("%s_cols: Int" % p["name"])
-                body.append("        keys.append(String(%s))" % json.dumps(p["name"]))
+                body.append("        keys.append(String(%s))" % key)
                 body.append("        values.append(%s(%s%s))" % (helper, p["name"],
                                                                  (", %s_cols" % p["name"]) if mojo_type == ARRAY else ""))
                 continue
@@ -156,7 +160,7 @@ def init_text(e):
                 args.append("%s_cols: Int = 0" % p["name"])
             unset.append((p["name"], p["default"], False))
             body.append("        if %s:" % p["name"])
-            body.append("            keys.append(String(%s))" % json.dumps(p["name"]))
+            body.append("            keys.append(String(%s))" % key)
             body.append("            values.append(%s(%s.value()%s))" % (
                 helper, p["name"], (", %s_cols" % p["name"]) if mojo_type == ARRAY else ""))
             continue
@@ -165,7 +169,7 @@ def init_text(e):
             args.append("%s_values: Optional[List[Float64]] = None" % p["name"])
             unset.append((p["name"], p["default"], False))
             body.append("        if %s_keys and %s_values:" % (p["name"], p["name"]))
-            body.append("            keys.append(String(%s))" % json.dumps(p["name"]))
+            body.append("            keys.append(String(%s))" % key)
             body.append("            values.append(named_dict(%s_keys.value(), %s_values.value()))" % (
                 p["name"], p["name"]))
             continue
@@ -175,7 +179,7 @@ def init_text(e):
             args.append("%s: Optional[%s] = None" % (p["name"], mojo_type))
             unset.append((p["name"], p["default"], mojo_type == MULTI))
             body.append("        if %s:" % p["name"])
-            body.append("            keys.append(String(%s))" % json.dumps(p["name"]))
+            body.append("            keys.append(String(%s))" % key)
             if mojo_type == MULTI:
                 body.append("            values.append(%s.value().named())" % p["name"])
             else:
@@ -185,7 +189,7 @@ def init_text(e):
                 body.append("            values.append(named_numbers(numbers))")
             continue
         args.append("%s: %s = %s" % (p["name"], mojo_type, mojo_literal(p["default"], mojo_type)))
-        body.append("        keys.append(String(%s))" % json.dumps(p["name"]))
+        body.append("        keys.append(String(%s))" % key)
         body.append("        values.append(%s(%s))" % (helper, p["name"]))
     body.append("        self.member = Member(String(%s), keys^, values^)" % json.dumps(e["name"]))
     if e.get("construct_fit") is not None:
@@ -230,15 +234,17 @@ def keyword_args(m, fit_params):
     pos, args = [], []
     body = ["        var fit_keys = List[String]()", "        var fit_values = List[SchemaValue]()"]
     for q in fit_params:
+        # the argument is mojo_field(name) (a reserved word renamed, AGENTS.md part 6); the core's key the Python name
+        arg = mojo_field(q["name"])
         if array_keyword(q):
-            text, line = "%s: Optional[List[Float64]] = None" % q["name"], "named_array(%s.value(), 0)" % q["name"]
+            text, line = "%s: Optional[List[Float64]] = None" % arg, "named_array(%s.value(), 0)" % arg
         elif keyword_offered(q):
             mojo_type, helper = param_type(q)
-            text, line = "%s: Optional[%s] = None" % (q["name"], mojo_type), "%s(%s.value())" % (helper, q["name"])
+            text, line = "%s: Optional[%s] = None" % (arg, mojo_type), "%s(%s.value())" % (helper, arg)
         else:
             continue   # listed in the file's header (`keyword_left`): the core's default holds
         (pos if q["name"] in first else args).append(text)
-        body.append("        if %s:" % q["name"])
+        body.append("        if %s:" % arg)
         body.append("            fit_keys.append(String(%s))" % json.dumps(q["name"]))
         body.append("            fit_values.append(%s)" % line)
     for i in m["inputs"]:
@@ -318,14 +324,16 @@ def mojo_reason(m):
     unfitted state (`Member.outputs`, the two-call protocol), and a member that cannot size it before the fit refuses
     in its own words. ABI 11 (lane W2-GEN T-GM): offer.py now offers methods of every call form (offer.call_form), an
     X-less method and the array-valued KEYWORD_INPUTS; what Member has no call for is LEFT here with its reason (the
-    RESULT form of a rows method is audit SHARED NEED `Member.call_result`, W2-CAPI)."""
+    RESULT form of a rows method is a named method over `Member.call_result`: named_reason, audit-w2-gen)."""
     form = m["output"]["form"]
     call = offer.call_form(m)
     names = [i["name"] for i in m["inputs"]]
     if call == "result":
-        return ("call form \"result\" (%s): Member has no call keeping a rows method's outputs in a RESULT "
-                "(SHARED NEED W2-CAPI: Member.call_result)" % (", ".join(
-                    o["name"] for o in m.get("outputs") or []) or "outputs sized by the data or the keywords"))
+        # audit-w2-gen: Member.call_result exists (mojo_api/member.mojo, W2-CAPI); a RESULT method it serves is a
+        # named method (named_reason / named_method_text); this is the reason of one it does not serve
+        return "call form \"result\" (%s): %s" % (", ".join(
+            o["name"] for o in m.get("outputs") or []) or "outputs sized by the data or the keywords",
+            named_reason(m) or "no Member form for it")
     if "X" not in names:
         return "a method without X: Mojo's method forms take X (List[Float32])"
     x = next(i for i in m["inputs"] if i["name"] == "X")
@@ -606,17 +614,22 @@ def named_reason(m):
     if m.get("c_pending"):
         return "C path: %s" % m["c_pending"]
     form = m["output"]["form"]
-    if form not in ("result", "scalar"):
+    # audit-w2-gen: a ROWS method of call form "result" (several outputs, X-less or keyword-sized rows: kneighbors,
+    # sample, a forecaster's predict(h)) is served by Member.call_result (every output in the RESULT, sized by the core)
+    rows_result = form == "rows" and offer.call_form(m) == "result"
+    if form not in ("result", "scalar") and not rows_result:
         return "outputs of form %s through call_named: no Mojo form here yet" % form
     names = [i["name"] for i in m["inputs"]]
     other = [n for n in names if n != "X"]
     if other:
         return "takes %s: the Mojo call_named wrapper passes X only" % ", ".join(other)
-    if m["op"] == "FIT":
+    if m["op"] in ("FIT", "PARTIAL_FIT"):
         return "a fit through call_named (Member.fit_result): no generated wrapper yet"
     x = next((i for i in m["inputs"] if i["name"] == "X"), None)
     if x is not None and x["shape"] and x["shape"].count(",") != 1:
         return "takes X of shape %s" % x["shape"]
+    if x is not None and x.get("dtype") not in (None, "F32"):
+        return "takes X of dtype %s: Mojo's X is List[Float32]" % x["dtype"]
     return None   # (keywords of no plain Mojo type are left to the core's default: a header line, mojo_offered)
 
 
@@ -636,23 +649,25 @@ def named_method_text(m):
     body = ["        var keys = List[String]()", "        var values = List[SchemaValue]()"]
     if m.get("protocol") == "getitem":
         first = m["params"][0]["name"] if m.get("params") else "ind"
-        args.append("%s: Int" % first)
-        body += ["        keys.append(String(%s))" % json.dumps(first), "        values.append(named_int(%s))" % first]
+        args.append("%s: Int" % mojo_field(first))
+        body += ["        keys.append(String(%s))" % json.dumps(first),
+                 "        values.append(named_int(%s))" % mojo_field(first)]
     else:
         kw = []
         for q in m.get("params", []):
+            arg = mojo_field(q["name"])   # a reserved word renamed (AGENTS.md part 6); the key stays Python's
             if names_input(m, q):
                 # ABI 11 (decision (a)): get_feature_names_out's input_features, a list of texts (TEXTS)
-                kw.append("%s: Optional[List[String]] = None" % q["name"])
-                body += ["        if %s:" % q["name"], "            keys.append(String(%s))" % json.dumps(q["name"]),
-                         "            values.append(named_texts(%s.value()))" % q["name"]]
+                kw.append("%s: Optional[List[String]] = None" % arg)
+                body += ["        if %s:" % arg, "            keys.append(String(%s))" % json.dumps(q["name"]),
+                         "            values.append(named_texts(%s.value()))" % arg]
                 continue
             if not keyword_offered(q):
                 continue   # the core's default holds (a header line: mojo_offered)
             mojo_type, helper = param_type(q)
-            kw.append("%s: Optional[%s] = None" % (q["name"], mojo_type))
-            body += ["        if %s:" % q["name"], "            keys.append(String(%s))" % json.dumps(q["name"]),
-                     "            values.append(%s(%s.value()))" % (helper, q["name"])]
+            kw.append("%s: Optional[%s] = None" % (arg, mojo_type))
+            body += ["        if %s:" % arg, "            keys.append(String(%s))" % json.dumps(q["name"]),
+                     "            values.append(%s(%s.value()))" % (helper, arg)]
         if kw:
             args += ["*"] + kw
     x_view = 'f32_matrix(x, rows, cols, "X")' if takes_x else "MemberMatrix()"
@@ -666,6 +681,16 @@ def named_method_text(m):
     nested = (" Python's result[a][b] is the field a__b." if m.get("nested_result") else "")
     doc = '        """`%s` (the Python method %s) through the core\'s call_named: %s.%s"""' % (
         name, m["name"], "its RESULT's fields by name" if m["output"]["form"] == "result" else "its number", nested)
+    if m["output"]["form"] == "rows":
+        # audit-w2-gen (named_reason): every output of the rows method kept in the RESULT, sized by the core
+        # (Member.call_result, the C API's call_named with n_dst 0): its fields by name, in Python's tuple order
+        call = "self.member.call_result(%s, %d, %s, MemberMatrix(), MemberMatrix(), keys, values)" % (
+            op_word(m), m["query"] if m.get("query") is not None else -1, x_view)
+        what = ", ".join(o["name"] for o in m.get("outputs") or []) or m["name"]
+        doc = '        """`%s` (the Python method %s): its outputs (%s) by name, kept in the core\'s RESULT."""' % (
+            name, m["name"], what)
+        return ["    def %s(mut self%s) raises -> NamedOutputs:" % (name, "".join(", " + a for a in args)), doc] + body + [
+            "        return %s" % call]
     if m["output"]["form"] == "result":
         return ["    def %s(mut self%s) raises -> NamedOutputs:" % (name, "".join(", " + a for a in args)), doc] + body + [
             "        return %s" % call]
@@ -707,7 +732,7 @@ def mojo_offered(manifest):
                     e["construct_fit"] = m
                 continue
             named = named_reason(m) is None and (offer.call_form(m) in ("names", "result") and
-                                                 m["output"]["form"] in ("result", "scalar") or
+                                                 m["output"]["form"] in ("result", "scalar", "rows") or
                                                  not any(i["name"] == "X" for i in m["inputs"]))
             if named:
                 # served by Member.call_named (a RESULT of form "result", get_feature_names_out, an X-less number)

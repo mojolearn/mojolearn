@@ -8,6 +8,7 @@
 #include "mojolearn/functions.hpp"
 #include "mojolearn/mojolearn.hpp"
 
+#include <chrono>
 #include <cstdint>
 #include <string>
 #include <vector>
@@ -74,7 +75,9 @@ void mojolearn_cpp_header_check(mojolearn::Estimator &e, const std::vector<float
     (void)any;
     (void)e.attribute_shape("covariances_");
     (void)e.shaped_attribute("covariances_");
-    std::vector<mojolearn::Estimator> nested = e.estimators_attribute("best_estimator_", {"KMeans"});
+    // ABI 11: each handed-out state is a model of ITS class as the core keeps it (mojolearn_estimator_class): the
+    // caller names no class (the ABI 10 form's class list is gone)
+    std::vector<mojolearn::Estimator> nested = e.estimators_attribute("best_estimator_");
     (void)nested;
     const mojolearn::Outputs result = e.call_outputs("split", in);
     (void)result.texts("names");
@@ -89,6 +92,14 @@ void mojolearn_cpp_header_check(mojolearn::Estimator &e, const std::vector<float
         mojolearn::SparseMatrix::coo(1, 1, nullptr, indices.data(), indices.data(), 1);
     (void)pattern;
     (void)saved.file.size();
+    // ABI 11 (lane AUDIT-W2-GEN): DATETIMES and CALLABLE values, a RESULT's warnings, an ESTIMATOR output's models
+    const std::vector<std::chrono::system_clock::time_point> times = {std::chrono::system_clock::time_point{}};
+    e.set_params(mojolearn::Keywords{{"changepoints", mojolearn::Value::datetimes(times)},
+                                     {"f", mojolearn::Value::callable("<function f>")}});
+    mojolearn::Outputs held = e.call_outputs("split", in);
+    (void)held.warnings().size();
+    std::vector<mojolearn::Estimator> made = held.take_models("estimator");
+    (void)made;
 #if MOJOLEARN_CPP_HAS_SPAN
     const mojolearn::Input s{std::span<const float>(x)};
     (void)s;

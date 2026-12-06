@@ -33,10 +33,10 @@ One public call is one member operation (serial by nature; the member's RUN is p
    HostForest: C path: NotImplementedError: mojolearn core C API: HostForest is not served by name yet (an import constructor: owed, `HostForest.from_file` as lane S1's mojolearn_model_load of a mojolearn-randomforest-1 / -extratrees-1 (and -parallel-groves-1) archive into the forest member's predict-only kinds 2 / 3, NEW words core/forest_member_run.mojo `fm_saved_words`; the arrays constructor as mojolearn_member_new + mojolearn_member_import of the six forest blocks; model_sha256 needs a text output form for methods; n_trees, inference_engine, estimator, device as attributes of the loaded state)
    ImportedTreeModel: C path: NotImplementedError: mojolearn core C API: ImportedTreeModel is not served yet (an import constructor from model text: owed, a member over the x_trees glue entry's XT_IMPORT_LOAD / XT_IMPORT_TEXTS / XT_IMPORT_PREDICT (bindings/trees_import_door.mojo `_construct` :74, `_predict` :312) whose NEW takes the model text as a lent byte buffer (no text value is packed into NEW words today), its predict keywords (output_margin, pred_leaf, iteration_range, raw_score, start_iteration, num_iteration, missing, pred_contribs, pred_interactions, approx_contribs, pred_contrib, validate_features, strict_shape) as call options and its text attributes (format_, objective_, feature_names))
    SparseCoder.get_feature_names_out: C path: NotImplementedError: mojolearn core C API: SparseCoder.get_feature_names_out is not served yet (Python counts the rows of the dictionary parameter and needs no fit; the core's names form reads a fitted attribute: owed, a names source over a parameter's array)
-   IVFPQIndex.search: call form "result" (distances, indices): Member has no call keeping a rows method's outputs in a RESULT (SHARED NEED W2-CAPI: Member.call_result)
-   IVFSQIndex.search: call form "result" (distances, indices): Member has no call keeping a rows method's outputs in a RESULT (SHARED NEED W2-CAPI: Member.call_result)
-   IVFRaBitQIndex.search: call form "result" (distances, indices): Member has no call keeping a rows method's outputs in a RESULT (SHARED NEED W2-CAPI: Member.call_result)
-   CagraIndex.search: call form "result" (distances, indices): Member has no call keeping a rows method's outputs in a RESULT (SHARED NEED W2-CAPI: Member.call_result)
+   IVFPQIndex.search: its keywords filter have no Mojo form here (the core's defaults hold)
+   IVFSQIndex.search: its keywords filter have no Mojo form here (the core's defaults hold)
+   IVFRaBitQIndex.search: its keywords filter have no Mojo form here (the core's defaults hold)
+   CagraIndex.search: its keywords filter have no Mojo form here (the core's defaults hold)
    MCMC.fit: a method without X: Mojo's method forms take X (List[Float32])
    MCMC.summary: its keywords var_names have no Mojo form here (the core's defaults hold)
    CoxTimeVaryingFitter.fit: the keywords id_col, weights_col, strata, formula, fit_options have no Mojo form here
@@ -59,14 +59,10 @@ One public call is one member operation (serial by nature; the member's RUN is p
    FrankCopula.pdf: its keywords args are not offered (the core's defaults hold)
    FrankCopula.cdf: its keywords args are not offered (the core's defaults hold)
    EmpiricalCovariance.error_norm: a scalar query: no Member call for it
-   EmpiricalCovariance.get_precision: call form "result" (outputs sized by the data or the keywords): Member has no call keeping a rows method's outputs in a RESULT (SHARED NEED W2-CAPI: Member.call_result)
    ShrunkCovariance.error_norm: a scalar query: no Member call for it
-   ShrunkCovariance.get_precision: call form "result" (outputs sized by the data or the keywords): Member has no call keeping a rows method's outputs in a RESULT (SHARED NEED W2-CAPI: Member.call_result)
    LedoitWolf.error_norm: a scalar query: no Member call for it
-   LedoitWolf.get_precision: call form "result" (outputs sized by the data or the keywords): Member has no call keeping a rows method's outputs in a RESULT (SHARED NEED W2-CAPI: Member.call_result)
    OAS.error_norm: a scalar query: no Member call for it
-   OAS.get_precision: call form "result" (outputs sized by the data or the keywords): Member has no call keeping a rows method's outputs in a RESULT (SHARED NEED W2-CAPI: Member.call_result)
-   KernelDensity.sample: call form "result" (outputs sized by the data or the keywords): Member has no call keeping a rows method's outputs in a RESULT (SHARED NEED W2-CAPI: Member.call_result)
+   KernelDensity.sample: its keywords random_state have no Mojo form here (the core's defaults hold)
    LinearDiscriminantAnalysis.numeric_mode_: a text attribute (or one whose dtype the read decides): no Member accessor for it
    QuadraticDiscriminantAnalysis.numeric_mode_: a text attribute (or one whose dtype the read decides): no Member accessor for it
    BaggingClassifier.estimators_: C path: NotImplementedError: mojolearn core C API: estimators_ is a RESULT: read it with mojolearn_estimator_result(state, 'estimators_'): its field estimators_ holds NEW state handles the caller owns (free each with mojolearn_member_free), its field family their families (core/meta_admit_result.mojo; THE BATCHED ROUTE's one forest is refused in words there)
@@ -114,9 +110,7 @@ One public call is one member operation (serial by nature; the member's RUN is p
    MultiOutputClassifier.predict: an output of dtype I64 has no Mojo form here
    MultiOutputClassifier.classes_: C path: NotImplementedError: mojolearn core C API: classes_ is a RESULT: read it with mojolearn_estimator_result(state, 'classes_'): its field classes_ holds every output's sorted labels one output after the other (float64), its field class_counts each output's count (core/meta_admit_result.mojo)
    MultiOutputClassifier.estimators_: C path: NotImplementedError: mojolearn core C API: estimators_ is a RESULT: read it with mojolearn_estimator_result(state, 'estimators_'): one NEW state handle per output, labelled with that output's classes, the caller owns them; its field family their families (core/meta_admit_result.mojo)
-   ExtraTreesClassifier.predict_with_leaves: call form "result" (prediction, leaves): Member has no call keeping a rows method's outputs in a RESULT (SHARED NEED W2-CAPI: Member.call_result)
    ExtraTreesClassifier.inference_engine_: a text attribute (or one whose dtype the read decides): no Member accessor for it
-   ExtraTreesRegressor.predict_with_leaves: call form "result" (prediction, leaves): Member has no call keeping a rows method's outputs in a RESULT (SHARED NEED W2-CAPI: Member.call_result)
    ExtraTreesRegressor.inference_engine_: a text attribute (or one whose dtype the read decides): no Member accessor for it
    RealSHT.__call__: an output of dtype C64 has no Mojo form here
    RealSHT.grid: a text attribute (or one whose dtype the read decides): no Member accessor for it
@@ -131,64 +125,60 @@ One public call is one member operation (serial by nature; the member's RUN is p
    InverseRealVectorSHT.grid: a text attribute (or one whose dtype the read decides): no Member accessor for it
    InverseRealVectorSHT.norm: a text attribute (or one whose dtype the read decides): no Member accessor for it
    ARIMA.fit: a method without X: Mojo's method forms take X (List[Float32])
-   ARIMA.forecast: call form "result" (outputs sized by the data or the keywords): Member has no call keeping a rows method's outputs in a RESULT (SHARED NEED W2-CAPI: Member.call_result)
-   ARIMA.predict: call form "result" (outputs sized by the data or the keywords): Member has no call keeping a rows method's outputs in a RESULT (SHARED NEED W2-CAPI: Member.call_result)
+   ARIMA.forecast: call form "result" (outputs sized by the data or the keywords): takes exog: the Mojo call_named wrapper passes X only
+   ARIMA.predict: call form "result" (outputs sized by the data or the keywords): takes exog: the Mojo call_named wrapper passes X only
    ARIMA.input_copied_: C path: AttributeError: mojolearn core C API: ARIMA.input_copied_ is not served yet (owed: the core's door records at the fit whether member_host_cast copied y to float32 row-major, core/member_host_door.mojo _fit_steps, kept in the state's record and read as an attribute)
    AutoTheta.fit: a method without X: Mojo's method forms take X (List[Float32])
-   AutoTheta.predict: call form "result" (outputs sized by the data or the keywords): Member has no call keeping a rows method's outputs in a RESULT (SHARED NEED W2-CAPI: Member.call_result)
-   AutoTheta.forecast: call form "result" (outputs sized by the data or the keywords): Member has no call keeping a rows method's outputs in a RESULT (SHARED NEED W2-CAPI: Member.call_result)
+   AutoTheta.predict: its keywords level have no Mojo form here (the core's defaults hold)
+   AutoTheta.forecast: call form "result" (outputs sized by the data or the keywords): takes y: the Mojo call_named wrapper passes X only
    AutoTheta.model_: a text attribute (or one whose dtype the read decides): no Member accessor for it
    Theta.fit: a method without X: Mojo's method forms take X (List[Float32])
-   Theta.predict: call form "result" (outputs sized by the data or the keywords): Member has no call keeping a rows method's outputs in a RESULT (SHARED NEED W2-CAPI: Member.call_result)
-   Theta.forecast: call form "result" (outputs sized by the data or the keywords): Member has no call keeping a rows method's outputs in a RESULT (SHARED NEED W2-CAPI: Member.call_result)
+   Theta.predict: its keywords level have no Mojo form here (the core's defaults hold)
+   Theta.forecast: call form "result" (outputs sized by the data or the keywords): takes y: the Mojo call_named wrapper passes X only
    Theta.model_: a text attribute (or one whose dtype the read decides): no Member accessor for it
    OptimizedTheta.fit: a method without X: Mojo's method forms take X (List[Float32])
-   OptimizedTheta.predict: call form "result" (outputs sized by the data or the keywords): Member has no call keeping a rows method's outputs in a RESULT (SHARED NEED W2-CAPI: Member.call_result)
-   OptimizedTheta.forecast: call form "result" (outputs sized by the data or the keywords): Member has no call keeping a rows method's outputs in a RESULT (SHARED NEED W2-CAPI: Member.call_result)
+   OptimizedTheta.predict: its keywords level have no Mojo form here (the core's defaults hold)
+   OptimizedTheta.forecast: call form "result" (outputs sized by the data or the keywords): takes y: the Mojo call_named wrapper passes X only
    OptimizedTheta.model_: a text attribute (or one whose dtype the read decides): no Member accessor for it
    DynamicTheta.fit: a method without X: Mojo's method forms take X (List[Float32])
-   DynamicTheta.predict: call form "result" (outputs sized by the data or the keywords): Member has no call keeping a rows method's outputs in a RESULT (SHARED NEED W2-CAPI: Member.call_result)
-   DynamicTheta.forecast: call form "result" (outputs sized by the data or the keywords): Member has no call keeping a rows method's outputs in a RESULT (SHARED NEED W2-CAPI: Member.call_result)
+   DynamicTheta.predict: its keywords level have no Mojo form here (the core's defaults hold)
+   DynamicTheta.forecast: call form "result" (outputs sized by the data or the keywords): takes y: the Mojo call_named wrapper passes X only
    DynamicTheta.model_: a text attribute (or one whose dtype the read decides): no Member accessor for it
    DynamicOptimizedTheta.fit: a method without X: Mojo's method forms take X (List[Float32])
-   DynamicOptimizedTheta.predict: call form "result" (outputs sized by the data or the keywords): Member has no call keeping a rows method's outputs in a RESULT (SHARED NEED W2-CAPI: Member.call_result)
-   DynamicOptimizedTheta.forecast: call form "result" (outputs sized by the data or the keywords): Member has no call keeping a rows method's outputs in a RESULT (SHARED NEED W2-CAPI: Member.call_result)
+   DynamicOptimizedTheta.predict: its keywords level have no Mojo form here (the core's defaults hold)
+   DynamicOptimizedTheta.forecast: call form "result" (outputs sized by the data or the keywords): takes y: the Mojo call_named wrapper passes X only
    DynamicOptimizedTheta.model_: a text attribute (or one whose dtype the read decides): no Member accessor for it
    ETS.fit: a method without X: Mojo's method forms take X (List[Float32])
-   ETS.predict: call form "result" (outputs sized by the data or the keywords): Member has no call keeping a rows method's outputs in a RESULT (SHARED NEED W2-CAPI: Member.call_result)
-   ETS.forecast: call form "result" (outputs sized by the data or the keywords): Member has no call keeping a rows method's outputs in a RESULT (SHARED NEED W2-CAPI: Member.call_result)
+   ETS.predict: its keywords level have no Mojo form here (the core's defaults hold)
+   ETS.forecast: call form "result" (outputs sized by the data or the keywords): takes y: the Mojo call_named wrapper passes X only
    DampedETS.fit: a method without X: Mojo's method forms take X (List[Float32])
-   DampedETS.predict: call form "result" (outputs sized by the data or the keywords): Member has no call keeping a rows method's outputs in a RESULT (SHARED NEED W2-CAPI: Member.call_result)
-   DampedETS.forecast: call form "result" (outputs sized by the data or the keywords): Member has no call keeping a rows method's outputs in a RESULT (SHARED NEED W2-CAPI: Member.call_result)
+   DampedETS.predict: its keywords level have no Mojo form here (the core's defaults hold)
+   DampedETS.forecast: call form "result" (outputs sized by the data or the keywords): takes y: the Mojo call_named wrapper passes X only
    CrostonClassic.fit: a method without X: Mojo's method forms take X (List[Float32])
-   CrostonClassic.predict: call form "result" (outputs sized by the data or the keywords): Member has no call keeping a rows method's outputs in a RESULT (SHARED NEED W2-CAPI: Member.call_result)
-   CrostonClassic.forecast: call form "result" (outputs sized by the data or the keywords): Member has no call keeping a rows method's outputs in a RESULT (SHARED NEED W2-CAPI: Member.call_result)
+   CrostonClassic.predict: its keywords level have no Mojo form here (the core's defaults hold)
+   CrostonClassic.forecast: call form "result" (outputs sized by the data or the keywords): takes y: the Mojo call_named wrapper passes X only
    CrostonOptimized.fit: a method without X: Mojo's method forms take X (List[Float32])
-   CrostonOptimized.predict: call form "result" (outputs sized by the data or the keywords): Member has no call keeping a rows method's outputs in a RESULT (SHARED NEED W2-CAPI: Member.call_result)
-   CrostonOptimized.forecast: call form "result" (outputs sized by the data or the keywords): Member has no call keeping a rows method's outputs in a RESULT (SHARED NEED W2-CAPI: Member.call_result)
+   CrostonOptimized.predict: its keywords level have no Mojo form here (the core's defaults hold)
+   CrostonOptimized.forecast: call form "result" (outputs sized by the data or the keywords): takes y: the Mojo call_named wrapper passes X only
    CrostonSBA.fit: a method without X: Mojo's method forms take X (List[Float32])
-   CrostonSBA.predict: call form "result" (outputs sized by the data or the keywords): Member has no call keeping a rows method's outputs in a RESULT (SHARED NEED W2-CAPI: Member.call_result)
-   CrostonSBA.forecast: call form "result" (outputs sized by the data or the keywords): Member has no call keeping a rows method's outputs in a RESULT (SHARED NEED W2-CAPI: Member.call_result)
+   CrostonSBA.predict: its keywords level have no Mojo form here (the core's defaults hold)
+   CrostonSBA.forecast: call form "result" (outputs sized by the data or the keywords): takes y: the Mojo call_named wrapper passes X only
    GARCH.fit: a method without X: Mojo's method forms take X (List[Float32])
-   GARCH.forecast: call form "result" (outputs sized by the data or the keywords): Member has no call keeping a rows method's outputs in a RESULT (SHARED NEED W2-CAPI: Member.call_result)
-   GARCH.simulate: call form "result" (values, volatility): Member has no call keeping a rows method's outputs in a RESULT (SHARED NEED W2-CAPI: Member.call_result)
    VAR.fit: a method without X: Mojo's method forms take X (List[Float32])
    VAR.forecast: its keywords steps are not offered (the core's defaults hold)
    STL.fit: a method without X: Mojo's method forms take X (List[Float32])
    ExponentialSmoothing.fit: a method without X: Mojo's method forms take X (List[Float32])
-   ExponentialSmoothing.predict: call form "result" (outputs sized by the data or the keywords): Member has no call keeping a rows method's outputs in a RESULT (SHARED NEED W2-CAPI: Member.call_result)
-   ExponentialSmoothing.forecast: call form "result" (outputs sized by the data or the keywords): Member has no call keeping a rows method's outputs in a RESULT (SHARED NEED W2-CAPI: Member.call_result)
-   ExponentialSmoothing.score: call form "result" (outputs sized by the data or the keywords): Member has no call keeping a rows method's outputs in a RESULT (SHARED NEED W2-CAPI: Member.call_result)
-   ExponentialSmoothing.get_level: call form "result" (outputs sized by the data or the keywords): Member has no call keeping a rows method's outputs in a RESULT (SHARED NEED W2-CAPI: Member.call_result)
-   ExponentialSmoothing.get_trend: call form "result" (outputs sized by the data or the keywords): Member has no call keeping a rows method's outputs in a RESULT (SHARED NEED W2-CAPI: Member.call_result)
-   ExponentialSmoothing.get_season: call form "result" (outputs sized by the data or the keywords): Member has no call keeping a rows method's outputs in a RESULT (SHARED NEED W2-CAPI: Member.call_result)
+   ExponentialSmoothing.predict: its keywords end, index have no Mojo form here (the core's defaults hold)
+   ExponentialSmoothing.forecast: its keywords index have no Mojo form here (the core's defaults hold)
+   ExponentialSmoothing.score: its keywords index have no Mojo form here (the core's defaults hold)
+   ExponentialSmoothing.get_level: its keywords index have no Mojo form here (the core's defaults hold)
+   ExponentialSmoothing.get_trend: its keywords index have no Mojo form here (the core's defaults hold)
+   ExponentialSmoothing.get_season: its keywords index have no Mojo form here (the core's defaults hold)
    AutoARIMA.search: a method without X: Mojo's method forms take X (List[Float32])
    AutoARIMA.fit: a method without X: Mojo's method forms take X (List[Float32])
-   AutoARIMA.predict: call form "result" (outputs sized by the data or the keywords): Member has no call keeping a rows method's outputs in a RESULT (SHARED NEED W2-CAPI: Member.call_result)
-   AutoARIMA.forecast: call form "result" (outputs sized by the data or the keywords): Member has no call keeping a rows method's outputs in a RESULT (SHARED NEED W2-CAPI: Member.call_result)
-   RandomForestClassifier.predict_with_leaves: call form "result" (prediction, leaves): Member has no call keeping a rows method's outputs in a RESULT (SHARED NEED W2-CAPI: Member.call_result)
+   AutoARIMA.predict: its keywords end, level have no Mojo form here (the core's defaults hold)
+   AutoARIMA.forecast: its keywords level have no Mojo form here (the core's defaults hold)
    RandomForestClassifier.inference_engine_: a text attribute (or one whose dtype the read decides): no Member accessor for it
-   RandomForestRegressor.predict_with_leaves: call form "result" (prediction, leaves): Member has no call keeping a rows method's outputs in a RESULT (SHARED NEED W2-CAPI: Member.call_result)
    RandomForestRegressor.inference_engine_: a text attribute (or one whose dtype the read decides): no Member accessor for it
    GradientBoosting.predict_classes: an output of dtype I64 has no Mojo form here
    GradientBoosting: the aliases its Python **kwargs take: Mojo offers the named parameters only
@@ -205,17 +195,15 @@ One public call is one member operation (serial by nature; the member's RUN is p
    OrdinaryKriging.execute: its keywords xpoints, ypoints, mask, n_closest_points have no Mojo form here (the core's defaults hold)
    UniversalKriging.execute: its keywords xpoints, ypoints, mask, specified_drift_arrays have no Mojo form here (the core's defaults hold)
    OrdinaryKriging3D.execute: its keywords xpoints, ypoints, zpoints, mask, n_closest_points have no Mojo form here (the core's defaults hold)
-   GaussianProcessRegressor.predict_cov: call form "result" (cov, mean): Member has no call keeping a rows method's outputs in a RESULT (SHARED NEED W2-CAPI: Member.call_result)
    GaussianProcessRegressor.sample_y: its keywords n_samples, random_state are not offered (the core's defaults hold)
    GaussianProcessRegressor.log_marginal_likelihood: its keywords theta have no Mojo form here (the core's defaults hold)
    GaussianProcessRegressor.kernel_: C path: AttributeError: mojolearn core C API: GaussianProcessRegressor.kernel_ is a kernel object, which no C attribute form carries yet (owed: a kernel specification state minted from the fitted table, handed back as a handle); its fitted values are the export blocks FAMILY+4 (node parameters) and FAMILY+5 (length scales), and theta_ / the optimizer's free values FAMILY+6 / FAMILY+7
-   GaussianProcessClassifier.latent_mean_and_variance: call form "result" (mean, var): Member has no call keeping a rows method's outputs in a RESULT (SHARED NEED W2-CAPI: Member.call_result)
    GaussianProcessClassifier.log_marginal_likelihood: its keywords theta have no Mojo form here (the core's defaults hold)
    GaussianProcessClassifier.kernel_: C path: AttributeError: mojolearn core C API: GaussianProcessClassifier.kernel_ is a kernel object, which no C attribute form carries yet (owed: a kernel specification state minted from the fitted table, handed back as a handle); its values are the export blocks FAMILY+4 (node parameters) and FAMILY+5 (length scales)
    GaussianProcessClassifier.estimators_: C path: AttributeError: mojolearn core C API: GaussianProcessClassifier.estimators_ is a list of binary Laplace models, which no C attribute form carries yet (owed: a list-of-states attribute); each binary fit's arrays are the export blocks FAMILY+1 (y_train_, one row per fit), FAMILY+2 (L_), FAMILY+9 (pi_), FAMILY+10 (W_sr_) and FAMILY+11 (log marginal likelihood, n_iter, nb)
-   HDBSCAN.approximate_predict: call form "result" (labels, probabilities): Member has no call keeping a rows method's outputs in a RESULT (SHARED NEED W2-CAPI: Member.call_result)
+   HDBSCAN.approximate_predict: its keywords device have no Mojo form here (the core's defaults hold)
    HDBSCAN.membership_vector: its keywords batch_size, device are not offered (the core's defaults hold)
-   HDBSCAN.all_points_membership_vectors: call form "result" (outputs sized by the data or the keywords): Member has no call keeping a rows method's outputs in a RESULT (SHARED NEED W2-CAPI: Member.call_result)
+   HDBSCAN.all_points_membership_vectors: its keywords device have no Mojo form here (the core's defaults hold)
    Ridge.solver_: a text attribute (or one whose dtype the read decides): no Member accessor for it
    LogisticRegression.predict: an output of dtype I64 has no Mojo form here
    UMAP.fit_transform: the fit keywords are not offered on it (Member.fit_output takes none)
@@ -233,7 +221,6 @@ One public call is one member operation (serial by nature; the member's RUN is p
    MixedGLM.approximation: a text attribute (or one whose dtype the read decides): no Member accessor for it
    GaussianMixture.bic: a scalar query: no Member call for it
    GaussianMixture.aic: a scalar query: no Member call for it
-   GaussianMixture.sample: call form "result" (x, y): Member has no call keeping a rows method's outputs in a RESULT (SHARED NEED W2-CAPI: Member.call_result)
    MLPRegressor.out_activation_: a text attribute (or one whose dtype the read decides): no Member accessor for it
    MLPClassifier.out_activation_: a text attribute (or one whose dtype the read decides): no Member accessor for it
    GaussianNB.numeric_mode_: a text attribute (or one whose dtype the read decides): no Member accessor for it
@@ -241,14 +228,14 @@ One public call is one member operation (serial by nature; the member's RUN is p
    BernoulliNB.numeric_mode_: a text attribute (or one whose dtype the read decides): no Member accessor for it
    ComplementNB.numeric_mode_: a text attribute (or one whose dtype the read decides): no Member accessor for it
    CategoricalNB.numeric_mode_: a text attribute (or one whose dtype the read decides): no Member accessor for it
-   NearestNeighbors.kneighbors: call form "result" (distances, indices): Member has no call keeping a rows method's outputs in a RESULT (SHARED NEED W2-CAPI: Member.call_result)
+   NearestNeighbors.kneighbors: its keywords n_neighbors have no Mojo form here (the core's defaults hold)
    NearestNeighbors.radius_neighbors: its keywords radius have no Mojo form here (the core's defaults hold)
    NearestNeighbors.radius_neighbors_graph: its keywords radius have no Mojo form here (the core's defaults hold)
-   KNeighborsClassifier.kneighbors: call form "result" (distances, indices): Member has no call keeping a rows method's outputs in a RESULT (SHARED NEED W2-CAPI: Member.call_result)
+   KNeighborsClassifier.kneighbors: its keywords n_neighbors have no Mojo form here (the core's defaults hold)
    KNeighborsClassifier.radius_neighbors: its keywords radius have no Mojo form here (the core's defaults hold)
    KNeighborsClassifier.radius_neighbors_graph: its keywords radius have no Mojo form here (the core's defaults hold)
    KNeighborsClassifier.outputs_2d_: C path: AttributeError: mojolearn core C API: outputs_2d_ is not served yet: it records whether Python's y was 1-D or 2-D, and a C y is rows x columns (one column is both (n,) and (n, 1) to Python): the adapter knows the rank it passed
-   KNeighborsRegressor.kneighbors: call form "result" (distances, indices): Member has no call keeping a rows method's outputs in a RESULT (SHARED NEED W2-CAPI: Member.call_result)
+   KNeighborsRegressor.kneighbors: its keywords n_neighbors have no Mojo form here (the core's defaults hold)
    KNeighborsRegressor.radius_neighbors: its keywords radius have no Mojo form here (the core's defaults hold)
    KNeighborsRegressor.radius_neighbors_graph: its keywords radius have no Mojo form here (the core's defaults hold)
    KNeighborsRegressor.outputs_2d_: C path: AttributeError: mojolearn core C API: outputs_2d_ is not served yet: it records whether Python's y was 1-D or 2-D, and a C y is rows x columns (one column is both (n,) and (n, 1) to Python): the adapter knows the rank it passed
@@ -264,7 +251,7 @@ One public call is one member operation (serial by nature; the member's RUN is p
    RadiusNeighborsRegressor.effective_metric_: a text attribute (or one whose dtype the read decides): no Member accessor for it
    RadiusNeighborsRegressor.effective_metric_params_: C path: AttributeError: mojolearn core C API: effective_metric_params_ is not served yet: a dict (p under the key 'p' for minkowski at any other p, else empty), which the C attribute forms do not carry
    RadiusNeighborsRegressor.outputs_2d_: C path: AttributeError: mojolearn core C API: outputs_2d_ is not served yet: it records whether Python's y was 1-D or 2-D, and a C y is rows x columns (one column is both (n,) and (n, 1) to Python): the adapter knows the rank it passed
-   IVFIndex.search: call form "result" (distances, indices): Member has no call keeping a rows method's outputs in a RESULT (SHARED NEED W2-CAPI: Member.call_result)
+   IVFIndex.search: its keywords filter have no Mojo form here (the core's defaults hold)
    NonlinearMixedEffects.predict: its keywords AMT, EVID, MDV, RATE, CMT, SS, II, ADDL, COV, kind are not offered (the core's defaults hold)
    NonlinearMixedEffects.simulate: its keywords AMT, EVID, MDV, RATE, CMT, SS, II, ADDL, COV, seed, n_replicates are not offered (the core's defaults hold)
    NonlinearMixedEffects.covariance_message_: a text attribute (or one whose dtype the read decides): no Member accessor for it
@@ -278,24 +265,24 @@ One public call is one member operation (serial by nature; the member's RUN is p
    NonlinearMixedEffects.nm_bounds_message_: C path: AttributeError: 'NonlinearMixedEffects' object has no attribute 'nm_bounds_message_' (an estimator made by from_nmtran has it; the C path has no from_nmtran yet)
    NonlinearMixedEffects.nmtran_spec_: C path: AttributeError: 'NonlinearMixedEffects' object has no attribute 'nmtran_spec_' (an estimator made by from_nmtran has it; the C path has no from_nmtran yet; the function pharmacometrics.read_nmtran returns the same specification)
    PLSRegression.predict: its keywords copy are not offered (the core's defaults hold)
-   PLSRegression.transform: call form "result" (x_scores, y_scores): Member has no call keeping a rows method's outputs in a RESULT (SHARED NEED W2-CAPI: Member.call_result)
-   PLSRegression.inverse_transform: call form "result" (x_reconstructed, y_reconstructed): Member has no call keeping a rows method's outputs in a RESULT (SHARED NEED W2-CAPI: Member.call_result)
+   PLSRegression.transform: call form "result" (x_scores, y_scores): takes y: the Mojo call_named wrapper passes X only
+   PLSRegression.inverse_transform: call form "result" (x_reconstructed, y_reconstructed): takes y: the Mojo call_named wrapper passes X only
    PLSCanonical.predict: its keywords copy are not offered (the core's defaults hold)
-   PLSCanonical.transform: call form "result" (x_scores, y_scores): Member has no call keeping a rows method's outputs in a RESULT (SHARED NEED W2-CAPI: Member.call_result)
-   PLSCanonical.inverse_transform: call form "result" (x_reconstructed, y_reconstructed): Member has no call keeping a rows method's outputs in a RESULT (SHARED NEED W2-CAPI: Member.call_result)
+   PLSCanonical.transform: call form "result" (x_scores, y_scores): takes y: the Mojo call_named wrapper passes X only
+   PLSCanonical.inverse_transform: call form "result" (x_reconstructed, y_reconstructed): takes y: the Mojo call_named wrapper passes X only
    CCA.predict: its keywords copy are not offered (the core's defaults hold)
-   CCA.transform: call form "result" (x_scores, y_scores): Member has no call keeping a rows method's outputs in a RESULT (SHARED NEED W2-CAPI: Member.call_result)
-   CCA.inverse_transform: call form "result" (x_reconstructed, y_reconstructed): Member has no call keeping a rows method's outputs in a RESULT (SHARED NEED W2-CAPI: Member.call_result)
+   CCA.transform: call form "result" (x_scores, y_scores): takes y: the Mojo call_named wrapper passes X only
+   CCA.inverse_transform: call form "result" (x_reconstructed, y_reconstructed): takes y: the Mojo call_named wrapper passes X only
    Binarizer.transform: its keywords copy are not offered (the core's defaults hold)
    Normalizer.transform: its keywords copy are not offered (the core's defaults hold)
    TargetEncoder.target_type_: a text attribute (or one whose dtype the read decides): no Member accessor for it
    LabelEncoder.fit: a method without X: Mojo's method forms take X (List[Float32])
-   LabelEncoder.transform: call form "result" (outputs sized by the data or the keywords): Member has no call keeping a rows method's outputs in a RESULT (SHARED NEED W2-CAPI: Member.call_result)
-   LabelEncoder.fit_transform: call form "result" (outputs sized by the data or the keywords): Member has no call keeping a rows method's outputs in a RESULT (SHARED NEED W2-CAPI: Member.call_result)
-   LabelEncoder.inverse_transform: call form "result" (outputs sized by the data or the keywords): Member has no call keeping a rows method's outputs in a RESULT (SHARED NEED W2-CAPI: Member.call_result)
+   LabelEncoder.transform: call form "result" (outputs sized by the data or the keywords): takes y: the Mojo call_named wrapper passes X only
+   LabelEncoder.fit_transform: call form "result" (outputs sized by the data or the keywords): takes y: the Mojo call_named wrapper passes X only
+   LabelEncoder.inverse_transform: call form "result" (outputs sized by the data or the keywords): takes y: the Mojo call_named wrapper passes X only
    LabelBinarizer.fit: a method without X: Mojo's method forms take X (List[Float32])
-   LabelBinarizer.transform: call form "result" (outputs sized by the data or the keywords): Member has no call keeping a rows method's outputs in a RESULT (SHARED NEED W2-CAPI: Member.call_result)
-   LabelBinarizer.fit_transform: call form "result" (outputs sized by the data or the keywords): Member has no call keeping a rows method's outputs in a RESULT (SHARED NEED W2-CAPI: Member.call_result)
+   LabelBinarizer.transform: call form "result" (outputs sized by the data or the keywords): takes y: the Mojo call_named wrapper passes X only
+   LabelBinarizer.fit_transform: call form "result" (outputs sized by the data or the keywords): takes y: the Mojo call_named wrapper passes X only
    LabelBinarizer.inverse_transform: its keywords threshold are not offered (the core's defaults hold)
    LabelBinarizer.y_type_: a text attribute (or one whose dtype the read decides): no Member accessor for it
    RandomStream.random: its keywords size have no Mojo form here (the core's defaults hold)
@@ -327,38 +314,38 @@ One public call is one member operation (serial by nature; the member's RUN is p
    GaussianHMM.decode: its keywords lengths, algorithm have no Mojo form here (the core's defaults hold)
    GaussianHMM.monitor_: C path: AttributeError: mojolearn core C API: monitor_ is a ConvergenceMonitor object; read monitor_history_, monitor_iter_ and monitor_converged_ (its history, iter and converged; its tol, n_iter and verbose are the estimator's parameters)
    Pelt.fit: takes X of dtype given: Mojo's X is List[Float32] (no datetime or complex form in Member)
-   Pelt.fit_predict: call form "result" (breakpoints): Member has no call keeping a rows method's outputs in a RESULT (SHARED NEED W2-CAPI: Member.call_result)
-   DiffusionMap.pseudotime: call form "result" (outputs sized by the data or the keywords): Member has no call keeping a rows method's outputs in a RESULT (SHARED NEED W2-CAPI: Member.call_result)
-   KFold.split: call form "result" (train, train_ends, test, test_ends): Member has no call keeping a rows method's outputs in a RESULT (SHARED NEED W2-CAPI: Member.call_result)
-   KFold.get_n_splits: call form "result" (n_splits): Member has no call keeping a rows method's outputs in a RESULT (SHARED NEED W2-CAPI: Member.call_result)
-   StratifiedKFold.split: call form "result" (train, train_ends, test, test_ends): Member has no call keeping a rows method's outputs in a RESULT (SHARED NEED W2-CAPI: Member.call_result)
-   StratifiedKFold.get_n_splits: call form "result" (n_splits): Member has no call keeping a rows method's outputs in a RESULT (SHARED NEED W2-CAPI: Member.call_result)
-   GroupKFold.split: call form "result" (train, train_ends, test, test_ends): Member has no call keeping a rows method's outputs in a RESULT (SHARED NEED W2-CAPI: Member.call_result)
-   GroupKFold.get_n_splits: call form "result" (n_splits): Member has no call keeping a rows method's outputs in a RESULT (SHARED NEED W2-CAPI: Member.call_result)
-   StratifiedGroupKFold.split: call form "result" (train, train_ends, test, test_ends): Member has no call keeping a rows method's outputs in a RESULT (SHARED NEED W2-CAPI: Member.call_result)
-   StratifiedGroupKFold.get_n_splits: call form "result" (n_splits): Member has no call keeping a rows method's outputs in a RESULT (SHARED NEED W2-CAPI: Member.call_result)
-   TimeSeriesSplit.split: call form "result" (train, train_ends, test, test_ends): Member has no call keeping a rows method's outputs in a RESULT (SHARED NEED W2-CAPI: Member.call_result)
-   TimeSeriesSplit.get_n_splits: call form "result" (n_splits): Member has no call keeping a rows method's outputs in a RESULT (SHARED NEED W2-CAPI: Member.call_result)
-   LeaveOneOut.split: call form "result" (train, train_ends, test, test_ends): Member has no call keeping a rows method's outputs in a RESULT (SHARED NEED W2-CAPI: Member.call_result)
-   LeaveOneOut.get_n_splits: call form "result" (n_splits): Member has no call keeping a rows method's outputs in a RESULT (SHARED NEED W2-CAPI: Member.call_result)
-   LeavePOut.split: call form "result" (train, train_ends, test, test_ends): Member has no call keeping a rows method's outputs in a RESULT (SHARED NEED W2-CAPI: Member.call_result)
-   LeavePOut.get_n_splits: call form "result" (n_splits): Member has no call keeping a rows method's outputs in a RESULT (SHARED NEED W2-CAPI: Member.call_result)
-   LeaveOneGroupOut.split: call form "result" (train, train_ends, test, test_ends): Member has no call keeping a rows method's outputs in a RESULT (SHARED NEED W2-CAPI: Member.call_result)
-   LeaveOneGroupOut.get_n_splits: call form "result" (n_splits): Member has no call keeping a rows method's outputs in a RESULT (SHARED NEED W2-CAPI: Member.call_result)
-   LeavePGroupsOut.split: call form "result" (train, train_ends, test, test_ends): Member has no call keeping a rows method's outputs in a RESULT (SHARED NEED W2-CAPI: Member.call_result)
-   LeavePGroupsOut.get_n_splits: call form "result" (n_splits): Member has no call keeping a rows method's outputs in a RESULT (SHARED NEED W2-CAPI: Member.call_result)
-   PredefinedSplit.split: call form "result" (train, train_ends, test, test_ends): Member has no call keeping a rows method's outputs in a RESULT (SHARED NEED W2-CAPI: Member.call_result)
-   PredefinedSplit.get_n_splits: call form "result" (n_splits): Member has no call keeping a rows method's outputs in a RESULT (SHARED NEED W2-CAPI: Member.call_result)
-   ShuffleSplit.split: call form "result" (train, train_ends, test, test_ends): Member has no call keeping a rows method's outputs in a RESULT (SHARED NEED W2-CAPI: Member.call_result)
-   ShuffleSplit.get_n_splits: call form "result" (n_splits): Member has no call keeping a rows method's outputs in a RESULT (SHARED NEED W2-CAPI: Member.call_result)
-   GroupShuffleSplit.split: call form "result" (train, train_ends, test, test_ends): Member has no call keeping a rows method's outputs in a RESULT (SHARED NEED W2-CAPI: Member.call_result)
-   GroupShuffleSplit.get_n_splits: call form "result" (n_splits): Member has no call keeping a rows method's outputs in a RESULT (SHARED NEED W2-CAPI: Member.call_result)
-   StratifiedShuffleSplit.split: call form "result" (train, train_ends, test, test_ends): Member has no call keeping a rows method's outputs in a RESULT (SHARED NEED W2-CAPI: Member.call_result)
-   StratifiedShuffleSplit.get_n_splits: call form "result" (n_splits): Member has no call keeping a rows method's outputs in a RESULT (SHARED NEED W2-CAPI: Member.call_result)
-   RepeatedKFold.split: call form "result" (train, train_ends, test, test_ends): Member has no call keeping a rows method's outputs in a RESULT (SHARED NEED W2-CAPI: Member.call_result)
-   RepeatedKFold.get_n_splits: call form "result" (n_splits): Member has no call keeping a rows method's outputs in a RESULT (SHARED NEED W2-CAPI: Member.call_result)
-   RepeatedStratifiedKFold.split: call form "result" (train, train_ends, test, test_ends): Member has no call keeping a rows method's outputs in a RESULT (SHARED NEED W2-CAPI: Member.call_result)
-   RepeatedStratifiedKFold.get_n_splits: call form "result" (n_splits): Member has no call keeping a rows method's outputs in a RESULT (SHARED NEED W2-CAPI: Member.call_result)
+   Pelt.fit_predict: call form "result" (breakpoints): a fit through call_named (Member.fit_result): no generated wrapper yet
+   DiffusionMap.pseudotime: its keywords n_dcs have no Mojo form here (the core's defaults hold)
+   KFold.split: call form "result" (train, train_ends, test, test_ends): takes y: the Mojo call_named wrapper passes X only
+   KFold.get_n_splits: call form "result" (n_splits): takes y: the Mojo call_named wrapper passes X only
+   StratifiedKFold.split: call form "result" (train, train_ends, test, test_ends): takes y: the Mojo call_named wrapper passes X only
+   StratifiedKFold.get_n_splits: call form "result" (n_splits): takes y: the Mojo call_named wrapper passes X only
+   GroupKFold.split: call form "result" (train, train_ends, test, test_ends): takes y: the Mojo call_named wrapper passes X only
+   GroupKFold.get_n_splits: call form "result" (n_splits): takes y: the Mojo call_named wrapper passes X only
+   StratifiedGroupKFold.split: call form "result" (train, train_ends, test, test_ends): takes y: the Mojo call_named wrapper passes X only
+   StratifiedGroupKFold.get_n_splits: call form "result" (n_splits): takes y: the Mojo call_named wrapper passes X only
+   TimeSeriesSplit.split: call form "result" (train, train_ends, test, test_ends): takes y: the Mojo call_named wrapper passes X only
+   TimeSeriesSplit.get_n_splits: call form "result" (n_splits): takes y: the Mojo call_named wrapper passes X only
+   LeaveOneOut.split: call form "result" (train, train_ends, test, test_ends): takes y: the Mojo call_named wrapper passes X only
+   LeaveOneOut.get_n_splits: call form "result" (n_splits): takes y: the Mojo call_named wrapper passes X only
+   LeavePOut.split: call form "result" (train, train_ends, test, test_ends): takes y: the Mojo call_named wrapper passes X only
+   LeavePOut.get_n_splits: call form "result" (n_splits): takes y: the Mojo call_named wrapper passes X only
+   LeaveOneGroupOut.split: call form "result" (train, train_ends, test, test_ends): takes y: the Mojo call_named wrapper passes X only
+   LeaveOneGroupOut.get_n_splits: call form "result" (n_splits): takes y: the Mojo call_named wrapper passes X only
+   LeavePGroupsOut.split: call form "result" (train, train_ends, test, test_ends): takes y: the Mojo call_named wrapper passes X only
+   LeavePGroupsOut.get_n_splits: call form "result" (n_splits): takes y: the Mojo call_named wrapper passes X only
+   PredefinedSplit.split: call form "result" (train, train_ends, test, test_ends): takes y: the Mojo call_named wrapper passes X only
+   PredefinedSplit.get_n_splits: call form "result" (n_splits): takes y: the Mojo call_named wrapper passes X only
+   ShuffleSplit.split: call form "result" (train, train_ends, test, test_ends): takes y: the Mojo call_named wrapper passes X only
+   ShuffleSplit.get_n_splits: call form "result" (n_splits): takes y: the Mojo call_named wrapper passes X only
+   GroupShuffleSplit.split: call form "result" (train, train_ends, test, test_ends): takes y: the Mojo call_named wrapper passes X only
+   GroupShuffleSplit.get_n_splits: call form "result" (n_splits): takes y: the Mojo call_named wrapper passes X only
+   StratifiedShuffleSplit.split: call form "result" (train, train_ends, test, test_ends): takes y: the Mojo call_named wrapper passes X only
+   StratifiedShuffleSplit.get_n_splits: call form "result" (n_splits): takes y: the Mojo call_named wrapper passes X only
+   RepeatedKFold.split: call form "result" (train, train_ends, test, test_ends): takes y: the Mojo call_named wrapper passes X only
+   RepeatedKFold.get_n_splits: call form "result" (n_splits): takes y: the Mojo call_named wrapper passes X only
+   RepeatedStratifiedKFold.split: call form "result" (train, train_ends, test, test_ends): takes y: the Mojo call_named wrapper passes X only
+   RepeatedStratifiedKFold.get_n_splits: call form "result" (n_splits): takes y: the Mojo call_named wrapper passes X only
    KalmanFilter.filter_information: its keywords initial_information_vector, initial_information_matrix have no Mojo form here (the core's defaults hold)
    UnobservedComponents.fit: a method without X: Mojo's method forms take X (List[Float32])
    UnobservedComponents.param_names: a text attribute (or one whose dtype the read decides): no Member accessor for it
@@ -405,19 +392,13 @@ One public call is one member operation (serial by nature; the member's RUN is p
    RandomSurvivalForest.predict: its keywords numeric_mode have no Mojo form here (the core's defaults hold)
    RandomSurvivalForest.predict_cumulative_hazard_function: its keywords numeric_mode have no Mojo form here (the core's defaults hold)
    RandomSurvivalForest.predict_survival_function: its keywords numeric_mode have no Mojo form here (the core's defaults hold)
-   DecisionTreeClassifier.predict_with_leaves: call form "result" (prediction, leaves): Member has no call keeping a rows method's outputs in a RESULT (SHARED NEED W2-CAPI: Member.call_result)
    DecisionTreeClassifier.inference_engine_: a text attribute (or one whose dtype the read decides): no Member accessor for it
-   DecisionTreeRegressor.predict_with_leaves: call form "result" (prediction, leaves): Member has no call keeping a rows method's outputs in a RESULT (SHARED NEED W2-CAPI: Member.call_result)
    DecisionTreeRegressor.inference_engine_: a text attribute (or one whose dtype the read decides): no Member accessor for it
-   RandomTreesEmbedding.fit_transform: call form "result" (embedding): Member has no call keeping a rows method's outputs in a RESULT (SHARED NEED W2-CAPI: Member.call_result)
+   RandomTreesEmbedding.fit_transform: call form "result" (embedding): takes y: the Mojo call_named wrapper passes X only
    RandomTreesEmbedding.forest_: C path: AttributeError: mojolearn core C API: forest_ is not served yet (a fitted ExtraTreesRegressor object; owed: an estimator-valued attribute handing out a state handle of the embedding's forest, C_LIBRARY_PASS3_SPEC.md 3.3)
    NMF.fit_transform: the fit keywords are not offered on it (Member.fit_output takes none)
    FastICA.transform: its keywords copy are not offered (the core's defaults hold)
    FastICA.inverse_transform: its keywords copy are not offered (the core's defaults hold)
-   FactorAnalysis.get_covariance: call form "result" (outputs sized by the data or the keywords): Member has no call keeping a rows method's outputs in a RESULT (SHARED NEED W2-CAPI: Member.call_result)
-   FactorAnalysis.get_precision: call form "result" (outputs sized by the data or the keywords): Member has no call keeping a rows method's outputs in a RESULT (SHARED NEED W2-CAPI: Member.call_result)
-   MinCovDet.get_precision: call form "result" (outputs sized by the data or the keywords): Member has no call keeping a rows method's outputs in a RESULT (SHARED NEED W2-CAPI: Member.call_result)
-   EllipticEnvelope.get_precision: call form "result" (outputs sized by the data or the keywords): Member has no call keeping a rows method's outputs in a RESULT (SHARED NEED W2-CAPI: Member.call_result)
    LatentDirichletAllocation.transform: its keywords normalize are not offered (the core's defaults hold)
    LatentDirichletAllocation.perplexity: a scalar query: no Member call for it
    MDS.fit_transform: the fit keywords are not offered on it (Member.fit_output takes none)
@@ -426,8 +407,6 @@ One public call is one member operation (serial by nature; the member's RUN is p
    LocalOutlierFactor.predict: an output of dtype I64 has no Mojo form here
    OneClassSVM.fit_predict: an output of dtype I64 has no Mojo form here
    OneClassSVM.predict: an output of dtype I64 has no Mojo form here
-   SVGP.predict_f: call form "result" (mean, var): Member has no call keeping a rows method's outputs in a RESULT (SHARED NEED W2-CAPI: Member.call_result)
-   SVGP.predict_y: call form "result" (mean, var): Member has no call keeping a rows method's outputs in a RESULT (SHARED NEED W2-CAPI: Member.call_result)
    SVGP.precision_: a text attribute (or one whose dtype the read decides): no Member accessor for it
    SimpleKriging: its conformance construct values x, y, z have no Mojo argument here
    OrdinaryKriging: its conformance construct values x, y, z have no Mojo argument here
@@ -754,6 +733,12 @@ struct IVFPQIndex(Movable):
         """`fit`: X -> self."""
         self.member.fit(f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), 0)
 
+    def search(mut self, x: List[Float32], rows: Int, cols: Int) raises -> NamedOutputs:
+        """`search` (the Python method search): its outputs (distances, indices) by name, kept in the core's RESULT."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        return self.member.call_result(MEMBER_OP_PREDICT, 5, f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), keys, values)
+
     def n_features_in_(self) raises -> Int:
         """Number of features seen at `fit` (shape scalar, I64)."""
         return self.member.attribute_int(String("n_features_in_"))
@@ -870,6 +855,12 @@ struct IVFSQIndex(Movable):
         """`fit`: X -> self."""
         self.member.fit(f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), 0)
 
+    def search(mut self, x: List[Float32], rows: Int, cols: Int) raises -> NamedOutputs:
+        """`search` (the Python method search): its outputs (distances, indices) by name, kept in the core's RESULT."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        return self.member.call_result(MEMBER_OP_PREDICT, 5, f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), keys, values)
+
     def n_features_in_(self) raises -> Int:
         """Number of features seen at `fit` (shape scalar, I64)."""
         return self.member.attribute_int(String("n_features_in_"))
@@ -975,6 +966,12 @@ struct IVFRaBitQIndex(Movable):
     def fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X -> self."""
         self.member.fit(f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), 0)
+
+    def search(mut self, x: List[Float32], rows: Int, cols: Int) raises -> NamedOutputs:
+        """`search` (the Python method search): its outputs (distances, indices) by name, kept in the core's RESULT."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        return self.member.call_result(MEMBER_OP_PREDICT, 5, f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), keys, values)
 
     def n_features_in_(self) raises -> Int:
         """Number of features seen at `fit` (shape scalar, I64)."""
@@ -1089,6 +1086,12 @@ struct CagraIndex(Movable):
     def fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X -> self."""
         self.member.fit(f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), 0)
+
+    def search(mut self, x: List[Float32], rows: Int, cols: Int) raises -> NamedOutputs:
+        """`search` (the Python method search): its outputs (distances, indices) by name, kept in the core's RESULT."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        return self.member.call_result(MEMBER_OP_PREDICT, 5, f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), keys, values)
 
     def n_features_in_(self) raises -> Int:
         """Number of features seen at `fit` (shape scalar, I64)."""
@@ -3076,6 +3079,12 @@ struct EmpiricalCovariance(Movable):
         """`mahalanobis`: X -> F32[n]."""
         return apply_float32(self.member, MEMBER_OP_SCORE_SAMPLES, x, rows, cols)
 
+    def get_precision(mut self) raises -> NamedOutputs:
+        """`get_precision` (the Python method get_precision): its outputs (get_precision) by name, kept in the core's RESULT."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        return self.member.call_result(MEMBER_OP_PREDICT, 2, MemberMatrix(), MemberMatrix(), MemberMatrix(), keys, values)
+
     def location_(self) raises -> List[Float32]:
         """The estimated location (zero with assume_centered) (shape [d], F32)."""
         return self.member.attribute_f32(String("location_"))
@@ -3162,6 +3171,12 @@ struct ShrunkCovariance(Movable):
         """`mahalanobis`: X -> F32[n]."""
         return apply_float32(self.member, MEMBER_OP_SCORE_SAMPLES, x, rows, cols)
 
+    def get_precision(mut self) raises -> NamedOutputs:
+        """`get_precision` (the Python method get_precision): its outputs (get_precision) by name, kept in the core's RESULT."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        return self.member.call_result(MEMBER_OP_PREDICT, 2, MemberMatrix(), MemberMatrix(), MemberMatrix(), keys, values)
+
     def location_(self) raises -> List[Float32]:
         """The estimated location (shape [d], F32)."""
         return self.member.attribute_f32(String("location_"))
@@ -3247,6 +3262,12 @@ struct LedoitWolf(Movable):
     def mahalanobis(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
         """`mahalanobis`: X -> F32[n]."""
         return apply_float32(self.member, MEMBER_OP_SCORE_SAMPLES, x, rows, cols)
+
+    def get_precision(mut self) raises -> NamedOutputs:
+        """`get_precision` (the Python method get_precision): its outputs (get_precision) by name, kept in the core's RESULT."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        return self.member.call_result(MEMBER_OP_PREDICT, 2, MemberMatrix(), MemberMatrix(), MemberMatrix(), keys, values)
 
     def location_(self) raises -> List[Float32]:
         """The estimated location (shape [d], F32)."""
@@ -3335,6 +3356,12 @@ struct OAS(Movable):
     def mahalanobis(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
         """`mahalanobis`: X -> F32[n]."""
         return apply_float32(self.member, MEMBER_OP_SCORE_SAMPLES, x, rows, cols)
+
+    def get_precision(mut self) raises -> NamedOutputs:
+        """`get_precision` (the Python method get_precision): its outputs (get_precision) by name, kept in the core's RESULT."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        return self.member.call_result(MEMBER_OP_PREDICT, 2, MemberMatrix(), MemberMatrix(), MemberMatrix(), keys, values)
 
     def location_(self) raises -> List[Float32]:
         """The estimated location (shape [d], F32)."""
@@ -4013,6 +4040,15 @@ struct KernelDensity(Movable):
     def score(mut self, x: List[Float32], rows: Int, cols: Int) raises -> Float64:
         """`score`: X -> F64."""
         return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix())
+
+    def sample(mut self, *, n_samples: Optional[Int] = None) raises -> NamedOutputs:
+        """`sample` (the Python method sample): its outputs (sample) by name, kept in the core's RESULT."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        if n_samples:
+            keys.append(String("n_samples"))
+            values.append(named_int(n_samples.value()))
+        return self.member.call_result(MEMBER_OP_PREDICT, 70, MemberMatrix(), MemberMatrix(), MemberMatrix(), keys, values)
 
     def n_samples_fit_(self) raises -> Int:
         """Number of training rows (shape scalar, I64)."""
@@ -6660,6 +6696,12 @@ struct ExtraTreesClassifier(Movable):
         """`staged_predict`: X -> F32[n,t*o]."""
         return query_float32(self.member, MEMBER_OP_PREDICT, 77, x, rows, cols)
 
+    def predict_with_leaves(mut self, x: List[Float32], rows: Int, cols: Int) raises -> NamedOutputs:
+        """`predict_with_leaves` (the Python method predict_with_leaves): its outputs (prediction, leaves) by name, kept in the core's RESULT."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        return self.member.call_result(MEMBER_OP_PREDICT, 78, f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), keys, values)
+
     def n_features_in_(self) raises -> Int:
         """Number of features seen in `fit` (shape scalar, I64)."""
         return self.member.attribute_int(String("n_features_in_"))
@@ -6807,6 +6849,12 @@ struct ExtraTreesRegressor(Movable):
     def staged_predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
         """`staged_predict`: X -> F32[n,t*o]."""
         return query_float32(self.member, MEMBER_OP_PREDICT, 77, x, rows, cols)
+
+    def predict_with_leaves(mut self, x: List[Float32], rows: Int, cols: Int) raises -> NamedOutputs:
+        """`predict_with_leaves` (the Python method predict_with_leaves): its outputs (prediction, leaves) by name, kept in the core's RESULT."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        return self.member.call_result(MEMBER_OP_PREDICT, 78, f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), keys, values)
 
     def n_features_in_(self) raises -> Int:
         """Number of features seen in `fit` (shape scalar, I64)."""
@@ -7388,6 +7436,15 @@ struct AutoTheta(Movable):
         """This estimator over a state the core made and named AutoTheta (`load`, `clone`)."""
         self.member = wrapped^
 
+    def predict(mut self, *, h: Optional[Int] = None) raises -> NamedOutputs:
+        """`predict` (the Python method predict): its outputs (predict) by name, kept in the core's RESULT."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        if h:
+            keys.append(String("h"))
+            values.append(named_int(h.value()))
+        return self.member.call_result(MEMBER_OP_PREDICT, -1, MemberMatrix(), MemberMatrix(), MemberMatrix(), keys, values)
+
     def info_(self) raises -> List[Float32]:
         """Per-series fit summary; column 4 is the index of the chosen model in ("STM", "OTM", "DSTM", "DOTM") (shape [s,8], F32)."""
         return self.member.attribute_f32(String("info_"))
@@ -7455,6 +7512,15 @@ struct Theta(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named Theta (`load`, `clone`)."""
         self.member = wrapped^
+
+    def predict(mut self, *, h: Optional[Int] = None) raises -> NamedOutputs:
+        """`predict` (the Python method predict): its outputs (predict) by name, kept in the core's RESULT."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        if h:
+            keys.append(String("h"))
+            values.append(named_int(h.value()))
+        return self.member.call_result(MEMBER_OP_PREDICT, -1, MemberMatrix(), MemberMatrix(), MemberMatrix(), keys, values)
 
     def info_(self) raises -> List[Float32]:
         """Per-series fit summary; column 4 is the index of the chosen model in ("STM", "OTM", "DSTM", "DOTM") (shape [s,8], F32)."""
@@ -7524,6 +7590,15 @@ struct OptimizedTheta(Movable):
         """This estimator over a state the core made and named OptimizedTheta (`load`, `clone`)."""
         self.member = wrapped^
 
+    def predict(mut self, *, h: Optional[Int] = None) raises -> NamedOutputs:
+        """`predict` (the Python method predict): its outputs (predict) by name, kept in the core's RESULT."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        if h:
+            keys.append(String("h"))
+            values.append(named_int(h.value()))
+        return self.member.call_result(MEMBER_OP_PREDICT, -1, MemberMatrix(), MemberMatrix(), MemberMatrix(), keys, values)
+
     def info_(self) raises -> List[Float32]:
         """Per-series fit summary; column 4 is the index of the chosen model in ("STM", "OTM", "DSTM", "DOTM") (shape [s,8], F32)."""
         return self.member.attribute_f32(String("info_"))
@@ -7592,6 +7667,15 @@ struct DynamicTheta(Movable):
         """This estimator over a state the core made and named DynamicTheta (`load`, `clone`)."""
         self.member = wrapped^
 
+    def predict(mut self, *, h: Optional[Int] = None) raises -> NamedOutputs:
+        """`predict` (the Python method predict): its outputs (predict) by name, kept in the core's RESULT."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        if h:
+            keys.append(String("h"))
+            values.append(named_int(h.value()))
+        return self.member.call_result(MEMBER_OP_PREDICT, -1, MemberMatrix(), MemberMatrix(), MemberMatrix(), keys, values)
+
     def info_(self) raises -> List[Float32]:
         """Per-series fit summary; column 4 is the index of the chosen model in ("STM", "OTM", "DSTM", "DOTM") (shape [s,8], F32)."""
         return self.member.attribute_f32(String("info_"))
@@ -7659,6 +7743,15 @@ struct DynamicOptimizedTheta(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named DynamicOptimizedTheta (`load`, `clone`)."""
         self.member = wrapped^
+
+    def predict(mut self, *, h: Optional[Int] = None) raises -> NamedOutputs:
+        """`predict` (the Python method predict): its outputs (predict) by name, kept in the core's RESULT."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        if h:
+            keys.append(String("h"))
+            values.append(named_int(h.value()))
+        return self.member.call_result(MEMBER_OP_PREDICT, -1, MemberMatrix(), MemberMatrix(), MemberMatrix(), keys, values)
 
     def info_(self) raises -> List[Float32]:
         """Per-series fit summary; column 4 is the index of the chosen model in ("STM", "OTM", "DSTM", "DOTM") (shape [s,8], F32)."""
@@ -7730,6 +7823,15 @@ struct ETS(Movable):
         """This estimator over a state the core made and named ETS (`load`, `clone`)."""
         self.member = wrapped^
 
+    def predict(mut self, *, h: Optional[Int] = None) raises -> NamedOutputs:
+        """`predict` (the Python method predict): its outputs (predict) by name, kept in the core's RESULT."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        if h:
+            keys.append(String("h"))
+            values.append(named_int(h.value()))
+        return self.member.call_result(MEMBER_OP_PREDICT, -1, MemberMatrix(), MemberMatrix(), MemberMatrix(), keys, values)
+
     def info_(self) raises -> List[Float32]:
         """Per-series fit summary (shape [s,10], F32)."""
         return self.member.attribute_f32(String("info_"))
@@ -7800,6 +7902,15 @@ struct DampedETS(Movable):
         """This estimator over a state the core made and named DampedETS (`load`, `clone`)."""
         self.member = wrapped^
 
+    def predict(mut self, *, h: Optional[Int] = None) raises -> NamedOutputs:
+        """`predict` (the Python method predict): its outputs (predict) by name, kept in the core's RESULT."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        if h:
+            keys.append(String("h"))
+            values.append(named_int(h.value()))
+        return self.member.call_result(MEMBER_OP_PREDICT, -1, MemberMatrix(), MemberMatrix(), MemberMatrix(), keys, values)
+
     def info_(self) raises -> List[Float32]:
         """Per-series fit summary (shape [s,10], F32)."""
         return self.member.attribute_f32(String("info_"))
@@ -7842,12 +7953,12 @@ struct CrostonClassic(Movable):
 
     var member: Member
 
-    def __init__(out self, alias: Optional[String] = None, numeric_mode: Optional[String] = None) raises:
+    def __init__(out self, alias_value: Optional[String] = None, numeric_mode: Optional[String] = None) raises:
         """Croston's method for intermittent demand (the Python class's parameters, names, order and defaults)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         keys.append(String("alias"))
-        values.append(named_opt_text(alias))
+        values.append(named_opt_text(alias_value))
         keys.append(String("numeric_mode"))
         values.append(named_opt_text(numeric_mode))
         self.member = Member(String("CrostonClassic"), keys^, values^)
@@ -7855,6 +7966,15 @@ struct CrostonClassic(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named CrostonClassic (`load`, `clone`)."""
         self.member = wrapped^
+
+    def predict(mut self, *, h: Optional[Int] = None) raises -> NamedOutputs:
+        """`predict` (the Python method predict): its outputs (predict) by name, kept in the core's RESULT."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        if h:
+            keys.append(String("h"))
+            values.append(named_int(h.value()))
+        return self.member.call_result(MEMBER_OP_PREDICT, -1, MemberMatrix(), MemberMatrix(), MemberMatrix(), keys, values)
 
     def mean_(self) raises -> List[Float32]:
         """The fitted demand rate of each series; the point forecast (shape [s], F32)."""
@@ -7898,12 +8018,12 @@ struct CrostonOptimized(Movable):
 
     var member: Member
 
-    def __init__(out self, alias: Optional[String] = None, numeric_mode: Optional[String] = None) raises:
+    def __init__(out self, alias_value: Optional[String] = None, numeric_mode: Optional[String] = None) raises:
         """Croston's method with optimized smoothing parameters (the Python class's parameters, names, order and defaults)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         keys.append(String("alias"))
-        values.append(named_opt_text(alias))
+        values.append(named_opt_text(alias_value))
         keys.append(String("numeric_mode"))
         values.append(named_opt_text(numeric_mode))
         self.member = Member(String("CrostonOptimized"), keys^, values^)
@@ -7911,6 +8031,15 @@ struct CrostonOptimized(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named CrostonOptimized (`load`, `clone`)."""
         self.member = wrapped^
+
+    def predict(mut self, *, h: Optional[Int] = None) raises -> NamedOutputs:
+        """`predict` (the Python method predict): its outputs (predict) by name, kept in the core's RESULT."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        if h:
+            keys.append(String("h"))
+            values.append(named_int(h.value()))
+        return self.member.call_result(MEMBER_OP_PREDICT, -1, MemberMatrix(), MemberMatrix(), MemberMatrix(), keys, values)
 
     def mean_(self) raises -> List[Float32]:
         """The fitted demand rate of each series; the point forecast (shape [s], F32)."""
@@ -7954,12 +8083,12 @@ struct CrostonSBA(Movable):
 
     var member: Member
 
-    def __init__(out self, alias: Optional[String] = None, numeric_mode: Optional[String] = None) raises:
+    def __init__(out self, alias_value: Optional[String] = None, numeric_mode: Optional[String] = None) raises:
         """Syntetos-Boylan approximation (SBA) of Croston's method (the Python class's parameters, names, order and defaults)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         keys.append(String("alias"))
-        values.append(named_opt_text(alias))
+        values.append(named_opt_text(alias_value))
         keys.append(String("numeric_mode"))
         values.append(named_opt_text(numeric_mode))
         self.member = Member(String("CrostonSBA"), keys^, values^)
@@ -7967,6 +8096,15 @@ struct CrostonSBA(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named CrostonSBA (`load`, `clone`)."""
         self.member = wrapped^
+
+    def predict(mut self, *, h: Optional[Int] = None) raises -> NamedOutputs:
+        """`predict` (the Python method predict): its outputs (predict) by name, kept in the core's RESULT."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        if h:
+            keys.append(String("h"))
+            values.append(named_int(h.value()))
+        return self.member.call_result(MEMBER_OP_PREDICT, -1, MemberMatrix(), MemberMatrix(), MemberMatrix(), keys, values)
 
     def mean_(self) raises -> List[Float32]:
         """The fitted demand rate of each series; the point forecast (shape [s], F32)."""
@@ -8035,6 +8173,42 @@ struct GARCH(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named GARCH (`load`, `clone`)."""
         self.member = wrapped^
+
+    def forecast(mut self, *, horizon: Optional[Int] = None, method: Optional[String] = None, simulations: Optional[Int] = None, seed: Optional[Int] = None) raises -> NamedOutputs:
+        """`forecast` (the Python method forecast): its outputs (forecast) by name, kept in the core's RESULT."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        if horizon:
+            keys.append(String("horizon"))
+            values.append(named_int(horizon.value()))
+        if method:
+            keys.append(String("method"))
+            values.append(named_text(method.value()))
+        if simulations:
+            keys.append(String("simulations"))
+            values.append(named_int(simulations.value()))
+        if seed:
+            keys.append(String("seed"))
+            values.append(named_int(seed.value()))
+        return self.member.call_result(MEMBER_OP_PREDICT, -1, MemberMatrix(), MemberMatrix(), MemberMatrix(), keys, values)
+
+    def simulate(mut self, *, nobs: Optional[Int] = None, burn: Optional[Int] = None, simulations: Optional[Int] = None, seed: Optional[Int] = None) raises -> NamedOutputs:
+        """`simulate` (the Python method simulate): its outputs (values, volatility) by name, kept in the core's RESULT."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        if nobs:
+            keys.append(String("nobs"))
+            values.append(named_int(nobs.value()))
+        if burn:
+            keys.append(String("burn"))
+            values.append(named_int(burn.value()))
+        if simulations:
+            keys.append(String("simulations"))
+            values.append(named_int(simulations.value()))
+        if seed:
+            keys.append(String("seed"))
+            values.append(named_int(seed.value()))
+        return self.member.call_result(MEMBER_OP_PREDICT, 1, MemberMatrix(), MemberMatrix(), MemberMatrix(), keys, values)
 
     def params_(self) raises -> List[Float32]:
         """``mu, omega, alpha[1..p], gamma[1..o], beta[1..q]`` per series, then ``nu`` (the degrees of freedom) with Student's t errors (shape [s,c], F32)."""
@@ -8318,6 +8492,48 @@ struct ExponentialSmoothing(Movable):
         """This estimator over a state the core made and named ExponentialSmoothing (`load`, `clone`)."""
         self.member = wrapped^
 
+    def predict(mut self, *, start: Optional[Int] = None) raises -> NamedOutputs:
+        """`predict` (the Python method predict): its outputs (predict) by name, kept in the core's RESULT."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        if start:
+            keys.append(String("start"))
+            values.append(named_int(start.value()))
+        return self.member.call_result(MEMBER_OP_PREDICT, -1, MemberMatrix(), MemberMatrix(), MemberMatrix(), keys, values)
+
+    def forecast(mut self, *, h: Optional[Int] = None) raises -> NamedOutputs:
+        """`forecast` (the Python method forecast): its outputs (forecast) by name, kept in the core's RESULT."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        if h:
+            keys.append(String("h"))
+            values.append(named_int(h.value()))
+        return self.member.call_result(MEMBER_OP_PREDICT, 1, MemberMatrix(), MemberMatrix(), MemberMatrix(), keys, values)
+
+    def score(mut self) raises -> NamedOutputs:
+        """`score` (the Python method score): its outputs (score) by name, kept in the core's RESULT."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        return self.member.call_result(MEMBER_OP_PREDICT, 2, MemberMatrix(), MemberMatrix(), MemberMatrix(), keys, values)
+
+    def get_level(mut self) raises -> NamedOutputs:
+        """`get_level` (the Python method get_level): its outputs (get_level) by name, kept in the core's RESULT."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        return self.member.call_result(MEMBER_OP_PREDICT, 3, MemberMatrix(), MemberMatrix(), MemberMatrix(), keys, values)
+
+    def get_trend(mut self) raises -> NamedOutputs:
+        """`get_trend` (the Python method get_trend): its outputs (get_trend) by name, kept in the core's RESULT."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        return self.member.call_result(MEMBER_OP_PREDICT, 4, MemberMatrix(), MemberMatrix(), MemberMatrix(), keys, values)
+
+    def get_season(mut self) raises -> NamedOutputs:
+        """`get_season` (the Python method get_season): its outputs (get_season) by name, kept in the core's RESULT."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        return self.member.call_result(MEMBER_OP_PREDICT, 5, MemberMatrix(), MemberMatrix(), MemberMatrix(), keys, values)
+
     def level_(self) raises -> List[Float32]:
         """Fitted level component, one row per series (shape [s,t], F32)."""
         return self.member.attribute_f32(String("level_"))
@@ -8405,6 +8621,24 @@ struct AutoARIMA(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named AutoARIMA (`load`, `clone`)."""
         self.member = wrapped^
+
+    def predict(mut self, *, start: Optional[Int] = None) raises -> NamedOutputs:
+        """`predict` (the Python method predict): its outputs (predict) by name, kept in the core's RESULT."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        if start:
+            keys.append(String("start"))
+            values.append(named_int(start.value()))
+        return self.member.call_result(MEMBER_OP_PREDICT, -1, MemberMatrix(), MemberMatrix(), MemberMatrix(), keys, values)
+
+    def forecast(mut self, *, nsteps: Optional[Int] = None) raises -> NamedOutputs:
+        """`forecast` (the Python method forecast): its outputs (forecast) by name, kept in the core's RESULT."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        if nsteps:
+            keys.append(String("nsteps"))
+            values.append(named_int(nsteps.value()))
+        return self.member.call_result(MEMBER_OP_PREDICT, 1, MemberMatrix(), MemberMatrix(), MemberMatrix(), keys, values)
 
     def d_(self) raises -> List[Float64]:
         """Differencing order chosen for each series. Set by search (shape [s], I64)."""
@@ -8605,6 +8839,12 @@ struct RandomForestClassifier(Movable):
         """`staged_predict`: X -> F32[n,t*o]."""
         return query_float32(self.member, MEMBER_OP_PREDICT, 77, x, rows, cols)
 
+    def predict_with_leaves(mut self, x: List[Float32], rows: Int, cols: Int) raises -> NamedOutputs:
+        """`predict_with_leaves` (the Python method predict_with_leaves): its outputs (prediction, leaves) by name, kept in the core's RESULT."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        return self.member.call_result(MEMBER_OP_PREDICT, 78, f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), keys, values)
+
     def fit_loop_(self) raises -> List[Float64]:
         """The number of trees the last fit's loop built and the time in milliseconds the loop took (shape [2], F64)."""
         return self.member.attribute_f64(String("fit_loop_"))
@@ -8777,6 +9017,12 @@ struct RandomForestRegressor(Movable):
     def staged_predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
         """`staged_predict`: X -> F32[n,t*o]."""
         return query_float32(self.member, MEMBER_OP_PREDICT, 77, x, rows, cols)
+
+    def predict_with_leaves(mut self, x: List[Float32], rows: Int, cols: Int) raises -> NamedOutputs:
+        """`predict_with_leaves` (the Python method predict_with_leaves): its outputs (prediction, leaves) by name, kept in the core's RESULT."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        return self.member.call_result(MEMBER_OP_PREDICT, 78, f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), keys, values)
 
     def fit_loop_(self) raises -> List[Float64]:
         """The number of trees the last fit's loop built and the time in milliseconds the loop took (shape [2], F64)."""
@@ -10412,6 +10658,12 @@ struct GaussianProcessRegressor(Movable):
         """`score`: X, y -> F64."""
         return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix())
 
+    def predict_cov(mut self, x: List[Float32], rows: Int, cols: Int) raises -> NamedOutputs:
+        """`predict_cov` (the Python method predict_cov): its outputs (cov, mean) by name, kept in the core's RESULT."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        return self.member.call_result(MEMBER_OP_PREDICT, 1, f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), keys, values)
+
     def log_marginal_likelihood(mut self, *, eval_gradient: Optional[Bool] = None, clone_kernel: Optional[Bool] = None) raises -> NamedOutputs:
         """`log_marginal_likelihood` (the Python method log_marginal_likelihood) through the core's call_named: its RESULT's fields by name."""
         var keys = List[String]()
@@ -10577,6 +10829,12 @@ struct GaussianProcessClassifier(Movable):
     def score(mut self, x: List[Float32], y: List[String], rows: Int, cols: Int) raises -> Float64:
         """`score`: X, y -> F64."""
         return self.member.score_text(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), y, MemberMatrix())
+
+    def latent_mean_and_variance(mut self, x: List[Float32], rows: Int, cols: Int) raises -> NamedOutputs:
+        """`latent_mean_and_variance` (the Python method latent_mean_and_variance): its outputs (mean, var) by name, kept in the core's RESULT."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        return self.member.call_result(MEMBER_OP_PREDICT, 4, f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), keys, values)
 
     def log_marginal_likelihood(mut self, *, eval_gradient: Optional[Bool] = None, clone_kernel: Optional[Bool] = None) raises -> NamedOutputs:
         """`log_marginal_likelihood` (the Python method log_marginal_likelihood) through the core's call_named: its RESULT's fields by name."""
@@ -11694,6 +11952,21 @@ struct HDBSCAN(Movable):
     def membership_vector(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
         """`membership_vector`: X -> F32[n,c]."""
         return query_float32(self.member, MEMBER_OP_TRANSFORM, 105, x, rows, cols)
+
+    def approximate_predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> NamedOutputs:
+        """`approximate_predict` (the Python method approximate_predict): its outputs (labels, probabilities) by name, kept in the core's RESULT."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        return self.member.call_result(MEMBER_OP_PREDICT, -1, f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), keys, values)
+
+    def all_points_membership_vectors(mut self, *, batch_size: Optional[Int] = None) raises -> NamedOutputs:
+        """`all_points_membership_vectors` (the Python method all_points_membership_vectors): its outputs (all_points_membership_vectors) by name, kept in the core's RESULT."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        if batch_size:
+            keys.append(String("batch_size"))
+            values.append(named_int(batch_size.value()))
+        return self.member.call_result(MEMBER_OP_TRANSFORM, 106, MemberMatrix(), MemberMatrix(), MemberMatrix(), keys, values)
 
     def labels_(self) raises -> List[Float64]:
         """Cluster of each training point, or -1 for noise (shape [n], I32)."""
@@ -14692,6 +14965,15 @@ struct GaussianMixture(Movable):
         """`score`: X -> F64."""
         return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix())
 
+    def sample(mut self, *, n_samples: Optional[Int] = None) raises -> NamedOutputs:
+        """`sample` (the Python method sample): its outputs (x, y) by name, kept in the core's RESULT."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        if n_samples:
+            keys.append(String("n_samples"))
+            values.append(named_int(n_samples.value()))
+        return self.member.call_result(MEMBER_OP_PREDICT, 70, MemberMatrix(), MemberMatrix(), MemberMatrix(), keys, values)
+
     def weights_(self) raises -> List[Float32]:
         """Weight of each component (shape [k], F32)."""
         return self.member.attribute_f32(String("weights_"))
@@ -16156,6 +16438,15 @@ struct NearestNeighbors(Movable):
         """`fit`: X -> self."""
         self.member.fit(f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), 0)
 
+    def kneighbors(mut self, x: List[Float32], rows: Int, cols: Int, *, return_distance: Optional[Bool] = None) raises -> NamedOutputs:
+        """`kneighbors` (the Python method kneighbors): its outputs (distances, indices) by name, kept in the core's RESULT."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        if return_distance:
+            keys.append(String("return_distance"))
+            values.append(named_bool(return_distance.value()))
+        return self.member.call_result(MEMBER_OP_PREDICT, 1, f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), keys, values)
+
     def radius_neighbors(mut self, x: List[Float32], rows: Int, cols: Int, *, return_distance: Optional[Bool] = None, sort_results: Optional[Bool] = None) raises -> NamedOutputs:
         """`radius_neighbors` (the Python method radius_neighbors) through the core's call_named: its RESULT's fields by name."""
         var keys = List[String]()
@@ -16326,6 +16617,15 @@ struct KNeighborsClassifier(Movable):
         """`score`: X, y, sample_weight -> F64."""
         return self.member.score_text(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), y, weights_matrix(sample_weight, rows))
 
+    def kneighbors(mut self, x: List[Float32], rows: Int, cols: Int, *, return_distance: Optional[Bool] = None) raises -> NamedOutputs:
+        """`kneighbors` (the Python method kneighbors): its outputs (distances, indices) by name, kept in the core's RESULT."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        if return_distance:
+            keys.append(String("return_distance"))
+            values.append(named_bool(return_distance.value()))
+        return self.member.call_result(MEMBER_OP_PREDICT, 1, f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), keys, values)
+
     def radius_neighbors(mut self, x: List[Float32], rows: Int, cols: Int, *, return_distance: Optional[Bool] = None, sort_results: Optional[Bool] = None) raises -> NamedOutputs:
         """`radius_neighbors` (the Python method radius_neighbors) through the core's call_named: its RESULT's fields by name."""
         var keys = List[String]()
@@ -16467,6 +16767,15 @@ struct KNeighborsRegressor(Movable):
     def score(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, sample_weight: List[Float32], targets: Int = 1) raises -> Float64:
         """`score`: X, y, sample_weight -> F64."""
         return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, targets, "y"), weights_matrix(sample_weight, rows))
+
+    def kneighbors(mut self, x: List[Float32], rows: Int, cols: Int, *, return_distance: Optional[Bool] = None) raises -> NamedOutputs:
+        """`kneighbors` (the Python method kneighbors): its outputs (distances, indices) by name, kept in the core's RESULT."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        if return_distance:
+            keys.append(String("return_distance"))
+            values.append(named_bool(return_distance.value()))
+        return self.member.call_result(MEMBER_OP_PREDICT, 1, f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), keys, values)
 
     def radius_neighbors(mut self, x: List[Float32], rows: Int, cols: Int, *, return_distance: Optional[Bool] = None, sort_results: Optional[Bool] = None) raises -> NamedOutputs:
         """`radius_neighbors` (the Python method radius_neighbors) through the core's call_named: its RESULT's fields by name."""
@@ -16951,6 +17260,12 @@ struct IVFIndex(Movable):
     def extend(mut self, x: List[Float32], rows: Int, cols: Int) raises:
         """`extend`: X -> self."""
         self.member.update(MEMBER_OP_PARTIAL_FIT, f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), 0)
+
+    def search(mut self, x: List[Float32], rows: Int, cols: Int) raises -> NamedOutputs:
+        """`search` (the Python method search): its outputs (distances, indices) by name, kept in the core's RESULT."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        return self.member.call_result(MEMBER_OP_PREDICT, 5, f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), keys, values)
 
     def n_features_in_(self) raises -> Int:
         """Number of features seen at `fit` (shape scalar, I64)."""
@@ -22683,6 +22998,18 @@ struct DiffusionMap(Movable):
         self.member.fit_output(f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), 0, MEMBER_OP_TRANSFORM, out_matrix(out, size[0], size[1], MEMBER_F32))
         return out^
 
+    def pseudotime(mut self, *, root: Optional[Int] = None, n_branchings: Optional[Int] = None) raises -> NamedOutputs:
+        """`pseudotime` (the Python method pseudotime): its outputs (pseudotime) by name, kept in the core's RESULT."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        if root:
+            keys.append(String("root"))
+            values.append(named_int(root.value()))
+        if n_branchings:
+            keys.append(String("n_branchings"))
+            values.append(named_int(n_branchings.value()))
+        return self.member.call_result(MEMBER_OP_PREDICT, 80, MemberMatrix(), MemberMatrix(), MemberMatrix(), keys, values)
+
     def embedding_(self) raises -> List[Float32]:
         """The diffusion components (Scanpy's X_diffmap) (shape [n,c], F32)."""
         return self.member.attribute_f32(String("embedding_"))
@@ -25951,6 +26278,12 @@ struct DecisionTreeClassifier(Movable):
         """`staged_predict`: X -> F32[n,t*o]."""
         return query_float32(self.member, MEMBER_OP_PREDICT, 77, x, rows, cols)
 
+    def predict_with_leaves(mut self, x: List[Float32], rows: Int, cols: Int) raises -> NamedOutputs:
+        """`predict_with_leaves` (the Python method predict_with_leaves): its outputs (prediction, leaves) by name, kept in the core's RESULT."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        return self.member.call_result(MEMBER_OP_PREDICT, 78, f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), keys, values)
+
     def get_depth(mut self) raises -> Float64:
         """`get_depth` (the Python method get_depth) through the core's call_named: its number."""
         var keys = List[String]()
@@ -26113,6 +26446,12 @@ struct DecisionTreeRegressor(Movable):
     def staged_predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
         """`staged_predict`: X -> F32[n,t*o]."""
         return query_float32(self.member, MEMBER_OP_PREDICT, 77, x, rows, cols)
+
+    def predict_with_leaves(mut self, x: List[Float32], rows: Int, cols: Int) raises -> NamedOutputs:
+        """`predict_with_leaves` (the Python method predict_with_leaves): its outputs (prediction, leaves) by name, kept in the core's RESULT."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        return self.member.call_result(MEMBER_OP_PREDICT, 78, f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), keys, values)
 
     def get_depth(mut self) raises -> Float64:
         """`get_depth` (the Python method get_depth) through the core's call_named: its number."""
@@ -28344,6 +28683,18 @@ struct FactorAnalysis(Movable):
         """`score`: X -> F64."""
         return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix())
 
+    def get_covariance(mut self) raises -> NamedOutputs:
+        """`get_covariance` (the Python method get_covariance): its outputs (get_covariance) by name, kept in the core's RESULT."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        return self.member.call_result(MEMBER_OP_TRANSFORM, 1, MemberMatrix(), MemberMatrix(), MemberMatrix(), keys, values)
+
+    def get_precision(mut self) raises -> NamedOutputs:
+        """`get_precision` (the Python method get_precision): its outputs (get_precision) by name, kept in the core's RESULT."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        return self.member.call_result(MEMBER_OP_TRANSFORM, 2, MemberMatrix(), MemberMatrix(), MemberMatrix(), keys, values)
+
     def get_feature_names_out(mut self, *, input_features: Optional[List[String]] = None) raises -> List[String]:
         """`get_feature_names_out` (the Python method get_feature_names_out): the output feature names (the RESULT's TEXT field "names")."""
         var keys = List[String]()
@@ -29071,6 +29422,12 @@ struct MinCovDet(Movable):
         """`mahalanobis`: X -> F32[n]."""
         return query_float32(self.member, MEMBER_OP_SCORE_SAMPLES, 2, x, rows, cols)
 
+    def get_precision(mut self) raises -> NamedOutputs:
+        """`get_precision` (the Python method get_precision): its outputs (get_precision) by name, kept in the core's RESULT."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        return self.member.call_result(MEMBER_OP_TRANSFORM, 1, MemberMatrix(), MemberMatrix(), MemberMatrix(), keys, values)
+
     def location_(self) raises -> List[Float32]:
         """The robust location (shape [d], F32)."""
         return self.member.attribute_f32(String("location_"))
@@ -29199,6 +29556,12 @@ struct EllipticEnvelope(Movable):
     def mahalanobis(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
         """`mahalanobis`: X -> F32[n]."""
         return query_float32(self.member, MEMBER_OP_SCORE_SAMPLES, 2, x, rows, cols)
+
+    def get_precision(mut self) raises -> NamedOutputs:
+        """`get_precision` (the Python method get_precision): its outputs (get_precision) by name, kept in the core's RESULT."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        return self.member.call_result(MEMBER_OP_TRANSFORM, 1, MemberMatrix(), MemberMatrix(), MemberMatrix(), keys, values)
 
     def location_(self) raises -> List[Float32]:
         """The robust location (shape [d], F32)."""
@@ -32894,6 +33257,18 @@ struct SVGP(Movable):
     def score(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, sample_weight: List[Float32]) raises -> Float64:
         """`score`: X, y, sample_weight -> F64."""
         return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), weights_matrix(sample_weight, rows))
+
+    def predict_f(mut self, x: List[Float32], rows: Int, cols: Int) raises -> NamedOutputs:
+        """`predict_f` (the Python method predict_f): its outputs (mean, var) by name, kept in the core's RESULT."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        return self.member.call_result(MEMBER_OP_PREDICT, 104, f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), keys, values)
+
+    def predict_y(mut self, x: List[Float32], rows: Int, cols: Int) raises -> NamedOutputs:
+        """`predict_y` (the Python method predict_y): its outputs (mean, var) by name, kept in the core's RESULT."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        return self.member.call_result(MEMBER_OP_PREDICT, 105, f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), keys, values)
 
     def Z_(self) raises -> List[Float32]:
         """The inducing points (shape [m,d], F32)."""

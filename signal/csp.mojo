@@ -617,9 +617,13 @@ def csp_class_mean_cell(x: FP, codes: CspCodes, f: FP, w: Int, n: Int, c: Int, t
 #: component) holds only to the rounding of each word, |delta_a| <= eps32 / 2 |x_a|; the energy that rounding puts
 #: in a null direction is at most (eps32 / 2)^2 ||X||_F^2 = (eps32 / 2)^2 trace(G), and a pivoted Cholesky's
 #: largest remaining diagonal is within a factor C of its Schur complement's largest eigenvalue. A genuine direction
-#: of the data has an eigenvalue far above it (the bound is 1e-14 C of the trace). MNE's float64 tolerance (2 eps64
-#: max(C, N T) s_max on the singular values) has no float32 counterpart: on float32 words it would count the rounding
-#: as rank. Scale-relative (trace), float64 words on every column (core/d64_words.mojo: soft binary64 in an Apple
+#: of the data has an eigenvalue far above it (the bound is 1e-14 C of the trace). MNE 1.13.2's tolerance is
+#: C eps64 s_max on the singular values of the (channel-scaled) data (mne/rank.py:100-113, `tol="auto"`: no factor 2,
+#: the count of singular values min(C, N T) = C; the fixture log prints "2.2e-16 eps * 6 dim * s_max"). It has no
+#: float32 counterpart: on float32 words it counts the rounding as rank (an average reference of float32 words is
+#: rank C to MNE, rank C - 1 here). Mojolearn reads float32 words only, so this bound answers what MNE answers on
+#: the float64 data the words were rounded from, the data an MNE user holds (csp-fix, 2026-12-06: the tolerance was
+#: quoted as "2 eps64 max(C, N T) s_max"). Scale-relative (trace), float64 words on every column (core/d64_words.mojo: soft binary64 in an Apple
 #: kernel), the same pivots everywhere. (AUDIT FIX, audit-new-csp: was the float32 eigenvalues of the float32
 #: covariance against e_max C eps32, which cannot tell an EEG eigenvalue 1e-6 of the largest from rounding.)
 comptime CSP_RANK64_TOL = Float64(1.1920928955078125e-07) * Float64(1.1920928955078125e-07)
@@ -1090,7 +1094,11 @@ def csp_check_fit(req: CspRequest) raises:
                     + "time sample")
     if req.kind == CSP_KIND_CSP:
         if req.classes < 2:
-            raise Error("ValueError: n_classes must be >= 2.")
+            # MNE 1.13.2 CSP._validate_params (mne/decoding/csp.py:230-236): classes_ = np.unique(y), the text
+            # ends with y's repr, which the core does not hold (its class codes are 0 .. K-1): "from y" stands for it
+            # (csp-fix, 2026-12-06: was "n_classes must be >= 2.", MNE 1.8's text typed from memory)
+            raise Error("ValueError: y should be a 1d array with more than two classes, but got "
+                        + String(req.classes) + " class from y")
         if req.classes > 2 and req.order == CSP_ORDER_ALTERNATE:
             raise Error("ValueError: component_order='alternate' requires two classes, but data contains "
                         + String(req.classes) + " classes; use component_order='mutual_info' instead.")
@@ -1287,6 +1295,18 @@ def csp_fit_on[B: CspColumn](mut col: B, req: CspRequest) raises -> CspFitted:
     col.put(ones, List[Float32](length=n_ones, fill=Float32(1)))
     if spoc:
         col.load(target, req.y, n)
+        # MNE 1.13.2 SPoC.fit runs CSP._validate_params (mne/decoding/csp.py:862 -> :230-236): classes_ =
+        # np.unique(y) and ONE distinct target value is refused, before any covariance (csp-fix, 2026-12-06: was the
+        # population std of y tested after the estimates, in other words, and a constant y whose float32 mean rounds
+        # away from its value has std > 0 and was accepted). y - y[0] (1 y_i + (-y0) 1: both products exact, the
+        # difference of equal words exactly 0) is all zeros exactly when y holds one value: its mean and std both 0.
+        # Once per fit: one n-word launch, one n-word stats launch, two small downloads.
+        var y0 = col.fetch(target, 1)
+        col.combine(n, target, Float32(1), ones, Float32(0) - y0[0], epoch_beta)   # epoch_beta: unused by SPoC
+        col.col_stats(n, 1, epoch_beta, coef + 2, coef + 3)
+        var spread = col.fetch(coef + 2, 2)
+        if spread[0] == Float32(0) and spread[1] == Float32(0):
+            raise Error("ValueError: y should be a 1d array with more than two classes, but got 1 class from y")
     if shr:
         var gw = List[Float32](capacity=CSP_SHRUNK_GRID)
         for gi in range(CSP_SHRUNK_GRID):  # driver-loop: the method's shrinkage grid (30 constants)
@@ -1337,15 +1357,16 @@ def csp_fit_on[B: CspColumn](mut col: B, req: CspRequest) raises -> CspFitted:
             reduced = True
     if reduced and not may_reduce:
         raise Error("RuntimeError: CSP: the plan laid out no subspace for rank " + String(d) + " < " + String(c))
-    if spoc and reduced:
-        # SPoC decomposes eigh(Cz, C) in the channels: C, the mean of estimates each in its epoch's subspace, is
-        # singular when the data as a whole are (scipy's eigh refuses B; float32 rounding could let a Cholesky
-        # through on a rounding-level pivot, so the float64 rank of all the data decides, before any work)
-        var whole = col.rank64(n, c, t, True)
-        if whole[0] < c:
-            raise Error("numpy.linalg.LinAlgError: The leading minor of order " + String(whole[0] + 1) + " of B is "
-                        + "not positive definite. The factorization of B could not be completed and no eigenvalues "
-                        + "or eigenvectors were computed.")
+    # SPoC on rank-deficient data (an average reference): every epoch's estimate lies in its own rank-r subspace, so
+    # C, their mean, is singular up to rounding. MNE 1.13.2 does not refuse it and does not project it: SPoC's
+    # restr_type defaults to None (mne/decoding/csp.py:777), so `_handle_restr_mat` returns None
+    # (mne/decoding/_ged.py:17-18) and `_smart_ged` calls scipy.linalg.eigh(Cz, C) on the channels
+    # (_ged.py:43-45); C passes `_validate_covariances`' positive SEMI-definite test (mne/decoding/base.py:381-388),
+    # and LAPACK's Cholesky of C refuses only on a pivot that is not > 0, which a rounding-level pivot may or may not
+    # be. Mojolearn does the same: the Cholesky below decides, in scipy's words (csp-fix, 2026-12-06: removed the
+    # refusal audit-new-csp added here on reasoning, "scipy's eigh refuses B", which MNE 1.13.2 does not do: its fit
+    # on the average-referenced fixture data returned filters). The component along the null direction is then
+    # rounding-determined on both sides (tools/oracle/gen_signal_csp.py, case avg_ref_oas, NULLDIR).
     # the decomposition's rank: CSP's one data rank (SPoC decomposes in the channels: no `_smart_eigh`)
     var r = c if spoc else d
     # ---- 3. the regularized estimates, each in its rank-r_u subspace (MNE `_compute_covariance_auto`): with a
@@ -1421,7 +1442,10 @@ def csp_fit_on[B: CspColumn](mut col: B, req: CspRequest) raises -> CspFitted:
         col.col_stats(n, 1, target, coef, coef + 1)
         var ms = col.fetch(coef, 2)
         if not (ms[1] > Float32(0)):
-            raise Error("ValueError: y must have at least two distinct values.")
+            # not MNE's (its one-value refusal is above, before any work): reached only when y holds two or more
+            # values whose float32 variance underflows, where z = (y - mean) / std would divide by zero
+            raise Error("ValueError: SPoC: the target's float32 variance underflows to zero; z-scoring y would "
+                        + "divide by zero")
         col.combine(n, target, Float32(1) / ms[1], ones, Float32(0) - ms[0] / ms[1], target)
         col.fold(emp, cc, n, 1, False, -1, -1, Float32(n), covs + cc)            # C
         col.fold(emp, cc, n, 1, False, target, -1, Float32(n), covs)             # Cz

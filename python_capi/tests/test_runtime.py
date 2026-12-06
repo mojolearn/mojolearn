@@ -691,3 +691,48 @@ def test_rank_3_x_is_passed_with_its_steps():
     assert found.addr == X3.__array_interface__["data"][0]  # by pointer
     assert rt._x_in(X3[:, ::-1, :], x3=True).copied  # strided: copied once into C order
     assert rt._x_in(X, x3=True).steps == 0  # a matrix stays a matrix
+
+
+# ---- audit-w2-gen/py: the old package's forms and the ABI 11 lifetime rules
+
+
+def test_train_test_split_takes_its_arrays_positionally():
+    from mojolearn_capi import _generated_functions as gf
+    slot = getattr(gf, "_F_model_selection_train_test_split", None)
+    if slot is None or slot.star is None:
+        pytest.skip("train_test_split is not offered with *arrays")
+    from mojolearn_capi.model_selection import train_test_split
+    Xs = np.arange(20, dtype=np.float64).reshape(10, 2)
+    ys = np.arange(10, dtype=np.float64)
+    parts = train_test_split(Xs, ys, test_size=0.2, shuffle=False)
+    assert isinstance(parts, list) and len(parts) == 4  # X_train, X_test, y_train, y_test (scikit-learn's order)
+    assert parts[0].shape == (8, 2) and parts[1].shape == (2, 2)
+    assert np.asarray(parts[2]).tolist() == list(range(8)) and np.asarray(parts[3]).tolist() == [8.0, 9.0]
+
+
+def test_a_method_spelled_as_a_module_function():
+    cls = need("HDBSCAN")
+    import mojolearn_capi as pkg
+    module = next((getattr(pkg, m) for m, names in gen.MODULES.items() if "approximate_predict" in names), None)
+    if module is None:
+        pytest.skip("hdbscan's approximate_predict is not offered as a module function")
+    rng = np.random.default_rng(0)
+    pts = np.vstack([rng.normal(0, 0.1, (20, 2)), rng.normal(5, 0.1, (20, 2))]).astype(np.float32)
+    model = cls(min_cluster_size=5, prediction_data=True).fit(pts)
+    via_function = module.approximate_predict(model, pts[:4])
+    via_method = model.approximate_predict(pts[:4])
+    assert np.array_equal(np.asarray(via_function[0]), np.asarray(via_method[0]))
+
+
+def test_lent_buffers_outlive_a_nested_estimators_set_params():
+    # ABI 11 decision (q): a meta-estimator's clone of a nested estimator borrows what the nested one was lent; the
+    # meta-estimator holds those buffers itself, so a later set_params / close of the nested one frees nothing it reads
+    est = kmeans()
+    fake = np.arange(4, dtype=np.float64)
+    est.__dict__["_lent"]["fake"] = [fake]
+    named = rt._Named()
+    rt._pack(named, b"estimator", est, "")
+    held = named.keep[-1]
+    assert held[0] is est and any(x is fake for group in held[1] for x in group)
+    est.__dict__["_lent"].pop("fake")
+    assert any(x is fake for group in held[1] for x in group)  # still held by the meta-estimator's snapshot

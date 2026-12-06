@@ -518,9 +518,8 @@ def julia_functions(manifest):
             if a.get("part_of"):
                 left.append((f["path"], a["name"], "LEFT: a C-only part of %s: Julia passes %s whole and the core "
                              "reads no separate %s from Julia" % (a["part_of"], a["part_of"], a["name"])))
-            if "BF16" in (a.get("dtypes") or []):
-                left.append((f["path"], a["name"], "LEFT: BF16: Julia's Base has no bfloat16 type; the other dtypes "
-                             "of %s are passed" % a["name"]))
+            # (BF16: an array of a BFloat16 eltype, Core.BFloat16 or BFloat16s.BFloat16, is passed as it is:
+            # src/runtime.jl `_is_bf16`; a BF16 output is read converted to Float64, Base having no bfloat16 arithmetic)
         out.append(dict(f, julia_module=module, julia_name=jname))
     return out, left
 
@@ -787,6 +786,14 @@ def slot_keywords(e, m):
     x = next((i for i in m["inputs"] if i["name"] == "X"), None)
     if x is not None and x.get("dtype") in ("given", "C64"):
         out.append("x_dtype = :%s" % x["dtype"])
+    # a method without X whose y is one value per sample (schema shape "[n,1]" or "[n]": KaplanMeierFitter's
+    # durations, the conformance fit form "y_column"): a Vector y goes as n x 1, not as one series of n observations
+    # (a forecaster's "[s,o]")
+    y = next((i for i in m["inputs"] if i["name"] == "y"), None)
+    if x is None and y is not None and not y.get("class_codes") and not y.get("labels"):
+        axes = (y.get("shape") or "").strip("[]").split(",")
+        if axes and axes[0].strip() == "n":
+            out.append("y_rows = true")
     return out
 
 

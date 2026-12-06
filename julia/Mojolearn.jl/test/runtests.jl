@@ -53,20 +53,41 @@ function case_y(est, fx)
 end
 fit_case!(m, X, y; kw...) = y === nothing ? fit!(m, X; kw...) : fit!(m, X, y; kw...)
 
+# THE CASE'S CONFORMANCE FIT (lane SFIX-CORE / W2-GEN feature 15, as capi/tests/capi_smoke.c `case_fit_call` runs it):
+# every fit of the case first runs its X-less, keyword-free PARTIAL_FIT when the case names one (`before_fit`:
+# AutoARIMA's search), and passes the case's fit keywords (`fit_keywords`: OrderedRMSE's permutation, NLME's AMT) before
+# the test's own
+case_keywords(case) = get(case, :fit_keywords, Pair{Symbol,Any}[])
+function before_fit!(case, m)
+    get(case, :before_fit, nothing) === nothing && return m
+    i = findfirst(s -> s.estimator == case.estimator && s.op == Mojolearn._OP_PARTIAL_FIT, Mojolearn._METHODS)
+    i === nothing && error("$(case.estimator): its case runs a PARTIAL_FIT first, which the package does not offer")
+    Mojolearn._fit!(m, Mojolearn._METHODS[i], nothing, nothing, nothing, NamedTuple())
+    return m
+end
+# a fit of the case's model with the case's before-fit and fit keywords (the test's keywords after them)
+cfit!(case, m, args...; kw...) = fit!(before_fit!(case, m), args...; case_keywords(case)..., kw...)
+
 # THE CASE'S FIT FORM (lane W1C-GEN `fit_cases`, as the C runner's case_fit_of reads it): "xy" the fixture's X and y;
 # "y_only" a label-only transformer's labels alone; "label_counts" X one column of ones (each row's label count) and y
-# the fixture's codes; a fit without X (a forecaster's series) takes y alone
+# the fixture's codes; a fit without X (a forecaster's series) takes y alone; lane W2-GEN: 3 ("y_column") no X and the
+# fixture's float y, one value per row (KaplanMeierFitter: the slot's y_rows sends it n x 1); 4 ("y_pairs") the fixture's
+# X and y as rows x 2 (class code, float y) (RandomSurvivalForest's (event, time))
 function case_fit!(case, m; kw...)
     fx = fixture(case)
     est = case.estimator
     y = case_y(est, fx)
     form = get(case, :fit_form, "xy")
-    if form == "y_only" || has_input(est, Mojolearn._INPUT.no_x)
-        return fit!(m, y; kw...)
+    if form == 3 || form == "y_column"
+        return cfit!(case, m, fx.y; kw...)
+    elseif form == 4 || form == "y_pairs"
+        return cfit!(case, m, case_x(fx), hcat(Float64.(fx.y_codes), fx.y); kw...)
+    elseif form == "y_only" || has_input(est, Mojolearn._INPUT.no_x)
+        return cfit!(case, m, y; kw...)
     elseif form == "label_counts"
-        return fit!(m, ones(fx.rows, 1), y; kw...)
+        return cfit!(case, m, ones(fx.rows, 1), y; kw...)
     end
-    return fit_case!(m, case_x(fx), y; kw...)
+    return y === nothing ? cfit!(case, m, case_x(fx); kw...) : cfit!(case, m, case_x(fx), y; kw...)
 end
 # an estimator whose kernels exist on a GPU column only (IVFIndex): on a CPU library its fit is refused (needs a GPU)
 gpu_only_here(case) = get(case, :gpu_only, false) && COLUMN.device === :cpu
@@ -149,7 +170,7 @@ end
         if case.labels
             # numeric labels: the core encodes them, predicts them back in the fit's eltype and keeps classes_
             for labels in (Float64.(fx.y_codes) .* 10, Int32.(fx.y_codes) .* Int32(10))
-                fitted = fit!(model_of(est, params_of(case)), X, labels)
+                fitted = cfit!(case, model_of(est, params_of(case)), X, labels)
                 @test fitted.classes_ == eltype(labels)[0, 10]
                 @test eltype(fitted.classes_) == eltype(labels)
                 p = predict(fitted, X)
@@ -160,7 +181,7 @@ end
                 end
             end
             # another numeric eltype is copied once into Int64 and encoded by the core (text labels: the next testset)
-            fitted = fit!(model_of(est, params_of(case)), X, Int8.(fx.y_codes))
+            fitted = cfit!(case, model_of(est, params_of(case)), X, Int8.(fx.y_codes))
             @test fitted.classes_ == Int64[0, 1]
         end
         if case.targets > 0
@@ -169,7 +190,7 @@ end
             # fit takes a target axis and UMAP has no predict, as in Python); a predict the core has and the generated
             # wrappers do not offer is a failure
             Y = hcat(fx.y, 2 .* fx.y)
-            fitted = fit!(model_of(est, params_of(case)), X, Y)
+            fitted = cfit!(case, model_of(est, params_of(case)), X, Y)
             if "predict" in Mojolearn._methods(typeof(fitted))
                 @test size(predict(fitted, X)) == (fx.rows, 2)
             else
@@ -195,11 +216,11 @@ end
         est = case.estimator
         # strings in the order of the class numbers: the same fit as the numeric labels, label for label
         text = ["c$c" for c in fx.y_codes]
-        fitted = fit!(model_of(est, params_of(case)), X, text)
+        fitted = cfit!(case, model_of(est, params_of(case)), X, text)
         @test fitted.classes_ == ["c0", "c1"]
         p = predict(fitted, X)
         @test p isa Vector{String} && length(p) == fx.rows
-        numeric = predict(fit!(model_of(est, params_of(case)), X, Int64.(fx.y_codes)), X)
+        numeric = predict(cfit!(case, model_of(est, params_of(case)), X, Int64.(fx.y_codes)), X)
         @test p == ["c$c" for c in numeric]
         if "score" in Mojolearn._methods(typeof(fitted))
             # score takes its y as text labels too
@@ -222,18 +243,18 @@ end
         end
         # the core sorts by code point (Python's str order), not the language: "c1" < "ç0" ('c' U+0063 < 'ç' U+00E7)
         accented = [c == 0 ? "ç0" : "c$c" for c in fx.y_codes]
-        @test fit!(model_of(est, params_of(case)), X, accented).classes_ == ["c1", "ç0"]
+        @test cfit!(case, model_of(est, params_of(case)), X, accented).classes_ == ["c1", "ç0"]
         # Symbols and Chars are text too; a NUL inside a label and a non-text label are refused in words
-        @test predict(fit!(model_of(est, params_of(case)), X, Symbol.(text)), X) == p
-        @test_throws ArgumentError fit!(model_of(est, params_of(case)), X, [c == 0 ? "a\0b" : "c" for c in fx.y_codes])
-        @test_throws ArgumentError fit!(model_of(est, params_of(case)), X,
+        @test predict(cfit!(case, model_of(est, params_of(case)), X, Symbol.(text)), X) == p
+        @test_throws ArgumentError cfit!(case, model_of(est, params_of(case)), X, [c == 0 ? "a\0b" : "c" for c in fx.y_codes])
+        @test_throws ArgumentError cfit!(case, model_of(est, params_of(case)), X,
                                         Union{Missing,String}[c == 0 ? missing : "c" for c in fx.y_codes])
         # digest_ of a fit on text labels is SERVED (capi/mojolearn_core.h THE LABELS RULE, lane M-DIGEST: classes_ is
         # hashed as its text): 64 hex digits, the same for the same fit (round two expected the old refusal)
         if case.digest && COLUMN.numeric_mode === :identical
             d = fitted_digest(fitted)
             @test occursin(r"^[0-9a-f]{64}$", d)
-            @test fitted_digest(fit!(model_of(est, params_of(case)), X, text)) == d
+            @test fitted_digest(cfit!(case, model_of(est, params_of(case)), X, text)) == d
         end
     end
     labelled == 0 && @info "no classifier case at this schema: the text-label path is not replayed"
@@ -247,12 +268,12 @@ end
         X = case_x(fixture(case))
         if has_input(est, Mojolearn._INPUT.no_x)
             # a fit of y alone (a label transformer, a forecaster): no y at all
-            @test refuses(() -> fit!(model_of(est, params_of(case))),
+            @test refuses(() -> cfit!(case, model_of(est, params_of(case))),
                           "TypeError: $est.fit() missing 1 required positional argument: 'y'"; exact = true)
             continue
         end
         get(case, :fit_form, "xy") == "label_counts" && (X = ones(size(X, 1), 1))
-        @test refuses(() -> fit!(model_of(est, params_of(case)), X),
+        @test refuses(() -> cfit!(case, model_of(est, params_of(case)), X),
                       "TypeError: $est.fit() missing 1 required positional argument: 'y'"; exact = true)
     end
     # KMeans.fit(X, y=None): Python ignores y; the wrapper takes it and sends none
@@ -759,15 +780,32 @@ end
 
 function_slot(path) = (i = findfirst(f -> f.path == path, Mojolearn._FUNCTIONS); i === nothing ? nothing :
                        Mojolearn._FUNCTIONS[i])
-# an output of a call by name: the one output itself, or the NamedTuple's field
-output_named(f, got, name) = length(f.out_names) == 1 ? got : getproperty(got, Symbol(name))
-# an output's elements in the core's row-major order, as float64 (what the C runner reads through mojolearn_result_get)
-function rowmajor(x)
-    x isa Number && return Float64[x]
-    x isa PermutedDimsArray && ndims(x) > 2 && return Float64.(vec(parent(x)))   # rank > 2: the core's own memory
-    x isa AbstractMatrix && return Float64.(vec(permutedims(x)))
-    return Float64.(vec(x))
+# an output of a call by name: the one output itself, or the NamedTuple's field; lane W2-GEN (feature 15): an
+# expectation may name an ARRAY LIST's per-item RESULT field "<list>_<output>_<i>" (the C runner reads fields by name),
+# which is item i + 1 of that output's Vector here
+function output_named(f, got, name)
+    name in f.out_names && return length(f.out_names) == 1 ? got : getproperty(got, Symbol(name))
+    for o in f.out_names, l in f.lists
+        m = match(Regex("^" * l * "_" * o * "_([0-9]+)\$"), name)
+        m === nothing && continue
+        items = length(f.out_names) == 1 ? got : getproperty(got, Symbol(o))
+        return items[parse(Int, m.captures[1]) + 1]
+    end
+    error("no output named $name")
 end
+# an output's elements in the core's row-major order, as float64 (what the C runner reads through mojolearn_result_get;
+# a complex element is its (re, im) parts, as the C runner's float64 read of a C64 / C128 field)
+function rowmajor(x)
+    x isa Complex && return Float64[real(x), imag(x)]
+    x isa Number && return Float64[x]
+    flat = x isa PermutedDimsArray && ndims(x) > 2 ? vec(parent(x)) :      # rank > 2: the core's own memory
+           x isa AbstractMatrix ? vec(permutedims(x)) : vec(x)
+    eltype(flat) <: Complex && return Float64[p for z in flat for p in (real(z), imag(z))]
+    return Float64.(flat)
+end
+# an expectation's dtype name as the Julia eltype the runtime answers it in
+const EXPECT_TYPES = Dict("F32" => Float32, "F64" => Float64, "I32" => Int32, "I64" => Int64, "U8" => UInt8,
+                          "U32" => UInt32, "I8" => Int8, "C64" => ComplexF32, "C128" => ComplexF64, "TEXT" => String)
 same_bits(a::Float64, b::Float64) = reinterpret(UInt64, a) == reinterpret(UInt64, b)
 
 @testset "the public functions' conformance cases (inline: values, arrays, expectations)" begin
@@ -798,7 +836,18 @@ same_bits(a::Float64, b::Float64) = reinterpret(UInt64, a) == reinterpret(UInt64
             got = run_case()
             again = run_case()
             for x in c.expect
-                a = rowmajor(output_named(f, got, x.name))
+                out = output_named(f, got, x.name)
+                # lane W2-GEN (feature 15): the expected dtype (arrays only: a scalar output is a Float64, as the C
+                # runner skips its dtype), the expected shape (Python's order), the exact TEXT (the field's first value)
+                if hasproperty(x, :dtype) && out isa AbstractArray && haskey(EXPECT_TYPES, x.dtype)
+                    @test eltype(out) == EXPECT_TYPES[x.dtype]
+                end
+                hasproperty(x, :shape) && out isa AbstractArray && @test collect(size(out)) == x.shape
+                if hasproperty(x, :text)
+                    @test (out isa AbstractString ? out : first(out)) == x.text
+                    continue
+                end
+                a = rowmajor(out)
                 b = rowmajor(output_named(f, again, x.name))
                 @test length(a) == length(x.values)
                 for i in 1:min(length(a), length(x.values))

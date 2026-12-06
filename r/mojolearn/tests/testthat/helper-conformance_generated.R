@@ -493,7 +493,7 @@ conformance_cases <- list(
          mode = list(param = "numeric_mode", stage = "fit", on_fast = "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None")),
     list(estimator = "ExperimentalTwoLevelFeatureFreq", fixture = "counts", param = "device", value = TRUE, stage = "construct",
          text = "ValueError: device must be 'gpu', 'cpu' or None, got True",
-         construct = list(sources = c(0.0, 1.0)),
+         construct = list(sources = c(1.0, 2.0)),
          fit_keywords = list(), before_fit = NULL,
          unknown_keyword = "TypeError: ExperimentalTwoLevelFeatureFreq.fit() got an unexpected keyword argument 'bogus'", labels = FALSE, targets = 0L,
          digest = TRUE,

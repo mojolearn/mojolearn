@@ -72,21 +72,11 @@
 //   InverseRealVectorSHT.grid: no typed accessor for dtype text: read it with Attribute
 //   InverseRealVectorSHT.norm: no typed accessor for dtype text: read it with Attribute
 //   ARIMA.input_copied_: C path: AttributeError: mojolearn core C API: ARIMA.input_copied_ is not served yet (owed: the core's door records at the fit whether member_host_cast copied y to float32 row-major, core/member_host_door.mojo _fit_steps, kept in the state's record and read as an attribute)
-//   AutoTheta.forecast: Go runtime: a fit of several or data-sized outputs (rows) has no RESULT form in the header
 //   AutoTheta.model_: no typed accessor for dtype text: read it with Attribute
-//   Theta.forecast: Go runtime: a fit of several or data-sized outputs (rows) has no RESULT form in the header
 //   Theta.model_: no typed accessor for dtype text: read it with Attribute
-//   OptimizedTheta.forecast: Go runtime: a fit of several or data-sized outputs (rows) has no RESULT form in the header
 //   OptimizedTheta.model_: no typed accessor for dtype text: read it with Attribute
-//   DynamicTheta.forecast: Go runtime: a fit of several or data-sized outputs (rows) has no RESULT form in the header
 //   DynamicTheta.model_: no typed accessor for dtype text: read it with Attribute
-//   DynamicOptimizedTheta.forecast: Go runtime: a fit of several or data-sized outputs (rows) has no RESULT form in the header
 //   DynamicOptimizedTheta.model_: no typed accessor for dtype text: read it with Attribute
-//   ETS.forecast: Go runtime: a fit of several or data-sized outputs (rows) has no RESULT form in the header
-//   DampedETS.forecast: Go runtime: a fit of several or data-sized outputs (rows) has no RESULT form in the header
-//   CrostonClassic.forecast: Go runtime: a fit of several or data-sized outputs (rows) has no RESULT form in the header
-//   CrostonOptimized.forecast: Go runtime: a fit of several or data-sized outputs (rows) has no RESULT form in the header
-//   CrostonSBA.forecast: Go runtime: a fit of several or data-sized outputs (rows) has no RESULT form in the header
 //   ProphetForecaster.add_seasonality: Go runtime: an output of form self has no call form in this runtime
 //   RandomForestClassifier.inference_engine_: no typed accessor for dtype text: read it with Attribute
 //   RandomForestRegressor.inference_engine_: no typed accessor for dtype text: read it with Attribute
@@ -152,8 +142,6 @@
 //   PLSCanonical.fit_transform: C path: NotImplementedError: mojolearn core C API: fit_transform of a PLS estimator is not served yet (it returns two arrays, the X scores and the Y scores of the fit's own data; the member writes the Y scores into its call's weights view under MEMBER_PAIRED, x_decomp/pls_member.mojo, while ABI 9's second output is the member's y view, which the fit's y occupies)
 //   CCA.fit_transform: C path: NotImplementedError: mojolearn core C API: fit_transform of a PLS estimator is not served yet (it returns two arrays, the X scores and the Y scores of the fit's own data; the member writes the Y scores into its call's weights view under MEMBER_PAIRED, x_decomp/pls_member.mojo, while ABI 9's second output is the member's y view, which the fit's y occupies)
 //   TargetEncoder.target_type_: no typed accessor for dtype text: read it with Attribute
-//   LabelEncoder.fit_transform: Go runtime: a fit of several or data-sized outputs (rows) has no RESULT form in the header
-//   LabelBinarizer.fit_transform: Go runtime: a fit of several or data-sized outputs (rows) has no RESULT form in the header
 //   LabelBinarizer.y_type_: no typed accessor for dtype text: read it with Attribute
 //   MultiLabelBinarizer.inverse_transform: C path: NotImplementedError: mojolearn core C API: MultiLabelBinarizer.inverse_transform is not served yet (one tuple of labels per row: a ragged output, which needs a RESULT method of the label values and the row counts)
 //   StandardScaler.numeric_mode_: no typed accessor for dtype text: read it with Attribute
@@ -10770,12 +10758,34 @@ func AutoThetaPredictLevel(v Value) CallOption {
 	return Keyword("level", v)
 }
 
+var autoThetaForecastMethod = &methodInfo{name: "forecast", op: opFit, fitOutput: opPredict, query: -1, takesY: true, yLabels: false, outDType: Float32, outDefault: Float32, outVector: false, noX: true, result: true}
+
+// Forecast fits the model on y and returns its outputs by name (forecast), each read once from the core's RESULT. y holds the targets (one column per target where the estimator takes several). Its keyword options: AutoThetaForecastH, AutoThetaForecastLevel, AutoThetaForecastFitted.
+func (e *AutoTheta) Forecast(y Array, opts ...CallOption) (Outputs, error) {
+	return e.base().callResult(autoThetaForecastMethod, nil, y, opts)
+}
+
+// AutoThetaForecastH sets h: Forecast horizon. Required.
+func AutoThetaForecastH(v int64) CallOption {
+	return Keyword("h", Int(v))
+}
+
+// AutoThetaForecastLevel sets level (None: give a Value, such as Int, Float, Str, Dict or None): Prediction intervals are not supported; anything other than None raises NotImplementedError. Default: None.
+func AutoThetaForecastLevel(v Value) CallOption {
+	return Keyword("level", v)
+}
+
+// AutoThetaForecastFitted sets fitted: In-sample fitted values are not supported; True raises NotImplementedError. Default: False.
+func AutoThetaForecastFitted(v bool) CallOption {
+	return Keyword("fitted", Bool(v))
+}
+
 // Info returns the fitted attribute info_: Per-series fit summary; column 4 is the index of the chosen model in ("STM", "OTM", "DSTM", "DOTM").
 func (e *AutoTheta) Info() (*Matrix[float32], error) {
 	return attributeAs[float32](e.base(), "info_")
 }
 
-var autoThetaInfo = &estimatorInfo{name: "AutoTheta", fit: autoThetaFitMethod, methods: []*methodInfo{autoThetaFitMethod, autoThetaPredictMethod}, attributes: []string{"info_", "model_"}}
+var autoThetaInfo = &estimatorInfo{name: "AutoTheta", fit: autoThetaFitMethod, methods: []*methodInfo{autoThetaFitMethod, autoThetaPredictMethod, autoThetaForecastMethod}, attributes: []string{"info_", "model_"}}
 
 // Theta is The standard theta model (STM).
 //
@@ -10913,12 +10923,34 @@ func ThetaPredictLevel(v Value) CallOption {
 	return Keyword("level", v)
 }
 
+var thetaForecastMethod = &methodInfo{name: "forecast", op: opFit, fitOutput: opPredict, query: -1, takesY: true, yLabels: false, outDType: Float32, outDefault: Float32, outVector: false, noX: true, result: true}
+
+// Forecast fits the model on y and returns its outputs by name (forecast), each read once from the core's RESULT. y holds the targets (one column per target where the estimator takes several). Its keyword options: ThetaForecastH, ThetaForecastLevel, ThetaForecastFitted.
+func (e *Theta) Forecast(y Array, opts ...CallOption) (Outputs, error) {
+	return e.base().callResult(thetaForecastMethod, nil, y, opts)
+}
+
+// ThetaForecastH sets h: Forecast horizon. Required.
+func ThetaForecastH(v int64) CallOption {
+	return Keyword("h", Int(v))
+}
+
+// ThetaForecastLevel sets level (None: give a Value, such as Int, Float, Str, Dict or None): Prediction intervals are not supported; anything other than None raises NotImplementedError. Default: None.
+func ThetaForecastLevel(v Value) CallOption {
+	return Keyword("level", v)
+}
+
+// ThetaForecastFitted sets fitted: In-sample fitted values are not supported; True raises NotImplementedError. Default: False.
+func ThetaForecastFitted(v bool) CallOption {
+	return Keyword("fitted", Bool(v))
+}
+
 // Info returns the fitted attribute info_: Per-series fit summary; column 4 is the index of the chosen model in ("STM", "OTM", "DSTM", "DOTM").
 func (e *Theta) Info() (*Matrix[float32], error) {
 	return attributeAs[float32](e.base(), "info_")
 }
 
-var thetaInfo = &estimatorInfo{name: "Theta", fit: thetaFitMethod, methods: []*methodInfo{thetaFitMethod, thetaPredictMethod}, attributes: []string{"info_", "model_"}}
+var thetaInfo = &estimatorInfo{name: "Theta", fit: thetaFitMethod, methods: []*methodInfo{thetaFitMethod, thetaPredictMethod, thetaForecastMethod}, attributes: []string{"info_", "model_"}}
 
 // OptimizedTheta is The optimized theta model (OTM).
 //
@@ -11056,12 +11088,34 @@ func OptimizedThetaPredictLevel(v Value) CallOption {
 	return Keyword("level", v)
 }
 
+var optimizedThetaForecastMethod = &methodInfo{name: "forecast", op: opFit, fitOutput: opPredict, query: -1, takesY: true, yLabels: false, outDType: Float32, outDefault: Float32, outVector: false, noX: true, result: true}
+
+// Forecast fits the model on y and returns its outputs by name (forecast), each read once from the core's RESULT. y holds the targets (one column per target where the estimator takes several). Its keyword options: OptimizedThetaForecastH, OptimizedThetaForecastLevel, OptimizedThetaForecastFitted.
+func (e *OptimizedTheta) Forecast(y Array, opts ...CallOption) (Outputs, error) {
+	return e.base().callResult(optimizedThetaForecastMethod, nil, y, opts)
+}
+
+// OptimizedThetaForecastH sets h: Forecast horizon. Required.
+func OptimizedThetaForecastH(v int64) CallOption {
+	return Keyword("h", Int(v))
+}
+
+// OptimizedThetaForecastLevel sets level (None: give a Value, such as Int, Float, Str, Dict or None): Prediction intervals are not supported; anything other than None raises NotImplementedError. Default: None.
+func OptimizedThetaForecastLevel(v Value) CallOption {
+	return Keyword("level", v)
+}
+
+// OptimizedThetaForecastFitted sets fitted: In-sample fitted values are not supported; True raises NotImplementedError. Default: False.
+func OptimizedThetaForecastFitted(v bool) CallOption {
+	return Keyword("fitted", Bool(v))
+}
+
 // Info returns the fitted attribute info_: Per-series fit summary; column 4 is the index of the chosen model in ("STM", "OTM", "DSTM", "DOTM").
 func (e *OptimizedTheta) Info() (*Matrix[float32], error) {
 	return attributeAs[float32](e.base(), "info_")
 }
 
-var optimizedThetaInfo = &estimatorInfo{name: "OptimizedTheta", fit: optimizedThetaFitMethod, methods: []*methodInfo{optimizedThetaFitMethod, optimizedThetaPredictMethod}, attributes: []string{"info_", "model_"}}
+var optimizedThetaInfo = &estimatorInfo{name: "OptimizedTheta", fit: optimizedThetaFitMethod, methods: []*methodInfo{optimizedThetaFitMethod, optimizedThetaPredictMethod, optimizedThetaForecastMethod}, attributes: []string{"info_", "model_"}}
 
 // DynamicTheta is The dynamic standard theta model (DSTM).
 //
@@ -11199,12 +11253,34 @@ func DynamicThetaPredictLevel(v Value) CallOption {
 	return Keyword("level", v)
 }
 
+var dynamicThetaForecastMethod = &methodInfo{name: "forecast", op: opFit, fitOutput: opPredict, query: -1, takesY: true, yLabels: false, outDType: Float32, outDefault: Float32, outVector: false, noX: true, result: true}
+
+// Forecast fits the model on y and returns its outputs by name (forecast), each read once from the core's RESULT. y holds the targets (one column per target where the estimator takes several). Its keyword options: DynamicThetaForecastH, DynamicThetaForecastLevel, DynamicThetaForecastFitted.
+func (e *DynamicTheta) Forecast(y Array, opts ...CallOption) (Outputs, error) {
+	return e.base().callResult(dynamicThetaForecastMethod, nil, y, opts)
+}
+
+// DynamicThetaForecastH sets h: Forecast horizon. Required.
+func DynamicThetaForecastH(v int64) CallOption {
+	return Keyword("h", Int(v))
+}
+
+// DynamicThetaForecastLevel sets level (None: give a Value, such as Int, Float, Str, Dict or None): Prediction intervals are not supported; anything other than None raises NotImplementedError. Default: None.
+func DynamicThetaForecastLevel(v Value) CallOption {
+	return Keyword("level", v)
+}
+
+// DynamicThetaForecastFitted sets fitted: In-sample fitted values are not supported; True raises NotImplementedError. Default: False.
+func DynamicThetaForecastFitted(v bool) CallOption {
+	return Keyword("fitted", Bool(v))
+}
+
 // Info returns the fitted attribute info_: Per-series fit summary; column 4 is the index of the chosen model in ("STM", "OTM", "DSTM", "DOTM").
 func (e *DynamicTheta) Info() (*Matrix[float32], error) {
 	return attributeAs[float32](e.base(), "info_")
 }
 
-var dynamicThetaInfo = &estimatorInfo{name: "DynamicTheta", fit: dynamicThetaFitMethod, methods: []*methodInfo{dynamicThetaFitMethod, dynamicThetaPredictMethod}, attributes: []string{"info_", "model_"}}
+var dynamicThetaInfo = &estimatorInfo{name: "DynamicTheta", fit: dynamicThetaFitMethod, methods: []*methodInfo{dynamicThetaFitMethod, dynamicThetaPredictMethod, dynamicThetaForecastMethod}, attributes: []string{"info_", "model_"}}
 
 // DynamicOptimizedTheta is The dynamic optimized theta model (DOTM).
 //
@@ -11342,12 +11418,34 @@ func DynamicOptimizedThetaPredictLevel(v Value) CallOption {
 	return Keyword("level", v)
 }
 
+var dynamicOptimizedThetaForecastMethod = &methodInfo{name: "forecast", op: opFit, fitOutput: opPredict, query: -1, takesY: true, yLabels: false, outDType: Float32, outDefault: Float32, outVector: false, noX: true, result: true}
+
+// Forecast fits the model on y and returns its outputs by name (forecast), each read once from the core's RESULT. y holds the targets (one column per target where the estimator takes several). Its keyword options: DynamicOptimizedThetaForecastH, DynamicOptimizedThetaForecastLevel, DynamicOptimizedThetaForecastFitted.
+func (e *DynamicOptimizedTheta) Forecast(y Array, opts ...CallOption) (Outputs, error) {
+	return e.base().callResult(dynamicOptimizedThetaForecastMethod, nil, y, opts)
+}
+
+// DynamicOptimizedThetaForecastH sets h: Forecast horizon. Required.
+func DynamicOptimizedThetaForecastH(v int64) CallOption {
+	return Keyword("h", Int(v))
+}
+
+// DynamicOptimizedThetaForecastLevel sets level (None: give a Value, such as Int, Float, Str, Dict or None): Prediction intervals are not supported; anything other than None raises NotImplementedError. Default: None.
+func DynamicOptimizedThetaForecastLevel(v Value) CallOption {
+	return Keyword("level", v)
+}
+
+// DynamicOptimizedThetaForecastFitted sets fitted: In-sample fitted values are not supported; True raises NotImplementedError. Default: False.
+func DynamicOptimizedThetaForecastFitted(v bool) CallOption {
+	return Keyword("fitted", Bool(v))
+}
+
 // Info returns the fitted attribute info_: Per-series fit summary; column 4 is the index of the chosen model in ("STM", "OTM", "DSTM", "DOTM").
 func (e *DynamicOptimizedTheta) Info() (*Matrix[float32], error) {
 	return attributeAs[float32](e.base(), "info_")
 }
 
-var dynamicOptimizedThetaInfo = &estimatorInfo{name: "DynamicOptimizedTheta", fit: dynamicOptimizedThetaFitMethod, methods: []*methodInfo{dynamicOptimizedThetaFitMethod, dynamicOptimizedThetaPredictMethod}, attributes: []string{"info_", "model_"}}
+var dynamicOptimizedThetaInfo = &estimatorInfo{name: "DynamicOptimizedTheta", fit: dynamicOptimizedThetaFitMethod, methods: []*methodInfo{dynamicOptimizedThetaFitMethod, dynamicOptimizedThetaPredictMethod, dynamicOptimizedThetaForecastMethod}, attributes: []string{"info_", "model_"}}
 
 // ETS is Exponential smoothing (ETS) with a fixed model.
 //
@@ -11490,6 +11588,28 @@ func ETSPredictLevel(v Value) CallOption {
 	return Keyword("level", v)
 }
 
+var eTSForecastMethod = &methodInfo{name: "forecast", op: opFit, fitOutput: opPredict, query: -1, takesY: true, yLabels: false, outDType: Float32, outDefault: Float32, outVector: false, noX: true, result: true}
+
+// Forecast fits the model on y and returns its outputs by name (forecast), each read once from the core's RESULT. y holds the targets (one column per target where the estimator takes several). Its keyword options: ETSForecastH, ETSForecastLevel, ETSForecastFitted.
+func (e *ETS) Forecast(y Array, opts ...CallOption) (Outputs, error) {
+	return e.base().callResult(eTSForecastMethod, nil, y, opts)
+}
+
+// ETSForecastH sets h: Forecast horizon. Required.
+func ETSForecastH(v int64) CallOption {
+	return Keyword("h", Int(v))
+}
+
+// ETSForecastLevel sets level (None: give a Value, such as Int, Float, Str, Dict or None): Prediction intervals are not supported; anything other than None raises NotImplementedError. Default: None.
+func ETSForecastLevel(v Value) CallOption {
+	return Keyword("level", v)
+}
+
+// ETSForecastFitted sets fitted: In-sample fitted values are not supported; True raises NotImplementedError. Default: False.
+func ETSForecastFitted(v bool) CallOption {
+	return Keyword("fitted", Bool(v))
+}
+
 // Info returns the fitted attribute info_: Per-series fit summary.
 func (e *ETS) Info() (*Matrix[float32], error) {
 	return attributeAs[float32](e.base(), "info_")
@@ -11500,7 +11620,7 @@ func (e *ETS) SeasonalStates() (*Matrix[float32], error) {
 	return attributeAs[float32](e.base(), "seasonal_states_")
 }
 
-var eTSInfo = &estimatorInfo{name: "ETS", fit: eTSFitMethod, methods: []*methodInfo{eTSFitMethod, eTSPredictMethod}, attributes: []string{"info_", "seasonal_states_"}}
+var eTSInfo = &estimatorInfo{name: "ETS", fit: eTSFitMethod, methods: []*methodInfo{eTSFitMethod, eTSPredictMethod, eTSForecastMethod}, attributes: []string{"info_", "seasonal_states_"}}
 
 // DampedETS is Holt's damped additive trend model, ETS(A,Ad,N).
 //
@@ -11628,12 +11748,34 @@ func DampedETSPredictLevel(v Value) CallOption {
 	return Keyword("level", v)
 }
 
+var dampedETSForecastMethod = &methodInfo{name: "forecast", op: opFit, fitOutput: opPredict, query: -1, takesY: true, yLabels: false, outDType: Float32, outDefault: Float32, outVector: false, noX: true, result: true}
+
+// Forecast fits the model on y and returns its outputs by name (forecast), each read once from the core's RESULT. y holds the targets (one column per target where the estimator takes several). Its keyword options: DampedETSForecastH, DampedETSForecastLevel, DampedETSForecastFitted.
+func (e *DampedETS) Forecast(y Array, opts ...CallOption) (Outputs, error) {
+	return e.base().callResult(dampedETSForecastMethod, nil, y, opts)
+}
+
+// DampedETSForecastH sets h: Forecast horizon. Required.
+func DampedETSForecastH(v int64) CallOption {
+	return Keyword("h", Int(v))
+}
+
+// DampedETSForecastLevel sets level (None: give a Value, such as Int, Float, Str, Dict or None): Prediction intervals are not supported; anything other than None raises NotImplementedError. Default: None.
+func DampedETSForecastLevel(v Value) CallOption {
+	return Keyword("level", v)
+}
+
+// DampedETSForecastFitted sets fitted: In-sample fitted values are not supported; True raises NotImplementedError. Default: False.
+func DampedETSForecastFitted(v bool) CallOption {
+	return Keyword("fitted", Bool(v))
+}
+
 // Info returns the fitted attribute info_: Per-series fit summary.
 func (e *DampedETS) Info() (*Matrix[float32], error) {
 	return attributeAs[float32](e.base(), "info_")
 }
 
-var dampedETSInfo = &estimatorInfo{name: "DampedETS", fit: dampedETSFitMethod, methods: []*methodInfo{dampedETSFitMethod, dampedETSPredictMethod}, attributes: []string{"info_"}}
+var dampedETSInfo = &estimatorInfo{name: "DampedETS", fit: dampedETSFitMethod, methods: []*methodInfo{dampedETSFitMethod, dampedETSPredictMethod, dampedETSForecastMethod}, attributes: []string{"info_"}}
 
 // CrostonClassic is Croston's method for intermittent demand.
 //
@@ -11721,12 +11863,34 @@ func CrostonClassicPredictLevel(v Value) CallOption {
 	return Keyword("level", v)
 }
 
+var crostonClassicForecastMethod = &methodInfo{name: "forecast", op: opFit, fitOutput: opPredict, query: -1, takesY: true, yLabels: false, outDType: Float32, outDefault: Float32, outVector: false, noX: true, result: true}
+
+// Forecast fits the model on y and returns its outputs by name (forecast), each read once from the core's RESULT. y holds the targets (one column per target where the estimator takes several). Its keyword options: CrostonClassicForecastH, CrostonClassicForecastLevel, CrostonClassicForecastFitted.
+func (e *CrostonClassic) Forecast(y Array, opts ...CallOption) (Outputs, error) {
+	return e.base().callResult(crostonClassicForecastMethod, nil, y, opts)
+}
+
+// CrostonClassicForecastH sets h: Forecast horizon. Required.
+func CrostonClassicForecastH(v int64) CallOption {
+	return Keyword("h", Int(v))
+}
+
+// CrostonClassicForecastLevel sets level (None: give a Value, such as Int, Float, Str, Dict or None): Prediction intervals are not supported; anything other than None raises NotImplementedError. Default: None.
+func CrostonClassicForecastLevel(v Value) CallOption {
+	return Keyword("level", v)
+}
+
+// CrostonClassicForecastFitted sets fitted: In-sample fitted values are not supported; True raises NotImplementedError. Default: False.
+func CrostonClassicForecastFitted(v bool) CallOption {
+	return Keyword("fitted", Bool(v))
+}
+
 // Mean returns the fitted attribute mean_: The fitted demand rate of each series; the point forecast.
 func (e *CrostonClassic) Mean() ([]float32, error) {
 	return attributeVector[float32](e.base(), "mean_")
 }
 
-var crostonClassicInfo = &estimatorInfo{name: "CrostonClassic", fit: crostonClassicFitMethod, methods: []*methodInfo{crostonClassicFitMethod, crostonClassicPredictMethod}, attributes: []string{"mean_"}}
+var crostonClassicInfo = &estimatorInfo{name: "CrostonClassic", fit: crostonClassicFitMethod, methods: []*methodInfo{crostonClassicFitMethod, crostonClassicPredictMethod, crostonClassicForecastMethod}, attributes: []string{"mean_"}}
 
 // CrostonOptimized is Croston's method with optimized smoothing parameters.
 //
@@ -11814,12 +11978,34 @@ func CrostonOptimizedPredictLevel(v Value) CallOption {
 	return Keyword("level", v)
 }
 
+var crostonOptimizedForecastMethod = &methodInfo{name: "forecast", op: opFit, fitOutput: opPredict, query: -1, takesY: true, yLabels: false, outDType: Float32, outDefault: Float32, outVector: false, noX: true, result: true}
+
+// Forecast fits the model on y and returns its outputs by name (forecast), each read once from the core's RESULT. y holds the targets (one column per target where the estimator takes several). Its keyword options: CrostonOptimizedForecastH, CrostonOptimizedForecastLevel, CrostonOptimizedForecastFitted.
+func (e *CrostonOptimized) Forecast(y Array, opts ...CallOption) (Outputs, error) {
+	return e.base().callResult(crostonOptimizedForecastMethod, nil, y, opts)
+}
+
+// CrostonOptimizedForecastH sets h: Forecast horizon. Required.
+func CrostonOptimizedForecastH(v int64) CallOption {
+	return Keyword("h", Int(v))
+}
+
+// CrostonOptimizedForecastLevel sets level (None: give a Value, such as Int, Float, Str, Dict or None): Prediction intervals are not supported; anything other than None raises NotImplementedError. Default: None.
+func CrostonOptimizedForecastLevel(v Value) CallOption {
+	return Keyword("level", v)
+}
+
+// CrostonOptimizedForecastFitted sets fitted: In-sample fitted values are not supported; True raises NotImplementedError. Default: False.
+func CrostonOptimizedForecastFitted(v bool) CallOption {
+	return Keyword("fitted", Bool(v))
+}
+
 // Mean returns the fitted attribute mean_: The fitted demand rate of each series; the point forecast.
 func (e *CrostonOptimized) Mean() ([]float32, error) {
 	return attributeVector[float32](e.base(), "mean_")
 }
 
-var crostonOptimizedInfo = &estimatorInfo{name: "CrostonOptimized", fit: crostonOptimizedFitMethod, methods: []*methodInfo{crostonOptimizedFitMethod, crostonOptimizedPredictMethod}, attributes: []string{"mean_"}}
+var crostonOptimizedInfo = &estimatorInfo{name: "CrostonOptimized", fit: crostonOptimizedFitMethod, methods: []*methodInfo{crostonOptimizedFitMethod, crostonOptimizedPredictMethod, crostonOptimizedForecastMethod}, attributes: []string{"mean_"}}
 
 // CrostonSBA is Syntetos-Boylan approximation (SBA) of Croston's method.
 //
@@ -11907,12 +12093,34 @@ func CrostonSBAPredictLevel(v Value) CallOption {
 	return Keyword("level", v)
 }
 
+var crostonSBAForecastMethod = &methodInfo{name: "forecast", op: opFit, fitOutput: opPredict, query: -1, takesY: true, yLabels: false, outDType: Float32, outDefault: Float32, outVector: false, noX: true, result: true}
+
+// Forecast fits the model on y and returns its outputs by name (forecast), each read once from the core's RESULT. y holds the targets (one column per target where the estimator takes several). Its keyword options: CrostonSBAForecastH, CrostonSBAForecastLevel, CrostonSBAForecastFitted.
+func (e *CrostonSBA) Forecast(y Array, opts ...CallOption) (Outputs, error) {
+	return e.base().callResult(crostonSBAForecastMethod, nil, y, opts)
+}
+
+// CrostonSBAForecastH sets h: Forecast horizon. Required.
+func CrostonSBAForecastH(v int64) CallOption {
+	return Keyword("h", Int(v))
+}
+
+// CrostonSBAForecastLevel sets level (None: give a Value, such as Int, Float, Str, Dict or None): Prediction intervals are not supported; anything other than None raises NotImplementedError. Default: None.
+func CrostonSBAForecastLevel(v Value) CallOption {
+	return Keyword("level", v)
+}
+
+// CrostonSBAForecastFitted sets fitted: In-sample fitted values are not supported; True raises NotImplementedError. Default: False.
+func CrostonSBAForecastFitted(v bool) CallOption {
+	return Keyword("fitted", Bool(v))
+}
+
 // Mean returns the fitted attribute mean_: The fitted demand rate of each series; the point forecast.
 func (e *CrostonSBA) Mean() ([]float32, error) {
 	return attributeVector[float32](e.base(), "mean_")
 }
 
-var crostonSBAInfo = &estimatorInfo{name: "CrostonSBA", fit: crostonSBAFitMethod, methods: []*methodInfo{crostonSBAFitMethod, crostonSBAPredictMethod}, attributes: []string{"mean_"}}
+var crostonSBAInfo = &estimatorInfo{name: "CrostonSBA", fit: crostonSBAFitMethod, methods: []*methodInfo{crostonSBAFitMethod, crostonSBAPredictMethod, crostonSBAForecastMethod}, attributes: []string{"mean_"}}
 
 // GARCH is GARCH(p, o, q) conditional volatility model with normal or Student's t errors.
 //
@@ -30190,6 +30398,13 @@ func (e *LabelEncoder) Transform(y Array, opts ...CallOption) (Outputs, error) {
 	return e.base().callResult(labelEncoderTransformMethod, nil, y, opts)
 }
 
+var labelEncoderFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: true, yLabels: true, outDType: Int32, outDefault: Int32, outVector: true, noX: true, result: true}
+
+// FitTransform fits the model on y and returns its outputs by name (fit_transform), each read once from the core's RESULT. y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_.
+func (e *LabelEncoder) FitTransform(y Array, opts ...CallOption) (Outputs, error) {
+	return e.base().callResult(labelEncoderFitTransformMethod, nil, y, opts)
+}
+
 var labelEncoderInverseTransformMethod = &methodInfo{name: "inverse_transform", op: opInverseTransform, fitOutput: 0, query: -1, takesY: true, yLabels: false, outDType: dtypeLabels, outDefault: Float64, outVector: true, noX: true, result: true}
 
 // InverseTransform returns the Python method inverse_transform on y: its outputs by name (inverse_transform), each read once from the core's RESULT. y holds the targets (one column per target where the estimator takes several).
@@ -30202,7 +30417,7 @@ func (e *LabelEncoder) Classes() (Array, error) {
 	return e.base().Attribute("classes_")
 }
 
-var labelEncoderInfo = &estimatorInfo{name: "LabelEncoder", fit: labelEncoderFitMethod, methods: []*methodInfo{labelEncoderFitMethod, labelEncoderTransformMethod, labelEncoderInverseTransformMethod}, attributes: []string{"classes_"}}
+var labelEncoderInfo = &estimatorInfo{name: "LabelEncoder", fit: labelEncoderFitMethod, methods: []*methodInfo{labelEncoderFitMethod, labelEncoderTransformMethod, labelEncoderFitTransformMethod, labelEncoderInverseTransformMethod}, attributes: []string{"classes_"}}
 
 // LabelBinarizer is Binarize labels in a one-vs-all fashion.
 //
@@ -30285,6 +30500,13 @@ func (e *LabelBinarizer) Transform(y Array, opts ...CallOption) (Outputs, error)
 	return e.base().callResult(labelBinarizerTransformMethod, nil, y, opts)
 }
 
+var labelBinarizerFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: true, yLabels: true, outDType: Int32, outDefault: Int32, outVector: false, noX: true, result: true}
+
+// FitTransform fits the model on y and returns its outputs by name (fit_transform), each read once from the core's RESULT. y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_.
+func (e *LabelBinarizer) FitTransform(y Array, opts ...CallOption) (Outputs, error) {
+	return e.base().callResult(labelBinarizerFitTransformMethod, nil, y, opts)
+}
+
 var labelBinarizerInverseTransformMethod = &methodInfo{name: "inverse_transform", op: opInverseTransform, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: dtypeLabels, outDefault: Float64, outVector: true, noX: false, result: false}
 
 // InverseTransform returns the Python method inverse_transform's output on X, one row per row of X. The output is in the form of the labels the fit took: a *Matrix[float64], a *Matrix[int64], or Labels for a fit on text. Its keyword options: LabelBinarizerInverseTransformThreshold.
@@ -30307,7 +30529,7 @@ func (e *LabelBinarizer) Classes() (Array, error) {
 	return e.base().Attribute("classes_")
 }
 
-var labelBinarizerInfo = &estimatorInfo{name: "LabelBinarizer", fit: labelBinarizerFitMethod, methods: []*methodInfo{labelBinarizerFitMethod, labelBinarizerTransformMethod, labelBinarizerInverseTransformMethod}, attributes: []string{"classes_", "y_type_"}}
+var labelBinarizerInfo = &estimatorInfo{name: "LabelBinarizer", fit: labelBinarizerFitMethod, methods: []*methodInfo{labelBinarizerFitMethod, labelBinarizerTransformMethod, labelBinarizerFitTransformMethod, labelBinarizerInverseTransformMethod}, attributes: []string{"classes_", "y_type_"}}
 
 // MultiLabelBinarizer is Convert sets of labels to a binary indicator matrix.
 //

@@ -399,10 +399,17 @@ centers <- function(model, ...) UseMethod("centers")
 # protected slot until the state is freed or the value replaced (src/mojolearn_glue.c, W2-CAPI's), and R's
 # copy-on-modify keeps it unmodified (the list holds a reference, so a caller's change copies). One bitwOr over the
 # kinds per construction; 0 (a manifest without the flag) changes nothing.
+# Only a value whose R vector IS the elements the core reads is lent (audit-w2-gen): an ARRAY's R double vector. An
+# INTEGERS value of R integers is widened by the glue into memory that lives for the .Call only (src/mojolearn_glue.c
+# `ml_named_of`), and the core copies any INTEGERS value anyway, so INTEGERS travel unflagged.
 .ml_lend <- function(v) {
   flag <- .ml_value_flags[["lent"]]
   if (identical(flag, 0L) || length(v$kinds) == 0L) return(v)
-  lend <- v$kinds %in% c(.ml_value_kinds[["array"]], .ml_value_kinds[["integers"]])
+  # lane LENT's rule (wiring-contracts.md "## LENT"): the core makes a view only of an ARRAY of at least 64 float64
+  # elements, contiguous row-major; `.ml_values` hands exactly that (a vector as.double, a matrix as.double(t(v)): the
+  # row-major copy the glue then keeps in the pointer's protected slot). INTEGERS (flag = a copy) and small arrays
+  # travel unflagged.
+  lend <- v$kinds == .ml_value_kinds[["array"]] & v$integers >= 64
   if (any(lend)) v$kinds[lend] <- bitwOr(as.integer(v$kinds[lend]), flag)
   v
 }
@@ -412,8 +419,8 @@ centers <- function(model, ...) UseMethod("centers")
   v <- .ml_lend(.ml_values(model$estimator, model$params))
   # ABI 9: `v$handles` holds the nested models' states (kept alive by `v` until the call returns: the core clones
   # them); a search's grid entries go to the new state before any fit
-  state <- .Call(C_ml_new_named, model$estimator, v$keys, v$kinds, v$numbers, v$integers, v$bits, v$texts, v$tuples,
-                 v$handles)
+  state <- .ml_classed(.Call(C_ml_new_named, model$estimator, v$keys, v$kinds, v$numbers, v$integers, v$bits, v$texts,
+                             v$tuples, v$handles))
   .ml_grids(model, state, v$grids)
   state
 }
@@ -422,7 +429,8 @@ centers <- function(model, ...) UseMethod("centers")
 # raised as R warnings with the Python warning's words, in Python's order (mojolearn_estimator_notice).
 .ml_warn_notices <- function(state) {
   notes <- .Call(C_ml_notices, state)
-  for (text in notes$text) warning(text, call. = FALSE)
+  # (each with its Python warning class: `.ml_warn`, R/frames.R)
+  for (i in seq_along(notes$text)) .ml_warn(notes$text[[i]], notes$category[[i]])
   invisible(NULL)
 }
 
@@ -566,6 +574,18 @@ is_live <- function(model) {
   out
 }
 
+# A y of `k` columns (the manifest's y shape "[n,k]"): a numeric matrix of k columns, or (k 1) a numeric vector, as an
+# n x k double matrix in R's column-major layout (the glue passes it with MOJOLEARN_LAYOUT_COLUMN_MAJOR; no copy for a
+# double matrix). Once per fit.
+.ml_y_columns <- function(y, k) {
+  if (is.null(dim(y)) && k == 1L && (is.numeric(y) || is.logical(y))) return(matrix(as.double(y), ncol = 1L))
+  if (!is.matrix(y) || ncol(y) != k || !(is.numeric(y) || is.logical(y))) {
+    stop(sprintf("y must be a numeric matrix of %d column%s", k, if (k == 1L) "" else "s"), call. = FALSE)
+  }
+  storage.mode(y) <- "double"
+  y
+}
+
 # The fit method's keywords (`...` of fit, fit_predict, fit_transform; the manifest's "params" of the estimator's fit
 # method): NULL when none are given, else the named values the glue hands the core (its checks and words: an unknown
 # name is refused in Python's words). An unnamed one is a positional value fit does not take.
@@ -619,6 +639,11 @@ is_live <- function(model) {
     y <- .ml_labels(y)
     classes <- .ml_classes_labels
     core_labels <- TRUE
+  } else if (!is.null(y) && !is.null(.ml_estimators[[model$estimator]]$methods[[method]]$y_cols)) {
+    # a y of a fixed column count (the manifest's y shape "[n,k]": a survival fit's durations "[n,1]", its (event,
+    # time) pairs "[n,2]"; lane audit-w2-gen): n rows x k columns as R holds them, with or without X (never the
+    # series' one row below)
+    y <- .ml_y_columns(y, .ml_estimators[[model$estimator]]$methods[[method]]$y_cols)
   } else if (!is.null(y)) {
     y <- .check_targets(model, y)
     # a fit without X takes its series as ONE ROW of n values (capi/tests/capi_smoke.c case_fit_of: y_rows 1)
@@ -627,8 +652,12 @@ is_live <- function(model) {
   if (!is.null(sample_weight)) sample_weight <- .check_vector(sample_weight, "sample_weight")
   keywords <- .ml_keywords(model, method, ..., .classes = .classes)
   live <- !is.null(model$state) && isTRUE(.Call(C_ml_is_live, model$state))
-  state <- if (.partial && live) {
-    model$state  # partial_fit: one more batch over the SAME state (Python's in-place update; the model shares it)
+  state <- if ((.partial || isTRUE(model$in_place)) && live) {
+    # partial_fit: one more batch over the SAME state (Python's in-place update; the model shares it). A fit AFTER an
+    # in-place step runs on that state too, as Python's fit runs on the object the step changed (AutoARIMA's search,
+    # then fit: the search is the fit's first stage; capi/tests/capi_smoke.c case_fit_call `before_fit`; lane
+    # audit-w2-gen: a clone here dropped the search)
+    model$state
   } else if (live && !("param_grid" %in% .ml_estimators[[model$estimator]]$readings) &&
              !identical(.ml_estimators[[model$estimator]]$family, "ENSEMBLE")) {
     # ABI 10 (decision (e)): a refit of a fitted model's settings is the core's clone of its state (no named values
@@ -641,6 +670,7 @@ is_live <- function(model) {
   }
   flags <- (if (.partial) .ml_op_partial_fit else 0) + x3$steps * 65536
   meth <- .ml_estimators[[model$estimator]]$methods[[method]]
+  positioned <- FALSE
   if ((m[[4L]] == .ml_outputs[["result"]] || identical(meth$call, "result")) && m[[1L]] == .ml_op_fit) {
     # ABI 10: a FIT method whose outputs are a RESULT (RandomTreesEmbedding's fit_transform: its width is known only
     # after the fit; lane W2-GEN: a fit method of several or data-sized outputs, the template's call "result"):
@@ -648,7 +678,10 @@ is_live <- function(model) {
     r <- .ml_na_words(.Call(C_ml_call_named, state, m[[1L]], X, y, sample_weight,
                             .ml_named_keywords(keywords), m[[2L]] + x3$steps * 65536, 0L, integer(0), integer(0), TRUE),
                       X = X, y = y, sample_weight = sample_weight)
+    .ml_warn_result(r$fields)
     out <- .ml_result_value(r$fields, .ml_estimators[[model$estimator]]$positions, meth)
+    # a field converted by its own name is not converted again by `.ml_output` (positions counted once)
+    positioned <- any(names(r$fields) %in% .ml_estimators[[model$estimator]]$positions)
   } else {
     out <- .ml_na_words(.Call(C_ml_fit, state, X, y, sample_weight, classes, m[[2L]], m[[5L]], keywords, flags),
                         X = X, y = y, sample_weight = sample_weight)
@@ -663,10 +696,13 @@ is_live <- function(model) {
   } else if (.partial) model$classes else NULL
   model$core_labels <- core_labels || (.partial && isTRUE(model$core_labels))
   model$logical_labels <- logical_labels
+  model$in_place <- .partial
   model$n_samples_fit <- if (is.null(X)) NROW(y) else nrow(X)
   model$n_features_in <- .Call(C_ml_shape, state)[[1L]]
   model$feature_names <- if (is.null(X) || isS4(X)) NULL else .ml_feature_names(X)
-  output <- if (is.null(out)) NULL else if (is.list(out) || is.null(X)) out else .ml_output(model, method, m[[6L]], out, X)
+  output <- if (is.null(out)) NULL else if (is.list(out) || is.null(X)) out else {
+    .ml_output(model, method, m[[6L]], out, X, positioned = positioned)
+  }
   list(model = model, output = output)
 }
 
@@ -799,6 +835,7 @@ is_live <- function(model) {
   r <- .ml_na_words(.Call(C_ml_call_named, state, m[[1L]], X, y, sample_weight, kw, flags, n_dst, as.integer(dtypes),
                           ranks, result),
                     newdata = X, y = y, sample_weight = sample_weight)
+  .ml_warn_result(r$fields)  # a method's RESULT warnings (mojolearn_result_notice), as Python raises them
   positions <- .ml_estimators[[model$estimator]]$positions
   if (call == "names") {
     # get_feature_names_out: the RESULT's TEXT field "names", a character vector
@@ -940,7 +977,7 @@ attribute <- function(model, name) {
   if (!is.null(info$composes[[name]])) return(.ml_compose(model, info$composes[[name]]))
   if (name %in% info$states) return(.ml_attribute_models(model, name, name %in% info$lists))
   # (an attribute the core answers as MOJOLEARN_DTYPE_NONE, rows 0 x cols 0, comes back from the glue as NULL)
-  value <- .ml_function_output(.Call(C_ml_attribute, .state(model), name, name %in% info$lists))
+  value <- .ml_function_output(.ml_classed(.Call(C_ml_attribute, .state(model), name, name %in% info$lists)))
   # an attribute of row positions (support_, core_sample_indices_, ...: the manifest's "positions"): from 1
   if (name %in% info$positions) .ml_positions(value) else value
 }
@@ -961,8 +998,9 @@ attribute <- function(model, name) {
 }
 
 # The class of a state the core made (made by name, loaded, cloned or minted by a fit: record.name), read from the core
-# (ABI 11, decision (m): mojolearn_estimator_class through the glue's `ml_estimator_class`).
-.ml_state_class <- function(state) .Call(C_ml_estimator_class, state)
+# (ABI 11, decision (m): mojolearn_estimator_class through the glue's `ml_class`, registered in src/init.c as
+# {"ml_class", 1}; there is no `ml_estimator_class` symbol: calling it failed every load_model and handed-out model).
+.ml_state_class <- function(state) .Call(C_ml_class, state)
 
 # The models of a handle-valued attribute (mojolearn_estimator_result: every state a NEW one, adopted by the glue),
 # each of ITS class as the core names it (ABI 11: no family matching). A nested model the parent was given of that class
@@ -1255,12 +1293,18 @@ print.mojolearn_model <- function(x, ...) {
   # 5th element, src/mojolearn_glue.c `ml_function_call`, W2-CAPI's): an R complex vector or array (C128; C64 when the
   # array carries the attribute mojolearn_dtype = "C64": R holds complex as double pairs, the glue converts once), a
   # raw vector (U8), an integer vector tagged "I8" / "U32" (R has no such integer type: the glue converts once), a
-  # POSIXct date-time (nanoseconds since the epoch, DATETIME_NS: as.double seconds * 1e9, once)
+  # POSIXct date-time as R holds it (double SECONDS since the epoch, no copy here; the glue makes the int64
+  # nanoseconds of DATETIME_NS once, whole seconds and the fraction apart so the seconds stay exact: a double of
+  # nanoseconds near today is past 2^53 and would round; audit-w2-gen)
   tag <- attr(a, "mojolearn_dtype")
   if (is.complex(a) || is.raw(a) || inherits(a, "POSIXct") || (!is.null(tag) && tag %in% c("I8", "U32", "C64"))) {
     form <- if (is.complex(a)) (if (identical(tag, "C64")) "c64" else "c128") else if (is.raw(a)) "u8"
             else if (inherits(a, "POSIXct")) "datetime" else tolower(tag)
-    if (form == "datetime") a <- round(as.double(a) * 1e9)
+    if (form == "datetime") {
+      d0 <- dim(a)
+      a <- as.double(unclass(a))
+      if (!is.null(d0)) dim(a) <- d0
+    }
     d <- dim(a)
     if (is.null(d)) return(list(as.vector(a), as.integer(length(a)), FALSE, form))
     if (length(d) == 2L) return(list(as.vector(a), as.integer(d), TRUE, form))
@@ -1331,9 +1375,22 @@ print.mojolearn_model <- function(x, ...) {
   if (length(info$lists) > 0L && length(arrays) > 0L) arrays <- .ml_array_lists(arrays, info$lists, info$named)
   # names() of an empty list is NULL; the glue takes a character vector for every count, zero included
   array_keys <- if (length(arrays) == 0L) character(0) else names(arrays)
-  out <- .Call(C_ml_function_call, id, v$keys, v$kinds, v$numbers, v$integers, v$bits, v$texts, v$tuples, v$handles,
-               array_keys, lapply(arrays, .ml_function_array))
+  out <- .ml_classed(.Call(C_ml_function_call, id, v$keys, v$kinds, v$numbers, v$integers, v$bits, v$texts, v$tuples,
+                           v$handles, array_keys, lapply(arrays, .ml_function_array)))
+  # the function's warnings (its RESULT's notices: ABI 11 mojolearn_result_notice), raised as Python raises them
+  .ml_warn_result(out)
   out <- lapply(out, .ml_function_output)
+  # ABI 11: an output that is an estimator (MOJOLEARN_DTYPE_ESTIMATOR: from_nmtran, check_cv, get_scorer) is a NEW
+  # state the caller owns: the glue adopts each handle into an external pointer with its finalizer (one, or a list);
+  # here each becomes a model of the class the core names (`.ml_wrap_state`), as load_model's
+  for (k in seq_along(out)) {
+    o <- out[[k]]
+    if (typeof(o) == "externalptr") {
+      out[[k]] <- .ml_wrap_state(o, .ml_state_class(o))
+    } else if (is.list(o) && length(o) > 0L && all(vapply(o, typeof, character(1)) == "externalptr")) {
+      out[[k]] <- lapply(o, function(s) .ml_wrap_state(s, .ml_state_class(s)))
+    }
+  }
   # outputs of row positions (the manifest's "positions"): from 1 (`.ml_positions`)
   for (k in intersect(names(out), .ml_functions[[path]]$positions)) {
     if (!is.null(out[[k]])) out[[k]] <- .ml_positions(out[[k]])

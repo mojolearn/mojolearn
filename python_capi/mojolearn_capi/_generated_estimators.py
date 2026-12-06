@@ -165,7 +165,7 @@
 """The estimators of mojolearn_capi (generated from the Mojolearn core's schema)."""
 
 from ._runtime import (_REQUIRED, _Attribute, _Compose, _Estimator, _Method, _NoneAttribute,  # noqa: F401
-                       _StateAttribute, _Unavailable, _given)
+                       _ResultAttribute, _StateAttribute, _Unavailable, _columns, _given)
 
 _INF = float("inf")
 _NAN = float("nan")
@@ -9299,13 +9299,12 @@ class VAR(_Estimator):
         """
         return self._fit(_M_VAR_fit, None, None, None, _given(_D_M_VAR_fit, (maxlags, method, ic, trend), _K_M_VAR_fit))
 
-    def forecast(self, X, *, steps):
+    def forecast(self, y, *, steps):
         """The fitted estimator's `forecast`: the core runs it and returns its output.
 
         Parameters
         ----------
-        X : array-like of shape (n_samples, n_features)
-            Passed to the core as it is when it is a dense float32, float64, int32 or int64 array (C or Fortran order); anything else is converted once.
+        y : array-like
         steps : int
             Number of steps to forecast.
 
@@ -9313,7 +9312,7 @@ class VAR(_Estimator):
         -------
         array of shape [t,k]
         """
-        return self._apply(_M_VAR_forecast, X, None, None, _given(_D_M_VAR_forecast, (steps,), _K_M_VAR_forecast))
+        return self._apply(_M_VAR_forecast, y, None, None, _given(_D_M_VAR_forecast, (steps,), _K_M_VAR_forecast))
 
     params = _Attribute('params', 2, -1, 'Stacked coefficients: the intercept row (if any), then the lag coefficients, one column per equation.')
     coefs = _Attribute('coefs', 2, -1, 'Lag coefficient matrices stacked: rows ``i * neqs .. (i + 1) * neqs - 1`` are ``coefs[i]``, which multiplies ``y[t - i - 1]``.')
@@ -13500,6 +13499,65 @@ class HDBSCAN(_Estimator):
     n_boruvka_rounds_ = _Attribute('n_boruvka_rounds_', 0, 3, 'Number of Boruvka rounds the minimum spanning tree took.')
     n_condensed_clusters_ = _Attribute('n_condensed_clusters_', 0, 3, 'Number of clusters in the condensed tree.')
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of features seen during `fit`.')
+
+
+
+def approximate_predict(estimator, X, *, device=_D_M_HDBSCAN_approximate_predict[0]):
+    """The fitted estimator's `approximate_predict`: the core runs it and returns its output.
+
+    Parameters
+    ----------
+    X : array-like of shape (n_samples, n_features)
+        Passed to the core as it is when it is a dense float32, float64, int32 or int64 array (C or Fortran order); anything else is converted once.
+    device : str or None, default=None
+        Where the computation runs: None where the clusterer runs; 'gpu' or 'cpu' must name that same side.
+
+    Returns
+    -------
+    tuple (labels, probabilities)
+        Also readable by name (`result.labels`).
+    """
+    return estimator.approximate_predict(X=X, device=device)
+
+
+
+def membership_vector(estimator, X, *, batch_size=_D_M_HDBSCAN_membership_vector[0], device=_D_M_HDBSCAN_membership_vector[1]):
+    """The fitted estimator's `membership_vector`: the core runs it and returns its output.
+
+    Parameters
+    ----------
+    X : array-like of shape (n_samples, n_features)
+        Passed to the core as it is when it is a dense float32, float64, int32 or int64 array (C or Fortran order); anything else is converted once.
+    batch_size : int, default=4096
+        Maximum number of points computed per call; rows are independent, so it does not change the result. Must
+        be positive.
+    device : str or None, default=None
+        Where the computation runs: None where the clusterer runs; 'gpu' or 'cpu' must name that same side.
+
+    Returns
+    -------
+    array of shape [n,c]
+    """
+    return estimator.membership_vector(X=X, batch_size=batch_size, device=device)
+
+
+
+def all_points_membership_vectors(estimator, *, batch_size=_D_M_HDBSCAN_all_points_membership_vectors[0], device=_D_M_HDBSCAN_all_points_membership_vectors[1]):
+    """The fitted estimator's `all_points_membership_vectors`: the core runs it and returns its output.
+
+    Parameters
+    ----------
+    batch_size : int, default=4096
+        Maximum number of training rows computed per call; rows are independent, so it does not change the
+        result. Must be positive.
+    device : str or None, default=None
+        Where the computation runs: None where the clusterer runs; 'gpu' or 'cpu' must name that same side.
+
+    Returns
+    -------
+    array of shape [s,c]
+    """
+    return estimator.all_points_membership_vectors(batch_size=batch_size, device=device)
 
 
 # ---- AgglomerativeClustering
@@ -19396,16 +19454,17 @@ class NonlinearMixedEffects(_Estimator):
     def __init__(self, model='one_compartment', *, method='focei', theta=None, omega=None, sigma=None, eta=None, eta_model='exponential', error='proportional', covariates=None, max_iter=200, tol=1e-06, max_inner_iter=50, covariance=True, covariance_matrix='sandwich', device=None, n_burn=5, n_exploratory=300, n_smoothing=100, exploratory_alpha=0.0, smoothing_alpha=1.0, simulated_annealing=True, n_annealing=None, annealing_factor=0.97, n_chains=1, n_kernel_iter=[2, 2, 2], target_acceptance=0.4, rw_step=0.4, rw_init=0.5, optimization_iter=20, optimization_tol=0.0001, n_fim_iter=200, n_is_samples=5000, is_df=4, seed=23456, theta_bounds=None, theta_fixed=None, covariate_bounds=None, covariate_fixed=None, omega_fixed=None, sigma_fixed=None, parameterization='clearance', dose_parameters=None):
         self._construct((model, method, theta, omega, sigma, eta, eta_model, error, covariates, max_iter, tol, max_inner_iter, covariance, covariance_matrix, device, n_burn, n_exploratory, n_smoothing, exploratory_alpha, smoothing_alpha, simulated_annealing, n_annealing, annealing_factor, n_chains, n_kernel_iter, target_acceptance, rw_step, rw_init, optimization_iter, optimization_tol, n_fim_iter, n_is_samples, is_df, seed, theta_bounds, theta_fixed, covariate_bounds, covariate_fixed, omega_fixed, sigma_fixed, parameterization, dose_parameters))
 
-    def fit(self, X, y, *, AMT=_D_M_NonlinearMixedEffects_fit[0], EVID=_D_M_NonlinearMixedEffects_fit[1], MDV=_D_M_NonlinearMixedEffects_fit[2], RATE=_D_M_NonlinearMixedEffects_fit[3], CMT=_D_M_NonlinearMixedEffects_fit[4], SS=_D_M_NonlinearMixedEffects_fit[5], II=_D_M_NonlinearMixedEffects_fit[6], ADDL=_D_M_NonlinearMixedEffects_fit[7], COV=_D_M_NonlinearMixedEffects_fit[8]):
+    def fit(self, ID, TIME, DV, *, AMT=_D_M_NonlinearMixedEffects_fit[0], EVID=_D_M_NonlinearMixedEffects_fit[1], MDV=_D_M_NonlinearMixedEffects_fit[2], RATE=_D_M_NonlinearMixedEffects_fit[3], CMT=_D_M_NonlinearMixedEffects_fit[4], SS=_D_M_NonlinearMixedEffects_fit[5], II=_D_M_NonlinearMixedEffects_fit[6], ADDL=_D_M_NonlinearMixedEffects_fit[7], COV=_D_M_NonlinearMixedEffects_fit[8]):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
         labels `y`. Returns the estimator.
 
         Parameters
         ----------
-        X : array-like of shape (n_samples, n_features)
-            Passed to the core as it is when it is a dense float32, float64, int32 or int64 array (C or Fortran order); anything else is converted once.
-        y : array-like of shape (n_samples,) or (n_samples, n_targets)
-            Targets, or class labels (numbers or str).
+        ID : array-like
+            The column ID of the records.
+        TIME : array-like
+            The column TIME of the records.
+        DV : array-like
         AMT : array or None, default=None
             Dose amounts, one per record.
         EVID : array or None, default=None
@@ -19431,16 +19490,18 @@ class NonlinearMixedEffects(_Estimator):
         self
             The fitted estimator.
         """
-        return self._fit(_M_NonlinearMixedEffects_fit, X, y, None, _given(_D_M_NonlinearMixedEffects_fit, (AMT, EVID, MDV, RATE, CMT, SS, II, ADDL, COV), _K_M_NonlinearMixedEffects_fit))
+        return self._fit(_M_NonlinearMixedEffects_fit, _columns((ID, TIME,), 'ID/TIME'), DV, None, _given(_D_M_NonlinearMixedEffects_fit, (AMT, EVID, MDV, RATE, CMT, SS, II, ADDL, COV), _K_M_NonlinearMixedEffects_fit))
 
-    def predict(self, X, *, AMT=_D_M_NonlinearMixedEffects_predict[0], EVID=_D_M_NonlinearMixedEffects_predict[1], MDV=_D_M_NonlinearMixedEffects_predict[2], RATE=_D_M_NonlinearMixedEffects_predict[3], CMT=_D_M_NonlinearMixedEffects_predict[4], SS=_D_M_NonlinearMixedEffects_predict[5], II=_D_M_NonlinearMixedEffects_predict[6], ADDL=_D_M_NonlinearMixedEffects_predict[7], COV=_D_M_NonlinearMixedEffects_predict[8], kind=_D_M_NonlinearMixedEffects_predict[9]):
+    def predict(self, ID, TIME, *, AMT=_D_M_NonlinearMixedEffects_predict[0], EVID=_D_M_NonlinearMixedEffects_predict[1], MDV=_D_M_NonlinearMixedEffects_predict[2], RATE=_D_M_NonlinearMixedEffects_predict[3], CMT=_D_M_NonlinearMixedEffects_predict[4], SS=_D_M_NonlinearMixedEffects_predict[5], II=_D_M_NonlinearMixedEffects_predict[6], ADDL=_D_M_NonlinearMixedEffects_predict[7], COV=_D_M_NonlinearMixedEffects_predict[8], kind=_D_M_NonlinearMixedEffects_predict[9]):
         """The predictions of the fitted estimator for the rows of `X`: values, class labels as the fit saw them, or
         cluster numbers from 0.
 
         Parameters
         ----------
-        X : array-like of shape (n_samples, n_features)
-            Passed to the core as it is when it is a dense float32, float64, int32 or int64 array (C or Fortran order); anything else is converted once.
+        ID : array-like
+            The column ID of the records.
+        TIME : array-like
+            The column TIME of the records.
         AMT : array or None, default=None
             Dose amounts, one per record.
         EVID : array or None, default=None
@@ -19467,15 +19528,17 @@ class NonlinearMixedEffects(_Estimator):
         -------
         array of shape [n]
         """
-        return self._apply(_M_NonlinearMixedEffects_predict, X, None, None, _given(_D_M_NonlinearMixedEffects_predict, (AMT, EVID, MDV, RATE, CMT, SS, II, ADDL, COV, kind), _K_M_NonlinearMixedEffects_predict))
+        return self._apply(_M_NonlinearMixedEffects_predict, _columns((ID, TIME,), 'ID/TIME'), None, None, _given(_D_M_NonlinearMixedEffects_predict, (AMT, EVID, MDV, RATE, CMT, SS, II, ADDL, COV, kind), _K_M_NonlinearMixedEffects_predict))
 
-    def simulate(self, X, *, AMT=_D_M_NonlinearMixedEffects_simulate[0], EVID=_D_M_NonlinearMixedEffects_simulate[1], MDV=_D_M_NonlinearMixedEffects_simulate[2], RATE=_D_M_NonlinearMixedEffects_simulate[3], CMT=_D_M_NonlinearMixedEffects_simulate[4], SS=_D_M_NonlinearMixedEffects_simulate[5], II=_D_M_NonlinearMixedEffects_simulate[6], ADDL=_D_M_NonlinearMixedEffects_simulate[7], COV=_D_M_NonlinearMixedEffects_simulate[8], seed=_D_M_NonlinearMixedEffects_simulate[9], n_replicates=_D_M_NonlinearMixedEffects_simulate[10]):
+    def simulate(self, ID, TIME, *, AMT=_D_M_NonlinearMixedEffects_simulate[0], EVID=_D_M_NonlinearMixedEffects_simulate[1], MDV=_D_M_NonlinearMixedEffects_simulate[2], RATE=_D_M_NonlinearMixedEffects_simulate[3], CMT=_D_M_NonlinearMixedEffects_simulate[4], SS=_D_M_NonlinearMixedEffects_simulate[5], II=_D_M_NonlinearMixedEffects_simulate[6], ADDL=_D_M_NonlinearMixedEffects_simulate[7], COV=_D_M_NonlinearMixedEffects_simulate[8], seed=_D_M_NonlinearMixedEffects_simulate[9], n_replicates=_D_M_NonlinearMixedEffects_simulate[10]):
         """The fitted estimator's `simulate`: the core runs it and returns its output.
 
         Parameters
         ----------
-        X : array-like of shape (n_samples, n_features)
-            Passed to the core as it is when it is a dense float32, float64, int32 or int64 array (C or Fortran order); anything else is converted once.
+        ID : array-like
+            The column ID of the records.
+        TIME : array-like
+            The column TIME of the records.
         AMT : array or None, default=None
             Dose amounts, one per record.
         EVID : array or None, default=None
@@ -19503,7 +19566,7 @@ class NonlinearMixedEffects(_Estimator):
         -------
         array of shape [r,n]
         """
-        return self._apply(_M_NonlinearMixedEffects_simulate, X, None, None, _given(_D_M_NonlinearMixedEffects_simulate, (AMT, EVID, MDV, RATE, CMT, SS, II, ADDL, COV, seed, n_replicates), _K_M_NonlinearMixedEffects_simulate))
+        return self._apply(_M_NonlinearMixedEffects_simulate, _columns((ID, TIME,), 'ID/TIME'), None, None, _given(_D_M_NonlinearMixedEffects_simulate, (AMT, EVID, MDV, RATE, CMT, SS, II, ADDL, COV, seed, n_replicates), _K_M_NonlinearMixedEffects_simulate))
 
     theta_ = _Attribute('theta_', 1, -1, 'Final THETA estimates.')
     theta_se_ = _Attribute('theta_se_', 1, -1, 'Standard errors of THETA (NaN when the covariance step fails or is off).')
@@ -38664,7 +38727,7 @@ _METHODS = (_M_IVFPQIndex_fit, _M_IVFPQIndex_search, _M_IVFSQIndex_fit, _M_IVFSQ
 MODULES = {
     'bayes': ('HMC', 'HierarchicalNormalModel', 'LinearRegressionModel', 'LogisticRegressionModel', 'MCMC', 'MultivariateNormalModel', 'NUTS', 'RandomWalkMetropolis', 'UserModel'),
     'calibration': ('CalibratedClassifierCV',),
-    'cluster': ('AffinityPropagation', 'AgglomerativeClustering', 'BisectingKMeans', 'DBSCAN', 'HDBSCAN', 'KMeans', 'MeanShift', 'MiniBatchKMeans', 'OPTICS', 'SpectralClustering'),
+    'cluster': ('AffinityPropagation', 'AgglomerativeClustering', 'BisectingKMeans', 'DBSCAN', 'HDBSCAN', 'KMeans', 'MeanShift', 'MiniBatchKMeans', 'OPTICS', 'SpectralClustering', 'all_points_membership_vectors', 'approximate_predict', 'membership_vector'),
     'covariance': ('EllipticEnvelope', 'MinCovDet'),
     'cross_decomposition': ('CCA', 'PLSCanonical', 'PLSRegression'),
     'decomposition': ('DictionaryLearning', 'FactorAnalysis', 'FastICA', 'IncrementalPCA', 'KernelPCA', 'LatentDirichletAllocation', 'MiniBatchDictionaryLearning', 'MiniBatchSparsePCA', 'NMF', 'PCA', 'SparseCoder', 'SparsePCA', 'TruncatedSVD'),
@@ -38676,7 +38739,7 @@ MODULES = {
     'fft': ('InverseRealSHT', 'InverseRealVectorSHT', 'RealSHT', 'RealVectorSHT'),
     'gaussian_process': ('ConstantKernel', 'GaussianProcessClassifier', 'GaussianProcessRegressor', 'Matern', 'MinMaxKernel', 'RBF', 'TanimotoKernel', 'WhiteKernel'),
     'geostat': ('OrdinaryKriging', 'OrdinaryKriging3D', 'SimpleKriging', 'UniversalKriging', 'VariogramModel'),
-    'hdbscan': ('HDBSCAN',),
+    'hdbscan': ('HDBSCAN', 'all_points_membership_vectors', 'approximate_predict', 'membership_vector'),
     'impute': ('IterativeImputer', 'KNNImputer', 'SimpleImputer'),
     'isotonic': ('IsotonicRegression',),
     'kernel_approximation': ('AdditiveChi2Sampler', 'Nystroem', 'PolynomialCountSketch', 'RBFSampler', 'SkewedChi2Sampler'),
