@@ -73,7 +73,9 @@ MEMBER_OP_NEW parameters (Float64 words):
   size (-1 None), [14] covariance prior mode (0 None, 1 full/tied d x d,
   2 diag d, 3 spherical scalar), [15] its rows, [16] its columns, [17] warm
   (1: warm_start with a previous state of the same n_components and
-  covariance_type), [18] that state's feature count, [19] its lower_bound_,
+  covariance_type, its words in the data; 2 (lane M-XCL, pass 3: the C
+  path's warm_start): this state's OWN previous fit, kept after every fit,
+  when X has its width; [18] .. [20] then 0), [18] that state's feature count, [19] its lower_bound_,
   [20] its word count, [21] plain (1: scikit-learn's GaussianMixture on the
   same entry, `_gmm_ext_fit`'s plain mode: word [4] is 0 and the priors -1),
   [22] weights_init size (-1 None), [23] means_init rows (-1 None), [24] its
@@ -1239,6 +1241,9 @@ def _bgmm_fit(slot: _Slot, call: _Call) raises:
     var flag_p = 0
     var aux = List[Float32]()
     var lent = (call[].flags & MEMBER_SEEDS_LENT) != 0
+    # the state's own warm start (lane M-XCL, pass 3; NEW word 17 = 2, data words present, not plain): this state
+    # keeps its warm words after every fit (`_bgmm_warm`) and the next fit resumes from them
+    var own_warm = (not lent and len(slot[].words) > _param_count(kind) and w[21] == 0.0 and w[17] == 2.0)
     var lent_span = VariantsSpan(0, 0)
     if lent:
         # MEMBER_SEEDS_LENT (lane typed-core-L4 wave 4g): the public door's
@@ -1316,18 +1321,32 @@ def _bgmm_fit(slot: _Slot, call: _Call) raises:
                 + " have the shape of (" + String(cols) + ", " + String(cols) + ")")
         if cov_mode == 2:
             mixture_diag_prior_size(cov_rows * cov_cols, cols)
-        warm = w[17] != 0.0 and Int(w[18]) == cols
-        if warm:
-            lower = w[19]
+        var warm_count = 0
+        if own_warm:
+            # word 17 = 2 (lane M-XCL, pass 3: the schema's warm_start, core/xcluster_schema.mojo
+            # `bgmm_warm_start_hook`): THE STATE'S OWN previous fit, when X has its width, with its lower_bound_, as
+            # the door resumes from the model's `_warm` (bindings/member_xcluster_boundary_door.mojo:522-531)
+            warm = (slot[].fitted and len(slot[].warm) > 0 and slot[].features == cols
+                    and len(slot[].scalars) == _BGMM_SCALARS)
+            if warm:
+                lower = slot[].scalars[0]
+                warm_count = len(slot[].warm)
+        else:
+            warm = w[17] != 0.0 and Int(w[18]) == cols
+            if warm:
+                lower = w[19]
+                warm_count = Int(w[20])
         var mean_count = max(mean_size, 0)
         var cov_count = cov_rows * cov_cols if cov_mode > 0 else 0
-        var warm_count = Int(w[20]) if warm else 0
         aux = List[Float32](unsafe_uninit_length=mean_count + cov_count + warm_count)
         if mean_count > 0:
             unsafe_memcpy(dest=aux.unsafe_ptr(), src=_data(slot, at[0]), count=mean_count)
         if cov_count > 0:
             unsafe_memcpy(dest=aux.unsafe_ptr() + mean_count, src=_data(slot, at[1]), count=cov_count)
-        if warm_count > 0:
+        if warm_count > 0 and own_warm:
+            unsafe_memcpy(dest=aux.unsafe_ptr() + mean_count + cov_count, src=slot[].warm.unsafe_ptr(),
+                count=warm_count)
+        elif warm_count > 0:
             unsafe_memcpy(dest=aux.unsafe_ptr() + mean_count + cov_count, src=_data(slot, at[2]), count=warm_count)
     slot[].clear()
     # ORDER MATCHES x_cluster/entries.mojo::bgmm_entry (ip, then fp).
@@ -1350,7 +1369,7 @@ def _bgmm_fit(slot: _Slot, call: _Call) raises:
     swap(slot[].scalars, result.storage[0].s)
     slot[].features = cols
     _bgmm_ready(slot)
-    if lent:
+    if lent or own_warm:
         _bgmm_warm(slot, k, plain)
     if output == MEMBER_OP_PREDICT:
         _copy_i32(call[].dst.data, slot[].labels, rows)
@@ -1438,7 +1457,7 @@ def _bgmm_export(slot: _Slot, call: _Call, block: Int) raises:
         # The score entry's model words `_bgmm_ready` laid out (the public `_score_words`).
         call[].dst = _f32_view(slot[].score_words, 1, len(slot[].score_words))
     elif block == _BLOCK_BGMM_WARM:
-        # Empty unless the state was fitted under MEMBER_SEEDS_LENT.
+        # Empty unless the state was fitted under MEMBER_SEEDS_LENT or with its own warm start (NEW word 17 = 2).
         call[].dst = _f32_view(slot[].warm, 1, len(slot[].warm))
     else:
         raise Error("member ABI: a BayesianGaussianMixture member has no fitted block " + String(block))
