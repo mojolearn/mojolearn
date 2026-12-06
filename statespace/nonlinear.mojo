@@ -9,9 +9,13 @@ z_t = h(x_t) + v_t, w ~ N(0, Q), v ~ N(0, R), the state at step 0 BEFORE observa
   transition "constant_velocity" (SS_TM_CV): state (px, py, vx, vy); px += dt vx, py += dt vy.
   transition "constant_turn" (SS_TM_CT): state (px, py, vx, vy, omega), the coordinated turn of rate omega over dt:
       px += a vx - b vy, py += b vx + a vy, (vx, vy) rotated by omega dt, with a = sin(omega dt) / omega,
-      b = (1 - cos(omega dt)) / omega. PINNED DECISION: |omega dt| < 1e-3 (strict, flushed word) takes the
-      two-term series a = dt (1 - u^2 / 6), b = dt (u / 2 - u^3 / 24), u = omega dt (and their derivatives),
-      so omega = 0 is the constant-velocity limit, exactly.
+      b = (1 - cos(omega dt)) / omega. PINNED DECISION: |omega dt| < 0.25 (strict, flushed word) takes the
+      four-term series in v = u^2, u = omega dt (Horner, the pinned helpers): a = dt (1 - v/6 + v^2/120 - v^3/5040),
+      b = dt u (1/2 - v/24 + v^2/720 - v^3/40320), da/domega = dt^2 u (-1/3 + v/30 - v^2/840 + v^3/45360),
+      db/domega = dt^2 (1/2 - v/8 + v^2/144 - v^3/5760); their first omitted terms are below 1e-9 relative at
+      the cutoff, so omega = 0 is the constant-velocity limit, exactly. (audit-p3-n-seqss: the cutoff was 1e-3 with two
+      terms: just above it the closed forms' cancellation, dt cos u - a ~ dt u^2 / 3 out of words ~ dt, gave da/domega
+      about 20% relative error in float32 and a jump at the cutoff; at 0.25 that cancellation costs ~3e-6.)
   observation "position" (SS_OM_POS): (px, py).
   observation "range_bearing" (SS_OM_RB): (r, theta) from the sensor (sx, sy): r = |(px - sx, py - sy)|,
       theta = atan2(py - sy, px - sx) (statespace/arith.mojo `s_atan2`). PINNED DECISIONS: every bearing
@@ -54,7 +58,7 @@ from statespace.kalman import (
 comptime W_TRIA = 14
 comptime W_REFL = 17
 #: the threshold of the constant-turn series (module docstring)
-comptime SS_CT_SERIES = Float32(1.0e-3)
+comptime SS_CT_SERIES = Float32(0.25)
 
 
 @always_inline
@@ -81,12 +85,21 @@ def _ct_coef(w: Float32, dt: Float32, cf: SP):
     cf[0] = s
     cf[1] = c
     if abs(u) < SS_CT_SERIES:
-        var u2 = smul(u, u)
+        # the four-term series in v = u^2, Horner from the highest term (module docstring)
+        var v = smul(u, u)
         var dt2 = smul(dt, dt)
-        cf[2] = smul(dt, ssub(Float32(1.0), smul(u2, Float32(0.16666666666666666))))
-        cf[3] = smul(dt, ssub(smul(u, Float32(0.5)), smul(smul(u2, u), Float32(0.041666666666666664))))
-        cf[4] = smul(dt2, smul(u, Float32(-0.33333333333333333)))
-        cf[5] = smul(dt2, ssub(Float32(0.5), smul(u2, Float32(0.125))))
+        var pa = sadd(Float32(-0.16666666666666666), smul(v, sadd(Float32(0.008333333333333333),
+                                                                  smul(v, Float32(-0.0001984126984126984)))))
+        cf[2] = smul(dt, sadd(Float32(1.0), smul(v, pa)))
+        var pb = sadd(Float32(-0.041666666666666664), smul(v, sadd(Float32(0.001388888888888889),
+                                                                   smul(v, Float32(-2.48015873015873e-05)))))
+        cf[3] = smul(dt, smul(u, sadd(Float32(0.5), smul(v, pb))))
+        var pd = sadd(Float32(0.03333333333333333), smul(v, sadd(Float32(-0.0011904761904761906),
+                                                                 smul(v, Float32(2.2045855379188714e-05)))))
+        cf[4] = smul(dt2, smul(u, sadd(Float32(-0.3333333333333333), smul(v, pd))))
+        var pe = sadd(Float32(-0.125), smul(v, sadd(Float32(0.006944444444444444),
+                                                    smul(v, Float32(-0.00017361111111111112)))))
+        cf[5] = smul(dt2, sadd(Float32(0.5), smul(v, pe)))
     else:
         var a = sdiv(s, w)
         var bq = sdiv(ssub(Float32(1.0), c), w)
