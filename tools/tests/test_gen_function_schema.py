@@ -350,7 +350,16 @@ def test_manifest_and_conformance(repo):
     assert m["outputs"][1] == {"name": "curve", "kind": "data", "dtype": "F64", "shape": None, "rank": 1,
                                "conditional": False}
     case = fn.conformance_entry(gen, f)
-    assert case["owes_fixture"] is True and case["fixture"] is None and case["twice"] is True
+    # lane P3-W1B (the W1b brief, item 8): the cases travel inline; the oracle path is provenance ("source") only
+    assert case["owes_case"] is True and case["cases"] == [] and case["source"] is None and case["twice"] is True
+    lane_case = {"function": "metrics.beta", "fixture": "bindings/mojolearn/metrics.py:1",
+                 "arrays": [{"key": "y_true", "dtype": "F64", "rows": 2, "data": [1.0, 2.0]}],
+                 "expect": [{"name": "score", "values": [0.5]}], "refusal": None}
+    inline = fn.conformance_entry(gen, f, [lane_case])
+    assert inline["owes_case"] is False and inline["cases"] == [{
+        "source": "bindings/mojolearn/metrics.py:1", "values": [],
+        "arrays": [{"key": "y_true", "dtype": "F64", "rows": 2, "data": [1.0, 2.0]}],
+        "expect": [{"name": "score", "values": [0.5]}], "refusal": None}]
     assert case["refusal"] == {"param": "p", "kind": "str", "value": "bogus", "stage": "construct",
                                "text": "TypeError: no 'bogus'"}
     assert case["unknown_keyword"] == "TypeError: beta() got an unexpected keyword argument 'bogus'"
