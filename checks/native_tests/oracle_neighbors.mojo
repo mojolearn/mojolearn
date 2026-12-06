@@ -34,7 +34,7 @@ from core.core_host_impl import knn_search_host, knn_classify_host, knn_regress_
 from core.knn_host_predict import KNN_HOST_WEIGHTS_UNIFORM, KNN_HOST_WEIGHTS_DISTANCE
 from core.neighbors_native_driver import XnDriver
 from core.nearest_centroid_plan import NcFitPlan, NcLabelCodes
-from neighbors.neighbors_knn_run import knn_metric_code
+from neighbors.neighbors_knn_run import knn_metric_code, knn_rbc_metric_code
 from neighbors.ops_entry_host import neighbors_ops_host_v1
 from neighbors.radius_run import RadiusRequest, radius_count_run, radius_fill_run, radius_sort_run
 from neighbors.radius_vote import RnVoteRequest, radius_vote_host
@@ -206,6 +206,12 @@ def _radius_search(c: OracleCase, metric: Int, sort: Bool) raises -> _Csr:
         var sorted_dist = List[Float32](length=csr.edges, fill=-1.0)
         radius_sort_run(XnDriver(xn_native_v1), request, csr.edges, Int(ids.unsafe_ptr()), Int(dist.unsafe_ptr()),
                         Int(sorted_ids.unsafe_ptr()), Int(sorted_dist.unsafe_ptr()))
+        # The unsorted words are read by address through the sort: named again after it (AGENTS.md part 6, a
+        # local is freed at its last named use). Before (oracle-1, 2026-12-05) the reassignment below was their
+        # next mention, so they were freed before the sort ran and its scratch (perm = 0, 1, 2, ..., then the row
+        # ids) reused their blocks: the sorted ids came out 0, 1, 2, ... or all zero. The member names them after
+        # the sort (core/neighbors_member.mojo: `_ = len(ids) + len(dist) + len(sorted_ids)`).
+        _ = len(ids) + len(dist)
         ids = sorted_ids^
         dist = sorted_dist^
     _ = x^
@@ -218,7 +224,11 @@ def _radius_search(c: OracleCase, metric: Int, sort: Bool) raises -> _Csr:
 
 def _radius(c: OracleCase) raises -> List[List[Float64]]:
     var q = c.word("Q", 0)
-    var csr = _radius_search(c, knn_metric_code(_metric_name(c.word("METRIC", 0))), c.word("SORT", 0) != 0)
+    # The radius doors resolve the metric by the ball cover's own table (bindings/neighbors_metric_refusals_door.mojo
+    # `host_archive_rbc_metric_object` -> `knn_rbc_metric_resolve`: 'euclidean' is L2SqrtUnexpanded), not the
+    # brute k-NN table, whose L2SqrtExpanded the index refuses (oracle-1, 2026-12-05: every euclidean radius case
+    # raised "the EXPANDED Euclidean tag is refused on this index").
+    var csr = _radius_search(c, knn_rbc_metric_code(_metric_name(c.word("METRIC", 0))), c.word("SORT", 0) != 0)
     var res = List[List[Float64]]()
     res.append(_ints(csr.starts, q + 1))
     res.append(_or_empty(_ints(csr.ids, csr.edges)))
@@ -240,7 +250,7 @@ def _radius_classify(c: OracleCase) raises -> List[List[Float64]]:
     var classes = c.word("C", 0)
     var proba = c.word("PROBA", 0) != 0
     var outlier = c.word("OUTLIER", -1)
-    var csr = _radius_search(c, knn_metric_code("euclidean"), False)
+    var csr = _radius_search(c, knn_rbc_metric_code("euclidean"), False)
     var ids = _wide_ids(csr)
     var dist = csr.dist.copy()
     dist.append(0.0)  # one live word for an empty result
@@ -277,7 +287,7 @@ def _radius_classify(c: OracleCase) raises -> List[List[Float64]]:
 def _radius_regress(c: OracleCase) raises -> List[List[Float64]]:
     var n = c.word("N", 0)
     var q = c.word("Q", 0)
-    var csr = _radius_search(c, knn_metric_code("euclidean"), False)
+    var csr = _radius_search(c, knn_rbc_metric_code("euclidean"), False)
     var ids = _wide_ids(csr)
     var dist = csr.dist.copy()
     dist.append(0.0)  # one live word for an empty result

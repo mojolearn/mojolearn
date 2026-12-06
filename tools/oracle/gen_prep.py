@@ -300,9 +300,17 @@ def gen_minmax():
             x[:, 1] = 7.0               # constant: range below 10 eps, denominator one
             x[::7, 2] = np.nan          # NaN ignored by fit, kept by transform
             xh[::5, 2] = np.nan
-            x[:, 3] = x[:, 3] * 1e-9    # a tiny but nonzero range above 10 float32 eps
+            x[:, 3] = x[:, 3] * 1e-9    # a tiny nonzero range (~2e-8), below 10 float32 eps: scale one
         x, xh = f32(x), f32(xh)
         sk = pp.MinMaxScaler(feature_range=rngv, clip=clip).fit(as64(x))
+        # scikit-learn's `_handle_zeros_in_scale` maps a range below 10 eps OF THE DATA'S DTYPE to one. The member
+        # works on float32 words, where scikit-learn fitting the same float32 array uses float32's eps (1.19e-6);
+        # the float64 fit used float64's and gave column 3 a scale of 6e7 (oracle-1, 2026-12-05). The float64
+        # reference keeps its values and takes the float32 dtype's rule.
+        tiny = sk.data_range_ < 10 * np.finfo(np.float32).eps
+        if tiny.any():
+            sk.scale_ = (rngv[1] - rngv[0]) / np.where(tiny, 1.0, sk.data_range_)
+            sk.min_ = rngv[0] - sk.data_min_ * sk.scale_
         blocks = [np.concatenate([sk.data_min_, sk.data_max_, sk.data_range_, sk.scale_, sk.min_])]
         z = sk.transform(as64(xh))
         inv = None if clip else sk.inverse_transform(z)
@@ -418,7 +426,10 @@ def gen_binarizer():
     r = rng("binarizer")
     xh = f32(np.round(r.normal(0, 1, (30, 5)), 1))
     for name, t in (("zero", 0.0), ("positive", 0.3), ("negative", -1.0)):
-        z = pp.Binarizer(threshold=t).fit_transform(as64(xh))
+        # The reference binarizes the float32 words as a float32 user's array: scikit-learn keeps float32 and
+        # compares x > threshold in float32 (NumPy's weak Python scalar), as the member does. Widened to float64,
+        # the word 0.3f (0.30000001) compared above the float64 threshold 0.3 (oracle-1, 2026-12-05).
+        z = pp.Binarizer(threshold=t).fit_transform(xh.astype(np.float32))
         member_case(fix, name, 0, [2.0, t], xh[:2], xh, [], [], z, None,
                     "x > threshold is an exact comparison of float32 words: exact", tol=(0.0, 0.0))
     xn = xh[:4].copy()
@@ -462,6 +473,13 @@ def gen_quantile():
         xh = np.column_stack([r.normal(0, 1.5, 40), r.exponential(3, 40), np.round(r.normal(0, 3, 40))])
         x, xh = f32(x), f32(xh)
         sk = pp.QuantileTransformer(n_quantiles=nq, output_distribution=dist, subsample=10000).fit(as64(x))
+        if nq >= n:
+            # n_quantiles_ = n: quantile k sits at position (k / (n - 1)) (n - 1) = k, the k-th sorted word exactly
+            # (numpy's linear percentile). scikit-learn's float64 position lands a hair below k and mixes 4e-15 of
+            # the previous word in, which moves the start of a tied run by one index; a held-out word ON a tied
+            # value then reads 26.5 / 79 where the exact quantiles give 26 / 79 (oracle-1, 2026-12-05). The exact
+            # quantiles go into the fitted reference; its own transform then runs on them.
+            sk.quantiles_ = np.sort(as64(x), axis=0)
         z = sk.transform(as64(xh))
         tol = (1e-5, 2e-5) if dist == "uniform" else (1e-4, 2e-4)
         why = ("quantiles_ are float32 linear interpolations between input words (rtol 1e-6 plus 1e-6); the"
@@ -525,8 +543,8 @@ def gen_ks_2samp():
     alts = ["two-sided", "less", "greater"]
     methods = ["auto", "exact", "asymp"]
     why = ("D is a difference of two float32 fractions i / n1 - j / n2 (rtol 1e-6); the location is an input word"
-           " (exact); the sign exact; the exact p-value is the float32 lattice recurrence and the asymptotic one the"
-           " float32 Kolmogorov / Hodges tail: rtol 2e-4 plus 1e-7")
+           " (exact); the sign exact; the exact p-value is the float32 lattice recurrence; the asymptotic two-sided one"
+           " scipy's kstwo.sf in the software double, the one-sided the float32 Hodges tail: rtol 2e-4 plus 1e-7")
     rows = [("exact_two_sided", 30, 25, 1, "two-sided", "exact", False),
             ("exact_less", 18, 22, 1, "less", "exact", False),
             ("exact_greater", 15, 15, 1, "greater", "exact", False),

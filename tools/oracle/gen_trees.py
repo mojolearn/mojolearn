@@ -245,6 +245,15 @@ def gen_iforest():
                                                                                est.decision_function),
                                      (2, "predict", est.predict)]:
             want = fn(Q).astype(np.float64)
+            if label == "predict":
+                # scikit-learn's rule: decision_function < 0 is an outlier (-1), else an inlier (1). A query whose
+                # decision is zero up to float64 rounding is a tie the rule decides as an inlier: on constant data
+                # every tree is one leaf, the expected depth is c(n) exactly and the decision exactly 0, but
+                # scikit-learn sums the n_estimators equal path lengths (26.370013023309532) against their product
+                # (26.37001302330954) and reads -1.1e-16, so its predict says -1 (oracle-1, 2026-12-05). The tie
+                # takes the rule's answer at the exact value; every other query keeps scikit-learn's own predict.
+                dec = est.decision_function(Q)
+                want = np.where(np.abs(dec) <= 1e-12, 1.0, want)
             c = fix.case(name + "_" + label).op("IF_RUN").word("N", n).word("D", d).word("TREES", 8)
             c.word("WANT", want_code).word("NT", len(Q)).items(len(Q)).input(X, 0).input(Q, 0)
             c.output(want, 1, 1e-6, 1e-6)

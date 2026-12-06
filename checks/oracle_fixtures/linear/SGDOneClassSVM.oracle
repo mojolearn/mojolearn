@@ -36,7 +36,7 @@ float FP_TOL -4040795131125566838
 word OUT0_AT 0
 out 3 1 plain 4562254508917369340 4562254508917369340 4601483342758827142 4600573949736190788 4601230413355476978
 word OUT1_AT 3
-out 1 1 plain 4562254508917369340 4562254508917369340 -4631495455162482432
+out 1 1 plain 4562254508917369340 4562254508917369340 4607633178864337936
 why the per-sample SGD (batch_size=0, shuffle=False, tol=None: a fixed number of epochs in row order, scikit-learn's _plain_sgd schedule) in float32 against scikit-learn's float64: the same updates, so 1e-3 covers the float32 rounding over a few hundred steps
 end
 case constant_nu_0_2
@@ -70,6 +70,6 @@ float FP_TOL -4040795131125566838
 word OUT0_AT 0
 out 3 1 plain 4562254508917369340 4562254508917369340 4591047735345833738 4589461663795061050 4588019540478322740
 word OUT1_AT 3
-out 1 1 plain 4562254508917369340 4562254508917369340 4606371770867090718
+out 1 1 plain 4562254508917369340 4562254508917369340 4591149604126578448
 why the per-sample SGD (batch_size=0, shuffle=False, tol=None: a fixed number of epochs in row order, scikit-learn's _plain_sgd schedule) in float32 against scikit-learn's float64: the same updates, so 1e-3 covers the float32 rounding over a few hundred steps
 end

@@ -19,7 +19,7 @@ out 1 1 plain 4517329193108106637 0 4600517091351509073
 out 1 1 plain 4551510721646314285 4502148214488346440 4584008590752135205
 out 1 1 plain 0 0 4595903419142635520
 out 1 1 plain 0 0 4607182418800017408
-why D is a difference of two float32 fractions i / n1 - j / n2 (rtol 1e-6); the location is an input word (exact); the sign exact; the exact p-value is the float32 lattice recurrence and the asymptotic one the float32 Kolmogorov / Hodges tail: rtol 2e-4 plus 1e-7
+why D is a difference of two float32 fractions i / n1 - j / n2 (rtol 1e-6); the location is an input word (exact); the sign exact; the exact p-value is the float32 lattice recurrence; the asymptotic two-sided one scipy's kstwo.sf in the software double, the one-sided the float32 Hodges tail: rtol 2e-4 plus 1e-7
 end
 case exact_less
 op PREP_OP_KS
@@ -35,7 +35,7 @@ out 1 1 plain 4517329193108106637 0 4590851183787633488
 out 1 1 plain 4551510721646314285 4502148214488346440 4605437139857231603
 out 1 1 plain 0 0 -4618059082027237376
 out 1 1 plain 0 0 -4616189618054758400
-why D is a difference of two float32 fractions i / n1 - j / n2 (rtol 1e-6); the location is an input word (exact); the sign exact; the exact p-value is the float32 lattice recurrence and the asymptotic one the float32 Kolmogorov / Hodges tail: rtol 2e-4 plus 1e-7
+why D is a difference of two float32 fractions i / n1 - j / n2 (rtol 1e-6); the location is an input word (exact); the sign exact; the exact p-value is the float32 lattice recurrence; the asymptotic two-sided one scipy's kstwo.sf in the software double, the one-sided the float32 Hodges tail: rtol 2e-4 plus 1e-7
 end
 case exact_greater
 op PREP_OP_KS
@@ -51,7 +51,7 @@ out 1 1 plain 4517329193108106637 0 4596373779694328220
 out 1 1 plain 4551510721646314285 4502148214488346440 4603197616188544983
 out 1 1 plain 0 0 4605225657469763584
 out 1 1 plain 0 0 4607182418800017408
-why D is a difference of two float32 fractions i / n1 - j / n2 (rtol 1e-6); the location is an input word (exact); the sign exact; the exact p-value is the float32 lattice recurrence and the asymptotic one the float32 Kolmogorov / Hodges tail: rtol 2e-4 plus 1e-7
+why D is a difference of two float32 fractions i / n1 - j / n2 (rtol 1e-6); the location is an input word (exact); the sign exact; the exact p-value is the float32 lattice recurrence; the asymptotic two-sided one scipy's kstwo.sf in the software double, the one-sided the float32 Hodges tail: rtol 2e-4 plus 1e-7
 end
 case auto_columns
 op PREP_OP_KS
@@ -67,7 +67,7 @@ out 3 1 plain 4517329193108106637 0 4599461962295953701 4600620030771563258 4598
 out 3 1 plain 4551510721646314285 4502148214488346440 4584826621071056567 4572825208193036718 4591071170085084336
 out 3 1 plain 0 0 4600378836268351488 4599243820293423104 -4618606514263818240
 out 3 1 plain 0 0 4607182418800017408 4607182418800017408 4607182418800017408
-why D is a difference of two float32 fractions i / n1 - j / n2 (rtol 1e-6); the location is an input word (exact); the sign exact; the exact p-value is the float32 lattice recurrence and the asymptotic one the float32 Kolmogorov / Hodges tail: rtol 2e-4 plus 1e-7
+why D is a difference of two float32 fractions i / n1 - j / n2 (rtol 1e-6); the location is an input word (exact); the sign exact; the exact p-value is the float32 lattice recurrence; the asymptotic two-sided one scipy's kstwo.sf in the software double, the one-sided the float32 Hodges tail: rtol 2e-4 plus 1e-7
 end
 case asymp_two_sided
 op PREP_OP_KS
@@ -83,7 +83,7 @@ out 1 1 plain 4517329193108106637 0 4594872579818538050
 out 1 1 plain 4551510721646314285 4502148214488346440 4582516939235496032
 out 1 1 plain 0 0 4595413931383586816
 out 1 1 plain 0 0 4607182418800017408
-why D is a difference of two float32 fractions i / n1 - j / n2 (rtol 1e-6); the location is an input word (exact); the sign exact; the exact p-value is the float32 lattice recurrence and the asymptotic one the float32 Kolmogorov / Hodges tail: rtol 2e-4 plus 1e-7
+why D is a difference of two float32 fractions i / n1 - j / n2 (rtol 1e-6); the location is an input word (exact); the sign exact; the exact p-value is the float32 lattice recurrence; the asymptotic two-sided one scipy's kstwo.sf in the software double, the one-sided the float32 Hodges tail: rtol 2e-4 plus 1e-7
 end
 case asymp_greater
 op PREP_OP_KS
@@ -99,7 +99,7 @@ out 1 1 plain 4517329193108106637 0 4594372179859941330
 out 1 1 plain 4551510721646314285 4502148214488346440 4592008304478553620
 out 1 1 plain 0 0 -4623792082757091328
 out 1 1 plain 0 0 4607182418800017408
-why D is a difference of two float32 fractions i / n1 - j / n2 (rtol 1e-6); the location is an input word (exact); the sign exact; the exact p-value is the float32 lattice recurrence and the asymptotic one the float32 Kolmogorov / Hodges tail: rtol 2e-4 plus 1e-7
+why D is a difference of two float32 fractions i / n1 - j / n2 (rtol 1e-6); the location is an input word (exact); the sign exact; the exact p-value is the float32 lattice recurrence; the asymptotic two-sided one scipy's kstwo.sf in the software double, the one-sided the float32 Hodges tail: rtol 2e-4 plus 1e-7
 end
 case ties_exact
 op PREP_OP_KS
@@ -115,7 +115,7 @@ out 1 1 plain 4517329193108106637 0 4593071139967589848
 out 1 1 plain 4551510721646314285 4502148214488346440 4607122312087198723
 out 1 1 plain 0 0 0
 out 1 1 plain 0 0 4607182418800017408
-why D is a difference of two float32 fractions i / n1 - j / n2 (rtol 1e-6); the location is an input word (exact); the sign exact; the exact p-value is the float32 lattice recurrence and the asymptotic one the float32 Kolmogorov / Hodges tail: rtol 2e-4 plus 1e-7
+why D is a difference of two float32 fractions i / n1 - j / n2 (rtol 1e-6); the location is an input word (exact); the sign exact; the exact p-value is the float32 lattice recurrence; the asymptotic two-sided one scipy's kstwo.sf in the software double, the one-sided the float32 Hodges tail: rtol 2e-4 plus 1e-7
 end
 case one_each
 op PREP_OP_KS
@@ -131,5 +131,5 @@ out 1 1 plain 4517329193108106637 0 4607182418800017408
 out 1 1 plain 4551510721646314285 4502148214488346440 4607182418800017408
 out 1 1 plain 0 0 4604399306835755008
 out 1 1 plain 0 0 -4616189618054758400
-why D is a difference of two float32 fractions i / n1 - j / n2 (rtol 1e-6); the location is an input word (exact); the sign exact; the exact p-value is the float32 lattice recurrence and the asymptotic one the float32 Kolmogorov / Hodges tail: rtol 2e-4 plus 1e-7
+why D is a difference of two float32 fractions i / n1 - j / n2 (rtol 1e-6); the location is an input word (exact); the sign exact; the exact p-value is the float32 lattice recurrence; the asymptotic two-sided one scipy's kstwo.sf in the software double, the one-sided the float32 Hodges tail: rtol 2e-4 plus 1e-7
 end

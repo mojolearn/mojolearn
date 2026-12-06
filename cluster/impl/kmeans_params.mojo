@@ -213,8 +213,11 @@ struct KMeansParams(Copyable, ImplicitlyCopyable, Movable):
             )
         if self.n_clusters <= 0:
             raise Error("invalid parameter (n_clusters<=0)")
-        if self.tol <= 0.0:
-            raise Error("invalid parameter (tol<=0)")
+        # scikit-learn's KMeans takes tol >= 0 (Interval(Real, 0, None, closed="left")); cuVS's tol <= 0 refusal
+        # refused the reference's own KMeans(tol=0) (oracle-1, 2026-12-05). tol 0 never stops on the shift
+        # (`kmeans_shift_threshold` gives 0, no shift is below it): the fit runs max_iter steps.
+        if self.tol < 0.0:
+            raise Error("invalid parameter (tol<0)")
         if self.oversampling_factor < 0.0:
             raise Error("invalid parameter (oversampling_factor<0)")
 

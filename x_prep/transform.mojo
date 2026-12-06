@@ -932,8 +932,23 @@ def poly_unit(t: Int, f: FP, q: IP):
     st(f, p(q, 6) + t, v)
 
 
+def norm_ppf_newton(pv: Float32) -> Float32:
+    """`norm_ppf` and one Newton step on `norm_cdf`: x - (cdf(x) - p) / pdf(x).
+    Acklam's rational function evaluated in float32 cancels (its Horner terms
+    reach ~20 for a result near 0.7), so `norm_ppf` alone is good to ~3e-6
+    relative; the step brings it to the float32 cdf's own resolution (~3e-7).
+    For a value read once per fit (RobustScaler's unit_variance spread), not
+    per element: QuantileTransformer's per-element `norm_ppf` keeps one
+    evaluation (oracle-1, 2026-12-05: scale_ 3.7663906 against scipy's
+    3.7664009, the spread norm.ppf(0.8) - norm.ppf(0.05) 2.7e-6 high)."""
+    var x = norm_ppf(pv)
+    var pdf = mul(Float32(0.3989422804014327), expf(mul(Float32(-0.5), mul(x, x))))
+    return sub(x, div(sub(norm_cdf(x), pv), pdf))
+
+
 def robust_uv_unit(t: Int, f: FP, q: IP):
     """q = [SCALE, QF]; t = column: RobustScaler(unit_variance=True),
-    SCALE /= norm.ppf(QF[2]) - norm.ppf(QF[0]) (the quantile fractions)."""
-    var adjust = sub(norm_ppf(ld(f, p(q, 1) + 2)), norm_ppf(ld(f, p(q, 1))))
+    SCALE /= norm.ppf(QF[2]) - norm.ppf(QF[0]) (the quantile fractions; each
+    by `norm_ppf_newton`)."""
+    var adjust = sub(norm_ppf_newton(ld(f, p(q, 1) + 2)), norm_ppf_newton(ld(f, p(q, 1))))
     st(f, p(q, 0) + t, div(ld(f, p(q, 0) + t), adjust))

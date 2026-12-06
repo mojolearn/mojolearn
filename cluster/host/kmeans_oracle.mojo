@@ -1144,8 +1144,8 @@ def host_validate_params(
         )
     if n_clusters <= 0:
         raise Error("invalid parameter (n_clusters<=0)")
-    if tol <= 0.0:
-        raise Error("invalid parameter (tol<=0)")
+    if tol < 0.0:
+        raise Error("invalid parameter (tol<0)")
     if oversampling_factor < 0.0:
         raise Error("invalid parameter (oversampling_factor<0)")
 

@@ -14,7 +14,7 @@ binding returned).
 from std.math import fma, sqrt
 from std.memory import bitcast
 from core.epoch_schedule import fill_epoch_order, splitmix64
-from checks.numerics import portable_cosf, portable_log64
+from checks.numerics import portable_cosf, portable_log64, pinned_mul_f64
 from metrics.checks.pinned_sum import canonicalize_nan
 from core.hotpath_impl import HOTPATH_SABOTAGE, HP_F32, HP_F64, HP_I32, HP_I64, _ptr
 from core.host_parallel import host_parallelize
@@ -565,10 +565,16 @@ def strat_group_plan_i32(
     else:
         for j in range(mm):
             order.append(j)
-    # IDENTICAL: pin contraction explicitly. The CPU host extension previously
-    # kept mul/add separate while GPU-package host helpers fused them, changing
-    # greedy fold choices on ordinary group distributions. Explicit fma preserves
-    # the existing Apple/NVIDIA/AMD policy on every package backend.
+    # IDENTICAL: pin contraction explicitly (the CPU host extension kept
+    # mul/add separate while GPU-package host helpers fused them, changing
+    # greedy fold choices on ordinary group distributions). The pin is
+    # scikit-learn's own arithmetic: np.std squares each deviation (one
+    # rounding) and then sums, so the square is `pinned_mul_f64` (never fused)
+    # added to the running sum. It was an explicit fma, which picked other
+    # folds than scikit-learn 1.9.1 (oracle_model_selection g20_k4, oracle-1,
+    # 2026-12-05: a simulation of this plan matches scikit-learn without the
+    # fma and differs with it). `_find_best_fold`'s tie is np.isclose
+    # (rtol 1e-5, atol 1e-8 against the best so far), not equality.
     # -std per group in `order`'s positions, stably sorted ascending
     var keys = List[Float64](capacity=mm)
     for j in range(mm):
@@ -580,7 +586,7 @@ def strat_group_plan_i32(
         var ss = Float64(0)
         for c in range(kk):
             var dv = Float64(dist[g * kk + c]) - mu
-            ss = fma(dv, dv, ss)
+            ss = ss + pinned_mul_f64(dv, dv)
         keys.append(-sqrt(ss / Float64(kk)))
     var pos = _stable_order_f64(keys)
     var fold_dist = List[Int](length=K * kk, fill=0)
@@ -603,10 +609,11 @@ def strat_group_plan_i32(
                 var ss = Float64(0)
                 for j in range(K):
                     var dv = col[j] - mu
-                    ss = fma(dv, dv, ss)
+                    ss = ss + pinned_mul_f64(dv, dv)
                 score += sqrt(ss / Float64(K))
             score = score / Float64(kk)
-            if best < 0 or score < best_score or (score == best_score and fold_n[f] < best_n):
+            var close = best >= 0 and abs(score - best_score) <= 1e-8 + 1e-5 * abs(best_score)
+            if best < 0 or score < best_score or (close and fold_n[f] < best_n):
                 best = f
                 best_score = score
                 best_n = fold_n[f]

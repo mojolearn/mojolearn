@@ -780,7 +780,8 @@ struct ClsScore(ImplicitlyCopyable, Movable):
 
 
 def cls_jll_stages(mut program: ClsProgram, kind: Int, xo_in: Int, n: Int, d: Int, K: Int, out_buf: Int,
-                   a_words: Int, b_words: Int, c_words: Int, has_threshold: Bool, threshold: Float64, cmax: Int):
+                   a_words: Int, b_words: Int, c_words: Int, has_threshold: Bool, threshold: Float64, cmax: Int,
+                   relative: Bool):
     """The class's joint log likelihood stages over X at `xo_in`. The fitted
     blocks are buffer records created here, in this order (word counts
     `a_words`, `b_words`, `c_words`): GaussianNB theta_, var_, _const;
@@ -788,13 +789,24 @@ def cls_jll_stages(mut program: ClsProgram, kind: Int, xo_in: Int, n: Int, d: In
     (after the binarize stage when `has_threshold`); ComplementNB
     feature_log_prob_, then class_log_prior_ only when K == 1; CategoricalNB
     _flp, class_log_prior_ (`cmax`: its category bound); LDA _coef, _inter;
-    QDA means_, _rot, _logc."""
+    QDA means_, _rot, _logc. `relative` (the scores feed the softmax or the
+    argmax, not the answer itself): GaussianNB leaves out the features whose
+    theta and var are the same in every class (naive_bayes/nb.mojo
+    `gnb_jll_unit`), from two col_stats stages over theta and var (d units
+    of K rows each, once per call)."""
     var xo = xo_in
     if kind == CLS_KIND_GNB:
         var th = cls_buffer(program, a_words)
         var va = cls_buffer(program, b_words)
         var co = cls_buffer(program, c_words)
-        var words: List[Int] = [xo, n, d, th, va, co, K, out_buf]
+        var ts = CLS_NONE
+        var vs = CLS_NONE
+        if relative:
+            ts = program.work(6 * d)
+            vs = program.work(6 * d)
+            cls_col_stats(program, th, K, d, ts, False, False)
+            cls_col_stats(program, va, K, d, vs, False, False)
+        var words: List[Int] = [xo, n, d, th, va, co, K, out_buf, ts, vs]
         program.stage(CLS_OP_GNB_JLL, n * K, words)
     elif kind == CLS_KIND_CAT:
         var fo = cls_buffer(program, a_words)
@@ -867,7 +879,8 @@ def cls_score_program(mut program: ClsProgram, kind: Int, xo_in: Int, n: Int, d:
         cls_col_stats(program, xo, n, d, chk, False, True)
     # the joint log likelihood stays on the device unless it is the answer
     var jll = program.work(n * K) if want != 0 else program.alloc(n * K)
-    cls_jll_stages(program, kind, xo, n, d, K, jll, a_words, b_words, c_words, has_threshold, threshold, cmax)
+    cls_jll_stages(program, kind, xo, n, d, K, jll, a_words, b_words, c_words, has_threshold, threshold, cmax,
+                   want != 0)
     return cls_tail_stages(program, n, d, K, jll, want, p64, pair, chk)
 
 
