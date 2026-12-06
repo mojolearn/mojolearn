@@ -571,6 +571,15 @@ def test_w1_complementary_outputs_share_a_buffer(repo):
     same["outputs"] = [dict(same["outputs"][0]), dict(same["outputs"][1], pack={"address": 4},
                                                       when={"int": 3, "equals": 0}), same["outputs"][2]]
     assert any("both go to address word 4" in x for x in checked(same)[1])
+    # W2-GEN (tfr_array_multitaper): outputs whose "equals" values on one int all differ share the word too
+    three = wide()
+    three["outputs"] = [dict(three["outputs"][0], when={"int": 3, "equals": 0}),
+                        dict(three["outputs"][1], pack={"address": 4}, capacity={"int": 6},
+                             when={"int": 3, "equals": 1}),
+                        dict(three["outputs"][1], name="third", pack={"address": 4}, capacity={"int": 6},
+                             when={"int": 3, "equals": 2}), three["outputs"][2]]
+    ok, found = checked(three)
+    assert ok and found == [], found
 
 
 def test_w1_u8_and_json_outputs(repo):
