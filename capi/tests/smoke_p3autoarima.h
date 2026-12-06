@@ -37,6 +37,10 @@
  *                   :84), level (autoarima_lifecycle_pyapi_door.mojo:177), and a search after a fit drops the fitted
  *                   models ("call fit() first", the door's commit of `_fitted` = [None, ...], :517).
  *
+ *   PROBES          (audit-p3-n-autoarima) D of any kind without a season is accepted (the door reads D only with
+ *                   one, :163-164); D / d / fit_intercept of a kind the door's `_options` refuses and h=nan are
+ *                   refused; with the fixture, in Python's own words (the generator records them).
+ *
  * search is the PARTIAL_FIT operation (MOJOLEARN_OP_PARTIAL_FIT), fit the FIT, predict the plain PREDICT and forecast
  * the PREDICT query 1 (flags 2), all X-less; endog is the constructor's ARRAY, lent by the core at every fit.
  * One small part, serial by nature (its cases share one library load).
@@ -208,6 +212,79 @@ static void aa_refusal_case(const double *wide) {
     OK(mojolearn_member_free(family, state));
 }
 
+/* ------------------------------------------------------------------ the option-kind probes (audit-p3-n-autoarima) */
+
+/* search(d=0, p=1, q=0, <extra>): `extra` one keyword of `kind` (its text or number); `s4` adds s=4 */
+static int64_t aa_probe(int64_t family, int64_t state, const char *key, int64_t kind, const char *text, double number,
+                        int s4, int with_d) {
+    const char *k[5];
+    int64_t kk[5];
+    double nn[5];
+    int64_t ii[5];
+    const char *tx[5];
+    int64_t n = 0;
+    k[n] = "p"; kk[n] = MOJOLEARN_VALUE_INT; nn[n] = 1; ii[n] = 1; tx[n] = NULL; n++;
+    k[n] = "q"; kk[n] = MOJOLEARN_VALUE_INT; nn[n] = 0; ii[n] = 0; tx[n] = NULL; n++;
+    if (with_d) { k[n] = "d"; kk[n] = MOJOLEARN_VALUE_INT; nn[n] = 0; ii[n] = 0; tx[n] = NULL; n++; }
+    if (s4) { k[n] = "s"; kk[n] = MOJOLEARN_VALUE_INT; nn[n] = 4; ii[n] = 4; tx[n] = NULL; n++; }
+    k[n] = key; kk[n] = kind; nn[n] = number; ii[n] = (int64_t)number; tx[n] = text; n++;
+    return aa_stage(family, state, MOJOLEARN_OP_PARTIAL_FIT, n, k, kk, nn, ii, tx, NULL);
+}
+
+/* one probe: Python's words from the fixture when it exists (`want`, "" accepted), else the property stated */
+static void aa_probe_expect(int64_t rc, const char *what, const char *want, int refused_without_fixture) {
+    if (want != NULL) {
+        if (want[0] == '\0') {
+            CHECK(rc == 0, "%s: Python accepts it, the C library refused: %s", what, last_error());
+        } else {
+            CHECK(rc != 0, "%s: Python refuses it (%s), the C library accepted it", what, want);
+            if (rc != 0) EXPECT_TEXT(want);
+        }
+        return;
+    }
+    if (refused_without_fixture) {
+        CHECK(rc != 0, "%s was not refused", what);
+    } else {
+        CHECK(rc == 0, "%s was refused: %s", what, last_error());
+    }
+}
+
+#ifdef P3AA_FIX_PROBES
+#define AA_WANT(name) P3AA_FIX_TEXT_##name
+#else
+#define AA_WANT(name) NULL
+#endif
+
+static void aa_probe_case(const double *wide) {
+    int64_t family = -1, state = 0;
+    OK(aa_new(wide, &family, &state));
+    /* D is read only with a season (bindings/autoarima_search_pyapi_door.mojo:163-164): any D is accepted without */
+    aa_probe_expect(aa_probe(family, state, "D", MOJOLEARN_VALUE_TEXT, "x", 0, 0, 1), "search(D='x') without s",
+                    AA_WANT(D_STR_NO_SEASON), 0);
+    aa_probe_expect(aa_probe(family, state, "D", MOJOLEARN_VALUE_NONE, NULL, 0, 1, 1), "search(s=4, D=None)",
+                    AA_WANT(D_NONE_SEASON), 1);
+    aa_probe_expect(aa_probe(family, state, "D", MOJOLEARN_VALUE_FLOAT, NULL, 1.0, 1, 1), "search(s=4, D=1.0)",
+                    AA_WANT(D_FLOAT_SEASON), 1);
+    aa_probe_expect(aa_probe(family, state, "d", MOJOLEARN_VALUE_NONE, NULL, 0, 0, 0), "search(d=None)",
+                    AA_WANT(D_NONE), 1);
+    aa_probe_expect(aa_probe(family, state, "d", MOJOLEARN_VALUE_TEXT, "1", 0, 0, 0), "search(d='1')",
+                    AA_WANT(D_TEXT), 1);
+    aa_probe_expect(aa_probe(family, state, "d", MOJOLEARN_VALUE_FLOAT, NULL, 1.5, 0, 0), "search(d=1.5)",
+                    AA_WANT(D_FLOAT), 1);
+    aa_probe_expect(aa_probe(family, state, "fit_intercept", MOJOLEARN_VALUE_NONE, NULL, 0, 0, 1),
+                    "search(fit_intercept=None)", AA_WANT(K_NONE), 1);
+    aa_probe_expect(aa_probe(family, state, "fit_intercept", MOJOLEARN_VALUE_TEXT, "no", 0, 0, 1),
+                    "search(fit_intercept='no')", AA_WANT(K_TEXT), 1);
+    /* h: `_number(h) != 1e-8` refuses a NaN (autoarima_search_pyapi_door.mojo:156) */
+    aa_probe_expect(aa_probe(family, state, "h", MOJOLEARN_VALUE_FLOAT, NULL, NAN, 0, 1), "search(h=nan)",
+                    AA_WANT(H_NAN), 1);
+#ifndef P3AA_FIX_PROBES
+    printf("capi_smoke: AutoARIMA option-kind probe words are RUN OWED (tools/ops/gen_autoarima_parity_fixture.py "
+           "--write)\n");
+#endif
+    OK(mojolearn_member_free(family, state));
+}
+
 /* ------------------------------------------------------------------ one candidate = ARIMA(1, 0, 0) */
 
 static void aa_one_candidate_case(const float *y, const double *wide) {
@@ -362,6 +439,7 @@ static void smoke_p3autoarima(void) {
     static double wide[AA_S * AA_T];
     aa_series(wide, y);
     aa_refusal_case(wide);
+    aa_probe_case(wide);
     aa_one_candidate_case(y, wide);
     aa_grid_case(wide);
 }

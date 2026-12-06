@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """Store the Python path's AutoARIMA result on the C smoke's series, once, as capi/tests/smoke_p3autoarima_fixture.h
 (lane P3-N-AUTOARIMA, 2026-12-06). capi/tests/smoke_p3autoarima.h compares the C library's d_, order_, ic_ and
-forecast(3) with these bits (the same estimator on the same column must give the same bits:
+forecast(3) with these bits, and (audit-p3-n-autoarima) its refusals of the option-kind probes with Python's words (the same estimator on the same column must give the same bits:
 docs/plans/C_LIBRARY_PASS3_SPEC.md 7.0). A testing tool, never product execution.
 
 Run once by the orchestrator, with the CPU wheel of the version under test installed (the CPU column; device="cpu"):
@@ -38,8 +38,41 @@ def series():
     return y
 
 
-def c_ints(values, ctype):
+def c_ints(values):
     return "{" + ", ".join("%d" % int(v) for v in values) + "}"
+
+
+def c_string(text):
+    return '"' + text.replace("\\", "\\\\").replace('"', '\\"').replace("\n", "\\n") + '"'
+
+
+#: the refusal probes (audit-p3-n-autoarima): Python's exact words for the order-option kinds the door's `_options`
+#: refuses through `_buffer` (bindings/autoarima_search_pyapi_door.mojo:124-127, not traceable without running), D
+#: given in such a kind with and without a season (the door reads D only with one, :163-164), and a NaN h (:156).
+#: Each probe is one search on a fresh estimator; "" means Python accepted it. The smoke gives the C library the same
+#: keywords and compares the words (smoke_p3autoarima.h `aa_probe_case`).
+SMALL = dict(d=0, p=1, q=0)
+PROBES = [
+    ("D_STR_NO_SEASON", dict(SMALL, D="x")),
+    ("D_NONE_SEASON", dict(SMALL, s=4, D=None)),
+    ("D_FLOAT_SEASON", dict(SMALL, s=4, D=1.0)),
+    ("D_NONE", dict(p=1, q=0, d=None)),
+    ("D_TEXT", dict(p=1, q=0, d="1")),
+    ("D_FLOAT", dict(p=1, q=0, d=1.5)),
+    ("K_NONE", dict(SMALL, fit_intercept=None)),
+    ("K_TEXT", dict(SMALL, fit_intercept="no")),
+    ("H_NAN", dict(SMALL, h=float("nan"))),
+]
+
+
+def probe(y, keywords):
+    """Python's refusal of search(**keywords) as the C library words it ("<Type>: <message>"), "" when accepted."""
+    model = mojolearn.AutoARIMA(y, device="cpu")
+    try:
+        model.search(**keywords)
+    except Exception as error:  # noqa: BLE001 - a testing tool records whatever Python raises, in its words
+        return "%s: %s" % (type(error).__name__, error)
+    return ""
 
 
 def main():
@@ -63,15 +96,18 @@ def main():
         "#ifndef MOJOLEARN_SMOKE_P3AUTOARIMA_FIXTURE_H",
         "#define MOJOLEARN_SMOKE_P3AUTOARIMA_FIXTURE_H",
         "#define P3AA_FIXTURE 1",
-        "static const int64_t P3AA_FIX_D[%d] = %s;" % (S, c_ints(d, "int64_t")),
-        "static const int64_t P3AA_FIX_ORDER[%d] = %s;" % (S * 8, c_ints(order, "int64_t")),
+        "static const int64_t P3AA_FIX_D[%d] = %s;" % (S, c_ints(d)),
+        "static const int64_t P3AA_FIX_ORDER[%d] = %s;" % (S * 8, c_ints(order)),
         "static const uint64_t P3AA_FIX_IC_BITS[%d] = {%s};"
         % (S, ", ".join("0x%016xULL" % int(v) for v in ic.view(np.uint64))),
         "static const uint32_t P3AA_FIX_FORECAST_BITS[%d] = {%s};"
         % (S * H, ", ".join("0x%08xU" % int(v) for v in forecast.reshape(-1).view(np.uint32))),
-        "#endif",
-        "",
+        "/* the refusal probes: Python's words (\"\" accepted), in PROBES order */",
+        "#define P3AA_FIX_PROBES 1",
     ]
+    lines += ["static const char *const P3AA_FIX_TEXT_%s = %s;" % (name, c_string(probe(y, kw)))
+              for name, kw in PROBES]
+    lines += ["#endif", ""]
     text = "\n".join(lines)
     if args.write:
         OUT.write_text(text)
