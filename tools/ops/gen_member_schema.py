@@ -2264,6 +2264,10 @@ def manifest_body(estimators):
             entry["y_by_param"] = e["y_by_param"]
         for a, w in zip(e["attributes"], e["_attributes"]):
             attr = {"name": a["name"], "shape": a["shape"], "rank": w[3], "dtype": a["dtype"], "doc": a["doc"]}
+            if "as" in a:
+                # the dtype the core SERVES it as (C26: a float64 word given as an int64 / a bool): an adapter that
+                # read "dtype" alone took int64 bytes for float64 ones (lane AUDIT-GEN)
+                attr["as"] = a["as"]
             if "c_pending" in a:
                 attr["c_pending"] = a["c_pending"]
             entry["attributes"].append(attr)

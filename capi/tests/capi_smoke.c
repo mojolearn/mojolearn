@@ -501,7 +501,9 @@ static void schema_case(void) {
     CHECK(mojolearn_core_schema_hash() == MOJOLEARN_SCHEMA_HASH, "schema hash %lld, header %lld",
           (long long)mojolearn_core_schema_hash(), (long long)MOJOLEARN_SCHEMA_HASH);
 
-    /* methods: KMeans fit_predict by name, then the count and method 0 by index */
+    /* methods: KMeans fit_predict by name, then the count and method 0 by index. Six methods (core/schema/kmeans.json:
+     * fit, predict, fit_predict, transform, fit_transform, score; scikit-learn's KMeans has the six): lane fam1-d
+     * added fit_transform (e56fed451f) after the ABI 7 table was generated (edeac8bf1e) (lane AUDIT-GEN) */
     int64_t count = -1, op = -1, fo = -1, in = -1, out = -1, dt = -2, role = -1;
     char mname[64];
     int64_t query = -2;
@@ -511,7 +513,7 @@ static void schema_case(void) {
     CHECK(query == -1, "KMeans.fit_predict query %lld (expected -1)", (long long)query);
     CHECK(strcmp(mname, "fit_predict") == 0 && op == MOJOLEARN_OP_FIT && fo == MOJOLEARN_OP_PREDICT &&
               in == (MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_WEIGHTS) && out == MOJOLEARN_OUTPUT_ROWS &&
-              dt == MOJOLEARN_DTYPE_I32 && role == MOJOLEARN_ROLE_CLUSTER_LABELS && count == 5,
+              dt == MOJOLEARN_DTYPE_I32 && role == MOJOLEARN_ROLE_CLUSTER_LABELS && count == 6,
           "KMeans.fit_predict: op %lld fit_output %lld inputs %lld output %lld dtype %lld role %lld count %lld",
           (long long)op, (long long)fo, (long long)in, (long long)out, (long long)dt, (long long)role, (long long)count);
     count = -1;

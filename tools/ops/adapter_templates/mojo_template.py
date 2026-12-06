@@ -356,16 +356,26 @@ def attribute_text(a):
         return ["    def %s(self) raises -> List[Float64]:" % a["name"],
                 '        """%s (shape %s, the labels\' dtype; as float64)."""' % (a["doc"].rstrip("."), a["shape"]),
                 "        return self.member.attribute_as_f64(String(%s))" % json.dumps(a["name"])]
-    if a["rank"] == 0 and a["dtype"] in ("I64", "I32"):
+    # the dtype the core serves it as: the manifest's "as" (I64 / BOOL, spec C26) over its stored "dtype" (lane
+    # AUDIT-GEN: the typed accessors reinterpret the served bytes, so int32 / int64 / one-byte values read through
+    # attribute_f64 were garbage; those now go through attribute_as_f64, which converts)
+    served = a.get("as") or a["dtype"]
+    if a["rank"] == 0 and served in ("I64", "I32"):
         ret, call = "Int", "attribute_int"
-    elif a["rank"] == 0:
+    elif a["rank"] == 0 and served == "F64":
         ret, call = "Float64", "attribute_float"
-    elif a["dtype"] == "F32":
+    elif a["rank"] == 0:
+        return ["    def %s(self) raises -> Float64:" % a["name"],
+                '        """%s (a scalar, %s, as float64)."""' % (a["doc"].rstrip("."), served),
+                "        return self.member.attribute_as_f64(String(%s))[0]" % json.dumps(a["name"])]
+    elif served == "F32":
         ret, call = "List[Float32]", "attribute_f32"
-    else:
+    elif served == "F64":
         ret, call = "List[Float64]", "attribute_f64"
+    else:
+        ret, call = "List[Float64]", "attribute_as_f64"
     return ["    def %s(self) raises -> %s:" % (a["name"], ret),
-            '        """%s (shape %s, %s)."""' % (a["doc"].rstrip("."), a["shape"], a["dtype"]),
+            '        """%s (shape %s, %s)."""' % (a["doc"].rstrip("."), a["shape"], served),
             "        return self.member.%s(String(%s))" % (call, json.dumps(a["name"]))]
 
 

@@ -203,8 +203,14 @@ def r_offered(manifest):
     for e in estimators:
         keep = []
         for m in e["offered_methods"]:
+            shape = (m["output"].get("shape") or "").strip("[]").split(",")
             if m["output"]["form"] == "self" and m["op"] != "FIT":
                 left.append((e["name"], m["name"], "R runtime: no in-place update call in this pass"))
+            elif m["op"] == "FIT" and m.get("fit_output") and len(shape) > 1 and shape[1] not in ("d", "t"):
+                # R/model.R `.ml_fit_output_cols` sizes a training output by X's or y's columns only (KMeans
+                # fit_transform "[n,k]" would always stop there): left out, as the Mojo template leaves it out
+                left.append((e["name"], m["name"], "R runtime: a training output of shape %s cannot be sized before "
+                                                   "the fit" % m["output"]["shape"]))
             else:
                 keep.append(m)
         e["offered_methods"] = keep
