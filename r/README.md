@@ -1,7 +1,7 @@
 # r/: the R adapter (a runtime plus wrappers generated from data)
 
 `r/mojolearn/` is an R source package that uses the mojolearn core through its flat C API
-(`capi/mojolearn_core.h` ABI 5, library `libmojolearn_core`) and nothing else: no Python, no `reticulate`,
+(`capi/mojolearn_core.h` ABI 6, library `libmojolearn_core`) and nothing else: no Python, no `reticulate`,
 no `Rcpp`, nothing from the Python adapter (`bindings/`). It is built the way every non-Python adapter is
 (capi/README.md "ADDING A LANGUAGE"):
 
@@ -39,8 +39,11 @@ given by name: `standard_scaler(FALSE)` is refused, not read as `copy = FALSE`),
 Every model is an S3 object (`mojolearn_model` plus its estimator's class); `print` names the estimator, its
 parameters and its fitted shape. `fit` returns a NEW fitted model (R value semantics); the unfitted model is
 unchanged. Cluster numbers are 1-based in R (the method's role says "cluster labels"); a classifier's `y` may
-be a factor, character or whole-number vector and `predict` returns a factor with the fit's levels (the role
-"class codes"). A value R holds is passed as the core's kind: NULL is None, TRUE / FALSE a bool, a string a
+be a factor, character or logical vector (R's own levels: `predict` returns a factor with the fit's levels, the
+role "class codes") or a NUMERIC vector of labels (ABI 6: the core encodes them, `predict` returns the labels as
+numbers, `attribute(model, "classes_")` the sorted classes; a non-integral or NaN label is refused in the core's
+words). `fit(model, X, y, feature_importances = TRUE)`: a fit's keywords go by name to the core (an unknown one
+is refused in Python's words). Ridge's `y` may be a matrix, one column per target. A value R holds is passed as the core's kind: NULL is None, TRUE / FALSE a bool, a string a
 str, an R integer an int, a `bit64::integer64` an int (its exact 64 bits), a double an int when the parameter
 takes an int and the double is whole, and either the parameter takes no float or the double is above 1 in
 magnitude (`n_clusters = 8`; `max_features = 3` is a count, `max_features = 0.5` a fraction), else a float. An
@@ -49,29 +52,28 @@ vector of other than one element is a tuple where the parameter takes one (`feat
 other vector or a matrix is refused in R (it is not one value the core takes).
 
 INPUT ADMISSION is the library's (capi/README.md "Admission", the Python doors' words). The R side checks R
-TYPES only (numeric matrix or data frame of numeric columns, numeric vectors) and turns a classifier's labels
-into codes (an NA label is refused in R because it has no code).
+TYPES only (numeric matrix or data frame of numeric columns, numeric vectors) and turns a classifier's TEXT labels
+into codes (an NA label is refused in R because it has no code); numeric labels are the core's.
 
 ## What is copied at the boundary, and when
 
 The core's members take dense row-major float32 (header, "DTYPES"); R holds column-major doubles or 32-bit
 integers. Per call:
 
-- X is passed AS IT IS (`MOJOLEARN_DTYPE_F64 | MOJOLEARN_LAYOUT_COLUMN_MAJOR`, ABI 5): the core casts it ONCE into
+- X is passed AS IT IS (`MOJOLEARN_DTYPE_F64 | MOJOLEARN_LAYOUT_COLUMN_MAJOR`): the core casts it ONCE into
   row-major float32 with the Python door's cast (core/member_host_door.mojo `member_host_cast` over
   core/admitted_input.mojo `admitted_cast_f32`, split over the host's cores; values are ROUNDED to float32 there). An integer matrix is made double in R first so that an NA
   stays NaN (one R copy, integer matrices only).
-- A regressor's y is passed as doubles (the core casts it); a classifier's int32 codes are passed without a copy
-  (R integers are int32). Sample weights are converted to float32 in the glue (the API takes float32 weights).
-- ONE copy of the output: the core writes row-major float32 / int32 into an `R_alloc` buffer; the glue writes the
-  column-major R result from it.
-- `attribute()` (and `centers()`, `coef()`) call `mojolearn_estimator_attribute` twice (size, then copy into an
-  `R_alloc` buffer) and copy once into the R result; `mojolearn_save_state()` does the same with
-  `mojolearn_member_export` per block.
-- KMeans' training labels (`fit_predict`, `kmeans_fit`) are written by the fit itself (`fit_output` PREDICT) into
-  an `R_alloc` int32 buffer, then copied once into the R vector.
+- A regressor's y (a vector, or Ridge's matrix of targets) and the sample weights are passed as R's doubles: the
+  core casts them once (ABI 6); a classifier's numeric labels as R's doubles (the core encodes them); its text
+  labels' int32 codes without a copy (R integers are int32).
+- Every OUTPUT is allocated by the glue as the R matrix or vector it becomes (doubles for float outputs and labels,
+  integers for cluster numbers and codes) and WRITTEN BY THE CORE in R's dtype and column-major layout (ABI 6,
+  core/member_convert.mojo, once, over the host's cores): a predict, a transform, a fit output (KMeans' training
+  labels for `fit_predict` / `kmeans_fit`), and `attribute()` (`centers()`, `coef()`). No copy is made in the glue.
+- `mojolearn_save_state()` copies each block's bytes once into a raw vector (`mojolearn_member_export` per block).
 
-No conversion is done per row or per element in R code.
+No conversion is done per row or per element in R code or in the glue.
 
 ## The model state
 
