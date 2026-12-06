@@ -615,6 +615,75 @@ def _host_residual[
     return hflush[dt](hsqrt[dt](host_dot[dt](beta_k, beta_k, k)))
 
 
+#: THE COMPONENTS RULE (audit-o1, 2026-12-05; spectral_assignment, the
+#: three-component 180-row graph: block 2's embedding column was ~0 and the
+#: k-means merged two blocks). A graph with c connected components has a
+#: c-fold eigenvalue 0 of its Laplacian (normalized: the vectors D^(1/2) 1_C,
+#: plain: 1_C), and a single-vector Krylov space holds ONE direction of a
+#: repeated eigenvalue: the Lanczos returned one null vector and the next
+#: eigenvalues of single blocks in place of the others. The null space is
+#: known exactly, so it is LOCKED: when the graph has two or more
+#: components that carry it (normalized: components with an edge; an
+#: isolated vertex's row is the identity there; plain: every component, an
+#: isolated vertex's row is zero), their min(c, k) null vectors, components
+#: in ascending order of their lowest vertex, each orthogonalized twice
+#: against the ones before (`_host_reorth_twice`, the breakdown vector's
+#: statements; the supports are disjoint, so the dots are 0) and normalized,
+#: are V[0..locked). The component labels are integers (each vertex's lowest
+#: connected vertex), the same on every column whatever the algorithm: here
+#: union-find over the operator's stored off-diagonal nonzeros (serial by
+#: nature, O(nnz) once per fit), on the device hook-and-jump rounds
+#: (`lanczos_null_lock`). A connected graph locks nothing and keeps every
+#: statement and bit; it pays the labeling once per fit.
+def host_null_lock[dt: DType](L: HostLaplacian[dt], norm_laplacian: Bool, k: Int) -> List[Scalar[dt]]:
+    """The locked null vectors (`locked x n`, row-major), empty when fewer
+    than two components carry the null space (the rule above)."""
+    var n = L.n
+    var par = List[Int](length=n, fill=0)
+    var has_edge = List[Bool](length=n, fill=False)
+    for p in range(n):
+        par[p] = p
+    for e in range(len(L.vals)):  # serial by nature: union-find over the edges, once per fit
+        var r = Int(L.rows[e])
+        var c = Int(L.cols[e])
+        if r == c or L.vals[e] == Scalar[dt](0):
+            continue
+        has_edge[r] = True
+        has_edge[c] = True
+        var a = r
+        while par[a] != a:
+            a = par[a]
+        var b = c
+        while par[b] != b:
+            b = par[b]
+        if a < b:
+            par[b] = a
+        elif b < a:
+            par[a] = b
+    for p in range(n):  # roots only point lower: one ascending pass resolves every vertex
+        par[p] = par[par[p]]
+    var roots = List[Int]()
+    for p in range(n):
+        if par[p] == p and (has_edge[p] or not norm_laplacian):
+            roots.append(p)
+    var lock = List[Scalar[dt]]()
+    if len(roots) < 2 or k < 1:
+        return lock^
+    var take = min(len(roots), k)
+    lock = List[Scalar[dt]](length=take * n, fill=Scalar[dt](0))
+    for j in range(take):
+        var w = List[Scalar[dt]](length=n, fill=Scalar[dt](0))
+        for p in range(n):
+            if par[p] == roots[j]:
+                w[p] = L.diag[p] if norm_laplacian else Scalar[dt](1)
+        if j > 0:
+            _host_reorth_twice[dt](lock, w, j, n)
+        var nrm = _norm2[dt](w, n)
+        for p in range(n):
+            lock[j * n + p] = hflush[dt](w[p] / nrm)
+    return lock^
+
+
 def host_lanczos_smallest[
     dt: DType
 ](
@@ -626,23 +695,46 @@ def host_lanczos_smallest[
     which: Int,
     v0: List[Scalar[dt]],
     mut res: OracleResult[dt],
+    lock: List[Scalar[dt]],
 ) raises:
     """`lanczos_smallest` on the host; fills `res.ritz`, `res.ritz_vectors`
-    (`k x n`), the per-step scalars, the restart residuals."""
+    (`k x n`), the per-step scalars, the restart residuals. `lock`: the
+    exact null vectors of a graph with several components (`host_null_lock`,
+    `locked x n`, orthonormal; empty for a connected graph): they are
+    V[0..locked) with alpha = beta = 0 (T decouples there exactly), the start
+    vector is orthogonalized twice against them and becomes V[locked], and
+    the Lanczos runs from step `locked`; every later step and restart
+    re-orthogonalizes against them as against any Lanczos vector. With
+    `locked == k` they are the answer (eigenvalue 0) and no step runs.
+    Empty `lock`: the old statements exactly. The device twin is
+    `lanczos_smallest_dev` with `lanczos_null_lock`."""
     var n = L.n
+    var locked = len(lock) // n if n > 0 else 0
+    if locked >= k and k > 0:
+        res.ritz = List[Scalar[dt]](length=k, fill=Scalar[dt](0))
+        res.ritz_vectors = List[Scalar[dt]](length=k * n, fill=Scalar[dt](0))
+        for i in range(k * n):
+            res.ritz_vectors[i] = lock[i]
+        res.restarts = 0
+        res.converged = True
+        return
     var V = List[Scalar[dt]]()
     for _ in range(ncv * n):
         V.append(Scalar[dt](0))
+    for i in range(locked * n):
+        V[i] = lock[i]
     var u = v0.copy()
+    if locked > 0:
+        _host_reorth_twice[dt](V, u, locked, n)
     var v0nrm = _norm2[dt](u, n)
     for p in range(n):
-        V[p] = hflush[dt](u[p] / v0nrm)
+        V[locked * n + p] = hflush[dt](u[p] / v0nrm)
     var alpha = List[Scalar[dt]]()
     var beta = List[Scalar[dt]]()
     for _ in range(ncv):
         alpha.append(Scalar[dt](0))
         beta.append(Scalar[dt](0))
-    _host_lanczos_aux[dt](L, V, u, alpha, beta, 0, ncv, ncv, res)
+    _host_lanczos_aux[dt](L, V, u, alpha, beta, locked, ncv, ncv, res)
     var eigenvalues_k = List[Scalar[dt]]()
     var E = List[Scalar[dt]]()
     var beta_k = List[Scalar[dt]]()
@@ -814,7 +906,8 @@ def oracle_embedding_capped[
             var cap = ncv + max_restarts * (ncv - k)
             if cap < max_iterations:
                 max_iterations = cap
-        host_lanczos_smallest[dt](L, k, max_iterations, ncv, tolerance, LANCZOS_LA, v0, res)
+        var lock = host_null_lock[dt](L, norm_laplacian, k)
+        host_lanczos_smallest[dt](L, k, max_iterations, ncv, tolerance, LANCZOS_LA, v0, res, lock)
     var vecs = res.ritz_vectors.copy()
     if norm_laplacian:
         for c in range(k):

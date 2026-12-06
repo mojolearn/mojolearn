@@ -175,6 +175,7 @@ from max.gpu.memory import AddressSpace
 from max.gpu.sync import barrier
 from std.sys.compile import is_defined
 from max.gpu.host import DeviceBuffer, DeviceContext, HostBuffer
+from std.atomic import Atomic
 
 from core.device_zero import enqueue_fill_n
 from core.identity_trace import IdentityTrace
@@ -673,6 +674,188 @@ def _breakdown_vector(
         grid_dim=(_grid(n, tpb), 1, 1), block_dim=(tpb, 1, 1),
     )
     ctx.synchronize()
+
+
+# ---------------------------------------------------------------------------
+# THE COMPONENTS RULE (audit-o1, 2026-12-05): the null space of a graph with
+# several components is locked, the host column's `host_null_lock`
+# (spectral/host/spectral_oracle.mojo, the rule and its reason) on the device.
+# The component labels are integers (each vertex's lowest connected vertex),
+# found by hook-and-jump rounds over the operator's stored off-diagonal
+# nonzeros (hierarchy/impl/cluster/detail/dendrogram_device.mojo's pattern:
+# an integer `Atomic.min`, so the order the hooks land in moves only the round
+# count); the roots are found lowest first by an integer min per component;
+# each locked vector is built per element, then orthogonalized and normalized
+# by `_reorth_twice` / `_norm2` / `scale_vector_kernel`, the breakdown
+# vector's statements, so its words are the host's.
+# ---------------------------------------------------------------------------
+comptime _LOCK_I32P = MutPointer[Int32, MutAnyOrigin]
+comptime _LOCK_F32P = MutPointer[Float32, MutAnyOrigin]
+#: `lock_mode` words of `lanczos_smallest_dev`
+comptime LANCZOS_LOCK_OFF = 0
+comptime LANCZOS_LOCK_NORMALIZED = 1  # D^(1/2) 1_C over components with an edge
+comptime LANCZOS_LOCK_PLAIN = 2  # 1_C over every component
+
+
+def lock_init_kernel(par: _LOCK_I32P, has: _LOCK_I32P, n_in: Int32):
+    var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    if i >= Int(n_in):
+        return
+    par.unsafe_store(i, Int32(i))
+    has.unsafe_store(i, Int32(0))
+
+
+def lock_hook_kernel(rows: _LOCK_I32P, cols: _LOCK_I32P, vals: _LOCK_F32P, par: _LOCK_I32P, has: _LOCK_I32P,
+                     flag: _LOCK_I32P, nnz_in: Int32):
+    """One stored entry: an off-diagonal nonzero marks both ends and hooks
+    the larger of the two parents to the smaller (integer min)."""
+    var e = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    if e >= Int(nnz_in):
+        return
+    var r = Int(rows.unsafe_load(e))
+    var c = Int(cols.unsafe_load(e))
+    if r == c or vals.unsafe_load(e) == Float32(0.0):
+        return
+    has.unsafe_store(r, Int32(1))
+    has.unsafe_store(c, Int32(1))
+    var pa = par.unsafe_load(r)
+    var pb = par.unsafe_load(c)
+    if pa != pb:
+        flag.unsafe_store(0, Int32(1))
+        var hi = pa if pa > pb else pb
+        var lo = pb if pa > pb else pa
+        _ = Atomic.min(par.unsafe_offset(Int(hi)), lo)
+
+
+def lock_jump_kernel(par: _LOCK_I32P, n_in: Int32):
+    """Each vertex points at its root (parents only decrease: the walk ends)."""
+    var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    if i >= Int(n_in):
+        return
+    var r = Int(par.unsafe_load(i))
+    while Int(par.unsafe_load(r)) != r:
+        r = Int(par.unsafe_load(r))
+    par.unsafe_store(i, Int32(r))
+
+
+def lock_next_root_kernel(par: _LOCK_I32P, has: _LOCK_I32P, best: _LOCK_I32P, after: Int32, need_edge: Int32,
+                          n_in: Int32):
+    """best[0] = the lowest root above `after` (with an edge when `need_edge`)."""
+    var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    if i >= Int(n_in) or i <= Int(after):
+        return
+    if Int(par.unsafe_load(i)) == i and (need_edge == 0 or has.unsafe_load(i) != 0):
+        _ = Atomic.min(best.unsafe_offset(0), Int32(i))
+
+
+def lock_vector_kernel(w: _LOCK_F32P, par: _LOCK_I32P, diag_addr: Int, root: Int32, use_diag: Int32, n_in: Int32):
+    """w = the component's indicator, weighted by the Laplacian's `diag`
+    (sqrt degree) when normalized: `host_null_lock`'s element."""
+    var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    if i >= Int(n_in):
+        return
+    var value = Float32(0.0)
+    if par.unsafe_load(i) == root:
+        if use_diag != 0:
+            value = _LOCK_F32P(unsafe_from_address=diag_addr).unsafe_load(i)
+        else:
+            value = Float32(1.0)
+    w.unsafe_store(i, value)
+
+
+def lanczos_null_lock(
+    ctx: DeviceContext,
+    mut A: DeviceCoo,
+    mut V: DeviceBuffer[DType.float32],
+    k: Int,
+    lock_mode: Int,
+    lock_diag: Int,
+    tpb: Int,
+) raises -> Int:
+    """`host_null_lock` on the device: V[0..locked) = the locked null
+    vectors; returns `locked` (0 for a connected graph or LANCZOS_LOCK_OFF:
+    V is untouched). Once per fit: the labeling rounds (one flag word read
+    back per round), at most max(k, 2) root queries (one word each), and per
+    locked vector one element pass and the breakdown vector's statements."""
+    if lock_mode == LANCZOS_LOCK_OFF or k < 1:
+        return 0
+    var n = A.n
+    var par = ctx.enqueue_create_buffer[DType.int32](max(n, 1))
+    var has = ctx.enqueue_create_buffer[DType.int32](max(n, 1))
+    var flag = ctx.enqueue_create_buffer[DType.int32](1)
+    var best = ctx.enqueue_create_buffer[DType.int32](1)
+    var h_word = ctx.enqueue_create_host_buffer[DType.int32](1)
+    var p_par = par.unsafe_ptr()
+    var p_has = has.unsafe_ptr()
+    var p_flag = flag.unsafe_ptr()
+    var p_best = best.unsafe_ptr()
+    var p_rows = A.rows.unsafe_ptr()
+    var p_cols = A.cols.unsafe_ptr()
+    var p_vals = A.vals.unsafe_ptr()
+    ctx.enqueue_function[lock_init_kernel](
+        p_par, p_has, Int32(n), grid_dim=(_grid(n, tpb), 1, 1), block_dim=(tpb, 1, 1),
+    )
+    var more = True
+    while more:  # driver-loop: over the hook-and-jump rounds of the component labels (one word read back)
+        ctx.enqueue_memset(flag, Int32(0))
+        ctx.enqueue_function[lock_hook_kernel](
+            p_rows, p_cols, p_vals, p_par, p_has, p_flag, Int32(A.nnz),
+            grid_dim=(_grid(A.nnz, tpb), 1, 1), block_dim=(tpb, 1, 1),
+        )
+        ctx.enqueue_function[lock_jump_kernel](
+            p_par, Int32(n), grid_dim=(_grid(n, tpb), 1, 1), block_dim=(tpb, 1, 1),
+        )
+        ctx.enqueue_copy(dst_ptr=h_word.unsafe_ptr(), src_buf=flag)
+        ctx.synchronize()
+        more = h_word.unsafe_ptr()[0] != 0
+    var need_edge = Int32(1) if lock_mode == LANCZOS_LOCK_NORMALIZED else Int32(0)
+    var roots = List[Int]()
+    var after = -1
+    var want = max(k, 2)
+    while len(roots) < want:  # driver-loop: over the components, lowest first, at most max(k, 2)
+        ctx.enqueue_memset(best, Int32(n))
+        ctx.enqueue_function[lock_next_root_kernel](
+            p_par, p_has, p_best, Int32(after), need_edge, Int32(n),
+            grid_dim=(_grid(n, tpb), 1, 1), block_dim=(tpb, 1, 1),
+        )
+        ctx.enqueue_copy(dst_ptr=h_word.unsafe_ptr(), src_buf=best)
+        ctx.synchronize()
+        var r = Int(h_word.unsafe_ptr()[0])
+        if r >= n:
+            break
+        roots.append(r)
+        after = r
+    var locked = 0
+    if len(roots) >= 2:
+        locked = min(len(roots), k)
+        var w = ctx.enqueue_create_buffer[DType.float32](n)
+        var uu = ctx.enqueue_create_buffer[DType.float32](max(locked, 1))
+        var tmp = ctx.enqueue_create_buffer[DType.float32](n)
+        var use_diag = Int32(1) if lock_mode == LANCZOS_LOCK_NORMALIZED else Int32(0)
+        for j in range(locked):  # driver-loop: over the locked components (at most k)
+            ctx.enqueue_function[lock_vector_kernel](
+                w.unsafe_ptr(), p_par, lock_diag, Int32(roots[j]), use_diag, Int32(n),
+                grid_dim=(_grid(n, tpb), 1, 1), block_dim=(tpb, 1, 1),
+            )
+            ctx.synchronize()
+            if j > 0:
+                _reorth_twice(ctx, V, w, uu, tmp, j, n, tpb)
+            var nrm = _norm2(ctx, w, n)
+            ctx.enqueue_function[scale_vector_kernel](
+                V.unsafe_ptr().unsafe_offset(j * n), w.unsafe_ptr(), nrm, Int32(n),
+                grid_dim=(_grid(n, tpb), 1, 1), block_dim=(tpb, 1, 1),
+            )
+            ctx.synchronize()
+        _ = w^
+        _ = uu^
+        _ = tmp^
+    ctx.synchronize()
+    _ = par^
+    _ = has^
+    _ = flag^
+    _ = best^
+    _ = h_word^
+    return locked
 
 
 # ---------------------------------------------------------------------------
@@ -2344,8 +2527,13 @@ def lanczos_smallest_dev(
     tpb: Int = LANCZOS_TPB,
     scratch_pad: Int = 0,
     scratch_poison: Float32 = 0.0,
+    lock_mode: Int = 0,
+    lock_diag: Int = 0,
 ) raises -> Int:
-    """`lanczos_smallest`, the restart loop. `status` receives how the
+    """`lanczos_smallest`, the restart loop. `lock_mode` (LANCZOS_LOCK_*)
+    and `lock_diag` (the address of the normalized Laplacian's `diag`, n
+    floats): THE COMPONENTS RULE above (`lanczos_null_lock`); off, or a
+    connected graph, runs the old statements exactly. `status` receives how the
     solve ended (restarts, iterations, `res <= tol`, the final `res`), so a
     caller can act on a solve stopped by `maxIter` (lane
     sc-ann-1-spectral, 2026-11-27: it was visible only in the trace). With `v0_on_device` the start
@@ -2388,12 +2576,38 @@ def lanczos_smallest_dev(
     # V: ncv x n, ZERO-FILLED (DEVIATION 773)
     var V = ctx.enqueue_create_buffer[DType.float32](ncv * n)
     ctx.enqueue_memset(V, Float32(0.0))
+    # THE COMPONENTS RULE: V[0..locked) = the locked null vectors (0 rows for a connected graph)
+    var locked = lanczos_null_lock(ctx, A, V, k, lock_mode, lock_diag, tpb)
+    if locked >= k:
+        # every wanted pair is an exact null vector (eigenvalue 0): no step runs (`host_lanczos_smallest`)
+        eigVals_out.clear()
+        for _ in range(k):
+            eigVals_out.append(Float32(0.0))
+        if keep_dev:
+            ctx.enqueue_function[copy_kernel](
+                vecs_dev.unsafe_ptr(), V.unsafe_ptr(), Int32(k * n),
+                grid_dim=(_grid(k * n, tpb), 1, 1), block_dim=(tpb, 1, 1),
+            )
+            ctx.synchronize()
+            eigVecs_out.clear()
+        else:
+            eigVecs_out = download_f32(ctx, V, k * n)
+        status = LanczosStatus(restarts=0, iterations=0, converged=True, residual=Float32(0.0))
+        _ = V^
+        return 0
     # u = v0  (:434-436)
     var u = _lanczos_start_vector(ctx, v0, v0_seed, v0_on_device, n, tpb)
-    # v0nrm = ||v0||; V[0] = v0 / v0nrm  (:439-448)
+    if locked > 0:
+        # the start vector orthogonalized twice against the locked rows (the host's `_host_reorth_twice`)
+        var lock_uu = ctx.enqueue_create_buffer[DType.float32](locked)
+        var lock_tmp = ctx.enqueue_create_buffer[DType.float32](n)
+        _reorth_twice(ctx, V, u, lock_uu, lock_tmp, locked, n, tpb)
+        _ = lock_uu^
+        _ = lock_tmp^
+    # v0nrm = ||v0||; V[locked] = v0 / v0nrm  (:439-448; V[0] without locked rows)
     var v0nrm = _norm2(ctx, u, n)
     ctx.enqueue_function[scale_vector_kernel](
-        V.unsafe_ptr(), u.unsafe_ptr(), v0nrm, Int32(n),
+        V.unsafe_ptr().unsafe_offset(locked * n), u.unsafe_ptr(), v0nrm, Int32(n),
         grid_dim=(_grid(n, tpb), 1, 1), block_dim=(tpb, 1, 1),
     )
     ctx.synchronize()
@@ -2412,7 +2626,7 @@ def lanczos_smallest_dev(
     ctx.enqueue_memset(aux_uu, scratch_poison)
     ctx.synchronize()
     var step = 0
-    lanczos_aux(ctx, A, V, u, alpha, beta, 0, ncv, ncv, v, aux_uu, vv, tmp, trace, step, tpb)
+    lanczos_aux(ctx, A, V, u, alpha, beta, locked, ncv, ncv, v, aux_uu, vv, tmp, trace, step, tpb)
 
     var eigenvalues_k = List[Float32]()
     var eigenvectors_k = List[Float32]()
@@ -2632,6 +2846,8 @@ def lanczos_compute_eigenpairs(
     tpb: Int = LANCZOS_TPB,
     scratch_pad: Int = 0,
     scratch_poison: Float32 = 0.0,
+    lock_mode: Int = 0,
+    lock_diag: Int = 0,
 ) raises -> Int:
     """`lanczos_compute_eigenpairs` (`:756-796`): the optional `v0`, else
     the seeded start vector (DEVIATION 772), then `lanczos_smallest`.
@@ -2643,7 +2859,7 @@ def lanczos_compute_eigenpairs(
             ctx, A, config.n_components, config.max_iterations, config.ncv,
             config.tolerance, config.which, eigenvalues, eigenvectors, v0,
             UInt64(0), False, no_dev_v0, False, trace, status, tpb,
-            scratch_pad, scratch_poison,
+            scratch_pad, scratch_poison, lock_mode, lock_diag,
         )
         _ = no_dev_v0^
         return restarts_v0
@@ -2683,6 +2899,8 @@ def lanczos_compute_eigenpairs(
         tpb,
         scratch_pad,
         scratch_poison,
+        lock_mode,
+        lock_diag,
     )
     _ = no_dev^
     return restarts
@@ -2699,6 +2917,8 @@ def lanczos_compute_eigenpairs_dev(
     tpb: Int = LANCZOS_TPB,
     scratch_pad: Int = 0,
     scratch_poison: Float32 = 0.0,
+    lock_mode: Int = 0,
+    lock_diag: Int = 0,
 ) raises -> Int:
     """`lanczos_compute_eigenpairs` with the seeded start vector drawn on
     the device and the Ritz vectors left there (`IDN_SPECTRAL_VECS_DEVICE`):
@@ -2731,4 +2951,6 @@ def lanczos_compute_eigenpairs_dev(
         tpb,
         scratch_pad,
         scratch_poison,
+        lock_mode,
+        lock_diag,
     )
