@@ -124,6 +124,15 @@ def mt_adaptive_kernel(spec: SigPtr, y: SigPtr, S: Int32, nf: Int32, f_lo: Int32
         flags[s] = Int32(1 if late else 0)
 
 
+def _down(ctx: DeviceContext, buf: DeviceBuffer[DType.float32], n: Int, dst: MutPointer[Float32, MutUntrackedOrigin]
+          ) raises:
+    """`n` words down into the caller's words (waits inside); nothing for an empty output (no kept frequency)."""
+    if n > 0:
+        transfer_download_f32_into[_POOL](ctx, buf, n, dst)
+    else:
+        ctx.synchronize()
+
+
 def _up32(ctx: DeviceContext, values: List[Float32]) raises -> DeviceBuffer[DType.float32]:
     var n = max(len(values), 1)
     var buf = ctx.enqueue_create_buffer[DType.float32](n)
@@ -195,7 +204,7 @@ def mt_run_device(ctx: DeviceContext, mut req: MtRequest) raises:
         ctx.enqueue_function[mt_complex_kernel](spec.unsafe_ptr(), y.unsafe_ptr(), Int32(pairs), Int32(nf),
                                                 Int32(kk), Int32(req.f_lo), Int32(keep), Int32(T),
                                                 Float32(1.0 / sqrt(2.0)), sd, grid_dim=_grid(pairs), block_dim=_TPB)
-        transfer_download_f32_into[_POOL](ctx, y, 2 * pairs, f32_ptr(req.y))
+        _down(ctx, y, 2 * pairs, f32_ptr(req.y))
         _ = y^
     elif req.output == MT_OUTPUT_FTEST:
         var outs = S * nf
@@ -207,8 +216,8 @@ def mt_run_device(ctx: DeviceContext, mut req: MtRequest) raises:
         ctx.enqueue_function[mt_ftest_kernel](spec.unsafe_ptr(), y.unsafe_ptr(), amp.unsafe_ptr(), Int32(outs),
                                               Int32(nf), Int32(req.f_lo), Int32(kk), Int32(keep), u0.unsafe_ptr(),
                                               grid_dim=_grid(outs), block_dim=_TPB)
-        transfer_download_f32_into[_POOL](ctx, y, outs, f32_ptr(req.y))
-        transfer_download_f32_into[_POOL](ctx, amp, 2 * outs, f32_ptr(req.amp))
+        _down(ctx, y, outs, f32_ptr(req.y))
+        _down(ctx, amp, 2 * outs, f32_ptr(req.amp))
         _ = u0^
         _ = y^
         _ = amp^
@@ -224,7 +233,7 @@ def mt_run_device(ctx: DeviceContext, mut req: MtRequest) raises:
                                                  block_dim=_TPB)
         var fl = List[Int32](length=max(S, 1), fill=Int32(0))
         ctx.enqueue_copy(dst_ptr=fl.unsafe_ptr(), src_buf=flags)
-        transfer_download_f32_into[_POOL](ctx, y, S * nf, f32_ptr(req.y))
+        _down(ctx, y, S * nf, f32_ptr(req.y))
         ctx.synchronize()
         for s in range(S):  # the signals' warning flags (one pass, after the wait)
             if fl[s] != 0:
@@ -239,7 +248,7 @@ def mt_run_device(ctx: DeviceContext, mut req: MtRequest) raises:
         ctx.enqueue_function[mt_power_kernel](spec.unsafe_ptr(), y.unsafe_ptr(), Int32(outs), Int32(nf),
                                               Int32(req.f_lo), Int32(kk), Int32(keep), Int32(T), lam.unsafe_ptr(),
                                               two_over, sd, grid_dim=_grid(outs), block_dim=_TPB)
-        transfer_download_f32_into[_POOL](ctx, y, outs, f32_ptr(req.y))
+        _down(ctx, y, outs, f32_ptr(req.y))
         _ = y^
     # every buffer below was read by launches the downloads' waits drained
     _ = hold^
