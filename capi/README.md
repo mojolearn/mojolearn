@@ -237,6 +237,14 @@ No signature of the header grows: every adapter calls only the generic functions
 
 ## Changes by ABI version (update the R glue on each)
 
+- **9** (lane P3-W1, ONE bump for pass 3; docs/plans/C_LIBRARY_PASS3_SPEC.md section 9): nested estimators as state
+  handles (`MOJOLEARN_VALUE_ESTIMATOR` / `_ESTIMATOR_LIST`, `mojolearn_estimator_new_with_handles`; a meta-estimator
+  clones them), `mojolearn_member_call_named` (method keywords, two outputs, X-less methods, a RESULT handle),
+  `mojolearn_estimator_method_output`, list and text attributes (`_attribute_items` / `_item`,
+  `MOJOLEARN_DTYPE_TEXT`), `_set_params` / `_get_param` / `_grid` / `_folds`, a fit's warnings as text
+  (`mojolearn_estimator_notice`), the public functions with ranks 0-8 (`mojolearn_function_*`) and RESULT handles
+  (`mojolearn_result_*`), the pass-3 family numbers 44-61. Every ABI 8 entry keeps its signature. R glue: nested
+  models, param_grid, warnings, `.ml_function_call`.
 - **7** (lane CAPI-DEVICES: ONE bump for the GPU columns, both numeric modes and the fitted digest): one library per
   column and mode ("The libraries" above; tools/ops/capi_build.sh `--target`, `--mode`); `MOJOLEARN_DEVICE_DEFAULT`,
   `MOJOLEARN_MODE_*`, `MOJOLEARN_VENDOR_*`; `mojolearn_core_column(&device, &vendor, &mode)`;
