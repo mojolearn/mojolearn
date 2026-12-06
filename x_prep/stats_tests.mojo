@@ -34,7 +34,7 @@ from std.memory import bitcast
 from x_prep.common import FP, IP, p, ld, raw, st, ldi, sti, is_nan, canon, canonical_nan, heap_sort
 from x_prep.prims import add, sub, mul, div, sqrtf
 from x_prep.sc_prep import seg_sum, seg_ss
-from x_prep.markers import _rg_seg_sort, _rg_stats, _rg_ranksum, _ld64, _f32, rg_wilcoxon_var, rg_welch_den
+from x_prep.markers import _rg_seg_sort, _rg_stats, _rg_ranksum, _ld64, _f32, rg_wilcoxon_var, rg_welch_dof
 from core.tails64 import TAIL_TWO_SIDED, TAIL_LESS, TAIL_GREATER
 # lane stats-resample-1: the resample family's position map (the counter-based draws of its permutation tests) and
 # the neural stream's one normal body (Box-Muller through the identical seams), read by the resampling units below
@@ -798,7 +798,7 @@ def st_t_two(kind: Int, m1: Float32, v1: Float32, n1: Int, m2: Float32, v2: Floa
              n2: Int) -> SIMD[DType.float32, 4]:
     """(0, degrees of freedom, standard error, estimate) of two samples from their means, variances (ddof 1; Yuen's
     winsorized variances with the h counts as sizes) and sizes. ST_T_WELCH (SciPy's `_unequal_var_ttest_denom`):
-    se = sqrt(v1/n1 + v2/n2), dof Welch-Satterthwaite (`rg_welch_den`; 1 where it is 0/0, SciPy's); ST_T_STUDENT
+    se = sqrt(v1/n1 + v2/n2), dof Welch-Satterthwaite (`rg_welch_dof`, scale-free; 1 where it is 0/0, SciPy's); ST_T_STUDENT
     (`_equal_var_ttest_denom`): dof n1 + n2 - 2, the pooled variance (a one-value sample's variance taken as 0).
     The ONE body of the two-sample statistic: the asymptotic score (`st_t_score_unit`) and every resampled
     statistic of the permutation and Monte Carlo nulls (`st_r_t_unit`)."""
@@ -810,7 +810,7 @@ def st_t_two(kind: Int, m1: Float32, v1: Float32, n1: Int, m2: Float32, v2: Floa
         var e2 = div(v2, _f32(n2))
         var s = add(e1, e2)
         den = sqrtf(s)
-        dof = div(mul(s, s), rg_welch_den(e1, e2, n1, n2))
+        dof = rg_welch_dof(e1, e2, n1, n2)
         if is_nan(dof):
             dof = Float32(1)
     else:
@@ -832,7 +832,7 @@ def st_t_score_unit(t: Int, f: FP, q: IP):
     statistic, (block 1 left to the door: the float64 p-value), the degrees of freedom, the standard error, the estimate.
 
     KIND ST_T_WELCH (SciPy's `_unequal_var_ttest_denom`): se = sqrt(v1/n1 + v2/n2), dof Welch-Satterthwaite
-    (`rg_welch_den`; 1 where it is 0/0, SciPy's); ST_T_STUDENT (`_equal_var_ttest_denom`): dof n1 + n2 - 2, the
+    (`rg_welch_dof`, scale-free; 1 where it is 0/0, SciPy's); ST_T_STUDENT (`_equal_var_ttest_denom`): dof n1 + n2 - 2, the
     pooled variance (a one-value sample's variance taken as 0); ST_T_ONE (ttest_1samp, ttest_rel's differences):
     se = sqrt(v/n), dof n - 1, t = (mean - POP[c*PS]) / se (PS 0: one popmean for every feature; POP < 0: 0) and
     the estimate the sample mean (SciPy's `TtestResult(..., estimate=mean)`, whose confidence interval is centred on
