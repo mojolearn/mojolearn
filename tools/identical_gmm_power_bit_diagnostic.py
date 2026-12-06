@@ -50,7 +50,8 @@ def child(root, out, vendor, gate):
         # so the staged operations are no longer observable from Python.
         flags = prep._idn_fam('identical')
         fast_flags = prep._ptimpute_flags('identical')
-        assert prep._blocked() and flags & 1 and flags & 8
+        # the blocked folds are the only route where the image has them (MOJOLEARN_XPREP_BLOCKED deleted 2026-12-02)
+        assert flags & 1 and flags & 8
         assert not fast_flags & 32, 'Apple FAST anchor is outside IDENTICAL'
         n, d = 4099, 4
         index = np.arange(n * d, dtype=np.int64).reshape(n, d)
