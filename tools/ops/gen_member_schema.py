@@ -1531,6 +1531,14 @@ def check_method_outputs(e, m, w, params):
         if kind == "data" and shape is not None and not (isinstance(shape, str)
                                                          and re.match(r"^\[[a-z0-9_,+*]+\]$", shape)):
             problem(wo, "a data output's shape, when given, is \"[a,b]\"")
+        if isinstance(shape, str) and len(shape.strip("[]").split(",")) > 2:
+            # lane RECONCILE: a member method's output is a member view or an export block (MemberMatrix: rows x
+            # cols); ABI 9's ranks above 2 reach a method with the NN array block (C_LIBRARY_NN_SURFACE.md D2)
+            problem(wo, "a method's output has at most two axes (a member writes a rows x cols view)")
+        if k == 1 and kind != "data" and o.get("dtype") == "labels":
+            # lane RECONCILE: the SECOND dst output is written by the member in a MEMBER dtype (core/member_host_door.mojo
+            # `_second_open` refuses -1 at every call); only the first output may be the fit's labels
+            problem(wo, "the second output is written in a dtype (F32 / F64 / I32 / I64), not the fit's labels")
         if o.get("role", "values") not in ROLES:
             problem(wo, "role %r (%s)" % (o.get("role"), " | ".join(ROLES)))
         if (kind == "data") != ("block" in o):
