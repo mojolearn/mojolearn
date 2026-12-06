@@ -33,9 +33,9 @@
  *                    finite, a dst of another width is refused in words (lane P3-M-FCST: forecast / predict with
  *                    their keywords are capi/tests/smoke_p3fcst.h's);
  *                    verbose=True refused at construction (forecast.json verbose refuse_text).
- *   AutoTheta        decomposition_type='additive', one series of 24: fits; model_ before a predict is refused in the
- *                    member's words (it is set by predict; served: smoke_p3fcst.h); decomposition_type='x' refused at
- *                    construction (forecast_seq.json enum_text).
+ *   AutoTheta        decomposition_type='additive', one series of 24: fits; model_ before a predict is refused in
+ *                    Python's words ("'AutoTheta' object has no attribute 'model_'": it is set by predict; served:
+ *                    smoke_p3fcst.h); decomposition_type='x' refused at construction (forecast_seq.json enum_text).
  *   Theta, OptimizedTheta, DynamicTheta, DynamicOptimizedTheta
  *                    decomposition_type='additive', the same series: each fits (family ForecastSeq), and two fits of
  *                    one series give one digest (identical mode); predict(h): smoke_p3fcst.h.
@@ -322,7 +322,7 @@ static void fam2g_forecast_seq_case(void) {
                             MOJOLEARN_DTYPE_F32, 0, 0, 0, NULL, 0, 0, 0, 0, NULL, NULL, NULL, NULL, NULL, NULL));
     int64_t r = 0, c = 0, t = -1;
     REFUSED(mojolearn_estimator_attribute("AutoTheta", state, "model_", NULL, 0, -1, &r, &c, &t), "AutoTheta.model_");
-    EXPECT_TEXT("AttributeError: model_ is set by predict(h): this Theta forecaster has not predicted since its fit");
+    EXPECT_TEXT("AttributeError: 'AutoTheta' object has no attribute 'model_'");
     OK(mojolearn_member_free(family, state));
     const char *bk[1] = {"decomposition_type"};
     int64_t bkk[1] = {MOJOLEARN_VALUE_TEXT};

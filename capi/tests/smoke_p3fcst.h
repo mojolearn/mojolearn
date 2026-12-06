@@ -45,6 +45,13 @@
  * The forecast(y, h) cases need SHARED NEED 1 of ~/mojolearn-evidence/briefs-20261206/p3-m-fcst-RESULT.md (the fit's
  * keyword view chosen by its fit_output, core/member_host_door.mojo `_fit_steps`).
  *
+ * Lane AUDIT-P3-M-FCST added: ARIMA predict() / forecast(3) before a fit in Python's words (the public door's
+ * NotFittedError for predict, "call fit() before forecast"); Theta's model_ and predict(h) before a fit and
+ * AutoTheta's / ETS's info_ / model_ before a predict in Python's words with the caller's class ("'Theta' object has
+ * no attribute 'model_'", "This Theta instance is not fitted yet ..."); AutoTheta.predict(5, X) equal to predict(5)
+ * (Python's X is "Unused"); DampedETS.seasonal_states_ refused. The class-named texts need SHARED NEED A of
+ * ~/mojolearn-evidence/briefs-20261206/audit-p3-m-fcst-RESULT.md (`{estimator}` filled on the raise edge).
+ *
  * One small part, serial by nature (its cases share one library load and one series).
  */
 #ifndef MOJOLEARN_SMOKE_P3FCST_H
@@ -207,6 +214,20 @@ static void p3f_arima_case(void) {
     REFUSED(mojolearn_estimator_attribute("ARIMA", state, "mu_", NULL, 0, -1, &r, &c, &t), "ARIMA(trend='n').mu_");
     EXPECT_TEXT("AttributeError: mojolearn ARIMA: there is no mu_ because this model has no intercept; construct with "
                 "trend='c'");
+    /* predict / forecast before a fit (lane AUDIT-P3-M-FCST): predict() is the public door's NotFittedError
+     * (bindings/tsa_public_native_door.mojo TSA_OPN_ARIMA_PREDICT classical_require_fitted, classical_exceptions_door
+     * .mojo:82), forecast(3) the door's own (tsa_arima_native_door.mojo:399) */
+    REFUSED(p3f_call(family, state, 0, 0, NULL, NULL, NULL, NULL, NULL, NULL, 0, 0, plain, P3F_S, P3F_T),
+            "ARIMA.predict() before fit");
+    EXPECT_TEXT("NotFittedError: This ARIMA instance is not fitted yet. Call 'fit' with appropriate arguments before "
+                "using predict.");
+    REFUSED(mojolearn_member_call(family, state, MOJOLEARN_OP_PREDICT, NULL, 0, 0, MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0,
+                                  NULL, 0, 0, plain, P3F_S, P3F_T, MOJOLEARN_DTYPE_F32, 0, NULL),
+            "ARIMA predict through mojolearn_member_call before fit");
+    EXPECT_TEXT("NotFittedError: This ARIMA instance is not fitted yet. Call 'fit' with appropriate arguments before "
+                "using predict.");
+    REFUSED(p3f_call(family, state, 1, 1, sk, ints, sn, si, NULL, NULL, 0, 0, fc, P3F_S, 3), "ARIMA.forecast(3) before fit");
+    EXPECT_TEXT("ValueError: mojolearn ARIMA: call fit() before forecast");
     OK(mojolearn_member_free(family, state));
 }
 
@@ -229,10 +250,11 @@ static void p3f_theta_case(void) {
                             MOJOLEARN_DTYPE_F32, 0, 0, 0, NULL, 0, 0, 0, 0, NULL, NULL, NULL, NULL, NULL, NULL));
     int64_t r = 0, c = 0, t = -1;
     /* set by predict in the Python class: refused before one */
+    /* Python's words: a plain instance attribute not set yet (lane AUDIT-P3-M-FCST; needs SHARED NEED A) */
     REFUSED(mojolearn_estimator_attribute("AutoTheta", state, "model_", NULL, 0, -1, &r, &c, &t), "AutoTheta.model_");
-    EXPECT_TEXT("AttributeError: model_ is set by predict(h): this Theta forecaster has not predicted since its fit");
+    EXPECT_TEXT("AttributeError: 'AutoTheta' object has no attribute 'model_'");
     REFUSED(mojolearn_estimator_attribute("AutoTheta", state, "info_", NULL, 0, -1, &r, &c, &t), "AutoTheta.info_");
-    EXPECT_TEXT("AttributeError: info_ is set by predict(h): this Theta forecaster has not predicted since its fit");
+    EXPECT_TEXT("AttributeError: 'AutoTheta' object has no attribute 'info_'");
     const int64_t ints[1] = {MOJOLEARN_VALUE_INT};
     const char *hk[1] = {"h"};
     double hn[1] = {5};
@@ -241,6 +263,13 @@ static void p3f_theta_case(void) {
     for (int i = 0; i < 5; i++) fc[i] = again[i] = NAN;
     OK(p3f_call(family, state, 0, 1, hk, ints, hn, hi, NULL, NULL, 0, 0, fc, 1, 5));
     CHECK(p3f_finite(fc, 5), "AutoTheta.predict(5) is not finite");
+    /* predict(5, X): Python's X is "Unused" (_x_sequence_theta.py:162): ignored, the same forecast (lane
+     * AUDIT-P3-M-FCST: the member refused it as exogenous regressors) */
+    float unused[P3F_N];
+    for (int i = 0; i < P3F_N; i++) unused[i] = 1.0f;
+    OK(p3f_call(family, state, 0, 1, hk, ints, hn, hi, NULL, unused, P3F_N, 1, again, 1, 5));
+    CHECK(p3f_same(fc, again, 5), "AutoTheta.predict(5, X) differs from predict(5)");
+    for (int i = 0; i < 5; i++) again[i] = NAN;
     /* model_: the name of info_ column 4 (_theta_model_names), one TEXT value */
     float info[8];
     OK(mojolearn_estimator_attribute("AutoTheta", state, "info_", info, (int64_t)sizeof info, MOJOLEARN_DTYPE_F32, &r, &c,
@@ -287,6 +316,14 @@ static void p3f_theta_case(void) {
     OK(mojolearn_member_free(family, state));
     /* Theta: predict(h=4); its predict() names the defining class, AutoTheta */
     OK(mojolearn_estimator_new_named("Theta", 1, dk, dkk, dnn, NULL, dt, NULL, &family, &state));
+    /* before a fit: model_ is no attribute, predict(h=5) is Python's NotFittedError naming the caller's class
+     * (bindings/xseq_forecast_native_door.mojo xseq_forecast step 3, classical_exceptions_door.mojo:82; lane
+     * AUDIT-P3-M-FCST, needs SHARED NEED A) */
+    REFUSED(mojolearn_estimator_attribute("Theta", state, "model_", NULL, 0, -1, &r, &c, &t), "Theta.model_ before fit");
+    EXPECT_TEXT("AttributeError: 'Theta' object has no attribute 'model_'");
+    REFUSED(p3f_call(family, state, 0, 1, hk, ints, hn, hi, NULL, NULL, 0, 0, fc, 1, 5), "Theta.predict(5) before fit");
+    EXPECT_TEXT("NotFittedError: This Theta instance is not fitted yet. Call 'fit' with appropriate arguments before "
+                "using predict.");
     OK(mojolearn_member_fit(family, state, NULL, 0, 0, MOJOLEARN_DTYPE_F32, y, 1, P3F_N, MOJOLEARN_DTYPE_F32, NULL, 0,
                             MOJOLEARN_DTYPE_F32, 0, 0, 0, NULL, 0, 0, 0, 0, NULL, NULL, NULL, NULL, NULL, NULL));
     double fourn[1] = {4};
@@ -309,7 +346,7 @@ static void p3f_ets_case(void) {
     OK(mojolearn_member_fit(family, state, NULL, 0, 0, MOJOLEARN_DTYPE_F32, y, 1, P3F_N, MOJOLEARN_DTYPE_F32, NULL, 0,
                             MOJOLEARN_DTYPE_F32, 0, 0, 0, NULL, 0, 0, 0, 0, NULL, NULL, NULL, NULL, NULL, NULL));
     REFUSED(mojolearn_estimator_attribute("ETS", state, "info_", NULL, 0, -1, &r, &c, &t), "ETS.info_ before predict");
-    EXPECT_TEXT("AttributeError: info_ is set by predict(h): this ETS forecaster has not predicted since its fit");
+    EXPECT_TEXT("AttributeError: 'ETS' object has no attribute 'info_'");
     const int64_t ints[1] = {MOJOLEARN_VALUE_INT};
     const char *hk[1] = {"h"};
     double hn[1] = {4};
@@ -344,6 +381,11 @@ static void p3f_ets_case(void) {
     CHECK(p3f_finite(fc, 2), "DampedETS.predict(2) is not finite");
     REFUSED(p3f_call(family, state, 0, 0, NULL, NULL, NULL, NULL, NULL, NULL, 0, 0, fc, 1, 2), "DampedETS.predict()");
     EXPECT_TEXT("TypeError: ETS.predict() missing 1 required positional argument: 'h'");
+    /* DampedETS keeps no season, so Python never sets seasonal_states_ (its schema lists none: the C library's
+     * attribute lookup refuses it in Python's words, with the caller's class) */
+    REFUSED(mojolearn_estimator_attribute("DampedETS", state, "seasonal_states_", NULL, 0, -1, &r, &c, &t),
+            "DampedETS.seasonal_states_");
+    EXPECT_TEXT("AttributeError: 'DampedETS' object has no attribute 'seasonal_states_'");
     OK(mojolearn_member_free(family, state));
 }
 
