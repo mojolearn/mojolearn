@@ -376,6 +376,10 @@ struct SchemaParam(Copyable, Movable):
     var req_high: Float64      #     strictly increasing with req_increasing, while this param is truthy; else req_text
     var req_increasing: Bool
     var req_text: String
+    # ---- lane AUDIT-GEN (spec C9): a param an ALIAS estimator fixes (HostStandardScaler's device / numeric_mode):
+    # not a keyword of the alias (Python's signature has none), so a caller that names it is refused as an
+    # unexpected keyword; its fixed value is the param's default
+    var alias_fixed: Bool
 
     def __init__(out self, var name: String, reads: Int):
         self.name = name^
@@ -497,6 +501,7 @@ struct SchemaParam(Copyable, Movable):
         self.req_high = 0.0
         self.req_increasing = False
         self.req_text = String("")
+        self.alias_fixed = False
 
 
 struct SchemaCheck(Copyable, Movable):

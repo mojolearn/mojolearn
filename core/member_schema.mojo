@@ -734,8 +734,10 @@ def _kind_phase(e: SchemaEstimator, j: Int, value_in: SchemaValue, finals: List[
         if k < len(p.refuse_first) and p.refuse_first[k] and _cond(e, p.refuse_conds[k], finals, at):
             _ = _refuse(validate, schema_format_at(p.refuse_cond_texts[k], value, e, finals, at))
             return _Read(False, False, value^)
-    # a HOOK reads its own str (PCA's 'mle', an ETS spec, a KDE name: the hook parses the rest, C16)
-    if c_path and value.kind == SCHEMA_VALUE_TEXT and p.reads != SCHEMA_HOOK:
+    # a HOOK reads its own str (PCA's 'mle', an ETS spec, a KDE name: the hook parses the rest, C16); a union's
+    # spelling ('auto', 'all', 'same') is the spelling form's, never Python's int() / float() of it (lane AUDIT-GEN:
+    # the parse came first and refused NMF / GaussianRandomProjection n_components='auto' with int()'s words)
+    if c_path and value.kind == SCHEMA_VALUE_TEXT and p.reads != SCHEMA_HOOK and not _union_spelled(p, value.text):
         if p.seq_element > 0:
             var seq = _sequence(e, p, value, finals, at, validate)
             if not seq.ok:
@@ -843,6 +845,22 @@ def _dict_unserved(p: SchemaParam, value: SchemaValue, validate: Bool, c_path: B
     return False
 
 
+def _union_spelled(p: SchemaParam, text: String) -> Bool:
+    """A union param whose SPELLING form lists `text` (after the param's fold): that form reads the str, so the C
+    path's numeric-string / str-sequence reading does not (SCHEMA-GEN's union rule: "a str no spelling form takes
+    is parsed by text_read"). One compare for a param that is not a union."""
+    if p.reads != SCHEMA_UNION:
+        return False
+    var s = _fold(p.fold, text)
+    for i in range(len(p.forms)):  # small-loop(the forms of one union parameter)
+        if p.forms[i].accept != SCHEMA_ACCEPT_SPELLING:
+            continue
+        for k in range(len(p.forms[i].spellings)):  # small-loop(the spellings of one form)
+            if p.forms[i].spellings[k] == s:
+                return True
+    return False
+
+
 def _form_accepts(f: SchemaForm, value: SchemaValue) -> Bool:
     var a = f.accept
     var k = value.kind
@@ -891,7 +909,25 @@ def _union(e: SchemaEstimator, p: SchemaParam, value: SchemaValue, finals: List[
                     return _refuse(validate, schema_format_at(p.forms[i].enum_text, value, e, finals, at))
                 continue
             code = p.forms[i].codes[found] if found < len(p.forms[i].codes) else Float64(found)
+            if p.none_from >= 0 and p.none_from < len(finals) and len(p.forms[i].word_index) == 0:
+                # a spelling that names another param's value (NMF alpha_H='same' -> alpha_W, spec C13 / 1.99
+                # "same_as"; SCHEMA-GEN DEVIATION 12): that param's final number through this param's pack
+                ref src = finals[p.none_from]
+                if _is_number(src):
+                    var taken = src.integer if src.kind != SCHEMA_VALUE_FLOAT else _int64_of(src.number)
+                    _put(e, p, sink, src.number, taken)
+                    return False
         var x = value.number
+        if p.truncate and value.kind == SCHEMA_VALUE_FLOAT:
+            # the param's Python int() of a float read by a union's number form (NMF / random projection
+            # n_components 2.5 -> 2), with int()'s own words for NaN and infinity (lane AUDIT-GEN: the union packed
+            # the float as given)
+            if x != x:
+                return _refuse(validate, "ValueError: cannot convert float NaN to integer")
+            if not _finite(x):
+                return _refuse(validate, "OverflowError: cannot convert float infinity to integer")
+            if x >= -_INT64_BOUND and x < _INT64_BOUND:
+                x = Float64(Int(x))
         if p.forms[i].has_check and _is_number(value):
             if _number_checks(e, p.forms[i].check, value, x, finals, at, validate, range_on, False):
                 return True
@@ -1397,7 +1433,8 @@ def _given(e: SchemaEstimator, keys: List[String], values: List[SchemaValue]) ra
             if e.params[j].name == keys[k]:
                 at = j
                 break
-        if at < 0:
+        if at < 0 or e.params[at].alias_fixed:
+            # (an alias's fixed param is no keyword of the alias: Python's own words, lane AUDIT-GEN, spec C9)
             raise Error("TypeError: " + e.name + "." + e.function + "() got an unexpected keyword argument '" + keys[k]
                 + "'")
         if given[at] >= 0:

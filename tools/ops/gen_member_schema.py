@@ -112,13 +112,14 @@ SCORES = {"member": 0, "accuracy": 1, "r2": 2, "r2_weighted": 3}
 FIXTURES = {"shared": 0, "counts": 1}
 CLASSES_LABELS = -1  # core/member_labels.mojo MEMBER_CLASSES_LABELS (`core_words_agree` checks it)
 ATTR_SOURCES = {"block": 0, "row": 1, "at": 2, "shape": 3, "lead": 4, "labels": 5, "column": 6, "stride": 7,
-                "columns": 8, "block_dim": 9, "constant": 10, "codes_as_labels": 11, "part": 12, "pending": 13}
+                "columns": 8, "block_dim": 9, "constant": 10, "codes_as_labels": 11, "part": 12, "pending": 13,
+                "list_from": 14}
 ATTR_SOURCE_NAMES = {"block": "SCHEMA_ATTR_BLOCK", "row": "SCHEMA_ATTR_BLOCK_ROW", "at": "SCHEMA_ATTR_BLOCK_AT",
                      "shape": "SCHEMA_ATTR_SHAPE", "lead": "SCHEMA_ATTR_BLOCK_LEAD", "labels": "SCHEMA_ATTR_LABELS",
                      "column": "SCHEMA_ATTR_COLUMN", "stride": "SCHEMA_ATTR_STRIDE", "columns": "SCHEMA_ATTR_COLUMNS",
                      "block_dim": "SCHEMA_ATTR_BLOCK_DIM", "constant": "SCHEMA_ATTR_CONSTANT",
                      "codes_as_labels": "SCHEMA_ATTR_CODES_AS_LABELS", "part": "SCHEMA_ATTR_PART",
-                     "pending": "SCHEMA_ATTR_PENDING"}
+                     "pending": "SCHEMA_ATTR_PENDING", "list_from": "SCHEMA_ATTR_LIST_FROM"}
 SHAPE_QUERIES = {"features": 0, "outputs": 1, "classes": 2, "rows": 3}
 DTYPES = ("F32", "F64", "I32", "I64", "U8", "labels", "text")  # "labels": the fit's own label dtype (-1)
 # attribute "as": a float64 word handed to the adapter as an int64 or a bool. "I64" is MEMBER_I64; there is no
@@ -146,7 +147,9 @@ FILE_KEYS = {"family", "devices", "modes", "source", "stages", "estimators"}
 ESTIMATOR_KEYS = {"name", "kind", "role", "python", "doc", "signature", "words", "params", "methods", "attributes",
                   "fixed", "slots", "fixed_slots", "mode_word", "init_from", "added_at_import", "alias_of",
                   "fixed_params", "derived_words", "y_by_param", "finish", "fit_flag", "route_words", "c_pending",
-                  "devices", "fixture", "note"}
+                  "devices", "fixture", "note",
+                  # spec C42 / C43 (lane AUDIT-READER, after section 2.2)
+                  "classes_option", "unlabeled"}
 ESTIMATOR_REQUIRED = ("name", "kind", "role", "python", "doc", "signature", "words", "params", "methods", "attributes")
 ALIAS_KEYS = {"name", "alias_of", "python", "doc", "fixed_params", "note"}
 PARAM_KEYS = {
@@ -163,6 +166,8 @@ PARAM_KEYS = {
     "empty_text", "element_text", "scalar_as_list", "element_min", "dict_keys", "default_python", "default_number",
     "required", "python_pending", "c_refuse_unless_default", "element_range", "requires_range", "rows_text",
     "fitted_rows_text", "width_text", "note",
+    # spec C39 (afam1-e2 A4)
+    "pack_also",
     # pack modifiers, beside "pack" (spec 0.8)
     "low_bits", "none_flag_word", "none_flag_value", "none_flag_bit", "fresh_word"}
 # spec 1.99 last rows: allowed ONLY on the params of an estimator with "c_pending" whose "note" names pass 2 (the
@@ -172,7 +177,8 @@ GBDT_PENDING_KEYS = {"fit_inputs_required", "split_constraints", "index_list", "
 GBDT_PENDING_TYPES = {"split_constraints", "index_list", "numbers_any"}
 RANGE_KEYS = {"value", "inclusive", "text"}
 GATE_KEYS = {"if", "kind_texts", "none_text", "min", "max", "nan_refused", "words", "text", "note"}
-REFUSE_WHEN_KEYS = {"if", "text", "note"}
+REFUSE_WHEN_KEYS = {"if", "text", "before_kind", "note"}  # before_kind: spec C40
+PACK_ALSO_KEYS = {"word", "when", "int"}                    # spec C39
 RELAXED_KEYS = {"if", "min_inclusive", "floor"}
 SEQ_KEYS = {"element", "length", "length_text", "element_text", "then"}
 FORM_KEYS = {"accept", "spellings", "enum_text", "min", "max", "nan_refused", "finite_text", "integral_only", "words",
@@ -183,13 +189,14 @@ METHOD_KEYS = {"name", "op", "fit_output", "inputs", "output", "role", "params",
                "output_key", "note"}
 ATTRIBUTE_KEYS = {"name", "shape", "dtype", "doc", "block", "shape_query", "labels", "constant", "constant_text",
                   "c_pending", "row", "at", "lead", "as", "column", "columns", "stride", "block_dim", "negate", "part",
-                  "codes_as_labels", "refuse_unless_zero", "note"}
+                  "codes_as_labels", "refuse_unless_zero", "list_from", "note"}
 COND_TESTS = {"in", "not_in", "codes", "not_codes", "truthy", "none", "differs_from_default", "equals", "not_equals",
               "positive", "lt_param", "le_param", "gt_param", "ge_param", "lt", "le", "gt", "ge", "below_rows"}
 
 # ---- placeholders (spec 0.10)
 PLACEHOLDER_RE = re.compile(r"\{([a-z_][a-z0-9_]*(?::[A-Za-z_][A-Za-z0-9_]*)?)\}")
-EVERY_TEXT = {"repr", "str", "type", "estimator", "repr_float", "repr_int", "fixed6"}
+# {int}: str(int(v)) (spec C38, afam1-e2 A3; core/member_schema.mojo `schema_format_at`)
+EVERY_TEXT = {"repr", "str", "type", "estimator", "repr_float", "repr_int", "fixed6", "int"}
 
 
 class SchemaError(Exception):
@@ -309,6 +316,7 @@ def core_words():
         out["SCHEMA_SCORE_" + key.upper()] = code
     for key, code in ESTIMATOR_ROLES.items():
         out["SCHEMA_ESTIMATOR_" + key.upper()] = code
+    out["SCHEMA_AS_BOOL"] = AS_DTYPES["BOOL"]  # the table writes it as a number (attribute "as": "BOOL")
     out.update({"SCHEMA_INPUT_X": INPUT_BITS["X"], "SCHEMA_INPUT_Y": INPUT_BITS["y"],
                 "SCHEMA_INPUT_Y_CODES": INPUT_BITS["codes"], "SCHEMA_INPUT_WEIGHTS": INPUT_BITS["sample_weight"],
                 "SCHEMA_INPUT_Y_LABELS": INPUT_BITS["labels"], "SCHEMA_INPUT_CLASSES": INPUT_BITS["classes"],
@@ -406,6 +414,7 @@ def stage_placeholders(*stages):
     for s in stages:
         if s in ("fit_x", "fit_xy", "fit_data"):
             out.add("n_samples")
+            out.add("repr_repeated_n")  # repr(v * n_samples) (spec C38, afam1-e2 A8): X's rows are known
         if s == "fit_data":
             out.add("n_features")
         if s == "call":
@@ -561,12 +570,17 @@ def kind_texts(p):
         texts = [DEVICE_TEXT, DEVICE_TEXT, DEVICE_TEXT, "", ""]
     else:
         texts = list(p["kind_texts"])
+    # A reading that takes any kind (ignored, truthy, refuse_unless_default) accepts an array / dict its "value"
+    # names: its own reading decides (refuse_unless_default: the refuse_text, e.g. "noise_variance_init ... is not
+    # supported yet"), never a derived TypeError that says the documented kind is not taken (lane AUDIT-GEN).
+    parts = set(str(p.get("value", "")).split("|"))
+    generic = p.get("type") in ("ignored", "truthy", "refuse_unless_default")
     if len(texts) == 5:
         texts.append(numbers_text(p))
     if len(texts) == 6:
-        texts.append("" if accepts(p, "array") else derived_text(p, "an array"))
+        texts.append("" if accepts(p, "array") or (generic and "array" in parts) else derived_text(p, "an array"))
     if len(texts) == 7:
-        texts.append("" if accepts(p, "dict") else derived_text(p, "a dict"))
+        texts.append("" if accepts(p, "dict") or (generic and "dict" in parts) else derived_text(p, "a dict"))
     return texts
 
 
@@ -581,6 +595,9 @@ def numbers_text(p):
     check: "copy, with_mean and with_std must be bools"), else a plain TypeError naming the value types."""
     if accepts(p, "numbers"):
         return ""
+    if p.get("type") in ("ignored", "truthy", "refuse_unless_default") and \
+            set(str(p.get("value", "")).split("|")) & {"tuple", "list"}:
+        return ""  # a reading that takes any kind: its own reading decides (as `kind_texts` for array / dict)
     t = p["kind_texts"][3] if "kind_texts" in p else ""
     if t and "str" not in t:
         return t
@@ -670,9 +687,10 @@ def check_param(e, p, j, where, ctx):
     if value_stage not in STAGE_CODES:
         problem(where, "value_stage %r (%s)" % (value_stage, " | ".join(STAGE_CODES)))
         value_stage = stage
-    elif STAGE_ORDER[value_stage] < STAGE_ORDER[stage]:
-        problem(where, "value_stage %s comes before stage %s (the value phase follows the kind phase)" % (
-            value_stage, stage))
+    # A value_stage BEFORE the stage is legal (spec 1.99 "kind_stage s (with stage t) -> stage s, value_stage t";
+    # afam1-e2 A14 UMAP init: the spelling of a str at construct, a non-str's kind at fit_data). The reader's value
+    # phase re-reads the kind silently (core/member_schema.mojo `_param`: kind phase with validate False), so a
+    # value whose kind is refused later is neither checked nor refused early (lane AUDIT-GEN).
     kind_place = stage_placeholders(stage)
     value_place = stage_placeholders(stage, value_stage)
     if accepts(p, "array") or "array" in str(value).split("|"):
@@ -913,11 +931,33 @@ def check_param(e, p, j, where, ctx):
         if _keys(r, REQUIRES_RANGE_KEYS, where + " requires_range"):
             if r.get("param") not in names:
                 problem(where, "requires_range names a parameter")
+            for key in ("open_min", "open_max"):
+                if not _is_number_word(r.get(key)):
+                    problem(where, "requires_range.%s is a number (an OPEN bound, spec C44)" % key)
+            if "increasing" in r and not isinstance(r["increasing"], bool):
+                problem(where, "requires_range.increasing is true / false")
             check_text(r.get("text"), where + " requires_range.text", e, value_place)
-    # conds (C10): read at the param's place (kind phase: read_when, refuse_when; value phase: the rest)
-    if "read_when" in p:
-        compile_cond(p["read_when"], e, j, stage, where + " read_when") if not ctx["method"] else \
-            problem(where, "conds are a constructor param's")
+    # conds (C10, C39, C44): a method keyword has none (its conds would name the constructor's params and its
+    # "@self" another list; the reader evaluates conds over the estimator's params only)
+    if ctx["method"]:
+        for key in ("read_when", "range_when", "relaxed_by", "when", "refuse_when", "pack_also", "requires_range",
+                    "hook"):
+            if key in p:
+                problem(where, "%s is a constructor param's (a method keyword takes no cond, pack_also or hook)"
+                        % key)
+    for k, entry in enumerate(p.get("pack_also", []) if isinstance(p.get("pack_also"), list) else []):
+        w = "%s pack_also[%d]" % (where, k)
+        if _keys(entry, PACK_ALSO_KEYS, w):
+            if not _is_int(entry.get("word")) or entry["word"] < 0:
+                problem(w, "word is a NEW word index (spec C39)")
+            if "int" in entry and entry["int"] is not True:
+                problem(w, "int takes true")
+            if "when" in entry and not ctx["method"]:
+                compile_cond(entry["when"], e, j, value_stage, w + " when")
+    if "pack_also" in p and not isinstance(p["pack_also"], list):
+        problem(where, "pack_also is a list of {\"word\": i, \"when\": cond, \"int\": true} (spec C39)")
+    if "read_when" in p and not ctx["method"]:
+        compile_cond(p["read_when"], e, j, stage, where + " read_when")
     if "range_when" in p and not ctx["method"]:
         compile_cond(p["range_when"], e, j, value_stage, where + " range_when")
     if "relaxed_by" in p and _keys(p["relaxed_by"], RELAXED_KEYS, where + " relaxed_by") and not ctx["method"]:
@@ -951,6 +991,8 @@ def check_param(e, p, j, where, ctx):
         if _keys(entry, REFUSE_WHEN_KEYS, w) and not ctx["method"]:
             compile_cond(entry.get("if"), e, j, stage, w + " if")
             check_text(entry.get("text"), w + " text", e, kind_place)
+            if "before_kind" in entry and not isinstance(entry["before_kind"], bool):
+                problem(w, "before_kind is true / false (spec C40)")
     if "refuse_when" in p and not isinstance(p["refuse_when"], list):
         problem(where, "refuse_when is a list of {\"if\": cond, \"text\"}")
     # forms (C15)
@@ -980,7 +1022,7 @@ def check_param(e, p, j, where, ctx):
             flag_ref(f["fit_flag"], w, "fit_flag")
         if "integral_only" in f and f["integral_only"] is not True:
             problem(w, "integral_only takes true")
-    if "hook" in p:
+    if "hook" in p and not ctx["method"]:
         function_ref(p["hook"], where, "hook")
 
 
@@ -1043,6 +1085,12 @@ def check_estimator(e, file_doc):
     for param, forms in (e.get("y_by_param") or {}).items():
         if param not in names or not isinstance(forms, dict) or not all(v in ("labels", "F32") for v in forms.values()):
             problem(where, "y_by_param is {param: {spelling: labels / F32}} (C32)")
+    if "y_by_param" in e and (not isinstance(e["y_by_param"], dict) or len(e["y_by_param"]) != 1):
+        problem(where, "y_by_param names ONE parameter (SchemaEstimator.y_by_param is one index, spec C41)")
+    if "classes_option" in e and (not _is_int(e["classes_option"]) or e["classes_option"] < 0):
+        problem(where, "classes_option is a fit option word index (spec C42)")
+    if "unlabeled" in e and e["unlabeled"] is not True:
+        problem(where, "unlabeled takes true (spec C43)")
     if "finish" in e:
         e["_finish_ref"] = function_ref(e["finish"], where, "finish")
     if "fit_flag" in e:
@@ -1059,6 +1107,8 @@ def check_estimator(e, file_doc):
         problem(where, "fixture %r (shared | counts)" % (e["fixture"],))
     # fit options (C21): the constructor's fit_option words and the fit method's own option words differ
     fit_words = {k[1] for q in e["params"] if isinstance(q, dict) for k in param_packs(q) if k[0] == "fit_option"}
+    if e.get("classes_option") in fit_words:
+        problem(where, "classes_option %s is also a constructor fit_option word (C21, C42)" % e["classes_option"])
     for m in e["methods"]:
         check_method(e, m, where)
         if isinstance(m, dict) and m.get("name") == "fit":
@@ -1130,12 +1180,12 @@ def check_attribute(e, a, where):
         problem(w, "exactly one source of block / shape_query / labels / constant / constant_text / c_pending "
                    "(spec 0.9); got %s" % sources)
     modifiers = [k for k in ("row", "at", "lead", "column", "columns", "stride", "block_dim", "part",
-                             "codes_as_labels") if k in a]
+                             "codes_as_labels", "list_from") if k in a]
     if modifiers and "block" not in a:
         problem(w, "%s modify a block attribute" % modifiers)
     if len(modifiers) > 1:
-        problem(w, "one of row / at / lead / column / columns / stride / block_dim / part / codes_as_labels, not %s"
-                % modifiers)
+        problem(w, "one of row / at / lead / column / columns / stride / block_dim / part / codes_as_labels / "
+                   "list_from, not %s" % modifiers)
     if "c_pending" in a:
         check_text(a["c_pending"], w + " c_pending", e)
     if "refuse_unless_zero" in a:
@@ -1209,6 +1259,24 @@ def resolve_aliases(estimators):
     return out
 
 
+def parse_json(path):
+    """One schema file, or None with a problem naming the file: invalid JSON (line and column), or a key given twice
+    in one object (json.loads would keep the last silently: rule zero refuses it, lane AUDIT-GEN)."""
+
+    def no_duplicates(pairs):
+        out = {}
+        for key, value in pairs:
+            if key in out:
+                problem(path.name, "the key %r appears twice in one object (rule zero)" % key)
+            out[key] = value
+        return out
+    try:
+        return json.loads(path.read_text(), object_pairs_hook=no_duplicates)
+    except json.JSONDecodeError as err:
+        problem(path.name, "is not valid JSON: line %d column %d: %s" % (err.lineno, err.colno, err.msg))
+        return None
+
+
 def load():
     """Every file and estimator, every rule-zero problem collected; raises SchemaError listing them all."""
     del _PROBLEMS[:]
@@ -1218,7 +1286,9 @@ def load():
     abi = abi_numbers()
     estimators = []
     for path in sorted(SCHEMA_DIR.glob("*.json")):
-        doc = json.loads(path.read_text())
+        doc = parse_json(path)
+        if doc is None:
+            continue
         fam = check_file(doc, path, families)
         if fam is None:
             continue
@@ -1405,6 +1475,12 @@ def attribute_words(a, abi):
         if a["codes_as_labels"] is not True:
             raise SchemaError("codes_as_labels takes true")
         return ATTR_SOURCES["codes_as_labels"], block, 0, rank, dt(), extra
+    if "list_from" in a:
+        # the words of the block from element k to its end, a vector (spec 2.5 "Also", afam1-e2 A6: SCHEMA_ATTR_LIST_FROM)
+        if not _is_int(a["list_from"]) or a["list_from"] < 0 or rank != 1:
+            raise SchemaError("list_from is an element index, on a vector attribute (\"[k]\")")
+        extra["arg0"] = a["list_from"]
+        return ATTR_SOURCES["list_from"], block, 0, rank, dt(), extra
     return ATTR_SOURCES["block"], block, 0, rank, dt(), extra
 
 
@@ -1567,6 +1643,9 @@ def mojo_param(lines, p, v, e, j, texts, target, hooks):
                        ("python_pending", "python_pending")):
         if p.get(key):
             lines.append("    %s.%s = True" % (v, field))
+    if "_alias" in e and "_method" not in p and p["name"] in e["_alias"]["fixed"]:
+        # C9: the alias fixes it (its value is the default above) and its signature has no such keyword
+        lines.append("    %s.alias_fixed = True" % v)
     if "none" in p:
         lines.append("    %s.none_number = %s" % (v, mojo_float(p["none"])))
     for key, field in (("min", "low"), ("max", "high")):
@@ -1698,6 +1777,14 @@ def mojo_param(lines, p, v, e, j, texts, target, hooks):
         lines.append("    %s.refuse_conds.append(%d)" % (v, cond_of(e, entry["if"], j, p["stage"])))
         lines.append("    %s.refuse_cond_texts.append(%s)" % (v, texts.add(const_name(e, p, "REFUSE%d" % k),
                                                                          entry["text"])))
+        # C40: one entry per refuse_conds entry, aligned (the reader reads refuse_first[k] beside refuse_conds[k])
+        lines.append("    %s.refuse_first.append(%s)" % (v, "True" if entry.get("before_kind") else "False"))
+    # C39 pack_also: one entry in each of the three lists per JSON entry
+    for entry in p.get("pack_also", []):
+        cond = cond_of(e, entry["when"], j, value_stage) if "when" in entry else -1
+        lines.append("    %s.also_word.append(%d)" % (v, entry["word"]))
+        lines.append("    %s.also_cond.append(%d)" % (v, cond))
+        lines.append("    %s.also_int.append(%s)" % (v, "True" if entry.get("int") else "False"))
     # C15 forms
     for k, f in enumerate(p.get("forms", [])):
         fv = "%s_f%d" % (v, k)
@@ -1765,13 +1852,15 @@ def mojo_param(lines, p, v, e, j, texts, target, hooks):
             lines.append("    %s.elem_text_no_repr = %s" % (v, texts.add(const_name(e, p, "ELEMRANGENOREPR"),
                                                                         r["text_no_repr"])))
     if "requires_range" in p:
+        # C44: the reader's own fields (core/member_schema.mojo `_requires_range`, value phase, while this param is
+        # truthy), NO refuse_when entry (a refuse_when on "@self truthy" refused every value: lane AUDIT-READER #9)
         r = p["requires_range"]
-        # a refuse_when entry: the other param's NUMBERS outside the open range, or not increasing (CONTRACT
-        # DEVIATION: no cond test reads a tuple's elements; the gate's cond is the "@self" truthy test and the
-        # entry's own range sits in the reader's requires_range fields of the table below)
-        lines.append("    %s.refuse_conds.append(%d)" % (v, cond_of(e, {"param": "@self", "truthy": True}, j,
-                                                                      p["stage"])))
-        lines.append("    %s.refuse_cond_texts.append(%s)" % (v, texts.add(const_name(e, p, "REQRANGE"), r["text"])))
+        lines.append("    %s.req_param = %d" % (v, names.index(r["param"])))
+        lines.append("    %s.req_low = %s" % (v, mojo_float(r["open_min"])))
+        lines.append("    %s.req_high = %s" % (v, mojo_float(r["open_max"])))
+        if r.get("increasing"):
+            lines.append("    %s.req_increasing = True" % v)
+        lines.append("    %s.req_text = %s" % (v, texts.add(const_name(e, p, "REQRANGE"), r["text"])))
     lines.append("    %s.append(%s^)" % (target, v))
 
 
@@ -1855,6 +1944,16 @@ def estimator_lines(i, e, texts, hooks, finishes):
         out.append("    e.fit_options = %d" % fit_options)
     if call_options:
         out.append("    e.call_options = %d" % call_options)
+    # C41: y chosen by ONE param's final spelling (its "labels" spellings listed; any other takes float32 targets)
+    for param, forms in sorted((e.get("y_by_param") or {}).items()):
+        out.append("    e.y_by_param = %d" % [q["name"] for q in e["params"]].index(param))
+        for spelling, form in forms.items():
+            if form == "labels":
+                out.append("    e.y_labels_spellings.append(%s)" % mojo_str(spelling))
+    if "classes_option" in e:
+        out.append("    e.classes_option = %d" % e["classes_option"])  # C42
+    if e.get("unlabeled"):
+        out.append("    e.unlabeled = True")  # C43
     # the params, their conds compiled again into e["_conds"] in emission order (the check compiled them once
     # for its problems; the table's indexes are this compile's)
     e["_conds"] = []
