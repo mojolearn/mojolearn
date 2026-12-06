@@ -997,6 +997,130 @@ def test_pass3_spec_role_skip_and_offer():
     assert offer.estimator_reason({"name": "RBF", "routed": True, "role": "spec", "methods": []}) is None
 
 
+def method_problems(e, m):
+    del gen._PROBLEMS[:]
+    gen.check_method(e, m, "T")
+    return list(gen._PROBLEMS)
+
+
+KNEIGHBORS = {"name": "kneighbors", "op": "PREDICT", "query": 3, "inputs": ["X:F32[n,d]"],
+              "params": [param("n_neighbors", value="int|None", default=None, pack={"option": 0},
+                               kind_texts=["", "", "", "no", ""])],
+              "outputs": [{"name": "distances", "dtype": "F32", "shape": "[n,k]"},
+                          {"name": "indices", "dtype": "I64", "shape": "[n,k]", "when_keyword": "n_neighbors"}]}
+
+
+def test_pass3_several_outputs():
+    e = est([param()], role="regressor")
+    assert method_problems(e, KNEIGHBORS) == []
+    assert any("\"outputs\" replaces \"output\"" in x for x in method_problems(e, dict(KNEIGHBORS, output="F32[n]")))
+    bad = dict(KNEIGHBORS, outputs=[{"name": "d", "dtype": "F32", "shape": "[n,k]"},
+                                    {"name": "s", "kind": "scalar", "dtype": "F64", "shape": "[n]"},
+                                    {"name": "r", "kind": "data", "dtype": "I64"},
+                                    {"name": "d", "dtype": "U8", "shape": "[n]", "when_keyword": "nope"}])
+    found = method_problems(e, bad)
+    for want in ("a scalar output has no shape", "name is an identifier, once per method", "dtype 'U8'",
+                 "when_keyword names a keyword param"):
+        assert any(want in x for x in found), (want, found)
+    assert not any("outputs[2]" in x for x in found)  # a data output needs no shape
+    words = gen.method_words(KNEIGHBORS, dict(ABI, OP_PREDICT=4))
+    assert words[3] == gen.OUTPUT_FORMS["rows"] and words[4] == ABI["F32"]
+    assert gen.output_words(KNEIGHBORS, ABI) == [("distances", 0, 0, 2, -1), ("indices", 0, 3, 2, 0)]
+    assert gen.output_words({"outputs": [{"name": "r", "kind": "data", "dtype": "labels"},
+                                         {"name": "v", "kind": "scalar", "dtype": "F64"}]}, ABI) == \
+        [("r", 2, -1, -1, -1), ("v", 1, 1, 0, -1)]
+
+
+def test_pass3_outputs_emission_and_manifest():
+    e = full_est([param()], methods=[KNEIGHBORS])
+    e["_methods"] = [gen.method_words(KNEIGHBORS, ABI)]
+    e["_outputs"] = {"kneighbors": gen.output_words(KNEIGHBORS, ABI)}
+    lines = gen.estimator_lines(0, e, gen.Texts(), [], [])
+    for want in ('    m0.output_names.append("distances")', '    m0.output_names.append("indices")',
+                 "    m0.output_kinds.append(0)", "    m0.output_dtypes.append(3)", "    m0.output_ranks.append(2)",
+                 "    m0.output_when.append(0)", "    m0.output_when.append(-1)"):
+        assert want in lines, want
+    m = gen.manifest_method(KNEIGHBORS)
+    assert m["output"] == {"form": "rows", "dtype": "F32", "shape": "[n,k]", "role": "values"}
+    assert [o["name"] for o in m["outputs"]] == ["distances", "indices"]
+    assert m["outputs"][1]["when_keyword"] == "n_neighbors" and "when_keyword" not in m["outputs"][0]
+    assert "several or data-sized outputs" in offer.method_reason(m)
+    one = gen.manifest_method(dict(KNEIGHBORS, outputs=KNEIGHBORS["outputs"][:1]))
+    assert offer.method_reason(one) is None
+    text = gen.c_text([e], 7)
+    assert "-> (distances F32[n,k], indices I64[n,k])" in text
+
+
+def test_pass3_available_when():
+    lof = est([param("novelty", type="truthy", value="bool", default=False)], role="outlier_detector")
+    m = {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "I32[n]",
+         "available_when": {"param": "novelty", "truthy": True},
+         "unavailable_text": "AttributeError: This 'LocalOutlierFactor' has no attribute 'predict'"}
+    assert method_problems(lof, m) == []
+    no_text = {k: v for k, v in m.items() if k != "unavailable_text"}
+    assert any("available_when goes with unavailable_text" in x for x in method_problems(lof, no_text))
+    selfish = dict(m, available_when={"param": "@self", "truthy": True})
+    assert any("\"@self\" outside a parameter" in x for x in method_problems(lof, selfish))
+    e = full_est(lof["params"], role="outlier_detector", methods=[m])
+    e["_methods"] = [gen.method_words(m, ABI)]
+    lines = gen.estimator_lines(0, e, gen.Texts(), [], [])
+    assert "    m0.available_when = 0" in lines
+    assert "    m0.unavailable_text = String(SCHEMA_TEXT_T_METHOD_PREDICT_UNAVAILABLE)" in lines
+    assert "    var c0 = SchemaCond(SCHEMA_COND_TRUTHY, 0)" in lines
+    assert gen.manifest_method(m)["conditional"] is True
+
+
+def test_pass3_x_less_calls_and_sparse_x():
+    gpr = est([param()], role="regressor")
+    sample = {"name": "sample_y", "op": "PREDICT", "query": 2, "inputs": [], "output": "F32[n,s]",
+              "params": [param("n_samples", value="int", default=1, pack={"option": 0})]}
+    assert method_problems(gpr, sample) == []
+    assert gen.method_words(sample, ABI)[2] & gen.INPUT_BITS["no_x"]
+    y_only = {"name": "lml", "op": "SCORE", "inputs": ["y:F32[n]"], "output": "F64"}
+    assert method_problems(gpr, y_only) == []
+    fit = {"name": "fit", "op": "FIT", "inputs": ["y:F32[n]"], "output": "self"}
+    assert any("a fit without X" in x for x in method_problems(gpr, fit))
+    umap = {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]"], "output": "self", "sparse_x": True}
+    assert method_problems(gpr, umap) == []
+    assert (gen.method_words(umap, ABI)[2] & gen.INPUT_BITS["sparse"]) == 2048
+    assert gen.manifest_method(umap)["sparse_x"] is True
+    assert any("sparse_x takes true" in x for x in method_problems(gpr, dict(sample, sparse_x=True)))
+    assert gen.core_words()["SCHEMA_INPUT_SPARSE"] == 2048
+    assert gen.core_words()["SCHEMA_OUTPUT_KIND_DATA"] == 2
+
+
+def test_pass3_list_and_text_attributes():
+    abi = dict(ABI, BLOCK_COEF=60, BLOCK_SCALARS=70, U8=4)
+    coefs = {"name": "coefs_", "block": "COEF", "list": {"count_block": "SCALARS", "count_at": 2}, "shape": "[a,b]",
+             "dtype": "F32", "doc": "C."}
+    words = gen.attribute_words(coefs, abi)
+    assert words[:2] == (15, 60) and words[5]["arg0"] == 70 and words[5]["arg1"] == 2
+    graph = dict(coefs, name="graph_", list={"count": 3}, shape="[m]")
+    words = gen.attribute_words(graph, abi)
+    assert words[0] == 15 and (words[5]["arg0"], words[5]["arg1"]) == (-1, 3)
+    for bad in ({"count": 0}, {"count": 2, "count_at": 1}, {"count_block": "SCALARS"}, {"size": 2}):
+        with pytest.raises(gen.SchemaError):
+            gen.attribute_words(dict(coefs, list=bad), abi)
+    model = {"name": "model_", "block": "SCALARS+4", "dtype": "text", "shape": "[s]", "doc": "M.",
+             "text_from": ["STM", "OTM"]}
+    words = gen.attribute_words(model, abi)
+    assert words[:2] == (16, 74) and words[4] == -1 and words[5]["arg0"] == 1 and words[5]["names"] == ["STM", "OTM"]
+    utf8 = {k: v for k, v in model.items() if k != "text_from"}
+    assert gen.attribute_words(utf8, abi)[5]["arg0"] == 0
+    for bad in (dict(model, row=0), dict(model, text_from="ascii"), dict(model, shape="[a,b]")):
+        with pytest.raises(gen.SchemaError):
+            gen.attribute_words(bad, abi)
+    with pytest.raises(gen.SchemaError):
+        gen.attribute_words(dict(coefs, text_from="utf8"), abi)
+    e = full_est([param()], attributes=[model, coefs])
+    e["_attributes"] = [gen.attribute_words(model, abi), gen.attribute_words(coefs, abi)]
+    lines = gen.estimator_lines(0, e, gen.Texts(), [], [])
+    assert '    a0.text_names.append("STM")' in lines and "    a1.arg0 = 70" in lines
+    del gen._PROBLEMS[:]
+    gen.check_attribute(e, dict(coefs, row=1), "T")
+    assert any("not ['row', 'list']" in x for x in gen._PROBLEMS)
+
+
 # ---- the repository's own schema (the deciding test: every file obeys rule zero and the generator's checks)
 
 def test_repository_schema_loads():

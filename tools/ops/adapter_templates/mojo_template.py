@@ -403,6 +403,9 @@ def mojo_offered(manifest):
                 left.append((e["name"], a["name"], "C path: %s" % a["c_pending"]))
             elif a["dtype"] == "text":
                 left.append((e["name"], a["name"], "a text attribute: no Member accessor for it"))
+            elif a.get("list"):
+                # pass 3 (spec 2.6): item by item through mojolearn_estimator_attribute_item (ABI 9, lane W1)
+                left.append((e["name"], a["name"], "a list attribute: no Member accessor for it yet"))
             else:
                 attrs.append(a)
         e["offered_attributes"] = attrs

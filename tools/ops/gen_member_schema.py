@@ -126,7 +126,14 @@ FORM_WORDS = {"value": 0, "code": 1, "count": 2, "fraction": 3}  # a number: 4 (
 OPS = {"FIT", "PREDICT", "PREDICT_PROBA", "DECISION", "SCORE", "TRANSFORM", "INVERSE_TRANSFORM", "PARTIAL_FIT",
        "PREDICT_STD", "SCORE_SAMPLES"}
 INPUT_BITS = {"X": 1, "y": 2, "codes": 4, "sample_weight": 8, "labels": 16, "classes": 32, "exog": 64, "lengths": 128,
-              "no_x": 256, "x3": 512, "scalars": 1024}
+              "no_x": 256, "x3": 512, "scalars": 1024,
+              # pass 3 (C_LIBRARY_PASS3_SPEC.md 2.6 "sparse X"): X may also be a CSR triple (MOJOLEARN_INPUT_SPARSE)
+              "sparse": 2048}
+#: pass 3 (2.6 "several outputs"): a method's named outputs, each an array whose shape follows from the inputs, one
+#: scalar, or data-sized (kept by the core in a RESULT handle and read by name)
+OUTPUT_KINDS = {"array": 0, "scalar": 1, "data": 2}
+METHOD_OUTPUT_KEYS = {"name", "kind", "dtype", "shape", "role", "when_keyword", "doc"}
+OUTPUT_DTYPES = ("F32", "F64", "I32", "I64", "labels")
 OUTPUT_FORMS = {"self": 0, "rows": 1, "scalar": 2}
 ROLES = {"values": 0, "class_codes": 1, "cluster_labels": 2}
 ESTIMATOR_ROLES = {"transformer": 0, "clusterer": 1, "regressor": 2, "classifier": 3, "outlier_detector": 4,
@@ -152,13 +159,20 @@ CONSTRUCT_MAX = 8
 CLASSES_LABELS = -1  # core/member_labels.mojo MEMBER_CLASSES_LABELS (`core_words_agree` checks it)
 ATTR_SOURCES = {"block": 0, "row": 1, "at": 2, "shape": 3, "lead": 4, "labels": 5, "column": 6, "stride": 7,
                 "columns": 8, "block_dim": 9, "constant": 10, "codes_as_labels": 11, "part": 12, "pending": 13,
-                "list_from": 14}
+                "list_from": 14,
+                # pass 3 (C_LIBRARY_PASS3_SPEC.md 2.6 "list / tuple / text attributes")
+                "list": 15, "text": 16}
 ATTR_SOURCE_NAMES = {"block": "SCHEMA_ATTR_BLOCK", "row": "SCHEMA_ATTR_BLOCK_ROW", "at": "SCHEMA_ATTR_BLOCK_AT",
                      "shape": "SCHEMA_ATTR_SHAPE", "lead": "SCHEMA_ATTR_BLOCK_LEAD", "labels": "SCHEMA_ATTR_LABELS",
                      "column": "SCHEMA_ATTR_COLUMN", "stride": "SCHEMA_ATTR_STRIDE", "columns": "SCHEMA_ATTR_COLUMNS",
                      "block_dim": "SCHEMA_ATTR_BLOCK_DIM", "constant": "SCHEMA_ATTR_CONSTANT",
                      "codes_as_labels": "SCHEMA_ATTR_CODES_AS_LABELS", "part": "SCHEMA_ATTR_PART",
-                     "pending": "SCHEMA_ATTR_PENDING", "list_from": "SCHEMA_ATTR_LIST_FROM"}
+                     "pending": "SCHEMA_ATTR_PENDING", "list_from": "SCHEMA_ATTR_LIST_FROM",
+                     "list": "SCHEMA_ATTR_LIST", "text": "SCHEMA_ATTR_TEXT"}
+#: pass 3: a list attribute's keys ({"count": n} a fixed count, or the count read from one element of a block) and a
+#: text attribute's value form ("utf8": the block's bytes, values separated by NUL; a list of names: the block holds
+#: one code per value, its name the list's element)
+LIST_KEYS = {"count", "count_block", "count_at"}
 SHAPE_QUERIES = {"features": 0, "outputs": 1, "classes": 2, "rows": 3}
 DTYPES = ("F32", "F64", "I32", "I64", "U8", "labels", "text")  # "labels": the fit's own label dtype (-1)
 # attribute "as": a float64 word handed to the adapter as an int64 or a bool. "I64" is MEMBER_I64; there is no
@@ -233,10 +247,15 @@ FORM_KEYS = {"accept", "spellings", "enum_text", "min", "max", "nan_refused", "f
 ELEMENT_RANGE_KEYS = {"min", "max", "nondecreasing", "nan_refused", "text", "text_no_repr"}
 REQUIRES_RANGE_KEYS = {"param", "open_min", "open_max", "increasing", "text"}
 METHOD_KEYS = {"name", "op", "fit_output", "inputs", "output", "role", "params", "query", "score", "c_pending",
-               "output_key", "note"}
+               "output_key", "note",
+               # pass 3 (C_LIBRARY_PASS3_SPEC.md 2.2 LOF: `available_when` (a cond) and the words refusing the method
+               # while it does not hold; 2.6: several named outputs, a CSR X)
+               "available_when", "unavailable_text", "outputs", "sparse_x"}
 ATTRIBUTE_KEYS = {"name", "shape", "dtype", "doc", "block", "shape_query", "labels", "constant", "constant_text",
                   "c_pending", "row", "at", "lead", "as", "column", "columns", "stride", "block_dim", "negate", "part",
-                  "codes_as_labels", "refuse_unless_zero", "list_from", "note"}
+                  "codes_as_labels", "refuse_unless_zero", "list_from", "note",
+                  # pass 3 (2.6): a list of arrays (blocks NAME, NAME+1, ...) and a text attribute's value form
+                  "list", "text_from"}
 # spec C45 (lane CAPI-STATE): an estimator's "digest" (core/member_schema_types.mojo SCHEMA_DIGEST_*; built by
 # core/member_digest.mojo). "members": Python's digest_ members, each one source; "guards": conditions of the whole
 # digest; "refused": the words of an estimator with no members (its owed work)
@@ -425,7 +444,9 @@ def core_words():
                 "SCHEMA_INPUT_Y_LABELS": INPUT_BITS["labels"], "SCHEMA_INPUT_CLASSES": INPUT_BITS["classes"],
                 "SCHEMA_INPUT_EXOG": INPUT_BITS["exog"], "SCHEMA_INPUT_LENGTHS": INPUT_BITS["lengths"],
                 "SCHEMA_INPUT_NO_X": INPUT_BITS["no_x"], "SCHEMA_INPUT_X3": INPUT_BITS["x3"],
-                "SCHEMA_INPUT_SCALARS": INPUT_BITS["scalars"],
+                "SCHEMA_INPUT_SCALARS": INPUT_BITS["scalars"], "SCHEMA_INPUT_SPARSE": INPUT_BITS["sparse"],
+                "SCHEMA_OUTPUT_KIND_ARRAY": OUTPUT_KINDS["array"], "SCHEMA_OUTPUT_KIND_SCALAR": OUTPUT_KINDS["scalar"],
+                "SCHEMA_OUTPUT_KIND_DATA": OUTPUT_KINDS["data"],
                 "SCHEMA_OUTPUT_SELF": OUTPUT_FORMS["self"], "SCHEMA_OUTPUT_ROWS": OUTPUT_FORMS["rows"],
                 "SCHEMA_OUTPUT_SCALAR": OUTPUT_FORMS["scalar"], "SCHEMA_ROLE_VALUES": ROLES["values"],
                 "SCHEMA_ROLE_CLASS_CODES": ROLES["class_codes"], "SCHEMA_ROLE_CLUSTER_LABELS": ROLES["cluster_labels"]})
@@ -1397,14 +1418,27 @@ def check_method(e, m, where):
     except SchemaError as err:
         problem(w, str(err))
     has_x = any(isinstance(s, str) and s.startswith("X:") for s in m["inputs"])
-    if not has_x and "c_pending" not in m:
+    # pass 3 (C_LIBRARY_PASS3_SPEC.md 2.6 "X-less calls": NO_X on any method, rows from its keywords): the rule of
+    # spec 0.9 stays for the fits only (a fit without X is a forecaster's or a y-only transformer's)
+    if not has_x and "c_pending" not in m and m.get("op") in ("FIT", "PARTIAL_FIT"):
         only_y = all(isinstance(s, str) and s.startswith("y:") for s in m["inputs"])
         if not (e.get("role") == "forecaster" or (only_y and e.get("role") == "transformer")) and m["inputs"]:
-            problem(w, "a method without X is a forecaster's or a y-only transformer's (spec 0.9)")
+            problem(w, "a fit without X is a forecaster's or a y-only transformer's (spec 0.9)")
+    if "sparse_x" in m and (m["sparse_x"] is not True or not has_x):
+        problem(w, "sparse_x takes true, on a method taking X (pass 3, 2.6: X may also be a CSR triple)")
     params = m.get("params", [])
     if not isinstance(params, list):
         problem(w, "params is a list")
         return
+    check_method_outputs(e, m, w, params)
+    if ("available_when" in m) != ("unavailable_text" in m):
+        problem(w, "available_when goes with unavailable_text (the Python words refusing the method while the cond "
+                   "does not hold)")
+    if "available_when" in m:
+        # evaluated on the state's finals at the call (pass 3, 2.2: LocalOutlierFactor's novelty)
+        compile_cond(m["available_when"], e, None, "call", w + " available_when")
+    if "unavailable_text" in m:
+        check_text(m["unavailable_text"], w + " unavailable_text", e, stage_placeholders("call"))
     seen = set()
     for j, q in enumerate(params):
         check_param(e, q, j, "%s param %s" % (w, q.get("name") if isinstance(q, dict) else j),
@@ -1414,6 +1448,73 @@ def check_method(e, m, where):
                 if index in seen:
                     problem(w, "option word %s packed twice" % index)
                 seen.add(index)
+
+
+def check_method_outputs(e, m, w, params):
+    """Pass 3 (C_LIBRARY_PASS3_SPEC.md 2.6 "several outputs"): `outputs` replaces `output` on a method that gives
+    several values (kneighbors' distances and indices, predict(return_std=True)'s mean and std, sample's X and y). Each
+    output: a "name" (an identifier, once), a "dtype", a "shape" ("[a,b]", from the inputs) for kind "array" (the
+    default), none for "scalar", optional for "data" (data-sized: a RESULT handle, read by name); "role" as `output`'s
+    roles; "when_keyword": a keyword param of the method whose truthiness adds this output (return_std)."""
+    if "outputs" not in m:
+        if "output" not in m:
+            problem(w, "a method has \"output\" or \"outputs\"")
+        return
+    if "output" in m:
+        problem(w, "\"outputs\" replaces \"output\": give one of them")
+    outs = m["outputs"]
+    if not isinstance(outs, list) or not outs:
+        problem(w, "outputs is a nonempty list of {name, kind, dtype, shape} (pass 3, 2.6)")
+        return
+    if m.get("op") == "FIT" and "fit_output" not in m:
+        problem(w, "a fit's outputs are a fit_output method's (fit itself returns the estimator)")
+    keywords = [q.get("name") for q in params if isinstance(q, dict)]
+    names = []
+    for k, o in enumerate(outs):
+        wo = "%s outputs[%d]" % (w, k)
+        if not _keys(o, METHOD_OUTPUT_KEYS, wo):
+            continue
+        name = o.get("name")
+        if not isinstance(name, str) or not re.match(r"^[a-z_][a-z0-9_]*$", name) or name in names:
+            problem(wo, "name is an identifier, once per method")
+        names.append(name)
+        kind = o.get("kind", "array")
+        if kind not in OUTPUT_KINDS:
+            problem(wo, "kind %r (%s)" % (kind, " | ".join(OUTPUT_KINDS)))
+        if o.get("dtype") not in OUTPUT_DTYPES:
+            problem(wo, "dtype %r (%s)" % (o.get("dtype"), " ".join(OUTPUT_DTYPES)))
+        shape = o.get("shape")
+        if kind == "scalar" and shape is not None:
+            problem(wo, "a scalar output has no shape")
+        if kind == "array" and not (isinstance(shape, str) and re.match(r"^\[[a-z0-9_,+*]+\]$", shape)):
+            problem(wo, "an array output's shape is \"[a,b]\" (a rule over the inputs' sizes)")
+        if kind == "data" and shape is not None and not (isinstance(shape, str)
+                                                         and re.match(r"^\[[a-z0-9_,+*]+\]$", shape)):
+            problem(wo, "a data output's shape, when given, is \"[a,b]\"")
+        if o.get("role", "values") not in ROLES:
+            problem(wo, "role %r (%s)" % (o.get("role"), " | ".join(ROLES)))
+        if "when_keyword" in o and o["when_keyword"] not in keywords:
+            problem(wo, "when_keyword names a keyword param of the method")
+        if k == 0 and "when_keyword" in o:
+            problem(wo, "the first output is always given (when_keyword belongs to a later one)")
+        if "doc" in o and not isinstance(o["doc"], str):
+            problem(wo, "doc is text")
+
+
+def output_words(m, abi):
+    """[(name, kind, dtype, rank, when)] of a method's `outputs` (pass 3, 2.6): kind OUTPUT_KINDS, dtype the MEMBER
+    dtype (-1 the fit's labels), rank 0 for a scalar (a data output without a shape: -1, known after the call), when
+    the method keyword's index (-1: always given)."""
+    keywords = [q["name"] for q in m.get("params", [])]
+    out = []
+    for o in m.get("outputs", []):
+        kind = o.get("kind", "array")
+        dtype = -1 if o["dtype"] == "labels" or abi is None else abi[o["dtype"]]
+        shape = o.get("shape")
+        rank = 0 if kind == "scalar" else (len(shape.strip("[]").split(",")) if shape else -1)
+        when = keywords.index(o["when_keyword"]) if "when_keyword" in o else -1
+        out.append((o["name"], OUTPUT_KINDS[kind], dtype, rank, when))
+    return out
 
 
 def check_attribute(e, a, where):
@@ -1427,12 +1528,12 @@ def check_attribute(e, a, where):
         problem(w, "exactly one source of block / shape_query / labels / constant / constant_text / c_pending "
                    "(spec 0.9); got %s" % sources)
     modifiers = [k for k in ("row", "at", "lead", "column", "columns", "stride", "block_dim", "part",
-                             "codes_as_labels", "list_from") if k in a]
+                             "codes_as_labels", "list_from", "list", "text_from") if k in a]
     if modifiers and "block" not in a:
         problem(w, "%s modify a block attribute" % modifiers)
     if len(modifiers) > 1:
         problem(w, "one of row / at / lead / column / columns / stride / block_dim / part / codes_as_labels / "
-                   "list_from, not %s" % modifiers)
+                   "list_from / list / text_from, not %s" % modifiers)
     if "c_pending" in a:
         check_text(a["c_pending"], w + " c_pending", e)
     if "refuse_unless_zero" in a:
@@ -1563,6 +1664,7 @@ def load():
     if not _PROBLEMS:
         for e in estimators:
             e["_methods"] = [method_words(m, abi) for m in e["methods"]]
+            e["_outputs"] = {m["name"]: output_words(m, abi) for m in e["methods"] if "outputs" in m}
             e["_attributes"] = [attribute_words(a, abi) for a in e["attributes"]]
             e["_digest"] = digest_words(e, abi)
     names = [e.get("name") for e in estimators]
@@ -1610,6 +1712,23 @@ def method_words(m, abi):
                     mask |= INPUT_BITS["labels"]  # numeric labels too: the core encodes them (lane CORE-ADMIT)
     if not has_x:
         mask |= INPUT_BITS["no_x"]
+    if m.get("sparse_x"):
+        mask |= INPUT_BITS["sparse"]  # pass 3 (2.6): X may also be a CSR triple
+    if "outputs" in m and "output" not in m:
+        # pass 3 (2.6): several outputs; the method's own form and dtype are its FIRST output's (the one dst of
+        # mojolearn_member_call; the others are mojolearn_member_call_named's)
+        first = m["outputs"][0] if isinstance(m["outputs"], list) and m["outputs"] else {}
+        if not isinstance(first, dict) or first.get("dtype") not in OUTPUT_DTYPES:
+            raise SchemaError("outputs[0] has a dtype of %s" % " ".join(OUTPUT_DTYPES))
+        form = "scalar" if first.get("kind", "array") == "scalar" else "rows"
+        dtype = -1 if first["dtype"] == "labels" or abi is None else abi[first["dtype"]]
+        role = first.get("role", "values")
+        if role not in ROLES:
+            raise SchemaError("role %r (%s)" % (role, " | ".join(ROLES)))
+        if abi is None:
+            return None
+        fit_output = abi["OP_" + m["fit_output"]] if "fit_output" in m else 0
+        return abi["OP_" + m["op"]], fit_output, mask, OUTPUT_FORMS[form], dtype, ROLES[role]
     if m.get("output") == "self":
         form, dtype = "self", -1
     else:
@@ -1671,7 +1790,24 @@ def attribute_words(a, abi):
             extra["constant"] = number_of(a["constant"])
         return ATTR_SOURCES["constant"], 0, 0, rank, dt(), extra
     if dtype_name == "text":
-        raise SchemaError("dtype \"text\" is a constant_text's or a c_pending attribute's")
+        # pass 3 (C_LIBRARY_PASS3_SPEC.md 2.6, MOJOLEARN_DTYPE_TEXT): a block of text values, its bytes UTF-8 values
+        # separated by NUL ("text_from": "utf8", the default; arg0 0) or one code per value named by a list ("text_from":
+        # [names]; arg0 1, the names in `text_names`)
+        if "block" not in a or any(k in a for k in ("row", "at", "lead", "column", "columns", "stride", "block_dim",
+                                                    "part", "codes_as_labels", "list_from", "list", "as")):
+            raise SchemaError("dtype \"text\" is a constant_text's, a c_pending attribute's or a whole block's "
+                              "(\"text_from\")")
+        source = a.get("text_from", "utf8")
+        if source != "utf8" and not (isinstance(source, list) and source
+                                     and all(isinstance(x, str) and x for x in source)):
+            raise SchemaError("text_from is \"utf8\" or the list of names by code")
+        if rank > 1:
+            raise SchemaError("a text attribute is a scalar or a vector of texts")
+        extra["arg0"] = 0 if source == "utf8" else 1
+        extra["names"] = [] if source == "utf8" else list(source)
+        return ATTR_SOURCES["text"], _block_number(a["block"], abi), 0, rank, -1, extra
+    if "text_from" in a:
+        raise SchemaError("text_from belongs to an attribute of dtype \"text\"")
     if a.get("labels") or (dtype_name == "labels" and "codes_as_labels" not in a):
         if not (a.get("labels") is True and dtype_name == "labels" and rank == 1):
             raise SchemaError("the classes of a labelled fit are \"labels\": true, dtype \"labels\", a vector")
@@ -1732,6 +1868,23 @@ def attribute_words(a, abi):
             raise SchemaError("list_from is an element index, on a vector attribute (\"[k]\")")
         extra["arg0"] = a["list_from"]
         return ATTR_SOURCES["list_from"], block, 0, rank, dt(), extra
+    if "list" in a:
+        # pass 3 (C_LIBRARY_PASS3_SPEC.md 2.6 "list / tuple attributes": coefs_, category_count_, graph_): item k is
+        # the whole block `block` + k; the count is fixed ({"count": n}: arg0 -1, arg1 n) or element `count_at` of
+        # block `count_block` (arg0 that block's number, arg1 the element); "shape" is one item's
+        spec = a["list"]
+        if not isinstance(spec, dict) or not set(spec) <= LIST_KEYS:
+            raise SchemaError("list is {\"count\": n} or {\"count_block\": \"NAME\", \"count_at\": i}")
+        if "count" in spec:
+            if set(spec) != {"count"} or not _is_int(spec["count"]) or spec["count"] < 1:
+                raise SchemaError("list {\"count\": n} takes a positive count and nothing else")
+            extra["arg0"], extra["arg1"] = -1, spec["count"]
+        else:
+            if set(spec) != {"count_block", "count_at"} or not _is_int(spec["count_at"]) or spec["count_at"] < 0:
+                raise SchemaError("list {\"count_block\": \"NAME\", \"count_at\": i} names the block element holding "
+                                  "the item count")
+            extra["arg0"], extra["arg1"] = _block_number(spec["count_block"], abi), spec["count_at"]
+        return ATTR_SOURCES["list"], block, 0, rank, dt(), extra
     return ATTR_SOURCES["block"], block, 0, rank, dt(), extra
 
 
@@ -2518,6 +2671,7 @@ def estimator_lines(i, e, texts, hooks, finishes):
             for j, q in enumerate(method_params(m)):
                 body.append("    # %s.%s" % (m["name"], q["name"]))
                 mojo_param(body, q, "m%d_p%d" % (k, j), e, j, texts, "m%d.params" % k, hooks)
+        body += method_pass3_lines(e, m, k, texts)
         body.append("    e.methods.append(m%d^)" % k)
     for k, (a, words) in enumerate(zip(e["attributes"], e["_attributes"])):
         source, block, index, rank, dtype, extra = words
@@ -2541,11 +2695,35 @@ def estimator_lines(i, e, texts, hooks, finishes):
             body.append("    a%d.zero_at = %d" % (k, extra["zero_at"]))
             body.append("    a%d.text = %s" % (k, texts.add("SCHEMA_TEXT_%s_ATTR_%s_ZERO" % (
                 c_name(e["name"]), _what(a["name"])), extra["zero_text"])))
+        for name in extra.get("names", []):
+            body.append("    a%d.text_names.append(%s)" % (k, mojo_str(name)))  # pass 3: a text attribute's names
         body.append("    e.attributes.append(a%d^)" % k)
     body += digest_lines(e, texts)  # spec C45 (lane CAPI-STATE)
     emit_cond_table(out, e)
     out += body
     out.append("    return e^")
+    return out
+
+
+def method_pass3_lines(e, m, k, texts):
+    """A method's pass-3 table fields (C_LIBRARY_PASS3_SPEC.md 2.2, 2.6; the field names are this lane's, listed in
+    its RESULT under CONTRACT DEVIATIONS): available_when (a cond index into e.conds, evaluated at the call) and
+    unavailable_text; the named outputs as five aligned lists (output_names, output_kinds, output_dtypes,
+    output_ranks, output_when). The outputs' dtypes are the `_methods` words' abi (`e["_outputs"]`)."""
+    out = []
+    if "available_when" in m:
+        out.append("    m%d.available_when = %d" % (k, cond_of(e, m["available_when"], None, "call")))
+        out.append("    m%d.unavailable_text = %s" % (k, texts.add("SCHEMA_TEXT_%s_METHOD_%s_UNAVAILABLE" % (
+            c_name(e["name"]), _what(m["name"])), m["unavailable_text"])))
+    outputs = (e.get("_outputs") or {}).get(m["name"])
+    if outputs is None and "outputs" in m:
+        outputs = output_words(m, None)
+    for name, kind, dtype, rank, when in outputs or []:
+        out.append("    m%d.output_names.append(%s)" % (k, mojo_str(name)))
+        out.append("    m%d.output_kinds.append(%d)" % (k, kind))
+        out.append("    m%d.output_dtypes.append(%d)" % (k, dtype))
+        out.append("    m%d.output_ranks.append(%d)" % (k, rank))
+        out.append("    m%d.output_when.append(%d)" % (k, when))
     return out
 
 
@@ -2651,8 +2829,10 @@ def c_text(estimators, digest):
             kw = "".join(", *, %s=%s" % (q["name"], json.dumps(q.get("default"))) for q in m.get("params", []))
             q = (" query %d" % m["query"]) if "query" in m else ""
             pend = " (not served yet)" if "c_pending" in m else ""
+            shown = m["output"] if "output" in m else "(%s)" % ", ".join(
+                "%s %s%s" % (o["name"], o["dtype"], o.get("shape") or "") for o in m["outputs"])
             out.append(" *   %-18s MOJOLEARN_OP_%s%s%s (%s%s) -> %s%s" % (m["name"], m["op"], q, fo,
-                                                                       ", ".join(m["inputs"]), kw, m["output"], pend))
+                                                                       ", ".join(m["inputs"]), kw, shown, pend))
         out.append(" * %s attributes:" % e["name"])
         for a in e["attributes"]:
             src = (("MOJOLEARN_BLOCK_" + a["block"]) if "block" in a else
@@ -2745,7 +2925,14 @@ def manifest_reading(p):
 
 def manifest_method(m):
     inputs = [manifest_input(spec) for spec in m["inputs"]]
-    if m["output"] == "self":
+    if "outputs" in m and "output" not in m:
+        # pass 3 (2.6): the first output is the method's `output` (an adapter reading only "output" keeps working);
+        # "outputs" lists every one
+        first = m["outputs"][0]
+        kind = first.get("kind", "array")
+        output = {"form": "scalar" if kind == "scalar" else "rows", "dtype": first["dtype"],
+                  "shape": first.get("shape")}
+    elif m["output"] == "self":
         output = {"form": "self", "dtype": None, "shape": None}
     else:
         found = OUTPUT_RE.match(m["output"])
@@ -2765,6 +2952,15 @@ def manifest_method(m):
         # a method's KEYWORD parameters: keyword-only, in their order (C24: any method; fit_predict and
         # fit_transform take the fit method's too, they pass theirs to fit)
         out["params"] = [manifest_param(q, True) for q in m["params"]]
+    if "outputs" in m:
+        out["outputs"] = [dict({"name": o["name"], "kind": o.get("kind", "array"), "dtype": o["dtype"],
+                                "shape": o.get("shape"), "role": o.get("role", "values")},
+                               **({"when_keyword": o["when_keyword"]} if "when_keyword" in o else {}))
+                          for o in m["outputs"]]
+    if "available_when" in m:
+        out["conditional"] = True  # pass 3 (2.2): served while a cond on the finals holds (the core evaluates it)
+    if m.get("sparse_x"):
+        out["sparse_x"] = True     # pass 3 (2.6): X may also be a CSR triple
     return out
 
 
@@ -2820,6 +3016,8 @@ def manifest_body(estimators):
                 attr["as"] = a["as"]
             if "c_pending" in a:
                 attr["c_pending"] = a["c_pending"]
+            if "list" in a:
+                attr["list"] = True  # pass 3 (2.6): a list of arrays, item by item (mojolearn_estimator_attribute_item)
             entry["attributes"].append(attr)
         out["estimators"].append(entry)
     return out
