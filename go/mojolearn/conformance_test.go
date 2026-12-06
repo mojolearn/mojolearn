@@ -4,12 +4,15 @@
 // capi/tests/function_conformance.json, as Go data in conformance_generated_test.go), as the R package's
 // tests/testthat/test-conformance.R replays them: every estimator constructs with its defaults; one invalid value
 // per estimator is refused with the core's exact text at the stage Python refuses it; an unknown fit keyword is
-// refused in Python's words; numeric labels are the core's; a target axis; the library's column, device and
-// numeric_mode by its rule; the fitted digest. Every expected text comes from the JSON (the core's words).
+// refused in Python's words; numeric labels are the core's, and text labels (one packed TEXT y: classes_ in Python's
+// str order, predict answering the labels, score on text); a target axis; the library's column, device and
+// numeric_mode by its rule; the fitted digest; each function's inline cases (capi/tests/function_conformance.json,
+// replayed as capi/tests/function_smoke.c does). Every expected text comes from the JSON (the core's words).
 
 package mojolearn
 
 import (
+	"fmt"
 	"math"
 	"strings"
 	"testing"
@@ -75,6 +78,24 @@ type functionCase struct {
 	requiredArrays int
 	unknownKeyword string
 	refusal        *conformanceRefusal
+	cases          []functionInlineCase
+}
+
+// functionInlineCase is one lane case of a function, inline in capi/tests/function_conformance.json (lane P3-W1B):
+// its named values, its arrays as data, its expected outputs and its refusal ("": the call succeeds).
+type functionInlineCase struct {
+	source  string
+	values  []Option
+	arrays  []fnArray
+	expect  []functionExpect
+	refusal string
+}
+
+// functionExpect is one expected output by name: its elements as float64 and a tolerance (0: the same bits).
+type functionExpect struct {
+	name      string
+	values    []float64
+	tolerance float64
 }
 
 func fixtureOf(t *testing.T, name string) conformanceFixture {
@@ -185,9 +206,40 @@ func floats(t *testing.T, a Array) []float64 {
 			out[i] = float64(v)
 		}
 		return out
+	case *Tensor[float64]:
+		return m.Data
+	case *Tensor[float32]:
+		out := make([]float64, len(m.Data))
+		for i, v := range m.Data {
+			out[i] = float64(v)
+		}
+		return out
+	case *Tensor[int64]:
+		out := make([]float64, len(m.Data))
+		for i, v := range m.Data {
+			out[i] = float64(v)
+		}
+		return out
+	case *Tensor[int32]:
+		out := make([]float64, len(m.Data))
+		for i, v := range m.Data {
+			out[i] = float64(v)
+		}
+		return out
 	}
 	t.Fatalf("an output of type %T", a)
 	return nil
+}
+
+// textLabels are a case's class codes as text labels: code 0 "Ä" (U+00C4), code 1 "b" (U+0062). Python sorts str by
+// code point, so classes_ is ["b", "Ä"] (sorted(["Ä", "b"]) == ["b", "Ä"]): the core's order, not the codes'.
+func textLabels(codes []int32) Labels {
+	words := [2]string{"Ä", "b"}
+	out := make(Labels, len(codes))
+	for i, c := range codes {
+		out[i] = words[c]
+	}
+	return out
 }
 
 func TestConformanceSchema(t *testing.T) {
@@ -339,6 +391,46 @@ func TestConformanceKeywordLabelsTargets(t *testing.T) {
 					}
 					if want := float64(hits) / float64(len(labels)); math.Abs(s-want) > 1e-12 {
 						t.Errorf("score = %v, want the accuracy %v", s, want)
+					}
+				}
+				// text labels (capi/mojolearn_core.h "THE LABELS RULE"): one packed TEXT y, classes_ in Python's str
+				// order (code point), predict answers the labels themselves, score takes them as text
+				ty := textLabels(fx.yCodes)
+				onText := mustModel(t, c.estimator, c.construct)
+				if _, err := onText.fit(info.fit, x, ty, nil); err != nil {
+					t.Fatalf("fit on text labels: %v", err)
+				}
+				tc, err := onText.Attribute("classes_")
+				if err != nil {
+					t.Fatalf("classes_ of a fit on text: %v", err)
+				}
+				if got, ok := tc.(Labels); !ok || len(got) != 2 || got[0] != "b" || got[1] != "Ä" {
+					t.Errorf("classes_ of a fit on text = %#v, want Labels{\"b\", \"Ä\"}", tc)
+				}
+				tp, err := onText.call(predict, x, nil)
+				if err != nil {
+					t.Fatalf("predict of a fit on text: %v", err)
+				}
+				got, ok := tp.(Labels)
+				if !ok || len(got) != fx.rows {
+					t.Fatalf("predict of a fit on text gave %T of %v, want %d Labels", tp, tp.Shape(), fx.rows)
+				}
+				textHits := 0
+				for i, v := range got {
+					if v != "b" && v != "Ä" {
+						t.Errorf("predict[%d] = %q, not a label", i, v)
+					}
+					if v == ty[i] {
+						textHits++
+					}
+				}
+				if sm != nil {
+					s, err := onText.score(sm, x, ty, nil)
+					if err != nil {
+						t.Fatalf("score on text labels: %v", err)
+					}
+					if want := float64(textHits) / float64(len(ty)); math.Abs(s-want) > 1e-12 {
+						t.Errorf("score on text labels = %v, want the accuracy %v", s, want)
 					}
 				}
 			}
@@ -513,17 +605,93 @@ func TestFunctionConformance(t *testing.T) {
 			if err := fc.fn.resolve(); err != nil {
 				t.Fatalf("the library does not serve %s: %v", fc.path, err)
 			}
-			if fc.requiredArrays > 0 {
-				// the case's arrays are an oracle fixture file (function_conformance.json "fixture"), which this
-				// replay does not read yet: the call with its keywords alone would meet the missing arrays first
-				t.Skipf("%s takes %d arrays: its fixture is not readable from Go yet", fc.path, fc.requiredArrays)
+			for i, ic := range fc.cases {
+				t.Run(fmt.Sprintf("case%d", i), func(t *testing.T) { replayFunctionCase(t, fc, ic) })
 			}
-			_, err := fc.fn.call(nil, []Option{With("bogus", Bool(true))})
+			// the generic refusals are met after the arrays' keys: a function that requires arrays is called with
+			// its first case's arrays (inline, lane P3-W1B)
+			var arrays []fnArray
+			if fc.requiredArrays > 0 {
+				if len(fc.cases) == 0 {
+					t.Skipf("%s takes %d arrays and has no inline case to take them from (owes_case)", fc.path,
+						fc.requiredArrays)
+				}
+				arrays = fc.cases[0].arrays
+			}
+			_, err := fc.fn.call(arrays, []Option{With("bogus", Bool(true))})
 			expectRefusal(t, err, fc.unknownKeyword)
 			if fc.refusal != nil {
-				_, err := fc.fn.call(nil, []Option{With(fc.refusal.param, fc.refusal.value)})
+				_, err := fc.fn.call(arrays, []Option{With(fc.refusal.param, fc.refusal.value)})
 				expectRefusal(t, err, fc.refusal.text)
 			}
 		})
 	}
+}
+
+// replayFunctionCase replays one inline case as capi/tests/function_smoke.c `replay_case` does: the call refused with
+// exactly its text, or succeeding with each expected output by name within its tolerance (0: the same bits), and the
+// same call twice giving the same bits.
+func replayFunctionCase(t *testing.T, fc functionCase, ic functionInlineCase) {
+	t.Helper()
+	out, err := fc.fn.call(ic.arrays, ic.values)
+	if ic.refusal != "" {
+		e, ok := err.(*Error)
+		if !ok || e.Text != ic.refusal {
+			t.Errorf("%s (%s): want the refusal %q, got %v", fc.path, ic.source, ic.refusal, err)
+		}
+		return
+	}
+	if err != nil {
+		t.Fatalf("%s (%s): refused: %v", fc.path, ic.source, err)
+	}
+	again, err := fc.fn.call(ic.arrays, ic.values)
+	if err != nil {
+		t.Fatalf("%s (%s): the second call refused: %v", fc.path, ic.source, err)
+	}
+	for _, x := range ic.expect {
+		got, ok := outputFloats(t, out, x.name)
+		if !ok {
+			t.Errorf("%s: no output named %s", fc.path, x.name)
+			continue
+		}
+		if len(got) != len(x.values) {
+			t.Errorf("%s %s: %d elements, expected %d (%s)", fc.path, x.name, len(got), len(x.values), ic.source)
+		}
+		for i := 0; i < len(got) && i < len(x.values); i++ {
+			want := x.values[i]
+			good := math.Float64bits(got[i]) == math.Float64bits(want)
+			if x.tolerance != 0 {
+				good = math.Abs(got[i]-want) <= x.tolerance
+				if math.IsInf(want, 0) {
+					good = got[i] == want
+				}
+			}
+			if !good {
+				t.Errorf("%s %s[%d] = %.17g, expected %.17g (tolerance %g; %s)", fc.path, x.name, i, got[i], want,
+					x.tolerance, ic.source)
+			}
+		}
+		got2, _ := outputFloats(t, again, x.name)
+		if len(got2) != len(got) {
+			t.Errorf("%s %s: the second call gave %d elements, the first %d", fc.path, x.name, len(got2), len(got))
+		}
+		for i := 0; i < len(got) && i < len(got2); i++ {
+			if math.Float64bits(got[i]) != math.Float64bits(got2[i]) {
+				t.Errorf("%s %s[%d]: two calls differ (%.17g, %.17g)", fc.path, x.name, i, got[i], got2[i])
+			}
+		}
+	}
+}
+
+// outputFloats is output `name`'s elements as float64: a scalar's one value, an array's elements in order.
+func outputFloats(t *testing.T, o Outputs, name string) ([]float64, bool) {
+	t.Helper()
+	x, ok := o.Get(name)
+	if !ok || x.Absent {
+		return nil, false
+	}
+	if x.Array == nil {
+		return []float64{x.Scalar}, true
+	}
+	return floats(t, x.Array), true
 }
