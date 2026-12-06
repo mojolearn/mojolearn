@@ -149,6 +149,9 @@
  * (rows / n / n_keywords / n_arrays / n_dst / n_values) is 0 ("not given"); a NULL array with a count > 0 is refused.
  * Exception (ABI 11, decision (o)): y of mojolearn_member_fit / _call / _call_named with a non-NULL pointer and y_rows 0
  * is GIVEN and EMPTY (Python's y=[]: refused as an empty y in the Python words), not a missing y.
+ * COUNTS (ABI 11, lane AUDIT-W2-CAPI): a matrix whose rows x cols exceeds 2^59 elements (so its byte count would not fit
+ * an int64), a labels count above it, and more than 16777216 named values in one call are refused in words (return 2)
+ * before anything is read: no buffer of that size can exist, and the product would wrap.
  *   mojolearn_core_last_error           buf may be NULL (asks the length)
  *   mojolearn_core_column               device, vendor, mode: each may be NULL
  *   mojolearn_member_new                params NULL only with n_params 0; state may NOT be NULL
@@ -245,7 +248,8 @@ extern "C" {
  * function's or a method's RESULT carries); dtype codes MOJOLEARN_DTYPE_U32 9, _I8 10, _C64 11, _C128 12, _ESTIMATOR 13,
  * _NONE 14, _DATETIME_NS 15 (THE ONE dtype table; 8 is never used); value kinds MOJOLEARN_VALUE_DATETIMES 13 and
  * _CALLABLE 14 and the flag MOJOLEARN_VALUE_LENT (an array a state BORROWS for its life: the LENT rule below);
- * MOJOLEARN_X_AS_GIVEN / _Y_AS_GIVEN; MOJOLEARN_FUNCTION_RANK_ANY 13 / _RANK_2_OR_3 14 and the function dtype mask bits
+ * MOJOLEARN_X_AS_GIVEN / _Y_AS_GIVEN; MOJOLEARN_STAGE_UNFITTED_CALL 6 (lane AUDIT-W2-CAPI, before ABI 11 shipped: the
+ * stage the core and the manifest already carried); MOJOLEARN_FUNCTION_RANK_ANY 13 / _RANK_2_OR_3 14 and the function dtype mask bits
  * U8 .. C128; the families of the second batch's lanes BIOMED 73, SIGNAL_SPATIAL 74, COVARIANCE 75
  * (MOJOLEARN_FAMILY_COUNT 76; 62 .. 72 are the neural surface's). AMENDED (signatures unchanged): mojolearn_member_call_named
  * with n_dst 0 and result != NULL keeps EVERY output of the method in the RESULT (several outputs, outputs a keyword
@@ -749,6 +753,10 @@ typedef struct mojolearn_sparse {
 #define MOJOLEARN_STAGE_FIT_DATA 3
 #define MOJOLEARN_STAGE_FIT_X 4
 #define MOJOLEARN_STAGE_CALL 5
+/* ABI 11 (audit-p3-n-geo S-A; core/member_schema_types.mojo SCHEMA_STAGE_UNFITTED_CALL, the manifest's "stages"
+ * "unfitted_call"): checked at construction; its refusal is raised by the state's calls made BEFORE its first fit (a
+ * VariogramModel's variogram() / covariance() unfitted), and the first successful fit replaces it */
+#define MOJOLEARN_STAGE_UNFITTED_CALL 6
 /* How a SCORE method is answered (the manifest's "scores", a method's "score"): the member's own score, or the core's
  * predict then accuracy / R^2 / R^2 with sample_weight (mojolearn_member_call SCORE). */
 #define MOJOLEARN_SCORE_MEMBER 0
@@ -1034,7 +1042,8 @@ int64_t mojolearn_estimator_param(const char *name, int64_t index, char *name_bu
 /* STAGES: each parameter's checks run where the Python surface raises them (capi/mojolearn_estimators.h
  * lists the stage per parameter): construct here; fit, fit_x (after X's shape; ABI 8), fit_xy (after X and y) and
  * fit_data (after the weights) in mojolearn_member_fit of this state; call (ABI 8) once after a successful fit, its
- * refusal raised by the state's next mojolearn_member_call. */
+ * refusal raised by the state's next mojolearn_member_call; unfitted_call (ABI 11, MOJOLEARN_STAGE_UNFITTED_CALL)
+ * checked here, its refusal raised by a call of the state before its first fit (a fit replaces it). */
 /* NEW from named parameters: keys[i] is a parameter name, its value (kinds[i], numbers[i], integers[i], texts[i],
  * tuples[i]); an INT value is integers[i], EXACT (an int64: a random_state above 2**53 keeps every bit), when
  * integers is not NULL, else numbers[i] (exact up to 2**53); a FLOAT or BOOL is numbers[i]; a NUMBERS value is the

@@ -2027,6 +2027,25 @@ int main(int argc, char **argv) {
         if (argc < 3) { fprintf(stderr, "capi_smoke est NAME\n"); return 2; }
         smoke_only = argv[2];
     }
+    /* lane AUDIT-W2-CAPI: NO PART PASSES BY DOING NOTHING. A part name that matches none below ran no case and printed
+       PASS (a typo in tools/ops/capi_smoke_each.sh's list counted as a clean part): refused here. Keep this list equal
+       to the dispatch below and to the script's list. */
+    static const char *const PARTS[] = {
+        "base", "est", "fam2a", "fam2b", "fam2c", "fam2d", "fam2e", "fam2f", "fam2g", "abi9", "w1b",
+        "p3svm", "p3nb", "p3mix", "p3xnb", "p3fcst", "p3mani", "p3xdec", "p3gp", "p3mlpseq", "save", "p3prep",
+        "p3gbdt", "p3split", "p3trees", "p3nbr", "p3xcl", "digest", "abi10",
+        "p3hdb", "p3vote", "p3boost", "p3search", "p3select", "p3surv", "p3sv_audit", "p3seqss", "p3mixbayes",
+        "p3nlme", "p3geo", "p3rand", "p3fcstx", "p3prophet", "p3autoarima", "p3graph", "p3sigspec", "new_finance",
+        "new_csp", "biomed", "abi11"};
+    if (part) {
+        int known = 0;
+        for (size_t p = 0; p < sizeof PARTS / sizeof PARTS[0]; p++)
+            if (!strcmp(part, PARTS[p])) known = 1;
+        if (!known) {
+            fprintf(stderr, "capi_smoke: FAIL: no part named '%s' (it would run nothing)\n", part);
+            return 2;
+        }
+    }
     CHECK(mojolearn_core_abi_version() == MOJOLEARN_CORE_ABI_VERSION, "library ABI %lld, header %d",
           (long long)mojolearn_core_abi_version(), MOJOLEARN_CORE_ABI_VERSION);
     /* the library's column, for every part (devices_case reads it again and checks it) */

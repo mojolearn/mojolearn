@@ -525,8 +525,9 @@ static void smoke_p3search(void) {
 
 #else
 static void smoke_p3search(void) {
-    printf("capi_smoke: p3search SKIP: GridSearchCV is not in this library's schema (capi/mojolearn_estimators.h has no "
-           "MOJOLEARN_EST_GRIDSEARCHCV: regenerate with tools/ops/gen_member_schema.py)\n");
+    /* lane AUDIT-W2-CAPI: core/schema/ensemble_search.json is in the tree, so a header without it is stale: a FAIL */
+    CHECK(0, "p3search: capi/mojolearn_estimators.h has no MOJOLEARN_EST_GRIDSEARCHCV: regenerate with "
+          "tools/ops/gen_member_schema.py");
 }
 #endif /* MOJOLEARN_EST_GRIDSEARCHCV */
 

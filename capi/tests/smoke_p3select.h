@@ -417,14 +417,14 @@ static void smoke_p3select(void) {
     sel_rfe_classifier_case();
     sel_rfe_refusals_case();
 #else
-    printf("capi_smoke: p3select: no RFE in this schema (core/schema/ensemble_select.json not generated yet)\n");
+    /* lane AUDIT-W2-CAPI: core/schema/ensemble_select.json is in the tree, so a header without it is stale: a FAIL */
+    CHECK(0, "p3select: no RFE in capi/mojolearn_estimators.h: regenerate (tools/ops/gen_member_schema.py)");
 #endif
 #ifdef MOJOLEARN_EST_ITERATIVEIMPUTER
     sel_iterimp_case();
     sel_iterimp_member_case();
 #else
-    printf("capi_smoke: p3select: no IterativeImputer in this schema (core/schema/ensemble_select.json not generated "
-           "yet)\n");
+    CHECK(0, "p3select: no IterativeImputer in capi/mojolearn_estimators.h: regenerate (tools/ops/gen_member_schema.py)");
 #endif
 }
 

@@ -27,6 +27,7 @@ from core.member_abi import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64
 # THE ONE dtype table's complex codes (lane W2-CORE's core/member_abi.mojo; capi/mojolearn_core.h MOJOLEARN_DTYPE_C64 /
 # _C128)
 from core.member_abi import MEMBER_C64, MEMBER_C128
+from core.member_abi import MEMBER_U8, MEMBER_I8, MEMBER_U32, MEMBER_BF16
 from core.member_schema_types import SchemaValue
 from mojo_api.member import mojo_api_error, text_labels, text_values
 
@@ -45,9 +46,17 @@ struct FunctionArray(Copyable, Movable):
     # ABI 10 (decision (c)): TEXT labels (a metric's y_true / y_pred on str labels), packed once (`text_labels`: the
     # values' UTF-8 bytes, each NUL-ended, a NUL inside one refused), a vector of `rows` values
     var texts: List[UInt8]
+    # ABI 11 (THE ONE dtype table; GEN's Mojo API need, lane AUDIT-W2-CAPI): uint8 / int8 / uint32 / bfloat16-bits
+    # elements (complex64 travels in `f32s`, complex128 in `f64s`, as their (re, im) parts)
+    var u8s: List[UInt8]
+    var i8s: List[Int8]
+    var u32s: List[UInt32]
+    var bf16s: List[UInt16]
     var rows: Int
     var cols: Int
     var dtype: Int
+    # a rank above 2 (`with_shape`): its int64 extents (empty: the rows / cols form, rank 1 or 2)
+    var shape: List[Int64]
 
     def __init__(out self, rows: Int, cols: Int, dtype: Int):
         self.f32s = List[Float32]()
@@ -55,9 +64,14 @@ struct FunctionArray(Copyable, Movable):
         self.i32s = List[Int32]()
         self.i64s = List[Int64]()
         self.texts = List[UInt8]()
+        self.u8s = List[UInt8]()
+        self.i8s = List[Int8]()
+        self.u32s = List[UInt32]()
+        self.bf16s = List[UInt16]()
         self.rows = rows
         self.cols = cols
         self.dtype = dtype
+        self.shape = List[Int64]()
 
     @staticmethod
     def text(values: List[String]) raises -> FunctionArray:
@@ -101,9 +115,82 @@ struct FunctionArray(Copyable, Movable):
         a.i64s = values^
         return a^
 
+    @staticmethod
+    def u8(var values: List[UInt8], rows: Int, cols: Int) raises -> FunctionArray:
+        """uint8 elements (a mask, a fingerprint: MOJOLEARN_DTYPE_U8), moved in."""
+        FunctionArray._check(len(values), rows, cols)
+        var a = FunctionArray(rows, cols, MEMBER_U8)
+        a.u8s = values^
+        return a^
+
+    @staticmethod
+    def i8(var values: List[Int8], rows: Int, cols: Int) raises -> FunctionArray:
+        """int8 codes (the low-bit tensors: MOJOLEARN_DTYPE_I8), moved in."""
+        FunctionArray._check(len(values), rows, cols)
+        var a = FunctionArray(rows, cols, MEMBER_I8)
+        a.i8s = values^
+        return a^
+
+    @staticmethod
+    def u32(var values: List[UInt32], rows: Int, cols: Int) raises -> FunctionArray:
+        """uint32 elements (MOJOLEARN_DTYPE_U32), moved in."""
+        FunctionArray._check(len(values), rows, cols)
+        var a = FunctionArray(rows, cols, MEMBER_U32)
+        a.u32s = values^
+        return a^
+
+    @staticmethod
+    def bf16(var bits: List[UInt16], rows: Int, cols: Int) raises -> FunctionArray:
+        """bfloat16 elements as their 16-bit words (MOJOLEARN_DTYPE_BF16, taken as given), moved in."""
+        FunctionArray._check(len(bits), rows, cols)
+        var a = FunctionArray(rows, cols, MEMBER_BF16)
+        a.bf16s = bits^
+        return a^
+
+    @staticmethod
+    def c64(var parts: List[Float32], rows: Int, cols: Int) raises -> FunctionArray:
+        """complex64 elements as their interleaved (re, im) float32 parts (2 x rows x cols parts: MOJOLEARN_DTYPE_C64;
+        rows / cols count ELEMENTS), moved in."""
+        if len(parts) % 2 != 0:
+            raise mojo_api_error("a complex64 array holds (re, im) pairs, got " + String(len(parts)) + " parts")
+        FunctionArray._check(len(parts) // 2, rows, cols)
+        var a = FunctionArray(rows, cols, MEMBER_C64)
+        a.f32s = parts^
+        return a^
+
+    @staticmethod
+    def c128(var parts: List[Float64], rows: Int, cols: Int) raises -> FunctionArray:
+        """complex128 elements as their interleaved (re, im) float64 parts (MOJOLEARN_DTYPE_C128), moved in."""
+        if len(parts) % 2 != 0:
+            raise mojo_api_error("a complex128 array holds (re, im) pairs, got " + String(len(parts)) + " parts")
+        FunctionArray._check(len(parts) // 2, rows, cols)
+        var a = FunctionArray(rows, cols, MEMBER_C128)
+        a.f64s = parts^
+        return a^
+
+    def with_shape(var self, extents: List[Int]) raises -> FunctionArray:
+        """This array as rank len(extents) (3 .. 8; numpy.fft's `a`, a volume), its elements row-major: the extents'
+        product must be the element count. The C API's ranks / shapes words (core/function_call.mojo
+        `FunctionView.ranked`)."""
+        if len(extents) < 3 or len(extents) > 8:
+            raise mojo_api_error("with_shape takes 3 .. 8 extents (rank 1 and 2 are rows / cols), got "
+                + String(len(extents)))
+        var count = 1
+        for axis in range(len(extents)):  # small-loop(the array's axes: at most 8)
+            if extents[axis] < 0:
+                raise mojo_api_error("an extent is >= 0, got " + String(extents[axis]))
+            count *= extents[axis]
+        var have = self.rows * (self.cols if self.cols > 0 else 1)
+        if count != have:
+            raise mojo_api_error("a shape of " + String(count) + " elements for an array of " + String(have))
+        self.shape = List[Int64](capacity=len(extents))
+        for axis in range(len(extents)):  # small-loop(the array's axes)
+            self.shape.append(Int64(extents[axis]))
+        return self^
+
     def _address(self) -> Int:
         """The address of the elements (0 when there are none: a given array of no elements)."""
-        if self.dtype == MEMBER_F64:
+        if self.dtype == MEMBER_F64 or self.dtype == MEMBER_C128:
             return Int(self.f64s.unsafe_ptr()) if len(self.f64s) > 0 else 0
         if self.dtype == MEMBER_I32:
             return Int(self.i32s.unsafe_ptr()) if len(self.i32s) > 0 else 0
@@ -111,10 +198,21 @@ struct FunctionArray(Copyable, Movable):
             return Int(self.i64s.unsafe_ptr()) if len(self.i64s) > 0 else 0
         if self.dtype == RESULT_DTYPE_TEXT:
             return Int(self.texts.unsafe_ptr()) if len(self.texts) > 0 else 0
+        if self.dtype == MEMBER_U8:
+            return Int(self.u8s.unsafe_ptr()) if len(self.u8s) > 0 else 0
+        if self.dtype == MEMBER_I8:
+            return Int(self.i8s.unsafe_ptr()) if len(self.i8s) > 0 else 0
+        if self.dtype == MEMBER_U32:
+            return Int(self.u32s.unsafe_ptr()) if len(self.u32s) > 0 else 0
+        if self.dtype == MEMBER_BF16:
+            return Int(self.bf16s.unsafe_ptr()) if len(self.bf16s) > 0 else 0
         return Int(self.f32s.unsafe_ptr()) if len(self.f32s) > 0 else 0
 
-    def view(self) -> FunctionView:
-        """The core's view of it (no copy): valid while this value lives."""
+    def view(self) raises -> FunctionView:
+        """The core's view of it (no copy): valid while this value lives. A rank above 2 (`with_shape`) is the C API's
+        ranked form (its extents read from this value's `shape`)."""
+        if len(self.shape) > 0:
+            return FunctionView.ranked(self._address(), len(self.shape), Int(self.shape.unsafe_ptr()), self.dtype)
         return FunctionView(self._address(), self.rows, self.cols, self.dtype)
 
 
