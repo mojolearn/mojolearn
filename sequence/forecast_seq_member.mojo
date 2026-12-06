@@ -70,6 +70,40 @@ MEMBER_EXPORT_OWN copies a borrowed series into the state's own words, once
 (the C library and the Mojo API ask it right after FIT through
 core/member_host_door.mojo; the Python door pins `_y` and never asks).
 
+THE C FORM (lane P3-M-FCST, C_LIBRARY_PASS3_SPEC.md 2.2 / 2.6: predict(h) and
+forecast(y, h) through the C library): a state whose FIT (or IMPORT_DONE)
+was series-major (the C library's and the Mojo API's fit by name,
+core/schema/forecast_seq.json "fit_flag") answers a PREDICT WITHOUT
+MEMBER_SERIES_MAJOR as the estimator's public predict(h): `h` in option
+word 0 (MEMBER_FIT_OPTIONS: the method's keyword packed by the schema;
+none is Python's missing-argument TypeError), `dst` series x h, no X, y or
+weights. A FIT with `fit_output` MEMBER_OP_PREDICT, series-major and the
+same option word is forecast(y, h): the fit, then that predict into `dst`,
+in one call. Both are translated into the door's own form
+(MEMBER_SERIES_MAJOR) and run the ONE predict body (`_predict`): the same
+kernels and bits as the Python door's `_theta_predict` / `_ets_predict`.
+The Python door and the meta forms pass their flags as before and never
+reach the C form.
+
+NAMED BLOCK `MEMBER_BLOCK_FAMILY + 3` (theta only, by name only; lane
+P3-M-FCST): int32 series x 1, the selected model code of each series
+(column 4 of the info rows truncated toward zero,
+sequence/xseq_forecast_run.mojo `forecast_run_theta_codes`, the reading the
+Python door's `model_` makes), the C library's `model_` (printed as STM,
+OTM, DSTM, DOTM by the schema). The info rows, the seasonal states and the
+codes exist once a PREDICT ran (the Python class sets info_, model_ and
+seasonal_states_ in predict): EXPORT refuses them before, in words, and
+refuses the seasonal states of a fit that kept no season (the Python class
+never sets them then). The words are Python's (lane AUDIT-P3-M-FCST):
+"'<Class>' object has no attribute ...", and an unfitted predict's
+NotFittedError, whose class (Theta, DampedETS ...) this member does not know:
+it writes `{estimator}`, which the C library fills with the class the caller
+made on the raise edge (core/member_host_door.mojo `_apply`,
+core/member_schema_run.mojo `schema_attribute_read`). Python's predict
+ignores X ("Unused"), and ETS.forecast fits without X: the C form ignores a
+given X there, as Python does; theta's forecast forwards X to its fit, which
+refuses it in the door's words.
+
 WHEN THE MODEL IS ESTIMATED: as in the estimator, the fit stores the series
 (one series-major copy: the estimator's own fit copies too) and checks its
 length; the first PREDICT runs the whole theta fit and forecast at its
@@ -97,7 +131,7 @@ from core.member_abi import (
     MEMBER_CAN_FIT, MEMBER_CAN_PREDICT, MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT, MEMBER_CAN_MULTI_OUTPUT,
     MEMBER_CAN_FORECAST, MEMBER_GIL_DOOR, MEMBER_SERIES_MAJOR, MEMBER_FIT_CHECKED, MEMBER_HOME_HOST,
     MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE,
-    MEMBER_BORROWS_FIT, MEMBER_EXPORT_OWN,
+    MEMBER_BORROWS_FIT, MEMBER_EXPORT_OWN, MEMBER_FIT_OPTIONS, MEMBER_I32,
     member_publish, member_call_from_spans, member_unsupported,
 )
 from core.member_families import MEMBER_FAMILY_FORECAST_SEQ
@@ -112,6 +146,7 @@ from sequence.xseq_forecast_run import (
     forecast_run_theta_check_n, forecast_run_theta, forecast_run_theta_forecast, forecast_run_ets_check_n,
     forecast_run_ets_season, forecast_run_ets_needs_positive, forecast_run_ets_check_positive,
     forecast_run_ets_check_tiny, forecast_run_ets_check_counts, forecast_run_ets, forecast_run_letter,
+    forecast_run_theta_codes,
 )
 
 comptime _CHUNK = 256
@@ -130,6 +165,9 @@ comptime _BLOCK_INFO = MEMBER_BLOCK_FAMILY + 1
 # The seasonal states of the last predict's ETS fit (batch x m), by name
 # only (EXPORT): lane typed-core-L7, wave 4b.
 comptime _BLOCK_STATES = MEMBER_BLOCK_FAMILY + 2
+# The selected model code of each series of the last predict's theta fit (series x 1 int32), by name only (EXPORT):
+# the C library's model_ (lane P3-M-FCST, module note).
+comptime _BLOCK_CODES = MEMBER_BLOCK_FAMILY + 3
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
 comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
 
@@ -163,12 +201,19 @@ struct ForecastSeqMemberSlot(Copyable, Movable, Defaultable):
     # forecast / info / states above (`_predict`). A heap word so its address stays put when the slot is copied
     # into its chunk.
     var claim: List[Int64]
+    # THE C FORM (module note; lane P3-M-FCST): the FIT (or IMPORT_DONE) was series-major, so a PREDICT without
+    # MEMBER_SERIES_MAJOR is the estimator's public predict(h) with h in an option word.
+    var major: Bool
+    # The model codes `_BLOCK_CODES` exports (theta), made from the info rows at that EXPORT.
+    var codes: List[Int32]
 
     def __init__(out self):
         self.generation = 0
         self.live = False
         self.kind = 0
         self.fitted = False
+        self.major = False
+        self.codes = List[Int32]()
         self.words = List[Float64]()
         self.series = List[Float32]()
         self.batch = 0
@@ -201,7 +246,8 @@ struct ForecastSeqMemberStore(Defaultable, Movable):
 # V3 (audit XC, wave 6): ForecastSeqMemberSlot gained `borrowed`, `states` this wave (THE RULE,
 # core/shared_slot.mojo).
 # V4 (round 3 R3-NN): ForecastSeqMemberSlot gained `claim` (the predict claim word).
-comptime _STORE = SharedSlot[ForecastSeqMemberStore, "MojolearnForecastSeqMemberStoreV4", 4]
+# V5 (lane P3-M-FCST): ForecastSeqMemberSlot gained `major` (the C form) and `codes` (the model_ block).
+comptime _STORE = SharedSlot[ForecastSeqMemberStore, "MojolearnForecastSeqMemberStoreV5", 5]
 
 comptime _SlotP = MutPointer[ForecastSeqMemberSlot, MutUntrackedOrigin]
 comptime _CallP = MutPointer[MemberCall, MutUntrackedOrigin]
@@ -215,6 +261,8 @@ def _slot_address(index: Int) raises -> Int:
 
 def _clear(slot: _SlotP):
     slot[].fitted = False
+    slot[].major = False
+    slot[].codes = List[Int32]()
     slot[].series = List[Float32]()
     slot[].batch = 0
     slot[].n = 0
@@ -288,6 +336,30 @@ def _series_addr(slot: _SlotP) -> Int:
 
 def _name(slot: _SlotP) -> String:
     return String("ETS") if slot[].kind == _KIND_ETS else String("Theta")
+
+
+def _owner(slot: _SlotP) -> String:
+    """The class that defines predict and forecast in Python (the one Python's argument TypeError names): AutoTheta
+    for every theta class, ETS for ETS and DampedETS (bindings/mojolearn/_x_sequence_theta.py, _x_sequence_ets.py)."""
+    return String("ETS") if slot[].kind == _KIND_ETS else String("AutoTheta")
+
+
+def _option_count(call: _CallP) -> Int:
+    """The number of this call's option words (MEMBER_FIT_OPTIONS: the method's keywords packed by the schema), 0
+    when it carries none."""
+    if (call[].flags & MEMBER_FIT_OPTIONS) == 0 or not call[].params:
+        return 0
+    return call[].param_count
+
+
+def _no_attribute(name: String) -> String:
+    """Python's refusal of an attribute the class has not set (info_, model_, seasonal_states_ before a predict, or
+    seasonal_states_ of a fit that kept no season): "'<Class>' object has no attribute '<name>'", with the class the
+    caller made (Theta, DampedETS ...), which this member does not know: `{estimator}`, filled by the C library's
+    reader on the raise edge (lane AUDIT-P3-M-FCST SHARED NEED A, core/member_schema_run.mojo
+    `schema_attribute_read`). Only the C library reads these blocks by name (the Python door writes them through
+    `call.y` / `call.weights`)."""
+    return "AttributeError: '{estimator}' object has no attribute '" + name + "'"
 
 
 def _ets_spec(w: _F64P) raises -> String:
@@ -379,12 +451,23 @@ def _copy_rows(src: Int, dst: Int, rows: Int, cols: Int):
 def _fit(slot: _SlotP, call: _CallP) raises:
     var estimator = _name(slot)
     _whole(call, estimator)
-    if call[].fit_output != 0:
+    var major = (call[].flags & MEMBER_SERIES_MAJOR) != 0
+    # forecast(y, h) (THE C FORM, module note; lane P3-M-FCST): a series-major FIT whose output is the PREDICT at the
+    # horizon in its option word; every other fit output is refused, as before
+    var forecast = call[].fit_output == MEMBER_OP_PREDICT and major
+    if call[].fit_output != 0 and not forecast:
         member_unsupported(estimator, call[].fit_output)
+    if forecast and _option_count(call) < 1:
+        # Python binds the arguments before the body runs: no fit without h
+        raise Error("TypeError: " + _owner(slot) + ".forecast() missing 1 required positional argument: 'h'")
     if call[].weights.rows > 0:
         raise Error("TypeError: a " + estimator + " member fits without sample weights")
+    if forecast and slot[].kind == _KIND_ETS:
+        # ETS.forecast(y, h, X=None, ...) fits with no X (bindings/xseq_forecast_native_door.mojo
+        # `_forecast_operation`: `args[2] if kind == _KIND_THETA else None`): a C caller's X is ignored, as Python's;
+        # theta's forecast forwards X to its fit, which refuses it below (lane AUDIT-P3-M-FCST)
+        call[].x = MemberMatrix()
     _no_exog(call, estimator)
-    var major = (call[].flags & MEMBER_SERIES_MAJOR) != 0
     if major:
         _dense(call[].y, MEMBER_F32, "the series y (series x observations)", estimator)
     else:
@@ -415,7 +498,13 @@ def _fit(slot: _SlotP, call: _CallP) raises:
         else:
             slot[].letter = _ets_checks(slot, call, n, batch * n)
     slot[].scalars = [Float64(slot[].kind), Float64(batch), Float64(n), Float64(slot[].letter)]
+    slot[].major = major  # THE C FORM of its predict (module note; lane P3-M-FCST)
     slot[].fitted = True
+    if forecast:
+        # the predict of forecast(y, h) on the state just fitted: `y` was the series (read in place by the state, the
+        # caller's views stay alive through this call), not an info rows buffer for the predict
+        call[].y = MemberMatrix()
+        _predict_named(slot, call, String("forecast"))
 
 
 def _theta_run(slot: _SlotP, call: _CallP, h: Int) raises:
@@ -557,6 +646,45 @@ def _predict(slot: _SlotP, call: _CallP) raises:
             shared_slot_unlock(claim)
 
 
+def _predict_named(slot: _SlotP, call: _CallP, method: String) raises:
+    """THE C FORM of predict(h) (`method` "predict") and of forecast(y, h)'s predict (`method` "forecast", from
+    `_fit`) (module note; lane P3-M-FCST): h read from option word 0, refused in the Python door's words (the missing
+    argument, a negative horizon: numpy's allocation words), the output checked as series x h, then the call put in
+    the door's own form (MEMBER_SERIES_MAJOR) for the ONE predict body (`_predict`): the same kernels and bits. A
+    handful of word reads per call; no loop."""
+    var count = _option_count(call)
+    if count < 1:
+        raise Error("TypeError: " + _owner(slot) + "." + method + "() missing 1 required positional argument: 'h'")
+    if not slot[].fitted:
+        # Python's guard before the arguments are read (bindings/xseq_forecast_native_door.mojo `xseq_forecast`
+        # step 3: `classical_require_fitted`, bindings/classical_exceptions_door.mojo:82, which names
+        # type(model).__name__): `{estimator}`, the class the caller made, filled by the C library on the raise edge
+        # (lane AUDIT-P3-M-FCST SHARED NEED A, core/member_host_door.mojo `_apply`; was the member's own words)
+        raise Error("NotFittedError: This {estimator} instance is not fitted yet. Call 'fit' with appropriate "
+            + "arguments before using predict.")
+    if not slot[].major:
+        raise Error("member ABI: a forecaster state fitted observations x series (the meta form) takes no predict "
+            + "keywords; fit it series-major (MEMBER_SERIES_MAJOR)")
+    if method == "predict":
+        # Python's predict(h, X=None, level=None) documents X "Unused" and never reads it (the door's
+        # `_theta_predict` / `_ets_predict` take args[0] and args[2] only): a C caller's X is ignored, as Python's,
+        # never refused (lane AUDIT-P3-M-FCST: `_predict` refused it as exogenous regressors)
+        call[].x = MemberMatrix()
+    if call[].y.rows > 0 or call[].weights.rows > 0:
+        # the door's form reads `y` / `weights` as the info rows and seasonal states the predict writes: a C caller's
+        # y or weights are never written
+        raise Error("TypeError: " + _owner(slot) + "." + method + "() takes no y or sample weights in the C library")
+    var h = Int(_F64P(unsafe_from_address=call[].params)[0])
+    if h < 0:
+        raise Error("ValueError: negative dimensions are not allowed")
+    if call[].dst.rows != slot[].batch or call[].dst.cols != h:
+        raise Error("ValueError: " + _owner(slot) + "." + method + " writes series x h = " + String(slot[].batch)
+            + " x " + String(h) + " values; the output buffer is " + String(call[].dst.rows) + " x "
+            + String(call[].dst.cols))
+    call[].flags |= MEMBER_SERIES_MAJOR
+    _predict(slot, call)
+
+
 def _publish(slot: _SlotP, call: _CallP, major: Bool, h: Int, forecast: Int, info: Int, states: Int,
              info_words: Int):
     """The forecast (batch x h at `forecast`) into the caller's buffer, and the info rows / states when the
@@ -579,6 +707,22 @@ def _export(slot: _SlotP, call: _CallP) raises:
     """A view of one fitted block, valid until this state's next fit,
     import or free. With MEMBER_EXPORT_OWN alone: THE LIFETIME RULE (the
     borrowed series copied into words the state owns, once; module note)."""
+    if (call[].flags & (MEMBER_BLOCK_BY_INDEX | MEMBER_EXPORT_OWN)) == 0:
+        # The attributes the Python class sets in predict (info_, model_; seasonal_states_ only for a fit that kept a
+        # season: bindings/xseq_forecast_native_door.mojo `_ets_predict` `if s != "N"`), by name: before a fit, before
+        # a predict since the fit, or (seasonal_states_) after a fit with no season, the class has no such attribute,
+        # and Python's AttributeError says so (lane AUDIT-P3-M-FCST: were the member's NotFittedError and its own
+        # "is set by predict(h)" words). A handful of compares per EXPORT by name.
+        var attribute = String("")
+        if call[].block == _BLOCK_INFO:
+            attribute = String("info_")
+        elif call[].block == _BLOCK_STATES and slot[].kind == _KIND_ETS:
+            attribute = String("seasonal_states_")
+        elif call[].block == _BLOCK_CODES and slot[].kind == _KIND_THETA:
+            attribute = String("model_")
+        if attribute.byte_length() > 0 and (not slot[].fitted or not slot[].info_ready
+                or (call[].block == _BLOCK_STATES and slot[].letter == 0)):
+            raise Error(_no_attribute(attribute))
     if not slot[].fitted:
         raise Error("NotFittedError: this " + _name(slot) + " member is not fitted yet")
     if (call[].flags & MEMBER_EXPORT_OWN) != 0:
@@ -600,16 +744,32 @@ def _export(slot: _SlotP, call: _CallP) raises:
     elif block == _BLOCK_SERIES:
         call[].dst = MemberMatrix(_series_addr(slot), slot[].batch, slot[].n)
     elif block == _BLOCK_INFO:
-        # The fit's info rows (a predict ran the fit; rows 0 before), read
-        # by the public estimator's PACK (`info_`, `model_`); not a fitted
-        # block an IMPORT takes (the next predict re-derives it).
+        # The fit's info rows (a predict ran the fit), the C library's
+        # `info_`; not a fitted block an IMPORT takes (the next predict
+        # re-derives it). Before a predict: refused in Python's words above
+        # (lane P3-M-FCST: was a 0-row view, where the Python class has no
+        # info_ yet).
         var words = _ETS_INFO if slot[].kind == _KIND_ETS else _THETA_INFO
-        call[].dst = MemberMatrix(Int(slot[].info.unsafe_ptr()), slot[].batch if slot[].info_ready else 0, words)
+        call[].dst = MemberMatrix(Int(slot[].info.unsafe_ptr()), slot[].batch, words)
     elif block == _BLOCK_STATES and slot[].kind == _KIND_ETS:
         # The fit's seasonal states (`seasonal_states_`), by name only, as
-        # the info rows.
-        var m = Int(slot[].words[1]) if slot[].letter != 0 else 1
-        call[].dst = MemberMatrix(Int(slot[].states.unsafe_ptr()), slot[].batch if slot[].info_ready else 0, m)
+        # the info rows. The Python class sets them only for a fit that kept
+        # a season (bindings/xseq_forecast_native_door.mojo `_ets_predict`:
+        # `if s != "N"`), so a fit that kept none has no such attribute
+        # (lane P3-M-FCST: was a series x 1 view; refused in Python's words
+        # above, with the caller's class: DampedETS keeps no season).
+        var m = Int(slot[].words[1])
+        call[].dst = MemberMatrix(Int(slot[].states.unsafe_ptr()), slot[].batch, m)
+    elif block == _BLOCK_CODES and slot[].kind == _KIND_THETA:
+        # The selected model of each series (module note; lane P3-M-FCST): column 4 of the info rows truncated toward
+        # zero, the reading of the Python door's `model_` (`forecast_run_theta_codes`), made here once per EXPORT of
+        # this block into the state's own int32 words (the view below reads them). Before a predict: refused above.
+        var found = forecast_run_theta_codes(Int(slot[].info.unsafe_ptr()), slot[].batch)
+        var codes = List[Int32](capacity=len(found))
+        for i in range(len(found)):  # native data loop (one code per fitted series, once per export)
+            codes.append(Int32(found[i]))
+        slot[].codes = codes^
+        call[].dst = MemberMatrix(Int(slot[].codes.unsafe_ptr()), slot[].batch, 1, MEMBER_I32)
     else:
         raise Error("member ABI: a forecaster member has no fitted block " + String(block))
     call[].block = block
@@ -652,6 +812,9 @@ def _import(slot: _SlotP, call: _CallP) raises:
     slot[].letter = Int(slot[].scalars[3])
     slot[].info_ready = False
     slot[].forecast_h = -1
+    # THE C FORM (module note; lane P3-M-FCST): an import completed with MEMBER_SERIES_MAJOR predicts in the public
+    # form when a PREDICT comes without that flag
+    slot[].major = (call[].flags & MEMBER_SERIES_MAJOR) != 0
     slot[].fitted = True
 
 
@@ -732,7 +895,16 @@ def _forecast_seq_member(operation: Int, address: Int) raises -> Int:
     if operation == MEMBER_OP_FIT:
         _fit(slot, call)
     elif operation == MEMBER_OP_PREDICT:
-        _predict(slot, call)
+        # THE C FORM (module note; lane P3-M-FCST): a PREDICT without MEMBER_SERIES_MAJOR of a series-major state, or
+        # one carrying the method's keywords; the Python door (MEMBER_SERIES_MAJOR) and the meta forms (none, on a
+        # state fitted observations x series) as before. One flag test and one Bool read more per predict.
+        # An unfitted state's PREDICT without MEMBER_SERIES_MAJOR is the C form's too (lane AUDIT-P3-M-FCST: Python's
+        # missing-h and NotFittedError words, in Python's order, instead of `_predict`'s member words).
+        if (call[].flags & MEMBER_SERIES_MAJOR) == 0 and (slot[].major or not slot[].fitted
+                or (call[].flags & MEMBER_FIT_OPTIONS) != 0):
+            _predict_named(slot, call, String("predict"))
+        else:
+            _predict(slot, call)
     elif operation == MEMBER_OP_OUTPUTS:
         _outputs(call, slot[].batch if slot[].fitted else 0)
     elif operation == MEMBER_OP_EXPORT:

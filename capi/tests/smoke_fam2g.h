@@ -29,14 +29,16 @@
  *   ARIMA            order (1, 0, 0), maxiter=200, on two series of 30 observations (series-major, y only):
  *                    batch_size_ 2, n_obs_ 30, complexity_ 3 (p 1 + intercept 1 + sigma2 1), params_ 2 x 3 finite;
  *                    the state's series block is still y after the caller overwrites its buffer (THE LIFETIME RULE);
- *                    forecast is c_pending (forecast.json: scalar arguments on mojolearn_member_call, Q4);
+ *                    predict() through mojolearn_member_call (no keyword: start 0, end n_obs) is series x n_obs and
+ *                    finite, a dst of another width is refused in words (lane P3-M-FCST: forecast / predict with
+ *                    their keywords are capi/tests/smoke_p3fcst.h's);
  *                    verbose=True refused at construction (forecast.json verbose refuse_text).
- *   AutoTheta        decomposition_type='additive', one series of 24: fits; model_ is c_pending (forecast_seq.json);
- *                    predict(h) c_pending; decomposition_type='x' refused at construction (forecast_seq.json
- *                    enum_text).
+ *   AutoTheta        decomposition_type='additive', one series of 24: fits; model_ before a predict is refused in
+ *                    Python's words ("'AutoTheta' object has no attribute 'model_'": it is set by predict; served:
+ *                    smoke_p3fcst.h); decomposition_type='x' refused at construction (forecast_seq.json enum_text).
  *   Theta, OptimizedTheta, DynamicTheta, DynamicOptimizedTheta
  *                    decomposition_type='additive', the same series: each fits (family ForecastSeq), and two fits of
- *                    one series give one digest (identical mode); predict(h) c_pending.
+ *                    one series give one digest (identical mode); predict(h): smoke_p3fcst.h.
  *   ETS              damped=False (model 'AAN' undamped), the same series: fits; model='AMN' refused at
  *                    construction in sequence/forecast_seq_admit.mojo ets_spec_check's words.
  *   DampedETS        alpha=0.5, the same series: fits (family ForecastSeq).
@@ -281,12 +283,18 @@ static void fam2g_arima_case(void) {
         fam2g_digest(family, state, "ARIMA", a);
         printf("capi_smoke: digest ARIMA %s\n", a);
     }
-    /* forecast / predict take scalar arguments the C call does not carry yet: refused in the manifest's words */
-    float out[S * 3];
+    /* predict() through the ABI 8 call (no keyword: start 0, end n_obs; lane P3-M-FCST serves forecast / predict with
+     * their keywords, capi/tests/smoke_p3fcst.h): series x n_obs, finite for d + s D = 0 (bindings/mojolearn/
+     * _arima_impl.py:572); a dst that is not series x n_obs is refused in words */
+    float out[S * T];
+    OK(mojolearn_member_call(family, state, MOJOLEARN_OP_PREDICT, NULL, 0, 0, MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0, NULL, 0,
+                             0, out, S, T, MOJOLEARN_DTYPE_F32, 0, NULL));
+    finite = 1;
+    for (int i = 0; i < S * T; i++) finite = finite && isfinite(out[i]);
+    CHECK(finite, "ARIMA predict() is not finite");
     REFUSED(mojolearn_member_call(family, state, MOJOLEARN_OP_PREDICT, NULL, 0, 0, MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0,
-                                  NULL, 0, 0, out, S, 3, MOJOLEARN_DTYPE_F32, 0, NULL), "ARIMA forecast (c_pending)");
-    CHECK(strncmp(last_error(), "NotImplementedError: mojolearn core C API: ARIMA.", 49) == 0, "ARIMA predict text: %s",
-          last_error());
+                                  NULL, 0, 0, out, S, 3, MOJOLEARN_DTYPE_F32, 0, NULL), "ARIMA predict() into S x 3");
+    EXPECT_TEXT("ValueError: ARIMA.predict writes series x (end - start) = 2 x 30 values; the output buffer is 2 x 3");
     OK(mojolearn_member_free(family, state));
     /* verbose=True: refused at construction (forecast.json verbose refuse_text) */
     const char *bk[1] = {"verbose"};
@@ -306,15 +314,15 @@ static void fam2g_forecast_seq_case(void) {
     int64_t dkk[1] = {MOJOLEARN_VALUE_TEXT};
     double dnn[1] = {0};
     const char *dt[1] = {"additive"};
-    /* AutoTheta: fits one series; model_ and predict(h) are c_pending */
+    /* AutoTheta: fits one series; model_ is set by predict(h) (lane P3-M-FCST: served, capi/tests/smoke_p3fcst.h), so
+     * before a predict it is refused in the member's words */
     OK(mojolearn_estimator_new_named("AutoTheta", 1, dk, dkk, dnn, NULL, dt, NULL, &family, &state));
     CHECK(family == MOJOLEARN_FAMILY_FORECAST_SEQ, "AutoTheta family %lld", (long long)family);
     OK(mojolearn_member_fit(family, state, NULL, 0, 0, MOJOLEARN_DTYPE_F32, y, 1, T, MOJOLEARN_DTYPE_F32, NULL, 0,
                             MOJOLEARN_DTYPE_F32, 0, 0, 0, NULL, 0, 0, 0, 0, NULL, NULL, NULL, NULL, NULL, NULL));
     int64_t r = 0, c = 0, t = -1;
     REFUSED(mojolearn_estimator_attribute("AutoTheta", state, "model_", NULL, 0, -1, &r, &c, &t), "AutoTheta.model_");
-    EXPECT_TEXT("AttributeError: mojolearn core C API: model_ is not served yet (names of column 4 of block FAMILY+1: "
-                "STM, OTM, DSTM, DOTM)");
+    EXPECT_TEXT("AttributeError: 'AutoTheta' object has no attribute 'model_'");
     OK(mojolearn_member_free(family, state));
     const char *bk[1] = {"decomposition_type"};
     int64_t bkk[1] = {MOJOLEARN_VALUE_TEXT};
