@@ -31,6 +31,27 @@ minted in the state table. It is INDEPENDENT of the meta-estimator: a later fit 
 not touch it, and freeing it does not touch the meta-estimator. Each read makes new states: read once, keep the
 handles.
 
+ONE CLONE PER READ, NOT A CACHE (audit-p3-e0b, decided from what Python does). Python's `estimators_` is a list of
+references to the fitted objects: a user looping over it pays nothing per item, and a reference taken before a refit
+keeps the OLD fitted estimator alive (scikit-learn's fit makes new clones; the old objects live while referenced). The
+C form keeps both properties at one cost per READ, never per item: one read answers every handle of the attribute in
+one RESULT (a loop over the RESULT's field reads no state), and each handle is the caller's own state, which survives
+the meta-estimator's refit and free as a Python reference does. A cache of clones inside the META state was rejected:
+(1) the handles are the CALLER's to free (mojolearn_member_free), so a cached handle handed out twice is freed twice
+or held by a freed owner; reference-counted holders (core/member_state_table.mojo `member_state_hold`) defer a FREE
+but never survive a REFIT of the holder, whose nested states `_drop_states` frees; (2) invalidating at refit would
+leave a caller's earlier handles dangling, which Python never does. Adapters that expose the attribute as a property
+read it once per access of the whole list (the generated runtimes cache nothing: a user who wants the list twice keeps
+the handles).
+
+THE TRAINING ROWS OF A CLONE (kNN, a kernel estimator, GP: MEMBER_BORROWS_FIT kinds). The clone's IMPORT copies every
+block, so a clone of a neighbors member holds its own copy of the training set: O(rows x features) per clone per read.
+Shared read-only storage was weighed and rejected: the one lent form the ABI has (MEMBER_REFS_LENT on IMPORT) is read
+by three members only (hierarchy, Spectral, Gp) and pins words of the META's nested state, which the META's next fit or
+FREE releases while the caller's handle must outlive both (a Python reference to an old fitted KNeighborsClassifier
+keeps its own `_fit_X`). The copy is therefore the contract, bounded by the read: it is paid once per read of a handle
+attribute, never by a fit, a predict or any other operation, and only by the caller who asks for the handles.
+
 IS A FITTED CLONE SAFE FOR AN ESTIMATOR THAT KEEPS READING ITS TRAINING ARRAYS (MEMBER_BORROWS_FIT: neighbors, GP,
 kernel ridge ...)? Yes, by THE LIFETIME RULE (core/member_abi.mojo): the C owner's fit sends MEMBER_EXPORT_OWN to the
 meta-estimator after its fit (core/member_host_door.mojo, a kind with MEMBER_BORROWS_FIT, which every META kind
