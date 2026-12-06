@@ -527,7 +527,9 @@ def accepts(p, what):
     t = p.get("type")
     parts = set(str(p.get("value", "")).split("|"))
     if what == "numbers":
-        return t in ("numbers", "number_list", "int_list") or (t == "hook" and bool(parts & {"list", "tuple"}))
+        # a union's array form takes a list (NUMBERS) value too: a list is a vector (CONTRACT DEVIATION, lane RESULT)
+        return (t in ("numbers", "number_list", "int_list") or (t == "hook" and bool(parts & {"list", "tuple"}))
+                or (t == "union" and any(isinstance(f, dict) and f.get("accept") == "array" for f in p.get("forms", []))))
     if t == what:
         return True
     if t == "union":

@@ -68,35 +68,24 @@
         },
         {
           "name": "shrinkage",
-          "type": "number_or_spelling",
+          "type": "union",
           "default": null,
-          "given_word": 2,
-          "pack": {
-            "word": 3
-          },
-          "spellings": {
-            "auto": -1.0
-          },
-          "enum_text": "mojolearn: invalid shrinkage {repr}",
-          "refuse_when": [
-            {
-              "param": "solver",
-              "in": ["svd"],
-              "if": "not_none",
-              "text": "NotImplementedError: mojolearn: shrinkage not supported with 'svd' solver."
-            }
+          "forms": [
+            {"accept": "none", "words": {"2": 0}},
+            {"accept": "spelling", "spellings": {"auto": -1.0}, "enum_text": "mojolearn: invalid shrinkage {repr}", "words": {"2": 1, "3": "code"}},
+            {"accept": "number",
+             "min": {"value": 0.0, "inclusive": true, "text": "mojolearn: shrinkage must be 'auto' or a float in [0, 1], got {repr}"},
+             "max": {"value": 1.0, "inclusive": true, "text": "mojolearn: shrinkage must be 'auto' or a float in [0, 1], got {repr}"},
+             "nan_refused": true, "words": {"2": 1, "3": "value"}},
+            {"accept": "bool",
+             "min": {"value": 0.0, "inclusive": true, "text": "mojolearn: shrinkage must be 'auto' or a float in [0, 1], got {repr}"},
+             "max": {"value": 1.0, "inclusive": true, "text": "mojolearn: shrinkage must be 'auto' or a float in [0, 1], got {repr}"},
+             "words": {"2": 1, "3": "value"}}
           ],
-          "min": {
-            "value": 0.0,
-            "inclusive": true,
-            "text": "mojolearn: shrinkage must be 'auto' or a float in [0, 1], got {repr}"
-          },
-          "max": {
-            "value": 1.0,
-            "inclusive": true,
-            "text": "mojolearn: shrinkage must be 'auto' or a float in [0, 1], got {repr}"
-          },
-          "nan_refused": true,
+          "note": "FILE FIX number_or_spelling (given_word 2, value word 3): None (0); 'auto' (1, -1); a number in [0, 1] (1, the number; a bool as its number, the kind texts accept it).",
+          "refuse_when": [
+            {"if": {"all": [{"param": "solver", "in": ["svd"]}, {"param": "@self", "none": false}]}, "text": "NotImplementedError: mojolearn: shrinkage not supported with 'svd' solver."}
+          ],
           "kind_texts": [
             "",
             "",
@@ -105,7 +94,7 @@
             "",
             "mojolearn: shrinkage must be 'auto' or a float in [0, 1], got {repr}"
           ],
-          "value_after": "covariance_estimator",
+          "range_after": "covariance_estimator",
           "stage": "fit",
           "value": "str|float|None",
           "doc": "Covariance shrinkage for 'lsqr' and 'eigen': 'auto' uses the Ledoit-Wolf estimate on standardized classes, a float in [0, 1] sets it directly."
@@ -116,17 +105,8 @@
           "refuse_if": "not_none",
           "default": null,
           "refuse_when": [
-            {
-              "param": "solver",
-              "in": ["svd"],
-              "if": "not_none",
-              "text": "mojolearn: covariance estimator is not supported with svd solver. Try another solver"
-            },
-            {
-              "param": "shrinkage",
-              "if": "both_not_none_and_nonzero",
-              "text": "mojolearn: covariance_estimator and shrinkage parameters are not None. Only one of the two can be set."
-            }
+            {"if": {"all": [{"param": "solver", "in": ["svd"]}, {"param": "@self", "none": false}]}, "text": "mojolearn: covariance estimator is not supported with svd solver. Try another solver"},
+            {"if": {"all": [{"param": "@self", "none": false}, {"param": "@self", "not_equals": 0}, {"param": "shrinkage", "none": false}]}, "text": "mojolearn: covariance_estimator and shrinkage parameters are not None. Only one of the two can be set."}
           ],
           "refuse_text": "TypeError: covariance_estimator cannot invoke Python callbacks; use covariance_estimator=None and the native solver/shrinkage configuration",
           "kind_texts": [
@@ -197,10 +177,9 @@
           "length_text": "mojolearn: LinearDiscriminantAnalysis: number of priors must match number of classes",
           "nonnegative_text": "mojolearn: LinearDiscriminantAnalysis: priors must be non-negative",
           "pack": {
-            "count_word": 12,
-            "tail": true
+            "count_tail": 12
           },
-          "scalar_as_list": true,
+          "scalar_as_list": "all",
           "kind_texts": [
             "",
             "",
@@ -210,7 +189,7 @@
             ""
           ],
           "stage": "fit_data",
-          "value": "array|None",
+          "value": "list|None",
           "doc": "Class priors (nonnegative), renormalized when they do not sum to one; None uses the class frequencies."
         },
         {
@@ -265,7 +244,7 @@
         },
         {
           "name": "predict_log_proba",
-          "op": "PREDICT_LOG_PROBA",
+          "op": "PREDICT",
           "query": 1,
           "inputs": [
             "X:F32[n,d]"
@@ -274,7 +253,7 @@
         },
         {
           "name": "predict_joint_log_proba",
-          "op": "PREDICT_JOINT_LOG_PROBA",
+          "op": "PREDICT",
           "query": 2,
           "inputs": [
             "X:F32[n,d]"
@@ -310,6 +289,7 @@
         {
           "name": "score",
           "op": "SCORE",
+          "score": "accuracy",
           "inputs": [
             "X:F32[n,d]",
             "y:labels[n]"
@@ -477,35 +457,24 @@
         },
         {
           "name": "shrinkage",
-          "type": "number_or_spelling",
+          "type": "union",
           "default": null,
-          "given_word": 2,
-          "pack": {
-            "word": 3
-          },
-          "spellings": {
-            "auto": -1.0
-          },
-          "enum_text": "mojolearn: invalid shrinkage {repr}",
-          "refuse_when": [
-            {
-              "param": "solver",
-              "in": ["svd"],
-              "if": "not_none",
-              "text": "NotImplementedError: mojolearn: shrinkage not supported with 'svd' solver."
-            }
+          "forms": [
+            {"accept": "none", "words": {"2": 0}},
+            {"accept": "spelling", "spellings": {"auto": -1.0}, "enum_text": "mojolearn: invalid shrinkage {repr}", "words": {"2": 1, "3": "code"}},
+            {"accept": "number",
+             "min": {"value": 0.0, "inclusive": true, "text": "mojolearn: shrinkage must be 'auto' or a float in [0, 1], got {repr}"},
+             "max": {"value": 1.0, "inclusive": true, "text": "mojolearn: shrinkage must be 'auto' or a float in [0, 1], got {repr}"},
+             "nan_refused": true, "words": {"2": 1, "3": "value"}},
+            {"accept": "bool",
+             "min": {"value": 0.0, "inclusive": true, "text": "mojolearn: shrinkage must be 'auto' or a float in [0, 1], got {repr}"},
+             "max": {"value": 1.0, "inclusive": true, "text": "mojolearn: shrinkage must be 'auto' or a float in [0, 1], got {repr}"},
+             "words": {"2": 1, "3": "value"}}
           ],
-          "min": {
-            "value": 0.0,
-            "inclusive": true,
-            "text": "mojolearn: shrinkage must be 'auto' or a float in [0, 1], got {repr}"
-          },
-          "max": {
-            "value": 1.0,
-            "inclusive": true,
-            "text": "mojolearn: shrinkage must be 'auto' or a float in [0, 1], got {repr}"
-          },
-          "nan_refused": true,
+          "note": "FILE FIX number_or_spelling (given_word 2, value word 3): None (0); 'auto' (1, -1); a number in [0, 1] (1, the number; a bool as its number, the kind texts accept it).",
+          "refuse_when": [
+            {"if": {"all": [{"param": "solver", "in": ["svd"]}, {"param": "@self", "none": false}]}, "text": "NotImplementedError: mojolearn: shrinkage not supported with 'svd' solver."}
+          ],
           "kind_texts": [
             "",
             "",
@@ -549,10 +518,9 @@
           "length_text": "mojolearn: QuadraticDiscriminantAnalysis: number of priors must match number of classes",
           "nonnegative_text": "mojolearn: QuadraticDiscriminantAnalysis: priors must be non-negative",
           "pack": {
-            "count_word": 12,
-            "tail": true
+            "count_tail": 12
           },
-          "scalar_as_list": true,
+          "scalar_as_list": "all",
           "kind_texts": [
             "",
             "",
@@ -562,7 +530,7 @@
             ""
           ],
           "stage": "fit_data",
-          "value": "array|None",
+          "value": "list|None",
           "doc": "Class priors (nonnegative); None uses the class frequencies."
         },
         {
@@ -632,7 +600,7 @@
         },
         {
           "name": "predict_log_proba",
-          "op": "PREDICT_LOG_PROBA",
+          "op": "PREDICT",
           "query": 1,
           "inputs": [
             "X:F32[n,d]"
@@ -641,7 +609,7 @@
         },
         {
           "name": "predict_joint_log_proba",
-          "op": "PREDICT_JOINT_LOG_PROBA",
+          "op": "PREDICT",
           "query": 2,
           "inputs": [
             "X:F32[n,d]"
@@ -659,6 +627,7 @@
         {
           "name": "score",
           "op": "SCORE",
+          "score": "accuracy",
           "inputs": [
             "X:F32[n,d]",
             "y:labels[n]"
