@@ -840,8 +840,9 @@ NOT this pass: gp_kernel, split_constraints, index_list, numbers_any (4.2).
   `digest_`): core/member_digest.mojo defines ONE rule for every estimator from the schema itself, with no per-class
   "digest" data. `digest_` hashes, under the class name, every served fitted attribute the state has (an
   AttributeError read is absent) less the training records and the run records, in name order (a list attribute
-  item by item, `name[i]`), then the packed settings (`~settings.words` less the mode and route words,
-  `~settings.fit_options`, `~settings.call_options`, `~settings.aux`); `training_digest_` hashes the training-record
+  item by item, `name[i]`), then the settings as the schema packs the named values (`~settings.words` less the mode
+  word, never the words the route writes after the packing; `~settings.fit_options`, `~settings.call_options`,
+  `~settings.aux`, `~settings.aux_parts`); `training_digest_` hashes the training-record
   attributes under "<class>#training". So the "digest" spelling below, its table fields (SchemaDigestMember /
   SchemaDigestItem / SchemaDigestGuard, SchemaEstimator.digest / .digest_guards / .digest_refused /
   .digest_refuse_text, SCHEMA_DIGEST_*) and the 9 schema files' "digest" blocks are read by nothing and are owed

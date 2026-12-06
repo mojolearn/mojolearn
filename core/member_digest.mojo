@@ -19,11 +19,16 @@ THE RULE (one for every estimator; no per-class tables). Hashed with core/fitted
                         (`_run_names`); each by the reader every adapter reads it with (core/member_schema_run.mojo
                         `schema_attribute_read`: the same dtype, shape and bytes a C caller gets), a LIST attribute
                         item by item as `name[i]` (`schema_attribute_items` / `_item`);
-                     2. the state's settings, as the core packed them at construction (so two models whose answers
+                     2. the state's settings, as the schema packs its named values (so two models whose answers
                         are decided by a setting no fitted array carries, Normalizer(norm='l1') and norm='l2', never
-                        share a digest): `~settings.words` (the NEW words, less the words the run fills: the mode word
-                        and the route words), `~settings.fit_options`, `~settings.call_options` (C21 / C22 option
-                        words), `~settings.aux` (the lent array parameters, spec 2.5), each present when not empty.
+                        share a digest): `~settings.words` (the NEW words the schema packs, less the mode word; never
+                        the words the route wrote after it: `_settings`), `~settings.fit_options`,
+                        `~settings.call_options` (C21 / C22 option words), `~settings.aux` and `~settings.aux_parts`
+                        (the lent array parameters and their shapes, spec 2.5), each present when not empty. Settings
+                        that pack nothing (verbose, n_jobs, copy, device, a META's nested estimators) are not hashed.
+                        A fit-only setting that packs a word (max_iter, tol) is hashed: two fits that differ only in
+                        max_iter have two digests even when both stopped at the same iteration (the setting is part
+                        of the model, as get_params is).
   training_digest_   under the class name followed by "#training" (a class name has no "#", so the two digests of one
                      model never coincide): the fitted attributes of the schema whose names are training records
                      (`_training_names`) the state has, in name order. A state with none hashes no member.
@@ -50,8 +55,11 @@ Python's save-schema members for 12 of the served estimators and refused the oth
 and everything `python -m mojolearn verify` records are unchanged: nothing under bindings/ imports this file.
 
 Cost: once per digest read; never on a fit or a call. One export per attribute (the views are the state's own
-words, hashed in place: no copy of a fitted array), one small copy of a converted attribute (as / negate / labels),
-the settings words copied once (a few hundred bytes). The member walk is serial by nature (tens of attributes); the
+words, hashed in place: no copy of a fitted array; an export view is valid until the state's next fit, import or
+free, core/member_abi.mojo, so views of several exports are held together; the members that rebuild a block per
+export, kernel SVM coef_, the saved scalars of TSNE / NMF by index, the MLP / CNN fit_loop_, rebuild a block no
+other hashed attribute reads), one small copy of a converted attribute (as / negate / labels), the schema's packing
+of the named values run once (a construction's packing, a few hundred bytes). The member walk is serial by nature (tens of attributes); the
 hash is split over the host's cores inside `fitted_digest_hex`.
 """
 from std.memory import bitcast
@@ -64,6 +72,7 @@ from core.native_archive_write import NativeArchiveMember, archive_owned, archiv
 from core.member_schema_state import MemberSchemaRecord
 from core.member_schema_types import SchemaEstimator, SCHEMA_ATTR_PENDING, SCHEMA_ATTR_LIST
 from core.member_schema_cache import schema_estimator_ref
+from core.member_schema import schema_words_staged_on
 from core.member_schema_run import (
     schema_attribute_read, schema_attribute_items, schema_attribute_item, SchemaAttributeRead,
 )
@@ -197,29 +206,40 @@ def _f64_member(name: String, words: List[Float64]) -> NativeArchiveMember:
     return archive_owned(name, String("<f8"), List[Int](length=1, fill=len(words)), 8, bytes^)
 
 
-def _settings(e: SchemaEstimator, record: MemberSchemaRecord, mut members: List[NativeArchiveMember]):
-    """Rule 2 (module note): the state's packed settings, less the words the run fills (the mode word, the route
-    words: an image handle or a column's word, never a setting)."""
+def _settings(e: SchemaEstimator, record: MemberSchemaRecord, mut members: List[NativeArchiveMember]) raises:
+    """Rule 2 (module note): the state's settings as the SCHEMA packs them from its named values
+    (core/member_schema.mojo `schema_words_staged_on`, the construction's own packing, run again here once per
+    digest), less the mode word. Never `record.words`: those are the words NEW got AFTER the route wrote its image
+    words into them (core/member_host_door.mojo `member_host_new_named` -> core/member_route_resolve.mojo
+    `member_route_words`), and the route writers fill words no schema lists in "route_words" (audit-p3-m-digest:
+    XNEIGHBORS NearestCentroid [4] [5] and KernelPCA [4] capability / resident bits that differ between the host
+    and the device image, Imputer [9], OneClassSVM [9]-[11], Spectral [11]), and a META's words are its admitted
+    plan words (a plan-store handle and a worker bound: a new value per construction and per host). The schema's
+    packing reads only the named values, the schema and the library's mode, so it is the same on every column."""
+    var packed = schema_words_staged_on(e, record.keys, record.values)
     var words = List[Float64]()
-    for k in range(len(record.words)):  # small-loop(the NEW words of one state, once per digest)
-        var filled = k == e.mode_word
-        for r in range(len(e.route_words)):  # small-loop(the estimator's route words: none to six)
-            if e.route_words[r] == k:
-                filled = True
-        if not filled:
-            words.append(record.words[k])
+    for k in range(len(packed.words)):  # small-loop(the NEW words of one state, once per digest)
+        if k != e.mode_word:
+            words.append(packed.words[k])
     if len(words) > 0:
         members.append(_f64_member(String("~settings.words"), words))
-    if len(record.fit_words) > 0:
-        members.append(_f64_member(String("~settings.fit_options"), record.fit_words))
-    if len(record.call_words) > 0:
-        members.append(_f64_member(String("~settings.call_options"), record.call_words))
+    if len(packed.fit_words) > 0:
+        members.append(_f64_member(String("~settings.fit_options"), packed.fit_words))
+    if len(packed.call_words) > 0:
+        members.append(_f64_member(String("~settings.call_options"), packed.call_words))
     if len(record.aux) > 0:
         var bytes = List[UInt8]()
         for k in range(len(record.aux)):  # small-loop(the lent array parameters' words, once per digest)
             archive_uint(bytes, bitcast[DType.uint32](record.aux[k]).cast[DType.uint64](), 4)
         members.append(archive_owned(String("~settings.aux"), String("<f4"), List[Int](length=1, fill=len(record.aux)),
                                      4, bytes^))
+        # each lent array's [aux index, first word, rows, cols] (core/member_host_door.mojo `_aux_copy`): a 2 x 3 and
+        # a 3 x 2 array of the same values, or one split differently between two arrays, are different settings
+        var parts = List[UInt8]()
+        for k in range(len(record.aux_parts)):  # small-loop(four words per lent array, once per digest)
+            archive_uint(parts, UInt64(record.aux_parts[k]), 8)
+        members.append(archive_owned(String("~settings.aux_parts"), String("<i8"),
+                                     List[Int](length=1, fill=len(record.aux_parts)), 8, parts^))
 
 
 def _name_order(e: SchemaEstimator, wanted: Int) -> List[Int]:
