@@ -2,8 +2,8 @@
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The optimize family's native checks (lane nf-lpqp, 2026-12-01) through the table "mojolearn.optimize.v1" of this
 binary's column (optimize/host/native.mojo on the CPU build; on the GPU build optimize/native.mojo, whose words are
-compared with the host table's bit for bit). `run_checks()` runs them all; the standalone wrapper is
-optimize/checks/optimize_check.mojo (a module with `main()` cannot be imported, AGENTS.md part 6).
+compared with the host table's bit for bit). The TestSuite entry checks/native_tests/optimize_check.mojo runs each
+`check_*` as its own test (a module with `main()` cannot be imported, AGENTS.md part 6).
 
 CLOSED FORMS AND HAND-SOLVED CASES (each worked in its check's comment; no external oracle):
   * osqp's documentation QP: x = (0.3, 0.7), objective 1.88 (the equality row leaves 2 x1^2 - x1 + 2 on x2 = 1 - x1,
@@ -422,21 +422,3 @@ def check_nelder_mead_stable_order() raises:
             "nelder-mead order: equal values must keep their previous order")
     _ = fsim^
     _ = row^
-
-
-def run_checks() raises:
-    check_qp_doc()
-    check_qp_unconstrained()
-    check_qp_box()
-    check_qp_status_words()
-    check_qp_batch_invariant()
-    check_simplex_doc()
-    check_simplex_beale()
-    check_simplex_status_words()
-    check_bland_leaving_tie()
-    check_pdlp_doc()
-    check_minimize_rosenbrock()
-    check_minimize_quadratic()
-    check_minimize_slsqp()  # lane nf-leftovers-2
-    check_nelder_mead_stable_order()
-    print("optimize checks: PASS")

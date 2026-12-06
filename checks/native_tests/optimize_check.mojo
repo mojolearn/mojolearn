@@ -7,11 +7,70 @@
     tools/with_identical_mode.sh pixi run mojo run -I . optimize/checks/optimize_check.mojo      (a GPU box)
 """
 from std.testing import TestSuite
-from optimize.checks.optimize_suite import run_checks
+from optimize.checks.optimize_suite import (
+    check_qp_doc, check_qp_unconstrained, check_qp_box, check_qp_status_words, check_qp_batch_invariant,
+    check_simplex_doc, check_simplex_beale, check_simplex_status_words, check_bland_leaving_tie, check_pdlp_doc,
+    check_minimize_rosenbrock, check_minimize_quadratic, check_minimize_slsqp, check_nelder_mead_stable_order,
+)
+
+# One test per check (lane oracle-2, 2026-12-05): the single test_optimize (all fourteen in one) passed alone and
+# crashed the whole run with rc 139 after "optimize checks: PASS"; one test each lets the suite's crash localisation
+# (tools/ops/native_testsuite.sh, each test alone with --only) and the run's PASS lines name the check it follows.
+
+def test_qp_doc() raises:
+    check_qp_doc()
 
 
-def test_optimize() raises:
-    run_checks()
+def test_qp_unconstrained() raises:
+    check_qp_unconstrained()
+
+
+def test_qp_box() raises:
+    check_qp_box()
+
+
+def test_qp_status_words() raises:
+    check_qp_status_words()
+
+
+def test_qp_batch_invariant() raises:
+    check_qp_batch_invariant()
+
+
+def test_simplex_doc() raises:
+    check_simplex_doc()
+
+
+def test_simplex_beale() raises:
+    check_simplex_beale()
+
+
+def test_simplex_status_words() raises:
+    check_simplex_status_words()
+
+
+def test_bland_leaving_tie() raises:
+    check_bland_leaving_tie()
+
+
+def test_pdlp_doc() raises:
+    check_pdlp_doc()
+
+
+def test_minimize_rosenbrock() raises:
+    check_minimize_rosenbrock()
+
+
+def test_minimize_quadratic() raises:
+    check_minimize_quadratic()
+
+
+def test_minimize_slsqp() raises:
+    check_minimize_slsqp()
+
+
+def test_nelder_mead_stable_order() raises:
+    check_nelder_mead_stable_order()
 
 
 def main() raises:
