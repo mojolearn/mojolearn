@@ -41,7 +41,7 @@ comptime REG_RIDGE = 1
 
 struct LogitSpec(Copyable, Movable):
     """A LogisticRegression's fit arguments as the door read them (l2 = 1 / C, 0 for penalty=None; tol; max_iter;
-    fit_intercept) and its admitted member (`plan`; `parallel`: the member may run on host workers, MEMBER_GIL_FREE;
+    fit_intercept) and its admitted member (`plan`; `parallel`: the member may run on host workers, MEMBER_GIL_FREE on the CPU route only;
     `release`: its calls run with the GIL released, MEMBER_GIL_FREE or MEMBER_GIL_DOOR)."""
     var l2: Float64
     var tol: Float64
