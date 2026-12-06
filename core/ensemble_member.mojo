@@ -7100,6 +7100,58 @@ def meta_state_plans(state: Int) raises -> List[MemberPlan]:
     return slot[].plans.copy()
 
 
+struct MetaStateView(Movable):
+    """A FITTED META state's nested members as the C attributes read them (lane p3-e0b; core/meta_admit_result.mojo
+    `meta_nested_result`): its kind, each nested member's plan and state (the state still OWNS them: a reader clones,
+    never keeps), each unit's held class codes (empty: every class), a stack's base count, a Bagging's batched flag,
+    the class count and the seed word the units' `_sub_seed` reads (a Bagging's / an AdaBoost's random_state; -1:
+    none). Copied once per read under no lock (as `meta_state_plans`)."""
+    var kind: Int
+    var plans: List[MemberPlan]
+    var states: List[Int]
+    var held: List[List[Int32]]
+    var bases: Int
+    var batched: Bool
+    var classes: Int
+    var seed: Int
+    var pair_first: List[Int]
+    var pair_count: List[Int]
+
+    def __init__(out self):
+        self.kind = 0
+        self.plans = List[MemberPlan]()
+        self.states = List[Int]()
+        self.held = List[List[Int32]]()
+        self.bases = 0
+        self.batched = False
+        self.classes = 0
+        self.seed = -1
+        self.pair_first = List[Int]()
+        self.pair_count = List[Int]()
+
+
+def meta_state_view(state: Int) raises -> MetaStateView:
+    """The fitted META state's `MetaStateView` (refused in the member's words when it is not fitted). Once per C
+    attribute read."""
+    var slot = _SlotPtr(unsafe_from_address=_lookup(state, False))
+    _fitted(slot)
+    var view = MetaStateView()
+    view.kind = slot[].kind
+    view.plans = slot[].plans.copy()
+    view.states = slot[].states.copy()
+    view.held = slot[].unit_held.copy()
+    view.bases = len(slot[].stack_kinds) if _stack_kind_code(slot[].kind) else 0
+    view.batched = slot[].batched
+    view.classes = slot[].classes
+    if _bag_kind(slot[].kind) and len(slot[].words) > META_BAG_SEED:
+        view.seed = Int(slot[].words[META_BAG_SEED])
+    elif _ada_kind(slot[].kind) and len(slot[].words) > META_ADA_SEED:
+        view.seed = Int(slot[].words[META_ADA_SEED])
+    view.pair_first = slot[].pair_first.copy()
+    view.pair_count = slot[].pair_count.copy()
+    return view^
+
+
 def meta_state_folds(state: Int, var fold_train: List[List[Int32]], var fold_test: List[List[Int32]]) raises:
     """THE FIT-TIME ADMISSION (lane p3-e0b; core/meta_admit_named.mojo `meta_admit_renew`): a Stacking's or a
     CalibratedClassifierCV's cv given as explicit folds AFTER construction (mojolearn_estimator_folds), the typed

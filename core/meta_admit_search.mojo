@@ -140,8 +140,8 @@ from core.result_store import ResultArray
 # (audit p3-e1c: this file imported a guessed `split_member_spec` and drew the sampler's permutation itself)
 from core.split_member import split_spec_of_handle, split_sampler_order
 # best_estimator_ as a state of the C state table (audit p3-e1c): made by name as every C state is, its fitted blocks
-# copied in from the search's refitted member
-from core.member_host_door import member_host_new_named
+# copied in from the search's refitted member: the one clone body of every handle attribute (lane p3-e0b)
+from core.meta_admit_result import meta_fitted_clone
 from core.device_route import DEVICE_CPU
 # the public r2 kernel of this column (the Python admission's default-option kernels, `_admit_search` :5314-5355:
 # `metrics_r2_entry(MetricsEntryKey(...))` of the host image for a host candidate, the device image otherwise)
@@ -1540,33 +1540,8 @@ def _refitted_state(entry: MemberStatePtr) raises -> Int:
     return word
 
 
-def _copy_fitted(src: MemberPlan, src_state: Int, dst: MemberPlan, dst_state: Int) raises:
-    """THE FITTED STATE COPIED (the save / restore walk of capi/mojolearn_core.h `mojolearn_member_export` /
-    `_import`, in core): every block of `src_state` exported by index and imported by its name into `dst_state`, the
-    last with MEMBER_IMPORT_DONE and the fit's class count. Once per best_estimator_ read; one copy of the fitted
-    blocks (the member's IMPORT copies them in)."""
-    var probe = MemberCall(src.route, src_state)
-    probe.block = 0
-    probe.flags = MEMBER_BLOCK_BY_INDEX
-    _ = member_call(src.member, MEMBER_OP_EXPORT, probe)
-    var count = probe.out_cols
-    if count < 1:
-        raise Error("RuntimeError: mojolearn: the search's refitted best exports no fitted block")
-    for i in range(count):  # driver-loop: over the refitted best's fitted blocks (once per read)
-        var out = MemberCall(src.route, src_state)
-        out.block = i
-        out.flags = MEMBER_BLOCK_BY_INDEX
-        _ = member_call(src.member, MEMBER_OP_EXPORT, out)
-        var view = out.dst
-        if view.stride != view.cols or view.offset != 0:
-            raise Error("RuntimeError: mojolearn core C API: block " + String(i) + " of the refitted best is not a "
-                + "dense row-major view (stride " + String(view.stride) + ")")
-        var into = MemberCall(dst.route, dst_state)
-        into.block = out.block  # the block's name, as the walk answers it
-        into.flags = MEMBER_IMPORT_DONE if i == count - 1 else 0
-        into.classes = src.classes
-        into.x = MemberMatrix(view.data, view.rows, view.cols, view.dtype)
-        _ = member_call(dst.member, MEMBER_OP_IMPORT, into)
+# THE FITTED STATE COPIED: core/meta_admit_result.mojo `meta_fitted_copy` / `meta_fitted_clone` (lane p3-e0b: this
+# file's `_copy_fitted` moved there as the ONE body of every handle-valued attribute, with the publication-block rule).
 
 
 def _best_estimator(entry: MemberStatePtr, e: SchemaEstimator, fitted: _Fitted) raises -> List[ResultArray]:
@@ -1597,22 +1572,12 @@ def _best_estimator(entry: MemberStatePtr, e: SchemaEstimator, fitted: _Fitted) 
     var values = List[SchemaValue]()
     _candidate_values(ne, record, candidates[fitted.best()], record.nested_keys[0], record.nested_values[0], keys,
                       values)
-    var made = member_host_new_named(record.nested_index[0], keys, values)
-    var handle = 0
-    try:
-        _copy_fitted(plans[0], source, made.plan, made.state)
-        if len(record.labels) > 0:
-            made.record.keep_labels(record.labels[0].copy())
-        var kept = MemberSchemaRecord()
-        swap(kept, made.record)
-        handle = member_state_mint(made.plan.copy(), made.state, kept^)
-    except error:
-        var free = MemberCall(made.plan.route, made.state)
-        try:
-            _ = member_call(made.plan.member, MEMBER_OP_FREE, free)
-        except:
-            pass  # best effort: the first refusal is raised
-        raise error^
+    var labels = List[MemberLabels]()
+    if len(record.labels) > 0:
+        labels.append(record.labels[0].copy())
+    # the one clone body (core/meta_admit_result.mojo; lane p3-e0b): made by name with the best candidate's values,
+    # the refitted member's blocks copied in, the fit's labels kept, minted; the caller owns it
+    var handle = meta_fitted_clone(record.nested_index[0], keys, values, plans[0], source, labels)
     var out = List[ResultArray]()
     out.append(_i64_array(String("best_estimator_"), [handle], 0))
     out.append(_i64_array(String("family"), [ne.family], 0))

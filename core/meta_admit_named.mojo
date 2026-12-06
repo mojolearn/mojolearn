@@ -34,9 +34,16 @@ from core.meta_admit import MetaNested
 #      the owner of this file, from the four lanes' WIRING LINES)
 from core.meta_admit_vote import meta_admit_vote_serves, meta_admit_vote, meta_vote_renews, meta_vote_renew
 from core.meta_admit_boost import meta_admit_boost_serves, meta_admit_boost
-from core.meta_admit_search import meta_admit_search_serves, meta_admit_search, meta_search_renews, meta_search_renew
+from core.meta_admit_search import (
+    meta_admit_search_serves, meta_admit_search, meta_search_renews, meta_search_renew, meta_search_attribute,
+)
+from core.meta_admit_result import meta_nested_result
+from core.result_store import ResultArray
+from core.ensemble_member import META_SEARCH_CLASSIFIER, META_SEARCH_REGRESSOR
 from core.meta_admit_select import meta_admit_select_serves, meta_admit_select
 from core.member_abi import MemberMatrix
+from core.member_families import MEMBER_FAMILY_ENSEMBLE
+from core.member_schema_cache import schema_estimator_ref
 from core.member_state_table import MemberStatePtr
 from core.meta_admit import MetaAdmitFit
 
@@ -94,3 +101,25 @@ def meta_admit_renew(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows:
     if meta_search_renews(entry[].plan):
         return meta_search_renew(entry, y, classes, rows, cols, fit_keys, fit_values)
     return meta_vote_renew(entry, y, classes, rows, cols, fit_keys, fit_values)
+
+
+# ------------------------------------------------------------ THE RESULT ATTRIBUTES (lane p3-e0b)
+
+
+def meta_admit_result(entry: MemberStatePtr, name: String) raises -> List[ResultArray]:
+    """A fitted meta-estimator's RESULT attribute `name` (the C entry `mojolearn_estimator_result`, RESULT p3-e0b
+    WIRING LINES): a search's PACK attributes (cv_results_, best_params_, best_index_, best_score_, best_estimator_,
+    n_splits_, multimetric_: core/meta_admit_search.mojo `meta_search_attribute`), every other META kind's
+    handle-valued attributes (estimators_, named_estimators_, final_estimator_, calibrated_classifiers_, estimator_,
+    imputation_sequence_, initial_imputer_: core/meta_admit_result.mojo `meta_nested_result`), each handle a NEW state
+    the caller owns. Refused in Python's words for an attribute the class does not have. Once per read."""
+    ref plan = entry[].plan
+    var index = entry[].record.index
+    if index < 0 or schema_estimator_ref(index)[].family != MEMBER_FAMILY_ENSEMBLE:
+        raise Error("AttributeError: mojolearn core C API: " + entry[].record.name + " keeps no RESULT attribute ("
+            + name + "): mojolearn_estimator_result reads a meta-estimator's")
+    if plan.family == MEMBER_FAMILY_ENSEMBLE and len(plan.params) > 0:
+        var kind = Int(plan.params[0])
+        if kind == META_SEARCH_CLASSIFIER or kind == META_SEARCH_REGRESSOR:
+            return meta_search_attribute(entry, name)
+    return meta_nested_result(entry, name)

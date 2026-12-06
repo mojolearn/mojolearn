@@ -637,6 +637,47 @@ def _ridge_steps(slot: _SlotPtr, posterior: Bool) -> List[IterImpStep]:
     return steps^
 
 
+struct MetaIterImpSteps(Movable):
+    """A FITTED C IterativeImputer's imputation steps as the C attribute `imputation_sequence_` reads them (lane
+    p3-e0b; core/meta_admit_result.mojo): whether a supplied estimator fitted them (`member`; the built-in Bayesian
+    ridge keeps run words, no states), its plan and schema index, and per step the feature, its neighbours, its
+    state (still OWNED by this state: a reader clones it) and a classifier step's classes. Copied once per read."""
+    var member: Bool
+    var plan: MemberPlan
+    var index: Int
+    var states: List[Int]
+    var features: List[Int]
+    var neighbors: List[List[Int]]
+    var classes: List[List[Float32]]
+
+    def __init__(out self):
+        self.member = False
+        self.plan = MemberPlan()
+        self.index = -1
+        self.states = List[Int]()
+        self.features = List[Int]()
+        self.neighbors = List[List[Int]]()
+        self.classes = List[List[Float32]]()
+
+
+def meta_iterimp_steps(state: Int) raises -> MetaIterImpSteps:
+    """The fitted steps of C IterativeImputer state `state` (`MetaIterImpSteps`); an unfitted state is refused in
+    scikit-learn's NotFittedError words. Once per attribute read; nothing is kept."""
+    var slot = _SlotPtr(unsafe_from_address=_lookup(state))
+    if not slot[].fitted:
+        raise Error("NotFittedError: This IterativeImputer instance is not fitted yet. Call 'fit' with appropriate "
+            + "arguments before using this estimator.")
+    var steps = MetaIterImpSteps()
+    steps.member = slot[].has_member
+    steps.plan = slot[].nested.copy()
+    steps.index = slot[].nested_index
+    steps.states = slot[].step_states.copy()
+    steps.features = slot[].step_j.copy()
+    steps.neighbors = slot[].step_nbl.copy()
+    steps.classes = slot[].step_classes.copy()
+    return steps^
+
+
 def _held_steps(slot: _SlotPtr) raises -> List[IterImpHeldStep]:
     """The door's `_held_steps` (:1265-1350) over the step states this state owns: each step's feature, neighbours,
     plan (a classifier step's with its class count) and state, a classifier step's classes and the element type of
