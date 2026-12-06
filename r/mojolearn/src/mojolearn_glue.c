@@ -222,6 +222,14 @@ static const void *ml_sparse(SEXP X, mojolearn_sparse *sp, int64_t *rows, int64_
     return (const void *)sp;
 }
 
+/* The `features` of a sizing ask (mojolearn_member_outputs): X's columns, or for a rank-3 X (MOJOLEARN_X_STEPS(t) in
+ * the call's flags) its per-step width, as the member's OUTPUTS reads it (capi/mojolearn_core_capi.mojo
+ * mojolearn_member_outputs). */
+static int64_t ml_step_width(int64_t cols, int64_t flags) {
+    int64_t steps = (flags >> MOJOLEARN_X_STEPS_SHIFT) & (int64_t)0xFFFFFFFF;
+    return steps > 0 ? cols / steps : cols;
+}
+
 /* X as the core takes it, with no copy: R's column-major double matrix (the core casts it once), a sparse matrix of
  * the Matrix package (ml_sparse), or none (NULL: a method without X, rows 0). */
 static const void *ml_x(SEXP X, mojolearn_sparse *sp, int64_t *rows, int64_t *cols, int64_t *dtype) {
@@ -825,7 +833,7 @@ SEXP ml_fit(SEXP state, SEXP X, SEXP y, SEXP weights, SEXP classes, SEXP fit_out
         int64_t asked = -1;
         ML_CHECK("outputs", mojolearn_member_outputs(h->family, h->state, op,
                                                      MOJOLEARN_SIZE_FIT_OUTPUT | (flags & ~(int64_t)MOJOLEARN_QUERY_MASK),
-                                                     rows, cols, ycols, &orows, &oc, &asked));
+                                                     rows, ml_step_width(cols, flags), ycols, &orows, &oc, &asked));
         out = ml_result(orows, oc, asked >= 0 ? asked : od, &dst_dtype, &dst);
     }
     ML_CHECK("fit", mojolearn_member_fit(h->family, h->state, xv, rows, cols, x_dtype, yv, ny, ycols, y_dtype,
@@ -865,8 +873,9 @@ SEXP ml_call(SEXP state, SEXP op_, SEXP X, SEXP y, SEXP query_, SEXP weights, SE
     /* ABI 9 amended (lane P3-W1B): the call's flags size a query method by its own rule (refused in words when the
        inputs do not size it), never by its base operation's width. A method without X (a label transformer's
        transform of y) is sized by y's rows and columns (capi/tests/smoke_p3prep.h: rows 2, targets 1) */
-    ML_CHECK("outputs", mojolearn_member_outputs(h->family, h->state, op, flags, xv != NULL ? rows : ny, cols,
-                                                 xv != NULL ? 0 : ycols, &out_rows, &out_cols, &out_dtype));
+    ML_CHECK("outputs", mojolearn_member_outputs(h->family, h->state, op, flags, xv != NULL ? rows : ny,
+                                                 ml_step_width(cols, flags), xv != NULL ? 0 : ycols, &out_rows,
+                                                 &out_cols, &out_dtype));
     if (out_dtype < 0) out_dtype = MOJOLEARN_DTYPE_F32;
     void *dst = NULL;
     int64_t dst_dtype = 0;
@@ -1055,8 +1064,9 @@ SEXP ml_call_named(SEXP state, SEXP op_, SEXP X, SEXP y, SEXP weights, SEXP keyw
     if (n_dst > 0) {
         int64_t orows = 0, ocols = 0, odt = -1;
         /* (a method without X is sized by y's rows, as ml_call) */
-        ML_CHECK("outputs", mojolearn_member_outputs(h->family, h->state, op, flags, xv != NULL ? rows : ny, cols,
-                                                     xv != NULL ? 0 : ycols, &orows, &ocols, &odt));
+        ML_CHECK("outputs", mojolearn_member_outputs(h->family, h->state, op, flags, xv != NULL ? rows : ny,
+                                                     ml_step_width(cols, flags), xv != NULL ? 0 : ycols, &orows,
+                                                     &ocols, &odt));
         for (int64_t k = 0; k < n_dst; k++) {
             int64_t dt = (int64_t)INTEGER(dst_dtypes)[k];
             if (dt < 0) dt = odt >= 0 ? odt : MOJOLEARN_DTYPE_F32;
