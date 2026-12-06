@@ -6,7 +6,7 @@ and the members do NOT repeat, with the doors' words, so a C / R / Mojo caller i
 
     linear_models_host_estimator(family, kind)       the public class name of a kind (the refusal texts)
     linear_models_host_admit(family, kind, op, y)    the X / y stage (after X and y, before the weights)
-    linear_models_host_admit_weights(family, kind, w) the sample weights' stage (after X and y, as the doors)
+    linear_models_host_admit_weights(family, kind, w, rows) the sample weights' stage (after X and y, as the doors)
     linear_models_schema_finish(family, kind, words) the member's NEW words from the schema-packed words
 
 WHO CALLS THEM: the C library's staged path (core/member_host_surface.mojo `member_host_admit` /
@@ -17,8 +17,9 @@ are added nothing calls this module, so no existing caller pays anything.
 The words the doors raise (each read from its source):
   * sample weights (bindings/admitted_input_unpack.mojo:835 `admit_weights`, through `admit_weight_words`: every
     family of this lane that takes weights; bindings/admitted_family_door.mojo:470 `admit_family_weights` with
-    allow_negative False: LinearSVC / LinearSVR), in that order: a NaN or an infinity, a negative weight, all zero.
-    ONE pass (core/admitted_weights.mojo `admitted_weight_status`, split over the host's cores), once per fit.
+    allow_negative False: LinearSVC / LinearSVR), in that order: the shape (more than one column; a length other
+    than X's rows), a NaN or an infinity, a negative weight, all zero. The values in ONE pass
+    (core/admitted_weights.mojo `admitted_weight_status`, split over the host's cores), once per fit.
   * QNRegressor's y (bindings/member_qn_regressor_boundary_door.mojo:336 `admit_x(view, 1, "y", context)`, finite
     by default: core/admitted_input.mojo:322's words). The QN entry tests X itself (its status word) but never y.
 Not here, because the member already refuses it in the door's words (no second scan): X's finiteness (the QN, x_linear
@@ -44,6 +45,8 @@ comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
 comptime LINEAR_MODELS_NONFINITE_WEIGHTS: StaticString = "Input sample_weight contains NaN or infinity."
 comptime LINEAR_MODELS_NEGATIVE_WEIGHTS: StaticString = "Negative values in data passed to `sample_weight`"
 comptime LINEAR_MODELS_ZERO_WEIGHTS: StaticString = "Sample weights must contain at least one non-zero number."
+#: The weights' shape, checked first (core/admitted_f32_plan.mojo:183, the doors' words).
+comptime LINEAR_MODELS_WEIGHTS_RANK: StaticString = "Sample weights must be 1D array or scalar"
 #: QNRegressor's y (core/admitted_input.mojo:322, admit_x's words for the name "y").
 comptime LINEAR_MODELS_NONFINITE_Y: StaticString = "Input y contains NaN or infinity"
 
@@ -122,12 +125,19 @@ def linear_models_host_admit(family: Int, kind: Int, fitting: Bool, y: MemberMat
             raise Error(LINEAR_MODELS_NONFINITE_Y)
 
 
-def linear_models_weights_admit(weights: MemberMatrix) raises:
-    """A fit's float32 sample weights as the doors admit them: a NaN or an infinity, then a negative weight, then
-    all zero, with the doors' words. One pass split over the host's cores (`admitted_weight_status`); nothing for
-    an absent view (the unweighted fit) or one of another dtype (the member refuses it in its words)."""
+def linear_models_weights_admit(weights: MemberMatrix, rows: Int) raises:
+    """A fit's float32 sample weights as the doors admit them (`rows`: X's rows): first their shape (more than one
+    column: "Sample weights must be 1D array or scalar"; another length: "sample_weight.shape == (k,), expected
+    (n,)!", core/admitted_f32_plan.mojo:181 `admitted_weight_shape`, the words of both doors,
+    bindings/admitted_family_door.mojo:448-450 too), then a NaN or an infinity, a negative weight, all zero, with
+    the doors' words. The values in one pass split over the host's cores (`admitted_weight_status`); nothing for an
+    absent view (the unweighted fit) or one of another dtype (the member refuses it in its words)."""
     if not weights.dense_host(MEMBER_F32):
         return
+    if weights.cols != 1:
+        raise Error(LINEAR_MODELS_WEIGHTS_RANK)
+    if weights.rows != rows:
+        raise Error("sample_weight.shape == (" + String(weights.rows) + ",), expected (" + String(rows) + ",)!")
     var status = admitted_weight_status[DType.float32](_F32P(unsafe_from_address=weights.data),
                                                         weights.rows * weights.cols, False)
     if status == WEIGHTS_NONFINITE:
@@ -138,17 +148,17 @@ def linear_models_weights_admit(weights: MemberMatrix) raises:
         raise Error(LINEAR_MODELS_ZERO_WEIGHTS)
 
 
-def linear_models_host_admit_weights(family: Int, kind: Int, weights: MemberMatrix) raises:
+def linear_models_host_admit_weights(family: Int, kind: Int, weights: MemberMatrix, rows: Int) raises:
     """The sample weights' stage of a fit of `family` / `kind` (after X and y, as every door of this lane admits
-    them). A kind whose fit takes no weights (PassiveAggressive*, ARDRegression, Lars, LassoLars) is left to its
-    member, which refuses a given weight in its own words."""
+    them; `rows`: X's rows). A kind whose fit takes no weights (PassiveAggressive*, ARDRegression, Lars, LassoLars)
+    is left to its member, which refuses a given weight in its own words."""
     if family == MEMBER_FAMILY_SGD and (kind == _SGD_PA_REGRESSOR or kind == _SGD_PA_CLASSIFIER):
         return
     if family == MEMBER_FAMILY_XLINEAR and kind >= _XL_ARD and kind <= _XL_LASSO_LARS:
         return
     if (family == MEMBER_FAMILY_LOGISTIC or family == MEMBER_FAMILY_XLINEAR or family == MEMBER_FAMILY_SGD
             or family == MEMBER_FAMILY_CD or family == MEMBER_FAMILY_LINEAR_SVM):
-        linear_models_weights_admit(weights)
+        linear_models_weights_admit(weights, rows)
 
 
 def linear_models_schema_finish(family: Int, kind: Int, mut words: List[Float64]) raises -> Bool:
