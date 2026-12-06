@@ -446,7 +446,8 @@ def test_fixtures():
     # C29 (lane cfix-shared): one fixture per FIXTURES code, each X rows x cols, y and codes one per row
     fx = gen.fixtures()
     assert set(fx) == set(gen.FIXTURES) == {"shared", "counts", "positive_y", "one_feature", "square", "series",
-                                             "class_y", "two_features", "records", "series_times"}
+                                             "class_y", "two_features", "records", "series_times", "symbols"}
+    assert sorted(set(fx["symbols"]["x"])) == [0.0, 1.0, 2.0] and fx["symbols"]["cols"] == 1  # seqss S3
     # W2-GEN: geo S-D (two coordinate columns), nlme S1 (ID, TIME records of 5 subjects), prophet X4 (series + times)
     assert fx["two_features"]["cols"] == 2 and fx["two_features"]["x"][:2] == fx["shared"]["x"][:2]
     assert fx["records"]["rows"] == 25 and fx["records"]["cols"] == 2 and fx["records"]["x"][:4] == [1.0, 0.0, 1.0, 1.0]
