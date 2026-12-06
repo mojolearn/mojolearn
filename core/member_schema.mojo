@@ -410,6 +410,25 @@ def _read_when(e: SchemaEstimator, which: Int, finals: List[SchemaValue], at: Sc
     return _cond(e, which, finals, later)
 
 
+def _cond_value(e: SchemaEstimator, p: Int, finals: List[SchemaValue]) -> SchemaValue:
+    """The final value of param `p` as a cond reads it: a str of a `text_read` param that Python's int() / float()
+    reads is that number (C2: the kind phase packs the parsed number, and the Python door's int() / float() runs
+    before its cross checks), anything else as given. Lane AUDIT-CFIX (cfix-d's doubt): AdditiveChi2Sampler
+    sample_steps='3' on the C path packed 3 while sample_interval's gates (sample_steps codes [1] / [2] / [3]) read
+    the str, found no code and packed no interval, so the fit refused what Python's door fits. A Python door never
+    hands a text_read param a str (it converts first), so its conds are unchanged. A handful of compares per cond."""
+    var v = finals[p].copy()
+    ref q = e.params[p]
+    if v.kind != SCHEMA_VALUE_TEXT or q.text_read <= 0 or q.reads == SCHEMA_HOOK or _union_spelled(q, v.text):
+        return v^
+    var parsed = schema_parse_int(v.text) if q.text_read == 1 else schema_parse_float(v.text)
+    if not parsed.ok or parsed.overflow:
+        return v^
+    if q.text_read == 1:
+        return SchemaValue(SCHEMA_VALUE_INT, parsed.number, parsed.integer, v.text.copy())
+    return SchemaValue(SCHEMA_VALUE_FLOAT, parsed.number, v.text.copy())
+
+
 def _cond_leaf(e: SchemaEstimator, which: Int, finals: List[SchemaValue], at: SchemaAt) -> Bool:
     """A cond node that is not ALL / ANY (spec 0.5's tests of one parameter, or INPUT_Y)."""
     var op = e.conds[which].op
@@ -418,7 +437,7 @@ def _cond_leaf(e: SchemaEstimator, which: Int, finals: List[SchemaValue], at: Sc
     var p = e.conds[which].param
     if p < 0 or p >= len(finals) or p >= len(e.params):
         return False
-    var v = finals[p].copy()
+    var v = _cond_value(e, p, finals)
     var number = v.number
     var numeric = v.kind == SCHEMA_VALUE_INT or v.kind == SCHEMA_VALUE_FLOAT or v.kind == SCHEMA_VALUE_BOOL
     if op == SCHEMA_COND_IN or op == SCHEMA_COND_NOT_IN:
@@ -461,7 +480,7 @@ def _cond_leaf(e: SchemaEstimator, which: Int, finals: List[SchemaValue], at: Sc
         var o = e.conds[which].other
         if o < 0 or o >= len(finals) or not numeric:
             return False
-        var w = finals[o].copy()
+        var w = _cond_value(e, o, finals) if o < len(e.params) else finals[o].copy()
         if not (w.kind == SCHEMA_VALUE_INT or w.kind == SCHEMA_VALUE_FLOAT or w.kind == SCHEMA_VALUE_BOOL):
             return False
         bound = w.number

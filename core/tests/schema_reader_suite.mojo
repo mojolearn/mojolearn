@@ -17,7 +17,7 @@ from core.member_schema_types import (
     SCHEMA_PACK_WORD, SCHEMA_PACK_WORDS, SCHEMA_PACK_MATRIX_WORDS,
     SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT_XY, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_CALL,
     SCHEMA_COND_IN, SCHEMA_COND_NONE, SCHEMA_COND_GT, SCHEMA_COND_ANY, SCHEMA_COND_ALL, SCHEMA_COND_INPUT_Y,
-    SCHEMA_COND_BELOW_ROWS,
+    SCHEMA_COND_BELOW_ROWS, SCHEMA_COND_CODES,
     SCHEMA_ACCEPT_SPELLING, SCHEMA_ACCEPT_NUMBER, SCHEMA_FORM_WORD_CODE, SCHEMA_FORM_WORD_VALUE,
 )
 from core.trees_dart_words import dart_schema_finish
@@ -456,8 +456,38 @@ def read_when_data_case() raises:
     _require(packed.words[0] == 0.0, "a refused target_metric packs its default")
 
 
+def cond_text_read_case() raises:
+    """C2 / C10 (lane AUDIT-CFIX): a cond on a `text_read` param reads the str as Python's int() reads it: with
+    a='3' (AdditiveChi2Sampler's sample_steps given as a str on the C path) the cond `a codes [3]` holds, as it
+    holds for a=3; with a='x' it does not (the str's own refusal is the kind phase's)."""
+    var e = SchemaEstimator(String("Probe"), 0, 0, 2)
+    var a = SchemaParam(String("a"), SCHEMA_NUMBER)
+    a.text_read = 1
+    a.default_value = SchemaValue(SCHEMA_VALUE_INT, 2.0, Int64(2), String(""))
+    a.stage = SCHEMA_STAGE_CONSTRUCT
+    e.params.append(a^)
+    var cond = SchemaCond(SCHEMA_COND_CODES, 0)
+    cond.numbers.append(3.0)
+    e.conds.append(cond^)
+    var b = SchemaParam(String("b"), SCHEMA_IGNORED)
+    b.stage = SCHEMA_STAGE_CONSTRUCT
+    b.refuse_conds.append(0)
+    b.refuse_cond_texts.append(String("a is 3"))
+    e.params.append(b^)
+    var keys: List[String] = ["a", "b"]
+    var values = List[SchemaValue]()
+    values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("3")))
+    values.append(SchemaValue(SCHEMA_VALUE_NONE, 0.0, String("")))
+    _refuses(e, keys, values, SCHEMA_STAGE_CONSTRUCT, SchemaAt(), String("a is 3"))
+    values[0] = SchemaValue(SCHEMA_VALUE_INT, 3.0, Int64(3), String(""))
+    _refuses(e, keys, values, SCHEMA_STAGE_CONSTRUCT, SchemaAt(), String("a is 3"))
+    values[0] = SchemaValue(SCHEMA_VALUE_INT, 4.0, Int64(4), String(""))
+    _refuses(e, keys, values, SCHEMA_STAGE_CONSTRUCT, SchemaAt(), String(""))
+
+
 def run_checks() raises:
     read_when_data_case()
+    cond_text_read_case()
     numeric_string_case()
     str_sequence_case()
     array_case()
