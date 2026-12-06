@@ -106,7 +106,7 @@
         {"name": "n_iter_", "block": "SCALARS", "at": 1, "shape": "scalar", "dtype": "F64", "doc": "The number of epochs run."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "The number of features seen in `fit`."},
         {"name": "input_copied_", "fit_copied": true, "shape": "scalar", "dtype": "U8", "doc": "Whether `fit` had to copy `X` to float32."},
-        {"name": "fortran_copied_", "c_pending": "AttributeError: mojolearn core C API: fortran_copied_ is not served yet (whether the fit copied X to another order: owed with input_copied_, the core's own cast of X at fit kept in the state's record, lane M-NB's SHARED NEED)", "shape": "scalar", "dtype": "U8", "doc": "Whether `fit` had to copy `X` to another memory order."}
+        {"name": "fortran_copied_", "fit_copied": true, "note": "the same flag as input_copied_ (bindings/mojolearn/_solver_impl.py:118-119, :208-209), served by SCHEMA_ATTR_FIT_COPIED since M-NB SN4", "shape": "scalar", "dtype": "U8", "doc": "Whether `fit` had to copy `X` to another memory order."}
       ]
     },
     {
@@ -205,7 +205,7 @@
         {"name": "n_iter_", "block": "SCALARS", "at": 1, "shape": "scalar", "dtype": "F64", "doc": "The number of epochs run."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "The number of features seen in `fit`."},
         {"name": "input_copied_", "fit_copied": true, "shape": "scalar", "dtype": "U8", "doc": "Whether `fit` had to copy `X` to float32."},
-        {"name": "fortran_copied_", "c_pending": "AttributeError: mojolearn core C API: fortran_copied_ is not served yet (whether the fit copied X to another order: owed with input_copied_, the core's own cast of X at fit kept in the state's record, lane M-NB's SHARED NEED)", "shape": "scalar", "dtype": "U8", "doc": "Whether `fit` had to copy `X` to another memory order."}
+        {"name": "fortran_copied_", "fit_copied": true, "note": "the same flag as input_copied_ (bindings/mojolearn/_solver_impl.py:118-119, :208-209), served by SCHEMA_ATTR_FIT_COPIED since M-NB SN4", "shape": "scalar", "dtype": "U8", "doc": "Whether `fit` had to copy `X` to another memory order."}
       ]
     }
   ],

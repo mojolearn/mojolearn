@@ -170,6 +170,7 @@ from sequence.xseq_neural_run import (
     xseq_run_balanced_class_weights, xseq_run_step_weights,
 )
 from core.class_weight_plan import class_weight_plan
+from core.member_class_weight import MEMBER_CW_DICT
 from autograd.batch_source import SOURCE_PART_WORDS, RNN_STREAM_MONITOR_WORDS, RNN_STREAM_POSITION_WORDS
 from sequence.fit_loop_words import fit_loop_words, fit_loop_ms_words
 from sequence.xseq_score_run import xseq_run_vector_finite, xseq_run_weights_check
@@ -786,6 +787,14 @@ def _fit_c(slot: _SlotP, call: _CallP, partial: Bool) raises:
     # refused by the schema on the C path (its labels' match is the reader's, pass 2). Once per fit: the class counts
     # (split over the host's workers by xseq_run_class_counts) and k words.
     var cw_words = List[Float32]()
+    if raw[4] == Float64(MEMBER_CW_DICT):
+        # a DICT class_weight: W1C-CORE's reading now packs MEMBER_CW_DICT for any fit-option class_weight and the
+        # door writes its [k, all-one, k weights] table at the words after word 4 (core/member_host_door.mojo
+        # `_class_weight_table`), which are this layout's other options (dropout at 13 for k >= 7): never read here,
+        # so it is refused in words instead of fitting unweighted (smoke p3mlpseq:244 "was not refused")
+        raise Error("NotImplementedError: mojolearn core C API: class_weight={...} (a dict) is not served for "
+            + estimator + " on the C path yet: its per-class table has no place in the recurrent option words; give "
+            + "None or 'balanced'")
     if raw[4] == 1.0:
         if not slot[].classifier:
             raise Error("ValueError: class_weight is for classifiers")

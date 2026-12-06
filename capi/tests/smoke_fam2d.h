@@ -43,6 +43,54 @@ typedef struct {
 
 static int64_t fam2d_mode = -1;
 
+#ifndef MOJOLEARN_SMOKE_NAMES_CALL
+#define MOJOLEARN_SMOKE_NAMES_CALL
+#include <ctype.h>
+#ifndef MOJOLEARN_OP_NAMES
+/* the names method's op word (core/member_schema_types.mojo SCHEMA_OP_NAMES; tools/ops/gen_member_schema.py OP_NAMES):
+ * mojolearn_estimator_method answers it for get_feature_names_out (decision (a), lane W1C-CORE) */
+#define MOJOLEARN_OP_NAMES 64
+#endif
+/* get_feature_names_out of a fitted state made by name (decision (a); core/member_names.mojo): the names method is
+ * called through mojolearn_member_call_named (no X, no keyword, no dst) and answers ONE TEXT field "names" of a RESULT
+ * (rows the name count, cols its byte count, the NUL-ended names back to back). Checked here: `want` names (-1: at
+ * least one), the first is `<lower-case class name>0` (scikit-learn's ClassNamePrefixFeaturesOutMixin, the Python
+ * package's `_prefixed`, bindings/feature_names_pack.mojo:345-363), every name NUL-ended inside the byte count.
+ * Returns the name count, or -1 when the call refused (its words in last_error()). Shared by the fam2d / fam2e /
+ * p3xdec / p3xcl method loops. */
+static int64_t smoke_names_call(const char *est, int64_t family, int64_t state, int64_t want) {
+    int64_t result = 0;
+    double unused = NAN;
+    int64_t rc = mojolearn_member_call_named(family, state, MOJOLEARN_OP_NAMES, NULL, 0, 0, MOJOLEARN_DTYPE_F32, NULL,
+                                             0, 0, MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0, NULL, NULL, NULL, NULL, NULL,
+                                             NULL, NULL, 0, NULL, NULL, NULL, NULL, NULL, 0, NULL, NULL, NULL, NULL, 0,
+                                             &unused, &result);
+    if (rc != 0) return -1;
+    int64_t rows = -1, bytes = -1, dtype = -1;
+    OK(mojolearn_result_get(result, "names", NULL, 0, -1, &rows, &bytes, &dtype));
+    CHECK(dtype == MOJOLEARN_DTYPE_TEXT, "%s.get_feature_names_out: names dtype %lld, not TEXT", est, (long long)dtype);
+    CHECK(want < 0 ? rows >= 1 : rows == want, "%s.get_feature_names_out: %lld names, want %lld", est, (long long)rows,
+          (long long)want);
+    char *text = (char *)calloc((size_t)(bytes > 0 ? bytes + 1 : 1), 1);
+    if (bytes > 0) OK(mojolearn_result_get(result, "names", text, bytes, -1, &rows, &bytes, &dtype));
+    char prefix[80];
+    size_t n = strlen(est);
+    if (n > sizeof prefix - 2) n = sizeof prefix - 2;
+    for (size_t i = 0; i < n; i++) prefix[i] = (char)tolower((unsigned char)est[i]);
+    prefix[n] = '0';
+    prefix[n + 1] = '\0';
+    CHECK(bytes > 0 && strcmp(text, prefix) == 0, "%s.get_feature_names_out: first name '%s', want '%s'", est, text,
+          prefix);
+    int64_t ends = 0;
+    for (int64_t i = 0; i < bytes; i++) ends += text[i] == '\0';
+    CHECK(ends == rows, "%s.get_feature_names_out: %lld NUL-ended names in %lld bytes, rows %lld", est, (long long)ends,
+          (long long)bytes, (long long)rows);
+    free(text);
+    OK(mojolearn_result_free(result));
+    return rows;
+}
+#endif
+
 /* a refusal the C path gives for a method or attribute it does not serve yet (its c_pending words) */
 static int fam2d_pending(const char *text) {
     /* "X is not served yet" and the shared form "X and Y are not served yet" (GaussianMixture bic / aic) */
@@ -108,6 +156,13 @@ static void fam2d_methods(const char *est, int64_t family, int64_t state, const 
         int64_t op = -1, fo = 0, in = 0, out = -1, dt = -1, role = -1, query = -1;
         OK(mojolearn_estimator_method(est, NULL, m, name, sizeof name, NULL, &op, &fo, &in, &out, &dt, &role, &query));
         if (op == MOJOLEARN_OP_FIT && fo == 0) continue; /* fit: the case's own call */
+        if (op == MOJOLEARN_OP_NAMES) {
+            /* get_feature_names_out (decision (a), W1C-CORE): a RESULT of names through mojolearn_member_call_named */
+            if (smoke_names_call(est, family, state, -1) < 0)
+                CHECK(fam2d_pending(last_error()) || fam2d_listed(skip, name), "%s.%s refused: %s", est, name,
+                      last_error());
+            continue;
+        }
         if (op == MOJOLEARN_OP_PARTIAL_FIT) {
             /* PARTIAL_FIT is mojolearn_member_fit's flags MOJOLEARN_OP_PARTIAL_FIT (ABI 8, lane PASS2-WIRE); the one
              * partial_fit here (MiniBatchKMeans) is c_pending: not a method-call case */
@@ -289,9 +344,11 @@ static void fam2d_codes_back(const char *est, const int32_t *labels) {
 static void smoke_fam2d_neighbors(const float *fx) {
     int64_t family = -1, state = 0;
     int32_t got[FAM2D_ROWS];
-    /* NearestNeighbors(n_neighbors=3): fit and export (kneighbors is c_pending: two outputs) */
+    /* NearestNeighbors(n_neighbors=3): fit and export. kneighbors is served since lane M-NBR with TWO outputs (float32
+     * distances, int64 ids: scikit-learn's return_distance=True pair), which this one-output method loop does not give:
+     * it is in the skip list here and called with both outputs in capi/tests/smoke_p3nbr.h (nbr_kneighbors_case) */
     fam2d_params nn = {1, {"n_neighbors"}, {FAM2D_I}, {3}, {NULL}};
-    fam2d_run("NearestNeighbors", &nn, fx, NULL, &family, &state);
+    fam2d_run("NearestNeighbors", &nn, fx, "kneighbors", &family, &state);
     if (state) OK(mojolearn_member_free(family, state));
     fam2d_params nnb = {1, {"metric"}, {FAM2D_T}, {0}, {"bogus"}};
     fam2d_refusal("NearestNeighbors", &nnb, fx,
@@ -300,7 +357,7 @@ static void smoke_fam2d_neighbors(const float *fx) {
                   "manhattan, minkowski, minmax, sqeuclidean, tanimoto, taxicab");
     /* KNeighborsClassifier(n_neighbors=3): each training row's three nearest are its own group's: the codes back */
     fam2d_params kc = {1, {"n_neighbors"}, {FAM2D_I}, {3}, {NULL}};
-    fam2d_run("KNeighborsClassifier", &kc, fx, NULL, &family, &state);
+    fam2d_run("KNeighborsClassifier", &kc, fx, "kneighbors", &family, &state);
     if (state) {
         fam2d_predict(family, state, fx, got);
         fam2d_codes_back("KNeighborsClassifier", got);
@@ -313,7 +370,7 @@ static void smoke_fam2d_neighbors(const float *fx) {
                   "manhattan, minkowski, minmax, sqeuclidean, tanimoto, taxicab");
     /* KNeighborsRegressor(n_neighbors=3, weights='distance'): each row's prediction stays in its group's y range */
     fam2d_params kr = {2, {"n_neighbors", "weights"}, {FAM2D_I, FAM2D_T}, {3, 0}, {NULL, "distance"}};
-    fam2d_run("KNeighborsRegressor", &kr, fx, NULL, &family, &state);
+    fam2d_run("KNeighborsRegressor", &kr, fx, "kneighbors", &family, &state);
     if (state) {
         float pred[FAM2D_ROWS];
         OK(mojolearn_member_call(family, state, MOJOLEARN_OP_PREDICT, fx, FAM2D_ROWS, FAM2D_COLS, MOJOLEARN_DTYPE_F32,

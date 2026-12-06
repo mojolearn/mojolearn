@@ -28,8 +28,9 @@
  *     similar_items / recommend as RESULT methods (lane AUDIT-P3-M-XDEC), their refusals in the door's words
  *   LatentDirichletAllocation batch_size read where the door reads it (online fit, partial_fit), NMF n_components
  *     unread under init='custom', FastICA fun_args array named 'numpy.ndarray' (lane AUDIT-P3-M-XDEC)
- *   refused in words ("is not served yet"): get_feature_names_out (an XDECOMP, a DECOMPOSITION and a PLS estimator),
- *     PCA input_copied_, PLSRegression fit_transform
+ *   get_feature_names_out (FactorAnalysis, GaussianRandomProjection, PCA; decision (a), W1C-CORE: the names RESULT
+ *     through mojolearn_member_call_named, smoke_fam2d.h smoke_names_call), PCA input_copied_ (one byte, as stored)
+ *   refused in words ("is not served yet"): PLSRegression fit_transform
  * Included by capi/tests/capi_smoke.c after its OK / REFUSED / CHECK / EXPECT_TEXT / last_error (the wiring lane's
  * include line); run as part "p3xdec". */
 #ifndef MOJOLEARN_SMOKE_P3XDEC_H
@@ -119,17 +120,6 @@ static void p3xdec_fit_loop(const char *est, int64_t state, double want_iteratio
     free(loop);
 }
 
-/* a pending method (a c_pending method of the schema) refused in its words: op with its schema query */
-static void p3xdec_pending(const char *est, int64_t family, int64_t state, int64_t op, int64_t query, const float *x) {
-    float dst[P3XDEC_ROWS * P3XDEC_COLS];
-    double value = NAN;
-    REFUSED(mojolearn_member_call(family, state, op, x, x ? P3XDEC_ROWS : 0, x ? P3XDEC_COLS : 0, MOJOLEARN_DTYPE_F32,
-                                  NULL, 0, 0, MOJOLEARN_DTYPE_F32, NULL, 0, 0, dst, P3XDEC_ROWS, 1,
-                                  MOJOLEARN_DTYPE_F32, query + 1, &value), est);
-    CHECK(p3xdec_has(last_error(), "is not served yet"), "%s pending query %lld: %s", est, (long long)query,
-          last_error());
-}
-
 static void smoke_p3xdec(void) {
     const float *fx = MOJOLEARN_CONFORMANCE_X;
     const float *cx = MOJOLEARN_CONFORMANCE_COUNTS_X;
@@ -186,8 +176,9 @@ static void smoke_p3xdec(void) {
                       j, dot);
             }
         }
-        /* get_feature_names_out: refused in words (TRANSFORM query 4000) */
-        p3xdec_pending("FactorAnalysis", family, state, MOJOLEARN_OP_TRANSFORM, 4000, NULL);
+        /* get_feature_names_out (served since decision (a), W1C-CORE): n_components_ = 1 name, factoranalysis0 */
+        CHECK(smoke_names_call("FactorAnalysis", family, state, 1) == 1, "FactorAnalysis.get_feature_names_out: %s",
+              last_error());
         OK(mojolearn_member_free(family, state));
     }
     {
@@ -500,7 +491,8 @@ static void smoke_p3xdec(void) {
         CHECK(p3xdec_attr("GaussianRandomProjection", state, "inverse_components_", &n) == NULL,
               "inverse_components_ refused without compute_inverse_components");
         EXPECT_TEXT("AttributeError: 'GaussianRandomProjection' object has no attribute 'inverse_components_'");
-        p3xdec_pending("GaussianRandomProjection", family, state, MOJOLEARN_OP_TRANSFORM, 4000, NULL);
+        CHECK(smoke_names_call("GaussianRandomProjection", family, state, 2) == 2,
+              "GaussianRandomProjection.get_feature_names_out: %s", last_error());
         OK(mojolearn_member_free(family, state));
     }
 
@@ -571,10 +563,16 @@ static void smoke_p3xdec(void) {
         double nn[1] = {2};
         OK(p3xdec_new("PCA", 1, k, kk, nn, NULL, NULL, NULL, &family, &state));
         OK(p3xdec_fit(family, state, fx));
-        int64_t n = 0;
-        CHECK(p3xdec_attr("PCA", state, "input_copied_", &n) == NULL && p3xdec_has(last_error(), "is not served yet"),
-              "PCA.input_copied_ refused in words: %s", last_error());
-        p3xdec_pending("PCA", family, state, MOJOLEARN_OP_TRANSFORM, 4000, NULL);
+        /* input_copied_ is served since M-XDEC G3 / M-NB SN4 (core/member_schema_run.mojo SCHEMA_ATTR_FIT_COPIED): a
+         * BYTE attribute (MOJOLEARN_DTYPE_U8) read AS STORED only (capi/mojolearn_core.h mojolearn_estimator_attribute),
+         * 0 here: a float32 row-major X is not cast */
+        uint8_t copied = 2;
+        int64_t r = 0, c = 0, t = -1;
+        OK(mojolearn_estimator_attribute("PCA", state, "input_copied_", &copied, (int64_t)sizeof copied, -1, &r, &c,
+                                         &t));
+        CHECK(r * c == 1 && t == MOJOLEARN_DTYPE_U8 && copied == 0, "PCA.input_copied_ %lld x %lld dtype %lld = %d, "
+              "want one byte 0", (long long)r, (long long)c, (long long)t, (int)copied);
+        CHECK(smoke_names_call("PCA", family, state, 2) == 2, "PCA.get_feature_names_out: %s", last_error());
         OK(mojolearn_member_free(family, state));
         double one[1] = {1};
         OK(p3xdec_new("PLSRegression", 1, k, kk, one, NULL, NULL, NULL, &family, &state));

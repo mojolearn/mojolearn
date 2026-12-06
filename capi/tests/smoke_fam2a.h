@@ -220,6 +220,11 @@ static void fam2a_attributes(const fam2a_case *k, int64_t state, int cols, int l
         if (strcmp(name, "n_features_in_") == 0)
             CHECK(fam2a_elem(dst, t, 0) == (double)cols, "%s.n_features_in_ %g (expected %d)", k->est,
                   fam2a_elem(dst, t, 0), cols);
+        /* LogisticRegressionCV.Cs_ (was c_pending; served since M-XNB SN1 from the NEW words, core/schema/xlinear.json
+         * "new_words"): Cs=4 is a grid of four C values (scikit-learn: np.logspace(-4, 4, Cs)) */
+        if (strcmp(k->est, "LogisticRegressionCV") == 0 && strcmp(name, "Cs_") == 0)
+            CHECK(r * (c > 0 ? c : 1) == 4 && fam2a_elem(dst, t, 0) > 0.0, "%s.Cs_ holds %lld values (Cs=4)", k->est,
+                  (long long)(r * (c > 0 ? c : 1)));
         free(dst);
     }
 }
@@ -345,7 +350,7 @@ static const fam2a_case FAM2A_CASES[] = {
     {"ElasticNetCV", 1, {"max_iter"}, {FAM2A_I}, {500}, {NULL}, 0, "selection", FAM2A_T, 0.0, "random", 1,
      "mojolearn ElasticNetCV: selection='random' is not implemented", NULL},
     {"LogisticRegressionCV", 1, {"Cs"}, {FAM2A_I}, {4}, {NULL}, 0, "dual", FAM2A_B, 1.0, NULL, 1,
-     "mojolearn LogisticRegressionCV: only penalty='l2' (primal) is implemented", "Cs_"},
+     "mojolearn LogisticRegressionCV: only penalty='l2' (primal) is implemented", NULL},
     {"IsotonicRegression", 1, {"out_of_bounds"}, {FAM2A_T}, {0.0}, {"clip"}, 1, "out_of_bounds", FAM2A_T, 0.0, "bogus",
      1, "mojolearn IsotonicRegression: out_of_bounds must be 'nan', 'clip' or 'raise'", NULL},
 };

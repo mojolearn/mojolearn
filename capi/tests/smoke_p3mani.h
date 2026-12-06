@@ -193,12 +193,15 @@ static void p3m_categorical_case(void) {
               && memcmp(d1, d2, (size_t)nnz1 * 4) == 0, "UMAP.graph_ read twice differs");
     }
     free(p1); free(p2); free(i1); free(i2); free(d1); free(d2);
-    /* input_copied_: False on the C path */
-    double copied = -1.0;
+    /* input_copied_: False on the C path (a float32 row-major X is not cast). A BYTE attribute (MOJOLEARN_DTYPE_U8, a
+     * Python bool) is copied AS STORED only, one byte (capi/mojolearn_core.h, mojolearn_estimator_attribute: "a
+     * converted dtype is refused in the converter's words"), so it is read with dst_dtype -1 */
+    uint8_t copied = 2;
     int64_t r = 0, c = 0, t = -1;
-    OK(mojolearn_estimator_attribute(est, state, "input_copied_", &copied, (int64_t)sizeof copied, MOJOLEARN_DTYPE_F64,
-                                     &r, &c, &t));
-    CHECK(copied == 0.0, "UMAP.input_copied_ is %g on the C path, expected False", copied);
+    OK(mojolearn_estimator_attribute(est, state, "input_copied_", &copied, (int64_t)sizeof copied, -1, &r, &c, &t));
+    CHECK(r * c == 1 && t == MOJOLEARN_DTYPE_U8, "UMAP.input_copied_ is %lld x %lld of dtype %lld, not one byte",
+          (long long)r, (long long)c, (long long)t);
+    CHECK(copied == 0, "UMAP.input_copied_ is %d on the C path, expected False", (int)copied);
     OK(mojolearn_member_free(family, state));
     /* an unsupervised fit's graph_ too */
     family = -1;

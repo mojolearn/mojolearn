@@ -235,8 +235,11 @@ static void p3prep_target_encoder(void) {
     const char *keys[1] = {"target_type"};
     int64_t kinds[1] = {MOJOLEARN_VALUE_TEXT};
     const char *texts[1] = {"continuous"};
+    /* numbers is required whenever n > 0 (capi/mojolearn_core.h, mojolearn_estimator_new_named: "its value (kinds[i],
+     * numbers[i], ...)"; only texts and tuples may be NULL), even when every value is TEXT */
+    double numbers[1] = {0.0};
     int64_t family = -1, state = 0;
-    OK(mojolearn_estimator_new_named(MOJOLEARN_EST_TARGETENCODER, 1, keys, kinds, NULL, NULL, texts, NULL, &family,
+    OK(mojolearn_estimator_new_named(MOJOLEARN_EST_TARGETENCODER, 1, keys, kinds, numbers, NULL, texts, NULL, &family,
                                      &state));
     OK(mojolearn_member_fit(family, state, x, N, D, MOJOLEARN_DTYPE_F32, y, N, 1, MOJOLEARN_DTYPE_F32, NULL, 0,
                             MOJOLEARN_DTYPE_F32, 0, 0, 0, NULL, 0, 0, 0, 0, NULL, NULL, NULL, NULL, NULL, NULL));

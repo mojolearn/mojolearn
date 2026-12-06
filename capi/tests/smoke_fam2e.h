@@ -140,6 +140,14 @@ static void fam2e_methods(const char *est, int64_t family, int64_t state, const 
         OK(mojolearn_estimator_method(est, NULL, m, name, sizeof name, NULL, &op, &fit_output, &inputs, &output,
                                       &out_dtype, &role, &query));
         if (op == MOJOLEARN_OP_FIT && fit_output == 0) continue; /* fit: the case's own */
+        if (op == MOJOLEARN_OP_NAMES) {
+            /* get_feature_names_out (decision (a), lane W1C-CORE; the 19 c_pending names methods converted by W1C-GEN
+             * 61a00b1bc7): a RESULT of names through mojolearn_member_call_named (smoke_fam2d.h smoke_names_call);
+             * SparseCoder's stays c_pending (Python counts its dictionary PARAMETER) and is refused in its words */
+            if (smoke_names_call(est, family, state, -1) < 0)
+                CHECK(fam2e_has(last_error(), "is not served yet"), "%s.%s refused: %s", est, name, last_error());
+            continue;
+        }
         if ((inputs & MOJOLEARN_INPUT_NO_X) && query >= 0
             && (output == MOJOLEARN_OUTPUT_ROWS || output == MOJOLEARN_OUTPUT_RESULT)) {
             /* lane P3-M-XDEC: an X-less query whose array is not sized by X's rows (FactorAnalysis get_covariance /

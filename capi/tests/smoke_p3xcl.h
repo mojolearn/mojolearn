@@ -408,12 +408,15 @@ static void p3xcl_new_kinds(const float *fx) {
             two_text[at2++] = (char)('0' + (i % 2));
             two_text[at2++] = '\0';
         }
+        /* a TEXT y is given with classes = MOJOLEARN_CLASSES_LABELS (capi/mojolearn_core.h, mojolearn_member_fit); for
+         * Harmony's batch (SCHEMA_INPUT_Y_RAW) the core's door then hands the labels to the member as given, classes 0
+         * (core/member_host_door.mojo `_fit_steps`: record.y_raw), and the member encodes each covariate itself */
         p3xcl_params ht = {3, {"n_clusters", "reference_values", "random_state"}, {P3XCL_I, P3XCL_T, P3XCL_I},
                            {0, 0, 0}, {2, 0, 0}, {NULL, "g0", NULL}, {NULL, NULL, NULL}};
         OK(p3xcl_new("Harmony", &ht, &family, &state));
         if (state) {
-            OK(p3xcl_fit(family, state, fx, P3XCL_ROWS, P3XCL_COLS, 0, one_text, P3XCL_ROWS, 1, MOJOLEARN_DTYPE_TEXT, 0,
-                         0, NULL, 0, 0));
+            OK(p3xcl_fit(family, state, fx, P3XCL_ROWS, P3XCL_COLS, 0, one_text, P3XCL_ROWS, 1, MOJOLEARN_DTYPE_TEXT,
+                         MOJOLEARN_CLASSES_LABELS, 0, NULL, 0, 0));
             int64_t r = 0, c = 0;
             p3xcl_shape("Harmony", state, "embedding_", &r, &c);
             CHECK(r == P3XCL_ROWS && c == P3XCL_COLS, "Harmony(text batch).embedding_ is %lld x %lld", (long long)r,
@@ -424,7 +427,7 @@ static void p3xcl_new_kinds(const float *fx) {
         OK(p3xcl_new("Harmony", &hx, &family, &state));
         if (state) {
             int64_t rc = p3xcl_fit(family, state, fx, P3XCL_ROWS, P3XCL_COLS, 0, one_text, P3XCL_ROWS, 1,
-                                   MOJOLEARN_DTYPE_TEXT, 0, 0, NULL, 0, 0);
+                                   MOJOLEARN_DTYPE_TEXT, MOJOLEARN_CLASSES_LABELS, 0, NULL, 0, 0);
             CHECK(rc != 0, "Harmony: reference_values='zz' matching no text label was not refused");
             if (rc != 0) EXPECT_TEXT("ValueError: Harmony: reference_values matches no batch label");
             OK(mojolearn_member_free(family, state));
@@ -433,8 +436,8 @@ static void p3xcl_new_kinds(const float *fx) {
                             {NULL, NULL}};
         OK(p3xcl_new("Harmony", &h2t, &family, &state));
         if (state) {
-            OK(p3xcl_fit(family, state, fx, P3XCL_ROWS, P3XCL_COLS, 0, two_text, P3XCL_ROWS, 2, MOJOLEARN_DTYPE_TEXT, 0,
-                         0, NULL, 0, 0));
+            OK(p3xcl_fit(family, state, fx, P3XCL_ROWS, P3XCL_COLS, 0, two_text, P3XCL_ROWS, 2, MOJOLEARN_DTYPE_TEXT,
+                         MOJOLEARN_CLASSES_LABELS, 0, NULL, 0, 0));
             int64_t r = 0, c = 0;
             p3xcl_shape("Harmony", state, "R_", &r, &c);
             CHECK(r == P3XCL_ROWS && c == 2, "Harmony(two text covariates).R_ is %lld x %lld", (long long)r,
