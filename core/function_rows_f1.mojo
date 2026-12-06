@@ -10,19 +10,26 @@ row it returns)."""
 from core.function_call import FunctionRoute
 from core.entry_table import EntryRef, entry_ref_word
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_MODE, MEMBER_ROUTE_VENDOR
-from core.metrics_fn_entry import (
-    metrics_fn_entry_v1, METRICS_FN_ABI, METRICS_FN_OPERATION_COUNT, METRICS_FN_FLAG_RANGES,
-    METRICS_FN_FLAG_OUTPUT_RANGES, METRICS_FN_FLAG_STORE,
+from core.metrics_fn_entry import metrics_fn_entry_v1, METRICS_FN_ABI, METRICS_FN_OPERATION_COUNT
+from core.metrics_fn_request import (
+    METRICS_FN_FLAG_RANGES, METRICS_FN_FLAG_OUTPUT_RANGES, METRICS_FN_FLAG_STORE, FA_PROGRAM, FA_CLUSTER, FA_R2,
+    FI_FLAGS,
 )
 from x_metrics.descriptor_host import metrics_program_host_v1
 from x_metrics.descriptor_device import metrics_program_device_v1
+# lane P3-F1B: the label metrics' two more tables of the column (the same entries core/member_route_rows_meta.mojo
+# and core/member_route_rows_fam2a.mojo name for the search scorers and the regressors' score)
+from metrics.host.cluster_entry_host import metrics_cluster_host_v1
+from metrics.cluster_entry_device import metrics_cluster_device_v1
+from metrics.host.r2_entry_host import metrics_r2_host_v1
+from metrics.r2_entry_device import metrics_r2_device_v1
 
 #: the tables this file routes, for the refusal's words (one line)
 comptime FN_F1_ROUTE_TABLES = "mojolearn.metrics.functions.v1"
 
-#: The program entry's address slot and the flags int of the entry's request (core/metrics_fn_entry.mojo).
-comptime _PROGRAM_SLOT = 7
-comptime _FLAGS_SLOT = 4
+#: The program entry's address slot and the flags int of the entry's request (core/metrics_fn_request.mojo).
+comptime _PROGRAM_SLOT = FA_PROGRAM
+comptime _FLAGS_SLOT = FI_FLAGS
 #: The column's range switches: the host image runs `x_metrics_run_out` only (OUTPUT_RANGES), a GPU image the
 #: ranges, the output ranges and the resident store (core/function_route.mojo `_METRICS_COLUMN_FLAGS`).
 comptime _COLUMN_FLAGS = (
@@ -45,7 +52,11 @@ def fn_f1_route(table: String) raises -> FunctionRoute:
     var route = FunctionRoute(EntryRef(metrics_fn_entry_v1, entry_ref_word(m, v, METRICS_FN_OPERATION_COUNT)))
     comptime if MEMBER_ROUTE_COLUMN_HOST:
         route.companion(_PROGRAM_SLOT, metrics_program_host_v1)
+        route.companion(FA_CLUSTER, metrics_cluster_host_v1)
+        route.companion(FA_R2, metrics_r2_host_v1)
     else:
         route.companion(_PROGRAM_SLOT, metrics_program_device_v1)
+        route.companion(FA_CLUSTER, metrics_cluster_device_v1)
+        route.companion(FA_R2, metrics_r2_device_v1)
     route.or_word(_FLAGS_SLOT, _COLUMN_FLAGS)
     return route^

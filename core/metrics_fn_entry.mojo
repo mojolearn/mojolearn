@@ -19,14 +19,19 @@ this entry (one body: the programs, the encoder and the refusal words below are 
                            `curve_sized_run`). roc_curve's two UndefinedMetricWarnings are the result word's bits
                            (METRICS_FN_WARN_*); det_curve's refusals are raised after the run, as the door raises them.
   3 .. METRICS_FN_OPERATION_COUNT - 1
-                           RESERVED for the label metrics whose door sequence is not moved yet: their schema rows are
-                           `c_pending` (core/schema/functions/metrics.json names the owed work); the entry refuses them.
+                           the 43 label metrics (lane P3-F1B FN-METRICS-REST): the classification metrics
+                           (core/metrics_fn_cls.mojo: 3-7, 23-33), the clustering metrics (core/metrics_fn_cluster.mojo:
+                           10-22, 40-45) and the score / probability metrics (core/metrics_fn_scores.mojo: 8, 9,
+                           34-39), each its door's sequence over THE core label step (core/metrics_fn_labels.mojo:
+                           integer and TEXT labels, the class union, labels= / pos_label= / average= / zero_division=).
+                           Their request words are core/metrics_fn_request.mojo's (one name per slot); the result word
+                           carries each op's warning bits (its schema row names their words).
 
-Labels: numeric labels only through the C function surface (int32 / int64; a float label is refused in the doors'
-words, as `mx_list_labels` refuses it: Python takes integer or str labels, and the function surface has no TEXT
-array yet). The classes are the encoder's (sorted by value), as the Python door's.
+Labels (ops 0-2): numeric labels (int32 / int64; a float label is refused in the doors' words, as `mx_list_labels`
+refuses it). The classes are the encoder's (sorted by value), as the Python door's. Ops 3-45 take TEXT labels too.
 
-THE REQUEST (all words borrowed until return; the generic call keeps the buffers):
+THE REQUEST (all words borrowed until return; the generic call keeps the buffers; lane P3-F1B widened it to
+core/metrics_fn_request.mojo's 24 / 24 / 4 words; ops 0-2 read the words below, unchanged):
   addresses (METRICS_FN_ADDRESSES):
     0 y_true: n labels of the dtype in ints 1 (MEMBER_I32 / MEMBER_I64; a float dtype is refused)
     1 the scores (curves: n float32) or the probabilities (log_loss: n x c float32, row-major)
@@ -63,19 +68,21 @@ from core.metrics_program_plan import MetricProgramPlan
 from core.mcls_classify_run import mc_log_loss_stages, mc_proba_code
 from core.metrics_exp_curve_run import curve_sized_run, CV_ROC, CV_DET, CV_RESULT_ZERO_CLASS
 from core.metrics_reg_run import reg_check_weights
+from core.metrics_fn_request import (
+    METRICS_FN_ADDRESSES, METRICS_FN_INTS, METRICS_FN_FLOATS, METRICS_FN_FLAG_RANGES, METRICS_FN_FLAG_OUTPUT_RANGES,
+    METRICS_FN_FLAG_STORE, FnWords, FnFloats, FN_ACCURACY, FN_CONFUSION, FN_PRECISION, FN_RECALL, FN_F1, FN_ROC_AUC,
+    FN_PR_CURVE, FN_V_MEASURE, FN_BALANCED_ACCURACY, FN_ZERO_ONE, FN_AVERAGE_PRECISION, FN_HINGE, FN_AMI,
+    FN_PAIR_CONFUSION,
+)
+from core.metrics_fn_cls import metrics_fn_cls
+from core.metrics_fn_cluster import metrics_fn_cluster
+from core.metrics_fn_scores import metrics_fn_scores
 
 comptime METRICS_FN_ABI = "mojolearn.metrics.functions.v1"
 comptime METRICS_FN_LOG_LOSS = 0
 comptime METRICS_FN_ROC_CURVE = 1
 comptime METRICS_FN_DET_CURVE = 2
 comptime METRICS_FN_OPERATION_COUNT = 46
-comptime METRICS_FN_ADDRESSES = 10
-comptime METRICS_FN_INTS = 10
-comptime METRICS_FN_FLOATS = 2
-#: The column's range switches (the same bit values as every metrics entry's: core/metrics_reg_entry.mojo).
-comptime METRICS_FN_FLAG_RANGES = 4
-comptime METRICS_FN_FLAG_OUTPUT_RANGES = 8
-comptime METRICS_FN_FLAG_STORE = 16
 #: pos_label None (the schema's union packs None as this Int64; no label of a real target is it)
 comptime METRICS_FN_NONE = -9223372036854775808
 #: roc_curve's result bits (the door's UndefinedMetricWarnings)
@@ -84,8 +91,7 @@ comptime METRICS_FN_WARN_NO_POSITIVE = 2
 #: The int32 indexing bound of the log-loss program (bindings/mcls_classify_door.mojo `MC_INT32_MAX`).
 comptime _INT32_MAX = 2147483647
 
-#: The operation list a later tool reads (code, public name, the float words' parameter). Codes 3 .. 45 are
-#: reserved for the label metrics whose door sequence is owed (their schema rows are c_pending).
+#: The operation list a later tool reads (code, public name, the float words' parameter).
 comptime METRICS_FN_OPERATIONS = "0 log_loss -;1 roc_curve -;2 det_curve -;3 accuracy_score -;4 confusion_matrix -;5 precision_score -;6 recall_score -;7 f1_score -;8 roc_auc_score -;9 precision_recall_curve -;10 adjusted_rand_score -;11 completeness_score -;12 entropy -;13 fowlkes_mallows_score -;14 homogeneity_completeness_v_measure -;15 homogeneity_score -;16 kl_divergence -;17 mutual_info_score -;18 rand_score -;19 silhouette_samples -;20 silhouette_score -;21 trustworthiness -;22 v_measure_score -;23 balanced_accuracy_score -;24 class_likelihood_ratios -;25 classification_report -;26 cohen_kappa_score -;27 fbeta_score -;28 hamming_loss -;29 jaccard_score -;30 matthews_corrcoef -;31 multilabel_confusion_matrix -;32 precision_recall_fscore_support -;33 zero_one_loss -;34 average_precision_score -;35 top_k_accuracy_score -;36 brier_score_loss -;37 d2_brier_score -;38 d2_log_loss_score -;39 hinge_loss -;40 adjusted_mutual_info_score -;41 calinski_harabasz_score -;42 contingency_matrix -;43 davies_bouldin_score -;44 normalized_mutual_info_score -;45 pair_confusion_matrix -"
 
 comptime _FLOAT_LABELS = " must contain only strings or only integers; floating labels, missing labels and mixed types are unsupported"
@@ -376,14 +382,20 @@ def metrics_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
         if q[0] < 0 or not a[7]:
             raise Error("RuntimeError: metrics function entry: the request layout differs")
         var word = 0
+        var f = FnFloats(unsafe_from_address=ff)
         if operation == METRICS_FN_LOG_LOSS:
             _log_loss(a, q)
         elif operation == METRICS_FN_ROC_CURVE or operation == METRICS_FN_DET_CURVE:
             word = _curve(operation == METRICS_FN_DET_CURVE, a, q)
+        elif (operation <= FN_F1 or (operation >= FN_BALANCED_ACCURACY and operation <= FN_ZERO_ONE)):
+            # 3 .. 7 and 23 .. 33 (the classification label metrics)
+            word = metrics_fn_cls(operation, a, q, f)
+        elif operation == FN_ROC_AUC or operation == FN_PR_CURVE or (
+                operation >= FN_AVERAGE_PRECISION and operation <= FN_HINGE):
+            word = metrics_fn_scores(operation, a, q, f)
         else:
-            # a reserved code: its schema row is c_pending, so the generic call never reaches here
-            raise Error("NotImplementedError: mojolearn core: metrics function " + String(operation)
-                + " is reserved; its door sequence is not in core yet (core/schema/functions/metrics.json c_pending)")
+            # 10 .. 22 and 40 .. 45 (the clustering metrics)
+            word = metrics_fn_cluster(operation, a, q, f)
         MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = word
         return 0
     except problem:
