@@ -669,6 +669,14 @@ def function_plan_make(id: Int, var params: SchemaEstimator, var layout: Functio
     serve (a slot outside its spans, more addresses or frame words than the call holds) is refused here, in words
     naming the function: a generator defect, never a silent misroute. Once per function per process."""
     var words = layout.ints + (layout.floats if layout.layout == FUNCTION_LAYOUT_DESCRIPTOR else 0)
+    # lane AUDIT-W2-CORE: a union form's word into an INT slot lands as the Int64 BITS of its value (audit-p3-f1b ONE
+    # LIST row 6; member_schema.mojo reads `e.int_words`). The plan knows the int span, so the core sets it here once
+    # per plan and no generator line is needed (the entries that test `q[k] == 1` / `q[k] == 2` on a union's form word,
+    # x_prep/prep_fn_entry.mojo rank_genes_groups' reference, core/graph_fn_entry.mojo co_occurrence's interval, read
+    # plain integers; fn_word_int reads both forms). Descriptor layout only: a words-layout request keeps a float
+    # word's float64 bits in its words.
+    if layout.layout == FUNCTION_LAYOUT_DESCRIPTOR and params.int_words < layout.ints:
+        params.int_words = layout.ints
     var what = "RuntimeError: mojolearn core: the call layout of " + layout.path + " "
     if params.words != words:
         raise Error(what + "packs " + String(params.words) + " param words, its request has " + String(words))

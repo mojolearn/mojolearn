@@ -1179,7 +1179,8 @@ struct SchemaEstimator(Movable):
     # a FUNCTION's params (lane W2-CORE, audit-p3-f1b ONE LIST row 6 / F1 S4 / F2a's extension): words 0 .. int_words - 1
     # are the request's INT slots, so a union form's word written there holds the Int64 BITS of its value (an INT
     # value's exact integer, a spelling's code, a constant), as every {"int": k} pack does; 0 (every estimator): every
-    # form word is a plain float64, as before. GEN emits `e.int_words = <ints>` for a function's params
+    # form word is a plain float64, as before. core/function_call.mojo `function_plan_make` sets it to the layout's
+    # ints once per plan (lane AUDIT-W2-CORE: no generator line; a table that emits it gets the same value)
     var int_words: Int
 
     def __init__(out self, var name: String, family: Int, kind: Int, words: Int):
