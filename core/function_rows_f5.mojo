@@ -47,7 +47,7 @@ from pmx.native_device import pmx_native_v1
 comptime FN_F5_ROUTE_TABLES = "mojolearn.astro.functions.v1, mojolearn.pde.functions.v1, mojolearn.portfolio.functions.v1, mojolearn.pharmadev.functions.v1, mojolearn.mcrisk.functions.v1, mojolearn.optimize.functions.v1, mojolearn.pharmacometrics.functions.v1"
 
 #: the companion slot of each typed entry (its request's address of the column's family table)
-comptime _ASTRO_TABLE_SLOT = 12
+comptime _ASTRO_TABLE_SLOT = 6  # audit-p3-f5: inputs 0..5, table 6, texts 7 8 (outputs are entry-minted)
 comptime _PDE_TABLE_SLOT = 7
 comptime _PORTFOLIO_TABLE_SLOT = 12
 comptime _PHARMADEV_TABLE_SLOT = 22
