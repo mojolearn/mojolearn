@@ -36,6 +36,13 @@ function params_of(case, extra::Pair{Symbol}...)
     return params
 end
 model_of(est, params) = Estimator{Symbol(est)}(; params...)
+# whether the core has the method (capi/mojolearn_core.h mojolearn_estimator_method: every output pointer may be NULL;
+# an unknown method is refused in Python's AttributeError words)
+core_has(est, name) = ccall(Mojolearn._fp_estimator_method[], Int64,
+                            (Cstring, Cstring, Int64, Ptr{UInt8}, Int64, Ptr{Int64}, Ptr{Int64}, Ptr{Int64}, Ptr{Int64},
+                             Ptr{Int64}, Ptr{Int64}, Ptr{Int64}, Ptr{Int64}),
+                            est, name, 0, C_NULL, 0, C_NULL, C_NULL, C_NULL, C_NULL, C_NULL, C_NULL, C_NULL,
+                            C_NULL) == 0
 
 # the y of a case's fit: the fixture's class numbers as numeric labels (the core encodes them) for a classifier, the
 # fixture's targets for a regressor
@@ -132,10 +139,18 @@ end
             @test fitted.classes_ == Int64[0, 1]
             @test_throws ArgumentError fit!(model_of(est, params_of(case)), X, ["c$c" for c in fx.y_codes])
         end
-        if case.targets > 0 && "predict" in Mojolearn._methods(typeof(model_of(est, params_of(case))))
+        if case.targets > 0
+            # the fit takes two targets; one prediction column per target where the estimator has a predict
+            # (`targets` is set from the fit's y alone, tools/ops/gen_member_schema.py admit_cases: UMAP's supervised
+            # fit takes a target axis and UMAP has no predict, as in Python); a predict the core has and the generated
+            # wrappers do not offer is a failure
             Y = hcat(fx.y, 2 .* fx.y)
             fitted = fit!(model_of(est, params_of(case)), X, Y)
-            @test size(predict(fitted, X)) == (fx.rows, 2)
+            if "predict" in Mojolearn._methods(typeof(fitted))
+                @test size(predict(fitted, X)) == (fx.rows, 2)
+            else
+                @test !core_has(est, "predict")
+            end
             if haskey(Mojolearn._attributes(typeof(fitted)), "intercept_")
                 @test length(fitted.intercept_) == 2
             else

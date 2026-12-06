@@ -655,6 +655,8 @@ const _NO_ARR = _Arr(nothing, 0, 0, _DTYPE_F32, false)
 _data_ptr(::Nothing) = C_NULL
 _data_ptr(A::Array) = Ptr{Cvoid}(pointer(A))
 _data_ptr(A::AbstractArray) = Ptr{Cvoid}(Base.unsafe_convert(Ptr{eltype(A)}, A))
+# a permutation moves no element: its first element is its parent's first (the parent kept alive through A)
+_data_ptr(A::PermutedDimsArray) = _data_ptr(parent(A))
 # called inside the GC.@preserve of `a.data` only
 _ptr(a::_Arr) = _data_ptr(a.data)
 
@@ -670,6 +672,11 @@ function _strides(X::AbstractArray)
         nothing
     end
 end
+# A PermutedDimsArray (the row-major form of a Matrix) has strides when its parent has a pointer. The generic probe
+# above did not answer it on the Julia 1.13 run (the row-major X of test/runtests.jl "arrays" was copied; Base's
+# `unsafe_convert(Ptr{T}, ::PermutedDimsArray)` is not what ccall uses since the cconvert / unsafe_convert split), so
+# it is asked of its parent here, without raising; its pointer is its parent's (_data_ptr).
+_strides(X::PermutedDimsArray) = _strides(parent(X)) === nothing ? nothing : strides(X)
 
 function _matrix_arg(X, arg::AbstractString)
     if !(X isa AbstractMatrix)
