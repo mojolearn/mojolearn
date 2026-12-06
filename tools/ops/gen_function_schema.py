@@ -69,7 +69,10 @@ FILE_KEYS = {"module", "functions", "source", "note"}
 FUNCTION_KEYS = {"name", "python", "doc", "signature", "devices", "modes", "entry", "arrays", "params", "outputs",
                  "takes_estimator", "fixture", "conformance", "c_pending", "note",
                  # F0 (p3-f0-RESULT.md CONTRACT DEVIATIONS 1-2)
-                 "dims", "result_object", "mismatch_text", "fixed", "mode_word"}
+                 "dims", "result_object", "mismatch_text", "fixed", "mode_word",
+                 # the F0 audit's contract table (p3-f0-audit-RESULT.md; lane RECONCILE): a shape symbol a param gives,
+                 # a TEXT param lent by address, the element count of a value lent by address
+                 "dim_params", "texts", "aux_counts"}
 FUNCTION_REQUIRED = ("name", "python", "doc", "signature", "devices", "modes", "entry", "arrays", "params", "outputs")
 ENTRY_KEYS = {"table", "operation", "host", "device", "layout", "addresses", "ints", "floats", "words"}
 #: core/function_call.mojo FUNCTION_LAYOUT_*
@@ -77,15 +80,21 @@ LAYOUTS = {"descriptor": 0, "words": 1}
 #: each layout's pack kinds for a param ("address": a value lent as an array, descriptor only)
 PARAM_PACKS = {"descriptor": ("int", "float", "address"), "words": ("word",)}
 ARRAY_KEYS = {"name", "role", "dtypes", "shape", "optional", "cast", "pack", "dtype_pack", "finite_text", "dtype_text",
-              "shape_text", "doc"}
+              "shape_text", "doc",
+              # the F0 audit (lane RECONCILE): the dtypes the core casts, the emptiness rule, an array written in place
+              "cast_from", "min_rows", "inplace"}
 #: core/function_call.mojo FUNCTION_DTYPE_*: the dtypes an array's entry takes AS GIVEN, a mask
 ARRAY_DTYPE_MASK = {"F32": 1, "F64": 2, "I32": 4, "I64": 8, "labels": 64}
 #: the MEMBER dtype codes (core/member_abi.mojo) of a cast target and of an output
 MEMBER_DTYPES = ("F32", "F64", "I32", "I64")
-#: core/function_call.mojo FUNCTION_RANK_1_OR_2 ("[n] or [n,k]")
-RANK_1_OR_2 = 3
+#: core/function_call.mojo FUNCTION_RANK_MAX (ABI 9's array words: a rank 0-8 and a shape; lane RECONCILE)
+RANK_MAX = 8
+#: core/function_call.mojo FUNCTION_RANK_1_OR_2 ("[n] or [n,k]"): outside 0 .. RANK_MAX (it was 3, now a real rank)
+RANK_1_OR_2 = 12
 OUTPUT_KEYS = {"name", "kind", "dtype", "shape", "pack", "result", "capacity", "elements", "bound", "count",
-               "count_minus", "hidden", "doc"}
+               "count_minus", "hidden", "doc",
+               # the F0 audit (lane RECONCILE): the output exists only while a packed int param holds a value
+               "when"}
 #: spec 4.2 / F0: before any array is read (construct, fit), after the shapes (fit_x, fit_xy), after the contents
 FUNCTION_STAGES = ("construct", "fit", "fit_x", "fit_xy", "fit_data")
 #: estimator-param keys that name NEW words or core functions an estimator has and a function does not
@@ -95,8 +104,11 @@ SURFACE_PLACEHOLDERS = {"fn", "name", "dim", "expected", "got", "dtype"}
 CONFORMANCE_KEYS = {"refusal", "note"}
 REFUSAL_KEYS = {"param", "kind", "value", "text"}
 SYMBOL_RE = re.compile(r"^[a-z][a-z0-9_]*$")
-SHAPE_RE = re.compile(r"^\[([a-z][a-z0-9_]*)(?:,([a-z][a-z0-9_]*))?\](?: or \[([a-z][a-z0-9_]*),([a-z][a-z0-9_]*)\])?$")
-BOUND_RE = re.compile(r"^(?:(\d+)|([a-z][a-z0-9_]*)(?: \* (\d+))?(?: \+ (\d+))?)$")
+#: "[]" (rank 0), "[a]" .. "[a,b,c,...]" (rank 1 .. RANK_MAX), or "[n] or [n,k]" (RANK_1_OR_2)
+SHAPE_RE = re.compile(r"^\[((?:[a-z][a-z0-9_]*)(?:,[a-z][a-z0-9_]*)*)?\]$")
+SHAPE_OR_RE = re.compile(r"^\[([a-z][a-z0-9_]*)\] or \[([a-z][a-z0-9_]*),([a-z][a-z0-9_]*)\]$")
+#: "<count>", or "<symbol>[ * m][ // d][ + a]" (the F0 audit's divisor: rfft's "n // 2 + 1")
+BOUND_RE = re.compile(r"^(?:(\d+)|([a-z][a-z0-9_]*)(?: \* (\d+))?(?: // (\d+))?(?: \+ (\d+))?)$")
 PYTHON_FILE_RE = re.compile(r"^(bindings/mojolearn/[A-Za-z0-9_/]+\.py)(?: ([A-Za-z_][A-Za-z0-9_]*))?$")
 PUBLIC_PATH_RE = re.compile(r"^(mojolearn\.)?([a-z_][a-z0-9_]*\.)*[A-Za-z_][A-Za-z0-9_]*$")
 MODULE_RE = re.compile(r"^([a-z_][a-z0-9_]*(\.[a-z_][a-z0-9_]*)*)?$")
@@ -229,6 +241,9 @@ def check_function(gen, f):
         for kind, index in gen.param_packs(p):
             req.take(kind, index, "param " + str(p.get("name")))
     check_fixed(gen, f, where, req)
+    check_dim_params(gen, f, where, req)
+    check_texts_lent(gen, f, where, req)
+    check_aux_counts(gen, f, where, req)
     names = [a.get("name") for a in f["arrays"] if isinstance(a, dict)]
     for k, a in enumerate(f["arrays"]):
         check_array(gen, f, a, "%s array %s" % (where, a.get("name") if isinstance(a, dict) else k), req)
@@ -455,17 +470,27 @@ def check_fixed(gen, f, where, req):
 
 
 def shape_dims(shape):
-    """(rank, dim0, dim1) symbols of an array / output shape: "[n]" (1, n, None), "[n,d]" (2, n, d), "[n] or [n,k]"
-    (RANK_1_OR_2, n, k); None when it is none of them."""
-    m = SHAPE_RE.match(shape) if isinstance(shape, str) else None
+    """(rank, [the symbol of each axis]) of an array / output shape (ABI 9 ranks, lane RECONCILE): "[]" (0, []),
+    "[n]" (1, [n]), "[n,d]" (2, [n, d]), "[n,h,w,c]" (4, [n, h, w, c]) up to RANK_MAX axes, "[n] or [n,k]"
+    (RANK_1_OR_2, [n, k]); None when it is none of them."""
+    if not isinstance(shape, str):
+        return None
+    m = SHAPE_OR_RE.match(shape)
+    if m:
+        a, c, d = m.groups()
+        return (RANK_1_OR_2, [a, d]) if c == a else None
+    m = SHAPE_RE.match(shape)
     if not m:
         return None
-    a, b, c, d = m.groups()
-    if c is not None:
-        if b is not None or c != a:
-            return None
-        return RANK_1_OR_2, a, d
-    return (2, a, b) if b is not None else (1, a, None)
+    symbols = m.group(1).split(",") if m.group(1) else []
+    if len(symbols) > RANK_MAX:
+        return None
+    return len(symbols), symbols
+
+
+def axis_symbol(dims, k):
+    """Axis k's symbol of a `shape_dims` answer (None past its axes)."""
+    return dims[1][k] if dims is not None and k < len(dims[1]) else None
 
 
 def check_texts(gen, x, w, f, keys):
@@ -491,15 +516,33 @@ def check_array(gen, f, a, w, req):
         dtypes = []
     dims = shape_dims(a.get("shape"))
     if dims is None:
-        gen.problem(w, "shape is \"[n]\", \"[n,d]\" or \"[n] or [n,k]\" over the dims' symbols")
+        gen.problem(w, "shape is \"[]\", \"[n]\", \"[n,d]\", ... (at most %d axes) or \"[n] or [n,k]\" over the dims' "
+                       "symbols" % RANK_MAX)
     else:
-        for sym in dims[1:]:
-            if sym is not None and sym not in (f.get("dims") or {}):
+        for sym in dims[1]:
+            if sym not in (f.get("dims") or {}):
                 gen.problem(w, "shape names %r, not a symbol of dims" % sym)
     if "optional" in a and not isinstance(a["optional"], bool):
         gen.problem(w, "optional is true / false")
     if "cast" in a and a["cast"] not in MEMBER_DTYPES:
         gen.problem(w, "cast is the dtype the core casts any other array to once (%s)" % " / ".join(MEMBER_DTYPES))
+    # the F0 audit (core/function_call.mojo FunctionArraySpec cast_from / min_rows / inplace; lane RECONCILE)
+    if "cast_from" in a:
+        cf = a["cast_from"]
+        if "cast" not in a:
+            gen.problem(w, "cast_from goes with cast (the dtypes the core casts to it)")
+        if not isinstance(cf, list) or not cf or not set(cf) <= set(MEMBER_DTYPES) or len(set(cf)) != len(cf):
+            gen.problem(w, "cast_from is a nonempty list of %s (the dtypes cast; any other is refused with "
+                           "dtype_text)" % " / ".join(MEMBER_DTYPES))
+    if "min_rows" in a and (not gen._is_int(a["min_rows"]) or a["min_rows"] < 0):
+        gen.problem(w, "min_rows is a row count (fewer rows refused with shape_text)")
+    if "inplace" in a:
+        if a["inplace"] is not True:
+            gen.problem(w, "inplace takes true (the entry writes the caller's buffer)")
+        elif a.get("optional"):
+            gen.problem(w, "an inplace array is not optional")
+        elif "cast" in a:
+            gen.problem(w, "an inplace array is never cast (the entry writes the caller's own buffer): no cast")
     if "doc" in a and not isinstance(a["doc"], str):
         gen.problem(w, "doc is text")
     check_texts(gen, a, w, f, ("finite_text", "dtype_text", "shape_text"))
@@ -532,13 +575,16 @@ def check_output(gen, f, o, w, req, outs):
     shape = o.get("shape")
     if kind == "scalar" and shape is not None:
         gen.problem(w, "a scalar output has no shape (it goes to `values`)")
+    dims = None
     if shape is not None or kind == "array":
         dims = shape_dims(shape)
-        if dims is None or dims[0] == RANK_1_OR_2:
-            gen.problem(w, "an %s output's shape is \"[a]\" or \"[a,b]\" over the dims' symbols" % kind)
+        if dims is None or dims[0] == RANK_1_OR_2 or dims[0] == 0:
+            gen.problem(w, "an %s output's shape is \"[a]\", \"[a,b]\", ... (at most %d axes) over the dims' symbols"
+                        % (kind, RANK_MAX))
+            dims = None
         else:
-            for sym in dims[1:]:
-                if sym is not None and sym not in (f.get("dims") or {}):
+            for sym in dims[1]:
+                if sym not in (f.get("dims") or {}):
                     gen.problem(w, "shape names %r, not a symbol of dims" % sym)
     if ("pack" in o) == ("result" in o):
         gen.problem(w, "an output goes to its \"pack\" ({\"address\": k}) or to the entry's \"result\" word, one of "
@@ -564,15 +610,26 @@ def check_output(gen, f, o, w, req, outs):
         if "count" not in o:
             gen.problem(w, "a data output gives its \"count\" ({\"output\": <hidden output>, \"at\": i} or "
                            "\"result\")")
-    for key in ("bound", "count", "count_minus"):
+    for key in ("count", "count_minus"):
         if key in o and kind != "data":
             gen.problem(w, "%s belongs to a data output" % key)
+    if "bound" in o and kind not in ("data", "array"):
+        gen.problem(w, "bound belongs to a data output (its rows' bound) or an array output (its rows from its first "
+                       "symbol)")
     if "bound" in o:
         m = BOUND_RE.match(o["bound"]) if isinstance(o["bound"], str) else None
         if not m:
-            gen.problem(w, "bound is \"<symbol>\", \"<symbol> * m + a\" or a count")
+            gen.problem(w, "bound is \"<symbol>\", \"<symbol> * m // d + a\" or a count")
         elif m.group(2) and m.group(2) not in (f.get("dims") or {}):
             gen.problem(w, "bound names %r, not a symbol of dims" % m.group(2))
+        elif m.group(4) is not None and int(m.group(4)) < 1:
+            gen.problem(w, "bound's divisor is at least 1")
+        elif kind == "array" and (not m.group(2) or m.group(2) != axis_symbol(dims, 0)):
+            # core/function_call.mojo `function_output_shape`: an ARRAY's rows are dims[dim0] * mul // div + add
+            gen.problem(w, "an array output's bound names its shape's first symbol (rfft: shape \"[m]\", bound "
+                           "\"m // 2 + 1\")")
+    if "when" in o:
+        check_when(gen, f, o["when"], w, req)
     if "count" in o:
         c = o["count"]
         if c != "result" and not (isinstance(c, dict) and set(c) == {"output", "at"} and c.get("output") in outs
@@ -587,6 +644,107 @@ def check_output(gen, f, o, w, req, outs):
         gen.problem(w, "count_minus is a count")
     if "doc" in o and not isinstance(o["doc"], str):
         gen.problem(w, "doc is text")
+
+
+def param_int_slots(gen, f, req):
+    """{int slot (or word): param name} of the params packed into an int target ({"int": k}; {"word": k} with the
+    words layout): what `when` and `dim_params` may read (core/function_call.mojo: the slot is read after the
+    params are packed, so it must be a param's, never one a dim, an output or a route word writes)."""
+    kind = "word" if req.layout == "words" else "int"
+    out = {}
+    for p in f["params"]:
+        if isinstance(p, dict):
+            for k, index in gen.param_packs(p):
+                if k == kind and gen._is_int(index):
+                    out[index] = p.get("name")
+    return out
+
+
+def check_when(gen, f, when, w, req):
+    """An output's `when` (the F0 audit): {"int": k, "equals": v} or {"int": k, "not": v} ({"word": k} with the
+    words layout): the output exists in a call only while that param's packed int equals (or differs from) v."""
+    kind = "word" if req.layout == "words" else "int"
+    ops = [x for x in ("equals", "not") if isinstance(when, dict) and x in when]
+    if not isinstance(when, dict) or len(ops) != 1 or set(when) != {kind, ops[0]} or not gen._is_int(when.get(kind)) \
+            or not gen._is_int(when[ops[0]]):
+        gen.problem(w, "when is {\"%s\": k, \"equals\": v} or {\"%s\": k, \"not\": v}" % (kind, kind))
+        return
+    if when[kind] not in param_int_slots(gen, f, req):
+        gen.problem(w, "when reads %s %d, which no param packs (an output's condition reads a param's int)"
+                    % (kind, when[kind]))
+
+
+def check_dim_params(gen, f, where, req):
+    """`dim_params` (the F0 audit): {symbol: {"int": k, "fallback": symbol or null}}: the symbol takes the param's
+    packed int at k when it is >= 0, else the fallback symbol's value (fft's n: the input's length)."""
+    dp = f.get("dim_params", {})
+    kind = "word" if req.layout == "words" else "int"
+    symbols = f.get("dims") or {}
+    if not isinstance(dp, dict):
+        gen.problem(where, "dim_params is {symbol: {\"%s\": k, \"fallback\": symbol}}" % kind)
+        return
+    slots = param_int_slots(gen, f, req)
+    for sym, spec in dp.items():
+        w = "%s dim_params %s" % (where, sym)
+        if sym not in symbols:
+            gen.problem(w, "%r is not a symbol of dims" % sym)
+        if not isinstance(spec, dict) or not set(spec) <= {kind, "fallback"} or not gen._is_int(spec.get(kind)):
+            gen.problem(w, "is {\"%s\": k, \"fallback\": symbol or null}" % kind)
+            continue
+        if spec[kind] not in slots:
+            gen.problem(w, "reads %s %d, which no param packs" % (kind, spec[kind]))
+        fb = spec.get("fallback")
+        if fb is not None and (fb not in symbols or fb == sym):
+            gen.problem(w, "fallback %r is another symbol of dims" % (fb,))
+
+
+def check_texts_lent(gen, f, where, req):
+    """`texts` (the F0 audit): [{"param": <a TEXT param>, "address": k, "length": {"int": j}}] (words layout:
+    {"word": k}, {"word": j}): the param's UTF-8 bytes lent by address and their byte count."""
+    lent = f.get("texts", [])
+    if not isinstance(lent, list):
+        gen.problem(where, "texts is a list of {\"param\", \"address\", \"length\"}")
+        return
+    names = {p.get("name"): p for p in f["params"] if isinstance(p, dict)}
+    at = "word" if req.layout == "words" else "address"
+    ik = "word" if req.layout == "words" else "int"
+    for k, t in enumerate(lent):
+        w = "%s texts[%d]" % (where, k)
+        if not isinstance(t, dict) or not set(t) <= {"param", at, "length"} or at not in t or "param" not in t:
+            gen.problem(w, "is {\"param\": name, \"%s\": k, \"length\": {\"%s\": j}}" % (at, ik))
+            continue
+        p = names.get(t["param"])
+        if p is None:
+            gen.problem(w, "param %r is not a param of the function" % (t["param"],))
+        elif "str" not in set(str(p.get("value", "")).split("|")):
+            gen.problem(w, "param %r takes no str (a lent text is a TEXT value)" % t["param"])
+        if not gen._is_int(t[at]) or t[at] < 0:
+            gen.problem(w, "%s is a word index" % at)
+        else:
+            req.take(at, t[at], "text %s" % t["param"])
+        if "length" in t:
+            int_target(gen, t["length"], w, req, "text %s length" % t["param"])
+
+
+def check_aux_counts(gen, f, where, req):
+    """`aux_counts` (the F0 audit): [{"address": k, "count": {"int": j}}]: the element count of the value a param
+    lends at address k ({"address": k} pack), into int j (descriptor layout only)."""
+    counts = f.get("aux_counts", [])
+    if not isinstance(counts, list):
+        gen.problem(where, "aux_counts is a list of {\"address\": k, \"count\": {\"int\": j}}")
+        return
+    lent = {index for p in f["params"] if isinstance(p, dict) for k, index in gen.param_packs(p) if k == "address"}
+    for k, c in enumerate(counts):
+        w = "%s aux_counts[%d]" % (where, k)
+        if req.layout != "descriptor":
+            gen.problem(w, "a words entry lends no value by address")
+            continue
+        if not isinstance(c, dict) or set(c) != {"address", "count"} or not gen._is_int(c.get("address")):
+            gen.problem(w, "is {\"address\": k, \"count\": {\"int\": j}}")
+            continue
+        if c["address"] not in lent:
+            gen.problem(w, "address %d is no param's {\"address\": k} pack" % c["address"])
+        int_target(gen, c["count"], w, req, "aux_counts[%d] count" % k)
 
 
 def check_signature_names(gen, f, where):
@@ -671,13 +829,23 @@ def manifest_function(gen, f):
     return {"name": f["name"], "module": f["_module"], "path": f["_path"], "doc": f["doc"],
             "devices": list(f["devices"]), "modes": list(f["modes"]), "c_pending": f.get("c_pending"),
             "signature": signature, "params": params,
-            "arrays": [{"name": a["name"], "role": a["role"], "dtypes": list(a["dtypes"]), "cast": a.get("cast"),
-                        "shape": a["shape"], "rank": shape_dims(a["shape"])[0],
-                        "optional": bool(a.get("optional"))} for a in f["arrays"]],
+            "arrays": [manifest_array(a) for a in f["arrays"]],
             "outputs": [{"name": o["name"], "kind": o["kind"], "dtype": o["dtype"], "shape": o.get("shape"),
-                         "rank": output_rank(o)} for o in f["outputs"] if not o.get("hidden")],
+                         "rank": output_rank(o), "conditional": "when" in o}
+                        for o in f["outputs"] if not o.get("hidden")],
             "takes_estimator": bool(f.get("takes_estimator")), "result_object": bool(f.get("result_object")),
             "fixture": f.get("fixture")}
+
+
+def manifest_array(a):
+    """An array's manifest entry: its rank an int 0 .. RANK_MAX, or [1, 2] for "[n] or [n,k]" (the NN surface's
+    C54 form: docs/plans/C_LIBRARY_NN_SURFACE.md), `inplace` (the call writes the caller's buffer) and the dtypes
+    the core casts (`cast_from`, default all four when `cast` is given)."""
+    rank = shape_dims(a["shape"])[0]
+    return {"name": a["name"], "role": a["role"], "dtypes": list(a["dtypes"]), "cast": a.get("cast"),
+            "cast_from": list(a.get("cast_from", MEMBER_DTYPES)) if "cast" in a else [],
+            "shape": a["shape"], "rank": [1, 2] if rank == RANK_1_OR_2 else rank,
+            "optional": bool(a.get("optional")), "inplace": bool(a.get("inplace"))}
 
 
 def output_rank(o):
@@ -701,8 +869,8 @@ from core.member_schema_types import (
 %s
 )
 from core.function_call import (
-    FunctionLayout, FunctionArraySpec, FunctionOutputSpec, FUNCTION_DTYPE_F32, FUNCTION_DTYPE_F64, FUNCTION_DTYPE_I32,
-    FUNCTION_DTYPE_I64, FUNCTION_DTYPE_LABELS,
+    FunctionLayout, FunctionArraySpec, FunctionOutputSpec, FunctionTextSpec, FUNCTION_DTYPE_F32, FUNCTION_DTYPE_F64,
+    FUNCTION_DTYPE_I32, FUNCTION_DTYPE_I64, FUNCTION_DTYPE_LABELS, FUNCTION_RANK_1_OR_2,
 )
 '''
 
@@ -779,24 +947,36 @@ def layout_lines(gen, i, f, abi, texts):
         pack = f["dims"][sym]
         out.append("    lay.dims.append(String(%s))" % gen.mojo_str(sym))
         out.append("    lay.dim_slots.append(%d)" % (next(iter(pack.values())) if pack else -1))
+    if f.get("dim_params"):
+        # the F0 audit: a symbol a packed int param gives (else its fallback symbol's value); one entry per symbol
+        for sym in dims:
+            spec = f["dim_params"].get(sym)
+            slot = next(x for key, x in spec.items() if key != "fallback") if spec else -1
+            fb = spec.get("fallback") if spec else None
+            out.append("    lay.dim_param_slots.append(%d)" % slot)
+            out.append("    lay.dim_fallback.append(%d)" % (dims.index(fb) if fb is not None else -1))
     for k, a in enumerate(f["arrays"]):
-        rank, d0, d1 = shape_dims(a["shape"])
+        rank, symbols = shape_dims(a["shape"])
         v = "a%d" % k
-        out.append("    var %s = FunctionArraySpec(String(%s), %s, %d, %d, %d)" % (
-            v, gen.mojo_str(a["name"]), array_mask(a["dtypes"]), abi[a["cast"]] if "cast" in a else -1, rank,
-            next(iter(a["pack"].values()))))
+        out.append("    var %s = FunctionArraySpec(String(%s), %s, %d, %s, %d)" % (
+            v, gen.mojo_str(a["name"]), array_mask(a["dtypes"]), abi[a["cast"]] if "cast" in a else -1,
+            rank_word(rank), next(iter(a["pack"].values()))))
         out.append("    %s.role = String(%s)" % (v, gen.mojo_str(a["role"])))
         if a.get("optional"):
             out.append("    %s.optional = True" % v)
-        out.append("    %s.dim0 = %d" % (v, dims.index(d0)))
-        if d1 is not None:
-            out.append("    %s.dim1 = %d" % (v, dims.index(d1)))
+        out += axes_lines(v, symbols, dims)
         if "dtype_pack" in a:
             out.append("    %s.dtype_slot = %d" % (v, next(iter(a["dtype_pack"].values()))))
         for key in ("finite_text", "dtype_text", "shape_text"):
             if key in a:
                 out.append("    %s.%s = %s" % (v, key, texts.add("%s_%s_%s" % (tname, gen._what(a["name"]),
                                                                                key.upper()), a[key])))
+        if "cast_from" in a:
+            out.append("    %s.cast_from = %s" % (v, array_mask(a["cast_from"])))
+        if a.get("min_rows"):
+            out.append("    %s.min_rows = %d" % (v, a["min_rows"]))
+        if a.get("inplace"):
+            out.append("    %s.inplace = True" % v)
         out.append("    lay.arrays.append(%s^)" % v)
     names = [o["name"] for o in f["outputs"]]
     for k, o in enumerate(f["outputs"]):
@@ -810,9 +990,7 @@ def layout_lines(gen, i, f, abi, texts):
         if "capacity" in o:
             out.append("    %s.capacity_slot = %d" % (v, next(iter(o["capacity"].values()))))
         if dims_o is not None:
-            out.append("    %s.dim0 = %d" % (v, dims.index(dims_o[1])))
-            if dims_o[2] is not None:
-                out.append("    %s.dim1 = %d" % (v, dims.index(dims_o[2])))
+            out += axes_lines(v, dims_o[1], dims)
         if "elements" in o:
             out.append("    %s.elements = %d" % (v, o["elements"]))
         if "bound" in o:
@@ -820,11 +998,22 @@ def layout_lines(gen, i, f, abi, texts):
             if m.group(1):
                 out.append("    %s.bound_add = %d" % (v, int(m.group(1))))
             else:
-                out.append("    %s.bound_dim = %d" % (v, dims.index(m.group(2))))
+                if o["kind"] == "data":
+                    # an ARRAY's rows come from its dim0 (`function_output_shape`), a DATA output's from bound_dim
+                    out.append("    %s.bound_dim = %d" % (v, dims.index(m.group(2))))
                 if m.group(3):
                     out.append("    %s.bound_mul = %d" % (v, int(m.group(3))))
                 if m.group(4):
-                    out.append("    %s.bound_add = %d" % (v, int(m.group(4))))
+                    out.append("    %s.bound_div = %d" % (v, int(m.group(4))))
+                if m.group(5):
+                    out.append("    %s.bound_add = %d" % (v, int(m.group(5))))
+        if "when" in o:
+            w = o["when"]
+            slot = next(w[key] for key in ("int", "word") if key in w)
+            out.append("    %s.when_slot = %d" % (v, slot))
+            out.append("    %s.when_value = %d" % (v, w["equals"] if "equals" in w else w["not"]))
+            if "not" in w:
+                out.append("    %s.when_equal = False" % v)
         if "count" in o:
             if o["count"] == "result":
                 out.append("    %s.count_output = -1" % v)
@@ -846,7 +1035,35 @@ def layout_lines(gen, i, f, abi, texts):
         out.append("    lay.mismatch_text = %s" % texts.add(tname + "_MISMATCH", f["mismatch_text"]))
     if f.get("takes_estimator"):
         out.append("    lay.takes_estimator = True")
+    at = "word" if req["layout"] == "words" else "address"
+    ik = "word" if req["layout"] == "words" else "int"
+    for t in f.get("texts", []):
+        # the F0 audit: a TEXT param lent by address (core/function_call.mojo FunctionTextSpec(param, slot, length))
+        out.append("    lay.texts.append(FunctionTextSpec(String(%s), %d, %d))" % (
+            gen.mojo_str(t["param"]), t[at], t["length"][ik] if "length" in t else -1))
+    for c in f.get("aux_counts", []):
+        out.append("    lay.aux_count_index.append(%d)" % c["address"])
+        out.append("    lay.aux_count_slot.append(%d)" % c["count"]["int"])
     out.append("    return lay^")
+    return out
+
+
+def rank_word(rank):
+    """An array spec's rank as the table writes it: the number, or F0's FUNCTION_RANK_1_OR_2 for "[n] or [n,k]"."""
+    return "FUNCTION_RANK_1_OR_2" if rank == RANK_1_OR_2 else str(rank)
+
+
+def axes_lines(v, symbols, dims):
+    """An array's / output's axis symbols as F0's fields: dim0, dim1, then `axes` for every axis past the second (a
+    rank > 2 shape; lane RECONCILE, ABI 9 ranks)."""
+    out = []
+    for k, sym in enumerate(symbols):
+        if k == 0:
+            out.append("    %s.dim0 = %d" % (v, dims.index(sym)))
+        elif k == 1:
+            out.append("    %s.dim1 = %d" % (v, dims.index(sym)))
+        else:
+            out.append("    %s.axes.append(%d)" % (v, dims.index(sym)))
     return out
 
 

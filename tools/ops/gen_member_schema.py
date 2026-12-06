@@ -912,6 +912,11 @@ def check_param(e, p, j, where, ctx):
     if "matrix_words" in kinds or "aux" in kinds:
         if not accepts(p, "array"):
             problem(where, "matrix_words / aux pack an array value (type array or a union with an array form)")
+    if "address" in kinds and not (accepts(p, "array") or t in ("numbers", "number_list", "int_list")):
+        # a FUNCTION param lent by address (pass 3, gen_function_schema.py: SCHEMA_PACK_AUX, read by the reader's
+        # array and list paths, core/member_schema.mojo; lane RECONCILE)
+        problem(where, "address packs an array or a list value (type array, a union with an array form, numbers, "
+                       "number_list or int_list)")
     if "count_tail" in kinds and t not in ("number_list", "int_list", "numbers", "union"):
         problem(where, "count_tail packs a list (number_list / int_list)")
     if "words" in kinds and not (t in ("numbers", "union", "hook")
@@ -956,8 +961,9 @@ def check_param(e, p, j, where, ctx):
         problem(where, "dict_keys is labels / text")
     if "dict_keys" in p and not accepts(p, "dict"):
         problem(where, "dict_keys belongs to a param taking a dict")
-    if t == "array" and not (kinds and set(kinds) <= {"matrix_words", "aux"}):
-        problem(where, "an array param packs matrix_words or aux (C5)")
+    if t == "array" and not (kinds and set(kinds) <= {"matrix_words", "aux", "address"}):
+        # ("address": a function param's array lent by address, SCHEMA_PACK_AUX: lane RECONCILE)
+        problem(where, "an array param packs matrix_words or aux (C5), a function's array param address")
     for key in ("truncate", "nan_refused", "float32", "integral_only", "text_of_any", "int_code", "truthy_otherwise",
                 "python_pending"):
         if key in p and p[key] is not True and not (key in ("truncate", "nan_refused", "float32") and p[key] is False):
@@ -1813,7 +1819,9 @@ def constant_problems(constants):
             if not isinstance(python, dict):
                 problems.append("%s.%s: form pairs, Python's is not a dict" % (c["module"], c["name"]))
                 continue
-            python = [[k, v] for k, v in python.items()]
+            # tuples, so `_as_json` turns each pair AND a tuple value into JSON lists (a list here was returned
+            # as it is, its tuple values never compared equal to the schema's lists: lane RECONCILE)
+            python = tuple((k, v) for k, v in python.items())
         shown = _as_json(python, "omitted" in c)
         if not _same_json(shown, c["value"]):
             problems.append("%s.%s: Python %r, schema %r" % (c["module"], c["name"], shown, c["value"]))

@@ -48,6 +48,17 @@ def astro_run_v1(address: Int, count: Int) -> Int:
     return 0
 '''
 ABI = {"F32": 0, "F64": 1, "I32": 2, "I64": 3}
+# a wider request for the F0 audit's keys and the ABI 9 ranks (lane RECONCILE)
+YENTRY = '''comptime YFAM_ABI = "mojolearn.yfam.v1"
+comptime YFAM_OPERATION_COUNT = 2
+comptime YFAM_ADDRESSES = 8
+comptime YFAM_INTS = 8
+comptime YFAM_FLOATS = 1
+
+
+def yfam_entry_v1(operation: Int) -> Int:
+    return 0
+'''
 
 
 @pytest.fixture
@@ -56,6 +67,7 @@ def repo(tmp_path, monkeypatch):
     (tmp_path / "core" / "x_entry.mojo").write_text(ENTRY)
     (tmp_path / "core" / "astro_plan.mojo").write_text(PLAN)
     (tmp_path / "core" / "astro_run.mojo").write_text(WORDS_ENTRY)
+    (tmp_path / "core" / "y_entry.mojo").write_text(YENTRY)
     (tmp_path / "capi" / "tests").mkdir(parents=True)
     monkeypatch.setattr(gen, "REPO", tmp_path)
     monkeypatch.setattr(fn, "REPO", tmp_path)
@@ -274,7 +286,8 @@ def test_table_emission(repo):
                  '    var a0 = FunctionArraySpec(String("y_true"), FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_LABELS, 1, 1, 0)',
                  "    a0.dim0 = 0",
                  "    a0.dtype_slot = 2", "    a0.finite_text = String(SCHEMA_TEXT_FN_METRICS_BETA_Y_TRUE_FINITE_TEXT)",
-                 '    var a1 = FunctionArraySpec(String("y_pred"), FUNCTION_DTYPE_F32, 0, 3, 1)', "    a1.dim1 = 1",
+                 '    var a1 = FunctionArraySpec(String("y_pred"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_1_OR_2, 1)',
+                 "    a1.dim1 = 1",
                  '    var o0 = FunctionOutputSpec(String("score"), 0, 1, 0, 2)',
                  '    var o1 = FunctionOutputSpec(String("curve"), 2, 1, 1, 3)', "    o1.bound_dim = 0",
                  "    o1.bound_add = 1", "    o1.count_output = -1", "    o1.count_minus = 1",
@@ -287,7 +300,10 @@ def test_table_emission(repo):
                  "comptime FUNCTION_INDEX_METRICS_BETA = 0", 'return String("metrics.beta")',
                  "def function_schema_params(index: Int) raises -> SchemaEstimator:",
                  "def function_schema_layout(index: Int) raises -> FunctionLayout:",
-                 "from core.function_call import FunctionLayout, FunctionArraySpec, FunctionOutputSpec"):
+                 # the HEAD's import block (lane RECONCILE: the lane's assertion named a one-line form the HEAD never
+                 # wrote: "from core.function_call import (" opens a block)
+                 "from core.function_call import (\n    FunctionLayout, FunctionArraySpec, FunctionOutputSpec, "
+                 "FunctionTextSpec,"):
         assert want in text, want
     header = fn.c_text(gen, [f], 7)
     assert '#define MOJOLEARN_FN_METRICS_BETA "metrics.beta"' in header and " *   output curve " in header
@@ -325,10 +341,14 @@ def test_manifest_and_conformance(repo):
     assert [s["name"] for s in m["signature"]] == ["y_true", "y_pred", "p"]
     assert m["signature"][2] == {"name": "p", "array": False, "keyword_only": True}
     assert m["params"][0]["keyword_only"] is True and m["params"][0]["name"] == "p"
+    # lane RECONCILE: "[n] or [n,k]" is the rank range [1, 2] (3 is a real rank under ABI 9); cast_from (all four
+    # when not given) and inplace are an adapter's to know
     assert m["arrays"][1] == {"name": "y_pred", "role": "y_pred", "dtypes": ["F32"], "cast": "F32",
-                              "shape": "[n] or [n,k]", "rank": 3, "optional": False}
+                              "cast_from": ["F32", "F64", "I32", "I64"], "shape": "[n] or [n,k]", "rank": [1, 2],
+                              "optional": False, "inplace": False}
     assert [o["name"] for o in m["outputs"]] == ["score", "curve", "per_row"]
-    assert m["outputs"][1] == {"name": "curve", "kind": "data", "dtype": "F64", "shape": None, "rank": 1}
+    assert m["outputs"][1] == {"name": "curve", "kind": "data", "dtype": "F64", "shape": None, "rank": 1,
+                               "conditional": False}
     case = fn.conformance_entry(gen, f)
     assert case["owes_fixture"] is True and case["fixture"] is None and case["twice"] is True
     assert case["refusal"] == {"param": "p", "kind": "str", "value": "bogus", "stage": "construct",
@@ -427,6 +447,103 @@ def test_function_params_take_the_pass3_readings(repo):
     assert found == [], found
     m = fn.manifest_function(gen, f)
     assert m["takes_estimator"] is True and m["params"][0]["reading"] == "estimator"
+
+
+def wide(**kw):
+    """The F0 audit's contract keys (p3-f0-audit-RESULT.md, the contract table) and ABI 9 ranks on one function: a
+    symbol a param gives (dim_params, fft's n), a rank-3 and a rank-0 array, cast_from / min_rows / inplace, an
+    array output sized "m // 2 + 1", two outputs on one param's value (`when`), a lent text and a lent value's
+    count. Every word apart: ints 0 b, 1 m, 2 n, 3 norm, 4 text length, 5 weights count, 6 / 7 capacities;
+    addresses 0 x, 1 out_buf, 2 program, 3 weights, 4 spectrum, 5 full, 6 total."""
+    ints = ["", "TypeError: i", "TypeError: i", "TypeError: no {repr}", "TypeError: no None"]
+    f = {"name": "gamma", "python": "fft.gamma", "doc": "G.",
+         "signature": ["x", "out_buf", "*", "n", "norm", "program", "weights"],
+         "devices": ["cpu"], "modes": ["identical"],
+         "entry": {"table": "mojolearn.yfam.v1", "operation": 1, "host": "core/y_entry.mojo yfam_entry_v1",
+                   "layout": "descriptor"},
+         "dims": {"b": {"int": 0}, "h": None, "w": None, "m": {"int": 1}},
+         "dim_params": {"m": {"int": 2, "fallback": "h"}},
+         "arrays": [{"name": "x", "role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64"],
+                     "shape": "[b,h,w]", "pack": {"address": 0}, "min_rows": 1},
+                    {"name": "out_buf", "role": "data", "dtypes": ["F64"], "shape": "[]", "pack": {"address": 1},
+                     "inplace": True}],
+         "params": [value("n", value="int", default=-1, kind_texts=ints, pack={"int": 2}),
+                    value("norm", value="int", default=0, kind_texts=ints, pack={"int": 3}),
+                    {"name": "program", "type": "program", "value": "str|None", "default": None,
+                     "stage": "construct", "doc": "P.",
+                     "kind_texts": ["TypeError: p", "TypeError: p", "TypeError: p", "", ""]},
+                    {"name": "weights", "type": "number_list", "value": "list|None", "default": None,
+                     "stage": "construct", "doc": "W.", "pack": {"address": 3},
+                     "kind_texts": ["TypeError: w", "TypeError: w", "TypeError: w", "TypeError: w", ""]}],
+         "texts": [{"param": "program", "address": 2, "length": {"int": 4}}],
+         "aux_counts": [{"address": 3, "count": {"int": 5}}],
+         "outputs": [{"name": "spectrum", "kind": "array", "dtype": "F64", "shape": "[m]", "bound": "m // 2 + 1",
+                      "pack": {"address": 4}, "capacity": {"int": 6}, "when": {"int": 3, "equals": 0}},
+                     {"name": "full", "kind": "array", "dtype": "F64", "shape": "[b,h,w]", "pack": {"address": 5},
+                      "capacity": {"int": 7}, "when": {"int": 3, "not": 0}},
+                     {"name": "total", "kind": "scalar", "dtype": "F64", "pack": {"address": 6}}]}
+    f.update(kw)
+    f.update({"_file": "fft.json", "_module": "fft", "_path": "fft.gamma"})
+    return f
+
+
+def test_f0_audit_keys_and_ranks(repo):
+    f = wide()
+    ok, found = checked(f)
+    assert ok and found == [], found
+    layout = fn.layout_lines(gen, 0, f, ABI, gen.Texts())
+    for want in ("    lay.dim_param_slots.append(-1)", "    lay.dim_param_slots.append(2)",
+                 "    lay.dim_fallback.append(1)",
+                 '    var a0 = FunctionArraySpec(String("x"), FUNCTION_DTYPE_F32, 0, 3, 0)', "    a0.dim0 = 0",
+                 "    a0.dim1 = 1", "    a0.axes.append(2)", "    a0.cast_from = FUNCTION_DTYPE_F64",
+                 "    a0.min_rows = 1",
+                 '    var a1 = FunctionArraySpec(String("out_buf"), FUNCTION_DTYPE_F64, -1, 0, 1)', "    a1.inplace = True",
+                 '    var o0 = FunctionOutputSpec(String("spectrum"), 1, 1, 1, 4)', "    o0.dim0 = 3",
+                 "    o0.bound_div = 2", "    o0.bound_add = 1", "    o0.when_slot = 3", "    o0.when_value = 0",
+                 '    var o1 = FunctionOutputSpec(String("full"), 1, 1, 3, 5)', "    o1.axes.append(2)",
+                 "    o1.when_equal = False",
+                 '    lay.texts.append(FunctionTextSpec(String("program"), 2, 4))',
+                 "    lay.aux_count_index.append(3)", "    lay.aux_count_slot.append(5)"):
+        assert want in layout, want
+    assert sum(1 for x in layout if x.startswith("    lay.dim_param_slots.append(")) == 4
+    assert "    o0.bound_dim = 3" not in layout and "    a1.dim0 = 0" not in layout
+    m = fn.manifest_function(gen, f)
+    assert (m["arrays"][0]["rank"], m["arrays"][0]["cast_from"], m["arrays"][1]["rank"],
+            m["arrays"][1]["inplace"]) == (3, ["F64"], 0, True)
+    assert [o["conditional"] for o in m["outputs"]] == [True, True, False]
+    assert [o["rank"] for o in m["outputs"]] == [1, 3, 0]
+    assert fn.shape_dims("[a,b,c,d,e,f,g,h,i]") is None and fn.shape_dims("[a,b,c,d,e,f,g,h]")[0] == 8
+
+
+WIDE_RULE_ZERO = [
+    ("when on no param", {"outputs": [dict(wide()["outputs"][0], when={"int": 6, "equals": 0})]},
+     "when reads int 6, which no param packs"),
+    ("when form", {"outputs": [dict(wide()["outputs"][0], when={"int": 3})]}, "when is {\"int\": k"),
+    ("dim_params fallback", {"dim_params": {"m": {"int": 2, "fallback": "z"}}}, "fallback 'z' is another symbol"),
+    ("dim_params slot", {"dim_params": {"m": {"int": 5}}}, "reads int 5, which no param packs"),
+    ("lent text of a number", {"texts": [{"param": "n", "address": 2, "length": {"int": 4}}]},
+     "param 'n' takes no str"),
+    ("aux count of no lent value", {"aux_counts": [{"address": 2, "count": {"int": 5}}]},
+     "address 2 is no param's"),
+    ("inplace optional", {"arrays": [wide()["arrays"][0], dict(wide()["arrays"][1], optional=True)]},
+     "an inplace array is not optional"),
+    ("cast_from without cast", {"arrays": [wide()["arrays"][0], dict(wide()["arrays"][1], inplace=None,
+                                                                      cast_from=["F32"])]},
+     "cast_from goes with cast"),
+    ("array bound symbol", {"outputs": [dict(wide()["outputs"][0], bound="b // 2 + 1")]},
+     "names its shape's first symbol"),
+    ("rank above 8", {"arrays": [dict(wide()["arrays"][0], shape="[b,h,w,b,h,w,b,h,w]"), wide()["arrays"][1]]},
+     "at most 8 axes"),
+    ("rank-0 output", {"outputs": [dict(wide()["outputs"][1], shape="[]")]}, "an array output's shape is"),
+]
+
+
+@pytest.mark.parametrize("what,change,want", WIDE_RULE_ZERO, ids=[c[0] for c in WIDE_RULE_ZERO])
+def test_f0_audit_keys_rule_zero(repo, what, change, want):
+    f = wide()
+    f.update(change)
+    _, found = checked(f)
+    assert any(want in x for x in found), found
 
 
 def test_repository_function_schemas_load():
