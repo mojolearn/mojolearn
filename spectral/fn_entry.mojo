@@ -232,13 +232,7 @@ def _spectral_embedding(a: _IP, q: _IP) raises:
 
 def _pseudotime(a: _IP, q: _IP, mut fields: List[ResultArray]) raises:
     comptime who = "diffusion_pseudotime"
-    # n_branchings first: branch detection (Scanpy's n_branchings > 0) is another algorithm (the door's order)
-    var n_branchings = q[13]
-    if n_branchings < 0:
-        raise Error("ValueError: " + who + ": n_branchings must be 0, got " + String(n_branchings))
-    if n_branchings > 0:
-        raise Error("NotImplementedError: " + who + ": n_branchings=" + String(n_branchings)
-                    + " (branch detection, Scanpy's tl.dpt n_branchings > 0) is not implemented; pass 0")
+    # the door's order (bindings/cfb_spectral_door.mojo:629-644): the map's class, where it lives, then n_branchings
     var entry = member_state_find(q[10])
     ref record = entry[].record
     if record.name != "DiffusionMap":
@@ -247,6 +241,13 @@ def _pseudotime(a: _IP, q: _IP, mut fields: List[ResultArray]) raises:
     if entry[].library != MEMBER_STATE_LIBRARY:
         raise Error("ValueError: " + who + ": the map was made by another Mojolearn library in this process (another"
                     + " column or mode); a query of a fitted map runs where the map lives: call it through that library")
+    # n_branchings: branch detection (Scanpy's n_branchings > 0) is another algorithm
+    var n_branchings = q[13]
+    if n_branchings < 0:
+        raise Error("ValueError: " + who + ": n_branchings must be 0, got " + String(n_branchings))
+    if n_branchings > 0:
+        raise Error("NotImplementedError: " + who + ": n_branchings=" + String(n_branchings)
+                    + " (branch detection, Scanpy's tl.dpt n_branchings > 0) is not implemented; pass 0")
     # ONE BODY (audit-p3-f7): the map's own pseudotime QUERY (lane N-SIGSPEC: spectral/diffmap_member.mojo
     # `diffmap_pseudotime`, reached as MEMBER_OP_PREDICT with MEMBER_FAMILY_QUERY on block DIFFMAP_PSEUDOTIME and the
     # option words [root, n_dcs, n_dcs given]): its refusals (not fitted, eigenvalue count, root, n_dcs, no finite
