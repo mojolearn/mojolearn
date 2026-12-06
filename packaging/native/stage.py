@@ -13,8 +13,10 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools"))
 from bincache import EXTERNAL_TOP, parse_imports, resolve  # noqa: E402
 
-#: The Python adapter's tree as a module prefix (and the folded providers.python); see sources().
-ADAPTER_TOPS = ("bindings", "providers")
+#: The adapter trees a native closure must not reach, as module prefixes: the Python adapter (bindings/, where
+#: providers/python/ folded in) and the C library root (capi/, lane CAPI: its @export functions are the C
+#: adapter's, not the Mojo package's). The Mojo adapter (mojo_api/, lane MOJOAPI) is core-side and may be packaged.
+ADAPTER_TOPS = ("bindings", "providers", "capi")
 
 
 def sources(root, entries):
@@ -35,7 +37,7 @@ def sources(root, entries):
             # The core never imports the Python adapter (bindings/, where providers/python/ folded in; lane SPLIT,
             # 2026-12-05): a native distribution that reached it would carry adapter code.
             if module.split(".")[0] in ADAPTER_TOPS:
-                raise ValueError(f"Python adapter dependency in {path.relative_to(root)}: {module}")
+                raise ValueError(f"adapter dependency in {path.relative_to(root)}: {module}")
             # bincache's conservative resolver can return a parent initializer
             # even when the final module is absent. A distributor must refuse
             # that case rather than emit a package with a broken import.
