@@ -23,7 +23,7 @@ from seqmc.pf import (
     PF_OCONST, PF_SX, PF_SY, PF_WORDS, PT_B, PT_N, PT_T, PT_DX, PT_DY, PT_OBS, PT_AUX, PT_SCHEME, PT_SEED, PT_ESSMIN,
     PT_X0, PT_X1, PT_LW, PT_A, PT_LETA, PT_E, PT_CDF, PT_TOT, PT_ANC, PT_SLAB, PT_MX, PT_LA, PT_RS, PT_LOGLT, PT_INC,
     PT_SP, PT_MEAN, PT_Y, PT_MP, PT_SCR, PT_OUT_LOGLTS, PT_OUT_ESS, PT_OUT_RS, PT_OUT_MEANS, PT_OUT_VARS, PT_OUT_X,
-    PT_OUT_LW, PT_WORDS, PT_UT, PT_UO, PT_USCR, PT_UW, PF_OP_INIT, PF_OP_AUX, PF_OP_TAKE, PF_OP_WEIGHTS, PF_OP_DECIDE, PF_OP_SCAN_CHUNK,
+    PT_OUT_LW, PT_WORDS, PT_UT, PT_UO, PT_USCR, PT_UW, PT_HAS_UT, PT_HAS_UO, pf_tab, PF_OP_INIT, PF_OP_AUX, PF_OP_TAKE, PF_OP_WEIGHTS, PF_OP_DECIDE, PF_OP_SCAN_CHUNK,
     PF_OP_SCAN_OFFSETS, PF_OP_SCAN_APPLY, PF_OP_RESAMPLE, PF_OP_PROPAGATE, PF_OP_EXPW, PF_OP_INC, PF_OP_NORM,
     PF_OP_MEAN, PF_OP_VAR, PF_OP_VARTAKE, PF_OP_FINAL, pf_unit,
 )
@@ -257,6 +257,9 @@ def pf_table_sizes(r: PfRequest, mut tab: List[Int64]):
     tab[PT_SEED] = Int64(r.seed)
     tab[PT_ESSMIN] = Int64(Int(bitcast[DType.uint32](Float32(r.essmin))))
     tab[PT_UW] = Int64(r.user_w)
+    # whether each user program is present: a flag of its own, as a place (an offset on the device) may be 0
+    tab[PT_HAS_UT] = Int64(1) if r.user_t != 0 else Int64(0)
+    tab[PT_HAS_UO] = Int64(1) if r.user_o != 0 else Int64(0)
 
 
 # ================================================================ the host column
@@ -322,8 +325,10 @@ struct PfHost(PfColumn, Movable):
         var chunk = host_predict_chunk(count, tasks)
 
         def step(task: Int) {imm tab, imm op, imm t, imm cur, imm count, imm chunk}:
+            # the host table holds host addresses: the slab pointers are not read here (seqmc/pf.mojo `PfTab`)
+            var ht = pf_tab(tab, f32p(0), i32p(0))
             for u in range(task * chunk, min((task + 1) * chunk, count)):  # this task's units
-                pf_unit(op, u, t, cur, tab)
+                pf_unit(op, u, t, cur, ht)
 
         host_parallelize(step, tasks)
 

@@ -268,7 +268,7 @@ def _parallel_capture_model_fields(mut mods: NativeModules, owner: PythonObject,
     var seen = Python.dict()
     var bi = PARALLEL_CAUSAL.get_or_create_ptr()[].bi
     for i in range(len(blocks)):  # driver-loop: retain original block identities and capture each owner once
-        var key = py_call(bi.id, blocks[i])
+        var key = PythonObject(Int(blocks[i]._obj_ptr))  # id(), read natively (no builtins.id event)
         var block = py_get(seen, key)
         if block is None:
             var source = _parallel_block_fields(mods, blocks[i])
@@ -953,7 +953,7 @@ def _parallel_causal_init(mut mods: NativeModules, owner: PythonObject, input_pl
     # PACK, once per model: the native owner. Its pins are the door's own
     # admitted objects (the instance fields above are copies for callers).
     py_setitem(live, nk[].k__native, PythonObject(alloc=ParallelCausalOwner(
-        Int(py=py_call(bi.id, owner)), _parallel_device_words(devices), devices, indices, pool, pools)))
+        Int(owner._obj_ptr), _parallel_device_words(devices), devices, indices, pool, pools)))
     _ = py_call(fields.update, _parallel_capture_model_fields(mods, owner, fields))
     py_setitem(fields, nk[].k__causal_original, owner)
     py_setitem(fields, nk[].k__causal_live_fields, live)

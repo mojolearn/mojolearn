@@ -97,16 +97,19 @@ def test_array_passive_subclass_keeps_borrowed_storage_and_metadata():
 def test_nmf_output_array_keeps_native_owner_and_layout():
     model = _model().fit(_nmf_input())
     result = vars(model)["components_"]
+    # A fitted array is a VIEW of the model's native state (TESTS_TO_UPDATE row 87, every converted estimator):
+    # no `_store`, `_pin` the estimator's held owner (which keeps the state's words alive), `_mv` the raw view of
+    # those words; was an Array over its own array.array store.
     assert type(result) is Array
-    assert type(result._store) is array
-    assert result._addr == result._store.buffer_info()[0]
-    assert result._base is None and result._pin is None
-    assert result._mv.obj is result._store
+    assert result._store is None
+    assert result._base is None and result._pin is not None
+    assert result._mv.nbytes == 24 and result._addr != 0
     assert result.shape == (2, 3) and result.strides == (12, 4)
     assert result.dtype == "<f4" and result.itemsize == 4
     assert result.ndim == 2 and result.size == 6 and result.nbytes == 24
     assert result.order == "C" and result._readonly is False
-    retained = result._mv
-    expected = result._store.tobytes()
+    # The owner outlives the model for as long as an array over its words does.
+    retained = result
+    expected = result._mv.tobytes()
     del result, model
-    assert retained.tobytes() == expected
+    assert retained._mv.tobytes() == expected

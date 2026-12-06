@@ -137,8 +137,11 @@ def test_score_connection_rechecks_selected_metrics_vendor(cls, monkeypatch):
     # it was resolved for keeps serving it (the orchestrator's decision of 2026-12-06).
     assert entry(model, "score", (x, y), context) == before
     # A change of the estimator's numeric mode (a product setter) re-resolves its route, so its next score resolves
-    # the metrics entry again against the selected vendor and refuses the mismatch.
+    # the metrics entry again against the selected vendor and refuses the mismatch. set_params resets the fitted
+    # state (coef_ goes: the score's first refusal is then "call fit before predict", ahead of the metrics entry, as
+    # the run of eb50b8afd9 showed), so the model is fitted again under its new route first.
     model.set_params(numeric_mode=mode)
+    entry(model, _fit_operation(cls), (x, y, None), context)
     with pytest.raises(RuntimeError, match="metrics vendor differs"):
         entry(model, "score", (x, y), context)
     # A state that resolves its metrics entry after the change refuses it at its first score.

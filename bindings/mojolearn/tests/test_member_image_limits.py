@@ -62,6 +62,12 @@ def test_fast_gradient_boosting_classifier_member_equals_door():
         mojolearn.GradientBoostingClassifier(n_estimators=10, numeric_mode="fast").fit(X, y)
     except RuntimeError as error:  # no fast gbdt binding in this installation
         pytest.skip(str(error))
+    except ImportError as error:
+        # a wheel built without the fast tier: the loader's own refusal (mojolearn/_backend.py, "no binary for
+        # that tier"); any other ImportError is a failure
+        if "no binary for that tier" not in str(error):
+            raise
+        pytest.skip(str(error))
     m = CalibratedClassifierCV(mojolearn.GradientBoostingClassifier(n_estimators=10, numeric_mode="fast"),
                                cv=folds, ensemble=True).fit(X, y)
     for f, (train, _) in enumerate(folds):

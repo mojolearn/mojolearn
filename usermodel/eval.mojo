@@ -29,7 +29,7 @@ row-major order. Module state: none.
 """
 from std.memory import bitcast
 from usermodel.arith import (
-    UF32P, ufp, word_int, uadd, usub, umul, udiv, uexp, ulog, usqrt, usigm, usofp, utanh, usin, ucos, uerf, upow,
+    UF32P, word_int, uadd, usub, umul, udiv, uexp, ulog, usqrt, usigm, usofp, utanh, usin, ucos, uerf, upow,
     ufold4, UM_TWO_OVER_SQRT_PI,
 )
 from usermodel.words import (
@@ -54,14 +54,13 @@ def um_scratch_words(plan: UF32P) -> Int:
 
 @always_inline
 def um_ref(plan: UF32P, scr: UF32P, r: Int) -> UF32P:
-    """The first word of reference r: scratch value word r, or constant word -r - 1 (the address is chosen as an Int,
-    then one pointer is made: no conditional expression between two pointers)."""
-    var addr: Int
+    """The first word of reference r: scratch value word r, or constant word -r - 1. Two returns of pointer
+    arithmetic: no conditional expression between two pointers, and no pointer rebuilt from an Int (in a kernel that
+    is an inttoptr into the generic address space, which Metal's AIR does not have: every Apple-GPU evaluation read
+    the wrong words; lane tfix3-a, x_linear/team.mojo `Team` has the same rule)."""
     if r >= 0:
-        addr = Int(scr) + 4 * r
-    else:
-        addr = Int(plan) + 4 * (um_header(plan, UH_CONST) + (-r - 1))
-    return ufp(addr)
+        return scr + r
+    return plan + (um_header(plan, UH_CONST) + (-r - 1))
 
 
 @always_inline
@@ -238,11 +237,10 @@ def um_forward(plan: UF32P, scr: UF32P):
 
 
 @always_inline
-def _adj_addr(plan: UF32P, scr: UF32P, r: Int) -> Int:
-    """The address of the adjoint of scratch reference r (0 for a constant: no adjoint)."""
-    if r < 0:
-        return 0
-    return Int(scr) + 4 * (um_header(plan, UH_SLOTS) + r)
+def _adj(plan: UF32P, scr: UF32P, r: Int) -> UF32P:
+    """The adjoint of scratch reference r (r >= 0; a constant, r < 0, has none and its callers test r first).
+    Pointer arithmetic on the scratch pointer, never an Int address (um_ref's rule)."""
+    return scr + (um_header(plan, UH_SLOTS) + r)
 
 
 @always_inline
@@ -261,9 +259,10 @@ def um_backward(plan: UF32P, scr: UF32P):
         var ra = word_int(w[UI_A])
         var rb = word_int(w[UI_B])
         var dst = um_ref(plan, scr, rd)
-        var dy_p = ufp(_adj_addr(plan, scr, rd))
+        var dy_p = _adj(plan, scr, rd)
         var a = um_ref(plan, scr, ra)
-        var da_addr = _adj_addr(plan, scr, ra)
+        var has_da = ra >= 0  # a constant operand has no adjoint
+        var da = _adj(plan, scr, ra)  # read and written only when has_da
         var rows = word_int(w[UI_R])
         var cols = word_int(w[UI_C])
         var kk = word_int(w[UI_K])
@@ -274,7 +273,8 @@ def um_backward(plan: UF32P, scr: UF32P):
         var f = w[UI_F]
         if um_is_binary(op):
             var b = um_ref(plan, scr, rb)
-            var db_addr = _adj_addr(plan, scr, rb)
+            var has_db = rb >= 0
+            var db = _adj(plan, scr, rb)  # read and written only when has_db
             for i in range(rows):  # the result's rows, ascending
                 for j in range(cols):  # the result's columns, ascending
                     var dy = dy_p[i * cols + j]
@@ -303,25 +303,21 @@ def um_backward(plan: UF32P, scr: UF32P):
                         var take_a = (av <= bv) if op == UO_MIN else (av >= bv)
                         ga = dy if take_a else Float32(0.0)
                         gb = Float32(0.0) if take_a else dy
-                    if da_addr != 0:
-                        var da = ufp(da_addr)
+                    if has_da:
                         da[ia] = uadd(da[ia], ga)
-                    if db_addr != 0:
-                        var db = ufp(db_addr)
+                    if has_db:
                         db[ib] = uadd(db[ib], gb)
         elif um_is_unary(op):
-            if da_addr == 0:
+            if not has_da:
                 continue
-            var da = ufp(da_addr)
             for i in range(rows):  # the result's rows, ascending
                 for j in range(cols):  # the result's columns, ascending
                     var ia = i * sar + j * sac
                     var slope = um_unary_slope(op, a[ia], dst[i * cols + j], f)
                     da[ia] = uadd(da[ia], umul(dy_p[i * cols + j], slope))
         elif op == UO_REDUCE:
-            if da_addr == 0:
+            if not has_da:
                 continue
-            var da = ufp(da_addr)
             for t in range(rows):  # the result's words, ascending
                 var dy = dy_p[t]
                 for k in range(kk):  # the summed words, ascending
@@ -329,18 +325,17 @@ def um_backward(plan: UF32P, scr: UF32P):
                     da[ia] = uadd(da[ia], dy)
         else:  # UO_MATMUL
             var b = um_ref(plan, scr, rb)
-            var db_addr = _adj_addr(plan, scr, rb)
+            var has_db = rb >= 0
+            var db = _adj(plan, scr, rb)  # read and written only when has_db
             for i in range(rows):  # the result's rows, ascending
                 for j in range(cols):  # the result's columns, ascending
                     var dy = dy_p[i * cols + j]
                     for k in range(kk):  # the inner dimension, ascending
                         var ia = i * sar + k * sac
                         var ib = k * sbr + j * sbc
-                        if da_addr != 0:
-                            var da = ufp(da_addr)
+                        if has_da:
                             da[ia] = uadd(da[ia], umul(dy, b[ib]))
-                        if db_addr != 0:
-                            var db = ufp(db_addr)
+                        if has_db:
                             db[ib] = uadd(db[ib], umul(dy, a[ia]))
 
 

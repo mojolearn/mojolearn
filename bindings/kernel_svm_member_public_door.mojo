@@ -73,7 +73,7 @@ from bindings.member_held_view_door import (
     member_held_object_view, member_held_object_extra,
 )
 from bindings.member_view_array_pack import member_view_native_array
-from bindings.p3nc_fitted_freeze_unpack import fitted_freeze_any, fitted_is_freezable_any
+from bindings.p3nc_fitted_freeze_unpack import fitted_freeze_any, fitted_frozen_any
 from bindings.classical_pandas_door import classical_admit_value
 from core.admitted_input import admitted_f64_overflow_refuse
 from core.neighbors_native_driver import XnDriver
@@ -649,7 +649,7 @@ def _ksvm_prior_readonly(container: PythonObject, key: PythonObject, fit: Bool) 
     if fit:
         return False
     var prior = py_get(container, key)
-    return fitted_is_freezable_any(prior) and Bool(py=prior._readonly)
+    return fitted_frozen_any(prior)  # the native slot by identity, never `bool()` of a stored flag (TFIX3-B)
 
 
 def _ksvm_freeze(fields: PythonObject, classifier: Bool) raises:

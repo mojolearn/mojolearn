@@ -299,7 +299,7 @@ def _predictor(model: PythonObject, operation: Int, args: PythonObject, context:
         # `_classifier` and `_public_kind` (the record holds the first
         # three; nothing read the fourth).
         py_setitem(fields, nk[].k__native, PythonObject(alloc=ParallelForestOwner(
-            Int(py=py_call(b.id, model)), classifier, snapshot, py_call(py_item(meta, nk[].k_lock_type)), devices)))
+            Int(model._obj_ptr), classifier, snapshot, py_call(py_item(meta, nk[].k_lock_type)), devices)))
         py_setitem(fields, nk[].k__model, snapshot)
         py_setitem(fields, nk[].k_devices, devices)
         py_setitem(fields, nk[].k_n_features_in_, PythonObject(Int(py=py_item(original, nk[].k_n_features_in_))))
@@ -319,7 +319,7 @@ def _predictor(model: PythonObject, operation: Int, args: PythonObject, context:
             py_setitem(fields, nk[].k__model, PythonObject(None))
             return PythonObject(None)
         raise Error("RuntimeError: pooled forest predictor is not initialized")
-    var owner_id = Int(py=py_call(b.id, model))
+    var owner_id = Int(model._obj_ptr)
     try:
         var probe = record.downcast_value_ptr[ParallelForestOwner]()
         if probe[].owner_id != owner_id:

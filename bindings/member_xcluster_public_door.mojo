@@ -67,7 +67,7 @@ from bindings.native_loaded_module_door import native_loaded_module
 from bindings.py_balanced import py_call
 from bindings.cluster_fit_public_native_unpack import _truthy
 from core.kmeans_variants_api import VARIANTS_CAP_RESIDENT, VARIANTS_CAP_DEVSCAN
-from bindings.p3nc_fitted_freeze_unpack import fitted_freeze
+from bindings.p3nc_fitted_freeze_unpack import fitted_freeze, fitted_is_freezable, fitted_frozen_slot, fitted_frozen_any
 from bindings.admitted_family_door import admit_family
 from bindings.kmeans_variants_boundary_door import VariantsAuxiliaryPins
 from bindings.cluster_fit_public_native_unpack import _init_array, _attr_or_none
@@ -212,7 +212,9 @@ def _xc_query_freeze(model: PythonObject, plan: MemberPlan, d: Int, context: Pyt
     var centers = py_get(py_fields(model), PythonObject("cluster_centers_"), PythonObject(None))
     if centers is None or Int(py=centers.shape[1]) != d:
         return
-    if Bool(py=centers._readonly):
+    # Only an exact mojolearn Array is freezable (the old `fitted_freeze`); its flag is the native slot read by
+    # identity, never `bool()` of a stored object, and a caller's ndarray has no `_readonly` (lane TFIX3-B).
+    if not fitted_is_freezable(centers, context) or fitted_frozen_slot(centers):
         return
     _ = fitted_freeze(centers, context)
 
@@ -226,7 +228,7 @@ def _xc_prior_readonly(model: PythonObject, name: String, fit: Bool, context: Py
     if fit:
         return False
     var prior = py_get(py_fields(model), PythonObject(name), PythonObject(None))
-    return classical_is_array(prior, context) and Bool(py=prior._readonly)
+    return classical_is_array(prior, context) and fitted_frozen_any(prior)  # slot by identity (TFIX3-B)
 
 
 def _bisect_pack_views(model: PythonObject, context: PythonObject, plan: MemberPlan, state: Int,

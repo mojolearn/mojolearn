@@ -857,7 +857,7 @@ def _model_construction_set(mut mods: NativeModules, live: PythonObject, capture
         if buffers is None:
             buffers = Python.dict()
             py_setitem(captured, nk[].k__construction_published_buffers, buffers)
-        var identity = py_call(bi.id, value)
+        var identity = PythonObject(Int(value._obj_ptr))  # id(value), read natively (no builtins.id event)
         published = py_get(buffers, identity)
         if published is None:
             published = generation_array_snapshot(value)

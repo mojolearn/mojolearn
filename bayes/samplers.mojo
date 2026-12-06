@@ -46,7 +46,7 @@ from bayes.stream import (
     bayes_unit, bayes_normal, BAYES_P_INIT_POS, BAYES_P_MOMENTUM, BAYES_P_DIRECTION, BAYES_P_SUBTREE, BAYES_P_TOP,
     BAYES_P_PROPOSAL, BAYES_P_ACCEPT, BAYES_P_STEP_SEARCH,
 )
-from bayes.models import ModelView, model_logp_grad
+from bayes.models import ModelView, model_logp_grad, model_ptr
 
 comptime ALGO_RWM = 1
 comptime ALGO_HMC = 2
@@ -216,9 +216,11 @@ def plan_read(w: I64P) -> Plan:
 
 
 @always_inline
-def plan_model(pl: Plan, a: Int, b: Int) -> ModelView:
-    """The model of a run over its two data buffers at addresses `a`, `b` (host or device)."""
-    return ModelView(pl.kind, a, b, pl.n, pl.p, pl.d, pl.intercept, pl.s0, pl.s1, pl.s2)
+def plan_model(pl: Plan, a: F32P, b: F32P) -> ModelView:
+    """The model of a run over its two data buffers `a`, `b`: a kernel's pointer arguments on the device, the
+    host buffers' pointers on the host (never a pointer rebuilt from an Int inside a kernel: bayes/models.mojo
+    `ModelView`)."""
+    return ModelView(pl.kind, model_ptr(a), model_ptr(b), pl.n, pl.p, pl.d, pl.intercept, pl.s0, pl.s1, pl.s2)
 
 
 @fieldwise_init

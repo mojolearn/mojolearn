@@ -43,13 +43,21 @@ comptime MODEL_HIER = 4
 #: at most four named outputs (sites) per model
 comptime MODEL_MAX_SITES = 4
 
+#: A data pointer held in a view (MutUntrackedOrigin: a struct field cannot expose AnyOrigin, AGENTS.md part 6).
+comptime ModelPtr = MutPointer[Float32, MutUntrackedOrigin]
+
 
 @fieldwise_init
 struct ModelView(ImplicitlyCopyable, Movable):
-    """One model's sizes, options and the addresses of its two data buffers (no pointer field: an Int each)."""
+    """One model's sizes, options and POINTERS to its two data buffers. Pointers, not integer addresses (lane
+    tfix3-a, 2026-12-06; x_linear/team.mojo `Team` has the same rule): in a kernel, a pointer rebuilt from an Int
+    (`unsafe_from_address`) is an inttoptr into the generic address space, which Metal's AIR does not have, so on the
+    Apple GPU every model read the wrong words (the MVN target came out flat and the step-size search ran to 1e7;
+    the regressions found no finite start). A kernel's pointer argument keeps its device address space through `+`
+    and through this field."""
     var kind: Int
-    var a: Int
-    var b: Int
+    var a: ModelPtr
+    var b: ModelPtr
     var n: Int
     var p: Int
     var d: Int
@@ -159,8 +167,15 @@ def _mvn(m: ModelView, th: F32P, g: F32P) -> Float32:
 
 
 @always_inline
-def _ptr(addr: Int) -> F32P:
-    return MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=addr).unsafe_origin_cast[MutAnyOrigin]()
+def _ptr(p: ModelPtr) -> F32P:
+    """A view's data pointer as the bodies' F32P (an origin cast only: the address space is the field's own)."""
+    return p.unsafe_origin_cast[MutAnyOrigin]()
+
+
+@always_inline
+def model_ptr(p: F32P) -> ModelPtr:
+    """A data pointer (a kernel argument or a host buffer's pointer, plus an offset) as a view field."""
+    return p.unsafe_origin_cast[MutUntrackedOrigin]()
 
 
 @always_inline
@@ -333,7 +348,7 @@ def _hier(m: ModelView, th: F32P, g: F32P) -> Float32:
 def model_logp_grad(m: ModelView, th: F32P, g: F32P) -> Float32:
     """THE ONE BODY of every model: the log density at `th` (d words), its gradient written to `g` (d words)."""
     if m.kind == MODEL_USER:  # lane nf-usermodels: `a` the plan, `b` this chain's scratch
-        return user_logp_grad(m.a, m.b, th, g)
+        return user_logp_grad(_ptr(m.a), _ptr(m.b), th, g)
     if m.kind == MODEL_MVN:
         return _mvn(m, th, g)
     if m.kind == MODEL_HIER:
@@ -346,7 +361,7 @@ def constrain_body(m: ModelView, u: F32P, draw: Int, n_draws: Int, s0: F32P, s1:
     """One draw's unconstrained words `u` (d) into the named outputs: site t's word j of draw `draw` goes to
     s_t[draw * size_t + j] (each site array is (draws, size_t), C order). Scale parameters leave as exp(.)."""
     if m.kind == MODEL_USER:  # lane nf-usermodels: input t of the program is site t
-        user_constrain(m.a, u, draw, s0, s1, s2, s3)
+        user_constrain(_ptr(m.a), u, draw, s0, s1, s2, s3)
         return
     if m.kind == MODEL_MVN:
         copyv(s0 + draw * m.d, u, m.d)

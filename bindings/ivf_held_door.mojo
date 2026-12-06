@@ -169,7 +169,10 @@ def ivf_held_exported(owner: PythonObject, data: PythonObject, address: Int) rai
     else:
         native[].views.append(address)
         native[].views.append(Int(data._obj_ptr))
-    native[].pins = Python.tuple(native[].pins, data)
+    # The old pins are read into a local first: the field is never both the destination and an argument of the
+    # call that builds its new value (core/decomposition_member.mojo `_fit_pca`, lane TFIX3-B / AUDIT-T3).
+    var old_pins = native[].pins.copy()
+    native[].pins = Python.tuple(old_pins, data)
 
 
 def ivf_held_materialize(fields: PythonObject, freeze: Bool, context: PythonObject) raises -> PythonObject:

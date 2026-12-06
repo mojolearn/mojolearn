@@ -44,6 +44,6 @@ def family_index(value: PythonObject) raises -> PythonObject:
     return PythonObject(from_owned=result)
 
 
-def family_callable(value: PythonObject) -> Bool:
-    """`callable(value)` (PyCallable_Check: never fails)."""
+def family_callable(value: PythonObject) raises -> Bool:
+    """`callable(value)` (PyCallable_Check never fails; reaching the CPython table may raise)."""
     return cpython_table()[].PyCallable_Check(value._obj_ptr) != 0

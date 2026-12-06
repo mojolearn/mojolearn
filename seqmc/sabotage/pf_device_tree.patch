@@ -3,7 +3,7 @@ index eecb91144f..9dd7c916db 100644
 --- a/seqmc/pf_device.mojo
 +++ b/seqmc/pf_device.mojo
 @@ -112,7 +112,7 @@ struct PfDevice(PfColumn, Movable):
-         var s = self.bufs[8].unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()  # PT_SLAB, the ninth buffer
+         var s = self.fslab.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]() + Int(self.host_tab[PT_SLAB])
          var nb = self.r.b
          var n = self.r.n
 -        var step = 1

@@ -80,7 +80,9 @@ def test_filtfilt_forms_and_refusals():
 
 def test_upfirdn_lengths_and_exact_values():
     x = np.array([1.0, 2.0, 3.0, 4.0], dtype=np.float32)
-    assert _a(signal.upfirdn([1.0], x, up=2)).tolist() == [1.0, 0.0, 2.0, 0.0, 3.0, 0.0, 4.0, 0.0]
+    # SciPy's _output_len, ceil(((n - 1) up + len_h) / down) = 7: no trailing zero (scipy.signal.upfirdn's documented
+    # `upfirdn([1], [1, 2, 3], 3)` -> [1, 0, 0, 2, 0, 0, 3]; the product follows it since c428cfa780)
+    assert _a(signal.upfirdn([1.0], x, up=2)).tolist() == [1.0, 0.0, 2.0, 0.0, 3.0, 0.0, 4.0]
     assert _a(signal.upfirdn([1.0, 1.0], x, up=2)).tolist() == [1.0, 1.0, 2.0, 2.0, 3.0, 3.0, 4.0, 4.0]
     assert _a(signal.upfirdn([1.0], x, down=2)).tolist() == [1.0, 3.0]
     with pytest.raises(ValueError, match=">= 1"):

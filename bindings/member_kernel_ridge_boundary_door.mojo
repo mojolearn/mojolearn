@@ -45,7 +45,7 @@ from bindings.member_held_view_door import (
 )
 from bindings.member_owner_unpack import MemberOwner
 from bindings.member_view_array_pack import member_view_native_array
-from bindings.p3nc_fitted_freeze_unpack import fitted_owns_store_any, fitted_freeze_any, fitted_is_freezable_any
+from bindings.p3nc_fitted_freeze_unpack import fitted_owns_store_any, fitted_freeze_any, fitted_frozen_slot, fitted_frozen_any
 from bindings.py_balanced import py_call, py_contains, py_fields, py_get, py_setitem
 from bindings.svm_keys_unpack import svm_keys
 from core.member_families import MEMBER_FAMILY_KERNEL_RIDGE
@@ -311,9 +311,10 @@ def _krr_query_freeze(fields: PythonObject) raises -> Bool:
     var dual = py_get(fields, nk[].k_dual_coef_)
     if not fitted_owns_store_any(x_fit) or not fitted_owns_store_any(dual):
         return False
-    if not Bool(py=x_fit._readonly):
+    # the native slot by identity (admitted above), never `bool()` of a stored flag (lane TFIX3-B, GP sweep)
+    if not fitted_frozen_slot(x_fit):
         _ = fitted_freeze_any(x_fit)
-    if not Bool(py=dual._readonly):
+    if not fitted_frozen_slot(dual):
         _ = fitted_freeze_any(dual)
     return True
 
@@ -327,7 +328,7 @@ def _krr_prior_readonly(fields: PythonObject, key: PythonObject, fit: Bool) rais
     if fit:
         return False
     var prior = py_get(fields, key)
-    return fitted_is_freezable_any(prior) and Bool(py=prior._readonly)
+    return fitted_frozen_any(prior)
 
 
 def _krr_key_words(fields: PythonObject, context: PythonObject) -> List[Float64]:

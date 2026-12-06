@@ -24,33 +24,38 @@ comptime MODEL_USER = 5
 
 
 @always_inline
-def user_logp_grad(plan_addr: Int, scr_addr: Int, th: F32P, g: F32P) -> Float32:
-    """THE log density of a user model at th (d words) and its gradient into g: the plan's one body."""
-    return um_value_grad(fp(plan_addr), fp(scr_addr), th, g)
+def user_logp_grad(plan: F32P, scr: F32P, th: F32P, g: F32P) -> Float32:
+    """THE log density of a user model at th (d words) and its gradient into g: the plan's one body. `plan` and `scr`
+    are the view's pointers (bayes/models.mojo `ModelView`: never rebuilt from an Int in a kernel, which on Metal
+    reads the wrong address space)."""
+    return um_value_grad(plan, scr, th, g)
 
 
 @always_inline
-def user_constrain(plan_addr: Int, u: F32P, draw: Int, s0: F32P, s1: F32P, s2: F32P, s3: F32P):
+def _site_copy(dst: F32P, u: F32P, at: Int, draw: Int, size: Int):
+    """Input t's `size` words (from u[at]) into its site array's row `draw`."""
+    for j in range(size):  # the site's words
+        dst[draw * size + j] = u[at + j]
+
+
+@always_inline
+def user_constrain(plan: F32P, u: F32P, draw: Int, s0: F32P, s1: F32P, s2: F32P, s3: F32P):
     """One draw's unknowns into the named sites: input t's word j of draw `draw` to s_t[draw * size_t + j] (each site
     array is (draws, size_t), C order). The words leave as the sampler moved them."""
-    var plan = fp(plan_addr)
     var n_in = um_header(plan, UH_NIN)
     var at = 0
     for t in range(n_in):  # the program's inputs (at most four)
         var size = um_header(plan, UH_IN_SIZE + t)
-        # the address is chosen as an Int, then one pointer is made (no conditional between two pointers)
-        var addr: Int
+        # One call per site pointer (no conditional between two pointers, and no pointer rebuilt from an Int: in a
+        # kernel that is an inttoptr into the generic address space, which Metal's AIR does not have; lane tfix3-a).
         if t == 0:
-            addr = Int(s0)
+            _site_copy(s0, u, at, draw, size)
         elif t == 1:
-            addr = Int(s1)
+            _site_copy(s1, u, at, draw, size)
         elif t == 2:
-            addr = Int(s2)
+            _site_copy(s2, u, at, draw, size)
         else:
-            addr = Int(s3)
-        var dst = fp(addr)
-        for j in range(size):  # the site's words
-            dst[draw * size + j] = u[at + j]
+            _site_copy(s3, u, at, draw, size)
         at += size
 
 

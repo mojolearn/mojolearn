@@ -17,7 +17,7 @@ from checks.native_tests.testsuite_cases import CPU_COLUMN_BUILD, require
 from bayes.common import F32P, fp
 from bayes.stream import bayes_unit, bayes_normal, BAYES_P_MOMENTUM, BAYES_P_ACCEPT
 from bayes.models import (
-    ModelView, model_logp_grad, model_dim, model_sites, MODEL_MVN, MODEL_LINREG, MODEL_LOGREG, MODEL_HIER,
+    ModelView, model_logp_grad, model_dim, model_sites, model_ptr, MODEL_MVN, MODEL_LINREG, MODEL_LOGREG, MODEL_HIER,
     MODEL_MAX_SITES,
 )
 from bayes.schedule import window_ends
@@ -54,8 +54,9 @@ def check_stream() raises:
 
 def _model(kind: Int, a: List[Float32], b: List[Float32], n: Int, p: Int, intercept: Bool, s0: Float32,
            s1: Float32, s2: Float32) -> ModelView:
-    return ModelView(kind, Int(a.unsafe_ptr()), Int(b.unsafe_ptr()), n, p, model_dim(kind, n, p, intercept),
-                     intercept, s0, s1, s2)
+    # host buffers (the caller keeps both lists alive past every read of the view)
+    return ModelView(kind, model_ptr(fp(Int(a.unsafe_ptr()))), model_ptr(fp(Int(b.unsafe_ptr()))), n, p,
+                     model_dim(kind, n, p, intercept), intercept, s0, s1, s2)
 
 
 def check_models() raises:

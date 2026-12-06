@@ -275,7 +275,7 @@ def _key(arrays: List[_StoredArray], device_codes: Bool, binding: PythonObject) 
     if device_codes:
         _ = py_call(values.append, Python.tuple("device"))
     var b = native_loaded_module("builtins")
-    return Python.tuple(py_call(b.tuple, values), py_call(b.id, binding))
+    return Python.tuple(py_call(b.tuple, values), PythonObject(Int(binding._obj_ptr)))
 
 
 def _addresses(arrays: List[_StoredArray]) -> List[Int]:

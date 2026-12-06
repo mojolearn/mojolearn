@@ -9,15 +9,19 @@ The drivers call it once per chain per launch (device: k_init, k_segment; host: 
 they called `plan_model`: one compare per chain and launch, nothing inside a loop (AGENTS.md "Care"). A built-in
 model gets the view `plan_model` gives, word for word. Module state: none.
 """
-from bayes.models import ModelView
+from bayes.common import F32P
+from bayes.models import ModelView, model_ptr
 from bayes.samplers import Plan, plan_model, workspace_stride
 from bayes.usermodel_body import MODEL_USER
 
 
 @always_inline
-def plan_model_at(pl: Plan, a: Int, b: Int, w: Int) -> ModelView:
-    """The model of a run for the chain whose workspace starts at address `w` (host or device)."""
+def plan_model_at(pl: Plan, a: F32P, b: F32P, w: F32P) -> ModelView:
+    """The model of a run for the chain whose workspace starts at `w` (host or device). Pointers throughout: the
+    scratch is `w` plus the sampler's words, pointer arithmetic that keeps a kernel argument's device address space
+    (an Int address rebuilt into a pointer does not, on Metal: bayes/models.mojo `ModelView`)."""
     if pl.kind == MODEL_USER:
-        var scratch = w + 4 * workspace_stride(pl.d, pl.depth)
-        return ModelView(pl.kind, a, scratch, pl.n, pl.p, pl.d, pl.intercept, pl.s0, pl.s1, pl.s2)
+        var scratch = w + workspace_stride(pl.d, pl.depth)
+        return ModelView(pl.kind, model_ptr(a), model_ptr(scratch), pl.n, pl.p, pl.d, pl.intercept, pl.s0, pl.s1,
+                         pl.s2)
     return plan_model(pl, a, b)

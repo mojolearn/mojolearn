@@ -123,7 +123,13 @@ def conf_level_one(value: PythonObject, who: String, context: PythonObject) rais
     var levels = conf_levels(value, who, context)
     if levels.n != 1 or not levels.scalar:
         raise Error("ValueError: " + who + ": confidence_level must be one float")
-    return levels.ptr()[0]
+    # The word is read while `levels` still holds the admitted array: `ptr()` is an untracked address, so in
+    # `return levels.ptr()[0]` the call was the last use of `levels`, Mojo freed it (and a scalar's freshly
+    # converted float64 array with it) before the load, and the level read freed memory (AGENTS.md part 6: a buffer
+    # a pointer still reads is named again after its last use).
+    var level = levels.ptr()[0]
+    _ = levels^
+    return level
 
 
 def conf_float(value: PythonObject, who: String, name: String) raises -> Float64:

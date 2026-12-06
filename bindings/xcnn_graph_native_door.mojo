@@ -387,7 +387,7 @@ def _graph_dev(layer: PythonObject, fields: PythonObject, entries: PythonObject,
     var b = xcnn_builtins()
     var nk = xcnn_keys()
     neural_plain_value(py_get(fields, nk[].k__gdev_for), 0, PythonObject(None))
-    var tag = Python.tuple(py_call(b.id, g), py_call(b.id, dev))
+    var tag = Python.tuple(PythonObject(Int(g._obj_ptr)), PythonObject(Int(dev._obj_ptr)))
     if Bool(py=py_get(fields, nk[].k__gdev_for) == tag) and py_get(fields, nk[].k__gdev_g) is g:
         return
     var n = Int(py=py_item(g, nk[].k_n))
@@ -710,7 +710,7 @@ def _sage_forward_dev(layer: PythonObject, fields: PythonObject, entries: Python
     var aggr = String(py=py_item(fields, nk[].k_aggr))
     var mean = aggr == "mean"
     neural_plain_value(py_get(fields, nk[].k__gdev_for), 0, PythonObject(None))
-    var tag = Python.tuple(py_call(b.id, g), py_call(b.id, dev))
+    var tag = Python.tuple(PythonObject(Int(g._obj_ptr)), PythonObject(Int(dev._obj_ptr)))
     if py_get(fields, nk[].k__gdev_g) is not g or not Bool(py=py_get(fields, nk[].k__gdev_for) == tag):
         var ones = _ones(Int(py=py_item(g, nk[].k_nnz)), context)
         _graph_dev(layer, fields, entries, dev, g, ones, ones, context)

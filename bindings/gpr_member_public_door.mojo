@@ -60,7 +60,9 @@ from core.operation_names_gp import (
     GP_OPN_FAMILY_GP_GPR_FIT, GP_OPN_FAMILY_GP_GPR_PREDICT, GP_OPN_FAMILY_GP_GPR_SAMPLE_Y,
     GP_OPN_FAMILY_GP_GPR_LML, GP_OPN_FAMILY_GP_GPR_SCORE,
 )
-from bindings.p3nc_fitted_freeze_unpack import fitted_owns_store_any, fitted_freeze_any
+from bindings.p3nc_fitted_freeze_unpack import (
+    fitted_owns_store_any, fitted_freeze_any, fitted_frozen_slot, fitted_frozen_any,
+)
 from bindings.public_lifecycle_owner_door import lifecycle_admit_fields
 from bindings.py_attr import py_attr
 from bindings.py_balanced import py_call, py_type, py_get, py_contains, py_fields, py_item, py_setitem
@@ -262,7 +264,8 @@ def gp_prior_readonly(fields: PythonObject, key: PythonObject, fit: Bool, contex
     if fit:
         return False
     var prior = py_get(fields, key, PythonObject(None))
-    return classical_is_array(prior, context) and Bool(py=prior._readonly)
+    # the native slot by identity (`fitted_frozen_any`), never `bool()` of a stored object (lane TFIX3-B)
+    return classical_is_array(prior, context) and fitted_frozen_any(prior)
 
 
 def _gpr_state(fields: PythonObject, context: PythonObject, plan: MemberPlan, with_y: Bool, query: Bool,
@@ -490,7 +493,10 @@ def gp_query_freeze(mirrors: List[PythonObject]) raises -> Bool:
         if not fitted_owns_store_any(mirrors[i]):
             return False
     for i in range(len(mirrors)):  # driver-loop: over the same arrays
-        if not Bool(py=mirrors[i]._readonly):
+        # The flag is read as the native slot by identity (admitted above), never `bool()` of what a caller stored
+        # there; anything but True is replaced through `fitted_freeze_any`, which admits the old flag's owner
+        # first (f2ed0dbf1e `_fitted_mark`), as the old lease did (lane TFIX3-B: 4119d7fdd9 ran its `__bool__`).
+        if not fitted_frozen_slot(mirrors[i]):
             _ = fitted_freeze_any(mirrors[i])
     return True
 

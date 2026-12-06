@@ -261,8 +261,8 @@ def run_host(address: Int, count: Int) raises:
 
     def start(c: Int) {imm planp, imm a_addr, imm b_addr, imm wsp, imm initp}:
         var tp = plan_read(i64p(planp))
-        init_body(tp, plan_model_at(tp, a_addr, b_addr, wsp + 4 * c * tp.stride), c, fp(wsp) + c * tp.stride,
-                  fp(initp))
+        init_body(tp, plan_model_at(tp, fp(a_addr), fp(b_addr), fp(wsp) + c * tp.stride), c,
+                  fp(wsp) + c * tp.stride, fp(initp))
 
     host_parallelize(start, chains)
     for s in range(len(sch.starts)):  # driver-loop: over the schedule's segments
@@ -273,7 +273,7 @@ def run_host(address: Int, count: Int) raises:
         def seg(c: Int) {imm planp, imm a_addr, imm b_addr, imm wsp, imm up, imm efp, imm eip, imm it0, imm it1,
                          imm event}:
             var tp = plan_read(i64p(planp))
-            var m = plan_model_at(tp, a_addr, b_addr, wsp + 4 * c * tp.stride)
+            var m = plan_model_at(tp, fp(a_addr), fp(b_addr), fp(wsp) + c * tp.stride)
             var w = fp(wsp) + c * tp.stride
             segment_body(tp, m, c, it0, it1, w, fp(up), fp(efp), i64p(eip))
             if event == EVENT_WINDOW_END:
@@ -296,7 +296,7 @@ def run_host(address: Int, count: Int) raises:
     def sites(unit: Int) {imm planp, imm a_addr, imm b_addr, imm up, imm s0, imm s1, imm s2, imm s3, imm chunk,
                           imm draws}:
         var tp = plan_read(i64p(planp))
-        var m = plan_model(tp, a_addr, b_addr)
+        var m = plan_model(tp, fp(a_addr), fp(b_addr))
         for t in range(unit * chunk, min((unit + 1) * chunk, draws)):  # this task's draws
             constrain_body(m, fp(up) + t * tp.d, t, draws, fp(s0), fp(s1), fp(s2), fp(s3))
 
