@@ -3330,6 +3330,11 @@ def c_text(estimators, digest):
             kw = "".join(", *, %s=%s" % (q["name"], json.dumps(q.get("default"))) for q in m.get("params", []))
             q = (" query %d" % m["query"]) if "query" in m else ""
             pend = " (not served yet)" if "c_pending" in m else ""
+            if m["op"] == "NAMES":
+                # decision (a): the core's names form, no member op (mojolearn_member_call_named answers a RESULT)
+                out.append(" *   %-18s names of %s axis %d (%s) -> RESULT text \"names\"%s" % (
+                    m["name"], m["names"]["attribute"], m["names"].get("axis", 0), kw.lstrip(", "), pend))
+                continue
             shown = m["output"] if "output" in m else "(%s)" % ", ".join(
                 "%s %s%s" % (o["name"], o["dtype"], o.get("shape") or "") for o in m["outputs"])
             out.append(" *   %-18s MOJOLEARN_OP_%s%s%s (%s%s) -> %s%s" % (m["name"], m["op"], q, fo,
@@ -4326,8 +4331,7 @@ def signature_problems(estimators):
                 # fit_transform) may be given more keywords than it names; the named ones keep Python's order
                 py_kw.update({n: None for n in names if n not in py_kw})
                 py_kw = {n: py_kw[n] for n in names}
-                extra = {n for n in names if fn.args.kwarg is not None} - {a.arg for a in fn.args.args} \
-                    - {a.arg for a in fn.args.kwonlyargs}
+                extra = set(names) - {a.arg for a in fn.args.args} - {a.arg for a in fn.args.kwonlyargs}
             else:
                 extra = set()
             if list(py_kw) != names:
