@@ -58,6 +58,7 @@
     },
     {
       "name": "NMF",
+      "fixture": "counts",
       "kind": 3,
       "role": "transformer",
       "python": "bindings/mojolearn/_decomp_owner.py",
@@ -918,6 +919,7 @@
     },
     {
       "name": "LatentDirichletAllocation",
+      "fixture": "counts",
       "kind": 15,
       "role": "transformer",
       "python": "bindings/mojolearn/_decomp_owner.py",
@@ -989,7 +991,7 @@
       ],
       "methods": [
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]"], "output": "self"},
-        {"name": "partial_fit", "op": "PARTIAL_FIT", "inputs": ["X:F32[n,d]"], "output": "self"},
+        {"name": "partial_fit", "op": "PARTIAL_FIT", "inputs": ["X:F32[n,d]"], "output": "self", "c_pending": "NotImplementedError: mojolearn core C API: LatentDirichletAllocation.partial_fit is not served yet (its nineteen call words are read from the estimator per call: batch_size, which the NEW words carry only for learning_method='online', the fitted priors, the draw counter and n_batch_iter_, and the previous state: bindings/member_xdecomp_boundary_door.mojo `lda_public_partial_fit`, core/xdecomp_member.mojo `_partial_lda`; a state's own partial fit needs those words kept in the state)"},
         {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]"},
         {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]"},
         {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]"], "output": "F64"}
@@ -1285,6 +1287,7 @@
     },
     {
       "name": "AlternatingLeastSquares",
+      "fixture": "counts",
       "kind": 20,
       "role": "transformer",
       "python": "bindings/mojolearn/_decomp_als.py",
