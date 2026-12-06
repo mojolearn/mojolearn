@@ -1,0 +1,223 @@
+{
+  "family": "RANDSTREAM",
+  "devices": ["cpu", "gpu"],
+  "modes": ["identical", "fast"],
+  "source": "lane N-RAND (pass 3, 2026-12-06; docs/plans/C_LIBRARY_PASS3_SPEC.md 5.1, 7.1 row N-RAND). bindings/mojolearn/randstreams.py RandomStream :15, Sobol :189, Halton :238; their door bindings/randstreams_door.mojo (every method one call of `randstreams_call`). THE ONE BODY: randstreams/stream_member.mojo writes the door's request (randstreams/run.mojo RsRequest) and runs it with the door's bodies (rs_run_host on the CPU column, rs_run_device on a GPU column); the door's value checks are randstreams/stream_admit.mojo. NEW WORDS (randstreams/stream_member.mojo RS_W_* / QMC_W_*): RandomStream [0] kind 0, [1] [2] seed (split32), [3] stream; Sobol / Halton [0] kind 1 / 2, [1] d, [2] scramble, [3] [4] seed (split32). Every method is op TRANSFORM with a query (the C call's flags = query + 1), X-less, its keywords in the call's option words, its outputs a RESULT. OPTION WORDS: a draw [0] low / loc / scale / shape, [1] high / scale, [2] size given, [3] the size's rank then its dimensions (count_tail: the last word); integers [0] [1] low (split32), [2] [3] high (split32), [4] high given, [5] endpoint, [7] size given, [8] the size's rank then its dimensions; permutation [0] [1] x (split32); load_state_dict [0] [1] seed, [2] stream, [3] counter, [4] 1 (the hook randstreams/stream_schema.mojo rs_state_hook); Sobol / Halton random / random_base2 / fast_forward [0] n or m. The method keywords packed split32 and count_tail need the generator to take those packs on a method keyword (lane N-RAND SHARED NEED R2-1); the required positional arguments (gamma's shape, integers' low, permutation's x, load_state_dict's state, random_base2's m, fast_forward's n) are required keywords (SHARED NEED R2-2).",
+  "estimators": [
+    {
+      "name": "RandomStream",
+      "kind": 0,
+      "role": "spec",
+      "python": "bindings/mojolearn/randstreams.py",
+      "doc": "A seeded counter-based random stream with NumPy Generator methods.",
+      "signature": ["seed", "stream", "*", "device"],
+      "words": 4,
+      "fixed": {"0": 0},
+      "params": [
+        {"name": "seed", "type": "hook", "hook": "randstreams/stream_schema.mojo rs_seed_hook", "default": 0, "pack": {"word": 1}, "kind_texts": ["", "TypeError: RandomStream: seed must be an integer", "TypeError: RandomStream: seed must be an integer", "TypeError: RandomStream: seed must be an integer", "", "TypeError: RandomStream: seed must be an integer", "TypeError: RandomStream: seed must be an integer"], "min": {"value": 0, "inclusive": true, "text": "ValueError: RandomStream: seed must be in [0, 2**64)"}, "max": {"value": 18446744073709551615, "inclusive": true, "text": "ValueError: RandomStream: seed must be in [0, 2**64)"}, "stage": "construct", "value": "int|str|None", "doc": "Seed in [0, 2**64); None means 0. A seed past int64 is given as its decimal text.", "note": "bindings/randstreams_door.mojo:195-211 `rs_stream_init` -> `_u64` (:68-80): an integer (not a bool, a float or a str), in [0, 2**64). NEW words [1] [2] its low / high 32 bits (the hook). A C INT is an int64, so a seed in [2**63, 2**64) travels as its decimal text, read exactly by the hook (lane AUDIT-P3-N-RAND); any other str is refused in Python's words."},
+        {"name": "stream", "type": "number", "default": 0, "pack": {"word": 3}, "kind_texts": ["", "TypeError: RandomStream: stream must be an integer", "TypeError: RandomStream: stream must be an integer", "TypeError: RandomStream: stream must be an integer", "TypeError: RandomStream: stream must be an integer", "TypeError: RandomStream: stream must be an integer", "TypeError: RandomStream: stream must be an integer"], "min": {"value": 0, "inclusive": true, "text": "ValueError: RandomStream: stream must be in [0, 2**64)"}, "max": {"value": 4294967295, "inclusive": true, "text": "ValueError: RandomStream: stream must be in [0, 2**32)"}, "stage": "construct", "value": "int", "doc": "Stream id in [0, 2**32): streams with the same seed are independent.", "note": "`_u64` then the 2**32 bound (bindings/randstreams_door.mojo:202-204); None has no __index__, so it is the TypeError."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the draws run: None on this library's device; every device returns the same values."}
+      ],
+      "methods": [
+        {"name": "random", "op": "TRANSFORM", "query": 0, "inputs": [],
+         "params": [
+           {"name": "size", "type": "int_list", "default": null, "pack": {"count_tail": 3}, "none_flag_word": 2, "scalar_as_list": "int", "kind_texts": ["", "TypeError: 'float' object is not iterable", "TypeError: 'bool' object is not iterable", "TypeError: mojolearn core C API: size is an int or a tuple of ints, got {repr}", "", "", ""], "element_text": "TypeError: 'float' object cannot be interpreted as an integer", "element_min": {"value": 0, "inclusive": true, "text": "ValueError: RandomStream.uniform: negative dimensions are not allowed"}, "stage": "call", "value": "int|tuple|None", "doc": "Output shape. None returns one value (its RESULT shape is empty)."}
+         ],
+         "outputs": [
+           {"name": "values", "kind": "data", "dtype": "F32", "block": "FAMILY", "doc": "The draws, row-major."},
+           {"name": "shape", "kind": "data", "dtype": "I64", "block": "FAMILY+1", "doc": "The dimensions of size (empty for size=None: one value, Python's scalar)."}
+         ],
+         "note": "Uniform floats in [0, 1): the door's DRAW of kind UNIFORM with (0.0, 1.0) (bindings/mojolearn/randstreams.py:56)."},
+        {"name": "uniform", "op": "TRANSFORM", "query": 1, "inputs": [],
+         "params": [
+           {"name": "low", "type": "number", "default": 0.0, "pack": {"option": 0}, "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"], "stage": "call", "value": "float", "doc": "Lower end."},
+           {"name": "high", "type": "number", "default": 1.0, "pack": {"option": 1}, "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"], "stage": "call", "value": "float", "doc": "Upper end."},
+           {"name": "size", "type": "int_list", "default": null, "pack": {"count_tail": 3}, "none_flag_word": 2, "scalar_as_list": "int", "kind_texts": ["", "TypeError: 'float' object is not iterable", "TypeError: 'bool' object is not iterable", "TypeError: mojolearn core C API: size is an int or a tuple of ints, got {repr}", "", "", ""], "element_text": "TypeError: 'float' object cannot be interpreted as an integer", "element_min": {"value": 0, "inclusive": true, "text": "ValueError: RandomStream.uniform: negative dimensions are not allowed"}, "stage": "call", "value": "int|tuple|None", "doc": "Output shape."}
+         ],
+         "outputs": [
+           {"name": "values", "kind": "data", "dtype": "F32", "block": "FAMILY", "doc": "The draws, row-major."},
+           {"name": "shape", "kind": "data", "dtype": "I64", "block": "FAMILY+1", "doc": "The dimensions of size."}
+         ]},
+        {"name": "normal", "op": "TRANSFORM", "query": 2, "inputs": [],
+         "params": [
+           {"name": "loc", "type": "number", "default": 0.0, "pack": {"option": 0}, "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"], "stage": "call", "value": "float", "doc": "Mean."},
+           {"name": "scale", "type": "number", "default": 1.0, "pack": {"option": 1}, "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"], "stage": "call", "value": "float", "doc": "Standard deviation, non-negative."},
+           {"name": "size", "type": "int_list", "default": null, "pack": {"count_tail": 3}, "none_flag_word": 2, "scalar_as_list": "int", "kind_texts": ["", "TypeError: 'float' object is not iterable", "TypeError: 'bool' object is not iterable", "TypeError: mojolearn core C API: size is an int or a tuple of ints, got {repr}", "", "", ""], "element_text": "TypeError: 'float' object cannot be interpreted as an integer", "element_min": {"value": 0, "inclusive": true, "text": "ValueError: RandomStream.normal: negative dimensions are not allowed"}, "stage": "call", "value": "int|tuple|None", "doc": "Output shape."}
+         ],
+         "outputs": [
+           {"name": "values", "kind": "data", "dtype": "F32", "block": "FAMILY", "doc": "The draws, row-major."},
+           {"name": "shape", "kind": "data", "dtype": "I64", "block": "FAMILY+1", "doc": "The dimensions of size."}
+         ]},
+        {"name": "standard_normal", "op": "TRANSFORM", "query": 3, "inputs": [],
+         "params": [
+           {"name": "size", "type": "int_list", "default": null, "pack": {"count_tail": 3}, "none_flag_word": 2, "scalar_as_list": "int", "kind_texts": ["", "TypeError: 'float' object is not iterable", "TypeError: 'bool' object is not iterable", "TypeError: mojolearn core C API: size is an int or a tuple of ints, got {repr}", "", "", ""], "element_text": "TypeError: 'float' object cannot be interpreted as an integer", "element_min": {"value": 0, "inclusive": true, "text": "ValueError: RandomStream.normal: negative dimensions are not allowed"}, "stage": "call", "value": "int|tuple|None", "doc": "Output shape."}
+         ],
+         "outputs": [
+           {"name": "values", "kind": "data", "dtype": "F32", "block": "FAMILY", "doc": "The draws, row-major."},
+           {"name": "shape", "kind": "data", "dtype": "I64", "block": "FAMILY+1", "doc": "The dimensions of size."}
+         ]},
+        {"name": "exponential", "op": "TRANSFORM", "query": 4, "inputs": [],
+         "params": [
+           {"name": "scale", "type": "number", "default": 1.0, "pack": {"option": 0}, "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"], "stage": "call", "value": "float", "doc": "Mean, non-negative."},
+           {"name": "size", "type": "int_list", "default": null, "pack": {"count_tail": 3}, "none_flag_word": 2, "scalar_as_list": "int", "kind_texts": ["", "TypeError: 'float' object is not iterable", "TypeError: 'bool' object is not iterable", "TypeError: mojolearn core C API: size is an int or a tuple of ints, got {repr}", "", "", ""], "element_text": "TypeError: 'float' object cannot be interpreted as an integer", "element_min": {"value": 0, "inclusive": true, "text": "ValueError: RandomStream.exponential: negative dimensions are not allowed"}, "stage": "call", "value": "int|tuple|None", "doc": "Output shape."}
+         ],
+         "outputs": [
+           {"name": "values", "kind": "data", "dtype": "F32", "block": "FAMILY", "doc": "The draws, row-major."},
+           {"name": "shape", "kind": "data", "dtype": "I64", "block": "FAMILY+1", "doc": "The dimensions of size."}
+         ]},
+        {"name": "standard_exponential", "op": "TRANSFORM", "query": 5, "inputs": [],
+         "params": [
+           {"name": "size", "type": "int_list", "default": null, "pack": {"count_tail": 3}, "none_flag_word": 2, "scalar_as_list": "int", "kind_texts": ["", "TypeError: 'float' object is not iterable", "TypeError: 'bool' object is not iterable", "TypeError: mojolearn core C API: size is an int or a tuple of ints, got {repr}", "", "", ""], "element_text": "TypeError: 'float' object cannot be interpreted as an integer", "element_min": {"value": 0, "inclusive": true, "text": "ValueError: RandomStream.exponential: negative dimensions are not allowed"}, "stage": "call", "value": "int|tuple|None", "doc": "Output shape."}
+         ],
+         "outputs": [
+           {"name": "values", "kind": "data", "dtype": "F32", "block": "FAMILY", "doc": "The draws, row-major."},
+           {"name": "shape", "kind": "data", "dtype": "I64", "block": "FAMILY+1", "doc": "The dimensions of size."}
+         ]},
+        {"name": "gamma", "op": "TRANSFORM", "query": 6, "inputs": [],
+         "params": [
+           {"name": "shape", "type": "number", "required": true, "default": null, "pack": {"option": 0}, "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"], "stage": "call", "value": "float", "doc": "Shape, non-negative; 0 gives 0."},
+           {"name": "scale", "type": "number", "default": 1.0, "pack": {"option": 1}, "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"], "stage": "call", "value": "float", "doc": "Scale, non-negative."},
+           {"name": "size", "type": "int_list", "default": null, "pack": {"count_tail": 3}, "none_flag_word": 2, "scalar_as_list": "int", "kind_texts": ["", "TypeError: 'float' object is not iterable", "TypeError: 'bool' object is not iterable", "TypeError: mojolearn core C API: size is an int or a tuple of ints, got {repr}", "", "", ""], "element_text": "TypeError: 'float' object cannot be interpreted as an integer", "element_min": {"value": 0, "inclusive": true, "text": "ValueError: RandomStream.gamma: negative dimensions are not allowed"}, "stage": "call", "value": "int|tuple|None", "doc": "Output shape."}
+         ],
+         "outputs": [
+           {"name": "values", "kind": "data", "dtype": "F32", "block": "FAMILY", "doc": "The draws, row-major."},
+           {"name": "shape", "kind": "data", "dtype": "I64", "block": "FAMILY+1", "doc": "The dimensions of size."}
+         ]},
+        {"name": "standard_gamma", "op": "TRANSFORM", "query": 7, "inputs": [],
+         "params": [
+           {"name": "shape", "type": "number", "required": true, "default": null, "pack": {"option": 0}, "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"], "stage": "call", "value": "float", "doc": "Shape, non-negative."},
+           {"name": "size", "type": "int_list", "default": null, "pack": {"count_tail": 3}, "none_flag_word": 2, "scalar_as_list": "int", "kind_texts": ["", "TypeError: 'float' object is not iterable", "TypeError: 'bool' object is not iterable", "TypeError: mojolearn core C API: size is an int or a tuple of ints, got {repr}", "", "", ""], "element_text": "TypeError: 'float' object cannot be interpreted as an integer", "element_min": {"value": 0, "inclusive": true, "text": "ValueError: RandomStream.gamma: negative dimensions are not allowed"}, "stage": "call", "value": "int|tuple|None", "doc": "Output shape."}
+         ],
+         "outputs": [
+           {"name": "values", "kind": "data", "dtype": "F32", "block": "FAMILY", "doc": "The draws, row-major."},
+           {"name": "shape", "kind": "data", "dtype": "I64", "block": "FAMILY+1", "doc": "The dimensions of size."}
+         ]},
+        {"name": "integers", "op": "TRANSFORM", "query": 8, "inputs": [],
+         "params": [
+           {"name": "low", "type": "number", "required": true, "default": null, "truncate": true, "pack": {"split32": 0}, "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"], "stage": "call", "value": "int", "doc": "Lowest value; with high None the values are in [0, low)."},
+           {"name": "high", "type": "number", "default": null, "none": 0, "truncate": true, "pack": {"split32": 2}, "none_flag_word": 4, "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", ""], "stage": "call", "value": "int|None", "doc": "One past the highest value (the highest with endpoint=True)."},
+           {"name": "size", "type": "int_list", "default": null, "pack": {"count_tail": 8}, "none_flag_word": 7, "scalar_as_list": "int", "kind_texts": ["", "TypeError: 'float' object is not iterable", "TypeError: 'bool' object is not iterable", "TypeError: mojolearn core C API: size is an int or a tuple of ints, got {repr}", "", "", ""], "element_text": "TypeError: 'float' object cannot be interpreted as an integer", "element_min": {"value": 0, "inclusive": true, "text": "ValueError: RandomStream.integers: negative dimensions are not allowed"}, "stage": "call", "value": "int|tuple|None", "doc": "Output shape."},
+           {"name": "dtype", "type": "enum", "default": "int64", "spellings": {"int64": 0}, "enum_text": "TypeError: RandomStream.integers: dtype must be int64; draw int64 and convert with astype", "kind_texts": ["TypeError: RandomStream.integers: dtype must be int64; draw int64 and convert with astype", "TypeError: RandomStream.integers: dtype must be int64; draw int64 and convert with astype", "TypeError: RandomStream.integers: dtype must be int64; draw int64 and convert with astype", "", ""], "stage": "call", "value": "str|None", "doc": "Only int64 is drawn; convert the result for another type."},
+           {"name": "endpoint", "type": "truthy", "default": false, "pack": {"option": 5}, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "bool", "doc": "Include high."}
+         ],
+         "outputs": [
+           {"name": "values", "kind": "data", "dtype": "I64", "block": "FAMILY+2", "doc": "The draws, row-major, int64."},
+           {"name": "shape", "kind": "data", "dtype": "I64", "block": "FAMILY+1", "doc": "The dimensions of size."}
+         ],
+         "note": "bindings/randstreams_door.mojo `rs_integers` :297-349; high - low is at most 2**32. low and high are int64 on the C path (split32 words: exact)."},
+        {"name": "permutation", "op": "TRANSFORM", "query": 9, "inputs": [],
+         "params": [
+           {"name": "x", "type": "number", "required": true, "default": null, "pack": {"split32": 0}, "kind_texts": ["", "TypeError: RandomStream.permutation: x must be an integer n here; to shuffle an array a, index it: a[stream.permutation(len(a))]", "TypeError: RandomStream.permutation: x must be an integer n here; to shuffle an array a, index it: a[stream.permutation(len(a))]", "TypeError: RandomStream.permutation: x must be an integer n here; to shuffle an array a, index it: a[stream.permutation(len(a))]", "TypeError: RandomStream.permutation: x must be an integer n here; to shuffle an array a, index it: a[stream.permutation(len(a))]", "TypeError: RandomStream.permutation: x must be an integer n here; to shuffle an array a, index it: a[stream.permutation(len(a))]", "TypeError: RandomStream.permutation: x must be an integer n here; to shuffle an array a, index it: a[stream.permutation(len(a))]"], "stage": "call", "value": "int", "doc": "Length, at most 2**32. To shuffle an array a, index it: a[rs.permutation(len(a))]."}
+         ],
+         "outputs": [
+           {"name": "values", "kind": "data", "dtype": "I64", "block": "FAMILY+2", "doc": "A random permutation of range(x), int64."},
+           {"name": "shape", "kind": "data", "dtype": "I64", "block": "FAMILY+1", "doc": "(x,)."}
+         ]},
+        {"name": "state_dict", "op": "TRANSFORM", "query": 10, "inputs": [],
+         "outputs": [
+           {"name": "seed", "kind": "data", "dtype": "I64", "block": "FAMILY+3", "doc": "The seed (its 64 bits as an int64)."},
+           {"name": "stream", "kind": "data", "dtype": "I64", "block": "FAMILY+4", "doc": "The stream id."},
+           {"name": "counter", "kind": "data", "dtype": "I64", "block": "FAMILY+5", "doc": "The number of calls made on the stream."}
+         ],
+         "note": "Python returns {'seed', 'stream', 'counter'}: the C form is a RESULT of the same three fields (one element each); load_state_dict takes them back as a dict."},
+        {"name": "load_state_dict", "op": "TRANSFORM", "query": 11, "inputs": [],
+         "params": [
+           {"name": "state", "type": "hook", "hook": "randstreams/stream_schema.mojo rs_state_hook", "required": true, "default": null, "pack": {"option": 0}, "kind_texts": ["TypeError: RandomStream.load_state_dict: state must be a dict with 'seed', 'stream' and 'counter' (as state_dict returns it)", "TypeError: RandomStream.load_state_dict: state must be a dict with 'seed', 'stream' and 'counter' (as state_dict returns it)", "TypeError: RandomStream.load_state_dict: state must be a dict with 'seed', 'stream' and 'counter' (as state_dict returns it)", "TypeError: RandomStream.load_state_dict: state must be a dict with 'seed', 'stream' and 'counter' (as state_dict returns it)", "TypeError: RandomStream.load_state_dict: state must be a dict with 'seed', 'stream' and 'counter' (as state_dict returns it)", "", "TypeError: RandomStream.load_state_dict: state must be a dict with 'seed', 'stream' and 'counter' (as state_dict returns it)", ""], "stage": "call", "value": "dict|tuple", "doc": "A state from state_dict: a dict with the integers 'seed', 'stream' and 'counter', or the three int64 words of state_dict's result [seed, stream, counter] (exact for every seed)."}
+         ],
+         "outputs": [
+           {"name": "counter", "kind": "data", "dtype": "I64", "block": "FAMILY+5", "doc": "The call counter now held (Python returns None)."}
+         ],
+         "note": "bindings/randstreams_door.mojo `rs_load_state` :397-417, read by the hook in the door's order. A C dict's values are doubles (exact to 2**53; an entry past it is refused in words naming the exact form); the exact form is a MOJOLEARN_VALUE_INTEGERS value of state_dict's three int64 words (the seed as its 64 bits), lane AUDIT-P3-N-RAND. A plain tuple of doubles (NUMBERS without exact words) is refused with the dict words."}
+      ],
+      "attributes": []
+    },
+    {
+      "name": "Sobol",
+      "kind": 1,
+      "role": "spec",
+      "python": "bindings/mojolearn/randstreams.py",
+      "doc": "Sobol' low-discrepancy points in [0, 1)^d, as scipy.stats.qmc.Sobol.",
+      "signature": ["d", "*", "scramble", "bits", "optimization", "seed", "device"],
+      "words": 5,
+      "fixed": {"0": 1},
+      "params": [
+        {"name": "d", "type": "number", "required": true, "default": null, "pack": {"word": 1}, "kind_texts": ["", "TypeError: Sobol: d must be an integer", "TypeError: Sobol: d must be an integer", "TypeError: Sobol: d must be an integer", "TypeError: Sobol: d must be an integer", "TypeError: Sobol: d must be an integer", "TypeError: Sobol: d must be an integer"], "stage": "construct", "value": "int", "doc": "Dimension, 1 to 37.", "note": "bindings/randstreams_door.mojo:435-437; its range (1 to 37) is refused by randstreams/qmc.mojo `sobol_table` at NEW, the door's body and words."},
+        {"name": "scramble", "type": "truthy", "default": true, "pack": {"word": 2}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Scramble the points (a random linear matrix scramble and a digital shift drawn from seed)."},
+        {"name": "seed", "type": "hook", "hook": "randstreams/stream_schema.mojo rs_seed_hook", "default": null, "pack": {"word": 3}, "kind_texts": ["", "TypeError: Sobol: seed must be an integer", "TypeError: Sobol: seed must be an integer", "TypeError: Sobol: seed must be an integer", "", "TypeError: Sobol: seed must be an integer", "TypeError: Sobol: seed must be an integer"], "min": {"value": 0, "inclusive": true, "text": "ValueError: Sobol: seed must be in [0, 2**64)"}, "max": {"value": 18446744073709551615, "inclusive": true, "text": "ValueError: Sobol: seed must be in [0, 2**64)"}, "stage": "construct", "value": "int|str|None", "doc": "Scrambling seed in [0, 2**64); None means 0. A seed past int64 is given as its decimal text.", "note": "NEW words [3] [4] its low / high 32 bits (randstreams/stream_schema.mojo rs_seed_hook: an INT, or the decimal text of a seed past int64, exact)."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the points are computed."},
+        {"name": "bits", "type": "number", "default": null, "truncate": true, "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", ""], "min": {"value": 32, "inclusive": true, "text": "ValueError: Sobol: bits must be 32 (or None); the points are 32-bit words, returned as float32"}, "max": {"value": 32, "inclusive": true, "text": "ValueError: Sobol: bits must be 32 (or None); the points are 32-bit words, returned as float32"}, "stage": "construct", "value": "int|None", "doc": "32 (None means 32).", "note": "bindings/randstreams_door.mojo:442-444: int(bits) != 32 refused; packs nothing."},
+        {"name": "optimization", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null, "refuse_text": "ValueError: Sobol: optimization must be None; 'random-cd' and 'lloyd' are not offered", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "str|None", "doc": "Only None."}
+      ],
+      "methods": [
+        {"name": "random", "op": "TRANSFORM", "query": 0, "inputs": [],
+         "params": [
+           {"name": "n", "type": "number", "default": 1, "truncate": true, "pack": {"option": 0}, "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"], "stage": "call", "value": "int", "doc": "The number of points."}
+         ],
+         "outputs": [
+           {"name": "points", "kind": "data", "dtype": "F32", "shape": "[n,d]", "block": "FAMILY+6", "doc": "The next n points."}
+         ]},
+        {"name": "random_base2", "op": "TRANSFORM", "query": 1, "inputs": [],
+         "params": [
+           {"name": "m", "type": "number", "required": true, "default": null, "truncate": true, "pack": {"option": 0}, "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"], "stage": "call", "value": "int", "doc": "The next 2**m points; the total drawn must stay a power of two."}
+         ],
+         "outputs": [
+           {"name": "points", "kind": "data", "dtype": "F32", "shape": "[n,d]", "block": "FAMILY+6", "doc": "The next 2**m points."}
+         ]},
+        {"name": "reset", "op": "TRANSFORM", "query": 2, "inputs": [],
+         "outputs": [
+           {"name": "num_generated", "kind": "data", "dtype": "I64", "block": "FAMILY+7", "doc": "0: back at the first point (Python returns the object)."}
+         ]},
+        {"name": "fast_forward", "op": "TRANSFORM", "query": 3, "inputs": [],
+         "params": [
+           {"name": "n", "type": "number", "required": true, "default": null, "truncate": true, "pack": {"option": 0}, "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"], "stage": "call", "value": "int", "doc": "Points to skip."}
+         ],
+         "outputs": [
+           {"name": "num_generated", "kind": "data", "dtype": "I64", "block": "FAMILY+7", "doc": "The position after the skip (Python returns the object)."}
+         ]}
+      ],
+      "attributes": [
+        {"name": "num_generated", "block": "SCALARS", "at": 0, "shape": "scalar", "dtype": "F64", "as": "I64", "doc": "The number of points drawn or skipped so far."}
+      ]
+    },
+    {
+      "name": "Halton",
+      "kind": 2,
+      "role": "spec",
+      "python": "bindings/mojolearn/randstreams.py",
+      "doc": "Halton low-discrepancy points in [0, 1)^d, as scipy.stats.qmc.Halton.",
+      "signature": ["d", "*", "scramble", "optimization", "seed", "device"],
+      "words": 5,
+      "fixed": {"0": 2},
+      "params": [
+        {"name": "d", "type": "number", "required": true, "default": null, "pack": {"word": 1}, "kind_texts": ["", "TypeError: Halton: d must be an integer", "TypeError: Halton: d must be an integer", "TypeError: Halton: d must be an integer", "TypeError: Halton: d must be an integer", "TypeError: Halton: d must be an integer", "TypeError: Halton: d must be an integer"], "stage": "construct", "value": "int", "doc": "Dimension, 1 to 10000.", "note": "Its range is refused by randstreams/qmc.mojo `halton_table` at NEW (the door's body and words)."},
+        {"name": "scramble", "type": "truthy", "default": true, "pack": {"word": 2}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Scramble each digit by a random linear map drawn from seed."},
+        {"name": "seed", "type": "hook", "hook": "randstreams/stream_schema.mojo rs_seed_hook", "default": null, "pack": {"word": 3}, "kind_texts": ["", "TypeError: Halton: seed must be an integer", "TypeError: Halton: seed must be an integer", "TypeError: Halton: seed must be an integer", "", "TypeError: Halton: seed must be an integer", "TypeError: Halton: seed must be an integer"], "min": {"value": 0, "inclusive": true, "text": "ValueError: Halton: seed must be in [0, 2**64)"}, "max": {"value": 18446744073709551615, "inclusive": true, "text": "ValueError: Halton: seed must be in [0, 2**64)"}, "stage": "construct", "value": "int|str|None", "doc": "Scrambling seed in [0, 2**64); None means 0. A seed past int64 is given as its decimal text.", "note": "NEW words [3] [4] its low / high 32 bits (randstreams/stream_schema.mojo rs_seed_hook: an INT, or the decimal text of a seed past int64, exact)."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the points are computed."},
+        {"name": "optimization", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null, "refuse_text": "ValueError: Halton: optimization must be None; 'random-cd' and 'lloyd' are not offered", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "str|None", "doc": "Only None."}
+      ],
+      "methods": [
+        {"name": "random", "op": "TRANSFORM", "query": 0, "inputs": [],
+         "params": [
+           {"name": "n", "type": "number", "default": 1, "truncate": true, "pack": {"option": 0}, "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"], "stage": "call", "value": "int", "doc": "The number of points."}
+         ],
+         "outputs": [
+           {"name": "points", "kind": "data", "dtype": "F32", "shape": "[n,d]", "block": "FAMILY+6", "doc": "The next n points."}
+         ]},
+        {"name": "reset", "op": "TRANSFORM", "query": 2, "inputs": [],
+         "outputs": [
+           {"name": "num_generated", "kind": "data", "dtype": "I64", "block": "FAMILY+7", "doc": "0: back at the first point (Python returns the object)."}
+         ]},
+        {"name": "fast_forward", "op": "TRANSFORM", "query": 3, "inputs": [],
+         "params": [
+           {"name": "n", "type": "number", "required": true, "default": null, "truncate": true, "pack": {"option": 0}, "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"], "stage": "call", "value": "int", "doc": "Points to skip."}
+         ],
+         "outputs": [
+           {"name": "num_generated", "kind": "data", "dtype": "I64", "block": "FAMILY+7", "doc": "The position after the skip (Python returns the object)."}
+         ]}
+      ],
+      "attributes": [
+        {"name": "num_generated", "block": "SCALARS", "at": 0, "shape": "scalar", "dtype": "F64", "as": "I64", "doc": "The number of points drawn or skipped so far."}
+      ]
+    }
+  ]
+}
