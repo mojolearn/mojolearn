@@ -19,7 +19,8 @@ name: Native checks
 # host-parse (2026-11-15, tools/prebuild_check.py): every release host group the Linux CPU leg builds
 # (tools/merged_bindings.py plan --dir host --layout release, 17 groups at 6153a52c7b) generated as merged_build.sh does
 # and put through `mojo build --emit llvm --no-optimization` with the host set's defines and CPU: parse, type check and
-# elaboration, no LLVM optimisation and no machine code. One runner per group, all in parallel (each `-j` its cores).
+# elaboration, no LLVM optimisation and no machine code. One runner per group, all in parallel (each `-j 1` since
+# 2026-12-06, AGENTS.md "Compiles"; it was `-j` the runner's cores).
 # It catches a host unit that does not parse even when no check imports it (f29f76bf57: `var fn` in two doors,
 # native checks 166/166). `suite` picks: all (default: the checks and host-parse), checks, host-parse.
 #
@@ -36,7 +37,7 @@ name: Native checks
 # GitHub: "The hosted runner lost communication with the server ... starves it for CPU/Memory", job logs not kept)
 # while re-runs passed in 9 to 14.6 minutes, every other group at most 9.5 (the trees group's parse time crept from 9
 # to 14.6 minutes in a day: the swap-paging signature on the 16 GB runner at -j nproc). So: (1) every parse job runs
-# the parse-group step of tools/ops/native_checks_steps.sh, which kills the compile at PARSE_LIMIT_SECONDS (a 25 minute step timeout backs it) and always
+# the parse-group step of tools/ops/native_checks_steps.sh, which kills the compile at PARSE_LIMIT_SECONDS (a 65 minute step timeout backs it) and always
 # uploads its log, result-<key>.txt and memory-<key>.txt (sampled host RAM and swap peaks, the step cgroup's
 # memory.peak and memory.swap.peak); (2) the trees group, the only one near the limit, is parsed as two jobs dealt from
 # its unit list (PARSE_SPLIT in plan), each at -j nproc then; since 2026-12-06 every parse compiles at -j 1 (AGENTS.md
@@ -103,8 +104,12 @@ permissions:
   contents: read
 
 env:
-  # in-step limit of one parse (seconds); the parse step's timeout-minutes (25) backs it up
-  PARSE_LIMIT_SECONDS: "1320"
+  # in-step limit of one parse (seconds); the parse step's timeout-minutes (65) backs it up, the job's (90) the step.
+  # 3600 since 2026-12-06 (was 1320, 22 minutes, set when every parse ran at -j nproc and the slowest group, trees,
+  # took 9 to 14.6 minutes): every parse now compiles with ONE compiler thread (AGENTS.md "Compiles"), which can be
+  # several times slower, and a slow correct parse must not be reported as a failure. The first one-thread run's
+  # result-<key>.txt seconds= decide whether this can come down again.
+  PARSE_LIMIT_SECONDS: "3600"
   # the step bodies live in tools/ops/native_checks_steps.sh, read from the workflow's own commit (.wf/, below)
 
 jobs:
@@ -162,7 +167,7 @@ jobs:
     if: needs.plan.outputs.host_count != '0' && needs.plan.outputs.host_count != ''
     name: host-parse ${{ matrix.key }}
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
@@ -193,7 +198,7 @@ jobs:
           cache-write: false
           environments: default
       - name: Parse and elaborate ${{ matrix.key }} (mojo build --emit llvm --no-optimization)
-        timeout-minutes: 25
+        timeout-minutes: 65
         env:
           KIND: host
           STEM: ${{ matrix.stem }}
@@ -213,7 +218,7 @@ jobs:
     if: needs.plan.outputs.device_count != '0' && needs.plan.outputs.device_count != ''
     name: device-parse ${{ matrix.key }} sm_89
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 90
     # device-parse-verdict decides the device groups from each group's last attempt (a lost runner is retried once)
     continue-on-error: true
     strategy:
@@ -245,7 +250,7 @@ jobs:
           cache-write: false
           environments: default
       - name: Parse and elaborate ${{ matrix.key }} for sm_89 (mojo build --emit llvm --no-optimization)
-        timeout-minutes: 25
+        timeout-minutes: 65
         env:
           KIND: device
           STEM: ${{ matrix.stem }}
@@ -267,7 +272,7 @@ jobs:
     if: needs.plan.outputs.apple_count != '0' && needs.plan.outputs.apple_count != ''
     name: apple-parse ${{ matrix.key }}
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
@@ -294,7 +299,7 @@ jobs:
           cache-write: false
           environments: default
       - name: Parse and elaborate ${{ matrix.key }} for the Apple target (mojo build --emit llvm --no-optimization)
-        timeout-minutes: 25
+        timeout-minutes: 65
         env:
           KIND: ${{ matrix.kind }}
           CLS: ${{ matrix.cls }}
@@ -356,7 +361,7 @@ jobs:
     if: ${{ !cancelled() && needs.device-parse-triage.outputs.retry_count != '0' && needs.device-parse-triage.outputs.retry_count != '' }}
     name: device-parse retry ${{ matrix.key }} sm_89
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
@@ -386,7 +391,7 @@ jobs:
           cache-write: false
           environments: default
       - name: Parse and elaborate ${{ matrix.key }} for sm_89 (mojo build --emit llvm --no-optimization)
-        timeout-minutes: 25
+        timeout-minutes: 65
         env:
           KIND: device
           STEM: ${{ matrix.stem }}

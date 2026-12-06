@@ -103,8 +103,8 @@ step_parse_group() {
     sys=$(uname -s)
     # ONE COMPILER THREAD PER UNIT (AGENTS.md "Compiles", Andrew 2026-12-06; bindings/compile_jobs.sh): this parse
     # compile runs one thread unless MOJOLEARN_COMPILE_JOBS says otherwise (until then: every core of the runner).
-    cores=${MOJOLEARN_COMPILE_JOBS:-1}
-    echo "parse: 1 unit, $cores compiler thread(s)"
+    threads=${MOJOLEARN_COMPILE_JOBS:-1}
+    echo "parse: 1 unit, $threads compiler thread(s)"
     target="--target-cpu x86-64-v3 --target-features +avx,+avx2,+bmi,+bmi2,+cx16,+f16c,+fma,+lzcnt,+movbe,+popcnt,+sahf,+sse3,+sse4.1,+sse4.2,+ssse3,+xsave"
     [ "$(uname -m)" = x86_64 ] || target=""
     case "$KIND" in
@@ -134,7 +134,8 @@ step_parse_group() {
             label="$KIND $KEY (${CLS:-default}; ${accel_flags:-no accelerator flag}; $sys)" ;;
         *) echo "KIND must be host, device, apple-fast, apple-identical or apple-host, got '$KIND'" >&2; exit 2 ;;
     esac
-    limit=${PARSE_LIMIT_SECONDS:-1320}
+    # 3600 s since 2026-12-06 (was 1320): one compiler thread per parse; native-checks.yml PARSE_LIMIT_SECONDS says why.
+    limit=${PARSE_LIMIT_SECONDS:-3600}
     start=$(date +%s)
     result() {  # kind rc: the line device-parse-triage and device-parse-verdict read
         printf 'key=%s stem=%s kind=%s rc=%s seconds=%s %s%s\n' "$KEY" "$STEM" "$1" "$2" "$(( $(date +%s) - start ))" \
@@ -206,7 +207,7 @@ def main():
     comptime assert POLICY_BUILD == $want, "apple target probe: not the expected kind of build"
     print("apple target probe")
 PROBE
-        if limited 600 pixi run mojo build -j "$cores" --emit llvm --no-optimization $flags $target -I . -I bindings \
+        if limited 600 pixi run mojo build -j "$threads" --emit llvm --no-optimization $flags $target -I . -I bindings \
             "$out/probe-$KEY.mojo" -o "$out/probe-$KEY.ll" > "$out/probe-$KEY.log" 2>&1; then
             probe=" apple_target=yes"
         else
@@ -215,8 +216,8 @@ PROBE
         rm -f "$out/probe-$KEY.ll"
         echo "$label:$probe"
     fi
-    echo "$label: mojo build -j $cores --emit llvm --no-optimization $flags $target" | tee "$out/flags-$KEY.txt"
-    limited "$limit" pixi run mojo build -j "$cores" --emit llvm --no-optimization $flags \
+    echo "$label: mojo build -j $threads --emit llvm --no-optimization $flags $target" | tee "$out/flags-$KEY.txt"
+    limited "$limit" pixi run mojo build -j "$threads" --emit llvm --no-optimization $flags \
         $target -I . -I bindings "$out/$KEY.mojo" -o "$out/$KEY.ll" > "$out/$KEY.log" 2>&1
     rc=$?
     kill "$sampler" 2>/dev/null; wait "$sampler" 2>/dev/null

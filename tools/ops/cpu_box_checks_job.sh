@@ -25,7 +25,8 @@
 # compiler thread since 2026-12-06 (AGENTS.md "Compiles": -j 1, so the parse groups and the TestSuite group builds fill
 # the cores side by side; native_testsuite.sh packs its own groups up to the cores), and run_tool_tests.sh workers =
 # cores, so memory, not cores, bounds the count. Estimates are MEASURED (at two or more threads before 2026-12-06;
-# a one-thread unit peaks no higher): each unit
+# that a one-thread unit peaks no higher is an ASSUMPTION until this job's first one-thread run records the units'
+# peaks, tools/build_sizing.py): each unit
 # runs under /usr/bin/time -v and its peak RSS goes to $CPU_CHECKS_HOME/peaks.tsv; the next job takes the largest of the
 # last three of each class;
 # until a group has a measurement: host parse 8 GiB, device parse 12 GiB (the release recorded 10-12.5), checks build
@@ -148,7 +149,7 @@ run_unit() {
         host-parse-*|device-parse-*)
             local kind=${name%%-parse-*} key=${name#*-parse-}
             cmd=(env KIND="$kind" KEY="$key" STEM="$(matrix_field "$kind" "$key" stem)" MEMBERS="$(matrix_field "$kind" "$key" members)"
-                 PARSE_OUT="$RES/parse/$name" PARSE_LIMIT_SECONDS="${PARSE_LIMIT_SECONDS:-1320}" bash "$STEPS" parse-group) ;;
+                 PARSE_OUT="$RES/parse/$name" PARSE_LIMIT_SECONDS="${PARSE_LIMIT_SECONDS:-3600}" bash "$STEPS" parse-group) ;;
         tools)
             # tool-tests.yml checks out the whole history (fetch-depth 0) and installs the test env; then the ref's own
             # tools/run_tool_tests.sh with one worker per core
