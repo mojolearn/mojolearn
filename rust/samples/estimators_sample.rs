@@ -15,6 +15,8 @@
 //!   (... one line per item ...)
 #![forbid(unsafe_code)]
 #![allow(clippy::upper_case_acronyms)]
+// one generated form for every method: `'a` names the borrow of every input, also where one could be elided
+#![allow(clippy::needless_lifetimes)]
 
 #[allow(unused_imports)]
 use crate::runtime::{
