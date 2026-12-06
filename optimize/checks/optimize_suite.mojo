@@ -321,6 +321,7 @@ def check_pdlp_doc() raises:
     require(Int(info[LI_STATUS]) == LP_SUCCESS, "pdlp doc: status " + String(info[LI_STATUS]))
     _near(x[0], 10.0, 1e-2, "pdlp doc x0")
     _near(x[1], -3.0, 1e-2, "pdlp doc x1")
+    _ = len(dual)  # written through `a`, never read on the host column (part 6 lifetimes; nfix 2026-12-06)
     _ = c^
     _ = aub^
     _ = bub^
@@ -360,6 +361,10 @@ def _minimize_c(x0: List[Float32], A: List[Float32], b: List[Float32], n: Int, m
         assert_same_words[DType.float32](x, hx, "minimize x: device vs host column")
         assert_same_words[DType.float32](g, hg, "minimize jac: device vs host column")
         assert_same_words[DType.float32](info, hi, "minimize info: device vs host column")
+    # g is written through its address in `a` and never read on the host column: name it here so it outlives the
+    # operation (AGENTS.md part 6: Mojo frees a local at its last named use; nfix 2026-12-06, the Linux CPU-column
+    # run of 77389f4a07 crashed in test_minimize_slsqp, the jacobian written into freed storage)
+    _ = len(g)
     for t in range(MI_LEN):
         x.append(info[t])
     return x^
