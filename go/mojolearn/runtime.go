@@ -12,14 +12,15 @@
 // THE CGO POINTER RULES decide the array design (https://pkg.go.dev/cmd/cgo "Passing pointers"):
 //   - an array's backing store ([]float32 / []float64 / []int32 / []int64 hold no Go pointers) is passed with
 //     unsafe.SliceData as a direct argument of ONE C call: cgo keeps it in place for that call. That is ZERO-COPY,
-//     and it is allowed because the C library keeps no pointer after the call returns: capi/mojolearn_core.h:28-32
-//     ("An input ... is BORROWED FOR THE CALL ONLY ... An output (dst) is written during the call only"), :368-369
-//     (an ARRAY or DICT value "borrowed for the call"), :378-380 (a nested estimator is CLONED when the
-//     meta-estimator is made: "the caller may free its nested handles at once"), :514 and :629 ("Every buffer /
-//     array is borrowed for the call only"), :556-557 and :566 (export and import COPY), :773 (a function's arrays
-//     "borrowed for the call", an in-place one written during the call). The two entries that keep data past a call
-//     keep the core's OWN copy: a fit of a kind that would keep its rows (MOJOLEARN_BORROWS_FIT) copies them before
-//     mojolearn_member_fit returns (:30-31), and an array parameter a member lends as an auxiliary buffer is copied
+//     and it is allowed because the C library keeps no pointer after the call returns: capi/mojolearn_core.h
+//     "OWNERSHIP AND LIFETIME" ("An input ... is BORROWED FOR THE CALL ONLY ... An output (dst) is written during the
+//     call only"), MOJOLEARN_VALUE_ARRAY / _DICT (values "borrowed for the call"), MOJOLEARN_VALUE_ESTIMATOR (a nested
+//     estimator is CLONED when the meta-estimator is made: "the caller may free its nested handles at once"),
+//     mojolearn_member_fit ("Every buffer is borrowed for the call only"), mojolearn_member_export / _import (they
+//     COPY), "THE FUNCTIONS" (a function's arrays "borrowed for the call", an in-place one written during the call).
+//     The two entries that keep data past a call keep the core's OWN copy: a fit of a kind that would keep its rows
+//     (MOJOLEARN_BORROWS_FIT) copies them before mojolearn_member_fit returns ("OWNERSHIP AND LIFETIME"), and an
+//     array parameter a member lends as an auxiliary buffer is copied
 //     by the core at construction (docs/plans/C_LIBRARY_PASS3_SPEC.md 9.1 D11, core/member_host_door.mojo
 //     `_aux_copy`). So no entry borrows a Go buffer beyond its call, and this runtime never copies into C memory to
 //     outlive one.
@@ -33,7 +34,7 @@
 //     a number array (no C copy beside it). The core encodes and sorts them; a fit on text keeps classes_ (read once
 //     after the fit) and predict answers class indices, mapped through it: the one per-row map of this package.
 //
-// THE REFUSAL TEXT is kept by the C library PER CALLING THREAD (capi/mojolearn_core.h:22-25). A goroutine may move
+// THE REFUSAL TEXT is kept by the C library PER CALLING THREAD (capi/mojolearn_core.h "RETURN AND ERRORS"). A goroutine may move
 // between OS threads between two cgo calls, so a call that may refuse and the read of its text run with the
 // goroutine locked to its thread (ccall).
 //
@@ -969,10 +970,11 @@ type Model struct {
 	// opts are the options the model was made with (a SavedState makes the restored model from them)
 	opts []Option
 
-	// labels: the last fit took class labels (MOJOLEARN_CLASSES_LABELS), so a save keeps classes_; classes holds
-	// classes_ of a fit on TEXT labels, read ONCE after that fit (or a restore): predict maps its class indices
-	// through it
+	// labels: the last fit took class labels (MOJOLEARN_CLASSES_LABELS), so a save keeps classes_; text: they were
+	// TEXT labels, so predict answers class indices; classes holds classes_ of that fit, read ONCE after it (or a
+	// restore): predict maps its class indices through it (an index outside it is refused, never returned as a number)
 	labels  bool
+	text    bool
 	classes Labels
 }
 
@@ -1269,13 +1271,19 @@ func (m *Model) fit(md *methodInfo, x, y Array, opts []CallOption) (Array, error
 	if md.op != opPartialFit {
 		// a fit on TEXT labels: classes_ read ONCE here (predict maps its class indices through it)
 		m.labels = classes == C.MOJOLEARN_CLASSES_LABELS
+		m.text = m.labels && yv.dtype == int64(Text)
 		m.classes = nil
-		if m.labels && yv.dtype == int64(Text) {
+		if m.text {
 			c, err := m.attribute("classes_")
 			if err != nil {
 				return nil, err
 			}
-			m.classes, _ = c.(Labels)
+			labels, ok := c.(Labels)
+			if !ok {
+				return nil, newError("RuntimeError", fmt.Sprintf("mojolearn: classes_ of this %s fitted on text "+
+					"labels is %T, not text", m.name, c))
+			}
+			m.classes = labels
 		}
 	}
 	if err := m.readWarnings(state); err != nil {
@@ -1329,7 +1337,7 @@ func (m *Model) output(md *methodInfo, op int64, flags C.int64_t, xv arrayView, 
 // labelsOf maps a labels output of a model fitted on TEXT labels (int32 class indices into classes_) to its Labels:
 // an index lookup per row, the one map this package makes; every other output as it is.
 func (m *Model) labelsOf(md *methodInfo, out Array) (Array, error) {
-	if md.outDType != dtypeLabels || m.classes == nil {
+	if md.outDType != dtypeLabels || !m.text {
 		return out, nil
 	}
 	idx, ok := out.(*Matrix[int32])
@@ -1716,11 +1724,13 @@ func (m *Model) paramOnce(key string, capacity int) (kind int64, number float64,
 	return kind, number, integer, text, length, err
 }
 
-// SavedState is a fitted model's state as plain data (Model.Save): every fitted block the core exports, the options
-// the model was made with and, for a classifier fitted on labels, its classes_ as the core stores them (numbers, or
-// the text values each followed by a NUL byte). The generated Restore<Estimator> functions make the model again
-// from it, in this process or another one of the same library (an estimator given as an option value is kept as
-// that Go model: restore such a state while it is open, in this process).
+// SavedState is a fitted model's state (Model.Save): every fitted block the core exports and, for a classifier fitted
+// on labels, its classes_ as the core stores them (numbers, or the text values each followed by a NUL byte), as plain
+// data; and the options the model was made with, as Go values (Options). The generated Restore<Estimator> functions
+// make the model again from it with the same library (C API version and schema compared). In this process Options
+// are kept as Save took them; the plain fields may be written out and read back in another process, where Options
+// are given again (the same options the model was made with: a fitted block is imported into a model made with them)
+// before Restore. An estimator given as an option value is that Go model: restore while it is open.
 type SavedState struct {
 	// Estimator is the Python class name.
 	Estimator string
@@ -1736,8 +1746,9 @@ type SavedState struct {
 	Labels      []byte
 	LabelsDType DType
 	LabelsCount int64
-
-	opts []Option
+	// Options are the options the model was made with (Save copies them; set them again after reading the plain
+	// fields back in another process).
+	Options []Option
 }
 
 // SavedBlock is one fitted block of a SavedState: its name in the core, its shape and element type, its bytes (in
@@ -1782,7 +1793,8 @@ func (m *Model) Save() (*SavedState, error) {
 			int64(count)))
 	}
 	saved := &SavedState{Estimator: m.name, ABI: int64(C.mojolearn_core_abi_version()),
-		SchemaHash: int64(C.mojolearn_core_schema_hash()), Classes: int64(classes), opts: m.opts}
+		SchemaHash: int64(C.mojolearn_core_schema_hash()), Classes: int64(classes),
+		Options: append([]Option(nil), m.opts...)}
 	// driver-loop: over the state's fitted blocks (two calls each: size, then copy into its Go bytes)
 	for i := C.int64_t(0); i < count; i++ {
 		err = m.do("export", func() C.int64_t {
@@ -1873,7 +1885,7 @@ func restoreModel(estimator string, s *SavedState) (*Model, error) {
 	if len(s.Blocks) == 0 {
 		return nil, newError("ValueError", "mojolearn: the saved state has no blocks")
 	}
-	m, err := newModel(estimator, s.opts)
+	m, err := newModel(estimator, s.Options)
 	if err != nil {
 		return nil, err
 	}
@@ -1927,7 +1939,8 @@ func (m *Model) restore(s *SavedState) error {
 		return err
 	}
 	m.labels = true
-	if s.LabelsDType == Text {
+	m.text = s.LabelsDType == Text
+	if m.text {
 		m.classes = splitText(s.Labels)
 	}
 	return nil
