@@ -1455,9 +1455,9 @@ def function_rs(f, ind, names):
                     "%s (default `%s`)" % (str(p["doc"]).rstrip("."), default_shown(p)), not p.get("required"))
         (optional if item[4] else required).append(item)
     pad = ind
-    outs = ", ".join("`%s` (%s)" % (o["name"], o["kind"]) for o in f["outputs"])
+    outs_doc = ", ".join("`%s` (%s)" % (o["name"], o["kind"]) for o in f["outputs"])
     out = doc(f["doc"], pad)
-    out += ["%s///" % pad, "%s/// Its outputs: %s. Optional arguments through [`%s`]." % (pad, outs or "none", struct)]
+    out += ["%s///" % pad, "%s/// Its outputs: %s. Optional arguments through [`%s`]." % (pad, outs_doc or "none", struct)]
     out += ["%spub fn %s<'a>(%s) -> %s<'a> {" % (pad, ident, ", ".join("%s: %s" % (r[0], r[1]) for r in required),
                                                 struct),
             "%s    let %scall = FunctionCall::new();" % (pad, "mut " if required else "")]

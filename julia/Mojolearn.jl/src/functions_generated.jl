@@ -7,9 +7,392 @@
 #   host_model: C path: NotImplementedError: mojolearn core C API: host_model, host_predict and host_predict_proba read a saved model file through the core's archive load (mojolearn_model_load, lane S1), which this library does not serve yet; a C caller loads the file's bytes with mojolearn_model_load(bytes, length, MOJOLEARN_DEVICE_CPU, ...) on the CPU library once it does
 #   host_predict: C path: NotImplementedError: mojolearn core C API: host_model, host_predict and host_predict_proba read a saved model file through the core's archive load (mojolearn_model_load, lane S1), which this library does not serve yet; a C caller loads the file's bytes with mojolearn_model_load(bytes, length, MOJOLEARN_DEVICE_CPU, ...) on the CPU library once it does
 #   host_predict_proba: C path: NotImplementedError: mojolearn core C API: host_model, host_predict and host_predict_proba read a saved model file through the core's archive load (mojolearn_model_load, lane S1), which this library does not serve yet; a C caller loads the file's bytes with mojolearn_model_load(bytes, length, MOJOLEARN_DEVICE_CPU, ...) on the CPU library once it does
+#   linalg.matmul.a: LEFT: BF16: Julia's Base has no bfloat16 type; the other dtypes of a are passed
+#   linalg.matmul.b: LEFT: BF16: Julia's Base has no bfloat16 type; the other dtypes of b are passed
+#   linalg.from_bf16.bits: LEFT: BF16: Julia's Base has no bfloat16 type; the other dtypes of bits are passed
+#   linalg.quantize_int8.x: LEFT: BF16: Julia's Base has no bfloat16 type; the other dtypes of x are passed
+#   linalg.matmul_bf16.a: LEFT: BF16: Julia's Base has no bfloat16 type; the other dtypes of a are passed
+#   linalg.matmul_bf16.b: LEFT: BF16: Julia's Base has no bfloat16 type; the other dtypes of b are passed
+#   linalg.matmul_int8.a: LEFT: BF16: Julia's Base has no bfloat16 type; the other dtypes of a are passed
+#   linalg.matmul_int8.a_exponents: LEFT: a C-only part of a: Julia passes a whole and the core reads no separate a_exponents from Julia
+#   linalg.matmul_int8.b: LEFT: BF16: Julia's Base has no bfloat16 type; the other dtypes of b are passed
+#   linalg.matmul_int8.b_exponents: LEFT: a C-only part of b: Julia passes b whole and the core reads no separate b_exponents from Julia
+#   linalg.quantize_int15.x: LEFT: BF16: Julia's Base has no bfloat16 type; the other dtypes of x are passed
+#   linalg.matmul_int15.a: LEFT: BF16: Julia's Base has no bfloat16 type; the other dtypes of a are passed
+#   linalg.matmul_int15.a_lo: LEFT: a C-only part of a: Julia passes a whole and the core reads no separate a_lo from Julia
+#   linalg.matmul_int15.a_exponents: LEFT: a C-only part of a: Julia passes a whole and the core reads no separate a_exponents from Julia
+#   linalg.matmul_int15.b: LEFT: BF16: Julia's Base has no bfloat16 type; the other dtypes of b are passed
+#   linalg.matmul_int15.b_lo: LEFT: a C-only part of b: Julia passes b whole and the core reads no separate b_lo from Julia
+#   linalg.matmul_int15.b_exponents: LEFT: a C-only part of b: Julia passes b whole and the core reads no separate b_exponents from Julia
+#   linalg.qr.a: LEFT: BF16: Julia's Base has no bfloat16 type; the other dtypes of a are passed
+#   linalg.eigh.a: LEFT: BF16: Julia's Base has no bfloat16 type; the other dtypes of a are passed
+#   linalg.svdvals.a: LEFT: BF16: Julia's Base has no bfloat16 type; the other dtypes of a are passed
+#   linalg.svd.a: LEFT: BF16: Julia's Base has no bfloat16 type; the other dtypes of a are passed
+#   linalg_fast.matmul_fused.a: LEFT: BF16: Julia's Base has no bfloat16 type; the other dtypes of a are passed
+#   linalg_fast.matmul_fused.b: LEFT: BF16: Julia's Base has no bfloat16 type; the other dtypes of b are passed
+#   linalg_fast.matmul_fused.bias: LEFT: BF16: Julia's Base has no bfloat16 type; the other dtypes of bias are passed
+#   linalg_fast.matmul_fused.residual: LEFT: BF16: Julia's Base has no bfloat16 type; the other dtypes of residual are passed
+#   linalg_fast.to_bf16.x: LEFT: BF16: Julia's Base has no bfloat16 type; the other dtypes of x are passed
+#   linalg_fast.from_bf16.bits: LEFT: BF16: Julia's Base has no bfloat16 type; the other dtypes of bits are passed
+#   linalg_fast.matmul_bf16.a: LEFT: BF16: Julia's Base has no bfloat16 type; the other dtypes of a are passed
+#   linalg_fast.matmul_bf16.b: LEFT: BF16: Julia's Base has no bfloat16 type; the other dtypes of b are passed
+#   matmul.a: LEFT: BF16: Julia's Base has no bfloat16 type; the other dtypes of a are passed
+#   matmul.b: LEFT: BF16: Julia's Base has no bfloat16 type; the other dtypes of b are passed
+#   lowbit.pack.weights: LEFT: BF16: Julia's Base has no bfloat16 type; the other dtypes of weights are passed
+#   lowbit.unpack.weights: LEFT: BF16: Julia's Base has no bfloat16 type; the other dtypes of weights are passed
+#   lowbit.materialize.weights: LEFT: BF16: Julia's Base has no bfloat16 type; the other dtypes of weights are passed
+#   lowbit.format_of.weights: LEFT: BF16: Julia's Base has no bfloat16 type; the other dtypes of weights are passed
+#   lowbit.is_packed.value: LEFT: BF16: Julia's Base has no bfloat16 type; the other dtypes of value are passed
+#   lowbit.pack_one.value: LEFT: BF16: Julia's Base has no bfloat16 type; the other dtypes of value are passed
+#   lowbit.materialize_one.value: LEFT: BF16: Julia's Base has no bfloat16 type; the other dtypes of value are passed
+#   lowbit.materialize_one.value_exponents: LEFT: a C-only part of value: Julia passes value whole and the core reads no separate value_exponents from Julia
+#   lowbit.materialize_one.value_exponents: LEFT: BF16: Julia's Base has no bfloat16 type; the other dtypes of value_exponents are passed
+#   lowbit.widen_bf16.bits: LEFT: BF16: Julia's Base has no bfloat16 type; the other dtypes of bits are passed
+#   lowbit.BF16Weight.bits: LEFT: BF16: Julia's Base has no bfloat16 type; the other dtypes of bits are passed
+#   lowbit.Int8Weight.codes: LEFT: BF16: Julia's Base has no bfloat16 type; the other dtypes of codes are passed
+#   lowbit.Int8Weight.exponents: LEFT: BF16: Julia's Base has no bfloat16 type; the other dtypes of exponents are passed
+#   pharmacometrics.simulate.term_shapes: LEFT: a C-only part of terms: Julia passes terms whole and the core reads no separate term_shapes from Julia
+#   pharmacometrics.simulate.term_indices: LEFT: a C-only part of terms: Julia passes terms whole and the core reads no separate term_indices from Julia
+#   pharmacometrics.simulate.term_values: LEFT: a C-only part of terms: Julia passes terms whole and the core reads no separate term_values from Julia
 #   digest: C path: NotImplementedError: mojolearn core C API: digest(value) waits for the array's rank word (rank_pack: (n,) and (n, 1) hash differently in Python); the body is core/runtime_fn_entry.mojo runtime_digest_array. A fitted model's digest is mojolearn_member_digest; a scalar, text, container or result object is not given to this function yet
 
+const _F_refine = _Function("refine", _NO_TYPES)
+const _F_knn_graph = _Function("knn_graph", _NO_TYPES)
+const _F_neighbors_graph = _Function("neighbors_graph", _NO_TYPES)
+const _F_astro_quaternion_multiply = _Function("astro.quaternion_multiply", _NO_TYPES)
+const _F_astro_quaternion_rotate = _Function("astro.quaternion_rotate", _NO_TYPES)
+const _F_astro_quaternion_slerp = _Function("astro.quaternion_slerp", _NO_TYPES)
+const _F_astro_quaternion_to_matrix = _Function("astro.quaternion_to_matrix", _NO_TYPES)
+const _F_astro_matrix_to_quaternion = _Function("astro.matrix_to_quaternion", _NO_TYPES)
+const _F_astro_quaternion_to_euler = _Function("astro.quaternion_to_euler", _NO_TYPES)
+const _F_astro_euler_to_quaternion = _Function("astro.euler_to_quaternion", _NO_TYPES)
+const _F_astro_geodetic2ecef = _Function("astro.geodetic2ecef", _NO_TYPES)
+const _F_astro_ecef2geodetic = _Function("astro.ecef2geodetic", _NO_TYPES)
+const _F_astro_ecef2enu = _Function("astro.ecef2enu", _NO_TYPES)
+const _F_astro_ecef2ned = _Function("astro.ecef2ned", _NO_TYPES)
+const _F_astro_geodetic2enu = _Function("astro.geodetic2enu", _NO_TYPES)
+const _F_astro_geodetic2ned = _Function("astro.geodetic2ned", _NO_TYPES)
+const _F_astro_enu2ecef = _Function("astro.enu2ecef", _NO_TYPES)
+const _F_astro_ned2ecef = _Function("astro.ned2ecef", _NO_TYPES)
+const _F_astro_enu2geodetic = _Function("astro.enu2geodetic", _NO_TYPES)
+const _F_astro_ned2geodetic = _Function("astro.ned2geodetic", _NO_TYPES)
+const _F_astro_eci_to_ecef = _Function("astro.eci_to_ecef", _NO_TYPES)
+const _F_astro_ecef_to_eci = _Function("astro.ecef_to_eci", _NO_TYPES)
+const _F_astro_earth_rotation_angle = _Function("astro.earth_rotation_angle", _NO_TYPES)
+const _F_astro_haversine_distance = _Function("astro.haversine_distance", _NO_TYPES)
+const _F_astro_vincenty_inverse = _Function("astro.vincenty_inverse", _NO_TYPES)
+const _F_astro_vincenty_direct = _Function("astro.vincenty_direct", _NO_TYPES)
+const _F_astro_kepler_to_state = _Function("astro.kepler_to_state", _NO_TYPES)
+const _F_astro_state_to_kepler = _Function("astro.state_to_kepler", _NO_TYPES)
+const _F_astro_kepler_propagate = _Function("astro.kepler_propagate", _NO_TYPES)
+const _F_astro_propagate_orbits = _Function("astro.propagate_orbits", _NO_TYPES)
+const _F_astro_ballistic_trajectory = _Function("astro.ballistic_trajectory", _NO_TYPES)
+const _F_bayes_rhat = _Function("bayes.rhat", Dict{String,String}("var_names" => "list|tuple|str|None"))
+const _F_bayes_ess = _Function("bayes.ess", Dict{String,String}("var_names" => "list|tuple|str|None", "prob" => "float|int|tuple|list|None"))
+const _F_bayes_mcse = _Function("bayes.mcse", Dict{String,String}("var_names" => "list|tuple|str|None"))
+const _F_bayes_summary = _Function("bayes.summary", Dict{String,String}("var_names" => "list|tuple|str|None"))
+const _F_ecg_pan_tompkins_detect = _Function("ecg.pan_tompkins_detect", _NO_TYPES)
+const _F_ecg_correct_peaks = _Function("ecg.correct_peaks", _NO_TYPES)
+const _F_ecg_compare_annotations = _Function("ecg.compare_annotations", Dict{String,String}("signal" => "array|None"))
+const _F_ecg_calc_rr = _Function("ecg.calc_rr", _NO_TYPES)
+const _F_ecg_calc_mean_hr = _Function("ecg.calc_mean_hr", _NO_TYPES)
+const _F_ecg_hrv_time_domain = _Function("ecg.hrv_time_domain", _NO_TYPES)
+const _F_survival_to_long_format = _Function("survival.to_long_format", _NO_TYPES)
+const _F_survival_add_covariate_to_timeline = _Function("survival.add_covariate_to_timeline", _NO_TYPES)
+const _F_survival_schoenfeld_residuals = _Function("survival.schoenfeld_residuals", _NO_TYPES)
+const _F_survival_proportional_hazard_test = _Function("survival.proportional_hazard_test", _NO_TYPES)
+const _F_survival_survival_along_path = _Function("survival.survival_along_path", _NO_TYPES)
+const _F_survival_concordance_index_time_varying = _Function("survival.concordance_index_time_varying", _NO_TYPES)
+const _F_survival_cox_elastic_net_path = _Function("survival.cox_elastic_net_path", _NO_TYPES)
+const _F_causal_compute_propensity_score = _Function("causal.compute_propensity_score", Dict{String,String}("clip_bounds" => "tuple|list|array"))
+const _F_causal_trim_propensity = _Function("causal.trim_propensity", Dict{String,String}("bounds" => "tuple|list|array|str|None"))
+const _F_causal_overlap_diagnostics = _Function("causal.overlap_diagnostics", _NO_TYPES)
+const _F_causal_uplift_curve = _Function("causal.uplift_curve", _NO_TYPES)
+const _F_causal_qini_curve = _Function("causal.qini_curve", _NO_TYPES)
+const _F_causal_perfect_uplift_curve = _Function("causal.perfect_uplift_curve", _NO_TYPES)
+const _F_causal_perfect_qini_curve = _Function("causal.perfect_qini_curve", _NO_TYPES)
+const _F_causal_uplift_auc_score = _Function("causal.uplift_auc_score", _NO_TYPES)
+const _F_causal_qini_auc_score = _Function("causal.qini_auc_score", _NO_TYPES)
+const _F_chem_read_smiles = _Function("chem.read_smiles", _NO_TYPES)
+const _F_chem_morgan_fingerprint = _Function("chem.morgan_fingerprint", _NO_TYPES)
+const _F_chem_path_fingerprint = _Function("chem.path_fingerprint", _NO_TYPES)
+const _F_chem_molecular_descriptors = _Function("chem.molecular_descriptors", _NO_TYPES)
+const _F_chem_butina_clustering = _Function("chem.butina_clustering", _NO_TYPES)
+const _F_chem_maxmin_pick = _Function("chem.maxmin_pick", Dict{String,String}("first_picks" => "list|tuple|None"))
+const _F_conformal_split_conformal_interval = _Function("conformal.split_conformal_interval", Dict{String,String}("confidence_level" => "float|int|bool|list|tuple|array"))
+const _F_conformal_split_conformal_set = _Function("conformal.split_conformal_set", Dict{String,String}("confidence_level" => "float|int|bool|list|tuple|array"))
+const _F_conformal_regression_coverage_score = _Function("conformal.regression_coverage_score", _NO_TYPES)
+const _F_conformal_regression_mean_width_score = _Function("conformal.regression_mean_width_score", _NO_TYPES)
+const _F_conformal_classification_coverage_score = _Function("conformal.classification_coverage_score", _NO_TYPES)
+const _F_conformal_classification_mean_width_score = _Function("conformal.classification_mean_width_score", _NO_TYPES)
+const _F_conformal_conformal_folds = _Function("conformal.conformal_folds", _NO_TYPES)
+const _F_conformal_cross_conformal_interval = _Function("conformal.cross_conformal_interval", Dict{String,String}("confidence_level" => "float|int|bool|list|tuple|array"))
+const _F_conformal_conformalized_quantile_interval = _Function("conformal.conformalized_quantile_interval", _NO_TYPES)
+const _F_conformal_adaptive_conformal_interval = _Function("conformal.adaptive_conformal_interval", _NO_TYPES)
+const _F_covariance_empirical_covariance = _Function("covariance.empirical_covariance", _NO_TYPES)
+const _F_covariance_shrunk_covariance = _Function("covariance.shrunk_covariance", _NO_TYPES)
+const _F_covariance_ledoit_wolf = _Function("covariance.ledoit_wolf", _NO_TYPES)
+const _F_covariance_ledoit_wolf_shrinkage = _Function("covariance.ledoit_wolf_shrinkage", _NO_TYPES)
+const _F_covariance_oas = _Function("covariance.oas", _NO_TYPES)
+const _F_covariance_log_likelihood = _Function("covariance.log_likelihood", _NO_TYPES)
+const _F_lu_factor = _Function("lu_factor", _NO_TYPES)
+const _F_lu_solve = _Function("lu_solve", _NO_TYPES)
+const _F_solve = _Function("solve", _NO_TYPES)
+const _F_lstsq = _Function("lstsq", _NO_TYPES)
+const _F_randomized_svd = _Function("randomized_svd", _NO_TYPES)
+const _F_sparse_encode = _Function("sparse_encode", Dict{String,String}("gram" => "array|None", "cov" => "array|None"))
+const _F_johnson_lindenstrauss_min_dim = _Function("johnson_lindenstrauss_min_dim", _NO_TYPES)
 const _F_ensemble_catboost_auto_learning_rate = _Function("ensemble.catboost_auto_learning_rate", Dict{String,String}("table" => "dict|None"))
+const _F_fft_fft = _Function("fft.fft", _NO_TYPES)
+const _F_fft_ifft = _Function("fft.ifft", _NO_TYPES)
+const _F_fft_rfft = _Function("fft.rfft", _NO_TYPES)
+const _F_fft_irfft = _Function("fft.irfft", _NO_TYPES)
+const _F_fft_hfft = _Function("fft.hfft", _NO_TYPES)
+const _F_fft_ihfft = _Function("fft.ihfft", _NO_TYPES)
+const _F_fft_fftn = _Function("fft.fftn", Dict{String,String}("s" => "tuple|list|None", "axes" => "tuple|list|None"))
+const _F_fft_ifftn = _Function("fft.ifftn", Dict{String,String}("s" => "tuple|list|None", "axes" => "tuple|list|None"))
+const _F_fft_rfftn = _Function("fft.rfftn", Dict{String,String}("s" => "tuple|list|None", "axes" => "tuple|list|None"))
+const _F_fft_irfftn = _Function("fft.irfftn", Dict{String,String}("s" => "tuple|list|None", "axes" => "tuple|list|None"))
+const _F_fft_fft2 = _Function("fft.fft2", Dict{String,String}("s" => "tuple|list|None", "axes" => "tuple|list|None"))
+const _F_fft_ifft2 = _Function("fft.ifft2", Dict{String,String}("s" => "tuple|list|None", "axes" => "tuple|list|None"))
+const _F_fft_rfft2 = _Function("fft.rfft2", Dict{String,String}("s" => "tuple|list|None", "axes" => "tuple|list|None"))
+const _F_fft_irfft2 = _Function("fft.irfft2", Dict{String,String}("s" => "tuple|list|None", "axes" => "tuple|list|None"))
+const _F_fft_fftfreq = _Function("fft.fftfreq", _NO_TYPES)
+const _F_fft_rfftfreq = _Function("fft.rfftfreq", _NO_TYPES)
+const _F_fft_fftshift = _Function("fft.fftshift", Dict{String,String}("axes" => "int|tuple|list|None"))
+const _F_fft_ifftshift = _Function("fft.ifftshift", Dict{String,String}("axes" => "int|tuple|list|None"))
+const _F_vario_estimate = _Function("vario_estimate", Dict{String,String}("mask" => "array|None", "mean" => "float|array|None", "trend" => "float|array|None"))
+const _F_standard_bins = _Function("standard_bins", Dict{String,String}("field_shape" => "tuple|None"))
+const _F_connected_components = _Function("connected_components", _NO_TYPES)
+const _F_shared_neighbors_graph = _Function("shared_neighbors_graph", _NO_TYPES)
+const _F_tanimoto_similarity = _Function("tanimoto_similarity", _NO_TYPES)
+const _F_minmax_similarity = _Function("minmax_similarity", _NO_TYPES)
+const _F_fingerprint_distances = _Function("fingerprint_distances", _NO_TYPES)
+const _F_fingerprint_kneighbors = _Function("fingerprint_kneighbors", _NO_TYPES)
+const _F_fingerprint_radius_neighbors_graph = _Function("fingerprint_radius_neighbors_graph", _NO_TYPES)
+const _F_spatial_neighbors = _Function("spatial_neighbors", Dict{String,String}("radius" => "float|int|list|tuple|None"))
+const _F_spatial_autocorr = _Function("spatial_autocorr", _NO_TYPES)
+const _F_ripley = _Function("ripley", Dict{String,String}("window" => "str|tuple|list|array|None"))
+const _F_nhood_enrichment = _Function("nhood_enrichment", _NO_TYPES)
+const _F_co_occurrence = _Function("co_occurrence", Dict{String,String}("interval" => "int|list|tuple|array"))
+const _F_image_resize = _Function("image.resize", Dict{String,String}("output_shape" => "list|tuple|array", "anti_aliasing_sigma" => "int|float|list|tuple|None", "box" => "list|tuple|None"))
+const _F_image_rescale = _Function("image.rescale", Dict{String,String}("scale" => "int|float|list|tuple", "anti_aliasing_sigma" => "int|float|list|tuple|None"))
+const _F_image_zoom = _Function("image.zoom", Dict{String,String}("zoom" => "int|float|list|tuple", "output" => "None|array"))
+const _F_image_map_coordinates = _Function("image.map_coordinates", Dict{String,String}("output" => "None|array"))
+const _F_image_spline_filter = _Function("image.spline_filter", Dict{String,String}("output" => "None|array"))
+const _F_image_spline_filter1d = _Function("image.spline_filter1d", Dict{String,String}("output" => "None|array"))
+const _F_image_resample_to_spacing = _Function("image.resample_to_spacing", Dict{String,String}("current_spacing" => "int|float|list|tuple", "new_spacing" => "int|float|list|tuple"))
+const _F_linalg_matmul = _Function("linalg.matmul", Dict{String,String}("out" => "array|None"); dst_of = Dict{String,String}("out" => "product"))
+const _F_linalg_numeric_mode = _Function("linalg.numeric_mode", _NO_TYPES)
+const _F_linalg_profile = _Function("linalg.profile", _NO_TYPES)
+const _F_linalg_require_identical = _Function("linalg.require_identical", _NO_TYPES)
+const _F_linalg_to_bf16 = _Function("linalg.to_bf16", _NO_TYPES)
+const _F_linalg_from_bf16 = _Function("linalg.from_bf16", _NO_TYPES)
+const _F_linalg_quantize_int8 = _Function("linalg.quantize_int8", _NO_TYPES)
+const _F_linalg_dequantize_int8 = _Function("linalg.dequantize_int8", _NO_TYPES)
+const _F_linalg_matmul_bf16 = _Function("linalg.matmul_bf16", Dict{String,String}("out" => "array|None"); dst_of = Dict{String,String}("out" => "product"))
+const _F_linalg_matmul_int8 = _Function("linalg.matmul_int8", Dict{String,String}("out" => "array|None"); dst_of = Dict{String,String}("out" => "product"))
+const _F_linalg_quantize_int15 = _Function("linalg.quantize_int15", _NO_TYPES)
+const _F_linalg_dequantize_int15 = _Function("linalg.dequantize_int15", _NO_TYPES)
+const _F_linalg_matmul_int15 = _Function("linalg.matmul_int15", Dict{String,String}("out" => "array|None"); dst_of = Dict{String,String}("out" => "product"))
+const _F_linalg_qr = _Function("linalg.qr", _NO_TYPES)
+const _F_linalg_eigh = _Function("linalg.eigh", _NO_TYPES)
+const _F_linalg_svdvals = _Function("linalg.svdvals", _NO_TYPES)
+const _F_linalg_svd = _Function("linalg.svd", _NO_TYPES)
+const _F_linalg_expm = _Function("linalg.expm", _NO_TYPES)
+const _F_linalg_expm_multiply = _Function("linalg.expm_multiply", Dict{String,String}("t" => "float|array|None"))
+const _F_linalg_fast_matmul_fused = _Function("linalg_fast.matmul_fused", Dict{String,String}("out" => "array|None"); dst_of = Dict{String,String}("out" => "product"))
+const _F_linalg_fast_has_fused = _Function("linalg_fast.has_fused", _NO_TYPES)
+const _F_linalg_fast_has_bf16 = _Function("linalg_fast.has_bf16", _NO_TYPES)
+const _F_linalg_fast_to_bf16 = _Function("linalg_fast.to_bf16", _NO_TYPES)
+const _F_linalg_fast_from_bf16 = _Function("linalg_fast.from_bf16", _NO_TYPES)
+const _F_linalg_fast_matmul_bf16 = _Function("linalg_fast.matmul_bf16", Dict{String,String}("out" => "array|None"); dst_of = Dict{String,String}("out" => "product"))
+const _F_matmul = _Function("matmul", Dict{String,String}("out" => "array|None"); dst_of = Dict{String,String}("out" => "product"))
+const _F_lowbit_pack = _Function("lowbit.pack", _NO_TYPES; lists = String["weights"], named = String["weights"])
+const _F_lowbit_unpack = _Function("lowbit.unpack", _NO_TYPES; lists = String["weights"], named = String["weights"])
+const _F_lowbit_materialize = _Function("lowbit.materialize", _NO_TYPES; lists = String["weights"], named = String["weights"])
+const _F_lowbit_format_of = _Function("lowbit.format_of", _NO_TYPES; lists = String["weights"], named = String["weights"])
+const _F_lowbit_is_packed = _Function("lowbit.is_packed", _NO_TYPES)
+const _F_lowbit_pack_one = _Function("lowbit.pack_one", _NO_TYPES)
+const _F_lowbit_materialize_one = _Function("lowbit.materialize_one", _NO_TYPES)
+const _F_lowbit_widen_bf16 = _Function("lowbit.widen_bf16", _NO_TYPES)
+const _F_lowbit_BF16Weight = _Function("lowbit.BF16Weight", _NO_TYPES)
+const _F_lowbit_Int8Weight = _Function("lowbit.Int8Weight", _NO_TYPES)
+const _F_manifold_spectral_embedding = _Function("manifold.spectral_embedding", _NO_TYPES)
+const _F_manifold_diffusion_pseudotime = _Function("manifold.diffusion_pseudotime", _NO_TYPES)
+const _F_mcrisk_black_scholes = _Function("mcrisk.black_scholes", _NO_TYPES)
+const _F_mcrisk_black_scholes_merton = _Function("mcrisk.black_scholes_merton", _NO_TYPES)
+const _F_mcrisk_delta = _Function("mcrisk.delta", _NO_TYPES)
+const _F_mcrisk_gamma = _Function("mcrisk.gamma", _NO_TYPES)
+const _F_mcrisk_vega = _Function("mcrisk.vega", _NO_TYPES)
+const _F_mcrisk_theta = _Function("mcrisk.theta", _NO_TYPES)
+const _F_mcrisk_rho = _Function("mcrisk.rho", _NO_TYPES)
+const _F_mcrisk_implied_volatility = _Function("mcrisk.implied_volatility", _NO_TYPES)
+const _F_mcrisk_simulate_gbm = _Function("mcrisk.simulate_gbm", _NO_TYPES)
+const _F_mcrisk_simulate_ou = _Function("mcrisk.simulate_ou", _NO_TYPES)
+const _F_mcrisk_simulate_heston = _Function("mcrisk.simulate_heston", _NO_TYPES)
+const _F_mcrisk_mc_european = _Function("mcrisk.mc_european", _NO_TYPES)
+const _F_mcrisk_mc_asian = _Function("mcrisk.mc_asian", _NO_TYPES)
+const _F_mcrisk_mc_barrier = _Function("mcrisk.mc_barrier", _NO_TYPES)
+const _F_mcrisk_mc_american = _Function("mcrisk.mc_american", _NO_TYPES)
+const _F_mcrisk_var_es = _Function("mcrisk.var_es", _NO_TYPES)
+const _F_mcrisk_value_at_risk = _Function("mcrisk.value_at_risk", _NO_TYPES)
+const _F_mcrisk_expected_shortfall = _Function("mcrisk.expected_shortfall", _NO_TYPES)
+const _F_mcrisk_monte_carlo_var = _Function("mcrisk.monte_carlo_var", _NO_TYPES)
+const _F_mcrisk_stress_test = _Function("mcrisk.stress_test", _NO_TYPES)
+const _F_medimg_compute_dice = _Function("medimg.compute_dice", _NO_TYPES)
+const _F_medimg_compute_iou = _Function("medimg.compute_iou", _NO_TYPES)
+const _F_medimg_get_confusion_matrix = _Function("medimg.get_confusion_matrix", _NO_TYPES)
+const _F_medimg_compute_confusion_matrix_metric = _Function("medimg.compute_confusion_matrix_metric", _NO_TYPES)
+const _F_medimg_compute_volume_similarity = _Function("medimg.compute_volume_similarity", _NO_TYPES)
+const _F_medimg_compute_hausdorff_distance = _Function("medimg.compute_hausdorff_distance", Dict{String,String}("spacing" => "int|float|list|tuple|None"))
+const _F_medimg_compute_average_surface_distance = _Function("medimg.compute_average_surface_distance", Dict{String,String}("spacing" => "int|float|list|tuple|None"))
+const _F_medimg_label = _Function("medimg.label", _NO_TYPES)
+const _F_medimg_region_sizes = _Function("medimg.region_sizes", _NO_TYPES)
+const _F_medimg_get_largest_connected_component_mask = _Function("medimg.get_largest_connected_component_mask", _NO_TYPES)
+const _F_medimg_binary_fill_holes = _Function("medimg.binary_fill_holes", Dict{String,String}("output" => "None|array", "origin" => "int|float|list|tuple"))
+const _F_medimg_binary_erosion = _Function("medimg.binary_erosion", Dict{String,String}("mask" => "None|array", "output" => "None|array", "origin" => "int|float|list|tuple"))
+const _F_medimg_binary_dilation = _Function("medimg.binary_dilation", Dict{String,String}("mask" => "None|array", "output" => "None|array", "origin" => "int|float|list|tuple"))
+const _F_medimg_binary_opening = _Function("medimg.binary_opening", Dict{String,String}("output" => "None|array", "origin" => "int|float|list|tuple", "mask" => "None|array"))
+const _F_medimg_binary_closing = _Function("medimg.binary_closing", Dict{String,String}("output" => "None|array", "origin" => "int|float|list|tuple", "mask" => "None|array"))
+const _F_medimg_register_rigid = _Function("medimg.register_rigid", Dict{String,String}("shrink_factors" => "int|list|tuple", "smoothing_sigmas" => "int|float|list|tuple"))
+const _F_medimg_register_affine = _Function("medimg.register_affine", Dict{String,String}("shrink_factors" => "int|list|tuple", "smoothing_sigmas" => "int|float|list|tuple"))
+const _F_medimg_demons_registration = _Function("medimg.demons_registration", Dict{String,String}("standard_deviations" => "int|float|list|tuple"))
+const _F_medimg_affine_transform = _Function("medimg.affine_transform", Dict{String,String}("offset" => "int|float|list|tuple|array", "output_shape" => "int|list|tuple|None", "output" => "None|array"))
+const _F_medimg_warp = _Function("medimg.warp", _NO_TYPES)
+const _F_medimg_compose_displacement_fields = _Function("medimg.compose_displacement_fields", _NO_TYPES)
+const _F_metrics_r2_score = _Function("metrics.r2_score", Dict{String,String}("multioutput" => "str|array|None"))
+const _F_metrics_mean_squared_error = _Function("metrics.mean_squared_error", Dict{String,String}("multioutput" => "str|array|None"))
+const _F_metrics_mean_absolute_error = _Function("metrics.mean_absolute_error", Dict{String,String}("multioutput" => "str|array|None"))
+const _F_metrics_root_mean_squared_error = _Function("metrics.root_mean_squared_error", Dict{String,String}("multioutput" => "str|array|None"))
+const _F_metrics_mean_squared_log_error = _Function("metrics.mean_squared_log_error", Dict{String,String}("multioutput" => "str|array|None"))
+const _F_metrics_root_mean_squared_log_error = _Function("metrics.root_mean_squared_log_error", Dict{String,String}("multioutput" => "str|array|None"))
+const _F_metrics_mean_absolute_percentage_error = _Function("metrics.mean_absolute_percentage_error", Dict{String,String}("multioutput" => "str|array|None"))
+const _F_metrics_median_absolute_error = _Function("metrics.median_absolute_error", Dict{String,String}("multioutput" => "str|array|None"))
+const _F_metrics_explained_variance_score = _Function("metrics.explained_variance_score", Dict{String,String}("multioutput" => "str|array|None"))
+const _F_metrics_max_error = _Function("metrics.max_error", _NO_TYPES)
+const _F_metrics_mean_poisson_deviance = _Function("metrics.mean_poisson_deviance", _NO_TYPES)
+const _F_metrics_mean_gamma_deviance = _Function("metrics.mean_gamma_deviance", _NO_TYPES)
+const _F_metrics_d2_absolute_error_score = _Function("metrics.d2_absolute_error_score", Dict{String,String}("multioutput" => "str|array|None"))
+const _F_metrics_mean_pinball_loss = _Function("metrics.mean_pinball_loss", Dict{String,String}("multioutput" => "str|array|None"))
+const _F_metrics_mean_tweedie_deviance = _Function("metrics.mean_tweedie_deviance", _NO_TYPES)
+const _F_metrics_d2_tweedie_score = _Function("metrics.d2_tweedie_score", _NO_TYPES)
+const _F_metrics_d2_pinball_score = _Function("metrics.d2_pinball_score", Dict{String,String}("multioutput" => "str|array|None"))
+const _F_metrics_dcg_score = _Function("metrics.dcg_score", _NO_TYPES)
+const _F_metrics_ndcg_score = _Function("metrics.ndcg_score", _NO_TYPES)
+const _F_metrics_coverage_error = _Function("metrics.coverage_error", _NO_TYPES)
+const _F_metrics_label_ranking_average_precision_score = _Function("metrics.label_ranking_average_precision_score", _NO_TYPES)
+const _F_metrics_label_ranking_loss = _Function("metrics.label_ranking_loss", _NO_TYPES)
+const _F_metrics_auc = _Function("metrics.auc", _NO_TYPES)
+const _F_metrics_roc_curve = _Function("metrics.roc_curve", _NO_TYPES)
+const _F_metrics_det_curve = _Function("metrics.det_curve", _NO_TYPES)
+const _F_metrics_log_loss = _Function("metrics.log_loss", _NO_TYPES)
+const _F_metrics_accuracy_score = _Function("metrics.accuracy_score", _NO_TYPES)
+const _F_metrics_confusion_matrix = _Function("metrics.confusion_matrix", _NO_TYPES)
+const _F_metrics_precision_score = _Function("metrics.precision_score", _NO_TYPES)
+const _F_metrics_recall_score = _Function("metrics.recall_score", _NO_TYPES)
+const _F_metrics_f1_score = _Function("metrics.f1_score", _NO_TYPES)
+const _F_metrics_roc_auc_score = _Function("metrics.roc_auc_score", _NO_TYPES)
+const _F_metrics_precision_recall_curve = _Function("metrics.precision_recall_curve", _NO_TYPES)
+const _F_metrics_adjusted_rand_score = _Function("metrics.adjusted_rand_score", _NO_TYPES)
+const _F_metrics_completeness_score = _Function("metrics.completeness_score", _NO_TYPES)
+const _F_metrics_entropy = _Function("metrics.entropy", _NO_TYPES)
+const _F_metrics_fowlkes_mallows_score = _Function("metrics.fowlkes_mallows_score", _NO_TYPES)
+const _F_metrics_homogeneity_completeness_v_measure = _Function("metrics.homogeneity_completeness_v_measure", _NO_TYPES)
+const _F_metrics_homogeneity_score = _Function("metrics.homogeneity_score", _NO_TYPES)
+const _F_metrics_kl_divergence = _Function("metrics.kl_divergence", _NO_TYPES)
+const _F_metrics_mutual_info_score = _Function("metrics.mutual_info_score", Dict{String,String}("contingency" => "array|None"))
+const _F_metrics_rand_score = _Function("metrics.rand_score", _NO_TYPES)
+const _F_metrics_silhouette_samples = _Function("metrics.silhouette_samples", _NO_TYPES)
+const _F_metrics_silhouette_score = _Function("metrics.silhouette_score", _NO_TYPES)
+const _F_metrics_trustworthiness = _Function("metrics.trustworthiness", _NO_TYPES)
+const _F_metrics_v_measure_score = _Function("metrics.v_measure_score", _NO_TYPES)
+const _F_metrics_balanced_accuracy_score = _Function("metrics.balanced_accuracy_score", _NO_TYPES)
+const _F_metrics_class_likelihood_ratios = _Function("metrics.class_likelihood_ratios", Dict{String,String}("replace_undefined_by" => "float|dict"))
+const _F_metrics_classification_report = _Function("metrics.classification_report", _NO_TYPES)
+const _F_metrics_cohen_kappa_score = _Function("metrics.cohen_kappa_score", _NO_TYPES)
+const _F_metrics_fbeta_score = _Function("metrics.fbeta_score", _NO_TYPES)
+const _F_metrics_hamming_loss = _Function("metrics.hamming_loss", _NO_TYPES)
+const _F_metrics_jaccard_score = _Function("metrics.jaccard_score", _NO_TYPES)
+const _F_metrics_matthews_corrcoef = _Function("metrics.matthews_corrcoef", _NO_TYPES)
+const _F_metrics_multilabel_confusion_matrix = _Function("metrics.multilabel_confusion_matrix", _NO_TYPES)
+const _F_metrics_precision_recall_fscore_support = _Function("metrics.precision_recall_fscore_support", Dict{String,String}("warn_for" => "str|tuple|list"))
+const _F_metrics_zero_one_loss = _Function("metrics.zero_one_loss", _NO_TYPES)
+const _F_metrics_average_precision_score = _Function("metrics.average_precision_score", _NO_TYPES)
+const _F_metrics_top_k_accuracy_score = _Function("metrics.top_k_accuracy_score", _NO_TYPES)
+const _F_metrics_brier_score_loss = _Function("metrics.brier_score_loss", _NO_TYPES)
+const _F_metrics_d2_brier_score = _Function("metrics.d2_brier_score", _NO_TYPES)
+const _F_metrics_d2_log_loss_score = _Function("metrics.d2_log_loss_score", _NO_TYPES)
+const _F_metrics_hinge_loss = _Function("metrics.hinge_loss", _NO_TYPES)
+const _F_metrics_adjusted_mutual_info_score = _Function("metrics.adjusted_mutual_info_score", _NO_TYPES)
+const _F_metrics_calinski_harabasz_score = _Function("metrics.calinski_harabasz_score", _NO_TYPES)
+const _F_metrics_contingency_matrix = _Function("metrics.contingency_matrix", _NO_TYPES)
+const _F_metrics_davies_bouldin_score = _Function("metrics.davies_bouldin_score", _NO_TYPES)
+const _F_metrics_normalized_mutual_info_score = _Function("metrics.normalized_mutual_info_score", _NO_TYPES)
+const _F_metrics_pair_confusion_matrix = _Function("metrics.pair_confusion_matrix", _NO_TYPES)
+const _F_model_selection_split_descriptor = _Function("model_selection.split_descriptor", _NO_TYPES)
+const _F_model_selection_default_folds = _Function("model_selection.default_folds", _NO_TYPES)
+const _F_model_selection_check_cv = _Function("model_selection.check_cv", _NO_TYPES)
+const _F_model_selection_train_test_split = _Function("model_selection.train_test_split", _NO_TYPES; lists = String["arrays"])
+const _F_model_selection_get_scorer_names = _Function("model_selection.get_scorer_names", _NO_TYPES)
+const _F_model_selection_get_scorer = _Function("model_selection.get_scorer", _NO_TYPES)
+const _F_neuralops_gcn_conv = _Function("neuralops.gcn_conv", _NO_TYPES)
+const _F_neuralops_gcn_conv_backward = _Function("neuralops.gcn_conv_backward", _NO_TYPES)
+const _F_neuralops_sage_conv = _Function("neuralops.sage_conv", _NO_TYPES)
+const _F_neuralops_sage_conv_backward = _Function("neuralops.sage_conv_backward", _NO_TYPES)
+const _F_neuralops_gat_conv = _Function("neuralops.gat_conv", _NO_TYPES)
+const _F_neuralops_gat_conv_backward = _Function("neuralops.gat_conv_backward", _NO_TYPES)
+const _F_neuralops_gin_conv = _Function("neuralops.gin_conv", _NO_TYPES)
+const _F_neuralops_gin_conv_backward = _Function("neuralops.gin_conv_backward", _NO_TYPES)
+const _F_neuralops_mpnn = _Function("neuralops.mpnn", _NO_TYPES; lists = String["graph", "params"], named = String["graph", "params"])
+const _F_neuralops_mpnn_backward = _Function("neuralops.mpnn_backward", _NO_TYPES; lists = String["graph", "params"], named = String["graph", "params"])
+const _F_neuralops_spectral_conv1d = _Function("neuralops.spectral_conv1d", _NO_TYPES)
+const _F_neuralops_spectral_conv1d_backward = _Function("neuralops.spectral_conv1d_backward", _NO_TYPES)
+const _F_neuralops_spectral_conv2d = _Function("neuralops.spectral_conv2d", _NO_TYPES)
+const _F_neuralops_spectral_conv2d_backward = _Function("neuralops.spectral_conv2d_backward", _NO_TYPES)
+const _F_neuralops_deeponet = _Function("neuralops.deeponet", _NO_TYPES; lists = String["branch_weights", "branch_biases", "trunk_weights", "trunk_biases"])
+const _F_neuralops_deeponet_backward = _Function("neuralops.deeponet_backward", _NO_TYPES; lists = String["branch_weights", "branch_biases", "trunk_weights", "trunk_biases"])
+const _F_optimize_solve_qp = _Function("optimize.solve_qp", _NO_TYPES)
+const _F_optimize_linprog = _Function("optimize.linprog", Dict{String,String}("options" => "dict|None"))
+const _F_optimize_minimize = _Function("optimize.minimize", Dict{String,String}("options" => "dict|None"))
+const _F_pde_heat = _Function("pde.heat", Dict{String,String}("dx" => "float|tuple|list"))
+const _F_pde_advection = _Function("pde.advection", Dict{String,String}("velocity" => "float|tuple|list", "dx" => "float|tuple|list"))
+const _F_pde_wave = _Function("pde.wave", Dict{String,String}("dx" => "float|tuple|list"))
+const _F_pde_shallow_water = _Function("pde.shallow_water", _NO_TYPES)
+const _F_pde_spectral_poisson = _Function("pde.spectral_poisson", Dict{String,String}("length" => "float|tuple|list"))
+const _F_pde_spectral_heat = _Function("pde.spectral_heat", Dict{String,String}("length" => "float|tuple|list"))
+const _F_pde_spectral_burgers = _Function("pde.spectral_burgers", _NO_TYPES)
+const _F_pharmacometrics_simulate = _Function("pharmacometrics.simulate", Dict{String,String}("terms" => "list"))
+const _F_pharmacometrics_vpc = _Function("pharmacometrics.vpc", Dict{String,String}("bins" => "int|array", "pi" => "array", "ci" => "array"))
+const _F_pharmacometrics_npde = _Function("pharmacometrics.npde", _NO_TYPES)
+const _F_pharmacometrics_expm = _Function("pharmacometrics.expm", _NO_TYPES)
+const _F_pharmacometrics_expm_multiply = _Function("pharmacometrics.expm_multiply", Dict{String,String}("t" => "float|array|None"))
+const _F_pharmacometrics_read_nmtran = _Function("pharmacometrics.read_nmtran", _NO_TYPES)
+const _F_pharmadev_nca = _Function("pharmadev.nca", _NO_TYPES)
+const _F_pharmadev_bioequivalence = _Function("pharmadev.bioequivalence", _NO_TYPES)
+const _F_pharmadev_drm = _Function("pharmadev.drm", _NO_TYPES)
+const _F_pharmadev_pbpk_simulate = _Function("pharmadev.pbpk_simulate", _NO_TYPES)
+const _F_portfolio_min_variance = _Function("portfolio.min_variance", _NO_TYPES)
+const _F_portfolio_mean_variance = _Function("portfolio.mean_variance", _NO_TYPES)
+const _F_portfolio_max_sharpe = _Function("portfolio.max_sharpe", _NO_TYPES)
+const _F_portfolio_risk_parity = _Function("portfolio.risk_parity", _NO_TYPES)
+const _F_portfolio_min_cvar = _Function("portfolio.min_cvar", Dict{String,String}("weight_bounds" => "tuple|list|array"))
+const _F_portfolio_cvar_efficient_return = _Function("portfolio.cvar_efficient_return", Dict{String,String}("weight_bounds" => "tuple|list|array"))
+const _F_portfolio_cvar_efficient_risk = _Function("portfolio.cvar_efficient_risk", Dict{String,String}("weight_bounds" => "tuple|list|array"))
+const _F_portfolio_cvar_efficient_frontier = _Function("portfolio.cvar_efficient_frontier", Dict{String,String}("weight_bounds" => "tuple|list|array"))
+const _F_f_classif = _Function("f_classif", _NO_TYPES)
+const _F_chi2 = _Function("chi2", _NO_TYPES)
+const _F_f_regression = _Function("f_regression", _NO_TYPES)
+const _F_r_regression = _Function("r_regression", _NO_TYPES)
+const _F_mutual_info_classif = _Function("mutual_info_classif", Dict{String,String}("discrete_features" => "str|bool|array|list"))
+const _F_mutual_info_regression = _Function("mutual_info_regression", Dict{String,String}("discrete_features" => "str|bool|array|list"))
+const _F_rankdata = _Function("rankdata", _NO_TYPES)
+const _F_rank_genes_groups = _Function("rank_genes_groups", Dict{String,String}("groups" => "str|list|array"))
+const _F_resample_bootstrap = _Function("resample.bootstrap", _NO_TYPES; lists = String["data"])
+const _F_resample_permutation_test = _Function("resample.permutation_test", _NO_TYPES)
+const _F_resample_monte_carlo_integrate = _Function("resample.monte_carlo_integrate", Dict{String,String}("lower" => "list|tuple|array", "upper" => "list|tuple|array"))
+const _F_resample_resample_indices = _Function("resample.resample_indices", _NO_TYPES)
+const _F_resample_resample = _Function("resample.resample", Dict{String,String}("stratify" => "array|None", "sample_weight" => "array|None"); lists = String["arrays"])
 const _F_numeric_mode = _Function("numeric_mode", _NO_TYPES)
 const _F_vendor = _Function("vendor", _NO_TYPES)
 const _F_gpu_arch = _Function("gpu_arch", _NO_TYPES)
@@ -19,10 +402,727 @@ const _F_numeric_profile = _Function("numeric_profile", _NO_TYPES)
 const _F_set_numeric_profile = _Function("set_numeric_profile", _NO_TYPES)
 const _F_numeric_profiles = _Function("numeric_profiles", _NO_TYPES)
 const _F_numeric_profile_measured = _Function("numeric_profile_measured", _NO_TYPES)
+const _F_woe_binning = _Function("woe_binning", Dict{String,String}("dtype" => "str|None|list", "user_splits" => "list|array|None", "class_weight" => "str|dict|None", "outlier_params" => "dict|None", "user_splits_fixed" => "list|array|None"))
+const _F_woe_transform = _Function("woe_transform", _NO_TYPES)
+const _F_select_features_by_iv = _Function("select_features_by_iv", _NO_TYPES)
+const _F_scorecard_points = _Function("scorecard_points", Dict{String,String}("intercept" => "int|float|list|tuple|array", "scaling_method_params" => "dict|None"))
+const _F_scorecard_score = _Function("scorecard_score", _NO_TYPES)
+const _F_population_stability_index = _Function("population_stability_index", Dict{String,String}("bins" => "int|list|array"))
+const _F_characteristic_stability_index = _Function("characteristic_stability_index", Dict{String,String}("bins" => "int|list|array"))
+const _F_ks_2samp = _Function("ks_2samp", _NO_TYPES)
+const _F_scorecard_ks = _Function("scorecard_ks", _NO_TYPES)
+const _F_logistic_inference = _Function("logistic_inference", _NO_TYPES)
+const _F_signal_lfilter = _Function("signal.lfilter", _NO_TYPES)
+const _F_signal_sosfilt = _Function("signal.sosfilt", _NO_TYPES)
+const _F_signal_filtfilt = _Function("signal.filtfilt", _NO_TYPES)
+const _F_signal_sosfiltfilt = _Function("signal.sosfiltfilt", _NO_TYPES)
+const _F_signal_upfirdn = _Function("signal.upfirdn", _NO_TYPES)
+const _F_signal_resample_poly = _Function("signal.resample_poly", Dict{String,String}("window" => "str|tuple|float|array|None"))
+const _F_signal_get_window = _Function("signal.get_window", Dict{String,String}("window" => "str|tuple|float"))
+const _F_signal_firwin = _Function("signal.firwin", Dict{String,String}("cutoff" => "int|float|list|tuple|array", "window" => "str|tuple|float"))
+const _F_signal_butter = _Function("signal.butter", Dict{String,String}("Wn" => "int|float|list|tuple|array"))
+const _F_signal_cheby1 = _Function("signal.cheby1", Dict{String,String}("Wn" => "int|float|list|tuple|array"))
+const _F_signal_cheby2 = _Function("signal.cheby2", Dict{String,String}("Wn" => "int|float|list|tuple|array"))
+const _F_signal_lfilter_zi = _Function("signal.lfilter_zi", _NO_TYPES)
+const _F_signal_sosfilt_zi = _Function("signal.sosfilt_zi", _NO_TYPES)
+const _F_signal_welch = _Function("signal.welch", Dict{String,String}("window" => "str|tuple|float|array"))
+const _F_signal_periodogram = _Function("signal.periodogram", Dict{String,String}("window" => "str|tuple|float|array|None"))
+const _F_signal_stft = _Function("signal.stft", Dict{String,String}("window" => "str|tuple|float|array"))
+const _F_signal_istft = _Function("signal.istft", Dict{String,String}("window" => "str|tuple|float|array"))
+const _F_signal_spectrogram = _Function("signal.spectrogram", Dict{String,String}("window" => "str|tuple|float|array"))
+const _F_signal_csd = _Function("signal.csd", Dict{String,String}("window" => "str|tuple|float|array"))
+const _F_signal_dwt = _Function("signal.dwt", _NO_TYPES)
+const _F_signal_idwt = _Function("signal.idwt", _NO_TYPES)
+const _F_signal_wavedec = _Function("signal.wavedec", _NO_TYPES)
+const _F_signal_waverec = _Function("signal.waverec", _NO_TYPES; lists = String["coeffs"])
+const _F_signal_cwt = _Function("signal.cwt", Dict{String,String}("scales" => "int|float|list|tuple|array"))
+const _F_signal_cusum = _Function("signal.cusum", _NO_TYPES)
+const _F_signal_online_changepoint_detection = _Function("signal.online_changepoint_detection", _NO_TYPES)
+const _F_signal_csd_array_multitaper = _Function("signal.csd_array_multitaper", Dict{String,String}("ch_names" => "list|None", "projs" => "list|None"))
+const _F_signal_coherence_multitaper = _Function("signal.coherence_multitaper", _NO_TYPES)
+const _F_signal_tfr_array_multitaper = _Function("signal.tfr_array_multitaper", Dict{String,String}("n_cycles" => "float|list|tuple|array"))
+const _F_signal_multitaper_jackknife = _Function("signal.multitaper_jackknife", _NO_TYPES)
+const _F_signal_covariances = _Function("signal.covariances", _NO_TYPES)
+const _F_signal_dpss = _Function("signal.dpss", _NO_TYPES)
+const _F_signal_lombscargle = _Function("signal.lombscargle", _NO_TYPES)
+const _F_signal_lombscargle_model = _Function("signal.lombscargle_model", _NO_TYPES)
+const _F_signal_lombscargle_false_alarm_probability = _Function("signal.lombscargle_false_alarm_probability", _NO_TYPES)
+const _F_signal_psd_array_multitaper = _Function("signal.psd_array_multitaper", _NO_TYPES)
+const _F_signal_multitaper_ftest = _Function("signal.multitaper_ftest", _NO_TYPES)
+const _F_mannwhitneyu = _Function("mannwhitneyu", _NO_TYPES)
+const _F_ranksums = _Function("ranksums", _NO_TYPES)
+const _F_wilcoxon = _Function("wilcoxon", _NO_TYPES)
+const _F_ttest_ind = _Function("ttest_ind", _NO_TYPES)
+const _F_ttest_rel = _Function("ttest_rel", _NO_TYPES)
+const _F_ttest_1samp = _Function("ttest_1samp", _NO_TYPES)
+const _F_false_discovery_control = _Function("false_discovery_control", _NO_TYPES)
+const _F_multipletests = _Function("multipletests", _NO_TYPES)
+const _F_ttest_confidence_interval = _Function("ttest_confidence_interval", _NO_TYPES)
+const _F_logrank_test = _Function("logrank_test", _NO_TYPES)
+const _F_multivariate_logrank_test = _Function("multivariate_logrank_test", _NO_TYPES)
+const _F_concordance_index = _Function("concordance_index", _NO_TYPES)
+const _F_concordance_index_censored = _Function("concordance_index_censored", _NO_TYPES)
+const _F_concordance_index_ipcw = _Function("concordance_index_ipcw", _NO_TYPES)
+const _F_cumulative_dynamic_auc = _Function("cumulative_dynamic_auc", _NO_TYPES)
+const _F_brier_score = _Function("brier_score", _NO_TYPES)
+const _F_integrated_brier_score = _Function("integrated_brier_score", _NO_TYPES)
 const _F_kpss_test = _Function("kpss_test", _NO_TYPES)
 const _F_select_d = _Function("select_d", _NO_TYPES)
 # every function slot, found once by __init__ (src/Mojolearn.jl)
-const _FUNCTIONS = _Function[_F_ensemble_catboost_auto_learning_rate, _F_numeric_mode, _F_vendor, _F_gpu_arch, _F_gpu_arch_how, _F_runtime_report, _F_numeric_profile, _F_set_numeric_profile, _F_numeric_profiles, _F_numeric_profile_measured, _F_kpss_test, _F_select_d]
+const _FUNCTIONS = _Function[_F_refine, _F_knn_graph, _F_neighbors_graph, _F_astro_quaternion_multiply, _F_astro_quaternion_rotate, _F_astro_quaternion_slerp, _F_astro_quaternion_to_matrix, _F_astro_matrix_to_quaternion, _F_astro_quaternion_to_euler, _F_astro_euler_to_quaternion, _F_astro_geodetic2ecef, _F_astro_ecef2geodetic, _F_astro_ecef2enu, _F_astro_ecef2ned, _F_astro_geodetic2enu, _F_astro_geodetic2ned, _F_astro_enu2ecef, _F_astro_ned2ecef, _F_astro_enu2geodetic, _F_astro_ned2geodetic, _F_astro_eci_to_ecef, _F_astro_ecef_to_eci, _F_astro_earth_rotation_angle, _F_astro_haversine_distance, _F_astro_vincenty_inverse, _F_astro_vincenty_direct, _F_astro_kepler_to_state, _F_astro_state_to_kepler, _F_astro_kepler_propagate, _F_astro_propagate_orbits, _F_astro_ballistic_trajectory, _F_bayes_rhat, _F_bayes_ess, _F_bayes_mcse, _F_bayes_summary, _F_ecg_pan_tompkins_detect, _F_ecg_correct_peaks, _F_ecg_compare_annotations, _F_ecg_calc_rr, _F_ecg_calc_mean_hr, _F_ecg_hrv_time_domain, _F_survival_to_long_format, _F_survival_add_covariate_to_timeline, _F_survival_schoenfeld_residuals, _F_survival_proportional_hazard_test, _F_survival_survival_along_path, _F_survival_concordance_index_time_varying, _F_survival_cox_elastic_net_path, _F_causal_compute_propensity_score, _F_causal_trim_propensity, _F_causal_overlap_diagnostics, _F_causal_uplift_curve, _F_causal_qini_curve, _F_causal_perfect_uplift_curve, _F_causal_perfect_qini_curve, _F_causal_uplift_auc_score, _F_causal_qini_auc_score, _F_chem_read_smiles, _F_chem_morgan_fingerprint, _F_chem_path_fingerprint, _F_chem_molecular_descriptors, _F_chem_butina_clustering, _F_chem_maxmin_pick, _F_conformal_split_conformal_interval, _F_conformal_split_conformal_set, _F_conformal_regression_coverage_score, _F_conformal_regression_mean_width_score, _F_conformal_classification_coverage_score, _F_conformal_classification_mean_width_score, _F_conformal_conformal_folds, _F_conformal_cross_conformal_interval, _F_conformal_conformalized_quantile_interval, _F_conformal_adaptive_conformal_interval, _F_covariance_empirical_covariance, _F_covariance_shrunk_covariance, _F_covariance_ledoit_wolf, _F_covariance_ledoit_wolf_shrinkage, _F_covariance_oas, _F_covariance_log_likelihood, _F_lu_factor, _F_lu_solve, _F_solve, _F_lstsq, _F_randomized_svd, _F_sparse_encode, _F_johnson_lindenstrauss_min_dim, _F_ensemble_catboost_auto_learning_rate, _F_fft_fft, _F_fft_ifft, _F_fft_rfft, _F_fft_irfft, _F_fft_hfft, _F_fft_ihfft, _F_fft_fftn, _F_fft_ifftn, _F_fft_rfftn, _F_fft_irfftn, _F_fft_fft2, _F_fft_ifft2, _F_fft_rfft2, _F_fft_irfft2, _F_fft_fftfreq, _F_fft_rfftfreq, _F_fft_fftshift, _F_fft_ifftshift, _F_vario_estimate, _F_standard_bins, _F_connected_components, _F_shared_neighbors_graph, _F_tanimoto_similarity, _F_minmax_similarity, _F_fingerprint_distances, _F_fingerprint_kneighbors, _F_fingerprint_radius_neighbors_graph, _F_spatial_neighbors, _F_spatial_autocorr, _F_ripley, _F_nhood_enrichment, _F_co_occurrence, _F_image_resize, _F_image_rescale, _F_image_zoom, _F_image_map_coordinates, _F_image_spline_filter, _F_image_spline_filter1d, _F_image_resample_to_spacing, _F_linalg_matmul, _F_linalg_numeric_mode, _F_linalg_profile, _F_linalg_require_identical, _F_linalg_to_bf16, _F_linalg_from_bf16, _F_linalg_quantize_int8, _F_linalg_dequantize_int8, _F_linalg_matmul_bf16, _F_linalg_matmul_int8, _F_linalg_quantize_int15, _F_linalg_dequantize_int15, _F_linalg_matmul_int15, _F_linalg_qr, _F_linalg_eigh, _F_linalg_svdvals, _F_linalg_svd, _F_linalg_expm, _F_linalg_expm_multiply, _F_linalg_fast_matmul_fused, _F_linalg_fast_has_fused, _F_linalg_fast_has_bf16, _F_linalg_fast_to_bf16, _F_linalg_fast_from_bf16, _F_linalg_fast_matmul_bf16, _F_matmul, _F_lowbit_pack, _F_lowbit_unpack, _F_lowbit_materialize, _F_lowbit_format_of, _F_lowbit_is_packed, _F_lowbit_pack_one, _F_lowbit_materialize_one, _F_lowbit_widen_bf16, _F_lowbit_BF16Weight, _F_lowbit_Int8Weight, _F_manifold_spectral_embedding, _F_manifold_diffusion_pseudotime, _F_mcrisk_black_scholes, _F_mcrisk_black_scholes_merton, _F_mcrisk_delta, _F_mcrisk_gamma, _F_mcrisk_vega, _F_mcrisk_theta, _F_mcrisk_rho, _F_mcrisk_implied_volatility, _F_mcrisk_simulate_gbm, _F_mcrisk_simulate_ou, _F_mcrisk_simulate_heston, _F_mcrisk_mc_european, _F_mcrisk_mc_asian, _F_mcrisk_mc_barrier, _F_mcrisk_mc_american, _F_mcrisk_var_es, _F_mcrisk_value_at_risk, _F_mcrisk_expected_shortfall, _F_mcrisk_monte_carlo_var, _F_mcrisk_stress_test, _F_medimg_compute_dice, _F_medimg_compute_iou, _F_medimg_get_confusion_matrix, _F_medimg_compute_confusion_matrix_metric, _F_medimg_compute_volume_similarity, _F_medimg_compute_hausdorff_distance, _F_medimg_compute_average_surface_distance, _F_medimg_label, _F_medimg_region_sizes, _F_medimg_get_largest_connected_component_mask, _F_medimg_binary_fill_holes, _F_medimg_binary_erosion, _F_medimg_binary_dilation, _F_medimg_binary_opening, _F_medimg_binary_closing, _F_medimg_register_rigid, _F_medimg_register_affine, _F_medimg_demons_registration, _F_medimg_affine_transform, _F_medimg_warp, _F_medimg_compose_displacement_fields, _F_metrics_r2_score, _F_metrics_mean_squared_error, _F_metrics_mean_absolute_error, _F_metrics_root_mean_squared_error, _F_metrics_mean_squared_log_error, _F_metrics_root_mean_squared_log_error, _F_metrics_mean_absolute_percentage_error, _F_metrics_median_absolute_error, _F_metrics_explained_variance_score, _F_metrics_max_error, _F_metrics_mean_poisson_deviance, _F_metrics_mean_gamma_deviance, _F_metrics_d2_absolute_error_score, _F_metrics_mean_pinball_loss, _F_metrics_mean_tweedie_deviance, _F_metrics_d2_tweedie_score, _F_metrics_d2_pinball_score, _F_metrics_dcg_score, _F_metrics_ndcg_score, _F_metrics_coverage_error, _F_metrics_label_ranking_average_precision_score, _F_metrics_label_ranking_loss, _F_metrics_auc, _F_metrics_roc_curve, _F_metrics_det_curve, _F_metrics_log_loss, _F_metrics_accuracy_score, _F_metrics_confusion_matrix, _F_metrics_precision_score, _F_metrics_recall_score, _F_metrics_f1_score, _F_metrics_roc_auc_score, _F_metrics_precision_recall_curve, _F_metrics_adjusted_rand_score, _F_metrics_completeness_score, _F_metrics_entropy, _F_metrics_fowlkes_mallows_score, _F_metrics_homogeneity_completeness_v_measure, _F_metrics_homogeneity_score, _F_metrics_kl_divergence, _F_metrics_mutual_info_score, _F_metrics_rand_score, _F_metrics_silhouette_samples, _F_metrics_silhouette_score, _F_metrics_trustworthiness, _F_metrics_v_measure_score, _F_metrics_balanced_accuracy_score, _F_metrics_class_likelihood_ratios, _F_metrics_classification_report, _F_metrics_cohen_kappa_score, _F_metrics_fbeta_score, _F_metrics_hamming_loss, _F_metrics_jaccard_score, _F_metrics_matthews_corrcoef, _F_metrics_multilabel_confusion_matrix, _F_metrics_precision_recall_fscore_support, _F_metrics_zero_one_loss, _F_metrics_average_precision_score, _F_metrics_top_k_accuracy_score, _F_metrics_brier_score_loss, _F_metrics_d2_brier_score, _F_metrics_d2_log_loss_score, _F_metrics_hinge_loss, _F_metrics_adjusted_mutual_info_score, _F_metrics_calinski_harabasz_score, _F_metrics_contingency_matrix, _F_metrics_davies_bouldin_score, _F_metrics_normalized_mutual_info_score, _F_metrics_pair_confusion_matrix, _F_model_selection_split_descriptor, _F_model_selection_default_folds, _F_model_selection_check_cv, _F_model_selection_train_test_split, _F_model_selection_get_scorer_names, _F_model_selection_get_scorer, _F_neuralops_gcn_conv, _F_neuralops_gcn_conv_backward, _F_neuralops_sage_conv, _F_neuralops_sage_conv_backward, _F_neuralops_gat_conv, _F_neuralops_gat_conv_backward, _F_neuralops_gin_conv, _F_neuralops_gin_conv_backward, _F_neuralops_mpnn, _F_neuralops_mpnn_backward, _F_neuralops_spectral_conv1d, _F_neuralops_spectral_conv1d_backward, _F_neuralops_spectral_conv2d, _F_neuralops_spectral_conv2d_backward, _F_neuralops_deeponet, _F_neuralops_deeponet_backward, _F_optimize_solve_qp, _F_optimize_linprog, _F_optimize_minimize, _F_pde_heat, _F_pde_advection, _F_pde_wave, _F_pde_shallow_water, _F_pde_spectral_poisson, _F_pde_spectral_heat, _F_pde_spectral_burgers, _F_pharmacometrics_simulate, _F_pharmacometrics_vpc, _F_pharmacometrics_npde, _F_pharmacometrics_expm, _F_pharmacometrics_expm_multiply, _F_pharmacometrics_read_nmtran, _F_pharmadev_nca, _F_pharmadev_bioequivalence, _F_pharmadev_drm, _F_pharmadev_pbpk_simulate, _F_portfolio_min_variance, _F_portfolio_mean_variance, _F_portfolio_max_sharpe, _F_portfolio_risk_parity, _F_portfolio_min_cvar, _F_portfolio_cvar_efficient_return, _F_portfolio_cvar_efficient_risk, _F_portfolio_cvar_efficient_frontier, _F_f_classif, _F_chi2, _F_f_regression, _F_r_regression, _F_mutual_info_classif, _F_mutual_info_regression, _F_rankdata, _F_rank_genes_groups, _F_resample_bootstrap, _F_resample_permutation_test, _F_resample_monte_carlo_integrate, _F_resample_resample_indices, _F_resample_resample, _F_numeric_mode, _F_vendor, _F_gpu_arch, _F_gpu_arch_how, _F_runtime_report, _F_numeric_profile, _F_set_numeric_profile, _F_numeric_profiles, _F_numeric_profile_measured, _F_woe_binning, _F_woe_transform, _F_select_features_by_iv, _F_scorecard_points, _F_scorecard_score, _F_population_stability_index, _F_characteristic_stability_index, _F_ks_2samp, _F_scorecard_ks, _F_logistic_inference, _F_signal_lfilter, _F_signal_sosfilt, _F_signal_filtfilt, _F_signal_sosfiltfilt, _F_signal_upfirdn, _F_signal_resample_poly, _F_signal_get_window, _F_signal_firwin, _F_signal_butter, _F_signal_cheby1, _F_signal_cheby2, _F_signal_lfilter_zi, _F_signal_sosfilt_zi, _F_signal_welch, _F_signal_periodogram, _F_signal_stft, _F_signal_istft, _F_signal_spectrogram, _F_signal_csd, _F_signal_dwt, _F_signal_idwt, _F_signal_wavedec, _F_signal_waverec, _F_signal_cwt, _F_signal_cusum, _F_signal_online_changepoint_detection, _F_signal_csd_array_multitaper, _F_signal_coherence_multitaper, _F_signal_tfr_array_multitaper, _F_signal_multitaper_jackknife, _F_signal_covariances, _F_signal_dpss, _F_signal_lombscargle, _F_signal_lombscargle_model, _F_signal_lombscargle_false_alarm_probability, _F_signal_psd_array_multitaper, _F_signal_multitaper_ftest, _F_mannwhitneyu, _F_ranksums, _F_wilcoxon, _F_ttest_ind, _F_ttest_rel, _F_ttest_1samp, _F_false_discovery_control, _F_multipletests, _F_ttest_confidence_interval, _F_logrank_test, _F_multivariate_logrank_test, _F_concordance_index, _F_concordance_index_censored, _F_concordance_index_ipcw, _F_cumulative_dynamic_auc, _F_brier_score, _F_integrated_brier_score, _F_kpss_test, _F_select_d]
+
+"""
+    refine(dataset, queries, candidates; k, numeric_mode, metric, device, kwargs...)
+
+Re-rank candidate neighbors by exact distance (cuVS refine): the k nearest of each query's candidates, ties by row id.
+
+- `dataset`: an array (F32).
+- `queries`: an array (F32).
+- `candidates`: an array (I32/I64/F32/F64).
+- `k` (required): Number of neighbors to return per query.
+- `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
+- `metric` (default `"sqeuclidean"`): 'sqeuclidean' (cuVS L2Expanded) or 'euclidean' (L2SqrtExpanded: the roots of the k selected distances).
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (distances, indices).
+"""
+refine(dataset, queries, candidates; k, numeric_mode = Mojolearn._UNSET, metric = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_refine, (dataset = dataset, queries = queries, candidates = candidates), (k = k, numeric_mode = numeric_mode, metric = metric, device = device), kwargs)
+
+export refine
+
+"""
+    knn_graph(X; n_neighbors, method, n_lists, n_probes, random_state, metric, numeric_mode, device, kwargs...)
+
+The k-nearest-neighbor graph of every row (the row itself excluded), exact or by the IVF approximation.
+
+- `X`: an array (F32).
+- `n_neighbors` (default `15`): Neighbors per row, in [1, n_samples - 1].
+- `method` (default `"exact"`): 'exact' or 'ivf' (k-means lists, n_probes of them searched per row).
+- `n_lists` (default `nothing`): k-means lists for 'ivf'; None: n_samples // 384 clamped to [1, 16384].
+- `n_probes` (default `nothing`): Lists searched per row, at most n_lists; None: min(16, n_lists).
+- `random_state` (default `0`): Seed of the k-means sample for 'ivf' (nonnegative); None: evenly spaced sample rows.
+- `metric` (default `"sqeuclidean"`): Squared euclidean distances or their roots; the neighbors are the same.
+- `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (distances, indices).
+"""
+knn_graph(X; n_neighbors = Mojolearn._UNSET, method = Mojolearn._UNSET, n_lists = Mojolearn._UNSET, n_probes = Mojolearn._UNSET, random_state = Mojolearn._UNSET, metric = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_knn_graph, (X = X,), (n_neighbors = n_neighbors, method = method, n_lists = n_lists, n_probes = n_probes, random_state = random_state, metric = metric, numeric_mode = numeric_mode, device = device), kwargs)
+
+export knn_graph
+
+"""
+    neighbors_graph(X; n_neighbors, method, n_lists, n_probes, random_state, set_op_mix_ratio, local_connectivity, numeric_mode, device, kwargs...)
+
+The k-nearest-neighbor distances and the UMAP connectivities of every row in one call (Scanpy's pp.neighbors graphs).
+
+- `X`: an array (F32).
+- `n_neighbors` (default `15`): Neighborhood size counting the row itself, in [2, n_samples].
+- `method` (default `"exact"`): 'exact' or 'ivf' (the approximate search of knn_graph).
+- `n_lists` (default `nothing`): k-means lists for 'ivf' (None or in [1, n_samples]).
+- `n_probes` (default `nothing`): Lists searched per row (None or >= 1, at most n_lists).
+- `random_state` (default `0`): Seed of the k-means sample for 'ivf' (nonnegative); None: evenly spaced sample rows.
+- `set_op_mix_ratio` (default `1.0`): Fuzzy union (1.0) to fuzzy intersection (0.0), in [0, 1].
+- `local_connectivity` (default `1.0`): Nearest neighbors assumed locally connected (>= 0).
+- `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (distances, connectivities).
+"""
+neighbors_graph(X; n_neighbors = Mojolearn._UNSET, method = Mojolearn._UNSET, n_lists = Mojolearn._UNSET, n_probes = Mojolearn._UNSET, random_state = Mojolearn._UNSET, set_op_mix_ratio = Mojolearn._UNSET, local_connectivity = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_neighbors_graph, (X = X,), (n_neighbors = n_neighbors, method = method, n_lists = n_lists, n_probes = n_probes, random_state = random_state, set_op_mix_ratio = set_op_mix_ratio, local_connectivity = local_connectivity, numeric_mode = numeric_mode, device = device), kwargs)
+
+export neighbors_graph
+
+"""
+    lu_factor(a; numeric_mode, device, kwargs...)
+
+LU factorization of a square matrix with partial pivoting (scipy.linalg.lu_factor): lu holds the unit lower-triangular L (diagonal not stored) and U, piv the 0-based row interchanges. A zero pivot is kept; its diagonal number is the field singular (Python warns). The RESULT is Python's pair: pass its handle to lu_solve as lu_and_piv (it keeps what Python's pair keeps for lu_solve's refinement or device solve).
+
+- `a`: an array (F32).
+- `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (lu, piv, singular, pair, a).
+"""
+lu_factor(a; numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_lu_factor, (a = a,), (numeric_mode = numeric_mode, device = device), kwargs)
+
+export lu_factor
+
+"""
+    lu_solve(b; lu_and_piv, lu, piv, trans, numeric_mode, device, kwargs...)
+
+Solve a x = b (trans 0) or a^T x = b (trans 1 or 2) from lu_factor's pair (scipy.linalg.lu_solve): lu_and_piv is lu_factor's RESULT handle (the same refinement or device solve as Python's lu_factor -> lu_solve chain); a plain (lu, piv) tuple is given as the arrays lu and piv (Python's plain tuple: no refinement). A zero pivot gives 0 in that component of x.
+
+- `lu`: an array (F32), optional.
+- `piv`: an array (I32), optional.
+- `b`: an array (F32).
+- `lu_and_piv` (default `nothing`): lu_factor's RESULT handle (Python's pair); None (the default) when the arrays lu and piv are given. Neither is refused with Python's missing-argument words.
+- `trans` (default `0`): 0: a x = b; 1 or 2: a^T x = b (the same for a real matrix). Checked by the entry (0, 1 or 2, as Python's `in`), first, as Python checks it before unpacking the pair.
+- `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (x).
+"""
+lu_solve(b; lu_and_piv = Mojolearn._UNSET, lu = nothing, piv = nothing, trans = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_lu_solve, (lu = lu, piv = piv, b = b), (lu_and_piv = lu_and_piv, trans = trans, numeric_mode = numeric_mode, device = device), kwargs)
+
+export lu_solve
+
+"""
+    solve(a, b; numeric_mode, device, kwargs...)
+
+Solve the square system a x = b (numpy.linalg.solve) by LU factorization with partial pivoting; a singular matrix gives the singular diagonal number (Python warns) rather than a refusal.
+
+- `a`: an array (F32).
+- `b`: an array (F32).
+- `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (x, singular).
+"""
+solve(a, b; numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_solve, (a = a, b = b), (numeric_mode = numeric_mode, device = device), kwargs)
+
+export solve
+
+"""
+    lstsq(a, b; rcond, numeric_mode, device, kwargs...)
+
+Least-squares solution of a x = b (numpy.linalg.lstsq) through the SVD of a; singular values at or below rcond * s.max() are zero. Returns x, residuals, rank and s.
+
+- `a`: an array (F32).
+- `b`: an array (F32).
+- `rcond` (default `nothing`): Relative cutoff for small singular values; None is float32 epsilon times max(M, N).
+- `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (x, residuals, rank, s).
+"""
+lstsq(a, b; rcond = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_lstsq, (a = a, b = b), (rcond = rcond, numeric_mode = numeric_mode, device = device), kwargs)
+
+export lstsq
+
+"""
+    randomized_svd(M; n_components, n_oversamples, n_iter, power_iteration_normalizer, transpose, flip_sign, random_state, numeric_mode, device, kwargs...)
+
+Truncated SVD by randomized range finding (scikit-learn's utils.extmath.randomized_svd, Halko et al.): every power iteration re-orthonormalizes by QR whatever power_iteration_normalizer says; the random test matrix is Mojolearn's own counter-based stream. Returns u, s, vt.
+
+- `M`: an array (F32).
+- `n_components` (required): Number of singular values and vectors, 1 .. min(n_samples, n_features).
+- `n_oversamples` (default `10`): Extra random vectors used to sample the range.
+- `n_iter` (default `"auto"`): Power iterations; 'auto' (its form's flag word 20: no number stands for it) is 7 when n_components < 0.1 min(M.shape), else 4.
+- `power_iteration_normalizer` (default `"auto"`): Accepted for scikit-learn compatibility: every choice spans the same subspace.
+- `transpose` (default `"auto"`): Work on M.T; 'auto' when M has more columns than rows; any other value by its truthiness.
+- `flip_sign` (default `true`): Make the largest-magnitude entry of each column of u positive (svd_flip).
+- `random_state` (default `nothing`): Seed of the random test matrix (its low 32 bits); None is 0.
+- `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (u, s, vt).
+"""
+randomized_svd(M; n_components, n_oversamples = Mojolearn._UNSET, n_iter = Mojolearn._UNSET, power_iteration_normalizer = Mojolearn._UNSET, transpose = Mojolearn._UNSET, flip_sign = Mojolearn._UNSET, random_state = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_randomized_svd, (M = M,), (n_components = n_components, n_oversamples = n_oversamples, n_iter = n_iter, power_iteration_normalizer = power_iteration_normalizer, transpose = transpose, flip_sign = flip_sign, random_state = random_state, numeric_mode = numeric_mode, device = device), kwargs)
+
+export randomized_svd
+
+"""
+    sparse_encode(X, dictionary; gram, cov, algorithm, n_nonzero_coefs, alpha, copy_cov, init, max_iter, n_jobs, check_input, verbose, positive, numeric_mode, device, kwargs...)
+
+Sparse-code each row of X against a fixed dictionary (scikit-learn's sparse_encode): 'lasso_lars' and 'lasso_cd' solve the same Lasso problem by coordinate descent; 'lars', 'omp' and 'threshold' as scikit-learn. The six other scikit-learn keywords are accepted and ignored.
+
+- `init`: an array (F32), optional.
+- `X`: an array (F32).
+- `dictionary`: an array (F32).
+- `gram` (default `nothing`): scikit-learn's keyword, accepted and ignored (the Gram is computed from the dictionary).
+- `cov` (default `nothing`): scikit-learn's keyword, accepted and ignored.
+- `algorithm` (default `"lasso_lars"`): Coding method.
+- `n_nonzero_coefs` (default `nothing`): Nonzero coefficients per row for 'lars' and 'omp'; None is int(min(max(n_features / 10, 1), n_components)).
+- `alpha` (default `nothing`): Lasso penalty, or the threshold for 'threshold'; None is 1.0.
+- `copy_cov` (default `true`): scikit-learn's keyword, accepted and ignored.
+- `max_iter` (default `1000`): Maximum iterations of the Lasso methods.
+- `n_jobs` (default `nothing`): scikit-learn's keyword, accepted and ignored (the rows are coded in parallel by the core).
+- `check_input` (default `true`): scikit-learn's keyword, accepted and ignored (the input is always checked).
+- `verbose` (default `0`): scikit-learn's keyword, accepted and ignored.
+- `positive` (default `false`): Force the code to be non-negative (Lasso methods and 'threshold').
+- `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (code).
+"""
+sparse_encode(X, dictionary; gram = Mojolearn._UNSET, cov = Mojolearn._UNSET, algorithm = Mojolearn._UNSET, n_nonzero_coefs = Mojolearn._UNSET, alpha = Mojolearn._UNSET, copy_cov = Mojolearn._UNSET, init = nothing, max_iter = Mojolearn._UNSET, n_jobs = Mojolearn._UNSET, check_input = Mojolearn._UNSET, verbose = Mojolearn._UNSET, positive = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_sparse_encode, (init = init, X = X, dictionary = dictionary), (gram = gram, cov = cov, algorithm = algorithm, n_nonzero_coefs = n_nonzero_coefs, alpha = alpha, copy_cov = copy_cov, max_iter = max_iter, n_jobs = n_jobs, check_input = check_input, verbose = verbose, positive = positive, numeric_mode = numeric_mode, device = device), kwargs)
+
+export sparse_encode
+
+"""
+    johnson_lindenstrauss_min_dim(; n_samples, eps, kwargs...)
+
+Minimum dimension of a random projection that keeps distances within eps (scikit-learn's johnson_lindenstrauss_min_dim for scalars): 4 log(n_samples) / (eps^2 / 2 - eps^3 / 3), truncated to an integer, with eps^3 correctly rounded and the pinned log.
+
+- `n_samples` (required): Number of samples, greater than zero.
+- `eps` (default `0.1`): Maximum distortion, strictly between 0 and 1.
+
+Returns its output, or a NamedTuple of its outputs by name (n_components).
+"""
+johnson_lindenstrauss_min_dim(; n_samples, eps = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_johnson_lindenstrauss_min_dim, NamedTuple(), (n_samples = n_samples, eps = eps), kwargs)
+
+export johnson_lindenstrauss_min_dim
+
+"""
+    vario_estimate(pos, field; bin_edges, sampling_size, sampling_seed, estimator, latlon, direction, angles, angles_tol, bandwidth, no_data, mask, mesh_type, return_counts, mean, normalizer, trend, fit_normalizer, device, kwargs...)
+
+Estimate the empirical variogram of a field, as GSTools' vario_estimate (Matheron or Cressie-Hawkins, isotropic or directional).
+
+- `pos`: an array (F32).
+- `field`: an array (F32).
+- `bin_edges`: an array (F32), optional.
+- `direction`: an array (F32), optional.
+- `angles`: an array (F32), optional.
+- `sampling_size` (default `nothing`): Random subsampling is not available; must be None.
+- `sampling_seed` (default `nothing`): Accepted and not read (the door does not read it).
+- `estimator` (default `"matheron"`): 'matheron' (half the mean squared difference) or 'cressie' (Cressie-Hawkins).
+- `latlon` (default `false`): Must be False.
+- `angles_tol` (default `0.39269908169872414`): Largest angle between a pair and a direction (checked by the entry: geo_vario_check_tol).
+- `bandwidth` (default `nothing`): Largest distance of a pair from the direction's axis; None: none. Given goes to float word 1 (flat word 13) and the value to float 2 (flat 14): a union form's words write plain floats (p3-f1 SHARED NEED S4).
+- `no_data` (default `NaN`): Must be NaN; non-finite field values are refused (the entry checks it: geostat/door_run.mojo geo_vario_check_no_data).
+- `mask` (default `nothing`): Not available; must be None.
+- `mesh_type` (default `"unstructured"`): Only 'unstructured'.
+- `return_counts` (default `false`): Also return the number of pairs in each bin.
+- `mean` (default `nothing`): Not available; must be None.
+- `normalizer` (default `nothing`): Not available; must be None.
+- `trend` (default `nothing`): Not available; must be None.
+- `fit_normalizer` (default `false`): Must be False.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (bin_center, gamma, counts).
+"""
+vario_estimate(pos, field; bin_edges = nothing, sampling_size = Mojolearn._UNSET, sampling_seed = Mojolearn._UNSET, estimator = Mojolearn._UNSET, latlon = Mojolearn._UNSET, direction = nothing, angles = nothing, angles_tol = Mojolearn._UNSET, bandwidth = Mojolearn._UNSET, no_data = Mojolearn._UNSET, mask = Mojolearn._UNSET, mesh_type = Mojolearn._UNSET, return_counts = Mojolearn._UNSET, mean = Mojolearn._UNSET, normalizer = Mojolearn._UNSET, trend = Mojolearn._UNSET, fit_normalizer = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_vario_estimate, (pos = pos, field = field, bin_edges = bin_edges, direction = direction, angles = angles), (sampling_size = sampling_size, sampling_seed = sampling_seed, estimator = estimator, latlon = latlon, angles_tol = angles_tol, bandwidth = bandwidth, no_data = no_data, mask = mask, mesh_type = mesh_type, return_counts = return_counts, mean = mean, normalizer = normalizer, trend = trend, fit_normalizer = fit_normalizer, device = device), kwargs)
+
+export vario_estimate
+
+"""
+    standard_bins(; pos, dim, latlon, mesh_type, field_shape, max_dist, bin_no, device, kwargs...)
+
+Standard bin edges for vario_estimate, as GSTools' standard_bins.
+
+- `pos`: an array (F32), optional.
+- `dim` (default `2`): Accepted for GSTools compatibility; the dimension is read from pos.
+- `latlon` (default `false`): Must be False.
+- `mesh_type` (default `"unstructured"`): Only 'unstructured'.
+- `field_shape` (default `nothing`): Must be None.
+- `max_dist` (default `nothing`): Largest edge; None is a third of the diagonal of the points' bounding box. Given goes to float word 4 (flat 16), the value to float 5 (flat 17); checked by the entry (geo_bins_check_max_dist).
+- `bin_no` (default `nothing`): Number of bins (Python's int() of the value); None is GSTools' Sturges rule ceil(2 log2(n_points) + 1). Checked by the entry (geo_bins_check_bin_no).
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (edges).
+"""
+standard_bins(; pos = nothing, dim = Mojolearn._UNSET, latlon = Mojolearn._UNSET, mesh_type = Mojolearn._UNSET, field_shape = Mojolearn._UNSET, max_dist = Mojolearn._UNSET, bin_no = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_standard_bins, (pos = pos,), (dim = dim, latlon = latlon, mesh_type = mesh_type, field_shape = field_shape, max_dist = max_dist, bin_no = bin_no, device = device), kwargs)
+
+export standard_bins
+
+"""
+    connected_components(A; directed, connection, return_labels, numeric_mode, device, kwargs...)
+
+Connected components of a graph (scipy.sparse.csgraph.connected_components); weak connectivity.
+
+- `A`: an array (F32).
+- `directed` (default `true`): Whether the graph is directed (Python truthiness).
+- `connection` (default `"weak"`): 'weak' (direction ignored) or 'strong' (refused for a directed graph, NotImplementedError; equal to 'weak' on an undirected one).
+- `return_labels` (default `true`): Also return each node's component label.
+- `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (n_components, labels).
+"""
+connected_components(A; directed = Mojolearn._UNSET, connection = Mojolearn._UNSET, return_labels = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_connected_components, (A = A,), (directed = directed, connection = connection, return_labels = return_labels, numeric_mode = numeric_mode, device = device), kwargs)
+
+export connected_components
+
+"""
+    shared_neighbors_graph(knn; prune_snn, numeric_mode, device, kwargs...)
+
+Shared-nearest-neighbor graph of a kNN graph (Seurat's FindNeighbors / ComputeSNN): Jaccard-weighted, pruned below prune_snn.
+
+- `knn`: an array (I32).
+- `prune_snn` (default `0.06666666666666667`): Smallest Jaccard index kept, in [0, 1] (Seurat's prune.SNN); float() of the value.
+- `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (graph).
+"""
+shared_neighbors_graph(knn; prune_snn = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_shared_neighbors_graph, (knn = knn,), (prune_snn = prune_snn, numeric_mode = numeric_mode, device = device), kwargs)
+
+export shared_neighbors_graph
+
+"""
+    tanimoto_similarity(X; Y, numeric_mode, device, kwargs...)
+
+Tanimoto (Jaccard) similarity of bit-packed fingerprints (RDKit TanimotoSimilarity).
+
+- `X`: an array (U8/I32/I64/F32).
+- `Y`: an array (U8/I32/I64/F32), optional.
+- `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (similarity).
+"""
+tanimoto_similarity(X; Y = nothing, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_tanimoto_similarity, (X = X, Y = Y), (numeric_mode = numeric_mode, device = device), kwargs)
+
+export tanimoto_similarity
+
+"""
+    minmax_similarity(X; Y, numeric_mode, device, kwargs...)
+
+MinMax (generalised Tanimoto) similarity of count fingerprints: sum(min) / sum(max).
+
+- `X`: an array (U8/I32/I64/F32).
+- `Y`: an array (U8/I32/I64/F32), optional.
+- `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (similarity).
+"""
+minmax_similarity(X; Y = nothing, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_minmax_similarity, (X = X, Y = Y), (numeric_mode = numeric_mode, device = device), kwargs)
+
+export minmax_similarity
+
+"""
+    fingerprint_distances(X; Y, metric, numeric_mode, device, kwargs...)
+
+Pairwise fingerprint distances: one minus the Tanimoto or MinMax index.
+
+- `X`: an array (U8/I32/I64/F32).
+- `Y`: an array (U8/I32/I64/F32), optional.
+- `metric` (default `"tanimoto"`): 'tanimoto' (or its name 'jaccard') or 'minmax', case-insensitive.
+- `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (distances).
+"""
+fingerprint_distances(X; Y = nothing, metric = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_fingerprint_distances, (X = X, Y = Y), (metric = metric, numeric_mode = numeric_mode, device = device), kwargs)
+
+export fingerprint_distances
+
+"""
+    fingerprint_kneighbors(X; Y, n_neighbors, metric, return_distance, numeric_mode, device, kwargs...)
+
+Nearest fingerprints by Tanimoto or MinMax distance (NearestNeighbors.kneighbors semantics).
+
+- `X`: an array (U8/I32/I64/F32).
+- `Y`: an array (U8/I32/I64/F32), optional.
+- `n_neighbors` (default `5`): Neighbors per query, in [1, the rows searched] (one fewer without Y).
+- `metric` (default `"tanimoto"`): 'tanimoto' (or 'jaccard') or 'minmax', case-insensitive.
+- `return_distance` (default `true`): Return the distances as well as the indices.
+- `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (distances, indices).
+"""
+fingerprint_kneighbors(X; Y = nothing, n_neighbors = Mojolearn._UNSET, metric = Mojolearn._UNSET, return_distance = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_fingerprint_kneighbors, (X = X, Y = Y), (n_neighbors = n_neighbors, metric = metric, return_distance = return_distance, numeric_mode = numeric_mode, device = device), kwargs)
+
+export fingerprint_kneighbors
+
+"""
+    fingerprint_radius_neighbors_graph(X; Y, radius, metric, numeric_mode, device, kwargs...)
+
+Fingerprints within a Tanimoto or MinMax distance, as a CSR graph (radius_neighbors_graph semantics).
+
+- `X`: an array (U8/I32/I64/F32).
+- `Y`: an array (U8/I32/I64/F32), optional.
+- `radius` (default `0.3`): Largest distance kept (float() of the value); negative or NaN refused.
+- `metric` (default `"tanimoto"`): 'tanimoto' (or 'jaccard') or 'minmax', case-insensitive.
+- `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (graph).
+"""
+fingerprint_radius_neighbors_graph(X; Y = nothing, radius = Mojolearn._UNSET, metric = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_fingerprint_radius_neighbors_graph, (X = X, Y = Y), (radius = radius, metric = metric, numeric_mode = numeric_mode, device = device), kwargs)
+
+export fingerprint_radius_neighbors_graph
+
+"""
+    spatial_neighbors(coords; coord_type, n_neighs, radius, delaunay, n_rings, percentile, transform, set_diag, numeric_mode, device, kwargs...)
+
+Spatial neighbor graph of points in the plane or in space (Squidpy's gr.spatial_neighbors): Delaunay, kNN, radius or grid rings; the connectivities and the distances.
+
+- `coords`: an array (F32).
+- `coord_type` (default `nothing`): None or 'generic' (an array carries no spatial image entry), or 'grid' for spot arrays.
+- `n_neighs` (default `6`): Neighbors per point of the kNN graph (grid: of the base graph), in [1, n_points - 1].
+- `radius` (default `nothing`): None, a radius (the radius graph), or a pair (low, high): the radius graph of high (or Delaunay) pruned to [low, high]; finite and not negative.
+- `delaunay` (default `false`): Build the Delaunay graph (grid: the base graph of the rings).
+- `n_rings` (default `1`): Rings of a grid (at least 1); 1 for generic coordinates.
+- `percentile` (default `nothing`): Remove the edges above this percentile of the stored distances, in [0, 100] (generic coordinates only).
+- `transform` (default `nothing`): None, 'spectral' (a_ij / sqrt(c_i c_j)) or 'cosine' (cosine similarity of the rows).
+- `set_diag` (default `false`): Store 1 on the diagonal of the connectivities.
+- `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (connectivities, distances).
+"""
+spatial_neighbors(coords; coord_type = Mojolearn._UNSET, n_neighs = Mojolearn._UNSET, radius = Mojolearn._UNSET, delaunay = Mojolearn._UNSET, n_rings = Mojolearn._UNSET, percentile = Mojolearn._UNSET, transform = Mojolearn._UNSET, set_diag = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_spatial_neighbors, (coords = coords,), (coord_type = coord_type, n_neighs = n_neighs, radius = radius, delaunay = delaunay, n_rings = n_rings, percentile = percentile, transform = transform, set_diag = set_diag, numeric_mode = numeric_mode, device = device), kwargs)
+
+export spatial_neighbors
+
+"""
+    spatial_autocorr(X, connectivities; genes, mode, transformation, n_perms, two_tailed, corr_method, seed, alternative, n_jobs, backend, show_progress_bar, numeric_mode, device, kwargs...)
+
+Global spatial autocorrelation of every feature, Moran's I or Geary's C (Squidpy's gr.spatial_autocorr), with normal, randomisation and permutation p-values.
+
+- `X`: an array (F32).
+- `connectivities`: an array (F32).
+- `genes`: an array (I32), optional.
+- `mode` (default `"moran"`): 'moran' (Moran's I) or 'geary' (Geary's C).
+- `transformation` (default `true`): Divide each row's weights by the sum of their absolute values (Squidpy's).
+- `n_perms` (default `nothing`): Permutations of the cells for the permutation p-values (at least 1); None: none.
+- `two_tailed` (default `false`): Double the normal-approximation p-values (Squidpy's).
+- `corr_method` (default `"fdr_bh"`): Multiple-testing correction added as <column>_<corr_method>; None adds none.
+- `seed` (default `nothing`): Seed of the permutations (not negative); None is 0.
+- `alternative` (default `nothing`): None: Squidpy's rule; a string tests that alternative for every p-value (not with two_tailed=True).
+- `n_jobs` (default `nothing`): Accepted for compatibility with Squidpy; no effect.
+- `backend` (default `"loky"`): Accepted for compatibility with Squidpy; no effect.
+- `show_progress_bar` (default `true`): Accepted for compatibility with Squidpy; nothing is shown.
+- `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (genes, I, C, pval_norm, var_norm, pval_z_sim, pval_sim, var_sim, pval_rand, var_rand, pval_norm_fdr_bh, pval_z_sim_fdr_bh, pval_sim_fdr_bh, pval_rand_fdr_bh, pval_norm_bonferroni, pval_z_sim_bonferroni, pval_sim_bonferroni, pval_rand_bonferroni).
+"""
+spatial_autocorr(X, connectivities; genes = nothing, mode = Mojolearn._UNSET, transformation = Mojolearn._UNSET, n_perms = Mojolearn._UNSET, two_tailed = Mojolearn._UNSET, corr_method = Mojolearn._UNSET, seed = Mojolearn._UNSET, alternative = Mojolearn._UNSET, n_jobs = Mojolearn._UNSET, backend = Mojolearn._UNSET, show_progress_bar = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_spatial_autocorr, (X = X, connectivities = connectivities, genes = genes), (mode = mode, transformation = transformation, n_perms = n_perms, two_tailed = two_tailed, corr_method = corr_method, seed = seed, alternative = alternative, n_jobs = n_jobs, backend = backend, show_progress_bar = show_progress_bar, numeric_mode = numeric_mode, device = device), kwargs)
+
+export spatial_autocorr
+
+"""
+    ripley(coords, clusters; mode, metric, n_neigh, n_simulations, n_observations, max_dist, n_steps, seed, support, area, edge_correction, window, numeric_mode, device, kwargs...)
+
+Ripley's F, G, K or L function of each cluster with simulations under complete spatial randomness (Squidpy's gr.ripley; spatstat's Kest corrections).
+
+- `coords`: an array (F32).
+- `clusters`: an array (labels/text).
+- `support`: an array (F32), optional.
+- `mode` (default `"F"`): The function: 'F', 'G', 'K' or 'L'.
+- `metric` (default `"euclidean"`): Only 'euclidean'.
+- `n_neigh` (default `2`): Neighbours of each query point for 'F' and 'G'.
+- `n_simulations` (default `100`): Number of simulations.
+- `n_observations` (default `1000`): Random points per simulation (and of 'F''s sample).
+- `max_dist` (default `nothing`): Largest radius; None is sqrt(area / 2).
+- `n_steps` (default `50`): Number of radii from 0 to max_dist (at least 2; not read with support).
+- `seed` (default `nothing`): Seed of the random points; None is 0.
+- `area` (default `nothing`): Area of the intensity (positive); None is the window's area.
+- `edge_correction` (default `nothing`): For 'K' and 'L': None is Squidpy's estimator, the strings spatstat's corrections.
+- `window` (default `nothing`): Study window: None or 'convex_hull' (the cells' convex hull), 'bbox', or (xmin, xmax, ymin, ymax).
+- `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (F_stat, G_stat, L_stat, K_stat, sims_stat, bins, pvalues, clusters, area).
+"""
+ripley(coords, clusters; mode = Mojolearn._UNSET, metric = Mojolearn._UNSET, n_neigh = Mojolearn._UNSET, n_simulations = Mojolearn._UNSET, n_observations = Mojolearn._UNSET, max_dist = Mojolearn._UNSET, n_steps = Mojolearn._UNSET, seed = Mojolearn._UNSET, support = nothing, area = Mojolearn._UNSET, edge_correction = Mojolearn._UNSET, window = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_ripley, (coords = coords, clusters = clusters, support = support), (mode = mode, metric = metric, n_neigh = n_neigh, n_simulations = n_simulations, n_observations = n_observations, max_dist = max_dist, n_steps = n_steps, seed = seed, area = area, edge_correction = edge_correction, window = window, numeric_mode = numeric_mode, device = device), kwargs)
+
+export ripley
+
+"""
+    nhood_enrichment(clusters, connectivities; libraries, n_perms, numba_parallel, seed, n_jobs, backend, show_progress_bar, normalization, min_cell_count, handle_nan, numeric_mode, device, kwargs...)
+
+Neighbourhood enrichment of cluster pairs on a spatial graph (Squidpy's gr.nhood_enrichment): z-scores against label permutations and the edge counts.
+
+- `clusters`: an array (labels/text).
+- `connectivities`: an array (F32).
+- `libraries`: an array (labels/text), optional.
+- `n_perms` (default `1000`): Number of permutations.
+- `numba_parallel` (default `false`): Accepted for compatibility with Squidpy; no effect.
+- `seed` (default `nothing`): Seed of the permutations; None is 0.
+- `n_jobs` (default `nothing`): Accepted for compatibility with Squidpy; no effect.
+- `backend` (default `"loky"`): Accepted for compatibility with Squidpy; no effect.
+- `show_progress_bar` (default `true`): Accepted for compatibility with Squidpy; nothing is shown.
+- `normalization` (default `"none"`): 'none' or 'total' (the same z-scores and counts); 'conditional' is refused.
+- `min_cell_count` (default `0`): Only 0 (every cluster kept).
+- `handle_nan` (default `"keep"`): 'keep' (NaN where the permutations' deviation is 0) or 'zero'.
+- `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (zscore, count).
+"""
+nhood_enrichment(clusters, connectivities; libraries = nothing, n_perms = Mojolearn._UNSET, numba_parallel = Mojolearn._UNSET, seed = Mojolearn._UNSET, n_jobs = Mojolearn._UNSET, backend = Mojolearn._UNSET, show_progress_bar = Mojolearn._UNSET, normalization = Mojolearn._UNSET, min_cell_count = Mojolearn._UNSET, handle_nan = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_nhood_enrichment, (clusters = clusters, connectivities = connectivities, libraries = libraries), (n_perms = n_perms, numba_parallel = numba_parallel, seed = seed, n_jobs = n_jobs, backend = backend, show_progress_bar = show_progress_bar, normalization = normalization, min_cell_count = min_cell_count, handle_nan = handle_nan, numeric_mode = numeric_mode, device = device), kwargs)
+
+export nhood_enrichment
+
+"""
+    co_occurrence(coords, clusters; interval, n_splits, n_jobs, backend, show_progress_bar, numeric_mode, device, kwargs...)
+
+Co-occurrence score of cluster pairs as a function of distance (Squidpy's gr.co_occurrence).
+
+- `coords`: an array (F32).
+- `clusters`: an array (labels/text).
+- `interval` (default `50`): Number of thresholds (an int, at least 2) or the thresholds themselves (at least two values, sorted first).
+- `n_splits` (default `nothing`): None or 1 (the score over all pairs); other values are refused.
+- `n_jobs` (default `nothing`): Accepted for compatibility with Squidpy; no effect.
+- `backend` (default `"loky"`): Accepted for compatibility with Squidpy; no effect.
+- `show_progress_bar` (default `true`): Accepted for compatibility with Squidpy; nothing is shown.
+- `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (occ, interval).
+"""
+co_occurrence(coords, clusters; interval = Mojolearn._UNSET, n_splits = Mojolearn._UNSET, n_jobs = Mojolearn._UNSET, backend = Mojolearn._UNSET, show_progress_bar = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_co_occurrence, (coords = coords, clusters = clusters), (interval = interval, n_splits = n_splits, n_jobs = n_jobs, backend = backend, show_progress_bar = show_progress_bar, numeric_mode = numeric_mode, device = device), kwargs)
+
+export co_occurrence
+
+"""
+    matmul(a, b; transpose_a, transpose_b, out, identical, device, kwargs...)
+
+Float32 matrix product op(a) @ op(b) under the profile mojolearn.identical.gemm.fp32.v1 (NN, NT, TN); by default the identical build is required.
+
+- `a`: an array (F32/F64/I32/I64/BF16/I8).
+- `b`: an array (F32/F64/I32/I64/BF16/I8).
+- `transpose_a` (default `false`): The stored a is the transpose of the left operand (OP_TN).
+- `transpose_b` (default `false`): The stored b is the transpose of the right operand (OP_NT); both flags together are refused.
+- `out` (default `nothing`): Python's destination buffer: in C, the dst of the output product.
+- `identical` (default `true`): Require the identical build (refused in another); False uses this library's build with no identity claim.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (product).
+"""
+matmul(a, b; transpose_a = Mojolearn._UNSET, transpose_b = Mojolearn._UNSET, out = nothing, identical = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_matmul, (a = a, b = b), (transpose_a = transpose_a, transpose_b = transpose_b, out = out, identical = identical, device = device), kwargs)
+
+export matmul
+
+"""
+    f_classif(X, y; device, kwargs...)
+
+ANOVA F-value of each feature against the class labels (scikit-learn's f_classif), float32.
+
+- `X`: an array (F32).
+- `y`: an array (labels/text).
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (f_statistic, p_values).
+"""
+f_classif(X, y; device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_f_classif, (X = X, y = y), (device = device,), kwargs)
+
+export f_classif
+
+"""
+    chi2(X, y; device, kwargs...)
+
+Chi-squared statistic between each nonnegative feature and the class labels (scikit-learn's chi2), float32.
+
+- `X`: an array (F32).
+- `y`: an array (labels/text).
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (chi2, p_values).
+"""
+chi2(X, y; device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_chi2, (X = X, y = y), (device = device,), kwargs)
+
+export chi2
+
+"""
+    f_regression(X, y; center, force_finite, device, kwargs...)
+
+F-statistic of each feature's correlation with a continuous target (scikit-learn's f_regression), float32.
+
+- `X`: an array (F32).
+- `y`: an array (F32).
+- `center` (default `true`): Center X and y before computing the correlation (any value, by its truth).
+- `force_finite` (default `true`): Replace non-finite results as scikit-learn: a constant feature gives F 0 and p 1, a perfect correlation the largest float32 F and p 0.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (f_statistic, p_values).
+"""
+f_regression(X, y; center = Mojolearn._UNSET, force_finite = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_f_regression, (X = X, y = y), (center = center, force_finite = force_finite, device = device), kwargs)
+
+export f_regression
+
+"""
+    r_regression(X, y; center, force_finite, device, kwargs...)
+
+Pearson correlation of each feature with a continuous target (scikit-learn's r_regression), float32.
+
+- `X`: an array (F32).
+- `y`: an array (F32).
+- `center` (default `true`): Center X and y before computing the correlation.
+- `force_finite` (default `true`): A constant feature or target gives a correlation of 0; with False it gives NaN.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (correlation).
+"""
+r_regression(X, y; center = Mojolearn._UNSET, force_finite = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_r_regression, (X = X, y = y), (center = center, force_finite = force_finite, device = device), kwargs)
+
+export r_regression
+
+"""
+    mutual_info_classif(X, y; discrete_features, n_neighbors, copy, random_state, n_jobs, device, kwargs...)
+
+Mutual information between each feature and a discrete target (scikit-learn's mutual_info_classif for dense X), float32, in nats.
+
+- `X`: an array (F32).
+- `y`: an array (labels/text).
+- `discrete_features` (default `"auto"`): 'auto' (none, for dense X), a bool for every column, or column indices (a list of integers; a boolean mask is given as the indices of its True entries).
+- `n_neighbors` (default `3`): Number of neighbors of the continuous estimator, 1 to 32 (int() of the value).
+- `copy` (default `true`): Accepted for scikit-learn compatibility (X is never modified).
+- `random_state` (default `nothing`): Seed of the tie-breaking noise (int() of the value); None is seed 0. Mojolearn's own generator, so the noise differs from scikit-learn's.
+- `n_jobs` (default `nothing`): Accepted for scikit-learn compatibility (every core of the device is used).
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (mi).
+"""
+mutual_info_classif(X, y; discrete_features = Mojolearn._UNSET, n_neighbors = Mojolearn._UNSET, copy = Mojolearn._UNSET, random_state = Mojolearn._UNSET, n_jobs = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_mutual_info_classif, (X = X, y = y), (discrete_features = discrete_features, n_neighbors = n_neighbors, copy = copy, random_state = random_state, n_jobs = n_jobs, device = device), kwargs)
+
+export mutual_info_classif
+
+"""
+    mutual_info_regression(X, y; discrete_features, n_neighbors, copy, random_state, n_jobs, device, kwargs...)
+
+Mutual information between each feature and a continuous target (scikit-learn's mutual_info_regression for dense X), float32, in nats.
+
+- `X`: an array (F32).
+- `y`: an array (F32).
+- `discrete_features` (default `"auto"`): 'auto' (none, for dense X), a bool for every column, or column indices (a boolean mask is given as the indices of its True entries).
+- `n_neighbors` (default `3`): Number of neighbors, 1 to 32 (int() of the value).
+- `copy` (default `true`): Accepted for scikit-learn compatibility (X is never modified).
+- `random_state` (default `nothing`): Seed of the tie-breaking noise; None is seed 0.
+- `n_jobs` (default `nothing`): Accepted for scikit-learn compatibility.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (mi).
+"""
+mutual_info_regression(X, y; discrete_features = Mojolearn._UNSET, n_neighbors = Mojolearn._UNSET, copy = Mojolearn._UNSET, random_state = Mojolearn._UNSET, n_jobs = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_mutual_info_regression, (X = X, y = y), (discrete_features = discrete_features, n_neighbors = n_neighbors, copy = copy, random_state = random_state, n_jobs = n_jobs, device = device), kwargs)
+
+export mutual_info_regression
+
+"""
+    rankdata(a; method, axis, nan_policy, device, kwargs...)
+
+Ranks of data with ties handled (scipy.stats.rankdata), float32 ranks from 1.
+
+- `a`: an array (F32).
+- `method` (default `"average"`): How tied values are ranked: 'average', 'min', 'max', 'dense' or 'ordinal'.
+- `axis` (default `nothing`): The axis along which to rank; None ranks the flattened array.
+- `nan_policy` (default `"propagate"`): 'propagate' NaN ranks for a slice holding NaN, 'omit' ranks the others, 'raise' refuses.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (ranks).
+"""
+rankdata(a; method = Mojolearn._UNSET, axis = Mojolearn._UNSET, nan_policy = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_rankdata, (a = a,), (method = method, axis = axis, nan_policy = nan_policy, device = device), kwargs)
+
+export rankdata
+
+"""
+    rank_genes_groups(X, groupby; method, reference, tie_correct, corr_method, device, n_genes, rankby_abs, pts, groups, kwargs...)
+
+Marker genes: each group tested against the rest or a reference group (Scanpy's tl.rank_genes_groups), on a dense cells x genes matrix.
+
+- `X`: an array (F32).
+- `groupby`: an array (labels/text).
+- `method` (default `"t-test"`): 't-test' (Welch), 'wilcoxon' (rank-sum, normal approximation) or 't-test_overestim_var'.
+- `reference` (default `"rest"`): 'rest' (each group against all other cells) or a group label (that group has no row in the result): a number (an integer matched exactly), or TEXT for text labels (lent as its bytes; 'rest' is the text rest).
+- `tie_correct` (default `false`): Apply the tie correction to the Wilcoxon variance.
+- `corr_method` (default `"benjamini-hochberg"`): Multiple-testing correction of the p-values, per group over the genes.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+- `n_genes` (default `nothing`): Top genes kept in each row (None: every gene; above the gene count: every gene).
+- `rankby_abs` (default `false`): Order each row by the absolute score; the scores keep their sign.
+- `pts` (default `false`): Also return the fraction of each group's (and the rest's) cells with a nonzero value of every gene.
+- `groups` (default `"all"`): 'all', or the group labels to test (their rows only, in the order given): numbers (MOJOLEARN_VALUE_NUMBERS, or MOJOLEARN_VALUE_INTEGERS for exact integers), or TEXT labels (MOJOLEARN_VALUE_TEXTS).
+
+Returns its output, or a NamedTuple of its outputs by name (groups, names, scores, pvals, pvals_adj, logfoldchanges, pts, pts_groups, pts_rest).
+"""
+rank_genes_groups(X, groupby; method = Mojolearn._UNSET, reference = Mojolearn._UNSET, tie_correct = Mojolearn._UNSET, corr_method = Mojolearn._UNSET, device = Mojolearn._UNSET, n_genes = Mojolearn._UNSET, rankby_abs = Mojolearn._UNSET, pts = Mojolearn._UNSET, groups = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_rank_genes_groups, (X = X, groupby = groupby), (method = method, reference = reference, tie_correct = tie_correct, corr_method = corr_method, device = device, n_genes = n_genes, rankby_abs = rankby_abs, pts = pts, groups = groups), kwargs)
+
+export rank_genes_groups
 
 """
     numeric_mode(; kwargs...)
@@ -138,6 +1238,533 @@ numeric_profile_measured(; profile, vendor = Mojolearn._UNSET, kwargs...) = Mojo
 export numeric_profile_measured
 
 """
+    woe_binning(X, y; dtype, prebinning_method, max_n_prebins, min_prebin_size, min_n_bins, max_n_bins, min_bin_size, max_bin_size, min_bin_n_nonevent, max_bin_n_nonevent, min_bin_n_event, max_bin_n_event, monotonic_trend, min_event_rate_diff, special_codes, cat_cutoff, divergence, solver, max_pvalue, gamma, user_splits, cat_unknown, class_weight, outlier_detector, split_digits, outlier_params, user_splits_fixed, max_pvalue_policy, mip_solver, time_limit, verbose, device, kwargs...)
+
+Optimal weight-of-evidence binning of every feature against a binary target (optbinning's OptimalBinning per column).
+
+- `X`: an array (F32).
+- `y`: an array (labels).
+- `special_codes`: an array (F32), optional.
+- `dtype` (default `"numerical"`): The type of every feature, 'numerical' (None is the same) or 'categorical', or one type per feature (a list of texts: C's MOJOLEARN_VALUE_TEXTS, lent to the entry with its item count).
+- `prebinning_method` (default `"cart"`): Prebinning of numerical features: a best-first Gini tree, equal-frequency quantiles or an equal-width grid.
+- `max_n_prebins` (default `20`): Maximum number of prebins (2 to 256).
+- `min_prebin_size` (default `0.05`): Minimum fraction of records in a prebin, in (0, 0.5].
+- `min_n_bins` (default `nothing`): Lower bound on the number of bins (None: none).
+- `max_n_bins` (default `nothing`): Upper bound on the number of bins (None: max_n_prebins).
+- `min_bin_size` (default `nothing`): Lower bound on the fraction of records in a bin, in (0, 0.5] (None: none).
+- `max_bin_size` (default `nothing`): Upper bound on the fraction of records in a bin, in (0, 1] (None: none).
+- `min_bin_n_nonevent` (default `nothing`): Lower bound on a bin's non-event count.
+- `max_bin_n_nonevent` (default `nothing`): Upper bound on a bin's non-event count.
+- `min_bin_n_event` (default `nothing`): Lower bound on a bin's event count.
+- `max_bin_n_event` (default `nothing`): Upper bound on a bin's event count.
+- `monotonic_trend` (default `"auto"`): The event-rate trend over the bins (None: no trend, code 0).
+- `min_event_rate_diff` (default `0`): Minimum event-rate difference between consecutive bins, in [0, 1).
+- `cat_cutoff` (default `nothing`): Categories with a smaller fraction of records go to the others bin, in (0, 1] (None: none).
+- `divergence` (default `"iv"`): The merge's objective: 'iv'.
+- `solver` (default `"cp"`): Every exact solver name runs the exact dynamic programme.
+- `max_pvalue` (default `nothing`): Must be None.
+- `gamma` (default `0`): Must be 0 (no IV regularization).
+- `user_splits` (default `nothing`): Must be None.
+- `cat_unknown` (default `nothing`): Must be None.
+- `class_weight` (default `nothing`): Must be None.
+- `outlier_detector` (default `nothing`): Must be None.
+- `split_digits` (default `nothing`): Must be None.
+- `outlier_params` (default `nothing`): Must be None.
+- `user_splits_fixed` (default `nothing`): Must be None.
+- `max_pvalue_policy` (default `"consecutive"`): Only used with max_pvalue, which is not supported.
+- `mip_solver` (default `"bop"`): Accepted; the dynamic programme has no backend choice.
+- `time_limit` (default `100`): Accepted (positive); the dynamic programme has no time limit.
+- `verbose` (default `false`): Accepted; nothing is printed.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (n_features, max_n_bins, dtype, n_bins, n_prebins, n_valid, splits, n_splits, categories, category_bins, n_categories, status, monotonic_trend, count, event, non_event, event_rate, woe, iv, js, total_iv, total_js, _binning).
+"""
+woe_binning(X, y; dtype = Mojolearn._UNSET, prebinning_method = Mojolearn._UNSET, max_n_prebins = Mojolearn._UNSET, min_prebin_size = Mojolearn._UNSET, min_n_bins = Mojolearn._UNSET, max_n_bins = Mojolearn._UNSET, min_bin_size = Mojolearn._UNSET, max_bin_size = Mojolearn._UNSET, min_bin_n_nonevent = Mojolearn._UNSET, max_bin_n_nonevent = Mojolearn._UNSET, min_bin_n_event = Mojolearn._UNSET, max_bin_n_event = Mojolearn._UNSET, monotonic_trend = Mojolearn._UNSET, min_event_rate_diff = Mojolearn._UNSET, special_codes = nothing, cat_cutoff = Mojolearn._UNSET, divergence = Mojolearn._UNSET, solver = Mojolearn._UNSET, max_pvalue = Mojolearn._UNSET, gamma = Mojolearn._UNSET, user_splits = Mojolearn._UNSET, cat_unknown = Mojolearn._UNSET, class_weight = Mojolearn._UNSET, outlier_detector = Mojolearn._UNSET, split_digits = Mojolearn._UNSET, outlier_params = Mojolearn._UNSET, user_splits_fixed = Mojolearn._UNSET, max_pvalue_policy = Mojolearn._UNSET, mip_solver = Mojolearn._UNSET, time_limit = Mojolearn._UNSET, verbose = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_woe_binning, (X = X, y = y, special_codes = special_codes), (dtype = dtype, prebinning_method = prebinning_method, max_n_prebins = max_n_prebins, min_prebin_size = min_prebin_size, min_n_bins = min_n_bins, max_n_bins = max_n_bins, min_bin_size = min_bin_size, max_bin_size = max_bin_size, min_bin_n_nonevent = min_bin_n_nonevent, max_bin_n_nonevent = max_bin_n_nonevent, min_bin_n_event = min_bin_n_event, max_bin_n_event = max_bin_n_event, monotonic_trend = monotonic_trend, min_event_rate_diff = min_event_rate_diff, cat_cutoff = cat_cutoff, divergence = divergence, solver = solver, max_pvalue = max_pvalue, gamma = gamma, user_splits = user_splits, cat_unknown = cat_unknown, class_weight = class_weight, outlier_detector = outlier_detector, split_digits = split_digits, outlier_params = outlier_params, user_splits_fixed = user_splits_fixed, max_pvalue_policy = max_pvalue_policy, mip_solver = mip_solver, time_limit = time_limit, verbose = verbose, device = device), kwargs)
+
+export woe_binning
+
+"""
+    woe_transform(X, binning; metric, metric_special, metric_missing, show_digits, check_input, device, kwargs...)
+
+Transform values to the WoE, event rate or bin index of their bin (optbinning's OptimalBinning.transform).
+
+- `X`: an array (F32).
+- `binning`: an array (F64).
+- `metric` (default `"woe"`): The value returned per element: 'woe', 'event_rate' or 'indices' (the table row).
+- `metric_special` (default `0`): The value of special elements, or 'empirical' (their bin's metric).
+- `metric_missing` (default `0`): The value of missing elements, or 'empirical' (their bin's metric).
+- `show_digits` (default `2`): Only affects text labels, which are not supported.
+- `check_input` (default `false`): The input is always checked.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (transformed, indices).
+"""
+woe_transform(X, binning; metric = Mojolearn._UNSET, metric_special = Mojolearn._UNSET, metric_missing = Mojolearn._UNSET, show_digits = Mojolearn._UNSET, check_input = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_woe_transform, (X = X, binning = binning), (metric = metric, metric_special = metric_special, metric_missing = metric_missing, show_digits = show_digits, check_input = check_input, device = device), kwargs)
+
+export woe_transform
+
+"""
+    select_features_by_iv(binning; min_iv, max_iv, top, device, kwargs...)
+
+The features whose information value is within bounds, highest first (optbinning's BinningProcess selection on iv).
+
+- `binning`: an array (F64).
+- `min_iv` (default `0.02`): Minimum total IV.
+- `max_iv` (default `nothing`): Maximum total IV (None: no maximum).
+- `top` (default `nothing`): Keep at most this many features (None: all).
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (indices).
+"""
+select_features_by_iv(binning; min_iv = Mojolearn._UNSET, max_iv = Mojolearn._UNSET, top = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_select_features_by_iv, (binning = binning,), (min_iv = min_iv, max_iv = max_iv, top = top, device = device), kwargs)
+
+export select_features_by_iv
+
+"""
+    scorecard_points(binning, coef; intercept, scaling_method, scaling_method_params, intercept_based, reverse_scorecard, rounding, device, kwargs...)
+
+The scorecard points of every bin, from a logistic regression fitted on the WoE values (optbinning's Scorecard).
+
+- `binning`: an array (F64).
+- `coef`: an array (F32).
+- `intercept` (required): The intercept: a number or a one-element array.
+- `scaling_method` (default `nothing`): 'pdo_odds', 'min_max' or None (unscaled: code 0).
+- `scaling_method_params` (default `nothing`): {'pdo', 'odds', 'scorecard_points'} for 'pdo_odds' (defaults 20, 50, 600); {'min', 'max'} for 'min_max'.
+- `intercept_based` (default `false`): Shift each feature's points so its lowest bin has 0; the shifts' sum is the intercept term.
+- `reverse_scorecard` (default `false`): Higher scores for a higher event probability.
+- `rounding` (default `false`): Round the points to integers (half to even).
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (points, factor, offset, min_log_odds, max_log_odds, intercept_points, scaling_method, _points).
+"""
+scorecard_points(binning, coef; intercept, scaling_method = Mojolearn._UNSET, scaling_method_params = Mojolearn._UNSET, intercept_based = Mojolearn._UNSET, reverse_scorecard = Mojolearn._UNSET, rounding = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_scorecard_points, (binning = binning, coef = coef), (intercept = intercept, scaling_method = scaling_method, scaling_method_params = scaling_method_params, intercept_based = intercept_based, reverse_scorecard = reverse_scorecard, rounding = rounding, device = device), kwargs)
+
+export scorecard_points
+
+"""
+    scorecard_score(X, binning, points; device, kwargs...)
+
+The score of every row: the sum of its bins' points (plus the intercept's points when intercept_based).
+
+- `X`: an array (F32).
+- `binning`: an array (F64).
+- `points`: an array (F64).
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (score).
+"""
+scorecard_score(X, binning, points; device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_scorecard_score, (X = X, binning = binning, points = points), (device = device,), kwargs)
+
+export scorecard_score
+
+"""
+    population_stability_index(expected, actual; bins, strategy, eps, device, kwargs...)
+
+Population stability index (PSI) of one variable, the bins taken from the expected sample.
+
+- `expected`: an array (F32).
+- `actual`: an array (F32).
+- `bins` (default `10`): The number of bins (at least 2: an int, float word 1), or their interior edges (a 1-D array, strictly increasing, lent by address 3 with its count in int 4): the value kind the caller gives decides.
+- `strategy` (default `"quantile"`): How the bins are taken from the expected sample.
+- `eps` (default `0.0001`): The proportion used for an empty bin, in (0, 1).
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (psi, edges, expected_count, actual_count, expected_pct, actual_pct, contribution).
+"""
+population_stability_index(expected, actual; bins = Mojolearn._UNSET, strategy = Mojolearn._UNSET, eps = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_population_stability_index, (expected = expected, actual = actual), (bins = bins, strategy = strategy, eps = eps, device = device), kwargs)
+
+export population_stability_index
+
+"""
+    characteristic_stability_index(expected, actual; bins, strategy, eps, device, kwargs...)
+
+Characteristic stability index (CSI) of every column: the PSI of each feature.
+
+- `expected`: an array (F32).
+- `actual`: an array (F32).
+- `bins` (default `10`): The number of bins (at least 2: an int, float word 1), or their interior edges (a 1-D array, strictly increasing, lent by address 3 with its count in int 4): the value kind the caller gives decides.
+- `strategy` (default `"quantile"`): How the bins are taken from the expected sample.
+- `eps` (default `0.0001`): The proportion used for an empty bin, in (0, 1).
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (csi, n_bins, edges, expected_count, actual_count, expected_pct, actual_pct, contribution).
+"""
+characteristic_stability_index(expected, actual; bins = Mojolearn._UNSET, strategy = Mojolearn._UNSET, eps = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_characteristic_stability_index, (expected = expected, actual = actual), (bins = bins, strategy = strategy, eps = eps, device = device), kwargs)
+
+export characteristic_stability_index
+
+"""
+    ks_2samp(data1, data2; alternative, method, axis, nan_policy, keepdims, device, kwargs...)
+
+Two-sample Kolmogorov-Smirnov test of goodness of fit (scipy.stats.ks_2samp), column by column for 2-D samples.
+
+- `data1`: an array (F32).
+- `data2`: an array (F32).
+- `alternative` (default `"two-sided"`): 'two-sided', 'less' or 'greater' (SciPy's rule: the first letter, any case).
+- `method` (default `"auto"`): How the p-value is computed: exact, asymptotic, or exact up to 10000 values.
+- `axis` (default `0`): Only 0 (the samples along the rows) is supported.
+- `nan_policy` (default `"propagate"`): A NaN gives NaN results, or raises ValueError.
+- `keepdims` (default `false`): Only False is supported.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (statistic, pvalue, statistic_location, statistic_sign).
+"""
+ks_2samp(data1, data2; alternative = Mojolearn._UNSET, method = Mojolearn._UNSET, axis = Mojolearn._UNSET, nan_policy = Mojolearn._UNSET, keepdims = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_ks_2samp, (data1 = data1, data2 = data2), (alternative = alternative, method = method, axis = axis, nan_policy = nan_policy, keepdims = keepdims, device = device), kwargs)
+
+export ks_2samp
+
+"""
+    scorecard_ks(y_true, y_score; device, kwargs...)
+
+The Kolmogorov-Smirnov statistic of a score between the events (the larger label) and the non-events.
+
+- `y_true`: an array (labels).
+- `y_score`: an array (F32).
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (statistic, pvalue, threshold, n_event, n_non_event).
+"""
+scorecard_ks(y_true, y_score; device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_scorecard_ks, (y_true = y_true, y_score = y_score), (device = device,), kwargs)
+
+export scorecard_ks
+
+"""
+    logistic_inference(X, y; estimator, cov_type, alpha, device, kwargs...)
+
+Statsmodels-style inference for a fitted binary LogisticRegression (nothing is refitted).
+
+- `X`: an array (F32).
+- `y`: an array (labels).
+- `estimator` (required): A fitted two-class LogisticRegression state of this library with penalty 'l2' or None and no class_weight (its handle reaches the entry: S-EST).
+- `cov_type` (default `"nonrobust"`): The covariance estimator.
+- `alpha` (default `0.05`): The confidence intervals' level is 1 - alpha, in (0, 1).
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (params, bse, tvalues, pvalues, _conf_int, _cov_params, _alpha, exog_names, llf, llnull, llr, llr_pvalue, prsquared, aic, bic, df_model, df_resid, nobs, k_constant, cov_type, penalized).
+"""
+logistic_inference(X, y; estimator, cov_type = Mojolearn._UNSET, alpha = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_logistic_inference, (X = X, y = y), (estimator = estimator, cov_type = cov_type, alpha = alpha, device = device), kwargs)
+
+export logistic_inference
+
+"""
+    mannwhitneyu(x, y; use_continuity, alternative, axis, method, nan_policy, keepdims, device, kwargs...)
+
+Mann-Whitney U rank test of two independent samples (scipy.stats.mannwhitneyu); statistic float32, p-value float64.
+
+- `x`: an array (F32).
+- `y`: an array (F32).
+- `use_continuity` (default `true`): Apply the continuity correction (1/2) to the asymptotic statistic (True / False, or 1 / 0).
+- `alternative` (default `"two-sided"`): The alternative hypothesis: 'two-sided', 'less' or 'greater' (case-insensitive).
+- `axis` (default `0`): Axis along which the samples run; None tests all values of each input as one sample.
+- `method` (default `"auto"`): 'auto' (SciPy's rule), 'asymptotic', 'exact', or a PermutationMethod state handle (made by name: the SPLIT family's PermutationMethod).
+- `nan_policy` (default `"propagate"`): 'propagate' returns NaN for a feature holding NaN, 'omit' leaves NaNs out, 'raise' refuses.
+- `keepdims` (default `false`): Keep the tested axis as a dimension of length one (the result fields' shapes).
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (statistic, pvalue, zstatistic).
+"""
+mannwhitneyu(x, y; use_continuity = Mojolearn._UNSET, alternative = Mojolearn._UNSET, axis = Mojolearn._UNSET, method = Mojolearn._UNSET, nan_policy = Mojolearn._UNSET, keepdims = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_mannwhitneyu, (x = x, y = y), (use_continuity = use_continuity, alternative = alternative, axis = axis, method = method, nan_policy = nan_policy, keepdims = keepdims, device = device), kwargs)
+
+export mannwhitneyu
+
+"""
+    ranksums(x, y; alternative, axis, nan_policy, keepdims, device, kwargs...)
+
+Wilcoxon rank-sum statistic of two samples (scipy.stats.ranksums); statistic float32, p-value float64.
+
+- `x`: an array (F32).
+- `y`: an array (F32).
+- `alternative` (default `"two-sided"`): The alternative hypothesis (case-insensitive).
+- `axis` (default `0`): Axis along which the samples run; None tests all values as one sample.
+- `nan_policy` (default `"propagate"`): How NaN values are handled.
+- `keepdims` (default `false`): Keep the tested axis as a dimension of length one.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (statistic, pvalue).
+"""
+ranksums(x, y; alternative = Mojolearn._UNSET, axis = Mojolearn._UNSET, nan_policy = Mojolearn._UNSET, keepdims = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_ranksums, (x = x, y = y), (alternative = alternative, axis = axis, nan_policy = nan_policy, keepdims = keepdims, device = device), kwargs)
+
+export ranksums
+
+"""
+    wilcoxon(x; y, zero_method, correction, alternative, method, axis, nan_policy, keepdims, device, kwargs...)
+
+Wilcoxon signed-rank test (scipy.stats.wilcoxon); statistic float32, p-value float64.
+
+- `x`: an array (F32).
+- `y`: an array (F32), optional.
+- `zero_method` (default `"wilcox"`): 'wilcox' drops zero differences, 'pratt' ranks them and drops their ranks, 'zsplit' splits their ranks.
+- `correction` (default `false`): Apply the continuity correction to the asymptotic statistic.
+- `alternative` (default `"two-sided"`): The alternative hypothesis (case-insensitive).
+- `method` (default `"auto"`): 'auto' (SciPy's rule), 'asymptotic', 'exact', or a PermutationMethod state handle (sign flips of the differences).
+- `axis` (default `0`): Axis along which the samples run; None tests all values as one sample.
+- `nan_policy` (default `"propagate"`): How NaN values are handled.
+- `keepdims` (default `false`): Keep the tested axis as a dimension of length one.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (statistic, pvalue, zstatistic).
+"""
+wilcoxon(x; y = nothing, zero_method = Mojolearn._UNSET, correction = Mojolearn._UNSET, alternative = Mojolearn._UNSET, method = Mojolearn._UNSET, axis = Mojolearn._UNSET, nan_policy = Mojolearn._UNSET, keepdims = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_wilcoxon, (x = x, y = y), (zero_method = zero_method, correction = correction, alternative = alternative, method = method, axis = axis, nan_policy = nan_policy, keepdims = keepdims, device = device), kwargs)
+
+export wilcoxon
+
+"""
+    ttest_ind(a, b; axis, equal_var, nan_policy, alternative, trim, method, keepdims, device, kwargs...)
+
+t-test for the means of two independent samples: Student, Welch or Yuen's trimmed test (scipy.stats.ttest_ind).
+
+- `a`: an array (F32).
+- `b`: an array (F32).
+- `axis` (default `0`): Axis along which the samples run; None tests all values as one sample.
+- `equal_var` (default `true`): Assume equal population variances (Student); False is Welch's test.
+- `nan_policy` (default `"propagate"`): How NaN values are handled.
+- `alternative` (default `"two-sided"`): The alternative hypothesis (case-insensitive).
+- `trim` (default `0`): Fraction trimmed from each end of each sample (int(trim * n) values), in [0, 0.5).
+- `method` (default `nothing`): None (the t distribution), or a PermutationMethod / MonteCarloMethod state handle (SPLIT family): the p-value from its null.
+- `keepdims` (default `false`): Keep the tested axis as a dimension of length one.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (statistic, pvalue, df, standard_error, estimate).
+"""
+ttest_ind(a, b; axis = Mojolearn._UNSET, equal_var = Mojolearn._UNSET, nan_policy = Mojolearn._UNSET, alternative = Mojolearn._UNSET, trim = Mojolearn._UNSET, method = Mojolearn._UNSET, keepdims = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_ttest_ind, (a = a, b = b), (axis = axis, equal_var = equal_var, nan_policy = nan_policy, alternative = alternative, trim = trim, method = method, keepdims = keepdims, device = device), kwargs)
+
+export ttest_ind
+
+"""
+    ttest_rel(a, b; axis, nan_policy, alternative, keepdims, device, kwargs...)
+
+t-test on two related samples: the one-sample t-test of a - b (scipy.stats.ttest_rel).
+
+- `a`: an array (F32).
+- `b`: an array (F32).
+- `axis` (default `0`): Axis along which the samples run; None tests all values as one sample.
+- `nan_policy` (default `"propagate"`): How NaN values are handled (a pair with a NaN is left out under 'omit').
+- `alternative` (default `"two-sided"`): The alternative hypothesis (case-insensitive).
+- `keepdims` (default `false`): Keep the tested axis as a dimension of length one.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (statistic, pvalue, df, standard_error, estimate).
+"""
+ttest_rel(a, b; axis = Mojolearn._UNSET, nan_policy = Mojolearn._UNSET, alternative = Mojolearn._UNSET, keepdims = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_ttest_rel, (a = a, b = b), (axis = axis, nan_policy = nan_policy, alternative = alternative, keepdims = keepdims, device = device), kwargs)
+
+export ttest_rel
+
+"""
+    ttest_1samp(a, popmean; axis, nan_policy, alternative, keepdims, device, kwargs...)
+
+t-test for the mean of one group of scores against popmean (scipy.stats.ttest_1samp).
+
+- `a`: an array (F32).
+- `popmean`: an array (F32).
+- `axis` (default `0`): Axis along which the samples run; None tests all values as one sample.
+- `nan_policy` (default `"propagate"`): How NaN values are handled.
+- `alternative` (default `"two-sided"`): The alternative hypothesis (case-insensitive).
+- `keepdims` (default `false`): Keep the tested axis as a dimension of length one.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (statistic, pvalue, df, standard_error, estimate).
+"""
+ttest_1samp(a, popmean; axis = Mojolearn._UNSET, nan_policy = Mojolearn._UNSET, alternative = Mojolearn._UNSET, keepdims = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_ttest_1samp, (a = a, popmean = popmean), (axis = axis, nan_policy = nan_policy, alternative = alternative, keepdims = keepdims, device = device), kwargs)
+
+export ttest_1samp
+
+"""
+    false_discovery_control(ps; axis, method, device, kwargs...)
+
+Benjamini-Hochberg / Benjamini-Yekutieli adjusted p-values, each set along axis on its own (scipy.stats.false_discovery_control), float64.
+
+- `ps`: an array (F64).
+- `axis` (default `0`): Axis along which each set of p-values runs; None adjusts all values together.
+- `method` (default `"bh"`): 'bh' (Benjamini-Hochberg) or 'by' (Benjamini-Yekutieli).
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (ps_adjusted).
+"""
+false_discovery_control(ps; axis = Mojolearn._UNSET, method = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_false_discovery_control, (ps = ps,), (axis = axis, method = method, device = device), kwargs)
+
+export false_discovery_control
+
+"""
+    multipletests(pvals; alpha, method, maxiter, is_sorted, returnsorted, device, kwargs...)
+
+Multiple-testing correction (statsmodels' multipletests): reject, the corrected p-values and the Sidak / Bonferroni levels, float64.
+
+- `pvals`: an array (F64).
+- `alpha` (default `0.05`): Family-wise error rate (or false discovery rate for the 'fdr' methods).
+- `method` (default `"hs"`): The correction (statsmodels' names and aliases, case-insensitive): bonferroni, sidak, holm-sidak, holm, simes-hochberg, hommel, fdr_bh, fdr_by, fdr_tsbh, fdr_tsbky, fdr_gbs.
+- `maxiter` (default `1`): Stages of the two-stage FDR methods; -1 or None iterates to convergence, 0 is the single stage.
+- `is_sorted` (default `false`): The p-values are already sorted ascending.
+- `returnsorted` (default `false`): Return the results in sorted order instead of the input's.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (reject, pvals_corrected, alphac_sidak, alphac_bonf).
+"""
+multipletests(pvals; alpha = Mojolearn._UNSET, method = Mojolearn._UNSET, maxiter = Mojolearn._UNSET, is_sorted = Mojolearn._UNSET, returnsorted = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_multipletests, (pvals = pvals,), (alpha = alpha, method = method, maxiter = maxiter, is_sorted = is_sorted, returnsorted = returnsorted, device = device), kwargs)
+
+export multipletests
+
+"""
+    ttest_confidence_interval(; result, confidence_level, kwargs...)
+
+Confidence interval around a t-test's estimate (TtestResult.confidence_interval): Student's quantiles of its degrees of freedom at the level, two-sided or the test's one-sided bound, times the standard error, plus the estimate; float64.
+
+- `result` (required): The RESULT handle of a t-test call (the method's self).
+- `confidence_level` (default `0.95`): The confidence level, in [0, 1].
+
+Returns its output, or a NamedTuple of its outputs by name (low, high).
+"""
+ttest_confidence_interval(; result, confidence_level = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_ttest_confidence_interval, NamedTuple(), (result = result, confidence_level = confidence_level), kwargs)
+
+export ttest_confidence_interval
+
+"""
+    logrank_test(durations_A, durations_B; event_observed_A, event_observed_B, t_0, weights_A, weights_B, weightings, p, q, device, kwargs...)
+
+Log-rank test of whether two groups have the same survival function (lifelines' statistics.logrank_test).
+
+- `durations_A`: an array (F64).
+- `durations_B`: an array (F64).
+- `event_observed_A`: an array (F64), optional.
+- `event_observed_B`: an array (F64), optional.
+- `weights_A`: an array (F64), optional.
+- `weights_B`: an array (F64), optional.
+- `t_0` (default `-1`): Durations past t_0 are censored at t_0; -1 uses the whole follow-up.
+- `weightings` (default `nothing`): None is the log-rank test (code 0); 'wilcoxon', 'tarone-ware', 'peto' or 'fleming-harrington' weight the event times.
+- `p` (default `nothing`): The Fleming-Harrington exponent of S(t-) (required with that weighting; None is the absent-value flag, int 9).
+- `q` (default `nothing`): The Fleming-Harrington exponent of 1 - S(t-) (required with that weighting; None is the absent-value flag, int 10).
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (test_statistic, p_value, degrees_of_freedom, t_0, n_groups, test_name, null_distribution, weightings, p, q).
+"""
+logrank_test(durations_A, durations_B; event_observed_A = nothing, event_observed_B = nothing, t_0 = Mojolearn._UNSET, weights_A = nothing, weights_B = nothing, weightings = Mojolearn._UNSET, p = Mojolearn._UNSET, q = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_logrank_test, (durations_A = durations_A, durations_B = durations_B, event_observed_A = event_observed_A, event_observed_B = event_observed_B, weights_A = weights_A, weights_B = weights_B), (t_0 = t_0, weightings = weightings, p = p, q = q, device = device), kwargs)
+
+export logrank_test
+
+"""
+    multivariate_logrank_test(event_durations, groups; event_observed, weights, t_0, weightings, p, q, device, kwargs...)
+
+Log-rank test of whether k groups have the same survival function (lifelines' statistics.multivariate_logrank_test).
+
+- `event_durations`: an array (F64).
+- `groups`: an array (labels).
+- `event_observed`: an array (F64), optional.
+- `weights`: an array (F64), optional.
+- `t_0` (default `-1`): Durations past t_0 are censored at t_0; -1 uses the whole follow-up.
+- `weightings` (default `nothing`): Weighting of the event times, as in logrank_test (None: code 0).
+- `p` (default `nothing`): The Fleming-Harrington exponent of S(t-) (None is the absent-value flag, int 9).
+- `q` (default `nothing`): The Fleming-Harrington exponent of 1 - S(t-) (None is the absent-value flag, int 10).
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (test_statistic, p_value, degrees_of_freedom, t_0, n_groups, test_name, null_distribution, weightings, p, q).
+"""
+multivariate_logrank_test(event_durations, groups; event_observed = nothing, weights = nothing, t_0 = Mojolearn._UNSET, weightings = Mojolearn._UNSET, p = Mojolearn._UNSET, q = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_multivariate_logrank_test, (event_durations = event_durations, groups = groups, event_observed = event_observed, weights = weights), (t_0 = t_0, weightings = weightings, p = p, q = q, device = device), kwargs)
+
+export multivariate_logrank_test
+
+"""
+    concordance_index(event_times, predicted_scores; event_observed, device, kwargs...)
+
+Harrell's concordance index (lifelines' utils.concordance_index): the scores are predicted survival times.
+
+- `event_times`: an array (F64).
+- `predicted_scores`: an array (F64).
+- `event_observed`: an array (F64), optional.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (cindex).
+"""
+concordance_index(event_times, predicted_scores; event_observed = nothing, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_concordance_index, (event_times = event_times, predicted_scores = predicted_scores, event_observed = event_observed), (device = device,), kwargs)
+
+export concordance_index
+
+"""
+    concordance_index_censored(event_indicator, event_time, estimate; tied_tol, device, kwargs...)
+
+Harrell's concordance index (scikit-survival's metrics.concordance_index_censored): the estimate is a risk.
+
+- `event_indicator`: an array (F64).
+- `event_time`: an array (F64).
+- `estimate`: an array (F64).
+- `tied_tol` (default `1e-08`): Risks within tied_tol of each other count one half (non-negative).
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (cindex, concordant, discordant, tied_risk, tied_time).
+"""
+concordance_index_censored(event_indicator, event_time, estimate; tied_tol = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_concordance_index_censored, (event_indicator = event_indicator, event_time = event_time, estimate = estimate), (tied_tol = tied_tol, device = device), kwargs)
+
+export concordance_index_censored
+
+"""
+    concordance_index_ipcw(survival_train, survival_test, estimate; tau, tied_tol, device, kwargs...)
+
+Uno's concordance index with inverse probability of censoring weights (scikit-survival's metrics.concordance_index_ipcw).
+
+- `survival_train`: an array (F64).
+- `survival_test`: an array (F64).
+- `estimate`: an array (F64).
+- `tau` (default `nothing`): Test subjects at or past tau get weight 0 as the earlier subject (None: no truncation, the absent-value flag int 9).
+- `tied_tol` (default `1e-08`): Risks within tied_tol of each other count one half (non-negative).
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (cindex, concordant, discordant, tied_risk, tied_time).
+"""
+concordance_index_ipcw(survival_train, survival_test, estimate; tau = Mojolearn._UNSET, tied_tol = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_concordance_index_ipcw, (survival_train = survival_train, survival_test = survival_test, estimate = estimate), (tau = tau, tied_tol = tied_tol, device = device), kwargs)
+
+export concordance_index_ipcw
+
+"""
+    cumulative_dynamic_auc(survival_train, survival_test, estimate, times; tied_tol, device, kwargs...)
+
+The cumulative/dynamic AUC at each time and its mean (scikit-survival's metrics.cumulative_dynamic_auc).
+
+- `survival_train`: an array (F64).
+- `survival_test`: an array (F64).
+- `estimate`: an array (F64).
+- `times`: an array (F64).
+- `tied_tol` (default `1e-08`): Risks within tied_tol of each other count one half (non-negative).
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (auc, mean_auc).
+"""
+cumulative_dynamic_auc(survival_train, survival_test, estimate, times; tied_tol = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_cumulative_dynamic_auc, (survival_train = survival_train, survival_test = survival_test, estimate = estimate, times = times), (tied_tol = tied_tol, device = device), kwargs)
+
+export cumulative_dynamic_auc
+
+"""
+    brier_score(survival_train, survival_test, estimate, times; device, kwargs...)
+
+The time-dependent Brier score with censoring weights (scikit-survival's metrics.brier_score).
+
+- `survival_train`: an array (F64).
+- `survival_test`: an array (F64).
+- `estimate`: an array (F64).
+- `times`: an array (F64).
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (times, brier_scores).
+"""
+brier_score(survival_train, survival_test, estimate, times; device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_brier_score, (survival_train = survival_train, survival_test = survival_test, estimate = estimate, times = times), (device = device,), kwargs)
+
+export brier_score
+
+"""
+    integrated_brier_score(survival_train, survival_test, estimate, times; device, kwargs...)
+
+The Brier score integrated over the times (trapezoid rule) and divided by their range (scikit-survival's metrics.integrated_brier_score).
+
+- `survival_train`: an array (F64).
+- `survival_test`: an array (F64).
+- `estimate`: an array (F64).
+- `times`: an array (F64).
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (score).
+"""
+integrated_brier_score(survival_train, survival_test, estimate, times; device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_integrated_brier_score, (survival_train = survival_train, survival_test = survival_test, estimate = estimate, times = times), (device = device,), kwargs)
+
+export integrated_brier_score
+
+"""
     kpss_test(y; d, D, s, pval_threshold, return_statistic, device, kwargs...)
 
 KPSS stationarity test for a batch of series, one per column (a 1-D y is one series), after d simple and D seasonal differences (cuml.tsa.stationarity.kpss_test). Computation is float32. Returns the stationarity flags (1 stationary, 0 not) and, with return_statistic=True, the KPSS statistics.
@@ -174,6 +1801,1286 @@ select_d(y; D = Mojolearn._UNSET, s = Mojolearn._UNSET, d_max = Mojolearn._UNSET
 
 export select_d
 
+@eval astro begin
+
+"""
+    quaternion_multiply(p, q; scalar_first, numeric_mode, device, kwargs...)
+
+The Hamilton product p q of quaternions (SciPy's composition of rotations), not normalised.
+
+- `p`: an array (F32).
+- `q`: an array (F32).
+- `scalar_first` (default `false`): Quaternions are (w, x, y, z) instead of (x, y, z, w).
+- `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (product).
+"""
+quaternion_multiply(p, q; scalar_first = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_astro_quaternion_multiply, (p = p, q = q), (scalar_first = scalar_first, numeric_mode = numeric_mode, device = device), kwargs)
+
+"""
+    quaternion_rotate(q, vectors; inverse, scalar_first, numeric_mode, device, kwargs...)
+
+Rotate vectors by quaternions (SciPy Rotation.from_quat(q).apply(vectors, inverse)); each quaternion is normalised first.
+
+- `q`: an array (F32).
+- `vectors`: an array (F32).
+- `inverse` (default `false`): Apply the inverse rotation.
+- `scalar_first` (default `false`): Quaternions are (w, x, y, z).
+- `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (rotated).
+"""
+quaternion_rotate(q, vectors; inverse = Mojolearn._UNSET, scalar_first = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_astro_quaternion_rotate, (q = q, vectors = vectors), (inverse = inverse, scalar_first = scalar_first, numeric_mode = numeric_mode, device = device), kwargs)
+
+"""
+    quaternion_slerp(q0, q1, t; scalar_first, numeric_mode, device, kwargs...)
+
+Spherical linear interpolation between rotations along the shorter arc.
+
+- `q0`: an array (F32).
+- `q1`: an array (F32).
+- `t`: an array (F32).
+- `scalar_first` (default `false`): Quaternions are (w, x, y, z).
+- `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (rotation).
+"""
+quaternion_slerp(q0, q1, t; scalar_first = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_astro_quaternion_slerp, (q0 = q0, q1 = q1, t = t), (scalar_first = scalar_first, numeric_mode = numeric_mode, device = device), kwargs)
+
+"""
+    quaternion_to_matrix(q; scalar_first, numeric_mode, device, kwargs...)
+
+Rotation matrices of quaternions (SciPy Rotation.from_quat(q).as_matrix()).
+
+- `q`: an array (F32).
+- `scalar_first` (default `false`): Quaternions are (w, x, y, z).
+- `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (matrix).
+"""
+quaternion_to_matrix(q; scalar_first = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_astro_quaternion_to_matrix, (q = q,), (scalar_first = scalar_first, numeric_mode = numeric_mode, device = device), kwargs)
+
+"""
+    matrix_to_quaternion(matrix; scalar_first, numeric_mode, device, kwargs...)
+
+Unit quaternions of rotation matrices (SciPy Rotation.from_matrix(matrix).as_quat()).
+
+- `matrix`: an array (F32).
+- `scalar_first` (default `false`): Return (w, x, y, z).
+- `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (quaternion).
+"""
+matrix_to_quaternion(matrix; scalar_first = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_astro_matrix_to_quaternion, (matrix = matrix,), (scalar_first = scalar_first, numeric_mode = numeric_mode, device = device), kwargs)
+
+"""
+    quaternion_to_euler(q; seq, degrees, scalar_first, numeric_mode, device, kwargs...)
+
+Euler angles of rotations (SciPy Rotation.from_quat(q).as_euler(seq, degrees)).
+
+- `q`: an array (F32).
+- `seq` (required): Three axes from 'xyz' (extrinsic) or 'XYZ' (intrinsic), consecutive axes different (read by the entry: astro/astro_run.mojo astro_euler_seq).
+- `degrees` (default `false`): Return degrees.
+- `scalar_first` (default `false`): Quaternions are (w, x, y, z).
+- `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (angles).
+"""
+quaternion_to_euler(q; seq, degrees = Mojolearn._UNSET, scalar_first = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_astro_quaternion_to_euler, (q = q,), (seq = seq, degrees = degrees, scalar_first = scalar_first, numeric_mode = numeric_mode, device = device), kwargs)
+
+"""
+    euler_to_quaternion(angles; seq, degrees, scalar_first, numeric_mode, device, kwargs...)
+
+Quaternions of Euler-angle rotations (SciPy Rotation.from_euler(seq, angles, degrees).as_quat()).
+
+- `angles`: an array (F32).
+- `seq` (required): One to three axes from 'xyz' (extrinsic) or 'XYZ' (intrinsic), consecutive axes different.
+- `degrees` (default `false`): The angles are in degrees.
+- `scalar_first` (default `false`): Return (w, x, y, z).
+- `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (quaternion).
+"""
+euler_to_quaternion(angles; seq, degrees = Mojolearn._UNSET, scalar_first = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_astro_euler_to_quaternion, (angles = angles,), (seq = seq, degrees = degrees, scalar_first = scalar_first, numeric_mode = numeric_mode, device = device), kwargs)
+
+"""
+    geodetic2ecef(lat, lon, alt; ell, deg, numeric_mode, device, kwargs...)
+
+Geodetic coordinates to Earth-centred Earth-fixed on WGS-84 (pymap3d geodetic2ecef).
+
+- `lat`: an array (F32).
+- `lon`: an array (F32).
+- `alt`: an array (F32).
+- `ell` (default `nothing`): pymap3d's ellipsoid: only None (WGS-84).
+- `deg` (default `true`): Angles in degrees.
+- `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (x, y, z).
+"""
+geodetic2ecef(lat, lon, alt; ell = Mojolearn._UNSET, deg = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_astro_geodetic2ecef, (lat = lat, lon = lon, alt = alt), (ell = ell, deg = deg, numeric_mode = numeric_mode, device = device), kwargs)
+
+"""
+    ecef2geodetic(x, y, z; ell, deg, numeric_mode, device, kwargs...)
+
+Earth-centred Earth-fixed to geodetic coordinates on WGS-84 (pymap3d ecef2geodetic).
+
+- `x`: an array (F32).
+- `y`: an array (F32).
+- `z`: an array (F32).
+- `ell` (default `nothing`): pymap3d's ellipsoid: only None (WGS-84).
+- `deg` (default `true`): Angles in degrees.
+- `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (lat, lon, alt).
+"""
+ecef2geodetic(x, y, z; ell = Mojolearn._UNSET, deg = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_astro_ecef2geodetic, (x = x, y = y, z = z), (ell = ell, deg = deg, numeric_mode = numeric_mode, device = device), kwargs)
+
+"""
+    ecef2enu(x, y, z, lat0, lon0, h0; ell, deg, numeric_mode, device, kwargs...)
+
+ECEF to local East-North-Up about a geodetic origin (pymap3d ecef2enu).
+
+- `x`: an array (F32).
+- `y`: an array (F32).
+- `z`: an array (F32).
+- `lat0`: an array (F32).
+- `lon0`: an array (F32).
+- `h0`: an array (F32).
+- `ell` (default `nothing`): pymap3d's ellipsoid: only None (WGS-84).
+- `deg` (default `true`): Angles in degrees.
+- `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (e, n, u).
+"""
+ecef2enu(x, y, z, lat0, lon0, h0; ell = Mojolearn._UNSET, deg = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_astro_ecef2enu, (x = x, y = y, z = z, lat0 = lat0, lon0 = lon0, h0 = h0), (ell = ell, deg = deg, numeric_mode = numeric_mode, device = device), kwargs)
+
+"""
+    ecef2ned(x, y, z, lat0, lon0, h0; ell, deg, numeric_mode, device, kwargs...)
+
+ECEF to local North-East-Down about a geodetic origin (pymap3d ecef2ned).
+
+- `x`: an array (F32).
+- `y`: an array (F32).
+- `z`: an array (F32).
+- `lat0`: an array (F32).
+- `lon0`: an array (F32).
+- `h0`: an array (F32).
+- `ell` (default `nothing`): pymap3d's ellipsoid: only None (WGS-84).
+- `deg` (default `true`): Angles in degrees.
+- `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (n, e, d).
+"""
+ecef2ned(x, y, z, lat0, lon0, h0; ell = Mojolearn._UNSET, deg = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_astro_ecef2ned, (x = x, y = y, z = z, lat0 = lat0, lon0 = lon0, h0 = h0), (ell = ell, deg = deg, numeric_mode = numeric_mode, device = device), kwargs)
+
+"""
+    geodetic2enu(lat, lon, h, lat0, lon0, h0; ell, deg, numeric_mode, device, kwargs...)
+
+Geodetic point to local East-North-Up about a geodetic origin (pymap3d geodetic2enu).
+
+- `lat`: an array (F32).
+- `lon`: an array (F32).
+- `h`: an array (F32).
+- `lat0`: an array (F32).
+- `lon0`: an array (F32).
+- `h0`: an array (F32).
+- `ell` (default `nothing`): pymap3d's ellipsoid: only None (WGS-84).
+- `deg` (default `true`): Angles in degrees.
+- `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (e, n, u).
+"""
+geodetic2enu(lat, lon, h, lat0, lon0, h0; ell = Mojolearn._UNSET, deg = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_astro_geodetic2enu, (lat = lat, lon = lon, h = h, lat0 = lat0, lon0 = lon0, h0 = h0), (ell = ell, deg = deg, numeric_mode = numeric_mode, device = device), kwargs)
+
+"""
+    geodetic2ned(lat, lon, h, lat0, lon0, h0; ell, deg, numeric_mode, device, kwargs...)
+
+Geodetic point to local North-East-Down about a geodetic origin (pymap3d geodetic2ned).
+
+- `lat`: an array (F32).
+- `lon`: an array (F32).
+- `h`: an array (F32).
+- `lat0`: an array (F32).
+- `lon0`: an array (F32).
+- `h0`: an array (F32).
+- `ell` (default `nothing`): pymap3d's ellipsoid: only None (WGS-84).
+- `deg` (default `true`): Angles in degrees.
+- `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (n, e, d).
+"""
+geodetic2ned(lat, lon, h, lat0, lon0, h0; ell = Mojolearn._UNSET, deg = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_astro_geodetic2ned, (lat = lat, lon = lon, h = h, lat0 = lat0, lon0 = lon0, h0 = h0), (ell = ell, deg = deg, numeric_mode = numeric_mode, device = device), kwargs)
+
+"""
+    enu2ecef(e1, n1, u1, lat0, lon0, h0; ell, deg, numeric_mode, device, kwargs...)
+
+Local East-North-Up about a geodetic origin to ECEF (pymap3d enu2ecef).
+
+- `e1`: an array (F32).
+- `n1`: an array (F32).
+- `u1`: an array (F32).
+- `lat0`: an array (F32).
+- `lon0`: an array (F32).
+- `h0`: an array (F32).
+- `ell` (default `nothing`): pymap3d's ellipsoid: only None (WGS-84).
+- `deg` (default `true`): Angles in degrees.
+- `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (x, y, z).
+"""
+enu2ecef(e1, n1, u1, lat0, lon0, h0; ell = Mojolearn._UNSET, deg = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_astro_enu2ecef, (e1 = e1, n1 = n1, u1 = u1, lat0 = lat0, lon0 = lon0, h0 = h0), (ell = ell, deg = deg, numeric_mode = numeric_mode, device = device), kwargs)
+
+"""
+    ned2ecef(n, e, d, lat0, lon0, h0; ell, deg, numeric_mode, device, kwargs...)
+
+Local North-East-Down about a geodetic origin to ECEF (pymap3d ned2ecef).
+
+- `n`: an array (F32).
+- `e`: an array (F32).
+- `d`: an array (F32).
+- `lat0`: an array (F32).
+- `lon0`: an array (F32).
+- `h0`: an array (F32).
+- `ell` (default `nothing`): pymap3d's ellipsoid: only None (WGS-84).
+- `deg` (default `true`): Angles in degrees.
+- `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (x, y, z).
+"""
+ned2ecef(n, e, d, lat0, lon0, h0; ell = Mojolearn._UNSET, deg = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_astro_ned2ecef, (n = n, e = e, d = d, lat0 = lat0, lon0 = lon0, h0 = h0), (ell = ell, deg = deg, numeric_mode = numeric_mode, device = device), kwargs)
+
+"""
+    enu2geodetic(e, n, u, lat0, lon0, h0; ell, deg, numeric_mode, device, kwargs...)
+
+Local East-North-Up about a geodetic origin to geodetic coordinates (pymap3d enu2geodetic).
+
+- `e`: an array (F32).
+- `n`: an array (F32).
+- `u`: an array (F32).
+- `lat0`: an array (F32).
+- `lon0`: an array (F32).
+- `h0`: an array (F32).
+- `ell` (default `nothing`): pymap3d's ellipsoid: only None (WGS-84).
+- `deg` (default `true`): Angles in degrees.
+- `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (lat, lon, alt).
+"""
+enu2geodetic(e, n, u, lat0, lon0, h0; ell = Mojolearn._UNSET, deg = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_astro_enu2geodetic, (e = e, n = n, u = u, lat0 = lat0, lon0 = lon0, h0 = h0), (ell = ell, deg = deg, numeric_mode = numeric_mode, device = device), kwargs)
+
+"""
+    ned2geodetic(n, e, d, lat0, lon0, h0; ell, deg, numeric_mode, device, kwargs...)
+
+Local North-East-Down about a geodetic origin to geodetic coordinates (pymap3d ned2geodetic).
+
+- `n`: an array (F32).
+- `e`: an array (F32).
+- `d`: an array (F32).
+- `lat0`: an array (F32).
+- `lon0`: an array (F32).
+- `h0`: an array (F32).
+- `ell` (default `nothing`): pymap3d's ellipsoid: only None (WGS-84).
+- `deg` (default `true`): Angles in degrees.
+- `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (lat, lon, alt).
+"""
+ned2geodetic(n, e, d, lat0, lon0, h0; ell = Mojolearn._UNSET, deg = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_astro_ned2geodetic, (n = n, e = e, d = d, lat0 = lat0, lon0 = lon0, h0 = h0), (ell = ell, deg = deg, numeric_mode = numeric_mode, device = device), kwargs)
+
+"""
+    eci_to_ecef(x, y, z, era; numeric_mode, device, kwargs...)
+
+Inertial to Earth-fixed coordinates by the Earth rotation angle: r_ecef = R3(era) r_eci.
+
+- `x`: an array (F32).
+- `y`: an array (F32).
+- `z`: an array (F32).
+- `era`: an array (F32).
+- `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (x, y, z).
+"""
+eci_to_ecef(x, y, z, era; numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_astro_eci_to_ecef, (x = x, y = y, z = z, era = era), (numeric_mode = numeric_mode, device = device), kwargs)
+
+"""
+    ecef_to_eci(x, y, z, era; numeric_mode, device, kwargs...)
+
+Earth-fixed to inertial coordinates by the Earth rotation angle (the transpose of eci_to_ecef).
+
+- `x`: an array (F32).
+- `y`: an array (F32).
+- `z`: an array (F32).
+- `era`: an array (F32).
+- `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (x, y, z).
+"""
+ecef_to_eci(x, y, z, era; numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_astro_ecef_to_eci, (x = x, y = y, z = z, era = era), (numeric_mode = numeric_mode, device = device), kwargs)
+
+"""
+    earth_rotation_angle(jd_day, jd_fraction; numeric_mode, device, kwargs...)
+
+The IAU 2000 Earth rotation angle (rad) of a UT1 Julian date given as a day and a fraction.
+
+- `jd_day`: an array (F32).
+- `jd_fraction`: an array (F32).
+- `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (era).
+"""
+earth_rotation_angle(jd_day, jd_fraction; numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_astro_earth_rotation_angle, (jd_day = jd_day, jd_fraction = jd_fraction), (numeric_mode = numeric_mode, device = device), kwargs)
+
+"""
+    haversine_distance(lat1, lon1, lat2, lon2; radius, deg, numeric_mode, device, kwargs...)
+
+The great-circle distance on a sphere of the given radius (the haversine formula).
+
+- `lat1`: an array (F32).
+- `lon1`: an array (F32).
+- `lat2`: an array (F32).
+- `lon2`: an array (F32).
+- `radius` (default `6371008.8`): The sphere's radius (positive: the entry refuses another in astro_positive's words); the default is the mean Earth radius (m).
+- `deg` (default `true`): Angles in degrees.
+- `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (distance).
+"""
+haversine_distance(lat1, lon1, lat2, lon2; radius = Mojolearn._UNSET, deg = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_astro_haversine_distance, (lat1 = lat1, lon1 = lon1, lat2 = lat2, lon2 = lon2), (radius = radius, deg = deg, numeric_mode = numeric_mode, device = device), kwargs)
+
+"""
+    vincenty_inverse(lat1, lon1, lat2, lon2; deg, tol, max_iter, numeric_mode, device, kwargs...)
+
+The geodesic distance and the forward azimuths between two points on WGS-84 (Vincenty's inverse method).
+
+- `lat1`: an array (F32).
+- `lon1`: an array (F32).
+- `lat2`: an array (F32).
+- `lon2`: an array (F32).
+- `deg` (default `true`): Angles in degrees.
+- `tol` (default `1e-07`): The convergence tolerance of lambda (rad), positive.
+- `max_iter` (default `200`): The most iterations, 1 to 100000; a pair that does not converge is NaN.
+- `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (distance, azimuth1, azimuth2).
+"""
+vincenty_inverse(lat1, lon1, lat2, lon2; deg = Mojolearn._UNSET, tol = Mojolearn._UNSET, max_iter = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_astro_vincenty_inverse, (lat1 = lat1, lon1 = lon1, lat2 = lat2, lon2 = lon2), (deg = deg, tol = tol, max_iter = max_iter, numeric_mode = numeric_mode, device = device), kwargs)
+
+"""
+    vincenty_direct(lat1, lon1, azimuth1, distance; deg, tol, max_iter, numeric_mode, device, kwargs...)
+
+The end point and its forward azimuth of a geodesic on WGS-84 (Vincenty's direct method).
+
+- `lat1`: an array (F32).
+- `lon1`: an array (F32).
+- `azimuth1`: an array (F32).
+- `distance`: an array (F32).
+- `deg` (default `true`): Angles in degrees.
+- `tol` (default `1e-07`): The convergence tolerance of sigma (rad), positive.
+- `max_iter` (default `200`): The most iterations, 1 to 100000.
+- `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (lat2, lon2, azimuth2).
+"""
+vincenty_direct(lat1, lon1, azimuth1, distance; deg = Mojolearn._UNSET, tol = Mojolearn._UNSET, max_iter = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_astro_vincenty_direct, (lat1 = lat1, lon1 = lon1, azimuth1 = azimuth1, distance = distance), (deg = deg, tol = tol, max_iter = max_iter, numeric_mode = numeric_mode, device = device), kwargs)
+
+"""
+    kepler_to_state(a, ecc, inc, raan, argp, nu; mu, deg, numeric_mode, device, kwargs...)
+
+Classical orbital elements to position and velocity (Vallado's COE2RV).
+
+- `a`: an array (F32).
+- `ecc`: an array (F32).
+- `inc`: an array (F32).
+- `raan`: an array (F32).
+- `argp`: an array (F32).
+- `nu`: an array (F32).
+- `mu` (default `398600441800000.0`): The gravitational parameter (m^3 / s^2), positive.
+- `deg` (default `false`): Angles in degrees.
+- `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (r, v).
+"""
+kepler_to_state(a, ecc, inc, raan, argp, nu; mu = Mojolearn._UNSET, deg = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_astro_kepler_to_state, (a = a, ecc = ecc, inc = inc, raan = raan, argp = argp, nu = nu), (mu = mu, deg = deg, numeric_mode = numeric_mode, device = device), kwargs)
+
+"""
+    state_to_kepler(r, v; mu, deg, numeric_mode, device, kwargs...)
+
+Position and velocity to classical orbital elements (poliastro's rv2coe).
+
+- `r`: an array (F32).
+- `v`: an array (F32).
+- `mu` (default `398600441800000.0`): The gravitational parameter (m^3 / s^2), positive.
+- `deg` (default `false`): Angles in degrees.
+- `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (a, ecc, inc, raan, argp, nu).
+"""
+state_to_kepler(r, v; mu = Mojolearn._UNSET, deg = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_astro_state_to_kepler, (r = r, v = v), (mu = mu, deg = deg, numeric_mode = numeric_mode, device = device), kwargs)
+
+"""
+    kepler_propagate(r0, v0, t; mu, newton_iterations, numeric_mode, device, kwargs...)
+
+Two-body propagation in closed form: Kepler's equation by Newton's method, the state at each time.
+
+- `r0`: an array (F32).
+- `v0`: an array (F32).
+- `t`: an array (F32).
+- `mu` (default `398600441800000.0`): The gravitational parameter (m^3 / s^2), positive.
+- `newton_iterations` (default `12`): Newton steps on Kepler's equation, 1 to 1000.
+- `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (r, v).
+"""
+kepler_propagate(r0, v0, t; mu = Mojolearn._UNSET, newton_iterations = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_astro_kepler_propagate, (r0 = r0, v0 = v0, t = t), (mu = mu, newton_iterations = newton_iterations, numeric_mode = numeric_mode, device = device), kwargs)
+
+"""
+    propagate_orbits(r0, v0, t_eval; method, force_model, t0, dt, rtol, atol, max_step, first_step, max_steps, mu, j2, r_eq, ballistic_coefficient, rho0, h0, scale_height, omega, numeric_mode, device, kwargs...)
+
+Propagate an ensemble of bodies under two-body gravity, J2 and drag (RK45 with solve_ivp's step control, RK4, leapfrog, Yoshida 4).
+
+- `r0`: an array (F32).
+- `v0`: an array (F32).
+- `t_eval`: an array (F32).
+- `method` (default `"RK45"`): 'RK45', 'RK4', 'leapfrog' or 'yoshida4' (read by the entry: astro/astro_run.mojo astro_method).
+- `force_model` (default `"two_body"`): 'two_body', 'j2', 'drag' or 'j2_drag' (astro/astro_run.mojo astro_force).
+- `t0` (default `0.0`): The time of r0, v0 (s).
+- `dt` (default `nothing`): The fixed step (s) of 'RK4', 'leapfrog' and 'yoshida4', positive; None for 'RK45' (float 9, given-flag float 16).
+- `rtol` (default `0.001`): RK45's relative tolerance, positive.
+- `atol` (default `1e-06`): RK45's absolute tolerance, non-negative.
+- `max_step` (default `Inf`): RK45's largest step (s), positive.
+- `first_step` (default `nothing`): RK45's first step (s), positive; None: SciPy's select_initial_step (float 13, given-flag float 17).
+- `max_steps` (default `100000`): The most steps of one body, at least 1.
+- `mu` (default `398600441800000.0`): The gravitational parameter (m^3 / s^2), positive.
+- `j2` (default `0.00108262668`): The second zonal harmonic.
+- `r_eq` (default `6378137.0`): The equatorial radius (m), positive.
+- `ballistic_coefficient` (default `0.0`): Cd A / m (m^2 / kg) of the drag models, non-negative.
+- `rho0` (default `1.225`): The density at h0 (kg / m^3).
+- `h0` (default `0.0`): The reference height of the atmosphere (m).
+- `scale_height` (default `8500.0`): The atmosphere's scale height (m), positive.
+- `omega` (default `7.292115e-05`): The atmosphere's rotation rate (rad / s).
+- `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (r, v).
+"""
+propagate_orbits(r0, v0, t_eval; method = Mojolearn._UNSET, force_model = Mojolearn._UNSET, t0 = Mojolearn._UNSET, dt = Mojolearn._UNSET, rtol = Mojolearn._UNSET, atol = Mojolearn._UNSET, max_step = Mojolearn._UNSET, first_step = Mojolearn._UNSET, max_steps = Mojolearn._UNSET, mu = Mojolearn._UNSET, j2 = Mojolearn._UNSET, r_eq = Mojolearn._UNSET, ballistic_coefficient = Mojolearn._UNSET, rho0 = Mojolearn._UNSET, h0 = Mojolearn._UNSET, scale_height = Mojolearn._UNSET, omega = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_astro_propagate_orbits, (r0 = r0, v0 = v0, t_eval = t_eval), (method = method, force_model = force_model, t0 = t0, dt = dt, rtol = rtol, atol = atol, max_step = max_step, first_step = first_step, max_steps = max_steps, mu = mu, j2 = j2, r_eq = r_eq, ballistic_coefficient = ballistic_coefficient, rho0 = rho0, h0 = h0, scale_height = scale_height, omega = omega, numeric_mode = numeric_mode, device = device), kwargs)
+
+"""
+    ballistic_trajectory(r0, v0, t_eval; method, t0, dt, rtol, atol, max_step, first_step, max_steps, g, ballistic_coefficient, rho0, h0, scale_height, numeric_mode, device, kwargs...)
+
+A projectile over a flat Earth: uniform gravity and drag in an exponential atmosphere, by the propagate_orbits methods.
+
+- `r0`: an array (F32).
+- `v0`: an array (F32).
+- `t_eval`: an array (F32).
+- `method` (default `"RK45"`): 'RK45', 'RK4', 'leapfrog' or 'yoshida4' (astro/astro_run.mojo astro_method).
+- `t0` (default `0.0`): The time of r0, v0 (s).
+- `dt` (default `nothing`): The fixed step (s) of 'RK4', 'leapfrog' and 'yoshida4', positive; None for 'RK45'.
+- `rtol` (default `0.001`): RK45's relative tolerance, positive.
+- `atol` (default `1e-06`): RK45's absolute tolerance, non-negative.
+- `max_step` (default `Inf`): RK45's largest step (s), positive.
+- `first_step` (default `nothing`): RK45's first step (s), positive; None: SciPy's select_initial_step.
+- `max_steps` (default `100000`): The most steps of one body, at least 1.
+- `g` (default `9.80665`): Uniform gravity along -z (m / s^2).
+- `ballistic_coefficient` (default `0.0`): Cd A / m (m^2 / kg), non-negative; 0: no drag.
+- `rho0` (default `1.225`): The density at h0 (kg / m^3).
+- `h0` (default `0.0`): The reference height of the atmosphere (m).
+- `scale_height` (default `8500.0`): The atmosphere's scale height (m), positive.
+- `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (r, v).
+"""
+ballistic_trajectory(r0, v0, t_eval; method = Mojolearn._UNSET, t0 = Mojolearn._UNSET, dt = Mojolearn._UNSET, rtol = Mojolearn._UNSET, atol = Mojolearn._UNSET, max_step = Mojolearn._UNSET, first_step = Mojolearn._UNSET, max_steps = Mojolearn._UNSET, g = Mojolearn._UNSET, ballistic_coefficient = Mojolearn._UNSET, rho0 = Mojolearn._UNSET, h0 = Mojolearn._UNSET, scale_height = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_astro_ballistic_trajectory, (r0 = r0, v0 = v0, t_eval = t_eval), (method = method, t0 = t0, dt = dt, rtol = rtol, atol = atol, max_step = max_step, first_step = first_step, max_steps = max_steps, g = g, ballistic_coefficient = ballistic_coefficient, rho0 = rho0, h0 = h0, scale_height = scale_height, numeric_mode = numeric_mode, device = device), kwargs)
+
+end # @eval astro
+
+@eval bayes begin
+
+"""
+    rhat(data; var_names, method, device, kwargs...)
+
+The potential scale reduction factor R-hat of each parameter (ArviZ's definitions).
+
+- `data`: an array (F64).
+- `var_names` (default `nothing`): The keys of a dict of arrays; C takes one array a call, so only None.
+- `method` (default `"rank"`): 'rank' (the larger of the bulk and folded rank-normalized split R-hat), 'split', 'folded', 'z_scale' or 'identity'.
+- `device` (default `nothing`): Where the diagnostics run: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (rhat).
+"""
+rhat(data; var_names = Mojolearn._UNSET, method = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_bayes_rhat, (data = data,), (var_names = var_names, method = method, device = device), kwargs)
+
+"""
+    ess(data; var_names, method, relative, prob, device, kwargs...)
+
+The effective sample size of each parameter (ArviZ's definitions, Geyer's initial monotone sequence).
+
+- `data`: an array (F64).
+- `var_names` (default `nothing`): The keys of a dict of arrays; C takes one array a call, so only None.
+- `method` (default `"bulk"`): Which effective sample size: 'bulk', 'tail', 'quantile', 'local', 'mean', 'sd', 'median', 'mad', 'z_scale', 'folded' or 'identity'.
+- `relative` (default `false`): Divide by the number of draws (Python's truth value of the argument).
+- `prob` (default `nothing`): The probability of 'tail', 'quantile' and 'local' (ArviZ's): None, one number, or a pair (low, high). Its form goes to float word 0 (flat word 7: a union form's words write plain floats, p3-f1 SHARED NEED S4), one number to float 1, a pair lent at address 9 with its count in int 6; the entry checks it with bayes/diagnostics.mojo ess_prob_words.
+- `device` (default `nothing`): Where the diagnostics run: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (ess).
+"""
+ess(data; var_names = Mojolearn._UNSET, method = Mojolearn._UNSET, relative = Mojolearn._UNSET, prob = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_bayes_ess, (data = data,), (var_names = var_names, method = method, relative = relative, prob = prob, device = device), kwargs)
+
+"""
+    mcse(data; var_names, method, device, kwargs...)
+
+The Monte Carlo standard error of the mean or of the standard deviation of each parameter.
+
+- `data`: an array (F64).
+- `var_names` (default `nothing`): The keys of a dict of arrays; C takes one array a call, so only None.
+- `method` (default `"mean"`): 'mean' or 'sd': which estimate's standard error.
+- `device` (default `nothing`): Where the diagnostics run: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (mcse).
+"""
+mcse(data; var_names = Mojolearn._UNSET, method = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_bayes_mcse, (data = data,), (var_names = var_names, method = method, device = device), kwargs)
+
+"""
+    summary(data; var_names, device, kwargs...)
+
+ArviZ's summary columns of each parameter: mean, sd, mcse_mean, mcse_sd, ess_bulk, ess_tail and r_hat.
+
+- `data`: an array (F64).
+- `var_names` (default `nothing`): The keys of a dict of arrays; C takes one array a call, so only None.
+- `device` (default `nothing`): Where the diagnostics run: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (mean, sd, mcse_mean, mcse_sd, ess_bulk, ess_tail, r_hat).
+"""
+summary(data; var_names = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_bayes_summary, (data = data,), (var_names = var_names, device = device), kwargs)
+
+end # @eval bayes
+
+@eval ecg begin
+
+"""
+    pan_tompkins_detect(sig; fs, lowcut, highcut, order, kwargs...)
+
+QRS complexes of each ECG line by Pan-Tompkins: band-pass, derivative, squaring, moving-window integration, adaptive thresholds with a refractory period, T-wave discrimination and search-back; the R-peak sample of every beat.
+
+- `sig`: an array (F32).
+- `fs` (required): Sampling frequency in Hz.
+- `lowcut` (default `5.0`): Lower edge of the band-pass in Hz.
+- `highcut` (default `15.0`): Upper edge of the band-pass in Hz.
+- `order` (default `3`): Order of the Butterworth band-pass (applied forward and backward: zero phase).
+
+Returns its output, or a NamedTuple of its outputs by name (qrs_inds, counts).
+"""
+pan_tompkins_detect(sig; fs, lowcut = Mojolearn._UNSET, highcut = Mojolearn._UNSET, order = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_ecg_pan_tompkins_detect, (sig = sig,), (fs = fs, lowcut = lowcut, highcut = highcut, order = order), kwargs)
+
+"""
+    correct_peaks(sig, peak_inds; search_radius, smooth_window_size, peak_dir, kwargs...)
+
+Each detected peak moved to the local extremum of the signal less its moving average (wfdb.processing.correct_peaks).
+
+- `sig`: an array (F32).
+- `peak_inds`: an array (I32).
+- `search_radius` (required): Samples searched on each side of a peak.
+- `smooth_window_size` (required): Width of the moving average subtracted first.
+- `peak_dir` (default `"compare"`): 'up' maxima, 'down' minima, 'both' the largest magnitude, 'compare' whichever of up and down deviates more on average.
+
+Returns its output, or a NamedTuple of its outputs by name (corrected_peak_inds).
+"""
+correct_peaks(sig, peak_inds; search_radius, smooth_window_size, peak_dir = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_ecg_correct_peaks, (sig = sig, peak_inds = peak_inds), (search_radius = search_radius, smooth_window_size = smooth_window_size, peak_dir = peak_dir), kwargs)
+
+"""
+    compare_annotations(ref_sample, test_sample; window_width, signal, kwargs...)
+
+Matches test beats to reference beats within a window and reports the detection statistics (wfdb.processing.compare_annotations), one line per recording.
+
+- `ref_sample`: an array (I32).
+- `test_sample`: an array (I32).
+- `window_width` (required): A match is closer than this many samples.
+- `signal` (default `nothing`): Must be None (wfdb reads it for plotting only).
+
+Returns its output, or a NamedTuple of its outputs by name (matching_sample_nums, tp, fp, fn, sensitivity, positive_predictivity, false_positive_rate, mean_abs_error, mean_error).
+"""
+compare_annotations(ref_sample, test_sample; window_width, signal = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_ecg_compare_annotations, (ref_sample = ref_sample, test_sample = test_sample), (window_width = window_width, signal = signal), kwargs)
+
+"""
+    calc_rr(qrs_locs; fs, min_rr, max_rr, qrs_units, rr_units, kwargs...)
+
+RR intervals of each line's beats, optionally bounded (wfdb.processing.calc_rr).
+
+- `qrs_locs`: an array (I32).
+- `fs` (default `nothing`): Sampling frequency in Hz (needed for rr_units='seconds').
+- `min_rr` (default `nothing`): Only intervals longer than this (in rr_units) are kept (wfdb: rr > min_rr).
+- `max_rr` (default `nothing`): Only intervals shorter than this (in rr_units) are kept (wfdb: rr < max_rr).
+- `qrs_units` (default `"samples"`): The beats' unit: samples.
+- `rr_units` (default `"samples"`): The intervals' unit.
+
+Returns its output, or a NamedTuple of its outputs by name (rr, counts).
+"""
+calc_rr(qrs_locs; fs = Mojolearn._UNSET, min_rr = Mojolearn._UNSET, max_rr = Mojolearn._UNSET, qrs_units = Mojolearn._UNSET, rr_units = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_ecg_calc_rr, (qrs_locs = qrs_locs,), (fs = fs, min_rr = min_rr, max_rr = max_rr, qrs_units = qrs_units, rr_units = rr_units), kwargs)
+
+"""
+    calc_mean_hr(rr; fs, min_rr, max_rr, rr_units, kwargs...)
+
+Mean heart rate of each line's RR intervals in beats per minute (wfdb.processing.calc_mean_hr).
+
+- `rr`: an array (F64).
+- `fs` (default `nothing`): Sampling frequency in Hz (needed for rr_units='samples').
+- `min_rr` (default `nothing`): Intervals shorter than this are left out of the mean.
+- `max_rr` (default `nothing`): Intervals longer than this are left out of the mean.
+- `rr_units` (default `"samples"`): The intervals' unit.
+
+Returns its output, or a NamedTuple of its outputs by name (mean_hr).
+"""
+calc_mean_hr(rr; fs = Mojolearn._UNSET, min_rr = Mojolearn._UNSET, max_rr = Mojolearn._UNSET, rr_units = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_ecg_calc_mean_hr, (rr = rr,), (fs = fs, min_rr = min_rr, max_rr = max_rr, rr_units = rr_units), kwargs)
+
+"""
+    hrv_time_domain(qrs_locs; fs, kwargs...)
+
+Time-domain heart-rate variability of each line's beats: mean NN, SDNN, RMSSD, SDSD (milliseconds), pNN50 (percent) and the mean heart rate (beats per minute).
+
+- `qrs_locs`: an array (I32).
+- `fs` (required): Sampling frequency in Hz.
+
+Returns its output, or a NamedTuple of its outputs by name (mean_nn, sdnn, rmssd, sdsd, pnn50, mean_hr).
+"""
+hrv_time_domain(qrs_locs; fs, kwargs...) = Mojolearn._function_call(Mojolearn._F_ecg_hrv_time_domain, (qrs_locs = qrs_locs,), (fs = fs,), kwargs)
+
+end # @eval ecg
+
+@eval survival begin
+
+"""
+    to_long_format(durations; kwargs...)
+
+The (start, stop] columns of one interval per subject, (0, duration] (lifelines' to_long_format: the other columns of the table are unchanged).
+
+- `durations`: an array (F64).
+
+Returns its output, or a NamedTuple of its outputs by name (start, stop).
+"""
+to_long_format(durations; kwargs...) = Mojolearn._function_call(Mojolearn._F_survival_to_long_format, (durations = durations,), NamedTuple(), kwargs)
+
+"""
+    add_covariate_to_timeline(long_form, cv_id, cv_time, cv_values; id_col, event_col, start_col, stop_col, add_enum, overwrite, cumulative_sum, cumulative_sum_prefix, delay, kwargs...)
+
+Each subject's (start, stop] intervals split at the times its covariates change (lifelines' add_covariate_to_timeline), the long table a time-varying Cox fit reads.
+
+- `long_form`: an array (F64).
+- `cv_id`: an array (F64).
+- `cv_time`: an array (F64).
+- `cv_values`: an array (F64).
+- `id_col` (required): Position of the id column of long_form.
+- `event_col` (required): Position of the event column of long_form.
+- `start_col` (required): Position of the start column (lifelines' default name 'start').
+- `stop_col` (required): Position of the stop column (lifelines' default name 'stop').
+- `add_enum` (default `false`): Also return each interval's number within its subject (1, 2, ...).
+- `overwrite` (default `true`): Must be True: lifelines' overwrite=False adds a change to the base column of the same name, which a table given by position has not.
+- `cumulative_sum` (default `false`): The covariates are the running sums of the changes (0 before the first).
+- `cumulative_sum_prefix` (default `"cumsum_"`): Fixed: it renames lifelines' cumulative columns; the C form's columns are positions, so it changes nothing.
+- `delay` (default `0.0`): Each change takes effect this long after its time.
+
+Returns its output, or a NamedTuple of its outputs by name (long_form, covariates, enum).
+"""
+add_covariate_to_timeline(long_form, cv_id, cv_time, cv_values; id_col, event_col, start_col, stop_col, add_enum = Mojolearn._UNSET, overwrite = Mojolearn._UNSET, cumulative_sum = Mojolearn._UNSET, cumulative_sum_prefix = Mojolearn._UNSET, delay = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_survival_add_covariate_to_timeline, (long_form = long_form, cv_id = cv_id, cv_time = cv_time, cv_values = cv_values), (id_col = id_col, event_col = event_col, start_col = start_col, stop_col = stop_col, add_enum = add_enum, overwrite = overwrite, cumulative_sum = cumulative_sum, cumulative_sum_prefix = cumulative_sum_prefix, delay = delay), kwargs)
+
+"""
+    schoenfeld_residuals(X, start, stop, event, params, variance_matrix, norm_mean, norm_std; weights, strata, ties, kwargs...)
+
+Schoenfeld and scaled Schoenfeld residuals of a fitted Cox model on (start, stop] rows, one row per event in time order (R's residuals(fit, type = 'schoenfeld'), lifelines' 'scaled_schoenfeld').
+
+- `X`: an array (F64).
+- `start`: an array (F64).
+- `stop`: an array (F64).
+- `event`: an array (F64).
+- `params`: an array (F64).
+- `variance_matrix`: an array (F64).
+- `norm_mean`: an array (F64).
+- `norm_std`: an array (F64).
+- `weights`: an array (F64), optional.
+- `strata`: an array (F64), optional.
+- `ties` (default `"efron"`): The fit's tie handling (Efron's average over a tie group's terms, or Breslow's).
+
+Returns its output, or a NamedTuple of its outputs by name (residuals, scaled_residuals, rows, times).
+"""
+schoenfeld_residuals(X, start, stop, event, params, variance_matrix, norm_mean, norm_std; weights = nothing, strata = nothing, ties = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_survival_schoenfeld_residuals, (X = X, start = start, stop = stop, event = event, params = params, variance_matrix = variance_matrix, norm_mean = norm_mean, norm_std = norm_std, weights = weights, strata = strata), (ties = ties,), kwargs)
+
+"""
+    proportional_hazard_test(X, start, stop, event, params, variance_matrix, norm_mean, norm_std, standard_errors; weights, strata, ties, time_transform, kwargs...)
+
+The proportional-hazards test of each covariate of a fitted Cox model on (start, stop] rows: the scaled Schoenfeld residuals against a transform of time (lifelines' proportional_hazard_test statistic).
+
+- `X`: an array (F64).
+- `start`: an array (F64).
+- `stop`: an array (F64).
+- `event`: an array (F64).
+- `params`: an array (F64).
+- `variance_matrix`: an array (F64).
+- `norm_mean`: an array (F64).
+- `norm_std`: an array (F64).
+- `standard_errors`: an array (F64).
+- `weights`: an array (F64), optional.
+- `strata`: an array (F64), optional.
+- `ties` (default `"efron"`): The fit's tie handling.
+- `time_transform` (default `"rank"`): The transform of the event times the residuals are tested against (lifelines' default 'rank').
+
+Returns its output, or a NamedTuple of its outputs by name (test_statistic, p_value).
+"""
+proportional_hazard_test(X, start, stop, event, params, variance_matrix, norm_mean, norm_std, standard_errors; weights = nothing, strata = nothing, ties = Mojolearn._UNSET, time_transform = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_survival_proportional_hazard_test, (X = X, start = start, stop = stop, event = event, params = params, variance_matrix = variance_matrix, norm_mean = norm_mean, norm_std = norm_std, standard_errors = standard_errors, weights = weights, strata = strata), (ties = ties, time_transform = time_transform), kwargs)
+
+"""
+    survival_along_path(path_id, start, stop, X, norm_mean, params, baseline_timeline, baseline_cumulative_hazard, times; strata, kwargs...)
+
+The cumulative hazard and survival of subjects whose covariates change along a path of (start, stop] rows, under a fitted Cox model's baseline (R's survfit(coxph, newdata, id = ...)); subjects x times.
+
+- `path_id`: an array (F64).
+- `start`: an array (F64).
+- `stop`: an array (F64).
+- `X`: an array (F64).
+- `norm_mean`: an array (F64).
+- `params`: an array (F64).
+- `baseline_timeline`: an array (F64).
+- `baseline_cumulative_hazard`: an array (F64).
+- `times`: an array (F64).
+- `strata`: an array (F64), optional.
+
+Returns its output, or a NamedTuple of its outputs by name (cumulative_hazard, survival_function).
+"""
+survival_along_path(path_id, start, stop, X, norm_mean, params, baseline_timeline, baseline_cumulative_hazard, times; strata = nothing, kwargs...) = Mojolearn._function_call(Mojolearn._F_survival_survival_along_path, (path_id = path_id, start = start, stop = stop, X = X, norm_mean = norm_mean, params = params, baseline_timeline = baseline_timeline, baseline_cumulative_hazard = baseline_cumulative_hazard, times = times, strata = strata), NamedTuple(), kwargs)
+
+"""
+    concordance_index_time_varying(start, stop, event, predicted_scores; strata, kwargs...)
+
+Harrell's concordance of risk scores over the risk sets of (start, stop] data (R's concordance for counting-process data): each event row against every row at risk at its time.
+
+- `start`: an array (F64).
+- `stop`: an array (F64).
+- `event`: an array (F64).
+- `predicted_scores`: an array (F64).
+- `strata`: an array (F64), optional.
+
+Returns its output, or a NamedTuple of its outputs by name (concordance_index).
+"""
+concordance_index_time_varying(start, stop, event, predicted_scores; strata = nothing, kwargs...) = Mojolearn._function_call(Mojolearn._F_survival_concordance_index_time_varying, (start = start, stop = stop, event = event, predicted_scores = predicted_scores, strata = strata), NamedTuple(), kwargs)
+
+"""
+    cox_elastic_net_path(X, durations; event_observed, alphas, n_alphas, alpha_min_ratio, l1_ratio, penalty_factor, normalize, tol, max_iter, weights, strata, entry, ties, kwargs...)
+
+Cox regression over a sequence of elastic-net penalty strengths with warm starts (the regularization path of the Cox model, as scikit-survival's CoxnetSurvivalAnalysis), one row per alpha; a coefficient is exactly 0 until it enters the model.
+
+- `X`: an array (F64).
+- `durations`: an array (F64).
+- `event_observed`: an array (F64), optional.
+- `alphas`: an array (F64), optional.
+- `penalty_factor`: an array (F64), optional.
+- `weights`: an array (F64), optional.
+- `strata`: an array (F64), optional.
+- `entry`: an array (F64), optional.
+- `n_alphas` (default `100`): The grid's length (and, in the C form, the most alphas a given list may hold).
+- `alpha_min_ratio` (default `nothing`): The smallest alpha of the grid as a share of alpha_max; None is scikit-survival's 'auto' (0.01 when n < p, else 1e-4).
+- `l1_ratio` (default `0.5`): The share of the penalty that is the L1 term (above 0 for the grid; 0 with given alphas is a ridge path).
+- `normalize` (default `false`): Divide each centred covariate by its l2 norm before fitting (the penalty then acts on that scale); False penalizes the coefficients in the covariates' own units. The coefficients are returned in the covariates' units either way.
+- `tol` (default `1e-07`): Convergence when every coefficient's change, weighted by its curvature, is below tol times the null deviance per subject.
+- `max_iter` (default `100000`): Most coordinate-descent passes over the whole path.
+- `ties` (default `"breslow"`): Tied event times: Breslow's (scikit-survival's and glmnet's, the default) or Efron's (CoxPHFitter's).
+
+Returns its output, or a NamedTuple of its outputs by name (alphas_, coef_path, deviance_ratio, log_likelihood, n_iter, n_nonzero, converged).
+"""
+cox_elastic_net_path(X, durations; event_observed = nothing, alphas = nothing, n_alphas = Mojolearn._UNSET, alpha_min_ratio = Mojolearn._UNSET, l1_ratio = Mojolearn._UNSET, penalty_factor = nothing, normalize = Mojolearn._UNSET, tol = Mojolearn._UNSET, max_iter = Mojolearn._UNSET, weights = nothing, strata = nothing, entry = nothing, ties = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_survival_cox_elastic_net_path, (X = X, durations = durations, event_observed = event_observed, alphas = alphas, penalty_factor = penalty_factor, weights = weights, strata = strata, entry = entry), (n_alphas = n_alphas, alpha_min_ratio = alpha_min_ratio, l1_ratio = l1_ratio, normalize = normalize, tol = tol, max_iter = max_iter, ties = ties), kwargs)
+
+end # @eval survival
+
+@eval causal begin
+
+"""
+    compute_propensity_score(X, treatment; p_model, X_pred, treatment_pred, calibrate_p, clip_bounds, device, kwargs...)
+
+Propensity scores from a logistic regression of the treatment on the covariates (causalml's compute_propensity_score).
+
+- `X`: an array (F32).
+- `treatment`: an array (F64).
+- `X_pred`: an array (F32), optional.
+- `treatment_pred`: an array (F32/F64/I32/I64), optional.
+- `p_model` (default `nothing`): The model to fit: None uses LogisticRegressionPropensityModel(clip_bounds=clip_bounds). A LogisticRegressionPropensityModel state handle is served with lane E3a's CAUSAL member family (audit-p3-f6a-RESULT.md E3A CONTRACT: its role replaces 'spec', the handle packs into int 27 by audit-p3-f8's R1-F8a', the entry's handle branch reads the model from that state, keeps the fit in it and answers it); until then every handle is refused in Python's words (its role and needs match no state of this library).
+- `calibrate_p` (default `false`): Must be False: True (an isotonic calibration) is refused by the entry in the door's words.
+- `clip_bounds` (default `[0.001, 0.999]`): Bounds of the default model's scores, 0 < lower <= upper < 1 (checked by the entry in the door's words).
+- `device` (default `nothing`): Where the model is fitted and scored: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (p, coef_, intercept_, n_iter_, n_features_in_).
+"""
+compute_propensity_score(X, treatment; p_model = Mojolearn._UNSET, X_pred = nothing, treatment_pred = nothing, calibrate_p = Mojolearn._UNSET, clip_bounds = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_causal_compute_propensity_score, (X = X, treatment = treatment, X_pred = X_pred, treatment_pred = treatment_pred), (p_model = p_model, calibrate_p = calibrate_p, clip_bounds = clip_bounds, device = device), kwargs)
+
+"""
+    trim_propensity(propensity; method, bounds, device, kwargs...)
+
+Rows whose propensity score lies inside a trimming band (Crump, Hotz, Imbens and Mitnik's rule, or fixed bounds).
+
+- `propensity`: an array (F64).
+- `method` (default `"crump"`): 'crump' (the band from the Crump rule) or 'bounds' (the band `bounds`).
+- `bounds` (default `[0.1, 0.9]`): method='bounds': a (lower, upper) pair with 0 <= lower <= upper <= 1, None (no trimming) or 'crump' (read only with method='bounds', as the door).
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (keep, band).
+"""
+trim_propensity(propensity; method = Mojolearn._UNSET, bounds = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_causal_trim_propensity, (propensity = propensity,), (method = method, bounds = bounds, device = device), kwargs)
+
+"""
+    overlap_diagnostics(treatment, propensity; X, device, kwargs...)
+
+Overlap and balance diagnostics of a propensity score (the fields of Python's OverlapResult).
+
+- `X`: an array (F32), optional.
+- `treatment`: an array (F64).
+- `propensity`: an array (F64).
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (propensity_min, propensity_max, propensity_mean, common_support, n_outside_support, effective_sample_size, smd_unweighted, smd_weighted).
+"""
+overlap_diagnostics(treatment, propensity; X = nothing, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_causal_overlap_diagnostics, (X = X, treatment = treatment, propensity = propensity), (device = device,), kwargs)
+
+"""
+    uplift_curve(y_true, uplift, treatment; device, kwargs...)
+
+The uplift curve of a ranking by predicted uplift (causalml's get_cumgain shape).
+
+- `y_true`: an array (F64).
+- `uplift`: an array (F64).
+- `treatment`: an array (F64).
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (x, y).
+"""
+uplift_curve(y_true, uplift, treatment; device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_causal_uplift_curve, (y_true = y_true, uplift = uplift, treatment = treatment), (device = device,), kwargs)
+
+"""
+    qini_curve(y_true, uplift, treatment; device, kwargs...)
+
+The Qini curve of a ranking by predicted uplift (causalml's get_qini shape).
+
+- `y_true`: an array (F64).
+- `uplift`: an array (F64).
+- `treatment`: an array (F64).
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (x, y).
+"""
+qini_curve(y_true, uplift, treatment; device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_causal_qini_curve, (y_true = y_true, uplift = uplift, treatment = treatment), (device = device,), kwargs)
+
+"""
+    perfect_uplift_curve(y_true, treatment; device, kwargs...)
+
+The uplift curve of the perfect ranking (the best achievable curve for these outcomes).
+
+- `y_true`: an array (F64).
+- `treatment`: an array (F64).
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (x, y).
+"""
+perfect_uplift_curve(y_true, treatment; device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_causal_perfect_uplift_curve, (y_true = y_true, treatment = treatment), (device = device,), kwargs)
+
+"""
+    perfect_qini_curve(y_true, treatment; negative_effect, device, kwargs...)
+
+The Qini curve of the perfect ranking.
+
+- `y_true`: an array (F64).
+- `treatment`: an array (F64).
+- `negative_effect` (default `true`): Whether the perfect ranking allows negative effects (Python's truthiness, as the door's bool()).
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (x, y).
+"""
+perfect_qini_curve(y_true, treatment; negative_effect = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_causal_perfect_qini_curve, (y_true = y_true, treatment = treatment), (negative_effect = negative_effect, device = device), kwargs)
+
+"""
+    uplift_auc_score(y_true, uplift, treatment; device, kwargs...)
+
+The area under the uplift curve, normalized by the perfect curve's.
+
+- `y_true`: an array (F64).
+- `uplift`: an array (F64).
+- `treatment`: an array (F64).
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (score).
+"""
+uplift_auc_score(y_true, uplift, treatment; device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_causal_uplift_auc_score, (y_true = y_true, uplift = uplift, treatment = treatment), (device = device,), kwargs)
+
+"""
+    qini_auc_score(y_true, uplift, treatment; negative_effect, device, kwargs...)
+
+The area under the Qini curve, normalized by the perfect Qini curve's.
+
+- `y_true`: an array (F64).
+- `uplift`: an array (F64).
+- `treatment`: an array (F64).
+- `negative_effect` (default `true`): Whether the perfect Qini ranking allows negative effects (Python's truthiness).
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (score).
+"""
+qini_auc_score(y_true, uplift, treatment; negative_effect = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_causal_qini_auc_score, (y_true = y_true, uplift = uplift, treatment = treatment), (negative_effect = negative_effect, device = device), kwargs)
+
+end # @eval causal
+
+@eval chem begin
+
+"""
+    read_smiles(smiles; kwargs...)
+
+Read SMILES strings into a batched molecular graph (the organic subset and bracket atoms; RDKit's bond type numbers).
+
+- `smiles`: an array (text).
+
+Returns its output, or a NamedTuple of its outputs by name (n_molecules, atom_ptr, atomic_num, formal_charge, is_aromatic, num_hs, isotope, bond_ptr, bond_begin, bond_end, bond_type).
+"""
+read_smiles(smiles; kwargs...) = Mojolearn._function_call(Mojolearn._F_chem_read_smiles, (smiles = smiles,), NamedTuple(), kwargs)
+
+"""
+    morgan_fingerprint(molecules; radius, fp_size, count, include_chirality, include_redundant_environments, device, kwargs...)
+
+Morgan (ECFP-style circular) fingerprints: packed bits, or the counts per bit with count=True.
+
+- `molecules`: an array (text).
+- `radius` (default `2`): Number of rounds (0 to 16; checked by the entry, chem/door_run.mojo chem_check_radius).
+- `fp_size` (default `2048`): Number of bits, a multiple of 8 up to 2^24 (checked by the entry).
+- `count` (default `false`): Return the counts per bit (uint32 words) instead of the packed bits.
+- `include_chirality` (default `false`): Only False is supported (refused in the door's words by the entry).
+- `include_redundant_environments` (default `false`): Count every atom's environment at every radius, repeats included.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (fingerprints, counts).
+"""
+morgan_fingerprint(molecules; radius = Mojolearn._UNSET, fp_size = Mojolearn._UNSET, count = Mojolearn._UNSET, include_chirality = Mojolearn._UNSET, include_redundant_environments = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_chem_morgan_fingerprint, (molecules = molecules,), (radius = radius, fp_size = fp_size, count = count, include_chirality = include_chirality, include_redundant_environments = include_redundant_environments, device = device), kwargs)
+
+"""
+    path_fingerprint(molecules; min_path, max_path, fp_size, count, branched_paths, device, kwargs...)
+
+Path (topological, Daylight-style) fingerprints of linear paths: packed bits, or the counts per bit with count=True.
+
+- `molecules`: an array (text).
+- `min_path` (default `1`): Shortest path, in bonds (checked by the entry with max_path: chem_check_paths).
+- `max_path` (default `7`): Longest path, in bonds (at most 16).
+- `fp_size` (default `2048`): Number of bits, a multiple of 8 up to 2^24 (checked by the entry).
+- `count` (default `false`): Return the counts per bit (uint32 words) instead of the packed bits.
+- `branched_paths` (default `false`): Only False (linear paths) is supported (refused in the door's words by the entry).
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (fingerprints, counts).
+"""
+path_fingerprint(molecules; min_path = Mojolearn._UNSET, max_path = Mojolearn._UNSET, fp_size = Mojolearn._UNSET, count = Mojolearn._UNSET, branched_paths = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_chem_path_fingerprint, (molecules = molecules,), (min_path = min_path, max_path = max_path, fp_size = fp_size, count = count, branched_paths = branched_paths, device = device), kwargs)
+
+"""
+    molecular_descriptors(molecules; names, device, kwargs...)
+
+QSAR descriptors, one float32 row per molecule, in the columns of DESCRIPTOR_NAMES or of names.
+
+- `molecules`: an array (text).
+- `names`: an array (text), optional.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (values).
+"""
+molecular_descriptors(molecules; names = nothing, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_chem_molecular_descriptors, (molecules = molecules, names = names), (device = device,), kwargs)
+
+"""
+    butina_clustering(fingerprints; dist_thresh, reordering, metric, device, kwargs...)
+
+Butina (Taylor-Butina) clustering of fingerprints: the members of each cluster, its centroid first, the clusters in the order they open.
+
+- `fingerprints`: an array (labels/U8).
+- `dist_thresh` (required): Largest distance between neighbours, from 0 to 1 (checked by the entry).
+- `reordering` (default `false`): Only False is supported (refused in the door's words by the entry).
+- `metric` (default `"tanimoto"`): 'tanimoto', 'jaccard' or 'minmax' (lent as text; the entry reads it with neighbors/fp_run.mojo fp_metric_word).
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (members, offsets).
+"""
+butina_clustering(fingerprints; dist_thresh, reordering = Mojolearn._UNSET, metric = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_chem_butina_clustering, (fingerprints = fingerprints,), (dist_thresh = dist_thresh, reordering = reordering, metric = metric, device = device), kwargs)
+
+"""
+    maxmin_pick(fingerprints; pick_size, first_picks, seed, metric, device, kwargs...)
+
+MaxMin diversity picking: each pick the fingerprint farthest from those picked so far.
+
+- `fingerprints`: an array (labels/U8).
+- `pick_size` (required): Number of fingerprints to pick, at most n_samples (checked by the entry).
+- `first_picks` (default `nothing`): Indices picked first, in this order (integers: a fraction is refused in operator.index's words, bindings/chem_door.mojo:455 `_int`; lent as float64 words, each checked by the entry: chem_check_first_pick). An integral float (1.0) cannot be told from 1 in a NUMBERS value: refused once the INTEGERS value kind lands (audit-p3-f6b-RESULT.md SN-INTS).
+- `seed` (default `nothing`): Seed of the first random pick; None uses 0, so calls repeat (checked by the entry: chem_check_seed).
+- `metric` (default `"tanimoto"`): 'tanimoto', 'jaccard' or 'minmax' (lent as text; the entry reads it with neighbors/fp_run.mojo fp_metric_word).
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (picks).
+"""
+maxmin_pick(fingerprints; pick_size, first_picks = Mojolearn._UNSET, seed = Mojolearn._UNSET, metric = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_chem_maxmin_pick, (fingerprints = fingerprints,), (pick_size = pick_size, first_picks = first_picks, seed = seed, metric = metric, device = device), kwargs)
+
+end # @eval chem
+
+@eval conformal begin
+
+"""
+    split_conformal_interval(y_pred, y_conformalize, y_pred_conformalize; confidence_level, conformity_score, sigma, sigma_conformalize, allow_infinite_bounds, device, kwargs...)
+
+Split conformal prediction intervals for regression (MAPIE's split method).
+
+- `y_pred`: an array (F64).
+- `y_conformalize`: an array (F64).
+- `y_pred_conformalize`: an array (F64).
+- `sigma`: an array (F64), optional.
+- `sigma_conformalize`: an array (F64), optional.
+- `confidence_level` (default `0.9`): Target coverage, each level strictly between 0 and 1 (checked by the entry in the door's words); several levels give several intervals.
+- `conformity_score` (default `"absolute"`): 'absolute': |y - y_pred|; 'residual_normalized': |y - y_pred| / sigma.
+- `allow_infinite_bounds` (default `false`): True: infinite bounds when a level asks more coverage than the rows certify; False: the largest score.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (intervals).
+"""
+split_conformal_interval(y_pred, y_conformalize, y_pred_conformalize; confidence_level = Mojolearn._UNSET, conformity_score = Mojolearn._UNSET, sigma = nothing, sigma_conformalize = nothing, allow_infinite_bounds = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_conformal_split_conformal_interval, (y_pred = y_pred, y_conformalize = y_conformalize, y_pred_conformalize = y_pred_conformalize, sigma = sigma, sigma_conformalize = sigma_conformalize), (confidence_level = confidence_level, conformity_score = conformity_score, allow_infinite_bounds = allow_infinite_bounds, device = device), kwargs)
+
+"""
+    split_conformal_set(y_pred_proba, y_conformalize, y_pred_proba_conformalize; confidence_level, conformity_score, include_last_label, k_reg, lambda_reg, random_state, device, kwargs...)
+
+Split conformal prediction sets for classification (LAC, APS, RAPS).
+
+- `y_pred_proba`: an array (F64).
+- `y_conformalize`: an array (F64).
+- `y_pred_proba_conformalize`: an array (F64).
+- `confidence_level` (default `0.9`): Target coverage, each level strictly between 0 and 1.
+- `conformity_score` (default `"lac"`): 'lac', 'aps' or 'raps'.
+- `include_last_label` (default `true`): APS / RAPS: True, False or 'randomized' (packed 1, 0, 2: conformal/classify.mojo LAST_TRUE, LAST_FALSE, LAST_RANDOMIZED).
+- `k_reg` (default `nothing`): RAPS: the rank after which the penalty applies; None estimates it per level.
+- `lambda_reg` (default `0.01`): RAPS: the penalty per rank past k_reg.
+- `random_state` (default `nothing`): Seed of include_last_label='randomized' (read only then, as the door); None draws a seed from the operating system.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (sets).
+"""
+split_conformal_set(y_pred_proba, y_conformalize, y_pred_proba_conformalize; confidence_level = Mojolearn._UNSET, conformity_score = Mojolearn._UNSET, include_last_label = Mojolearn._UNSET, k_reg = Mojolearn._UNSET, lambda_reg = Mojolearn._UNSET, random_state = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_conformal_split_conformal_set, (y_pred_proba = y_pred_proba, y_conformalize = y_conformalize, y_pred_proba_conformalize = y_pred_proba_conformalize), (confidence_level = confidence_level, conformity_score = conformity_score, include_last_label = include_last_label, k_reg = k_reg, lambda_reg = lambda_reg, random_state = random_state, device = device), kwargs)
+
+"""
+    regression_coverage_score(y_true, y_intervals; device, kwargs...)
+
+Share of rows whose target lies inside its interval, per confidence level (MAPIE's metric).
+
+- `y_true`: an array (F64).
+- `y_intervals`: an array (F64).
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (coverage).
+"""
+regression_coverage_score(y_true, y_intervals; device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_conformal_regression_coverage_score, (y_true = y_true, y_intervals = y_intervals), (device = device,), kwargs)
+
+"""
+    regression_mean_width_score(y_intervals; device, kwargs...)
+
+Mean interval width (upper minus lower bound), per confidence level (MAPIE's metric).
+
+- `y_intervals`: an array (F64).
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (width).
+"""
+regression_mean_width_score(y_intervals; device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_conformal_regression_mean_width_score, (y_intervals = y_intervals,), (device = device,), kwargs)
+
+"""
+    classification_coverage_score(y_true, y_pred_set; device, kwargs...)
+
+Share of rows whose true class is in its prediction set, per confidence level (MAPIE's metric).
+
+- `y_true`: an array (F64).
+- `y_pred_set`: an array (U8).
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (coverage).
+"""
+classification_coverage_score(y_true, y_pred_set; device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_conformal_classification_coverage_score, (y_true = y_true, y_pred_set = y_pred_set), (device = device,), kwargs)
+
+"""
+    classification_mean_width_score(y_pred_set; device, kwargs...)
+
+Mean prediction-set size, per confidence level (MAPIE's metric).
+
+- `y_pred_set`: an array (U8).
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (width).
+"""
+classification_mean_width_score(y_pred_set; device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_conformal_classification_mean_width_score, (y_pred_set = y_pred_set,), (device = device,), kwargs)
+
+"""
+    conformal_folds(; n_samples, n_splits, random_state, device, kwargs...)
+
+The fold of every row for cross-conformal prediction (KFold(shuffle=True) sizes, a counter-based shuffle).
+
+- `n_samples` (required): The number of rows.
+- `n_splits` (default `5`): Between 2 and n_samples; -1 (or n_samples) is leave-one-out (checked by the entry in the door's words).
+- `random_state` (default `nothing`): Seed of the shuffle (read only when the folds are not leave-one-out, as the door); None draws one from the operating system.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (folds).
+"""
+conformal_folds(; n_samples, n_splits = Mojolearn._UNSET, random_state = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_conformal_conformal_folds, NamedTuple(), (n_samples = n_samples, n_splits = n_splits, random_state = random_state, device = device), kwargs)
+
+"""
+    cross_conformal_interval(y_true, y_pred_oof, folds, y_pred_folds; y_pred, confidence_level, method, allow_infinite_bounds, device, kwargs...)
+
+Cross-conformal (CV+, jackknife+) prediction intervals from out-of-fold predictions.
+
+- `y_true`: an array (F64).
+- `y_pred_oof`: an array (F64).
+- `folds`: an array (F64).
+- `y_pred_folds`: an array (F64).
+- `y_pred`: an array (F64), optional.
+- `confidence_level` (default `0.9`): Target coverage, each level strictly between 0 and 1.
+- `method` (default `"plus"`): 'plus' (CV+, jackknife+), 'minmax' or 'base'.
+- `allow_infinite_bounds` (default `false`): True: infinite bounds when a level needs more rows than were given; False: the extreme value.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (intervals).
+"""
+cross_conformal_interval(y_true, y_pred_oof, folds, y_pred_folds; y_pred = nothing, confidence_level = Mojolearn._UNSET, method = Mojolearn._UNSET, allow_infinite_bounds = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_conformal_cross_conformal_interval, (y_true = y_true, y_pred_oof = y_pred_oof, folds = folds, y_pred_folds = y_pred_folds, y_pred = y_pred), (confidence_level = confidence_level, method = method, allow_infinite_bounds = allow_infinite_bounds, device = device), kwargs)
+
+"""
+    conformalized_quantile_interval(y_pred_low, y_pred_high, y_conformalize, y_pred_low_conformalize, y_pred_high_conformalize; confidence_level, symmetric_correction, allow_infinite_bounds, device, kwargs...)
+
+Conformalized quantile regression (CQR) intervals from a lower and an upper quantile model's predictions.
+
+- `y_pred_low`: an array (F64).
+- `y_pred_high`: an array (F64).
+- `y_conformalize`: an array (F64).
+- `y_pred_low_conformalize`: an array (F64).
+- `y_pred_high_conformalize`: an array (F64).
+- `confidence_level` (default `0.9`): One level, strictly between 0 and 1 (checked by the entry in the door's words).
+- `symmetric_correction` (default `false`): True: one correction on both ends; False: each end its own.
+- `allow_infinite_bounds` (default `false`): True: infinite bounds when the level needs more rows than were given; False: the largest score.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (intervals).
+"""
+conformalized_quantile_interval(y_pred_low, y_pred_high, y_conformalize, y_pred_low_conformalize, y_pred_high_conformalize; confidence_level = Mojolearn._UNSET, symmetric_correction = Mojolearn._UNSET, allow_infinite_bounds = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_conformal_conformalized_quantile_interval, (y_pred_low = y_pred_low, y_pred_high = y_pred_high, y_conformalize = y_conformalize, y_pred_low_conformalize = y_pred_low_conformalize, y_pred_high_conformalize = y_pred_high_conformalize), (confidence_level = confidence_level, symmetric_correction = symmetric_correction, allow_infinite_bounds = allow_infinite_bounds, device = device), kwargs)
+
+"""
+    adaptive_conformal_interval(y_true, y_pred; confidence_level, gamma, window, device, kwargs...)
+
+Adaptive conformal inference (ACI) for a time series of predictions.
+
+- `y_true`: an array (F64).
+- `y_pred`: an array (F64).
+- `confidence_level` (default `0.9`): The target coverage, strictly between 0 and 1.
+- `gamma` (default `0.005`): The step size of the level's update.
+- `window` (default `nothing`): How many earlier steps' residuals each step ranks; None ranks every earlier step.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (y_pred_intervals, alpha).
+"""
+adaptive_conformal_interval(y_true, y_pred; confidence_level = Mojolearn._UNSET, gamma = Mojolearn._UNSET, window = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_conformal_adaptive_conformal_interval, (y_true = y_true, y_pred = y_pred), (confidence_level = confidence_level, gamma = gamma, window = window, device = device), kwargs)
+
+end # @eval conformal
+
+@eval covariance begin
+
+"""
+    empirical_covariance(X; assume_centered, kwargs...)
+
+Maximum likelihood covariance estimator: the covariance of X's rows with divisor n_samples.
+
+- `X`: an array (F32).
+- `assume_centered` (default `false`): True: X is taken as centred (the covariance is X'X / n).
+
+Returns its output, or a NamedTuple of its outputs by name (covariance).
+"""
+empirical_covariance(X; assume_centered = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_covariance_empirical_covariance, (X = X,), (assume_centered = assume_centered,), kwargs)
+
+"""
+    shrunk_covariance(emp_cov; shrinkage, kwargs...)
+
+Shrink a covariance towards a scaled identity: (1 - shrinkage) emp_cov + shrinkage trace(emp_cov) / d I.
+
+- `emp_cov`: an array (F32).
+- `shrinkage` (default `0.1`): The shrinkage coefficient in [0, 1].
+
+Returns its output, or a NamedTuple of its outputs by name (shrunk_cov).
+"""
+shrunk_covariance(emp_cov; shrinkage = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_covariance_shrunk_covariance, (emp_cov = emp_cov,), (shrinkage = shrinkage,), kwargs)
+
+"""
+    ledoit_wolf(X; assume_centered, block_size, kwargs...)
+
+The Ledoit-Wolf shrunk covariance of X and its shrinkage coefficient.
+
+- `X`: an array (F32).
+- `assume_centered` (default `false`): True: X is taken as centred.
+- `block_size` (default `1000`): Accepted for scikit-learn compatibility (a memory bound there); the result does not depend on it.
+
+Returns its output, or a NamedTuple of its outputs by name (shrunk_cov, shrinkage).
+"""
+ledoit_wolf(X; assume_centered = Mojolearn._UNSET, block_size = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_covariance_ledoit_wolf, (X = X,), (assume_centered = assume_centered, block_size = block_size), kwargs)
+
+"""
+    ledoit_wolf_shrinkage(X; assume_centered, block_size, kwargs...)
+
+The Ledoit-Wolf shrinkage coefficient of X.
+
+- `X`: an array (F32).
+- `assume_centered` (default `false`): True: X is taken as centred.
+- `block_size` (default `1000`): Accepted for scikit-learn compatibility; the result does not depend on it.
+
+Returns its output, or a NamedTuple of its outputs by name (shrinkage).
+"""
+ledoit_wolf_shrinkage(X; assume_centered = Mojolearn._UNSET, block_size = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_covariance_ledoit_wolf_shrinkage, (X = X,), (assume_centered = assume_centered, block_size = block_size), kwargs)
+
+"""
+    oas(X; assume_centered, kwargs...)
+
+The Oracle Approximating Shrinkage covariance of X and its shrinkage coefficient.
+
+- `X`: an array (F32).
+- `assume_centered` (default `false`): True: X is taken as centred.
+
+Returns its output, or a NamedTuple of its outputs by name (shrunk_cov, shrinkage).
+"""
+oas(X; assume_centered = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_covariance_oas, (X = X,), (assume_centered = assume_centered,), kwargs)
+
+"""
+    log_likelihood(emp_cov, precision; kwargs...)
+
+The Gaussian log-likelihood of an empirical covariance under a precision matrix.
+
+- `emp_cov`: an array (F32).
+- `precision`: an array (F32).
+
+Returns its output, or a NamedTuple of its outputs by name (log_likelihood).
+"""
+log_likelihood(emp_cov, precision; kwargs...) = Mojolearn._function_call(Mojolearn._F_covariance_log_likelihood, (emp_cov = emp_cov, precision = precision), NamedTuple(), kwargs)
+
+end # @eval covariance
+
 @eval ensemble begin
 
 """
@@ -193,3 +3100,4576 @@ Returns its output, or a NamedTuple of its outputs by name (learning_rate, has_r
 catboost_auto_learning_rate(; loss, n_rows, iterations, use_best_model, boost_from_average, table = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_ensemble_catboost_auto_learning_rate, NamedTuple(), (loss = loss, n_rows = n_rows, iterations = iterations, use_best_model = use_best_model, boost_from_average = boost_from_average, table = table), kwargs)
 
 end # @eval ensemble
+
+@eval fft begin
+
+"""
+    fft(a; n, axis, norm, out, device, pairs, kwargs...)
+
+One-dimensional discrete Fourier transform (numpy.fft.fft): a cropped or zero-padded to n along axis, scaled by norm. The result is complex64 (float32 (re, im) pairs, a last axis of 2, with pairs=True).
+
+- `a`: an array (F32/C64).
+- `out`: an array (F32/C64), optional.
+- `n` (default `nothing`): Length of the transform: a is cropped or zero-padded along axis to n; None is its length.
+- `axis` (default `-1`): Axis to transform (negative counts from the last).
+- `norm` (default `nothing`): Scaling: 'backward' (None) does not scale the forward transform, 'ortho' scales by 1/sqrt(n), 'forward' by 1/n.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column; another column is refused naming the library that serves it.
+- `pairs` (default `false`): True: a is complex, its last axis of 2 holding (re, im).
+
+Returns its output, or a NamedTuple of its outputs by name (result).
+"""
+fft(a; n = Mojolearn._UNSET, axis = Mojolearn._UNSET, norm = Mojolearn._UNSET, out = nothing, device = Mojolearn._UNSET, pairs = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_fft_fft, (a = a, out = out), (n = n, axis = axis, norm = norm, device = device, pairs = pairs), kwargs)
+
+"""
+    ifft(a; n, axis, norm, out, device, pairs, kwargs...)
+
+One-dimensional inverse discrete Fourier transform (numpy.fft.ifft); the default norm scales by 1/n, so ifft(fft(a)) returns a to float32 rounding.
+
+- `a`: an array (F32/C64).
+- `out`: an array (F32/C64), optional.
+- `n` (default `nothing`): Length of the transform; None is a's length along axis.
+- `axis` (default `-1`): Axis to transform.
+- `norm` (default `nothing`): Scaling: 'backward' (None) scales the inverse by 1/n, 'ortho' by 1/sqrt(n), 'forward' not at all.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+- `pairs` (default `false`): True: a is complex, its last axis of 2 holding (re, im).
+
+Returns its output, or a NamedTuple of its outputs by name (result).
+"""
+ifft(a; n = Mojolearn._UNSET, axis = Mojolearn._UNSET, norm = Mojolearn._UNSET, out = nothing, device = Mojolearn._UNSET, pairs = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_fft_ifft, (a = a, out = out), (n = n, axis = axis, norm = norm, device = device, pairs = pairs), kwargs)
+
+"""
+    rfft(a; n, axis, norm, out, device, pairs, kwargs...)
+
+Discrete Fourier transform of real input (numpy.fft.rfft): the n // 2 + 1 non-negative frequency terms along axis, complex.
+
+- `a`: an array (F32/C64).
+- `out`: an array (F32/C64), optional.
+- `n` (default `nothing`): Number of real points transformed; None is a's length along axis.
+- `axis` (default `-1`): Axis to transform.
+- `norm` (default `nothing`): Scaling, as for fft.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+- `pairs` (default `false`): True: the complex result is float32 with a last axis of 2 (re, im) (and out is float32 of that shape); False: complex64.
+
+Returns its output, or a NamedTuple of its outputs by name (result).
+"""
+rfft(a; n = Mojolearn._UNSET, axis = Mojolearn._UNSET, norm = Mojolearn._UNSET, out = nothing, device = Mojolearn._UNSET, pairs = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_fft_rfft, (a = a, out = out), (n = n, axis = axis, norm = norm, device = device, pairs = pairs), kwargs)
+
+"""
+    irfft(a; n, axis, norm, out, device, pairs, kwargs...)
+
+Inverse of rfft (numpy.fft.irfft): the real result of length n along axis (default 2 (m - 1) for m input terms).
+
+- `a`: an array (F32/C64).
+- `out`: an array (F32/C64), optional.
+- `n` (default `nothing`): Length of the real output; None is 2 (m - 1).
+- `axis` (default `-1`): Axis to transform.
+- `norm` (default `nothing`): Scaling: 'backward' (None) scales by 1/n.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+- `pairs` (default `false`): True: a is complex, its last axis of 2 holding (re, im).
+
+Returns its output, or a NamedTuple of its outputs by name (result).
+"""
+irfft(a; n = Mojolearn._UNSET, axis = Mojolearn._UNSET, norm = Mojolearn._UNSET, out = nothing, device = Mojolearn._UNSET, pairs = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_fft_irfft, (a = a, out = out), (n = n, axis = axis, norm = norm, device = device, pairs = pairs), kwargs)
+
+"""
+    hfft(a; n, axis, norm, out, device, pairs, kwargs...)
+
+Transform of a Hermitian-symmetric signal given by its first half (numpy.fft.hfft): irfft of conj(a) with the norm's direction swapped; real result.
+
+- `a`: an array (F32/C64).
+- `out`: an array (F32/C64), optional.
+- `n` (default `nothing`): Length of the real output; None is 2 (m - 1).
+- `axis` (default `-1`): Axis to transform.
+- `norm` (default `nothing`): Scaling: the default 'backward' does not scale.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+- `pairs` (default `false`): True: a is complex, its last axis of 2 holding (re, im).
+
+Returns its output, or a NamedTuple of its outputs by name (result).
+"""
+hfft(a; n = Mojolearn._UNSET, axis = Mojolearn._UNSET, norm = Mojolearn._UNSET, out = nothing, device = Mojolearn._UNSET, pairs = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_fft_hfft, (a = a, out = out), (n = n, axis = axis, norm = norm, device = device, pairs = pairs), kwargs)
+
+"""
+    ihfft(a; n, axis, norm, out, device, pairs, kwargs...)
+
+Inverse of hfft (numpy.fft.ihfft): conj(rfft(a, n)) with the norm's direction swapped; the n // 2 + 1 complex terms.
+
+- `a`: an array (F32/C64).
+- `out`: an array (F32/C64), optional.
+- `n` (default `nothing`): Number of real points transformed; None is a's length along axis.
+- `axis` (default `-1`): Axis to transform.
+- `norm` (default `nothing`): Scaling: the default 'backward' scales by 1/n.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+- `pairs` (default `false`): True: the complex result is float32 with a last axis of 2 (re, im) (and out is float32 of that shape); False: complex64.
+
+Returns its output, or a NamedTuple of its outputs by name (result).
+"""
+ihfft(a; n = Mojolearn._UNSET, axis = Mojolearn._UNSET, norm = Mojolearn._UNSET, out = nothing, device = Mojolearn._UNSET, pairs = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_fft_ihfft, (a = a, out = out), (n = n, axis = axis, norm = norm, device = device, pairs = pairs), kwargs)
+
+"""
+    fftn(a; s, axes, norm, out, device, pairs, kwargs...)
+
+N-dimensional discrete Fourier transform (numpy.fft.fftn): each of axes cropped or zero-padded to s; by default every axis.
+
+- `a`: an array (F32/C64).
+- `out`: an array (F32/C64), optional.
+- `s` (default `nothing`): Lengths of the transform along axes (-1 keeps the input's); None is the input's lengths.
+- `axes` (default `nothing`): Axes to transform; None is the last len(s) axes, or every axis without s. An axis named twice is transformed twice.
+- `norm` (default `nothing`): Scaling over the product of the transformed lengths.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+- `pairs` (default `false`): True: a is complex, its last axis of 2 holding (re, im) (that axis is not counted by axes).
+
+Returns its output, or a NamedTuple of its outputs by name (result).
+"""
+fftn(a; s = Mojolearn._UNSET, axes = Mojolearn._UNSET, norm = Mojolearn._UNSET, out = nothing, device = Mojolearn._UNSET, pairs = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_fft_fftn, (a = a, out = out), (s = s, axes = axes, norm = norm, device = device, pairs = pairs), kwargs)
+
+"""
+    ifftn(a; s, axes, norm, out, device, pairs, kwargs...)
+
+N-dimensional inverse discrete Fourier transform (numpy.fft.ifftn); takes the parameters of fftn.
+
+- `a`: an array (F32/C64).
+- `out`: an array (F32/C64), optional.
+- `s` (default `nothing`): Lengths along axes, as for fftn.
+- `axes` (default `nothing`): Axes to transform, as for fftn.
+- `norm` (default `nothing`): Scaling over the product of the transformed lengths.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+- `pairs` (default `false`): True: a is complex, its last axis of 2 holding (re, im).
+
+Returns its output, or a NamedTuple of its outputs by name (result).
+"""
+ifftn(a; s = Mojolearn._UNSET, axes = Mojolearn._UNSET, norm = Mojolearn._UNSET, out = nothing, device = Mojolearn._UNSET, pairs = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_fft_ifftn, (a = a, out = out), (s = s, axes = axes, norm = norm, device = device, pairs = pairs), kwargs)
+
+"""
+    rfftn(a; s, axes, norm, out, device, pairs, kwargs...)
+
+N-dimensional discrete Fourier transform of real input (numpy.fft.rfftn): the last of axes as rfft (s[-1] // 2 + 1 terms), the others as fft.
+
+- `a`: an array (F32/C64).
+- `out`: an array (F32/C64), optional.
+- `s` (default `nothing`): Lengths along axes, as for fftn.
+- `axes` (default `nothing`): Axes to transform, as for fftn; the last one is transformed as by rfft.
+- `norm` (default `nothing`): Scaling over the product of the transformed lengths.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+- `pairs` (default `false`): True: the complex result is float32 with a last axis of 2 (re, im) (and out is float32 of that shape); False: complex64.
+
+Returns its output, or a NamedTuple of its outputs by name (result).
+"""
+rfftn(a; s = Mojolearn._UNSET, axes = Mojolearn._UNSET, norm = Mojolearn._UNSET, out = nothing, device = Mojolearn._UNSET, pairs = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_fft_rfftn, (a = a, out = out), (s = s, axes = axes, norm = norm, device = device, pairs = pairs), kwargs)
+
+"""
+    irfftn(a; s, axes, norm, out, device, pairs, kwargs...)
+
+Inverse of rfftn (numpy.fft.irfftn): s gives the real output's lengths along axes; by default the input's, except the last, 2 (m - 1).
+
+- `a`: an array (F32/C64).
+- `out`: an array (F32/C64), optional.
+- `s` (default `nothing`): Lengths of the real output along axes.
+- `axes` (default `nothing`): Axes to transform, as for fftn; the last one is transformed as by irfft.
+- `norm` (default `nothing`): Scaling over the product of the transformed lengths.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+- `pairs` (default `false`): True: a is complex, its last axis of 2 holding (re, im).
+
+Returns its output, or a NamedTuple of its outputs by name (result).
+"""
+irfftn(a; s = Mojolearn._UNSET, axes = Mojolearn._UNSET, norm = Mojolearn._UNSET, out = nothing, device = Mojolearn._UNSET, pairs = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_fft_irfftn, (a = a, out = out), (s = s, axes = axes, norm = norm, device = device, pairs = pairs), kwargs)
+
+"""
+    fft2(a; s, axes, norm, out, device, pairs, kwargs...)
+
+Two-dimensional discrete Fourier transform (numpy.fft.fft2): fftn over the last two axes by default.
+
+- `a`: an array (F32/C64).
+- `out`: an array (F32/C64), optional.
+- `s` (default `nothing`): Lengths along axes, as for fftn.
+- `axes` (default `[-2, -1]`): Axes to transform; (-2, -1) by default, None every axis.
+- `norm` (default `nothing`): Scaling over the product of the transformed lengths.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+- `pairs` (default `false`): True: a is complex, its last axis of 2 holding (re, im).
+
+Returns its output, or a NamedTuple of its outputs by name (result).
+"""
+fft2(a; s = Mojolearn._UNSET, axes = Mojolearn._UNSET, norm = Mojolearn._UNSET, out = nothing, device = Mojolearn._UNSET, pairs = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_fft_fft2, (a = a, out = out), (s = s, axes = axes, norm = norm, device = device, pairs = pairs), kwargs)
+
+"""
+    ifft2(a; s, axes, norm, out, device, pairs, kwargs...)
+
+Two-dimensional inverse discrete Fourier transform (numpy.fft.ifft2): ifftn over the last two axes by default.
+
+- `a`: an array (F32/C64).
+- `out`: an array (F32/C64), optional.
+- `s` (default `nothing`): Lengths along axes.
+- `axes` (default `[-2, -1]`): Axes to transform; (-2, -1) by default.
+- `norm` (default `nothing`): Scaling over the product of the transformed lengths.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+- `pairs` (default `false`): True: a is complex, its last axis of 2 holding (re, im).
+
+Returns its output, or a NamedTuple of its outputs by name (result).
+"""
+ifft2(a; s = Mojolearn._UNSET, axes = Mojolearn._UNSET, norm = Mojolearn._UNSET, out = nothing, device = Mojolearn._UNSET, pairs = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_fft_ifft2, (a = a, out = out), (s = s, axes = axes, norm = norm, device = device, pairs = pairs), kwargs)
+
+"""
+    rfft2(a; s, axes, norm, out, device, pairs, kwargs...)
+
+Two-dimensional discrete Fourier transform of real input (numpy.fft.rfft2): rfftn over the last two axes by default.
+
+- `a`: an array (F32/C64).
+- `out`: an array (F32/C64), optional.
+- `s` (default `nothing`): Lengths along axes.
+- `axes` (default `[-2, -1]`): Axes to transform; (-2, -1) by default.
+- `norm` (default `nothing`): Scaling over the product of the transformed lengths.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+- `pairs` (default `false`): True: the complex result is float32 with a last axis of 2 (re, im) (and out is float32 of that shape); False: complex64.
+
+Returns its output, or a NamedTuple of its outputs by name (result).
+"""
+rfft2(a; s = Mojolearn._UNSET, axes = Mojolearn._UNSET, norm = Mojolearn._UNSET, out = nothing, device = Mojolearn._UNSET, pairs = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_fft_rfft2, (a = a, out = out), (s = s, axes = axes, norm = norm, device = device, pairs = pairs), kwargs)
+
+"""
+    irfft2(a; s, axes, norm, out, device, pairs, kwargs...)
+
+Inverse of rfft2 (numpy.fft.irfft2): irfftn over the last two axes by default.
+
+- `a`: an array (F32/C64).
+- `out`: an array (F32/C64), optional.
+- `s` (default `nothing`): Lengths of the real output along axes.
+- `axes` (default `[-2, -1]`): Axes to transform; (-2, -1) by default.
+- `norm` (default `nothing`): Scaling over the product of the transformed lengths.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+- `pairs` (default `false`): True: a is complex, its last axis of 2 holding (re, im).
+
+Returns its output, or a NamedTuple of its outputs by name (result).
+"""
+irfft2(a; s = Mojolearn._UNSET, axes = Mojolearn._UNSET, norm = Mojolearn._UNSET, out = nothing, device = Mojolearn._UNSET, pairs = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_fft_irfft2, (a = a, out = out), (s = s, axes = axes, norm = norm, device = device, pairs = pairs), kwargs)
+
+"""
+    fftfreq(; n, d, device, kwargs...)
+
+Sample frequencies of fft (numpy.fft.fftfreq): [0, 1, ..., (n - 1) // 2, -(n // 2), ..., -1] / (d n), float32 of length n.
+
+- `n` (required): Window length, 1 .. 2**30.
+- `d` (default `1.0`): Sample spacing (not zero).
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (result).
+"""
+fftfreq(; n, d = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_fft_fftfreq, NamedTuple(), (n = n, d = d, device = device), kwargs)
+
+"""
+    rfftfreq(; n, d, device, kwargs...)
+
+Sample frequencies of rfft (numpy.fft.rfftfreq): [0, 1, ..., n // 2] / (d n), float32 of length n // 2 + 1.
+
+- `n` (required): Window length, 1 .. 2**30.
+- `d` (default `1.0`): Sample spacing (not zero).
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (result).
+"""
+rfftfreq(; n, d = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_fft_rfftfreq, NamedTuple(), (n = n, d = d, device = device), kwargs)
+
+"""
+    fftshift(x; axes, device, kwargs...)
+
+Shift the zero-frequency term to the centre (numpy.fft.fftshift): each of axes rolled by len // 2; by default every axis.
+
+- `x`: an array (F32/C64).
+- `axes` (default `nothing`): Axes to shift, by len // 2 each: one int, a sequence, or None for every axis.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (result).
+"""
+fftshift(x; axes = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_fft_fftshift, (x = x,), (axes = axes, device = device), kwargs)
+
+"""
+    ifftshift(x; axes, device, kwargs...)
+
+Inverse of fftshift (numpy.fft.ifftshift): each of axes rolled by len - len // 2.
+
+- `x`: an array (F32/C64).
+- `axes` (default `nothing`): Axes to shift: one int, a sequence, or None for every axis.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (result).
+"""
+ifftshift(x; axes = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_fft_ifftshift, (x = x,), (axes = axes, device = device), kwargs)
+
+end # @eval fft
+
+@eval image begin
+
+"""
+    resize(image; output_shape, order, mode, cval, clip, preserve_range, anti_aliasing, anti_aliasing_sigma, convention, resample, box, reducing_gap, numeric_mode, device, kwargs...)
+
+Resize an image or a volume to output_shape (skimage.transform.resize; convention 'pil' Pillow's Image.resize, 'area' window means).
+
+- `image`: an array (labels).
+- `output_shape` (required): The output's lengths; one fewer than the image's axes keeps the last (channel) axis.
+- `order` (default `nothing`): Spline order 0 to 5 (None: 1; checked by the entry in skimage's words).
+- `mode` (default `"reflect"`): How the input is extended beyond its edges (skimage only): 'constant', 'edge', 'symmetric', 'reflect' or 'wrap', read by the entry (skimage's words for another name; under 'pil' / 'area' any name but 'reflect' is a skimage option).
+- `cval` (default `0.0`): The value outside the edges under mode='constant'.
+- `clip` (default `true`): Clip the output to the input's range.
+- `preserve_range` (default `false`): Keep an integer image's values instead of scaling them to [0, 1] or [-1, 1].
+- `anti_aliasing` (default `nothing`): Gaussian smoothing before downsampling (None: when an axis shrinks, unless an integer image with order 0); a number is read by its truth.
+- `anti_aliasing_sigma` (default `nothing`): The Gaussian's standard deviation, one or one per axis (None: max(0, (factor - 1) / 2)); read, and a str / bool refused, only when anti-aliasing applies (the door's order).
+- `convention` (default `"skimage"`): Whose arithmetic to follow: 'skimage', 'pil' or 'area'.
+- `resample` (default `nothing`): Pillow's filter ('pil' only): a name or Pillow's code 0 to 5 (None: 'bicubic'); the form word tells a name from an int.
+- `box` (default `nothing`): The source region ('pil' only): (left, upper, right, lower) for a 2-D image, else (start, stop) per resized axis; a value that is no sequence is refused by the entry in the door's words at the door's point.
+- `reducing_gap` (default `nothing`): Pillow's two-step resize factor ('pil' only), at least 1.0 (a NaN is refused); None: one step.
+- `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (out).
+"""
+resize(image; output_shape, order = Mojolearn._UNSET, mode = Mojolearn._UNSET, cval = Mojolearn._UNSET, clip = Mojolearn._UNSET, preserve_range = Mojolearn._UNSET, anti_aliasing = Mojolearn._UNSET, anti_aliasing_sigma = Mojolearn._UNSET, convention = Mojolearn._UNSET, resample = Mojolearn._UNSET, box = Mojolearn._UNSET, reducing_gap = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_image_resize, (image = image,), (output_shape = output_shape, order = order, mode = mode, cval = cval, clip = clip, preserve_range = preserve_range, anti_aliasing = anti_aliasing, anti_aliasing_sigma = anti_aliasing_sigma, convention = convention, resample = resample, box = box, reducing_gap = reducing_gap, numeric_mode = numeric_mode, device = device), kwargs)
+
+"""
+    rescale(image; scale, order, mode, cval, clip, preserve_range, anti_aliasing, anti_aliasing_sigma, channel_axis, numeric_mode, device, kwargs...)
+
+Scale an image or a volume by scale (skimage.transform.rescale).
+
+- `image`: an array (labels).
+- `scale` (required): One factor for every spatial axis, or one per spatial axis (a one-item sequence is one factor, as Python reads it).
+- `order` (default `nothing`): Spline order 0 to 5 (None: 1).
+- `mode` (default `"reflect"`): How the input is extended beyond its edges: 'constant', 'edge', 'symmetric', 'reflect' or 'wrap' (read by the entry with skimage's words).
+- `cval` (default `0.0`): The value outside the edges under mode='constant'.
+- `clip` (default `true`): Clip the output to the input's range.
+- `preserve_range` (default `false`): Keep an integer image's values.
+- `anti_aliasing` (default `nothing`): Gaussian smoothing before downsampling (None: when an axis shrinks); a number is read by its truth.
+- `anti_aliasing_sigma` (default `nothing`): The Gaussian's standard deviation, one or one per axis; read only when anti-aliasing applies.
+- `channel_axis` (default `nothing`): The axis that holds channels; it is not scaled.
+- `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (out).
+"""
+rescale(image; scale, order = Mojolearn._UNSET, mode = Mojolearn._UNSET, cval = Mojolearn._UNSET, clip = Mojolearn._UNSET, preserve_range = Mojolearn._UNSET, anti_aliasing = Mojolearn._UNSET, anti_aliasing_sigma = Mojolearn._UNSET, channel_axis = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_image_rescale, (image = image,), (scale = scale, order = order, mode = mode, cval = cval, clip = clip, preserve_range = preserve_range, anti_aliasing = anti_aliasing, anti_aliasing_sigma = anti_aliasing_sigma, channel_axis = channel_axis, numeric_mode = numeric_mode, device = device), kwargs)
+
+"""
+    zoom(input; zoom, output, order, mode, cval, prefilter, grid_mode, numeric_mode, device, kwargs...)
+
+Zoom an array with spline interpolation (scipy.ndimage.zoom).
+
+- `input`: an array (labels).
+- `zoom` (required): The factor along each axis: a number for all, or a sequence of one per axis (a one-item sequence for a rank above 1 is refused, as scipy refuses it).
+- `output` (default `nothing`): Only None: the result is a new float32 array.
+- `order` (default `3`): Spline order 0 to 5 (checked by the entry in scipy's words).
+- `mode` (default `"constant"`): The boundary mode (scipy.ndimage's names).
+- `cval` (default `0.0`): The value outside the input for the constant modes.
+- `prefilter` (default `true`): Apply the spline prefilter first (orders above 1).
+- `grid_mode` (default `false`): True: the pixel edges stay aligned; False: the first and last samples.
+- `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (out).
+"""
+zoom(input; zoom, output = Mojolearn._UNSET, order = Mojolearn._UNSET, mode = Mojolearn._UNSET, cval = Mojolearn._UNSET, prefilter = Mojolearn._UNSET, grid_mode = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_image_zoom, (input = input,), (zoom = zoom, output = output, order = order, mode = mode, cval = cval, prefilter = prefilter, grid_mode = grid_mode, numeric_mode = numeric_mode, device = device), kwargs)
+
+"""
+    map_coordinates(input, coordinates; output, order, mode, cval, prefilter, numeric_mode, device, kwargs...)
+
+Interpolate an array at given coordinates (scipy.ndimage.map_coordinates).
+
+- `input`: an array (labels).
+- `coordinates`: an array (labels).
+- `output` (default `nothing`): Only None.
+- `order` (default `3`): Spline order 0 to 5.
+- `mode` (default `"constant"`): The boundary mode.
+- `cval` (default `0.0`): The value outside the input for the constant modes.
+- `prefilter` (default `true`): Apply the spline prefilter first (orders above 1).
+- `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (out).
+"""
+map_coordinates(input, coordinates; output = Mojolearn._UNSET, order = Mojolearn._UNSET, mode = Mojolearn._UNSET, cval = Mojolearn._UNSET, prefilter = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_image_map_coordinates, (input = input, coordinates = coordinates), (output = output, order = order, mode = mode, cval = cval, prefilter = prefilter, numeric_mode = numeric_mode, device = device), kwargs)
+
+"""
+    spline_filter(input; order, output, mode, numeric_mode, device, kwargs...)
+
+The multidimensional B-spline prefilter (scipy.ndimage.spline_filter).
+
+- `input`: an array (labels).
+- `order` (default `3`): Spline order 0 to 5; orders 0 and 1 return the input's values.
+- `output` (default `nothing`): Only None.
+- `mode` (default `"mirror"`): The boundary the coefficients assume.
+- `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (out).
+"""
+spline_filter(input; order = Mojolearn._UNSET, output = Mojolearn._UNSET, mode = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_image_spline_filter, (input = input,), (order = order, output = output, mode = mode, numeric_mode = numeric_mode, device = device), kwargs)
+
+"""
+    spline_filter1d(input; order, axis, output, mode, numeric_mode, device, kwargs...)
+
+The B-spline prefilter along one axis (scipy.ndimage.spline_filter1d).
+
+- `input`: an array (labels).
+- `order` (default `3`): Spline order 0 to 5.
+- `axis` (default `-1`): The axis to filter along.
+- `output` (default `nothing`): Only None.
+- `mode` (default `"mirror"`): The boundary the coefficients assume.
+- `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (out).
+"""
+spline_filter1d(input; order = Mojolearn._UNSET, axis = Mojolearn._UNSET, output = Mojolearn._UNSET, mode = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_image_spline_filter1d, (input = input,), (order = order, axis = axis, output = output, mode = mode, numeric_mode = numeric_mode, device = device), kwargs)
+
+"""
+    resample_to_spacing(data; current_spacing, new_spacing, is_seg, order, order_z, force_separate_z, separate_z_anisotropy_threshold, channel_axis, numeric_mode, device, kwargs...)
+
+Resample a volume from current_spacing to new_spacing as nnU-Net does (separate out-of-plane axis, label mode).
+
+- `data`: an array (labels).
+- `current_spacing` (required): The voxel size along each spatial axis: a number for all, or a sequence of one per spatial axis.
+- `new_spacing` (required): The target voxel size along each spatial axis: a number for all, or a sequence of one per spatial axis.
+- `is_seg` (default `false`): The values are segmentation labels.
+- `order` (default `3`): The interpolation order, 0 to 5.
+- `order_z` (default `0`): The order along a separately resampled axis.
+- `force_separate_z` (default `nothing`): True / False forces the decision (a number by its truth); None applies the anisotropy rule.
+- `separate_z_anisotropy_threshold` (default `3.0`): The anisotropy ratio above which one axis is resampled separately.
+- `channel_axis` (default `nothing`): The axis that holds channels.
+- `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (out).
+"""
+resample_to_spacing(data; current_spacing, new_spacing, is_seg = Mojolearn._UNSET, order = Mojolearn._UNSET, order_z = Mojolearn._UNSET, force_separate_z = Mojolearn._UNSET, separate_z_anisotropy_threshold = Mojolearn._UNSET, channel_axis = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_image_resample_to_spacing, (data = data,), (current_spacing = current_spacing, new_spacing = new_spacing, is_seg = is_seg, order = order, order_z = order_z, force_separate_z = force_separate_z, separate_z_anisotropy_threshold = separate_z_anisotropy_threshold, channel_axis = channel_axis, numeric_mode = numeric_mode, device = device), kwargs)
+
+end # @eval image
+
+@eval linalg begin
+
+"""
+    matmul(a, b; transpose_a, transpose_b, out, identical, device, kwargs...)
+
+Float32 matrix product op(a) @ op(b) under the profile mojolearn.identical.gemm.fp32.v1 (NN, NT, TN); by default the identical build is required.
+
+- `a`: an array (F32/F64/I32/I64/BF16/I8).
+- `b`: an array (F32/F64/I32/I64/BF16/I8).
+- `transpose_a` (default `false`): The stored a is the transpose of the left operand (OP_TN).
+- `transpose_b` (default `false`): The stored b is the transpose of the right operand (OP_NT); both flags together are refused.
+- `out` (default `nothing`): Python's destination buffer: in C, the dst of the output product.
+- `identical` (default `true`): Require the identical build (refused in another); False uses this library's build with no identity claim.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (product).
+"""
+matmul(a, b; transpose_a = Mojolearn._UNSET, transpose_b = Mojolearn._UNSET, out = nothing, identical = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_linalg_matmul, (a = a, b = b), (transpose_a = transpose_a, transpose_b = transpose_b, out = out, identical = identical, device = device), kwargs)
+
+"""
+    numeric_mode(; kwargs...)
+
+The numeric mode of this library's linalg kernels ('identical' or 'fast'), checked against its GEMM profile.
+
+
+Returns its output, or a NamedTuple of its outputs by name (numeric_mode).
+"""
+numeric_mode(; kwargs...) = Mojolearn._function_call(Mojolearn._F_linalg_numeric_mode, NamedTuple(), NamedTuple(), kwargs)
+
+"""
+    profile(; kwargs...)
+
+The matrix-product profile of this library: profile, profile_version, numeric_mode, identity_claimed, dtype, ops, contract, kernel, oracle, certified_shapes, certified_vendors, certification_source, binary.
+
+
+Returns its output, or a NamedTuple of its outputs by name (profile, profile_version, numeric_mode, identity_claimed, dtype, ops, contract, kernel, oracle, certified_shapes, certified_vendors, certification_source, binary, identity_required, qualification, experiment_source).
+"""
+profile(; kwargs...) = Mojolearn._function_call(Mojolearn._F_linalg_profile, NamedTuple(), NamedTuple(), kwargs)
+
+"""
+    require_identical(; kwargs...)
+
+Refuse (RuntimeError) unless this library is the identical build.
+
+
+Returns its output, or a NamedTuple of its outputs by name ().
+"""
+require_identical(; kwargs...) = Mojolearn._function_call(Mojolearn._F_linalg_require_identical, NamedTuple(), NamedTuple(), kwargs)
+
+"""
+    to_bf16(x; device, kwargs...)
+
+Float32 to bfloat16 bits (subnormals flushed, then round to nearest even), the input format of matmul_bf16.
+
+- `x`: an array (F32).
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (bits).
+"""
+to_bf16(x; device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_linalg_to_bf16, (x = x,), (device = device,), kwargs)
+
+"""
+    from_bf16(bits; device, kwargs...)
+
+Bfloat16 bits to float32, exactly.
+
+- `bits`: an array (BF16).
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (values).
+"""
+from_bf16(bits; device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_linalg_from_bf16, (bits = bits,), (device = device,), kwargs)
+
+"""
+    quantize_int8(x; device, kwargs...)
+
+A 2-D float32 matrix to int8 codes with one power-of-two exponent per row (profile mojolearn.identical.gemm.int8i32.v1).
+
+- `x`: an array (F32/F64/I32/I64/BF16/I8).
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (codes, exponents).
+"""
+quantize_int8(x; device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_linalg_quantize_int8, (x = x,), (device = device,), kwargs)
+
+"""
+    dequantize_int8(codes, exponents; device, kwargs...)
+
+Recover float32 values codes * 2**exponents[row] exactly from quantize_int8's output.
+
+- `codes`: an array (I8).
+- `exponents`: an array (I32).
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (values).
+"""
+dequantize_int8(codes, exponents; device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_linalg_dequantize_int8, (codes = codes, exponents = exponents), (device = device,), kwargs)
+
+"""
+    matmul_bf16(a, b; transpose_a, transpose_b, out, device, kwargs...)
+
+Matrix product with bfloat16 operands (b bf16 bits; a float32 or bf16 bits), float32 output, profile mojolearn.identical.gemm.bf16f32.v1.
+
+- `a`: an array (F32/F64/I32/I64/BF16/I8).
+- `b`: an array (F32/F64/I32/I64/BF16/I8).
+- `transpose_a` (default `false`): The stored a is the transpose of the left operand.
+- `transpose_b` (default `false`): The stored b is the transpose of the right operand; both flags together are refused.
+- `out` (default `nothing`): Python's destination buffer: in C, the dst of the output product.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (product).
+"""
+matmul_bf16(a, b; transpose_a = Mojolearn._UNSET, transpose_b = Mojolearn._UNSET, out = nothing, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_linalg_matmul_bf16, (a = a, b = b), (transpose_a = transpose_a, transpose_b = transpose_b, out = out, device = device), kwargs)
+
+"""
+    matmul_int8(a, b; out, device, kwargs...)
+
+Matrix product a @ b.T with int8 operands (a float32 matrix quantized by the profile, or codes with exponents), float32 output, profile mojolearn.identical.gemm.int8i32.v1.
+
+- `a`: an array (F32/F64/I32/I64/BF16/I8).
+- `b`: an array (F32/F64/I32/I64/BF16/I8).
+- `out` (default `nothing`): Python's destination buffer: in C, the dst of the output product.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (product).
+"""
+matmul_int8(a, b; out = nothing, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_linalg_matmul_int8, (a = a, b = b), (out = out, device = device), kwargs)
+
+"""
+    quantize_int15(x; device, kwargs...)
+
+A 2-D float32 matrix to fifteen-bit codes stored as two int8 planes (hi, lo) and one exponent per row (profile mojolearn.identical.gemm.int15i64.v1).
+
+- `x`: an array (F32/F64/I32/I64/BF16/I8).
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (hi, lo, exponents).
+"""
+quantize_int15(x; device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_linalg_quantize_int15, (x = x,), (device = device,), kwargs)
+
+"""
+    dequantize_int15(hi, lo, exponents; device, kwargs...)
+
+Recover float32 values (hi * 128 + lo) * 2**exponents[row] from quantize_int15's output.
+
+- `hi`: an array (I8).
+- `lo`: an array (I8).
+- `exponents`: an array (I32).
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (values).
+"""
+dequantize_int15(hi, lo, exponents; device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_linalg_dequantize_int15, (hi = hi, lo = lo, exponents = exponents), (device = device,), kwargs)
+
+"""
+    matmul_int15(a, b; out, device, kwargs...)
+
+Matrix product a @ b.T with fifteen-bit operands (a float32 matrix quantized by the profile, or hi / lo planes with exponents), float32 output; k at most 65536.
+
+- `a`: an array (F32/F64/I32/I64/BF16/I8).
+- `b`: an array (F32/F64/I32/I64/BF16/I8).
+- `out` (default `nothing`): Python's destination buffer: in C, the dst of the output product.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (product).
+"""
+matmul_int15(a, b; out = nothing, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_linalg_matmul_int15, (a = a, b = b), (out = out, device = device), kwargs)
+
+"""
+    qr(a; mode, device, kwargs...)
+
+QR decomposition as numpy.linalg.qr; the default mode 'r' returns R only ('reduced' and 'complete' give Q and R, 'raw' h and tau).
+
+- `a`: an array (F32/F64/I32/I64/BF16/I8).
+- `mode` (default `"r"`): 'r' (R only), 'reduced' (Q, R), 'complete' (Q, R) or 'raw' (h, tau).
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (Q, R, h, tau).
+"""
+qr(a; mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_linalg_qr, (a = a,), (mode = mode, device = device), kwargs)
+
+"""
+    eigh(a; UPLO, device, kwargs...)
+
+Eigenvalues (ascending) and unit eigenvectors of a symmetric matrix read from one triangle, as numpy.linalg.eigh (round-robin Jacobi; each vector's sign fixed by a deterministic rule).
+
+- `a`: an array (F32/F64/I32/I64/BF16/I8).
+- `UPLO` (default `"L"`): Which triangle to read: 'L' or 'U'.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (w, v).
+"""
+eigh(a; UPLO = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_linalg_eigh, (a = a,), (UPLO = UPLO, device = device), kwargs)
+
+"""
+    svdvals(a; device, kwargs...)
+
+Singular values in descending order, as numpy.linalg.svdvals (a wide matrix through its transpose).
+
+- `a`: an array (F32/F64/I32/I64/BF16/I8).
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (values).
+"""
+svdvals(a; device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_linalg_svdvals, (a = a,), (device = device,), kwargs)
+
+"""
+    svd(a; full_matrices, compute_uv, hermitian, device, kwargs...)
+
+Singular value decomposition as numpy.linalg.svd: U, S (descending), Vh with deterministic signs; compute_uv=False gives S only; hermitian=True goes through eigh.
+
+- `a`: an array (F32/F64/I32/I64/BF16/I8).
+- `full_matrices` (default `true`): U (M, M) and Vh (N, N) instead of the reduced shapes.
+- `compute_uv` (default `true`): Return U and Vh as well as S.
+- `hermitian` (default `false`): Treat a as symmetric (square only).
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (U, S, Vh).
+"""
+svd(a; full_matrices = Mojolearn._UNSET, compute_uv = Mojolearn._UNSET, hermitian = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_linalg_svd, (a = a,), (full_matrices = full_matrices, compute_uv = compute_uv, hermitian = hermitian, device = device), kwargs)
+
+"""
+    expm(A; numeric_mode, device, kwargs...)
+
+Matrix exponential (scipy.linalg.expm: scaling and squaring with a Pade approximant) of a matrix or a stack of matrices up to 17 x 17.
+
+- `A`: an array (F32).
+- `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (expm).
+"""
+expm(A; numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_linalg_expm, (A = A,), (numeric_mode = numeric_mode, device = device), kwargs)
+
+"""
+    expm_multiply(A, B; start, stop, num, endpoint, traceA, t, u, numeric_mode, device, kwargs...)
+
+The action of the matrix exponential exp(t A) @ B (scipy.sparse.linalg.expm_multiply for a vector B), at one time, a 1-D array of times or a start / stop / num grid, with an optional constant input u.
+
+- `A`: an array (F32).
+- `B`: an array (F32).
+- `u`: an array (F32), optional.
+- `start` (default `nothing`): The first time of an evenly spaced grid.
+- `stop` (default `nothing`): The last time of the grid.
+- `num` (default `nothing`): The number of grid times.
+- `endpoint` (default `nothing`): Whether stop is a grid time (None: True).
+- `traceA` (default `nothing`): Accepted for SciPy's signature; the result does not depend on it.
+- `t` (default `nothing`): The time, or a 1-D array of times, when no grid is given (None: 1).
+- `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (values).
+"""
+expm_multiply(A, B; start = Mojolearn._UNSET, stop = Mojolearn._UNSET, num = Mojolearn._UNSET, endpoint = Mojolearn._UNSET, traceA = Mojolearn._UNSET, t = Mojolearn._UNSET, u = nothing, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_linalg_expm_multiply, (A = A, B = B, u = u), (start = start, stop = stop, num = num, endpoint = endpoint, traceA = traceA, t = t, numeric_mode = numeric_mode, device = device), kwargs)
+
+end # @eval linalg
+
+@eval linalg_fast begin
+
+"""
+    matmul_fused(a, b; bias, residual, activation, transpose_a, transpose_b, out, device, kwargs...)
+
+C = epi(op(a) @ op(b)) on the Apple fast simdgroup kernel: bias, bias + residual, bias + SiLU or bias + GELU (refused on a build without the fused-epilogue arm).
+
+- `a`: an array (F32/F64/I32/I64/BF16/I8).
+- `b`: an array (F32/F64/I32/I64/BF16/I8).
+- `bias`: an array (F32/F64/I32/I64/BF16/I8), optional.
+- `residual`: an array (F32/F64/I32/I64/BF16/I8), optional.
+- `activation` (default `nothing`): None, 'silu' or 'gelu' (the exact erf GELU), applied after the bias.
+- `transpose_a` (default `false`): The stored a is the transpose of the left operand.
+- `transpose_b` (default `false`): The stored b is the transpose of the right operand; both flags together are refused.
+- `out` (default `nothing`): Python's destination buffer: in C, the dst of the output product.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (product).
+"""
+matmul_fused(a, b; bias = nothing, residual = nothing, activation = Mojolearn._UNSET, transpose_a = Mojolearn._UNSET, transpose_b = Mojolearn._UNSET, out = nothing, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_linalg_fast_matmul_fused, (a = a, b = b, bias = bias, residual = residual), (activation = activation, transpose_a = transpose_a, transpose_b = transpose_b, out = out, device = device), kwargs)
+
+"""
+    has_fused(; kwargs...)
+
+Whether this library carries the fused-epilogue GEMM (matmul_fused).
+
+
+Returns its output, or a NamedTuple of its outputs by name (available).
+"""
+has_fused(; kwargs...) = Mojolearn._function_call(Mojolearn._F_linalg_fast_has_fused, NamedTuple(), NamedTuple(), kwargs)
+
+"""
+    has_bf16(; kwargs...)
+
+Whether this library carries the Apple fast BF16 GEMM (linalg_fast.to_bf16, from_bf16, matmul_bf16).
+
+
+Returns its output, or a NamedTuple of its outputs by name (available).
+"""
+has_bf16(; kwargs...) = Mojolearn._function_call(Mojolearn._F_linalg_fast_has_bf16, NamedTuple(), NamedTuple(), kwargs)
+
+"""
+    to_bf16(x; kwargs...)
+
+Float32 to bfloat16 bits (round to nearest even) on the Apple fast GPU kernel; no identity claim (fast).
+
+- `x`: an array (F32/F64/I32/I64/BF16/I8).
+
+Returns its output, or a NamedTuple of its outputs by name (bits).
+"""
+to_bf16(x; kwargs...) = Mojolearn._function_call(Mojolearn._F_linalg_fast_to_bf16, (x = x,), NamedTuple(), kwargs)
+
+"""
+    from_bf16(bits; kwargs...)
+
+Bfloat16 bits to float32 on the Apple fast GPU kernel.
+
+- `bits`: an array (F32/F64/I32/I64/BF16/I8).
+
+Returns its output, or a NamedTuple of its outputs by name (values).
+"""
+from_bf16(bits; kwargs...) = Mojolearn._function_call(Mojolearn._F_linalg_fast_from_bf16, (bits = bits,), NamedTuple(), kwargs)
+
+"""
+    matmul_bf16(a, b; transpose_a, transpose_b, out, kwargs...)
+
+Matrix product with bfloat16 b (and a float32 or bfloat16) on the Apple fast BF16 simdgroup kernel; float32 output, no identity claim.
+
+- `a`: an array (F32/F64/I32/I64/BF16/I8).
+- `b`: an array (F32/F64/I32/I64/BF16/I8).
+- `transpose_a` (default `false`): The stored a is the transpose of the left operand.
+- `transpose_b` (default `false`): The stored b is the transpose of the right operand; both flags together are refused.
+- `out` (default `nothing`): Python's destination buffer: in C, the dst of the output product.
+
+Returns its output, or a NamedTuple of its outputs by name (product).
+"""
+matmul_bf16(a, b; transpose_a = Mojolearn._UNSET, transpose_b = Mojolearn._UNSET, out = nothing, kwargs...) = Mojolearn._function_call(Mojolearn._F_linalg_fast_matmul_bf16, (a = a, b = b), (transpose_a = transpose_a, transpose_b = transpose_b, out = out), kwargs)
+
+end # @eval linalg_fast
+
+@eval lowbit begin
+
+"""
+    pack(; weights, fmt, device, kwargs...)
+
+Pack every 2-D tensor of a weight dict to fmt ('float32', 'bfloat16', 'int8'); other tensors pass through unchanged.
+
+- `weights`: a list of arrays (F32/F64/I32/I64/U8/BF16/I8), optional.
+- `fmt` (required): The target format.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (weights).
+"""
+pack(; weights = nothing, fmt, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_lowbit_pack, (weights = weights,), (fmt = fmt, device = device), kwargs)
+
+"""
+    unpack(; weights, what, device, kwargs...)
+
+Every packed tensor of a weight dict converted to float32 exactly, and the format the weights were stored in.
+
+- `weights`: a list of arrays (F32/F64/I32/I64/U8/BF16/I8), optional.
+- `what` (default `"weights"`): A name for error messages (Python reads none here).
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (weights, format).
+"""
+unpack(; weights = nothing, what = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_lowbit_unpack, (weights = weights,), (what = what, device = device), kwargs)
+
+"""
+    materialize(; weights, what, device, kwargs...)
+
+lowbit.unpack under its other name (the same function).
+
+- `weights`: a list of arrays (F32/F64/I32/I64/U8/BF16/I8), optional.
+- `what` (default `"weights"`): A name for error messages (Python reads none here).
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (weights, format).
+"""
+materialize(; weights = nothing, what = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_lowbit_materialize, (weights = weights,), (what = what, device = device), kwargs)
+
+"""
+    format_of(; weights, kwargs...)
+
+The format shared by the packed tensors of a weight dict, or 'float32' when none is packed; mixed formats are refused.
+
+- `weights`: a list of arrays (F32/F64/I32/I64/U8/BF16/I8), optional.
+
+Returns its output, or a NamedTuple of its outputs by name (format).
+"""
+format_of(; weights = nothing, kwargs...) = Mojolearn._function_call(Mojolearn._F_lowbit_format_of, (weights = weights,), NamedTuple(), kwargs)
+
+"""
+    is_packed(value; kwargs...)
+
+Whether a value is a packed weight: in C, bfloat16 bits (a BF16Weight) or int8 codes (an Int8Weight's).
+
+- `value`: an array (F32/F64/I32/I64/BF16/I8).
+
+Returns its output, or a NamedTuple of its outputs by name (packed).
+"""
+is_packed(value; kwargs...) = Mojolearn._function_call(Mojolearn._F_lowbit_is_packed, (value = value,), NamedTuple(), kwargs)
+
+"""
+    pack_one(value; fmt, name, device, kwargs...)
+
+Pack one 2-D float32 tensor to fmt: 'float32' a copy, 'bfloat16' its bits (a BF16Weight), 'int8' codes and exponents (an Int8Weight).
+
+- `value`: an array (F32/F64/I32/I64/BF16/I8).
+- `fmt` (required): 'float32', 'bfloat16' or 'int8'.
+- `name` (default `"weight"`): The tensor's name in error messages.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (values, bits, codes, exponents).
+"""
+pack_one(value; fmt, name = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_lowbit_pack_one, (value = value,), (fmt = fmt, name = name, device = device), kwargs)
+
+"""
+    materialize_one(value; name, device, kwargs...)
+
+A packed tensor converted to float32 exactly (bfloat16 bits widened, int8 codes with their exponents dequantized); any other value comes back as it is.
+
+- `value`: an array (F32/F64/I32/I64/BF16/I8).
+- `name` (default `"weight"`): A name for error messages (Python reads none here).
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (values).
+"""
+materialize_one(value; name = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_lowbit_materialize_one, (value = value,), (name = name, device = device), kwargs)
+
+"""
+    widen_bf16(bits; device, kwargs...)
+
+Bfloat16 bits of any rank to float32, exactly.
+
+- `bits`: an array (BF16).
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (values).
+"""
+widen_bf16(bits; device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_lowbit_widen_bf16, (bits = bits,), (device = device,), kwargs)
+
+"""
+    BF16Weight(bits; kwargs...)
+
+A 2-D weight stored as bfloat16 bits: the constructor's checks and the object's fields (bits, shape, format 'bfloat16', repr).
+
+- `bits`: an array (F32/F64/I32/I64/BF16/I8).
+
+Returns its output, or a NamedTuple of its outputs by name (bits, shape, format, repr).
+"""
+BF16Weight(bits; kwargs...) = Mojolearn._function_call(Mojolearn._F_lowbit_BF16Weight, (bits = bits,), NamedTuple(), kwargs)
+
+"""
+    Int8Weight(codes, exponents; kwargs...)
+
+A 2-D weight stored as int8 codes with one int32 exponent per row: the constructor's checks and the object's fields (codes, exponents, shape, format 'int8', repr).
+
+- `codes`: an array (F32/F64/I32/I64/BF16/I8).
+- `exponents`: an array (F32/F64/I32/I64/BF16/I8).
+
+Returns its output, or a NamedTuple of its outputs by name (codes, exponents, shape, format, repr).
+"""
+Int8Weight(codes, exponents; kwargs...) = Mojolearn._function_call(Mojolearn._F_lowbit_Int8Weight, (codes = codes, exponents = exponents), NamedTuple(), kwargs)
+
+end # @eval lowbit
+
+@eval manifold begin
+
+"""
+    spectral_embedding(A; n_components, affinity, random_state, n_neighbors, norm_laplacian, drop_first, device, kwargs...)
+
+Spectral embedding of a dataset or affinity matrix as a function (cuML's manifold.spectral_embedding; SpectralEmbedding(...).fit_transform(A) with the two switches the class fixes).
+
+- `A`: an array (F32/F64).
+- `n_components` (default `8`): Dimension of the embedding (8 here, as cuML's).
+- `affinity` (default `"nearest_neighbors"`): How the graph is built, as in SpectralEmbedding.
+- `random_state` (default `nothing`): Seed; None means seed 0.
+- `n_neighbors` (default `nothing`): Neighbors per row; None uses max(n_samples // 10, 1).
+- `norm_laplacian` (default `true`): Use the symmetric normalized graph Laplacian.
+- `drop_first` (default `true`): Drop the first (trivial) eigenvector.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (embedding).
+"""
+spectral_embedding(A; n_components = Mojolearn._UNSET, affinity = Mojolearn._UNSET, random_state = Mojolearn._UNSET, n_neighbors = Mojolearn._UNSET, norm_laplacian = Mojolearn._UNSET, drop_first = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_manifold_spectral_embedding, (A = A,), (n_components = n_components, affinity = affinity, random_state = random_state, n_neighbors = n_neighbors, norm_laplacian = norm_laplacian, drop_first = drop_first, device = device), kwargs)
+
+"""
+    diffusion_pseudotime(; diffmap, root, n_dcs, n_branchings, device, kwargs...)
+
+Diffusion pseudotime of every node of a fitted DiffusionMap relative to a root (Scanpy's tl.dpt without branching): 0 at the root, 1 at the farthest node.
+
+- `diffmap` (required): A fitted DiffusionMap, by its state handle (its class is checked by the entry).
+- `root` (required): Index of the root node (Scanpy's uns['iroot']).
+- `n_dcs` (default `nothing`): Diffusion components used, 1 .. the map's; None: all of them.
+- `n_branchings` (default `0`): Only 0 (a positive value: NotImplementedError).
+- `device` (default `nothing`): The computation runs where the map was fitted (this library); an explicit value must name this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (pseudotime).
+"""
+diffusion_pseudotime(; diffmap, root, n_dcs = Mojolearn._UNSET, n_branchings = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_manifold_diffusion_pseudotime, NamedTuple(), (diffmap = diffmap, root = root, n_dcs = n_dcs, n_branchings = n_branchings, device = device), kwargs)
+
+end # @eval manifold
+
+@eval mcrisk begin
+
+"""
+    black_scholes(S, K, t, r, sigma; flag, numeric_mode, device, kwargs...)
+
+The Black-Scholes price of a European call or put (py_vollib's black_scholes).
+
+- `S`: an array (F32).
+- `K`: an array (F32).
+- `t`: an array (F32).
+- `r`: an array (F32).
+- `sigma`: an array (F32).
+- `flag` (required): 'c' (call) or 'p' (put), or a list of them (C: MOJOLEARN_VALUE_TEXTS; the item count, not the text, tells a list from a str; read by the entry: mcrisk_flag_word).
+- `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (price).
+"""
+black_scholes(S, K, t, r, sigma; flag, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_mcrisk_black_scholes, (S = S, K = K, t = t, r = r, sigma = sigma), (flag = flag, numeric_mode = numeric_mode, device = device), kwargs)
+
+"""
+    black_scholes_merton(S, K, t, r, sigma, q; flag, numeric_mode, device, kwargs...)
+
+The Black-Scholes-Merton price with a continuous dividend yield q (py_vollib's black_scholes_merton).
+
+- `S`: an array (F32).
+- `K`: an array (F32).
+- `t`: an array (F32).
+- `r`: an array (F32).
+- `sigma`: an array (F32).
+- `q`: an array (F32).
+- `flag` (required): 'c' or 'p', or a list of them (C: MOJOLEARN_VALUE_TEXTS; the item count tells a list from a str).
+- `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (price).
+"""
+black_scholes_merton(S, K, t, r, sigma, q; flag, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_mcrisk_black_scholes_merton, (S = S, K = K, t = t, r = r, sigma = sigma, q = q), (flag = flag, numeric_mode = numeric_mode, device = device), kwargs)
+
+"""
+    delta(S, K, t, r, sigma; flag, q, numeric_mode, device, kwargs...)
+
+The analytical delta (py_vollib's black_scholes_merton greeks).
+
+- `S`: an array (F32).
+- `K`: an array (F32).
+- `t`: an array (F32).
+- `r`: an array (F32).
+- `sigma`: an array (F32).
+- `q`: an array (F32), optional.
+- `flag` (required): 'c' or 'p', or a list of them (C: MOJOLEARN_VALUE_TEXTS; the item count tells a list from a str).
+- `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (delta).
+"""
+delta(S, K, t, r, sigma; flag, q = nothing, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_mcrisk_delta, (S = S, K = K, t = t, r = r, sigma = sigma, q = q), (flag = flag, numeric_mode = numeric_mode, device = device), kwargs)
+
+"""
+    gamma(S, K, t, r, sigma; flag, q, numeric_mode, device, kwargs...)
+
+The analytical gamma (py_vollib's black_scholes_merton greeks).
+
+- `S`: an array (F32).
+- `K`: an array (F32).
+- `t`: an array (F32).
+- `r`: an array (F32).
+- `sigma`: an array (F32).
+- `q`: an array (F32), optional.
+- `flag` (required): 'c' or 'p', or a list of them (C: MOJOLEARN_VALUE_TEXTS; the item count tells a list from a str).
+- `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (gamma).
+"""
+gamma(S, K, t, r, sigma; flag, q = nothing, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_mcrisk_gamma, (S = S, K = K, t = t, r = r, sigma = sigma, q = q), (flag = flag, numeric_mode = numeric_mode, device = device), kwargs)
+
+"""
+    vega(S, K, t, r, sigma; flag, q, numeric_mode, device, kwargs...)
+
+The analytical vega per one percentage point (py_vollib's units).
+
+- `S`: an array (F32).
+- `K`: an array (F32).
+- `t`: an array (F32).
+- `r`: an array (F32).
+- `sigma`: an array (F32).
+- `q`: an array (F32), optional.
+- `flag` (required): 'c' or 'p', or a list of them (C: MOJOLEARN_VALUE_TEXTS; the item count tells a list from a str).
+- `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (vega).
+"""
+vega(S, K, t, r, sigma; flag, q = nothing, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_mcrisk_vega, (S = S, K = K, t = t, r = r, sigma = sigma, q = q), (flag = flag, numeric_mode = numeric_mode, device = device), kwargs)
+
+"""
+    theta(S, K, t, r, sigma; flag, q, numeric_mode, device, kwargs...)
+
+The analytical theta per calendar day (py_vollib's units).
+
+- `S`: an array (F32).
+- `K`: an array (F32).
+- `t`: an array (F32).
+- `r`: an array (F32).
+- `sigma`: an array (F32).
+- `q`: an array (F32), optional.
+- `flag` (required): 'c' or 'p', or a list of them (C: MOJOLEARN_VALUE_TEXTS; the item count tells a list from a str).
+- `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (theta).
+"""
+theta(S, K, t, r, sigma; flag, q = nothing, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_mcrisk_theta, (S = S, K = K, t = t, r = r, sigma = sigma, q = q), (flag = flag, numeric_mode = numeric_mode, device = device), kwargs)
+
+"""
+    rho(S, K, t, r, sigma; flag, q, numeric_mode, device, kwargs...)
+
+The analytical rho per one percentage point (py_vollib's units).
+
+- `S`: an array (F32).
+- `K`: an array (F32).
+- `t`: an array (F32).
+- `r`: an array (F32).
+- `sigma`: an array (F32).
+- `q`: an array (F32), optional.
+- `flag` (required): 'c' or 'p', or a list of them (C: MOJOLEARN_VALUE_TEXTS; the item count tells a list from a str).
+- `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (rho).
+"""
+rho(S, K, t, r, sigma; flag, q = nothing, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_mcrisk_rho, (S = S, K = K, t = t, r = r, sigma = sigma, q = q), (flag = flag, numeric_mode = numeric_mode, device = device), kwargs)
+
+"""
+    implied_volatility(price, S, K, t, r; flag, q, tol, maxiter, numeric_mode, device, kwargs...)
+
+The Black-Scholes(-Merton) volatility of a price (py_vollib's implied_volatility); NaN where no volatility fits.
+
+- `price`: an array (F32).
+- `S`: an array (F32).
+- `K`: an array (F32).
+- `t`: an array (F32).
+- `r`: an array (F32).
+- `q`: an array (F32), optional.
+- `flag` (required): 'c' or 'p', or a list of them (C: MOJOLEARN_VALUE_TEXTS; the item count tells a list from a str).
+- `tol` (default `1e-06`): The tolerance on the volatility, positive and finite.
+- `maxiter` (default `100`): The most iterations, at least 1.
+- `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (volatility).
+"""
+implied_volatility(price, S, K, t, r; flag, q = nothing, tol = Mojolearn._UNSET, maxiter = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_mcrisk_implied_volatility, (price = price, S = S, K = K, t = t, r = r, q = q), (flag = flag, tol = tol, maxiter = maxiter, numeric_mode = numeric_mode, device = device), kwargs)
+
+"""
+    simulate_gbm(; S0, mu, sigma, T, n_steps, n_paths, method, random_state, numeric_mode, device, kwargs...)
+
+Paths of geometric Brownian motion by the Euler-Maruyama, Milstein or exact scheme.
+
+- `S0` (required): The initial value.
+- `mu` (required): The drift.
+- `sigma` (required): The volatility, non-negative.
+- `T` (required): The horizon, positive.
+- `n_steps` (required): Steps of each path, at least 1.
+- `n_paths` (required): Paths, 1 to 2**32 - 1.
+- `method` (default `"euler"`): 'euler', 'milstein' or 'exact' (read by the entry: mcrisk_sde_method).
+- `random_state` (default `nothing`): The stream's seed: None (0) or a non-negative int.
+- `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (paths).
+"""
+simulate_gbm(; S0, mu, sigma, T, n_steps, n_paths, method = Mojolearn._UNSET, random_state = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_mcrisk_simulate_gbm, NamedTuple(), (S0 = S0, mu = mu, sigma = sigma, T = T, n_steps = n_steps, n_paths = n_paths, method = method, random_state = random_state, numeric_mode = numeric_mode, device = device), kwargs)
+
+"""
+    simulate_ou(; x0, kappa, theta, sigma, T, n_steps, n_paths, method, random_state, numeric_mode, device, kwargs...)
+
+Paths of the Ornstein-Uhlenbeck process by the Euler-Maruyama, Milstein or exact scheme.
+
+- `x0` (required): The initial value.
+- `kappa` (required): The mean-reversion speed.
+- `theta` (required): The long-run mean.
+- `sigma` (required): The volatility, non-negative.
+- `T` (required): The horizon, positive.
+- `n_steps` (required): Steps of each path, at least 1.
+- `n_paths` (required): Paths, 1 to 2**32 - 1.
+- `method` (default `"euler"`): 'euler', 'milstein' or 'exact'.
+- `random_state` (default `nothing`): The stream's seed: None (0) or a non-negative int.
+- `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (paths).
+"""
+simulate_ou(; x0, kappa, theta, sigma, T, n_steps, n_paths, method = Mojolearn._UNSET, random_state = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_mcrisk_simulate_ou, NamedTuple(), (x0 = x0, kappa = kappa, theta = theta, sigma = sigma, T = T, n_steps = n_steps, n_paths = n_paths, method = method, random_state = random_state, numeric_mode = numeric_mode, device = device), kwargs)
+
+"""
+    simulate_heston(; S0, v0, mu, kappa, theta, xi, rho, T, n_steps, n_paths, method, random_state, numeric_mode, device, kwargs...)
+
+Paths of the Heston model (price and variance) by the Euler-Maruyama or Milstein scheme.
+
+- `S0` (required): The initial price.
+- `v0` (required): The initial variance, non-negative.
+- `mu` (required): The drift.
+- `kappa` (required): The variance's mean-reversion speed.
+- `theta` (required): The long-run variance.
+- `xi` (required): The volatility of the variance.
+- `rho` (required): The correlation, in [-1, 1].
+- `T` (required): The horizon, positive.
+- `n_steps` (required): Steps of each path, at least 1.
+- `n_paths` (required): Paths, 1 to 2**32 - 1.
+- `method` (default `"euler"`): 'euler' or 'milstein'.
+- `random_state` (default `nothing`): The stream's seed: None (0) or a non-negative int.
+- `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (paths).
+"""
+simulate_heston(; S0, v0, mu, kappa, theta, xi, rho, T, n_steps, n_paths, method = Mojolearn._UNSET, random_state = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_mcrisk_simulate_heston, NamedTuple(), (S0 = S0, v0 = v0, mu = mu, kappa = kappa, theta = theta, xi = xi, rho = rho, T = T, n_steps = n_steps, n_paths = n_paths, method = method, random_state = random_state, numeric_mode = numeric_mode, device = device), kwargs)
+
+"""
+    mc_european(; flag, S, K, T, r, sigma, q, n_paths, antithetic, random_state, numeric_mode, device, kwargs...)
+
+The Monte Carlo price of a European option under geometric Brownian motion.
+
+- `flag` (required): 'c' or 'p'.
+- `S` (required): The spot, positive.
+- `K` (required): The strike, positive.
+- `T` (required): The maturity, positive.
+- `r` (required): The risk-free rate.
+- `sigma` (required): The volatility, non-negative.
+- `q` (default `0.0`): The dividend yield.
+- `n_paths` (default `100000`): Paths, at least 2 (4 and even with antithetic).
+- `antithetic` (default `false`): Antithetic sampling (Python's bool() of the value).
+- `random_state` (default `nothing`): The stream's seed: None (0) or a non-negative int.
+- `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (price, stderr, n_paths).
+"""
+mc_european(; flag, S, K, T, r, sigma, q = Mojolearn._UNSET, n_paths = Mojolearn._UNSET, antithetic = Mojolearn._UNSET, random_state = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_mcrisk_mc_european, NamedTuple(), (flag = flag, S = S, K = K, T = T, r = r, sigma = sigma, q = q, n_paths = n_paths, antithetic = antithetic, random_state = random_state, numeric_mode = numeric_mode, device = device), kwargs)
+
+"""
+    mc_asian(; flag, S, K, T, r, sigma, q, average, n_steps, n_paths, antithetic, random_state, numeric_mode, device, kwargs...)
+
+The Monte Carlo price of an Asian option (arithmetic or geometric average) under geometric Brownian motion.
+
+- `flag` (required): 'c' or 'p'.
+- `S` (required): The spot, positive.
+- `K` (required): The strike, positive.
+- `T` (required): The maturity, positive.
+- `r` (required): The risk-free rate.
+- `sigma` (required): The volatility, non-negative.
+- `q` (default `0.0`): The dividend yield.
+- `average` (default `"arithmetic"`): 'arithmetic' or 'geometric' (mcrisk_price_kind).
+- `n_steps` (default `252`): Averaging dates, at least 1.
+- `n_paths` (default `100000`): Paths.
+- `antithetic` (default `false`): Antithetic sampling.
+- `random_state` (default `nothing`): The stream's seed.
+- `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (price, stderr, n_paths).
+"""
+mc_asian(; flag, S, K, T, r, sigma, q = Mojolearn._UNSET, average = Mojolearn._UNSET, n_steps = Mojolearn._UNSET, n_paths = Mojolearn._UNSET, antithetic = Mojolearn._UNSET, random_state = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_mcrisk_mc_asian, NamedTuple(), (flag = flag, S = S, K = K, T = T, r = r, sigma = sigma, q = q, average = average, n_steps = n_steps, n_paths = n_paths, antithetic = antithetic, random_state = random_state, numeric_mode = numeric_mode, device = device), kwargs)
+
+"""
+    mc_barrier(; flag, S, K, T, r, sigma, barrier, barrier_type, q, rebate, n_steps, n_paths, antithetic, random_state, numeric_mode, device, kwargs...)
+
+The Monte Carlo price of a barrier option (up/down, in/out, with a rebate) under geometric Brownian motion.
+
+- `flag` (required): 'c' or 'p'.
+- `S` (required): The spot, positive.
+- `K` (required): The strike, positive.
+- `T` (required): The maturity, positive.
+- `r` (required): The risk-free rate.
+- `sigma` (required): The volatility, non-negative.
+- `barrier` (required): The barrier level, positive and finite.
+- `barrier_type` (required): 'up-and-out', 'up-and-in', 'down-and-out' or 'down-and-in' (mcrisk_barrier_kind).
+- `q` (default `0.0`): The dividend yield.
+- `rebate` (default `0.0`): The rebate, non-negative.
+- `n_steps` (default `252`): Monitoring dates, at least 1.
+- `n_paths` (default `100000`): Paths.
+- `antithetic` (default `false`): Antithetic sampling.
+- `random_state` (default `nothing`): The stream's seed.
+- `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (price, stderr, n_paths).
+"""
+mc_barrier(; flag, S, K, T, r, sigma, barrier, barrier_type, q = Mojolearn._UNSET, rebate = Mojolearn._UNSET, n_steps = Mojolearn._UNSET, n_paths = Mojolearn._UNSET, antithetic = Mojolearn._UNSET, random_state = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_mcrisk_mc_barrier, NamedTuple(), (flag = flag, S = S, K = K, T = T, r = r, sigma = sigma, barrier = barrier, barrier_type = barrier_type, q = q, rebate = rebate, n_steps = n_steps, n_paths = n_paths, antithetic = antithetic, random_state = random_state, numeric_mode = numeric_mode, device = device), kwargs)
+
+"""
+    mc_american(; flag, S, K, T, r, sigma, q, n_steps, n_paths, antithetic, random_state, numeric_mode, device, kwargs...)
+
+The price of an American option by least-squares Monte Carlo (Longstaff-Schwartz) under geometric Brownian motion.
+
+- `flag` (required): 'c' or 'p'.
+- `S` (required): The spot, positive.
+- `K` (required): The strike, positive.
+- `T` (required): The maturity, positive.
+- `r` (required): The risk-free rate.
+- `sigma` (required): The volatility, non-negative.
+- `q` (default `0.0`): The dividend yield.
+- `n_steps` (default `50`): Exercise dates, at least 2.
+- `n_paths` (default `100000`): Paths.
+- `antithetic` (default `false`): Antithetic sampling.
+- `random_state` (default `nothing`): The stream's seed.
+- `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (price, stderr, n_paths).
+"""
+mc_american(; flag, S, K, T, r, sigma, q = Mojolearn._UNSET, n_steps = Mojolearn._UNSET, n_paths = Mojolearn._UNSET, antithetic = Mojolearn._UNSET, random_state = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_mcrisk_mc_american, NamedTuple(), (flag = flag, S = S, K = K, T = T, r = r, sigma = sigma, q = q, n_steps = n_steps, n_paths = n_paths, antithetic = antithetic, random_state = random_state, numeric_mode = numeric_mode, device = device), kwargs)
+
+"""
+    var_es(pnl; confidence, numeric_mode, device, kwargs...)
+
+Historical value at risk and expected shortfall of a P&L sample (the k = max(1, floor(n (1 - confidence))) worst scenarios).
+
+- `pnl`: an array (F32).
+- `confidence` (default `0.99`): The confidence level, in (0, 1).
+- `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (value_at_risk, expected_shortfall, k).
+"""
+var_es(pnl; confidence = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_mcrisk_var_es, (pnl = pnl,), (confidence = confidence, numeric_mode = numeric_mode, device = device), kwargs)
+
+"""
+    value_at_risk(pnl; confidence, numeric_mode, device, kwargs...)
+
+Historical value at risk of a P&L sample (see var_es).
+
+- `pnl`: an array (F32).
+- `confidence` (default `0.99`): The confidence level, in (0, 1).
+- `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (value_at_risk).
+"""
+value_at_risk(pnl; confidence = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_mcrisk_value_at_risk, (pnl = pnl,), (confidence = confidence, numeric_mode = numeric_mode, device = device), kwargs)
+
+"""
+    expected_shortfall(pnl; confidence, numeric_mode, device, kwargs...)
+
+Historical expected shortfall of a P&L sample (see var_es).
+
+- `pnl`: an array (F32).
+- `confidence` (default `0.99`): The confidence level, in (0, 1).
+- `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (expected_shortfall).
+"""
+expected_shortfall(pnl; confidence = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_mcrisk_expected_shortfall, (pnl = pnl,), (confidence = confidence, numeric_mode = numeric_mode, device = device), kwargs)
+
+"""
+    monte_carlo_var(weights, mean, cov; confidence, n_scenarios, distribution, df, random_state, return_pnl, numeric_mode, device, kwargs...)
+
+Monte Carlo value at risk and expected shortfall of a linear portfolio of normal or Student t risk factors.
+
+- `weights`: an array (F32).
+- `mean`: an array (F32).
+- `cov`: an array (F32).
+- `confidence` (default `0.99`): The confidence level, in (0, 1).
+- `n_scenarios` (default `100000`): Scenarios, 1 to 2**32 - 1.
+- `distribution` (default `"normal"`): 'normal' or 't' (mcrisk_mcvar_dist).
+- `df` (default `nothing`): The Student t degrees of freedom (needed with distribution='t'), positive.
+- `random_state` (default `nothing`): The stream's seed.
+- `return_pnl` (default `false`): Also return the simulated P&L (Python's bool() of the value).
+- `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (value_at_risk, expected_shortfall, k, pnl).
+"""
+monte_carlo_var(weights, mean, cov; confidence = Mojolearn._UNSET, n_scenarios = Mojolearn._UNSET, distribution = Mojolearn._UNSET, df = Mojolearn._UNSET, random_state = Mojolearn._UNSET, return_pnl = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_mcrisk_monte_carlo_var, (weights = weights, mean = mean, cov = cov), (confidence = confidence, n_scenarios = n_scenarios, distribution = distribution, df = df, random_state = random_state, return_pnl = return_pnl, numeric_mode = numeric_mode, device = device), kwargs)
+
+"""
+    stress_test(positions, scenarios; numeric_mode, device, kwargs...)
+
+The P&L of each stress scenario: scenarios @ positions, summed in the order of the risk factors.
+
+- `positions`: an array (F32).
+- `scenarios`: an array (F32).
+- `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (pnl).
+"""
+stress_test(positions, scenarios; numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_mcrisk_stress_test, (positions = positions, scenarios = scenarios), (numeric_mode = numeric_mode, device = device), kwargs)
+
+end # @eval mcrisk
+
+@eval medimg begin
+
+"""
+    compute_dice(y_pred, y; include_background, ignore_empty, num_classes, numeric_mode, device, kwargs...)
+
+Dice coefficient per batch item and class of one-hot segmentations (monai.metrics.compute_dice).
+
+- `y_pred`: an array (F32).
+- `y`: an array (F32).
+- `include_background` (default `true`): Keep the first channel.
+- `ignore_empty` (default `true`): An empty ground truth gives NaN (True) or 1 / 0 (False).
+- `num_classes` (default `nothing`): Only None (one-hot arrays).
+- `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (out).
+"""
+compute_dice(y_pred, y; include_background = Mojolearn._UNSET, ignore_empty = Mojolearn._UNSET, num_classes = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_medimg_compute_dice, (y_pred = y_pred, y = y), (include_background = include_background, ignore_empty = ignore_empty, num_classes = num_classes, numeric_mode = numeric_mode, device = device), kwargs)
+
+"""
+    compute_iou(y_pred, y; include_background, ignore_empty, numeric_mode, device, kwargs...)
+
+Intersection over union per batch item and class (monai.metrics.compute_iou).
+
+- `y_pred`: an array (F32).
+- `y`: an array (F32).
+- `include_background` (default `true`): Keep the first channel.
+- `ignore_empty` (default `true`): An empty ground truth gives NaN (True) or 1 / 0 (False).
+- `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (out).
+"""
+compute_iou(y_pred, y; include_background = Mojolearn._UNSET, ignore_empty = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_medimg_compute_iou, (y_pred = y_pred, y = y), (include_background = include_background, ignore_empty = ignore_empty, numeric_mode = numeric_mode, device = device), kwargs)
+
+"""
+    get_confusion_matrix(y_pred, y; include_background, numeric_mode, device, kwargs...)
+
+Per batch item and class [tp, fp, tn, fn] counts of one-hot segmentations (monai.metrics.get_confusion_matrix).
+
+- `y_pred`: an array (F32).
+- `y`: an array (F32).
+- `include_background` (default `true`): Keep the first channel.
+- `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (out).
+"""
+get_confusion_matrix(y_pred, y; include_background = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_medimg_get_confusion_matrix, (y_pred = y_pred, y = y), (include_background = include_background, numeric_mode = numeric_mode, device = device), kwargs)
+
+"""
+    compute_confusion_matrix_metric(confusion_matrix; metric_name, numeric_mode, device, kwargs...)
+
+A rate of a confusion matrix whose last axis is [tp, fp, tn, fn] (monai.metrics.compute_confusion_matrix_metric).
+
+- `confusion_matrix`: an array (F32).
+- `metric_name` (required): MONAI's metric name or alias ('sensitivity', 'precision', 'f1 score', ...); read by the entry.
+- `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (out).
+"""
+compute_confusion_matrix_metric(confusion_matrix; metric_name, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_medimg_compute_confusion_matrix_metric, (confusion_matrix = confusion_matrix,), (metric_name = metric_name, numeric_mode = numeric_mode, device = device), kwargs)
+
+"""
+    compute_volume_similarity(y_pred, y; include_background, numeric_mode, device, kwargs...)
+
+Volume similarity per batch item and class (SimpleITK LabelOverlapMeasuresImageFilter's VolumeSimilarity, y_pred the source).
+
+- `y_pred`: an array (F32).
+- `y`: an array (F32).
+- `include_background` (default `true`): Keep the first channel.
+- `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (out).
+"""
+compute_volume_similarity(y_pred, y; include_background = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_medimg_compute_volume_similarity, (y_pred = y_pred, y = y), (include_background = include_background, numeric_mode = numeric_mode, device = device), kwargs)
+
+"""
+    compute_hausdorff_distance(y_pred, y; include_background, distance_metric, percentile, directed, spacing, numeric_mode, device, kwargs...)
+
+Hausdorff distance between the surfaces of prediction and ground truth (monai.metrics.compute_hausdorff_distance).
+
+- `y_pred`: an array (F32).
+- `y`: an array (F32).
+- `include_background` (default `false`): Keep the first channel.
+- `distance_metric` (default `"euclidean"`): Only 'euclidean' is computed ('chessboard' and 'taxicab' are refused by the entry).
+- `percentile` (default `nothing`): A percentile of the distances in [0, 100] instead of the maximum.
+- `directed` (default `false`): Only the prediction-to-truth direction.
+- `spacing` (default `nothing`): The voxel spacing: one number for every spatial axis, or a sequence of one per spatial axis (None: 1). The value's kind decides: a one-element sequence for two spatial axes is refused, as Python refuses it.
+- `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (out).
+"""
+compute_hausdorff_distance(y_pred, y; include_background = Mojolearn._UNSET, distance_metric = Mojolearn._UNSET, percentile = Mojolearn._UNSET, directed = Mojolearn._UNSET, spacing = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_medimg_compute_hausdorff_distance, (y_pred = y_pred, y = y), (include_background = include_background, distance_metric = distance_metric, percentile = percentile, directed = directed, spacing = spacing, numeric_mode = numeric_mode, device = device), kwargs)
+
+"""
+    compute_average_surface_distance(y_pred, y; include_background, symmetric, distance_metric, spacing, numeric_mode, device, kwargs...)
+
+Average surface distance from the prediction to the ground truth (monai.metrics.compute_average_surface_distance).
+
+- `y_pred`: an array (F32).
+- `y`: an array (F32).
+- `include_background` (default `false`): Keep the first channel.
+- `symmetric` (default `false`): Average both directions.
+- `distance_metric` (default `"euclidean"`): Only 'euclidean' is computed.
+- `spacing` (default `nothing`): The voxel spacing: one number for every spatial axis, or a sequence of one per spatial axis (None: 1). The value's kind decides.
+- `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (out).
+"""
+compute_average_surface_distance(y_pred, y; include_background = Mojolearn._UNSET, symmetric = Mojolearn._UNSET, distance_metric = Mojolearn._UNSET, spacing = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_medimg_compute_average_surface_distance, (y_pred = y_pred, y = y), (include_background = include_background, symmetric = symmetric, distance_metric = distance_metric, spacing = spacing, numeric_mode = numeric_mode, device = device), kwargs)
+
+"""
+    label(label_image; background, return_num, connectivity, numeric_mode, device, kwargs...)
+
+Connected-component labelling (skimage.measure.label): int64 labels and the number of components.
+
+- `label_image`: an array (F32).
+- `background` (default `nothing`): The background value (None: 0).
+- `return_num` (default `false`): Also return the number of components.
+- `connectivity` (default `nothing`): The neighbourhood: 1 to ndim steps (None: ndim).
+- `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (labels, num).
+"""
+label(label_image; background = Mojolearn._UNSET, return_num = Mojolearn._UNSET, connectivity = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_medimg_label, (label_image = label_image,), (background = background, return_num = return_num, connectivity = connectivity, numeric_mode = numeric_mode, device = device), kwargs)
+
+"""
+    region_sizes(label_image; numeric_mode, device, kwargs...)
+
+The voxel count of every label 0 .. max of a label image.
+
+- `label_image`: an array (F32).
+- `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (out).
+"""
+region_sizes(label_image; numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_medimg_region_sizes, (label_image = label_image,), (numeric_mode = numeric_mode, device = device), kwargs)
+
+"""
+    get_largest_connected_component_mask(img; connectivity, num_components, numeric_mode, device, kwargs...)
+
+The mask of the largest connected component(s) (monai get_largest_connected_component_mask).
+
+- `img`: an array (F32).
+- `connectivity` (default `nothing`): The neighbourhood: 1 to ndim steps (None: ndim).
+- `num_components` (default `1`): How many of the largest components to keep (at least 1).
+- `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (out).
+"""
+get_largest_connected_component_mask(img; connectivity = Mojolearn._UNSET, num_components = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_medimg_get_largest_connected_component_mask, (img = img,), (connectivity = connectivity, num_components = num_components, numeric_mode = numeric_mode, device = device), kwargs)
+
+"""
+    binary_fill_holes(input; structure, output, origin, numeric_mode, device, kwargs...)
+
+Fill the holes of a binary image (scipy.ndimage.binary_fill_holes).
+
+- `input`: an array (F32).
+- `structure`: an array (F32), optional.
+- `output` (default `nothing`): Only None.
+- `origin` (default `0`): Only 0 (or one 0 per axis).
+- `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (out).
+"""
+binary_fill_holes(input; structure = nothing, output = Mojolearn._UNSET, origin = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_medimg_binary_fill_holes, (input = input, structure = structure), (output = output, origin = origin, numeric_mode = numeric_mode, device = device), kwargs)
+
+"""
+    binary_erosion(input; structure, iterations, mask, output, border_value, origin, brute_force, numeric_mode, device, kwargs...)
+
+Binary erosion (scipy.ndimage.binary_erosion).
+
+- `input`: an array (F32).
+- `structure`: an array (F32), optional.
+- `iterations` (default `1`): How many times the erosion is applied.
+- `mask` (default `nothing`): Only None.
+- `output` (default `nothing`): Only None.
+- `border_value` (default `0`): The value read outside the image (its truth).
+- `origin` (default `0`): Only 0 (or one 0 per axis).
+- `brute_force` (default `false`): Accepted; every voxel is computed either way.
+- `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (out).
+"""
+binary_erosion(input; structure = nothing, iterations = Mojolearn._UNSET, mask = Mojolearn._UNSET, output = Mojolearn._UNSET, border_value = Mojolearn._UNSET, origin = Mojolearn._UNSET, brute_force = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_medimg_binary_erosion, (input = input, structure = structure), (iterations = iterations, mask = mask, output = output, border_value = border_value, origin = origin, brute_force = brute_force, numeric_mode = numeric_mode, device = device), kwargs)
+
+"""
+    binary_dilation(input; structure, iterations, mask, output, border_value, origin, brute_force, numeric_mode, device, kwargs...)
+
+Binary dilation (scipy.ndimage.binary_dilation).
+
+- `input`: an array (F32).
+- `structure`: an array (F32), optional.
+- `iterations` (default `1`): How many times the dilation is applied.
+- `mask` (default `nothing`): Only None.
+- `output` (default `nothing`): Only None.
+- `border_value` (default `0`): The value read outside the image (its truth).
+- `origin` (default `0`): Only 0 (or one 0 per axis).
+- `brute_force` (default `false`): Accepted; every voxel is computed either way.
+- `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (out).
+"""
+binary_dilation(input; structure = nothing, iterations = Mojolearn._UNSET, mask = Mojolearn._UNSET, output = Mojolearn._UNSET, border_value = Mojolearn._UNSET, origin = Mojolearn._UNSET, brute_force = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_medimg_binary_dilation, (input = input, structure = structure), (iterations = iterations, mask = mask, output = output, border_value = border_value, origin = origin, brute_force = brute_force, numeric_mode = numeric_mode, device = device), kwargs)
+
+"""
+    binary_opening(input; structure, iterations, output, origin, mask, border_value, brute_force, numeric_mode, device, kwargs...)
+
+Binary opening (scipy.ndimage.binary_opening): iterations erosions, then as many dilations.
+
+- `input`: an array (F32).
+- `structure`: an array (F32), optional.
+- `iterations` (default `1`): How many erosions (then dilations).
+- `output` (default `nothing`): Only None.
+- `origin` (default `0`): Only 0 (or one 0 per axis).
+- `mask` (default `nothing`): Only None.
+- `border_value` (default `0`): The value read outside the image (its truth).
+- `brute_force` (default `false`): Accepted; every voxel is computed either way.
+- `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (out).
+"""
+binary_opening(input; structure = nothing, iterations = Mojolearn._UNSET, output = Mojolearn._UNSET, origin = Mojolearn._UNSET, mask = Mojolearn._UNSET, border_value = Mojolearn._UNSET, brute_force = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_medimg_binary_opening, (input = input, structure = structure), (iterations = iterations, output = output, origin = origin, mask = mask, border_value = border_value, brute_force = brute_force, numeric_mode = numeric_mode, device = device), kwargs)
+
+"""
+    binary_closing(input; structure, iterations, output, origin, mask, border_value, brute_force, numeric_mode, device, kwargs...)
+
+Binary closing (scipy.ndimage.binary_closing): iterations dilations, then as many erosions.
+
+- `input`: an array (F32).
+- `structure`: an array (F32), optional.
+- `iterations` (default `1`): How many dilations (then erosions).
+- `output` (default `nothing`): Only None.
+- `origin` (default `0`): Only 0 (or one 0 per axis).
+- `mask` (default `nothing`): Only None.
+- `border_value` (default `0`): The value read outside the image (its truth).
+- `brute_force` (default `false`): Accepted; every voxel is computed either way.
+- `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (out).
+"""
+binary_closing(input; structure = nothing, iterations = Mojolearn._UNSET, output = Mojolearn._UNSET, origin = Mojolearn._UNSET, mask = Mojolearn._UNSET, border_value = Mojolearn._UNSET, brute_force = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_medimg_binary_closing, (input = input, structure = structure), (iterations = iterations, output = output, origin = origin, mask = mask, border_value = border_value, brute_force = brute_force, numeric_mode = numeric_mode, device = device), kwargs)
+
+"""
+    register_rigid(fixed, moving; metric, learning_rate, number_of_iterations, shrink_factors, smoothing_sigmas, numeric_mode, device, kwargs...)
+
+Rigid registration: the rotation and translation that best map fixed onto moving (multi-resolution gradient descent).
+
+- `fixed`: an array (F32).
+- `moving`: an array (F32).
+- `metric` (default `"mean_squares"`): 'mean_squares' or 'correlation'.
+- `learning_rate` (default `1.0`): The gradient step (positive).
+- `number_of_iterations` (default `100`): Iterations per level (non-negative).
+- `shrink_factors` (default `[4, 2, 1]`): The pyramid's shrink factor per level (1 to 8 levels).
+- `smoothing_sigmas` (default `[2.0, 1.0, 0.0]`): The Gaussian sigma per level.
+- `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (matrix, offset, metric_values).
+"""
+register_rigid(fixed, moving; metric = Mojolearn._UNSET, learning_rate = Mojolearn._UNSET, number_of_iterations = Mojolearn._UNSET, shrink_factors = Mojolearn._UNSET, smoothing_sigmas = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_medimg_register_rigid, (fixed = fixed, moving = moving), (metric = metric, learning_rate = learning_rate, number_of_iterations = number_of_iterations, shrink_factors = shrink_factors, smoothing_sigmas = smoothing_sigmas, numeric_mode = numeric_mode, device = device), kwargs)
+
+"""
+    register_affine(fixed, moving; metric, learning_rate, number_of_iterations, shrink_factors, smoothing_sigmas, numeric_mode, device, kwargs...)
+
+Affine registration: the matrix and translation that best map fixed onto moving.
+
+- `fixed`: an array (F32).
+- `moving`: an array (F32).
+- `metric` (default `"mean_squares"`): 'mean_squares' or 'correlation'.
+- `learning_rate` (default `1.0`): The gradient step (positive).
+- `number_of_iterations` (default `100`): Iterations per level (non-negative).
+- `shrink_factors` (default `[4, 2, 1]`): The pyramid's shrink factor per level (1 to 8 levels).
+- `smoothing_sigmas` (default `[2.0, 1.0, 0.0]`): The Gaussian sigma per level.
+- `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (matrix, offset, metric_values).
+"""
+register_affine(fixed, moving; metric = Mojolearn._UNSET, learning_rate = Mojolearn._UNSET, number_of_iterations = Mojolearn._UNSET, shrink_factors = Mojolearn._UNSET, smoothing_sigmas = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_medimg_register_affine, (fixed = fixed, moving = moving), (metric = metric, learning_rate = learning_rate, number_of_iterations = number_of_iterations, shrink_factors = shrink_factors, smoothing_sigmas = smoothing_sigmas, numeric_mode = numeric_mode, device = device), kwargs)
+
+"""
+    demons_registration(fixed, moving; number_of_iterations, standard_deviations, initial_displacement_field, numeric_mode, device, kwargs...)
+
+Deformable registration by Thirion's demons (SimpleITK DemonsRegistrationFilter): the displacement field.
+
+- `fixed`: an array (F32).
+- `moving`: an array (F32).
+- `initial_displacement_field`: an array (F32), optional.
+- `number_of_iterations` (default `50`): Iterations (non-negative).
+- `standard_deviations` (default `1.0`): The field's Gaussian smoothing sigma (one value for every axis).
+- `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (out).
+"""
+demons_registration(fixed, moving; number_of_iterations = Mojolearn._UNSET, standard_deviations = Mojolearn._UNSET, initial_displacement_field = nothing, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_medimg_demons_registration, (fixed = fixed, moving = moving, initial_displacement_field = initial_displacement_field), (number_of_iterations = number_of_iterations, standard_deviations = standard_deviations, numeric_mode = numeric_mode, device = device), kwargs)
+
+"""
+    affine_transform(input, matrix; offset, output_shape, output, order, mode, cval, prefilter, numeric_mode, device, kwargs...)
+
+Apply an affine transform (scipy.ndimage.affine_transform): output voxel o reads the input at matrix @ o + offset.
+
+- `input`: an array (F32).
+- `matrix`: an array (F32).
+- `offset` (default `0.0`): One value or one per axis (ignored with a homogeneous matrix).
+- `output_shape` (default `nothing`): The output's lengths (None: the input's).
+- `output` (default `nothing`): Only None.
+- `order` (default `3`): Spline order 0 to 5.
+- `mode` (default `"constant"`): The boundary mode (scipy.ndimage's names).
+- `cval` (default `0.0`): The value outside the input for the constant modes.
+- `prefilter` (default `true`): Apply the spline prefilter first (orders above 1).
+- `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (out).
+"""
+affine_transform(input, matrix; offset = Mojolearn._UNSET, output_shape = Mojolearn._UNSET, output = Mojolearn._UNSET, order = Mojolearn._UNSET, mode = Mojolearn._UNSET, cval = Mojolearn._UNSET, prefilter = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_medimg_affine_transform, (input = input, matrix = matrix), (offset = offset, output_shape = output_shape, output = output, order = order, mode = mode, cval = cval, prefilter = prefilter, numeric_mode = numeric_mode, device = device), kwargs)
+
+"""
+    warp(image, displacement_field; order, mode, cval, prefilter, numeric_mode, device, kwargs...)
+
+Resample an image along a displacement field (output voxel o reads the image at o + field[:, o]).
+
+- `image`: an array (F32).
+- `displacement_field`: an array (F32).
+- `order` (default `1`): Spline order 0 to 5.
+- `mode` (default `"constant"`): The boundary mode.
+- `cval` (default `0.0`): The value outside the image for the constant modes.
+- `prefilter` (default `true`): Apply the spline prefilter first (orders above 1).
+- `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (out).
+"""
+warp(image, displacement_field; order = Mojolearn._UNSET, mode = Mojolearn._UNSET, cval = Mojolearn._UNSET, prefilter = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_medimg_warp, (image = image, displacement_field = displacement_field), (order = order, mode = mode, cval = cval, prefilter = prefilter, numeric_mode = numeric_mode, device = device), kwargs)
+
+"""
+    compose_displacement_fields(first, second; numeric_mode, device, kwargs...)
+
+Compose two displacement fields: first, then second.
+
+- `first`: an array (F32).
+- `second`: an array (F32).
+- `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (out).
+"""
+compose_displacement_fields(first, second; numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_medimg_compose_displacement_fields, (first = first, second = second), (numeric_mode = numeric_mode, device = device), kwargs)
+
+end # @eval medimg
+
+@eval metrics begin
+
+"""
+    r2_score(y_true, y_pred; sample_weight, multioutput, force_finite, numeric_mode, device, kwargs...)
+
+Coefficient of determination (R^2), computed in float32 (scikit-learn's r2_score).
+
+- `y_true`: an array (F32).
+- `y_pred`: an array (F32).
+- `sample_weight`: an array (F32), optional.
+- `multioutput` (default `"uniform_average"`): How to combine several outputs: 'uniform_average', 'raw_values' (one score per output) or 'variance_weighted'; None is 'uniform_average'.
+- `force_finite` (default `true`): True: constant targets give 1.0 for a perfect prediction and 0.0 otherwise; False: scikit-learn's raw NaN or -inf.
+- `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (score).
+"""
+r2_score(y_true, y_pred; sample_weight = nothing, multioutput = Mojolearn._UNSET, force_finite = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_metrics_r2_score, (y_true = y_true, y_pred = y_pred, sample_weight = sample_weight), (multioutput = multioutput, force_finite = force_finite, numeric_mode = numeric_mode, device = device), kwargs)
+
+"""
+    mean_squared_error(y_true, y_pred; sample_weight, multioutput, numeric_mode, device, kwargs...)
+
+Mean squared error, computed in float32 (scikit-learn's mean_squared_error).
+
+- `y_true`: an array (F32).
+- `y_pred`: an array (F32).
+- `sample_weight`: an array (F32), optional.
+- `multioutput` (default `"uniform_average"`): How to combine several outputs: 'uniform_average' or 'raw_values' (one loss per output); None is 'uniform_average'.
+- `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (loss).
+"""
+mean_squared_error(y_true, y_pred; sample_weight = nothing, multioutput = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_metrics_mean_squared_error, (y_true = y_true, y_pred = y_pred, sample_weight = sample_weight), (multioutput = multioutput, numeric_mode = numeric_mode, device = device), kwargs)
+
+"""
+    mean_absolute_error(y_true, y_pred; sample_weight, multioutput, numeric_mode, device, kwargs...)
+
+Mean absolute error, computed in float32 (scikit-learn's mean_absolute_error).
+
+- `y_true`: an array (F32).
+- `y_pred`: an array (F32).
+- `sample_weight`: an array (F32), optional.
+- `multioutput` (default `"uniform_average"`): How to combine several outputs: 'uniform_average' or 'raw_values' (one loss per output); None is 'uniform_average'.
+- `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (loss).
+"""
+mean_absolute_error(y_true, y_pred; sample_weight = nothing, multioutput = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_metrics_mean_absolute_error, (y_true = y_true, y_pred = y_pred, sample_weight = sample_weight), (multioutput = multioutput, numeric_mode = numeric_mode, device = device), kwargs)
+
+"""
+    root_mean_squared_error(y_true, y_pred; sample_weight, multioutput, numeric_mode, device, kwargs...)
+
+Root mean squared error, computed in float32 (scikit-learn's root_mean_squared_error).
+
+- `y_true`: an array (F32).
+- `y_pred`: an array (F32).
+- `sample_weight`: an array (F32), optional.
+- `multioutput` (default `"uniform_average"`): How to combine several outputs: 'uniform_average' or 'raw_values' (one loss per output); None is 'uniform_average'.
+- `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (loss).
+"""
+root_mean_squared_error(y_true, y_pred; sample_weight = nothing, multioutput = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_metrics_root_mean_squared_error, (y_true = y_true, y_pred = y_pred, sample_weight = sample_weight), (multioutput = multioutput, numeric_mode = numeric_mode, device = device), kwargs)
+
+"""
+    mean_squared_log_error(y_true, y_pred; sample_weight, multioutput, numeric_mode, device, kwargs...)
+
+Mean squared logarithmic error (scikit-learn's mean_squared_log_error); values <= -1 are refused.
+
+- `y_true`: an array (F32).
+- `y_pred`: an array (F32).
+- `sample_weight`: an array (F32), optional.
+- `multioutput` (default `"uniform_average"`): How to combine several outputs: 'uniform_average' or 'raw_values' (one loss per output); None is 'uniform_average'.
+- `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (loss, losses).
+"""
+mean_squared_log_error(y_true, y_pred; sample_weight = nothing, multioutput = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_metrics_mean_squared_log_error, (y_true = y_true, y_pred = y_pred, sample_weight = sample_weight), (multioutput = multioutput, numeric_mode = numeric_mode, device = device), kwargs)
+
+"""
+    root_mean_squared_log_error(y_true, y_pred; sample_weight, multioutput, numeric_mode, device, kwargs...)
+
+Root mean squared logarithmic error (scikit-learn's root_mean_squared_log_error).
+
+- `y_true`: an array (F32).
+- `y_pred`: an array (F32).
+- `sample_weight`: an array (F32), optional.
+- `multioutput` (default `"uniform_average"`): How to combine several outputs: 'uniform_average' or 'raw_values' (one loss per output); None is 'uniform_average'.
+- `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (loss, losses).
+"""
+root_mean_squared_log_error(y_true, y_pred; sample_weight = nothing, multioutput = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_metrics_root_mean_squared_log_error, (y_true = y_true, y_pred = y_pred, sample_weight = sample_weight), (multioutput = multioutput, numeric_mode = numeric_mode, device = device), kwargs)
+
+"""
+    mean_absolute_percentage_error(y_true, y_pred; sample_weight, multioutput, numeric_mode, device, kwargs...)
+
+Mean absolute percentage error (scikit-learn's mean_absolute_percentage_error).
+
+- `y_true`: an array (F32).
+- `y_pred`: an array (F32).
+- `sample_weight`: an array (F32), optional.
+- `multioutput` (default `"uniform_average"`): How to combine several outputs: 'uniform_average' or 'raw_values' (one loss per output); None is 'uniform_average'.
+- `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (loss, losses).
+"""
+mean_absolute_percentage_error(y_true, y_pred; sample_weight = nothing, multioutput = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_metrics_mean_absolute_percentage_error, (y_true = y_true, y_pred = y_pred, sample_weight = sample_weight), (multioutput = multioutput, numeric_mode = numeric_mode, device = device), kwargs)
+
+"""
+    median_absolute_error(y_true, y_pred; multioutput, sample_weight, numeric_mode, device, kwargs...)
+
+Median absolute error per output (scikit-learn's median_absolute_error).
+
+- `y_true`: an array (F32).
+- `y_pred`: an array (F32).
+- `sample_weight`: an array (F32), optional.
+- `multioutput` (default `"uniform_average"`): How to combine several outputs: 'uniform_average' or 'raw_values' (one loss per output); None is 'uniform_average'.
+- `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (loss, losses).
+"""
+median_absolute_error(y_true, y_pred; multioutput = Mojolearn._UNSET, sample_weight = nothing, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_metrics_median_absolute_error, (y_true = y_true, y_pred = y_pred, sample_weight = sample_weight), (multioutput = multioutput, numeric_mode = numeric_mode, device = device), kwargs)
+
+"""
+    explained_variance_score(y_true, y_pred; sample_weight, multioutput, force_finite, numeric_mode, device, kwargs...)
+
+Explained variance, 1 - Var(y - p) / Var(y) (scikit-learn's explained_variance_score).
+
+- `y_true`: an array (F32).
+- `y_pred`: an array (F32).
+- `sample_weight`: an array (F32), optional.
+- `multioutput` (default `"uniform_average"`): How to combine several outputs: 'uniform_average', 'raw_values' (one score per output) or 'variance_weighted'; None is 'uniform_average'.
+- `force_finite` (default `true`): True: constant targets give a finite score; False: scikit-learn's raw NaN or -inf.
+- `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (score, scores).
+"""
+explained_variance_score(y_true, y_pred; sample_weight = nothing, multioutput = Mojolearn._UNSET, force_finite = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_metrics_explained_variance_score, (y_true = y_true, y_pred = y_pred, sample_weight = sample_weight), (multioutput = multioutput, force_finite = force_finite, numeric_mode = numeric_mode, device = device), kwargs)
+
+"""
+    max_error(y_true, y_pred; numeric_mode, device, kwargs...)
+
+The largest absolute residual (scikit-learn's max_error; one output).
+
+- `y_true`: an array (F32).
+- `y_pred`: an array (F32).
+- `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (loss).
+"""
+max_error(y_true, y_pred; numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_metrics_max_error, (y_true = y_true, y_pred = y_pred), (numeric_mode = numeric_mode, device = device), kwargs)
+
+"""
+    mean_poisson_deviance(y_true, y_pred; sample_weight, numeric_mode, device, kwargs...)
+
+Mean Poisson deviance, the Tweedie deviance at power 1 (scikit-learn's mean_poisson_deviance).
+
+- `y_true`: an array (F32).
+- `y_pred`: an array (F32).
+- `sample_weight`: an array (F32), optional.
+- `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (loss).
+"""
+mean_poisson_deviance(y_true, y_pred; sample_weight = nothing, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_metrics_mean_poisson_deviance, (y_true = y_true, y_pred = y_pred, sample_weight = sample_weight), (numeric_mode = numeric_mode, device = device), kwargs)
+
+"""
+    mean_gamma_deviance(y_true, y_pred; sample_weight, numeric_mode, device, kwargs...)
+
+Mean Gamma deviance, the Tweedie deviance at power 2 (scikit-learn's mean_gamma_deviance).
+
+- `y_true`: an array (F32).
+- `y_pred`: an array (F32).
+- `sample_weight`: an array (F32), optional.
+- `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (loss).
+"""
+mean_gamma_deviance(y_true, y_pred; sample_weight = nothing, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_metrics_mean_gamma_deviance, (y_true = y_true, y_pred = y_pred, sample_weight = sample_weight), (numeric_mode = numeric_mode, device = device), kwargs)
+
+"""
+    d2_absolute_error_score(y_true, y_pred; sample_weight, multioutput, numeric_mode, device, kwargs...)
+
+D^2 of the absolute error, d2_pinball_score at alpha 0.5 (scikit-learn's d2_absolute_error_score).
+
+- `y_true`: an array (F32).
+- `y_pred`: an array (F32).
+- `sample_weight`: an array (F32), optional.
+- `multioutput` (default `"uniform_average"`): How to combine several outputs: 'uniform_average' or 'raw_values' (one score per output); None is 'uniform_average'.
+- `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (score, scores, warning).
+"""
+d2_absolute_error_score(y_true, y_pred; sample_weight = nothing, multioutput = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_metrics_d2_absolute_error_score, (y_true = y_true, y_pred = y_pred, sample_weight = sample_weight), (multioutput = multioutput, numeric_mode = numeric_mode, device = device), kwargs)
+
+"""
+    mean_pinball_loss(y_true, y_pred; sample_weight, alpha, multioutput, numeric_mode, device, kwargs...)
+
+Mean pinball (quantile) loss at alpha (scikit-learn's mean_pinball_loss; alpha rounded to float32).
+
+- `y_true`: an array (F32).
+- `y_pred`: an array (F32).
+- `sample_weight`: an array (F32), optional.
+- `alpha` (default `0.5`): The quantile, in [0, 1] (read before the targets, as the door's _check_alpha).
+- `multioutput` (default `"uniform_average"`): How to combine several outputs: 'uniform_average' or 'raw_values' (one loss per output); None is 'uniform_average'.
+- `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (loss, losses).
+"""
+mean_pinball_loss(y_true, y_pred; sample_weight = nothing, alpha = Mojolearn._UNSET, multioutput = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_metrics_mean_pinball_loss, (y_true = y_true, y_pred = y_pred, sample_weight = sample_weight), (alpha = alpha, multioutput = multioutput, numeric_mode = numeric_mode, device = device), kwargs)
+
+"""
+    mean_tweedie_deviance(y_true, y_pred; sample_weight, power, numeric_mode, device, kwargs...)
+
+Mean Tweedie deviance at a power (scikit-learn's mean_tweedie_deviance; one output; power rounded to float32).
+
+- `y_true`: an array (F32).
+- `y_pred`: an array (F32).
+- `sample_weight`: an array (F32), optional.
+- `power` (default `0`): The Tweedie power: 0 normal, 1 Poisson, 2 Gamma, (1, 2) compound, >= 2 or <= 0 the rest; (0, 1) is refused after the targets.
+- `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (loss).
+"""
+mean_tweedie_deviance(y_true, y_pred; sample_weight = nothing, power = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_metrics_mean_tweedie_deviance, (y_true = y_true, y_pred = y_pred, sample_weight = sample_weight), (power = power, numeric_mode = numeric_mode, device = device), kwargs)
+
+"""
+    d2_tweedie_score(y_true, y_pred; sample_weight, power, numeric_mode, device, kwargs...)
+
+D^2 of the Tweedie deviance, 1 - dev(y, p) / dev(y, mean y) (scikit-learn's d2_tweedie_score; one output).
+
+- `y_true`: an array (F32).
+- `y_pred`: an array (F32).
+- `sample_weight`: an array (F32), optional.
+- `power` (default `0`): The Tweedie power (as mean_tweedie_deviance).
+- `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (score, warning).
+"""
+d2_tweedie_score(y_true, y_pred; sample_weight = nothing, power = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_metrics_d2_tweedie_score, (y_true = y_true, y_pred = y_pred, sample_weight = sample_weight), (power = power, numeric_mode = numeric_mode, device = device), kwargs)
+
+"""
+    d2_pinball_score(y_true, y_pred; sample_weight, alpha, multioutput, numeric_mode, device, kwargs...)
+
+D^2 of the pinball loss against y_true's alpha-quantile (scikit-learn's d2_pinball_score).
+
+- `y_true`: an array (F32).
+- `y_pred`: an array (F32).
+- `sample_weight`: an array (F32), optional.
+- `alpha` (default `0.5`): The quantile, in [0, 1] (read before the targets, as the door's _check_alpha).
+- `multioutput` (default `"uniform_average"`): How to combine several outputs: 'uniform_average' or 'raw_values' (one score per output); None is 'uniform_average'.
+- `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (score, scores, warning).
+"""
+d2_pinball_score(y_true, y_pred; sample_weight = nothing, alpha = Mojolearn._UNSET, multioutput = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_metrics_d2_pinball_score, (y_true = y_true, y_pred = y_pred, sample_weight = sample_weight), (alpha = alpha, multioutput = multioutput, numeric_mode = numeric_mode, device = device), kwargs)
+
+"""
+    dcg_score(y_true, y_score; k, log_base, sample_weight, ignore_ties, numeric_mode, device, kwargs...)
+
+Discounted cumulative gain (scikit-learn's dcg_score).
+
+- `y_true`: an array (F32).
+- `y_score`: an array (F32).
+- `sample_weight`: an array (F32), optional.
+- `k` (default `nothing`): Only the k highest scores count (None: all; int(k) of the value, as the door).
+- `log_base` (default `2`): Base of the logarithm of the discount (> 0, not 1).
+- `ignore_ties` (default `false`): True: ties in y_score are not averaged (faster).
+- `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (score).
+"""
+dcg_score(y_true, y_score; k = Mojolearn._UNSET, log_base = Mojolearn._UNSET, sample_weight = nothing, ignore_ties = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_metrics_dcg_score, (y_true = y_true, y_score = y_score, sample_weight = sample_weight), (k = k, log_base = log_base, ignore_ties = ignore_ties, numeric_mode = numeric_mode, device = device), kwargs)
+
+"""
+    ndcg_score(y_true, y_score; k, sample_weight, ignore_ties, numeric_mode, device, kwargs...)
+
+Normalized discounted cumulative gain (scikit-learn's ndcg_score).
+
+- `y_true`: an array (F32).
+- `y_score`: an array (F32).
+- `sample_weight`: an array (F32), optional.
+- `k` (default `nothing`): Only the k highest scores count (None: all; int(k) of the value, as the door).
+- `ignore_ties` (default `false`): True: ties in y_score are not averaged (faster).
+- `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (score).
+"""
+ndcg_score(y_true, y_score; k = Mojolearn._UNSET, sample_weight = nothing, ignore_ties = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_metrics_ndcg_score, (y_true = y_true, y_score = y_score, sample_weight = sample_weight), (k = k, ignore_ties = ignore_ties, numeric_mode = numeric_mode, device = device), kwargs)
+
+"""
+    coverage_error(y_true, y_score; sample_weight, numeric_mode, device, kwargs...)
+
+Coverage error of a ranking of labels (scikit-learn's coverage_error).
+
+- `y_true`: an array (F32).
+- `y_score`: an array (F32).
+- `sample_weight`: an array (F32), optional.
+- `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (score).
+"""
+coverage_error(y_true, y_score; sample_weight = nothing, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_metrics_coverage_error, (y_true = y_true, y_score = y_score, sample_weight = sample_weight), (numeric_mode = numeric_mode, device = device), kwargs)
+
+"""
+    label_ranking_average_precision_score(y_true, y_score; sample_weight, numeric_mode, device, kwargs...)
+
+Label ranking average precision (scikit-learn's label_ranking_average_precision_score).
+
+- `y_true`: an array (F32).
+- `y_score`: an array (F32).
+- `sample_weight`: an array (F32), optional.
+- `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (score).
+"""
+label_ranking_average_precision_score(y_true, y_score; sample_weight = nothing, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_metrics_label_ranking_average_precision_score, (y_true = y_true, y_score = y_score, sample_weight = sample_weight), (numeric_mode = numeric_mode, device = device), kwargs)
+
+"""
+    label_ranking_loss(y_true, y_score; sample_weight, numeric_mode, device, kwargs...)
+
+Label ranking loss (scikit-learn's label_ranking_loss).
+
+- `y_true`: an array (F32).
+- `y_score`: an array (F32).
+- `sample_weight`: an array (F32), optional.
+- `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (score).
+"""
+label_ranking_loss(y_true, y_score; sample_weight = nothing, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_metrics_label_ranking_loss, (y_true = y_true, y_score = y_score, sample_weight = sample_weight), (numeric_mode = numeric_mode, device = device), kwargs)
+
+"""
+    auc(x, y; device, kwargs...)
+
+Area under a curve by the trapezoid rule (scikit-learn's auc); x must be monotonic.
+
+- `x`: an array (F64).
+- `y`: an array (F64).
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (area).
+"""
+auc(x, y; device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_metrics_auc, (x = x, y = y), (device = device,), kwargs)
+
+"""
+    roc_curve(y_true, y_score; pos_label, sample_weight, drop_intermediate, numeric_mode, device, kwargs...)
+
+Receiver operating characteristic curve of a binary target (scikit-learn's roc_curve): fpr, tpr, thresholds (the first +inf).
+
+- `y_true`: an array (labels).
+- `y_score`: an array (F32).
+- `sample_weight`: an array (F32), optional.
+- `pos_label` (default `nothing`): The positive class; None takes 1 when y_true's classes are {0, 1}, {-1, 1} or one of them.
+- `drop_intermediate` (default `true`): Drop the thresholds that do not change the curve's shape.
+- `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (fpr, tpr, thresholds).
+"""
+roc_curve(y_true, y_score; pos_label = Mojolearn._UNSET, sample_weight = nothing, drop_intermediate = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_metrics_roc_curve, (y_true = y_true, y_score = y_score, sample_weight = sample_weight), (pos_label = pos_label, drop_intermediate = drop_intermediate, numeric_mode = numeric_mode, device = device), kwargs)
+
+"""
+    det_curve(y_true, y_score; pos_label, sample_weight, drop_intermediate, numeric_mode, device, kwargs...)
+
+Detection error tradeoff curve of a binary target (scikit-learn's det_curve): fpr, fnr, thresholds.
+
+- `y_true`: an array (labels).
+- `y_score`: an array (F32).
+- `sample_weight`: an array (F32), optional.
+- `pos_label` (default `nothing`): The positive class; None takes 1 when y_true's classes are {0, 1}, {-1, 1} or one of them.
+- `drop_intermediate` (default `false`): Drop the thresholds that do not change the curve's shape.
+- `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (fpr, fnr, thresholds).
+"""
+det_curve(y_true, y_score; pos_label = Mojolearn._UNSET, sample_weight = nothing, drop_intermediate = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_metrics_det_curve, (y_true = y_true, y_score = y_score, sample_weight = sample_weight), (pos_label = pos_label, drop_intermediate = drop_intermediate, numeric_mode = numeric_mode, device = device), kwargs)
+
+"""
+    log_loss(y_true, y_pred; normalize, sample_weight, labels, numeric_mode, device, kwargs...)
+
+Log loss (cross-entropy) of predicted probabilities (scikit-learn's log_loss for single-label targets).
+
+- `y_true`: an array (labels).
+- `y_pred`: an array (F32).
+- `labels`: an array (labels), optional.
+- `sample_weight`: an array (F32), optional.
+- `normalize` (default `true`): True: the mean loss per sample; False: the sum (a bool only).
+- `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (loss).
+"""
+log_loss(y_true, y_pred; normalize = Mojolearn._UNSET, sample_weight = nothing, labels = nothing, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_metrics_log_loss, (y_true = y_true, y_pred = y_pred, labels = labels, sample_weight = sample_weight), (normalize = normalize, numeric_mode = numeric_mode, device = device), kwargs)
+
+"""
+    accuracy_score(y_true, y_pred; normalize, sample_weight, numeric_mode, device, kwargs...)
+
+Fraction (or count) of correct labels (scikit-learn's accuracy_score).
+
+- `y_true`: an array (labels).
+- `y_pred`: an array (labels).
+- `sample_weight`: an array (F32), optional.
+- `normalize` (default `true`): True: the fraction of matches (the cuML count over int32 labels); False: the number of matches (integer or str labels), or their summed weight.
+- `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (score).
+"""
+accuracy_score(y_true, y_pred; normalize = Mojolearn._UNSET, sample_weight = nothing, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_metrics_accuracy_score, (y_true = y_true, y_pred = y_pred, sample_weight = sample_weight), (normalize = normalize, numeric_mode = numeric_mode, device = device), kwargs)
+
+"""
+    confusion_matrix(y_true, y_pred; labels, sample_weight, normalize, numeric_mode, device, kwargs...)
+
+Confusion matrix of the true and predicted labels (scikit-learn's confusion_matrix).
+
+- `y_true`: an array (labels).
+- `y_pred`: an array (labels).
+- `labels`: an array (labels), optional.
+- `sample_weight`: an array (F32), optional.
+- `normalize` (default `nothing`): None: counts; 'true', 'pred', 'all': rows, columns or the whole matrix normalized.
+- `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (matrix).
+"""
+confusion_matrix(y_true, y_pred; labels = nothing, sample_weight = nothing, normalize = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_metrics_confusion_matrix, (y_true = y_true, y_pred = y_pred, labels = labels, sample_weight = sample_weight), (normalize = normalize, numeric_mode = numeric_mode, device = device), kwargs)
+
+"""
+    precision_score(y_true, y_pred; labels, pos_label, average, sample_weight, zero_division, numeric_mode, device, kwargs...)
+
+Precision (scikit-learn's precision_score).
+
+- `y_true`: an array (labels).
+- `y_pred`: an array (labels).
+- `labels`: an array (labels), optional.
+- `sample_weight`: an array (F32), optional.
+- `pos_label` (default `1`): The positive class of average='binary' (an int or a str, as the labels).
+- `average` (default `"binary"`): 'binary', 'micro', 'macro', 'weighted' or None (the per-label values); 'samples' is refused (multilabel).
+- `zero_division` (default `"warn"`): The value of a zero denominator: 'warn' (0 and a warning), 0 or 1 (np.nan too with sample_weight).
+- `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (score).
+"""
+precision_score(y_true, y_pred; labels = nothing, pos_label = Mojolearn._UNSET, average = Mojolearn._UNSET, sample_weight = nothing, zero_division = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_metrics_precision_score, (y_true = y_true, y_pred = y_pred, labels = labels, sample_weight = sample_weight), (pos_label = pos_label, average = average, zero_division = zero_division, numeric_mode = numeric_mode, device = device), kwargs)
+
+"""
+    recall_score(y_true, y_pred; labels, pos_label, average, sample_weight, zero_division, numeric_mode, device, kwargs...)
+
+Recall (scikit-learn's recall_score).
+
+- `y_true`: an array (labels).
+- `y_pred`: an array (labels).
+- `labels`: an array (labels), optional.
+- `sample_weight`: an array (F32), optional.
+- `pos_label` (default `1`): The positive class of average='binary' (an int or a str, as the labels).
+- `average` (default `"binary"`): 'binary', 'micro', 'macro', 'weighted' or None (the per-label values); 'samples' is refused (multilabel).
+- `zero_division` (default `"warn"`): The value of a zero denominator: 'warn' (0 and a warning), 0 or 1 (np.nan too with sample_weight).
+- `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (score).
+"""
+recall_score(y_true, y_pred; labels = nothing, pos_label = Mojolearn._UNSET, average = Mojolearn._UNSET, sample_weight = nothing, zero_division = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_metrics_recall_score, (y_true = y_true, y_pred = y_pred, labels = labels, sample_weight = sample_weight), (pos_label = pos_label, average = average, zero_division = zero_division, numeric_mode = numeric_mode, device = device), kwargs)
+
+"""
+    f1_score(y_true, y_pred; labels, pos_label, average, sample_weight, zero_division, numeric_mode, device, kwargs...)
+
+F1 score (scikit-learn's f1_score).
+
+- `y_true`: an array (labels).
+- `y_pred`: an array (labels).
+- `labels`: an array (labels), optional.
+- `sample_weight`: an array (F32), optional.
+- `pos_label` (default `1`): The positive class of average='binary' (an int or a str, as the labels).
+- `average` (default `"binary"`): 'binary', 'micro', 'macro', 'weighted' or None (the per-label values); 'samples' is refused (multilabel).
+- `zero_division` (default `"warn"`): The value of a zero denominator: 'warn' (0 and a warning), 0 or 1 (np.nan too with sample_weight).
+- `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (score).
+"""
+f1_score(y_true, y_pred; labels = nothing, pos_label = Mojolearn._UNSET, average = Mojolearn._UNSET, sample_weight = nothing, zero_division = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_metrics_f1_score, (y_true = y_true, y_pred = y_pred, labels = labels, sample_weight = sample_weight), (pos_label = pos_label, average = average, zero_division = zero_division, numeric_mode = numeric_mode, device = device), kwargs)
+
+"""
+    roc_auc_score(y_true, y_score; average, sample_weight, max_fpr, multi_class, labels, numeric_mode, device, kwargs...)
+
+Area under the ROC curve (scikit-learn's roc_auc_score).
+
+- `y_true`: an array (labels).
+- `y_score`: an array (F32).
+- `labels`: an array (labels), optional.
+- `sample_weight`: an array (F32), optional.
+- `average` (default `"macro"`): 'macro', 'micro' (ovr), 'weighted' or None (the per-class scores, ovr).
+- `max_fpr` (default `nothing`): The partial AUC's upper false positive rate (binary targets), in (0, 1].
+- `multi_class` (default `"raise"`): 'ovr' or 'ovo' for a multiclass target ('raise' refuses one; a binary target ignores it).
+- `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (score).
+"""
+roc_auc_score(y_true, y_score; average = Mojolearn._UNSET, sample_weight = nothing, max_fpr = Mojolearn._UNSET, multi_class = Mojolearn._UNSET, labels = nothing, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_metrics_roc_auc_score, (y_true = y_true, y_score = y_score, labels = labels, sample_weight = sample_weight), (average = average, max_fpr = max_fpr, multi_class = multi_class, numeric_mode = numeric_mode, device = device), kwargs)
+
+"""
+    precision_recall_curve(y_true, y_score; pos_label, sample_weight, drop_intermediate, numeric_mode, device, kwargs...)
+
+Precision-recall pairs over thresholds (scikit-learn's precision_recall_curve).
+
+- `y_true`: an array (labels).
+- `y_score`: an array (F32).
+- `sample_weight`: an array (F32), optional.
+- `pos_label` (default `nothing`): The positive class; None takes 1 when y_true's classes are {0, 1}, {-1, 1} or one of them.
+- `drop_intermediate` (default `false`): Drop the thresholds that do not change the curve's shape (a bool only).
+- `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (precision, recall, thresholds).
+"""
+precision_recall_curve(y_true, y_score; pos_label = Mojolearn._UNSET, sample_weight = nothing, drop_intermediate = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_metrics_precision_recall_curve, (y_true = y_true, y_score = y_score, sample_weight = sample_weight), (pos_label = pos_label, drop_intermediate = drop_intermediate, numeric_mode = numeric_mode, device = device), kwargs)
+
+"""
+    adjusted_rand_score(labels_true, labels_pred; device, kwargs...)
+
+Rand index adjusted for chance (scikit-learn's adjusted_rand_score).
+
+- `labels_true`: an array (labels).
+- `labels_pred`: an array (labels).
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (score).
+"""
+adjusted_rand_score(labels_true, labels_pred; device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_metrics_adjusted_rand_score, (labels_true = labels_true, labels_pred = labels_pred), (device = device,), kwargs)
+
+"""
+    completeness_score(labels_true, labels_pred; device, kwargs...)
+
+Completeness of a clustering (scikit-learn's completeness_score).
+
+- `labels_true`: an array (labels).
+- `labels_pred`: an array (labels).
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (score).
+"""
+completeness_score(labels_true, labels_pred; device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_metrics_completeness_score, (labels_true = labels_true, labels_pred = labels_pred), (device = device,), kwargs)
+
+"""
+    entropy(clustering; base, device, kwargs...)
+
+Entropy of a labeling (cuML's cluster entropy), in nats unless base is given.
+
+- `clustering`: an array (labels).
+- `base` (default `nothing`): The logarithm's base; None: nats.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (score).
+"""
+entropy(clustering; base = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_metrics_entropy, (clustering = clustering,), (base = base, device = device), kwargs)
+
+"""
+    fowlkes_mallows_score(labels_true, labels_pred; sparse, device, kwargs...)
+
+Fowlkes-Mallows index (scikit-learn's fowlkes_mallows_score).
+
+- `labels_true`: an array (labels).
+- `labels_pred`: an array (labels).
+- `sparse` (default `"deprecated"`): Deprecated in scikit-learn; anything but 'deprecated' is refused.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (score).
+"""
+fowlkes_mallows_score(labels_true, labels_pred; sparse = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_metrics_fowlkes_mallows_score, (labels_true = labels_true, labels_pred = labels_pred), (sparse = sparse, device = device), kwargs)
+
+"""
+    homogeneity_completeness_v_measure(labels_true, labels_pred; beta, device, kwargs...)
+
+Homogeneity, completeness and V-measure in one pass (scikit-learn's homogeneity_completeness_v_measure).
+
+- `labels_true`: an array (labels).
+- `labels_pred`: an array (labels).
+- `beta` (default `1.0`): The weight of completeness over homogeneity in the V-measure.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (homogeneity, completeness, v_measure).
+"""
+homogeneity_completeness_v_measure(labels_true, labels_pred; beta = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_metrics_homogeneity_completeness_v_measure, (labels_true = labels_true, labels_pred = labels_pred), (beta = beta, device = device), kwargs)
+
+"""
+    homogeneity_score(labels_true, labels_pred; device, kwargs...)
+
+Homogeneity of a clustering (scikit-learn's homogeneity_score).
+
+- `labels_true`: an array (labels).
+- `labels_pred`: an array (labels).
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (score).
+"""
+homogeneity_score(labels_true, labels_pred; device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_metrics_homogeneity_score, (labels_true = labels_true, labels_pred = labels_pred), (device = device,), kwargs)
+
+"""
+    kl_divergence(P, Q; device, kwargs...)
+
+Kullback-Leibler divergence sum p (log p - log q), in float32 (cuML's kl_divergence).
+
+- `P`: an array (F32).
+- `Q`: an array (F32).
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (score).
+"""
+kl_divergence(P, Q; device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_metrics_kl_divergence, (P = P, Q = Q), (device = device,), kwargs)
+
+"""
+    mutual_info_score(labels_true, labels_pred; contingency, device, kwargs...)
+
+Mutual information of two labelings, in nats (scikit-learn's mutual_info_score).
+
+- `labels_true`: an array (labels).
+- `labels_pred`: an array (labels).
+- `contingency` (default `nothing`): Must be None: the contingency matrix is built here.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (score).
+"""
+mutual_info_score(labels_true, labels_pred; contingency = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_metrics_mutual_info_score, (labels_true = labels_true, labels_pred = labels_pred), (contingency = contingency, device = device), kwargs)
+
+"""
+    rand_score(labels_true, labels_pred; device, kwargs...)
+
+Rand index (scikit-learn's rand_score).
+
+- `labels_true`: an array (labels).
+- `labels_pred`: an array (labels).
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (score).
+"""
+rand_score(labels_true, labels_pred; device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_metrics_rand_score, (labels_true = labels_true, labels_pred = labels_pred), (device = device,), kwargs)
+
+"""
+    silhouette_samples(X, labels; metric, chunksize, device, kwargs...)
+
+Silhouette coefficient of each sample (scikit-learn's silhouette_samples).
+
+- `X`: an array (F32).
+- `labels`: an array (labels).
+- `metric` (default `"euclidean"`): 'euclidean' (or 'l2', the same distance).
+- `chunksize` (default `nothing`): Rows per distance block (None: 40000).
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (samples).
+"""
+silhouette_samples(X, labels; metric = Mojolearn._UNSET, chunksize = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_metrics_silhouette_samples, (X = X, labels = labels), (metric = metric, chunksize = chunksize, device = device), kwargs)
+
+"""
+    silhouette_score(X, labels; metric, sample_size, random_state, chunksize, device, kwargs...)
+
+Mean silhouette coefficient (scikit-learn's silhouette_score).
+
+- `X`: an array (F32).
+- `labels`: an array (labels).
+- `metric` (default `"euclidean"`): 'euclidean' (or 'l2', the same distance).
+- `sample_size` (default `nothing`): Must be None: subsample X yourself.
+- `random_state` (default `nothing`): Must be None: subsample X yourself.
+- `chunksize` (default `nothing`): Rows per distance block (None: 40000).
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (score).
+"""
+silhouette_score(X, labels; metric = Mojolearn._UNSET, sample_size = Mojolearn._UNSET, random_state = Mojolearn._UNSET, chunksize = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_metrics_silhouette_score, (X = X, labels = labels), (metric = metric, sample_size = sample_size, random_state = random_state, chunksize = chunksize, device = device), kwargs)
+
+"""
+    trustworthiness(X, X_embedded; n_neighbors, metric, batch_size, device, kwargs...)
+
+How well an embedding keeps the local neighbourhoods (scikit-learn's manifold trustworthiness).
+
+- `X`: an array (F32).
+- `X_embedded`: an array (F32).
+- `n_neighbors` (default `5`): The neighbourhood size.
+- `metric` (default `"euclidean"`): 'euclidean' only.
+- `batch_size` (default `512`): Rows per k-NN batch (at least 1).
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (score).
+"""
+trustworthiness(X, X_embedded; n_neighbors = Mojolearn._UNSET, metric = Mojolearn._UNSET, batch_size = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_metrics_trustworthiness, (X = X, X_embedded = X_embedded), (n_neighbors = n_neighbors, metric = metric, batch_size = batch_size, device = device), kwargs)
+
+"""
+    v_measure_score(labels_true, labels_pred; beta, device, kwargs...)
+
+V-measure of a clustering (scikit-learn's v_measure_score).
+
+- `labels_true`: an array (labels).
+- `labels_pred`: an array (labels).
+- `beta` (default `1.0`): The weight of completeness over homogeneity.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (score).
+"""
+v_measure_score(labels_true, labels_pred; beta = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_metrics_v_measure_score, (labels_true = labels_true, labels_pred = labels_pred), (beta = beta, device = device), kwargs)
+
+"""
+    balanced_accuracy_score(y_true, y_pred; sample_weight, adjusted, numeric_mode, device, kwargs...)
+
+Balanced accuracy (scikit-learn's balanced_accuracy_score).
+
+- `y_true`: an array (labels).
+- `y_pred`: an array (labels).
+- `sample_weight`: an array (F32), optional.
+- `adjusted` (default `false`): Rescale so chance scores 0.
+- `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (score).
+"""
+balanced_accuracy_score(y_true, y_pred; sample_weight = nothing, adjusted = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_metrics_balanced_accuracy_score, (y_true = y_true, y_pred = y_pred, sample_weight = sample_weight), (adjusted = adjusted, numeric_mode = numeric_mode, device = device), kwargs)
+
+"""
+    class_likelihood_ratios(y_true, y_pred; labels, sample_weight, replace_undefined_by, numeric_mode, device, kwargs...)
+
+Positive and negative likelihood ratios of a binary target (scikit-learn's class_likelihood_ratios).
+
+- `y_true`: an array (labels).
+- `y_pred`: an array (labels).
+- `labels`: an array (labels), optional.
+- `sample_weight`: an array (F32), optional.
+- `replace_undefined_by` (default `NaN`): The value of an undefined ratio: np.nan or 1.0 (a dict is not served by the C library yet).
+- `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (positive_likelihood_ratio, negative_likelihood_ratio).
+"""
+class_likelihood_ratios(y_true, y_pred; labels = nothing, sample_weight = nothing, replace_undefined_by = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_metrics_class_likelihood_ratios, (y_true = y_true, y_pred = y_pred, labels = labels, sample_weight = sample_weight), (replace_undefined_by = replace_undefined_by, numeric_mode = numeric_mode, device = device), kwargs)
+
+"""
+    classification_report(y_true, y_pred; labels, target_names, sample_weight, digits, output_dict, zero_division, numeric_mode, device, kwargs...)
+
+Per-class precision, recall, F1 and support: the formatted text report (Python's default) or, with output_dict=True, the dict's values as named fields (scikit-learn's classification_report).
+
+- `y_true`: an array (labels).
+- `y_pred`: an array (labels).
+- `labels`: an array (labels), optional.
+- `target_names`: an array (labels), optional.
+- `sample_weight`: an array (F32), optional.
+- `digits` (default `2`): Digits of the text report's numbers (unread by the dict form).
+- `output_dict` (default `false`): False (the default): the TEXT field 'report', formatted as Python formats it; True: the dict's values as named fields.
+- `zero_division` (default `"warn"`): The value of a zero denominator: 'warn' (0 and a warning), 0.0, 1.0 or np.nan.
+- `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (report, precision, recall, f1_score, support, row_names, accuracy, micro_avg, macro_avg, weighted_avg, support_total).
+"""
+classification_report(y_true, y_pred; labels = nothing, target_names = nothing, sample_weight = nothing, digits = Mojolearn._UNSET, output_dict = Mojolearn._UNSET, zero_division = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_metrics_classification_report, (y_true = y_true, y_pred = y_pred, labels = labels, target_names = target_names, sample_weight = sample_weight), (digits = digits, output_dict = output_dict, zero_division = zero_division, numeric_mode = numeric_mode, device = device), kwargs)
+
+"""
+    cohen_kappa_score(y1, y2; labels, weights, sample_weight, replace_undefined_by, numeric_mode, device, kwargs...)
+
+Cohen's kappa of two annotators (scikit-learn's cohen_kappa_score).
+
+- `y1`: an array (labels).
+- `y2`: an array (labels).
+- `labels`: an array (labels), optional.
+- `sample_weight`: an array (F32), optional.
+- `weights` (default `nothing`): None, 'linear' or 'quadratic' disagreement weights.
+- `replace_undefined_by` (default `NaN`): The answer when kappa is undefined (a number).
+- `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (score).
+"""
+cohen_kappa_score(y1, y2; labels = nothing, weights = Mojolearn._UNSET, sample_weight = nothing, replace_undefined_by = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_metrics_cohen_kappa_score, (y1 = y1, y2 = y2, labels = labels, sample_weight = sample_weight), (weights = weights, replace_undefined_by = replace_undefined_by, numeric_mode = numeric_mode, device = device), kwargs)
+
+"""
+    fbeta_score(y_true, y_pred; beta, labels, pos_label, average, sample_weight, zero_division, numeric_mode, device, kwargs...)
+
+F-beta score (scikit-learn's fbeta_score).
+
+- `y_true`: an array (labels).
+- `y_pred`: an array (labels).
+- `labels`: an array (labels), optional.
+- `sample_weight`: an array (F32), optional.
+- `beta` (required): The weight of recall (required): 0 is precision, an infinite beta recall.
+- `pos_label` (default `1`): The positive class of average='binary'.
+- `average` (default `"binary"`): 'binary', 'micro', 'macro', 'weighted' or None; 'samples' is refused (multilabel).
+- `zero_division` (default `"warn"`): The value of a zero denominator: 'warn', 0.0, 1.0 or np.nan.
+- `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (score).
+"""
+fbeta_score(y_true, y_pred; beta, labels = nothing, pos_label = Mojolearn._UNSET, average = Mojolearn._UNSET, sample_weight = nothing, zero_division = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_metrics_fbeta_score, (y_true = y_true, y_pred = y_pred, labels = labels, sample_weight = sample_weight), (beta = beta, pos_label = pos_label, average = average, zero_division = zero_division, numeric_mode = numeric_mode, device = device), kwargs)
+
+"""
+    hamming_loss(y_true, y_pred; sample_weight, numeric_mode, device, kwargs...)
+
+Fraction of wrong labels (scikit-learn's hamming_loss).
+
+- `y_true`: an array (labels).
+- `y_pred`: an array (labels).
+- `sample_weight`: an array (F32), optional.
+- `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (loss).
+"""
+hamming_loss(y_true, y_pred; sample_weight = nothing, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_metrics_hamming_loss, (y_true = y_true, y_pred = y_pred, sample_weight = sample_weight), (numeric_mode = numeric_mode, device = device), kwargs)
+
+"""
+    jaccard_score(y_true, y_pred; labels, pos_label, average, sample_weight, zero_division, numeric_mode, device, kwargs...)
+
+Jaccard similarity coefficient (scikit-learn's jaccard_score).
+
+- `y_true`: an array (labels).
+- `y_pred`: an array (labels).
+- `labels`: an array (labels), optional.
+- `sample_weight`: an array (F32), optional.
+- `pos_label` (default `1`): The positive class of average='binary'.
+- `average` (default `"binary"`): 'binary', 'micro', 'macro', 'weighted' or None; 'samples' is refused (multilabel).
+- `zero_division` (default `"warn"`): The value of a zero denominator: 'warn', 0.0, 1.0 or np.nan.
+- `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (score).
+"""
+jaccard_score(y_true, y_pred; labels = nothing, pos_label = Mojolearn._UNSET, average = Mojolearn._UNSET, sample_weight = nothing, zero_division = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_metrics_jaccard_score, (y_true = y_true, y_pred = y_pred, labels = labels, sample_weight = sample_weight), (pos_label = pos_label, average = average, zero_division = zero_division, numeric_mode = numeric_mode, device = device), kwargs)
+
+"""
+    matthews_corrcoef(y_true, y_pred; sample_weight, numeric_mode, device, kwargs...)
+
+Matthews correlation coefficient (scikit-learn's matthews_corrcoef).
+
+- `y_true`: an array (labels).
+- `y_pred`: an array (labels).
+- `sample_weight`: an array (F32), optional.
+- `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (score).
+"""
+matthews_corrcoef(y_true, y_pred; sample_weight = nothing, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_metrics_matthews_corrcoef, (y_true = y_true, y_pred = y_pred, sample_weight = sample_weight), (numeric_mode = numeric_mode, device = device), kwargs)
+
+"""
+    multilabel_confusion_matrix(y_true, y_pred; sample_weight, labels, samplewise, numeric_mode, device, kwargs...)
+
+Per-label one-vs-rest 2 x 2 confusion matrices (scikit-learn's multilabel_confusion_matrix, 1-D targets).
+
+- `y_true`: an array (labels).
+- `y_pred`: an array (labels).
+- `sample_weight`: an array (F32), optional.
+- `labels`: an array (labels), optional.
+- `samplewise` (default `false`): True is refused (multilabel targets).
+- `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (matrix).
+"""
+multilabel_confusion_matrix(y_true, y_pred; sample_weight = nothing, labels = nothing, samplewise = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_metrics_multilabel_confusion_matrix, (y_true = y_true, y_pred = y_pred, sample_weight = sample_weight, labels = labels), (samplewise = samplewise, numeric_mode = numeric_mode, device = device), kwargs)
+
+"""
+    precision_recall_fscore_support(y_true, y_pred; beta, labels, pos_label, average, warn_for, sample_weight, zero_division, numeric_mode, device, kwargs...)
+
+Precision, recall, F-beta and support (scikit-learn's precision_recall_fscore_support).
+
+- `y_true`: an array (labels).
+- `y_pred`: an array (labels).
+- `labels`: an array (labels), optional.
+- `sample_weight`: an array (F32), optional.
+- `beta` (default `1.0`): The weight of recall in the F-score.
+- `pos_label` (default `1`): The positive class of average='binary'.
+- `average` (default `nothing`): None (the per-label arrays), 'binary', 'micro', 'macro' or 'weighted'; 'samples' is refused (multilabel).
+- `warn_for` (default `nothing`): The metrics whose zero-division warning is raised ('precision', 'recall', 'f-score').
+- `zero_division` (default `"warn"`): The value of a zero denominator: 'warn', 0.0, 1.0 or np.nan.
+- `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (precision, recall, fbeta_score, support).
+"""
+precision_recall_fscore_support(y_true, y_pred; beta = Mojolearn._UNSET, labels = nothing, pos_label = Mojolearn._UNSET, average = Mojolearn._UNSET, warn_for = Mojolearn._UNSET, sample_weight = nothing, zero_division = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_metrics_precision_recall_fscore_support, (y_true = y_true, y_pred = y_pred, labels = labels, sample_weight = sample_weight), (beta = beta, pos_label = pos_label, average = average, warn_for = warn_for, zero_division = zero_division, numeric_mode = numeric_mode, device = device), kwargs)
+
+"""
+    zero_one_loss(y_true, y_pred; normalize, sample_weight, numeric_mode, device, kwargs...)
+
+Fraction (or count) of misclassifications (scikit-learn's zero_one_loss).
+
+- `y_true`: an array (labels).
+- `y_pred`: an array (labels).
+- `sample_weight`: an array (F32), optional.
+- `normalize` (default `true`): True: the fraction misclassified; False: their count (Python's int, unweighted) or summed weight, as binary64.
+- `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (loss).
+"""
+zero_one_loss(y_true, y_pred; normalize = Mojolearn._UNSET, sample_weight = nothing, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_metrics_zero_one_loss, (y_true = y_true, y_pred = y_pred, sample_weight = sample_weight), (normalize = normalize, numeric_mode = numeric_mode, device = device), kwargs)
+
+"""
+    average_precision_score(y_true, y_score; average, pos_label, sample_weight, numeric_mode, device, kwargs...)
+
+Average precision from prediction scores (scikit-learn's average_precision_score).
+
+- `y_true`: an array (labels).
+- `y_score`: an array (F32).
+- `sample_weight`: an array (F32), optional.
+- `average` (default `"macro"`): 'macro', 'micro', 'weighted' or None (the per-class scores) for a multiclass target.
+- `pos_label` (default `1`): The positive class of a binary target (1 for a multiclass one).
+- `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (score).
+"""
+average_precision_score(y_true, y_score; average = Mojolearn._UNSET, pos_label = Mojolearn._UNSET, sample_weight = nothing, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_metrics_average_precision_score, (y_true = y_true, y_score = y_score, sample_weight = sample_weight), (average = average, pos_label = pos_label, numeric_mode = numeric_mode, device = device), kwargs)
+
+"""
+    top_k_accuracy_score(y_true, y_score; k, normalize, sample_weight, labels, numeric_mode, device, kwargs...)
+
+Fraction of samples whose true label is among the k best scores (scikit-learn's top_k_accuracy_score).
+
+- `y_true`: an array (labels).
+- `y_score`: an array (F32).
+- `sample_weight`: an array (F32), optional.
+- `labels`: an array (labels), optional.
+- `k` (default `2`): How many best scores count (a positive integer).
+- `normalize` (default `true`): True: the fraction; False: the (weighted) count.
+- `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (score).
+"""
+top_k_accuracy_score(y_true, y_score; k = Mojolearn._UNSET, normalize = Mojolearn._UNSET, sample_weight = nothing, labels = nothing, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_metrics_top_k_accuracy_score, (y_true = y_true, y_score = y_score, sample_weight = sample_weight, labels = labels), (k = k, normalize = normalize, numeric_mode = numeric_mode, device = device), kwargs)
+
+"""
+    brier_score_loss(y_true, y_proba; sample_weight, pos_label, labels, scale_by_half, numeric_mode, device, kwargs...)
+
+Brier score of probabilistic predictions (scikit-learn's brier_score_loss).
+
+- `y_true`: an array (labels).
+- `y_proba`: an array (F32).
+- `sample_weight`: an array (F32), optional.
+- `labels`: an array (labels), optional.
+- `pos_label` (default `nothing`): The positive class of one-column probabilities (None: 1 for {0, 1} / {-1, 1} targets, else the last class).
+- `scale_by_half` (default `"auto"`): 'auto' (halve for one or two columns), or a bool.
+- `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (loss).
+"""
+brier_score_loss(y_true, y_proba; sample_weight = nothing, pos_label = Mojolearn._UNSET, labels = nothing, scale_by_half = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_metrics_brier_score_loss, (y_true = y_true, y_proba = y_proba, sample_weight = sample_weight, labels = labels), (pos_label = pos_label, scale_by_half = scale_by_half, numeric_mode = numeric_mode, device = device), kwargs)
+
+"""
+    d2_brier_score(y_true, y_proba; sample_weight, pos_label, labels, numeric_mode, device, kwargs...)
+
+D^2 of the Brier score (scikit-learn's d2_brier_score).
+
+- `y_true`: an array (labels).
+- `y_proba`: an array (F32).
+- `sample_weight`: an array (F32), optional.
+- `labels`: an array (labels), optional.
+- `pos_label` (default `nothing`): The positive class of one-column probabilities.
+- `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (score).
+"""
+d2_brier_score(y_true, y_proba; sample_weight = nothing, pos_label = Mojolearn._UNSET, labels = nothing, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_metrics_d2_brier_score, (y_true = y_true, y_proba = y_proba, sample_weight = sample_weight, labels = labels), (pos_label = pos_label, numeric_mode = numeric_mode, device = device), kwargs)
+
+"""
+    d2_log_loss_score(y_true; y_proba, sample_weight, labels, numeric_mode, device, kwargs...)
+
+D^2 of the log loss (scikit-learn's d2_log_loss_score).
+
+- `y_true`: an array (labels).
+- `y_proba`: an array (F32), optional.
+- `sample_weight`: an array (F32), optional.
+- `labels`: an array (labels), optional.
+- `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (score).
+"""
+d2_log_loss_score(y_true; y_proba = nothing, sample_weight = nothing, labels = nothing, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_metrics_d2_log_loss_score, (y_true = y_true, y_proba = y_proba, sample_weight = sample_weight, labels = labels), (numeric_mode = numeric_mode, device = device), kwargs)
+
+"""
+    hinge_loss(y_true, pred_decision; labels, sample_weight, numeric_mode, device, kwargs...)
+
+Average hinge loss of decision values (scikit-learn's hinge_loss).
+
+- `y_true`: an array (labels).
+- `pred_decision`: an array (F32).
+- `labels`: an array (labels), optional.
+- `sample_weight`: an array (F32), optional.
+- `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (loss).
+"""
+hinge_loss(y_true, pred_decision; labels = nothing, sample_weight = nothing, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_metrics_hinge_loss, (y_true = y_true, pred_decision = pred_decision, labels = labels, sample_weight = sample_weight), (numeric_mode = numeric_mode, device = device), kwargs)
+
+"""
+    adjusted_mutual_info_score(labels_true, labels_pred; average_method, numeric_mode, device, kwargs...)
+
+Mutual information adjusted for chance (scikit-learn's adjusted_mutual_info_score).
+
+- `labels_true`: an array (labels).
+- `labels_pred`: an array (labels).
+- `average_method` (default `"arithmetic"`): The normalizer: 'min', 'geometric', 'arithmetic' or 'max'.
+- `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (score).
+"""
+adjusted_mutual_info_score(labels_true, labels_pred; average_method = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_metrics_adjusted_mutual_info_score, (labels_true = labels_true, labels_pred = labels_pred), (average_method = average_method, numeric_mode = numeric_mode, device = device), kwargs)
+
+"""
+    calinski_harabasz_score(X, labels; numeric_mode, device, kwargs...)
+
+Calinski-Harabasz index of a clustering (scikit-learn's calinski_harabasz_score).
+
+- `X`: an array (F32).
+- `labels`: an array (labels).
+- `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (score).
+"""
+calinski_harabasz_score(X, labels; numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_metrics_calinski_harabasz_score, (X = X, labels = labels), (numeric_mode = numeric_mode, device = device), kwargs)
+
+"""
+    contingency_matrix(labels_true, labels_pred; eps, sparse, dtype, numeric_mode, device, kwargs...)
+
+Contingency matrix of two labelings (scikit-learn's contingency_matrix, dense).
+
+- `labels_true`: an array (labels).
+- `labels_pred`: an array (labels).
+- `eps` (default `nothing`): Added to every cell (the matrix is then float64).
+- `sparse` (default `false`): True is refused (no sparse matrix type).
+- `dtype` (default `"int64"`): The counts' dtype by name: 'int64' (kept), 'int32', 'float64' or 'float32'; any other name keeps int64.
+- `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (matrix).
+"""
+contingency_matrix(labels_true, labels_pred; eps = Mojolearn._UNSET, sparse = Mojolearn._UNSET, dtype = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_metrics_contingency_matrix, (labels_true = labels_true, labels_pred = labels_pred), (eps = eps, sparse = sparse, dtype = dtype, numeric_mode = numeric_mode, device = device), kwargs)
+
+"""
+    davies_bouldin_score(X, labels; numeric_mode, device, kwargs...)
+
+Davies-Bouldin index of a clustering (scikit-learn's davies_bouldin_score).
+
+- `X`: an array (F32).
+- `labels`: an array (labels).
+- `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (score).
+"""
+davies_bouldin_score(X, labels; numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_metrics_davies_bouldin_score, (X = X, labels = labels), (numeric_mode = numeric_mode, device = device), kwargs)
+
+"""
+    normalized_mutual_info_score(labels_true, labels_pred; average_method, numeric_mode, device, kwargs...)
+
+Normalized mutual information (scikit-learn's normalized_mutual_info_score).
+
+- `labels_true`: an array (labels).
+- `labels_pred`: an array (labels).
+- `average_method` (default `"arithmetic"`): The normalizer: 'min', 'geometric', 'arithmetic' or 'max'.
+- `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (score).
+"""
+normalized_mutual_info_score(labels_true, labels_pred; average_method = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_metrics_normalized_mutual_info_score, (labels_true = labels_true, labels_pred = labels_pred), (average_method = average_method, numeric_mode = numeric_mode, device = device), kwargs)
+
+"""
+    pair_confusion_matrix(labels_true, labels_pred; numeric_mode, device, kwargs...)
+
+Pair confusion matrix of two clusterings (scikit-learn's pair_confusion_matrix).
+
+- `labels_true`: an array (labels).
+- `labels_pred`: an array (labels).
+- `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (matrix).
+"""
+pair_confusion_matrix(labels_true, labels_pred; numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_metrics_pair_confusion_matrix, (labels_true = labels_true, labels_pred = labels_pred), (numeric_mode = numeric_mode, device = device), kwargs)
+
+end # @eval metrics
+
+@eval model_selection begin
+
+"""
+    split_descriptor(X, y; estimator, cv, groups, device, kwargs...)
+
+Describe a cross-validation split so a run can be reproduced: digests of X, y, groups (arrival order) and the fold assignment, the fold sizes, and a digest of the whole descriptor.
+
+- `X`: an array (F32/F64/I32/I64).
+- `y`: an array (F32/F64/I32/I64).
+- `groups`: an array (F32/F64/I32/I64), optional.
+- `estimator` (default `nothing`): The estimator given to cross_val_score; required when cv is None or an integer (a classifier's default folds are stratified).
+- `cv` (default `nothing`): The cv given to cross_val_score: None (five folds), an int, or a splitter. Precomputed folds have no value form in the C library (the folds a caller holds are its own).
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (schema, n_rows, n_features, X_sha256, y_sha256, groups_sha256, fold_assignment_sha256, n_folds, fold_sizes, sha256).
+"""
+split_descriptor(X, y; estimator = Mojolearn._UNSET, cv = Mojolearn._UNSET, groups = nothing, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_model_selection_split_descriptor, (X = X, y = y, groups = groups), (estimator = estimator, cv = cv, device = device), kwargs)
+
+"""
+    default_folds(y; n_splits, classifier, device, kwargs...)
+
+The folds cross_val_score and cross_validate use for an integer cv: unshuffled, stratified by class for a classifier, contiguous blocks of rows otherwise.
+
+- `y`: an array (labels).
+- `n_splits` (default `5`): Number of folds; at least 2 and at most the number of samples.
+- `classifier` (default `false`): True for the stratified folds a classifier gets.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (train, train_ends, test, test_ends).
+"""
+default_folds(y; n_splits = Mojolearn._UNSET, classifier = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_model_selection_default_folds, (y = y,), (n_splits = n_splits, classifier = classifier, device = device), kwargs)
+
+"""
+    check_cv(; cv, y, classifier, shuffle, random_state, device, kwargs...)
+
+Turn a cv argument into a splitter: an int (None: 5) makes KFold, or StratifiedKFold for a classifier with discrete y; a splitter is returned as is.
+
+- `y`: an array (F32/F64/I32/I64/labels), optional.
+- `cv` (default `5`): The cross-validation strategy: None (5 folds), an int, or a splitter (returned as is). Precomputed folds have no value form in the C library.
+- `classifier` (default `false`): Whether the estimator is a classifier.
+- `shuffle` (default `false`): Passed to the KFold or StratifiedKFold built from an int.
+- `random_state` (default `nothing`): Seed for that splitter, used only when shuffle is true.
+- `device` (default `nothing`): Where the label check runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (cv).
+"""
+check_cv(; cv = Mojolearn._UNSET, y = nothing, classifier = Mojolearn._UNSET, shuffle = Mojolearn._UNSET, random_state = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_model_selection_check_cv, (y = y,), (cv = cv, classifier = classifier, shuffle = shuffle, random_state = random_state, device = device), kwargs)
+
+"""
+    train_test_split(arrays; test_size, train_size, random_state, shuffle, stratify, device, kwargs...)
+
+Split arrays into random train and test subsets: one ShuffleSplit draw, or StratifiedShuffleSplit with stratify; with shuffle=False the leading rows train.
+
+- `arrays`: a list of arrays (F32/F64/I32/I64).
+- `stratify`: an array (F32/F64/I32/I64/labels), optional.
+- `test_size` (default `nothing`): Fraction (rounded up) or number of rows in the test set; None the complement of train_size, or 0.25 when both are None.
+- `train_size` (default `nothing`): Fraction (rounded down) or number of rows in the training set; None the complement of test_size.
+- `random_state` (default `nothing`): Seed for the shuffle (Mojolearn's counter-based stream: the same rows as the Python package for the same seed).
+- `shuffle` (default `true`): Whether to shuffle before splitting.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (train, test).
+"""
+train_test_split(arrays; test_size = Mojolearn._UNSET, train_size = Mojolearn._UNSET, random_state = Mojolearn._UNSET, shuffle = Mojolearn._UNSET, stratify = nothing, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_model_selection_train_test_split, (arrays = arrays, stratify = stratify), (test_size = test_size, train_size = train_size, random_state = random_state, shuffle = shuffle, device = device), kwargs)
+
+"""
+    get_scorer_names(; kwargs...)
+
+The sorted scorer names get_scorer accepts (scikit-learn's names, computed with Mojolearn's metrics).
+
+
+Returns its output, or a NamedTuple of its outputs by name (names).
+"""
+get_scorer_names(; kwargs...) = Mojolearn._function_call(Mojolearn._F_model_selection_get_scorer_names, NamedTuple(), NamedTuple(), kwargs)
+
+"""
+    get_scorer(; scoring, kwargs...)
+
+The scorer for a scoring argument: a name from get_scorer_names (a make_scorer specification of that scorer), a make_scorer specification (returned as is), or None.
+
+- `scoring` (required): A scorer name, a make_scorer specification (a state handle), or None (the estimator's own score).
+
+Returns its output, or a NamedTuple of its outputs by name (scorer).
+"""
+get_scorer(; scoring, kwargs...) = Mojolearn._function_call(Mojolearn._F_model_selection_get_scorer, NamedTuple(), (scoring = scoring,), kwargs)
+
+end # @eval model_selection
+
+@eval neuralops begin
+
+"""
+    gcn_conv(x, edge_index, weight; bias, edge_weight, improved, add_self_loops, normalize, device, kwargs...)
+
+Graph convolution (PyTorch Geometric's GCNConv) as a function of its parameters.
+
+- `x`: an array (F32).
+- `edge_index`: an array (I32).
+- `weight`: an array (F32).
+- `bias`: an array (F32), optional.
+- `edge_weight`: an array (F32), optional.
+- `improved` (default `false`): Self loops of weight 2.
+- `add_self_loops` (default `true`): Add self loops (with normalize).
+- `normalize` (default `true`): The symmetric normalisation.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (y).
+"""
+gcn_conv(x, edge_index, weight; bias = nothing, edge_weight = nothing, improved = Mojolearn._UNSET, add_self_loops = Mojolearn._UNSET, normalize = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_neuralops_gcn_conv, (x = x, edge_index = edge_index, weight = weight, bias = bias, edge_weight = edge_weight), (improved = improved, add_self_loops = add_self_loops, normalize = normalize, device = device), kwargs)
+
+"""
+    gcn_conv_backward(grad_out, x, edge_index, weight; bias, edge_weight, improved, add_self_loops, normalize, device, kwargs...)
+
+The gradients of gcn_conv: grad_x, grad_weight, grad_bias (no field with bias=False: Python's None).
+
+- `grad_out`: an array (F32).
+- `x`: an array (F32).
+- `edge_index`: an array (I32).
+- `weight`: an array (F32).
+- `edge_weight`: an array (F32), optional.
+- `bias` (default `true`): The layer has a bias (its gradient is returned).
+- `improved` (default `false`): Self loops of weight 2.
+- `add_self_loops` (default `true`): Add self loops.
+- `normalize` (default `true`): The symmetric normalisation.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (grad_x, grad_weight, grad_bias).
+"""
+gcn_conv_backward(grad_out, x, edge_index, weight; bias = Mojolearn._UNSET, edge_weight = nothing, improved = Mojolearn._UNSET, add_self_loops = Mojolearn._UNSET, normalize = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_neuralops_gcn_conv_backward, (grad_out = grad_out, x = x, edge_index = edge_index, weight = weight, edge_weight = edge_weight), (bias = bias, improved = improved, add_self_loops = add_self_loops, normalize = normalize, device = device), kwargs)
+
+"""
+    sage_conv(x, edge_index, lin_l_weight, lin_r_weight; lin_l_bias, device, kwargs...)
+
+GraphSAGE with mean aggregation (PyTorch Geometric's SAGEConv) as a function of its parameters.
+
+- `x`: an array (F32).
+- `edge_index`: an array (I32).
+- `lin_l_weight`: an array (F32).
+- `lin_l_bias`: an array (F32), optional.
+- `lin_r_weight`: an array (F32).
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (y).
+"""
+sage_conv(x, edge_index, lin_l_weight, lin_r_weight; lin_l_bias = nothing, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_neuralops_sage_conv, (x = x, edge_index = edge_index, lin_l_weight = lin_l_weight, lin_l_bias = lin_l_bias, lin_r_weight = lin_r_weight), (device = device,), kwargs)
+
+"""
+    sage_conv_backward(grad_out, x, edge_index, lin_l_weight, lin_r_weight; bias, device, kwargs...)
+
+The gradients of sage_conv: grad_x, grad_lin_l_weight, grad_lin_l_bias (no field with bias=False), grad_lin_r_weight.
+
+- `grad_out`: an array (F32).
+- `x`: an array (F32).
+- `edge_index`: an array (I32).
+- `lin_l_weight`: an array (F32).
+- `lin_r_weight`: an array (F32).
+- `bias` (default `true`): The layer has a bias (its gradient is returned).
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (grad_x, grad_lin_l_weight, grad_lin_l_bias, grad_lin_r_weight).
+"""
+sage_conv_backward(grad_out, x, edge_index, lin_l_weight, lin_r_weight; bias = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_neuralops_sage_conv_backward, (grad_out = grad_out, x = x, edge_index = edge_index, lin_l_weight = lin_l_weight, lin_r_weight = lin_r_weight), (bias = bias, device = device), kwargs)
+
+"""
+    gat_conv(x, edge_index, weight, att_src, att_dst; bias, heads, concat, negative_slope, add_self_loops, device, kwargs...)
+
+Graph attention (PyTorch Geometric's GATConv), one or several heads, as a function of its parameters.
+
+- `x`: an array (F32).
+- `edge_index`: an array (I32).
+- `weight`: an array (F32).
+- `att_src`: an array (F32).
+- `att_dst`: an array (F32).
+- `bias`: an array (F32), optional.
+- `heads` (default `1`): The number of heads (at least 1).
+- `concat` (default `true`): Concatenate the heads (else average them).
+- `negative_slope` (default `0.2`): The leaky ReLU's slope (finite, at least 0).
+- `add_self_loops` (default `true`): Add self loops.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (y).
+"""
+gat_conv(x, edge_index, weight, att_src, att_dst; bias = nothing, heads = Mojolearn._UNSET, concat = Mojolearn._UNSET, negative_slope = Mojolearn._UNSET, add_self_loops = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_neuralops_gat_conv, (x = x, edge_index = edge_index, weight = weight, att_src = att_src, att_dst = att_dst, bias = bias), (heads = heads, concat = concat, negative_slope = negative_slope, add_self_loops = add_self_loops, device = device), kwargs)
+
+"""
+    gat_conv_backward(grad_out, x, edge_index, weight, att_src, att_dst; bias, heads, concat, negative_slope, add_self_loops, device, kwargs...)
+
+The gradients of gat_conv: grad_x, grad_weight, grad_att_src, grad_att_dst (each (1, heads, out_channels)), grad_bias (no field with bias=False).
+
+- `grad_out`: an array (F32).
+- `x`: an array (F32).
+- `edge_index`: an array (I32).
+- `weight`: an array (F32).
+- `att_src`: an array (F32).
+- `att_dst`: an array (F32).
+- `bias` (default `true`): The layer has a bias (its gradient is returned).
+- `heads` (default `1`): The number of heads.
+- `concat` (default `true`): Concatenate the heads.
+- `negative_slope` (default `0.2`): The leaky ReLU's slope.
+- `add_self_loops` (default `true`): Add self loops.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (grad_x, grad_weight, grad_att_src, grad_att_dst, grad_bias).
+"""
+gat_conv_backward(grad_out, x, edge_index, weight, att_src, att_dst; bias = Mojolearn._UNSET, heads = Mojolearn._UNSET, concat = Mojolearn._UNSET, negative_slope = Mojolearn._UNSET, add_self_loops = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_neuralops_gat_conv_backward, (grad_out = grad_out, x = x, edge_index = edge_index, weight = weight, att_src = att_src, att_dst = att_dst), (bias = bias, heads = heads, concat = concat, negative_slope = negative_slope, add_self_loops = add_self_loops, device = device), kwargs)
+
+"""
+    gin_conv(x, edge_index, weight1, bias1, weight2, bias2; eps, device, kwargs...)
+
+The graph isomorphism network layer (PyTorch Geometric's GINConv with a two-layer perceptron).
+
+- `x`: an array (F32).
+- `edge_index`: an array (I32).
+- `weight1`: an array (F32).
+- `bias1`: an array (F32).
+- `weight2`: an array (F32).
+- `bias2`: an array (F32).
+- `eps` (default `0.0`): The self term's (1 + eps) factor (finite).
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (y).
+"""
+gin_conv(x, edge_index, weight1, bias1, weight2, bias2; eps = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_neuralops_gin_conv, (x = x, edge_index = edge_index, weight1 = weight1, bias1 = bias1, weight2 = weight2, bias2 = bias2), (eps = eps, device = device), kwargs)
+
+"""
+    gin_conv_backward(grad_out, x, edge_index, weight1, bias1, weight2; eps, device, kwargs...)
+
+The gradients of gin_conv: grad_x, grad_weight1, grad_bias1, grad_weight2, grad_bias2.
+
+- `grad_out`: an array (F32).
+- `x`: an array (F32).
+- `edge_index`: an array (I32).
+- `weight1`: an array (F32).
+- `bias1`: an array (F32).
+- `weight2`: an array (F32).
+- `eps` (default `0.0`): The self term's (1 + eps) factor.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (grad_x, grad_weight1, grad_bias1, grad_weight2, grad_bias2).
+"""
+gin_conv_backward(grad_out, x, edge_index, weight1, bias1, weight2; eps = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_neuralops_gin_conv_backward, (grad_out = grad_out, x = x, edge_index = edge_index, weight1 = weight1, bias1 = bias1, weight2 = weight2), (eps = eps, device = device), kwargs)
+
+"""
+    mpnn(graph, params; steps, processing_steps, aggr, device, kwargs...)
+
+The message-passing neural network of Gilmer et al. over molecular graphs (PyTorch Geometric's QM9 example: edge network, GRU update, Set2Set readout).
+
+- `graph`: a list of arrays (I32/I64).
+- `params`: a list of arrays (F32/F64/I32/I64).
+- `steps` (default `3`): Message-passing steps (at least 0).
+- `processing_steps` (default `3`): Set2Set steps (at least 0).
+- `aggr` (default `"mean"`): The neighbourhood aggregation.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (y).
+"""
+mpnn(graph, params; steps = Mojolearn._UNSET, processing_steps = Mojolearn._UNSET, aggr = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_neuralops_mpnn, (graph = graph, params = params), (steps = steps, processing_steps = processing_steps, aggr = aggr, device = device), kwargs)
+
+"""
+    mpnn_backward(grad_out, graph, params; steps, processing_steps, aggr, device, kwargs...)
+
+The gradients of mpnn with respect to its parameters: a field per parameter named by its state_dict key (Python's dict).
+
+- `grad_out`: an array (F32).
+- `graph`: a list of arrays (I32/I64).
+- `params`: a list of arrays (F32/F64/I32/I64).
+- `steps` (default `3`): Message-passing steps.
+- `processing_steps` (default `3`): Set2Set steps.
+- `aggr` (default `"mean"`): The neighbourhood aggregation.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (grads).
+"""
+mpnn_backward(grad_out, graph, params; steps = Mojolearn._UNSET, processing_steps = Mojolearn._UNSET, aggr = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_neuralops_mpnn_backward, (grad_out = grad_out, graph = graph, params = params), (steps = steps, processing_steps = processing_steps, aggr = aggr, device = device), kwargs)
+
+"""
+    spectral_conv1d(x, weight; device, kwargs...)
+
+The Fourier neural operator's spectral convolution in one dimension (neuraloperator's SpectralConv).
+
+- `x`: an array (F32).
+- `weight`: an array (F32).
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (y).
+"""
+spectral_conv1d(x, weight; device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_neuralops_spectral_conv1d, (x = x, weight = weight), (device = device,), kwargs)
+
+"""
+    spectral_conv1d_backward(grad_out, x, weight; device, kwargs...)
+
+The gradients of spectral_conv1d: grad_x, grad_weight.
+
+- `grad_out`: an array (F32).
+- `x`: an array (F32).
+- `weight`: an array (F32).
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (grad_x, grad_weight).
+"""
+spectral_conv1d_backward(grad_out, x, weight; device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_neuralops_spectral_conv1d_backward, (grad_out = grad_out, x = x, weight = weight), (device = device,), kwargs)
+
+"""
+    spectral_conv2d(x, weight; device, kwargs...)
+
+The Fourier neural operator's spectral convolution in two dimensions (neuraloperator's SpectralConv).
+
+- `x`: an array (F32).
+- `weight`: an array (F32).
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (y).
+"""
+spectral_conv2d(x, weight; device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_neuralops_spectral_conv2d, (x = x, weight = weight), (device = device,), kwargs)
+
+"""
+    spectral_conv2d_backward(grad_out, x, weight; device, kwargs...)
+
+The gradients of spectral_conv2d: grad_x, grad_weight.
+
+- `grad_out`: an array (F32).
+- `x`: an array (F32).
+- `weight`: an array (F32).
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (grad_x, grad_weight).
+"""
+spectral_conv2d_backward(grad_out, x, weight; device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_neuralops_spectral_conv2d_backward, (grad_out = grad_out, x = x, weight = weight), (device = device,), kwargs)
+
+"""
+    deeponet(u, y, branch_weights, branch_biases, trunk_weights, trunk_biases; bias, activation, device, kwargs...)
+
+DeepONet (DeepXDE's unstacked DeepONet): the branch net on u, the trunk net on the query points y, their dot product plus a bias.
+
+- `u`: an array (F32).
+- `y`: an array (F32).
+- `branch_weights`: a list of arrays (F32/F64/I32/I64).
+- `branch_biases`: a list of arrays (F32/F64/I32/I64).
+- `trunk_weights`: a list of arrays (F32/F64/I32/I64).
+- `trunk_biases`: a list of arrays (F32/F64/I32/I64).
+- `bias` (default `0.0`): The output's scalar bias (finite).
+- `activation` (default `"relu"`): The hidden layers' activation.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (out).
+"""
+deeponet(u, y, branch_weights, branch_biases, trunk_weights, trunk_biases; bias = Mojolearn._UNSET, activation = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_neuralops_deeponet, (u = u, y = y, branch_weights = branch_weights, branch_biases = branch_biases, trunk_weights = trunk_weights, trunk_biases = trunk_biases), (bias = bias, activation = activation, device = device), kwargs)
+
+"""
+    deeponet_backward(grad_out, u, y, branch_weights, branch_biases, trunk_weights, trunk_biases; bias, activation, device, kwargs...)
+
+The gradients of deeponet: the four parameter lists (a field per layer) and the bias's gradient.
+
+- `grad_out`: an array (F32).
+- `u`: an array (F32).
+- `y`: an array (F32).
+- `branch_weights`: a list of arrays (F32/F64/I32/I64).
+- `branch_biases`: a list of arrays (F32/F64/I32/I64).
+- `trunk_weights`: a list of arrays (F32/F64/I32/I64).
+- `trunk_biases`: a list of arrays (F32/F64/I32/I64).
+- `bias` (default `0.0`): The output's scalar bias.
+- `activation` (default `"relu"`): The hidden layers' activation.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (branch_weights, branch_biases, trunk_weights, trunk_biases, grad_bias).
+"""
+deeponet_backward(grad_out, u, y, branch_weights, branch_biases, trunk_weights, trunk_biases; bias = Mojolearn._UNSET, activation = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_neuralops_deeponet_backward, (grad_out = grad_out, u = u, y = y, branch_weights = branch_weights, branch_biases = branch_biases, trunk_weights = trunk_weights, trunk_biases = trunk_biases), (bias = bias, activation = activation, device = device), kwargs)
+
+end # @eval neuralops
+
+@eval optimize begin
+
+"""
+    solve_qp(P, q; A, l, u, rho, sigma, alpha, eps_abs, eps_rel, eps_prim_inf, eps_dual_inf, max_iter, scaling, adaptive_rho, adaptive_rho_interval, adaptive_rho_tolerance, check_termination, polish, verbose, numeric_mode, device, kwargs...)
+
+The quadratic program minimize 1/2 x'Px + q'x subject to l <= Ax <= u by OSQP's ADMM (osqp's settings and defaults).
+
+- `P`: an array (F32).
+- `q`: an array (F32).
+- `A`: an array (F32), optional.
+- `l`: an array (F32), optional.
+- `u`: an array (F32), optional.
+- `rho` (default `0.1`): The ADMM step, positive.
+- `sigma` (default `1e-06`): The regularization, positive.
+- `alpha` (default `1.6`): The relaxation, in (0, 2).
+- `eps_abs` (default `0.001`): The absolute tolerance, nonnegative.
+- `eps_rel` (default `0.001`): The relative tolerance, nonnegative (not both zero).
+- `eps_prim_inf` (default `0.0001`): The primal infeasibility tolerance.
+- `eps_dual_inf` (default `0.0001`): The dual infeasibility tolerance.
+- `max_iter` (default `4000`): The most iterations, 1 to 16777216.
+- `scaling` (default `10`): Ruiz equilibration iterations, 0 to 100.
+- `adaptive_rho` (default `true`): Adapt rho.
+- `adaptive_rho_interval` (default `25`): Iterations between rho updates, positive.
+- `adaptive_rho_tolerance` (default `5.0`): The factor rho must change by, at least 1.
+- `check_termination` (default `25`): Iterations between termination checks, nonnegative.
+- `polish` (default `false`): Must be False (refused by the entry in the door's words).
+- `verbose` (default `false`): Must be False.
+- `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (x, y, status, status_val, iter, obj_val, pri_res, dua_res, rho_estimate).
+"""
+solve_qp(P, q; A = nothing, l = nothing, u = nothing, rho = Mojolearn._UNSET, sigma = Mojolearn._UNSET, alpha = Mojolearn._UNSET, eps_abs = Mojolearn._UNSET, eps_rel = Mojolearn._UNSET, eps_prim_inf = Mojolearn._UNSET, eps_dual_inf = Mojolearn._UNSET, max_iter = Mojolearn._UNSET, scaling = Mojolearn._UNSET, adaptive_rho = Mojolearn._UNSET, adaptive_rho_interval = Mojolearn._UNSET, adaptive_rho_tolerance = Mojolearn._UNSET, check_termination = Mojolearn._UNSET, polish = Mojolearn._UNSET, verbose = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_optimize_solve_qp, (P = P, q = q, A = A, l = l, u = u), (rho = rho, sigma = sigma, alpha = alpha, eps_abs = eps_abs, eps_rel = eps_rel, eps_prim_inf = eps_prim_inf, eps_dual_inf = eps_dual_inf, max_iter = max_iter, scaling = scaling, adaptive_rho = adaptive_rho, adaptive_rho_interval = adaptive_rho_interval, adaptive_rho_tolerance = adaptive_rho_tolerance, check_termination = check_termination, polish = polish, verbose = verbose, numeric_mode = numeric_mode, device = device), kwargs)
+
+"""
+    linprog(c; A_ub, b_ub, A_eq, b_eq, bounds, method, callback, options, x0, integrality, numeric_mode, device, kwargs...)
+
+The linear program minimize c @ x subject to A_ub x <= b_ub, A_eq x == b_eq and the bounds (scipy's linprog; the revised simplex method with Bland's rule, or PDLP).
+
+- `c`: an array (F64).
+- `A_ub`: an array (F64), optional.
+- `b_ub`: an array (F64), optional.
+- `A_eq`: an array (F64), optional.
+- `b_eq`: an array (F64), optional.
+- `bounds`: an array (F64), optional.
+- `method` (default `"simplex"`): 'simplex' (also 'revised simplex') or 'pdlp'; scipy's 'highs*' and 'interior-point' are refused by name.
+- `callback` (default `nothing`): Must be None (a C caller has no callback to give).
+- `options` (default `nothing`): scipy's options (simplex: maxiter, tol, disp, presolve, bland; pdlp: OR-tools' names): numbers, their keys lent by text (S-DICT).
+- `x0` (default `nothing`): Must be None.
+- `integrality` (default `nothing`): None or 0 (the entry refuses any other int in the door's words).
+- `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (x, fun, status, success, message, nit, slack, con, ineqlin_marginals, eqlin_marginals).
+"""
+linprog(c; A_ub = nothing, b_ub = nothing, A_eq = nothing, b_eq = nothing, bounds = nothing, method = Mojolearn._UNSET, callback = Mojolearn._UNSET, options = Mojolearn._UNSET, x0 = Mojolearn._UNSET, integrality = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_optimize_linprog, (c = c, A_ub = A_ub, b_ub = b_ub, A_eq = A_eq, b_eq = b_eq, bounds = bounds), (method = method, callback = callback, options = options, x0 = x0, integrality = integrality, numeric_mode = numeric_mode, device = device), kwargs)
+
+"""
+    minimize(x0; fun, args_0, args_1, args_2, method, jac, bounds, tol, options, constraints, user_objective, user_objective_int_words, user_objective_float_words, user_objective_parameters, numeric_mode, device, kwargs...)
+
+Minimize a built-in objective or a user objective (a saved mojolearn.ops program) from x0 by L-BFGS-B, Nelder-Mead or SLSQP (scipy's minimize).
+
+- `x0`: an array (F32).
+- `args_0`: an array (F32), optional.
+- `args_1`: an array (F32), optional.
+- `constraints`: an array (F32), optional.
+- `bounds`: an array (F32), optional.
+- `user_objective_int_words`: an array (I64), optional.
+- `user_objective_float_words`: an array (F32), optional.
+- `user_objective_parameters`: an array (F32), optional.
+- `fun` (default `nothing`): A built-in objective's name (Python's str fun: any other text is refused in its unknown-objective words). A UserObjective is user_objective (its saved program's path) or the user_objective_* record arrays; giving none is Python's missing-argument refusal, giving two is refused.
+- `args_2` (default `nothing`): Python's args[2]: logistic's alpha.
+- `method` (default `"L-BFGS-B"`): 'L-BFGS-B', 'Nelder-Mead' or 'SLSQP'.
+- `jac` (default `nothing`): None or True (the analytic gradient).
+- `tol` (default `nothing`): Sets ftol and gtol (L-BFGS-B) or xatol and fatol (Nelder-Mead), nonnegative.
+- `options` (default `nothing`): scipy's options (L-BFGS-B: maxcor, ftol, gtol, maxiter, maxls, disp; Nelder-Mead: maxiter, maxfev, xatol, fatol, adaptive, initial_simplex, disp).
+- `user_objective` (default `nothing`): Python's fun=UserObjective(path): the path of a saved mojolearn.ops program (spec 5.3).
+- `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (x, jac, fun, status, success, message, nit, nfev).
+"""
+minimize(x0; fun = Mojolearn._UNSET, args_0 = nothing, args_1 = nothing, args_2 = Mojolearn._UNSET, method = Mojolearn._UNSET, jac = Mojolearn._UNSET, bounds = nothing, tol = Mojolearn._UNSET, options = Mojolearn._UNSET, constraints = nothing, user_objective = Mojolearn._UNSET, user_objective_int_words = nothing, user_objective_float_words = nothing, user_objective_parameters = nothing, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_optimize_minimize, (x0 = x0, args_0 = args_0, args_1 = args_1, constraints = constraints, bounds = bounds, user_objective_int_words = user_objective_int_words, user_objective_float_words = user_objective_float_words, user_objective_parameters = user_objective_parameters), (fun = fun, args_2 = args_2, method = method, jac = jac, tol = tol, options = options, user_objective = user_objective, numeric_mode = numeric_mode, device = device), kwargs)
+
+end # @eval optimize
+
+@eval pde begin
+
+"""
+    heat(u0; diffusivity, dt, steps, dx, bc, bc_value, method, iterations, device, kwargs...)
+
+The heat equation u_t = diffusivity * laplacian(u) by finite differences (explicit, or implicit by Jacobi or conjugate-gradient iterations).
+
+- `u0`: an array (F32).
+- `diffusivity` (required): The diffusivity, finite and >= 0.
+- `dt` (required): The time step, finite and > 0.
+- `steps` (required): The number of time steps, >= 0.
+- `dx` (default `1.0`): The grid spacing: one number, or one per axis (each finite and > 0).
+- `bc` (default `"periodic"`): 'periodic', 'dirichlet' or 'neumann' (read by the entry: pde/pde_run.mojo pde_bc_code).
+- `bc_value` (default `0.0`): The Dirichlet value, finite.
+- `method` (default `"explicit"`): 'explicit', 'jacobi' or 'cg' (pde/pde_run.mojo pde_heat_scheme).
+- `iterations` (default `20`): The implicit methods' iterations per step, >= 1.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (u).
+"""
+heat(u0; diffusivity, dt, steps, dx = Mojolearn._UNSET, bc = Mojolearn._UNSET, bc_value = Mojolearn._UNSET, method = Mojolearn._UNSET, iterations = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_pde_heat, (u0 = u0,), (diffusivity = diffusivity, dt = dt, steps = steps, dx = dx, bc = bc, bc_value = bc_value, method = method, iterations = iterations, device = device), kwargs)
+
+"""
+    advection(u0; velocity, dt, steps, dx, bc, bc_value, scheme, device, kwargs...)
+
+The linear advection equation u_t + velocity . grad(u) = 0 by finite differences (upwind or Lax-Wendroff).
+
+- `u0`: an array (F32).
+- `velocity` (required): The velocity: one number for every axis, or one per axis (finite).
+- `dt` (required): The time step, finite and > 0.
+- `steps` (required): The number of time steps, >= 0.
+- `dx` (default `1.0`): The grid spacing: one number, or one per axis (each finite and > 0).
+- `bc` (default `"periodic"`): 'periodic', 'dirichlet' or 'neumann'.
+- `bc_value` (default `0.0`): The Dirichlet value, finite.
+- `scheme` (default `"upwind"`): 'upwind' or 'lax-wendroff' (pde/pde_run.mojo pde_adv_scheme).
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (u).
+"""
+advection(u0; velocity, dt, steps, dx = Mojolearn._UNSET, bc = Mojolearn._UNSET, bc_value = Mojolearn._UNSET, scheme = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_pde_advection, (u0 = u0,), (velocity = velocity, dt = dt, steps = steps, dx = dx, bc = bc, bc_value = bc_value, scheme = scheme, device = device), kwargs)
+
+"""
+    wave(u0; speed, dt, steps, dx, v0, bc, bc_value, device, kwargs...)
+
+The wave equation u_tt = speed**2 * laplacian(u) by the leapfrog scheme.
+
+- `u0`: an array (F32).
+- `v0`: an array (F32), optional.
+- `speed` (required): The wave speed, finite and >= 0.
+- `dt` (required): The time step, finite and > 0.
+- `steps` (required): The number of time steps, >= 0.
+- `dx` (default `1.0`): The grid spacing: one number, or one per axis (each finite and > 0).
+- `bc` (default `"periodic"`): 'periodic', 'dirichlet' or 'neumann'.
+- `bc_value` (default `0.0`): The Dirichlet value, finite.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (u).
+"""
+wave(u0; speed, dt, steps, dx = Mojolearn._UNSET, v0 = nothing, bc = Mojolearn._UNSET, bc_value = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_pde_wave, (u0 = u0, v0 = v0), (speed = speed, dt = dt, steps = steps, dx = dx, bc = bc, bc_value = bc_value, device = device), kwargs)
+
+"""
+    shallow_water(h, hu, hv; steps, dt, cfl, dx, dy, grav, bc, device, kwargs...)
+
+The 2-D shallow-water equations by a finite-volume scheme (Rusanov's flux), fixed or adaptive time step.
+
+- `h`: an array (F32).
+- `hu`: an array (F32).
+- `hv`: an array (F32).
+- `steps` (required): The number of time steps, >= 0.
+- `dt` (default `nothing`): The fixed time step (> 0), or None for the adaptive step of cfl (float 1; int 35 is 1 when dt is not None: the schema's none_flag_word, from the value's kind).
+- `cfl` (default `0.45`): The Courant number of the adaptive step, > 0.
+- `dx` (default `1.0`): The spacing along x, > 0.
+- `dy` (default `1.0`): The spacing along y, > 0.
+- `grav` (default `9.81`): Gravity, > 0.
+- `bc` (default `"periodic"`): 'periodic', 'wall' or 'extrap' (Clawpack's names; pde/pde_run.mojo pde_sw_bc_code).
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (h, hu, hv, t).
+"""
+shallow_water(h, hu, hv; steps, dt = Mojolearn._UNSET, cfl = Mojolearn._UNSET, dx = Mojolearn._UNSET, dy = Mojolearn._UNSET, grav = Mojolearn._UNSET, bc = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_pde_shallow_water, (h = h, hu = hu, hv = hv), (steps = steps, dt = dt, cfl = cfl, dx = dx, dy = dy, grav = grav, bc = bc, device = device), kwargs)
+
+"""
+    spectral_poisson(f; length, device, kwargs...)
+
+Poisson's equation laplacian(u) = f on the periodic box by the discrete Fourier transform (the zero-mean solution).
+
+- `f`: an array (F32).
+- `length` (default `6.283185307179586`): The box's side: one number, or one per axis (each > 0).
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (u).
+"""
+spectral_poisson(f; length = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_pde_spectral_poisson, (f = f,), (length = length, device = device), kwargs)
+
+"""
+    spectral_heat(u0; diffusivity, t, length, device, kwargs...)
+
+The heat equation on the periodic box, exact in time: each Fourier mode decays by exp(-diffusivity |k|^2 t).
+
+- `u0`: an array (F32).
+- `diffusivity` (required): The diffusivity, >= 0.
+- `t` (required): The time, >= 0.
+- `length` (default `6.283185307179586`): The box's side: one number, or one per axis (each > 0).
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (u).
+"""
+spectral_heat(u0; diffusivity, t, length = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_pde_spectral_heat, (u0 = u0,), (diffusivity = diffusivity, t = t, length = length, device = device), kwargs)
+
+"""
+    spectral_burgers(u0; viscosity, dt, steps, length, device, kwargs...)
+
+The viscous Burgers equation u_t + u u_x = viscosity u_xx on the periodic line, pseudo-spectral and dealiased by the two-thirds rule.
+
+- `u0`: an array (F32).
+- `viscosity` (required): The viscosity, >= 0.
+- `dt` (required): The time step, > 0.
+- `steps` (required): The number of time steps, >= 0.
+- `length` (default `6.283185307179586`): The period, > 0.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (u).
+"""
+spectral_burgers(u0; viscosity, dt, steps, length = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_pde_spectral_burgers, (u0 = u0,), (viscosity = viscosity, dt = dt, steps = steps, length = length, device = device), kwargs)
+
+end # @eval pde
+
+@eval pharmacometrics begin
+
+"""
+    simulate(time; amt, id, evid, cmt, rate, ii, ss, addl, model, route, params, rate_matrix, terms, method, bioavailability, lag, modeled_rate, modeled_duration, initial, rtol, atol, max_step, first_step, dense_output, max_steps, ss_rtol, ss_atol, max_ss_iter, numeric_mode, device, kwargs...)
+
+Simulate compartment amounts from NONMEM-style dosing and observation records.
+
+- `time`: an array (F32).
+- `amt`: an array (F32), optional.
+- `id`: an array (I64), optional.
+- `evid`: an array (I32), optional.
+- `cmt`: an array (I32), optional.
+- `rate`: an array (F32), optional.
+- `ii`: an array (F32), optional.
+- `ss`: an array (I32), optional.
+- `addl`: an array (I32), optional.
+- `params`: an array (F32), optional.
+- `rate_matrix`: an array (F32), optional.
+- `bioavailability`: an array (F32), optional.
+- `lag`: an array (F32), optional.
+- `modeled_rate`: an array (F32), optional.
+- `modeled_duration`: an array (F32), optional.
+- `initial`: an array (F32), optional.
+- `model` (default `"linear"`): 'linear', 'three_compartment', 'three_compartment_oral', 'one_compartment', 'one_compartment_oral', 'two_compartment' or 'two_compartment_oral' (read by the entry).
+- `route` (default `"iv"`): 'iv' or 'oral' (three-compartment models).
+- `terms` (default `nothing`): The terms' kinds as a TEXT list ('michaelis_menten', 'indirect_response', 'tmdd', 'zero_order', 'transit'), with term_shapes, term_indices and term_values; absent is Python's ().
+- `method` (default `nothing`): 'expm', 'RK45', 'BDF' or 'analytic'; None picks the model's method.
+- `rtol` (default `0.001`): Relative tolerance, positive.
+- `atol` (default `1e-06`): Absolute tolerance, non-negative.
+- `max_step` (default `Inf`): The largest step, positive (Python's default float('inf')).
+- `first_step` (default `nothing`): The first step, positive; None lets the solver choose (float 4 its given word, from the value's kind).
+- `dense_output` (default `true`): Python's bool() of the value.
+- `max_steps` (default `100000`): The most integration steps, positive.
+- `ss_rtol` (default `1e-06`): Steady-state relative tolerance.
+- `ss_atol` (default `1e-09`): Steady-state absolute tolerance.
+- `max_ss_iter` (default `1000`): The most dosing intervals to reach steady state, positive.
+- `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (amounts, subject_starts, nfev, njev, nlu, nsteps).
+"""
+simulate(time; amt = nothing, id = nothing, evid = nothing, cmt = nothing, rate = nothing, ii = nothing, ss = nothing, addl = nothing, model = Mojolearn._UNSET, route = Mojolearn._UNSET, params = nothing, rate_matrix = nothing, terms = Mojolearn._UNSET, method = Mojolearn._UNSET, bioavailability = nothing, lag = nothing, modeled_rate = nothing, modeled_duration = nothing, initial = nothing, rtol = Mojolearn._UNSET, atol = Mojolearn._UNSET, max_step = Mojolearn._UNSET, first_step = Mojolearn._UNSET, dense_output = Mojolearn._UNSET, max_steps = Mojolearn._UNSET, ss_rtol = Mojolearn._UNSET, ss_atol = Mojolearn._UNSET, max_ss_iter = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_pharmacometrics_simulate, (time = time, amt = amt, id = id, evid = evid, cmt = cmt, rate = rate, ii = ii, ss = ss, addl = addl, params = params, rate_matrix = rate_matrix, bioavailability = bioavailability, lag = lag, modeled_rate = modeled_rate, modeled_duration = modeled_duration, initial = initial), (model = model, route = route, terms = terms, method = method, rtol = rtol, atol = atol, max_step = max_step, first_step = first_step, dense_output = dense_output, max_steps = max_steps, ss_rtol = ss_rtol, ss_atol = ss_atol, max_ss_iter = max_ss_iter, numeric_mode = numeric_mode, device = device), kwargs)
+
+"""
+    vpc(time, observed, simulated; bins, stratify, pi, ci, pred_corr, pred, pred_corr_lower_bnd, lloq, uloq, bin_mid, numeric_mode, device, kwargs...)
+
+Visual predictive check: observed and simulated percentiles by time bin.
+
+- `time`: an array (F32).
+- `observed`: an array (F32).
+- `simulated`: an array (F32).
+- `stratify`: an array (I32), optional.
+- `pred`: an array (F32), optional.
+- `bins` (default `10`): The number of equal-count bins, or the strictly increasing bin edges (int 51 the form: 0 an int, 1 the edges).
+- `pi` (default `nothing`): The prediction-interval levels, each in [0, 1]; absent is Python's default (0.05, 0.5, 0.95) (int 55 its given word).
+- `ci` (default `nothing`): The confidence levels of the simulated percentiles, each in [0, 1]; absent is Python's default (0.05, 0.5, 0.95) (int 56 its given word).
+- `pred_corr` (default `false`): Prediction-corrected VPC (needs pred); an exact bool, as the door's _pm_bool.
+- `pred_corr_lower_bnd` (default `0.0`): The lower bound of the prediction correction.
+- `lloq` (default `nothing`): The lower limit of quantification; None censors nothing.
+- `uloq` (default `nothing`): The upper limit of quantification; None censors nothing.
+- `bin_mid` (default `"mean"`): 'mean' (the mean time of each bin) or 'middle' (the middle of its edges).
+- `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (bin_edges, bin_count, bin_mid, obs_quantiles, sim_quantiles, sim_quantiles_ci, obs_blq_fraction, sim_blq_fraction_ci, pred_bin_median, pi, ci).
+"""
+vpc(time, observed, simulated; bins = Mojolearn._UNSET, stratify = nothing, pi = Mojolearn._UNSET, ci = Mojolearn._UNSET, pred_corr = Mojolearn._UNSET, pred = nothing, pred_corr_lower_bnd = Mojolearn._UNSET, lloq = Mojolearn._UNSET, uloq = Mojolearn._UNSET, bin_mid = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_pharmacometrics_vpc, (time = time, observed = observed, simulated = simulated, stratify = stratify, pred = pred), (bins = bins, pi = pi, ci = ci, pred_corr = pred_corr, pred_corr_lower_bnd = pred_corr_lower_bnd, lloq = lloq, uloq = uloq, bin_mid = bin_mid, numeric_mode = numeric_mode, device = device), kwargs)
+
+"""
+    npde(observed, simulated, ids; decorr_method, lloq, cens_method, ties, numeric_mode, device, kwargs...)
+
+Normalised prediction distribution errors (NPDE) and discrepancies (NPD).
+
+- `observed`: an array (F32).
+- `simulated`: an array (F32).
+- `ids`: an array (I32).
+- `decorr_method` (default `"cholesky"`): 'cholesky' or 'inverse'.
+- `lloq` (default `nothing`): The lower limit of quantification; observations below it are omitted.
+- `cens_method` (default `"omit"`): 'omit'.
+- `ties` (default `true`): True (an exact bool, as the door's _pm_bool).
+- `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (npde, npd, pde, pd, npde_tests, npd_tests).
+"""
+npde(observed, simulated, ids; decorr_method = Mojolearn._UNSET, lloq = Mojolearn._UNSET, cens_method = Mojolearn._UNSET, ties = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_pharmacometrics_npde, (observed = observed, simulated = simulated, ids = ids), (decorr_method = decorr_method, lloq = lloq, cens_method = cens_method, ties = ties, numeric_mode = numeric_mode, device = device), kwargs)
+
+"""
+    expm(A; numeric_mode, device, kwargs...)
+
+Matrix exponential (scipy.linalg.expm: scaling and squaring with a Pade approximant) of a matrix or a stack of matrices up to 17 x 17.
+
+- `A`: an array (F32).
+- `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (expm).
+"""
+expm(A; numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_pharmacometrics_expm, (A = A,), (numeric_mode = numeric_mode, device = device), kwargs)
+
+"""
+    expm_multiply(A, B; start, stop, num, endpoint, traceA, t, u, numeric_mode, device, kwargs...)
+
+The action of the matrix exponential exp(t A) @ B (scipy.sparse.linalg.expm_multiply for a vector B), at one time, a 1-D array of times or a start / stop / num grid, with an optional constant input u.
+
+- `A`: an array (F32).
+- `B`: an array (F32).
+- `u`: an array (F32), optional.
+- `start` (default `nothing`): The first time of an evenly spaced grid.
+- `stop` (default `nothing`): The last time of the grid.
+- `num` (default `nothing`): The number of grid times.
+- `endpoint` (default `nothing`): Whether stop is a grid time (None: True).
+- `traceA` (default `nothing`): Accepted for SciPy's signature; the result does not depend on it.
+- `t` (default `nothing`): The time, or a 1-D array of times, when no grid is given (None: 1).
+- `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (values).
+"""
+expm_multiply(A, B; start = Mojolearn._UNSET, stop = Mojolearn._UNSET, num = Mojolearn._UNSET, endpoint = Mojolearn._UNSET, traceA = Mojolearn._UNSET, t = Mojolearn._UNSET, u = nothing, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_pharmacometrics_expm_multiply, (A = A, B = B, u = u), (start = start, stop = stop, num = num, endpoint = endpoint, traceA = traceA, t = t, numeric_mode = numeric_mode, device = device), kwargs)
+
+"""
+    read_nmtran(; control_stream, kwargs...)
+
+Read a NONMEM control stream (NM-TRAN) into the estimator's model specification, returned as its JSON text.
+
+- `control_stream` (required): The control stream's text (anything holding a newline or a '\$'), or the path of its file.
+
+Returns its output, or a NamedTuple of its outputs by name (value).
+"""
+read_nmtran(; control_stream, kwargs...) = Mojolearn._function_call(Mojolearn._F_pharmacometrics_read_nmtran, NamedTuple(), (control_stream = control_stream,), kwargs)
+
+end # @eval pharmacometrics
+
+@eval pharmadev begin
+
+"""
+    nca(conc, time; subject, dose, route, duration, auc_method, min_hl_points, adj_r_squared_factor, allow_tmax_in_half_life, first_tmax, numeric_mode, device, kwargs...)
+
+Non-compartmental analysis of one or many concentration-time profiles (PKNCA's single-dose parameters).
+
+- `conc`: an array (F32).
+- `time`: an array (F32).
+- `subject`: an array (I64), optional.
+- `dose`: an array (F32), optional.
+- `duration`: an array (F32), optional.
+- `route` (default `"extravascular"`): 'extravascular' or 'intravascular' (read by the entry).
+- `auc_method` (default `"lin up/log down"`): 'lin up/log down', 'linear' or 'lin-log'.
+- `min_hl_points` (default `3`): The fewest points of the terminal phase, at least 3.
+- `adj_r_squared_factor` (default `0.0001`): PKNCA's adj.r.squared tolerance, finite and non-negative.
+- `allow_tmax_in_half_life` (default `false`): Allow Tmax in the terminal-phase fit (Python's bool() of the value).
+- `first_tmax` (default `true`): The first time of the maximum, else the last (Python's bool() of the value).
+- `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (cmax, tmax, tlast, clast_obs, auclast, aumclast, lambda_z, r_squared, adj_r_squared, lambda_z_intercept, lambda_z_time_first, span_ratio, half_life, clast_pred, aucinf_obs, aucinf_pred, aucpext_obs, aucpext_pred, aumcinf_obs, aumcinf_pred, mrt_obs, cl_obs, vz_obs, vss_obs, lambda_z_n_points, subject).
+"""
+nca(conc, time; subject = nothing, dose = nothing, route = Mojolearn._UNSET, duration = nothing, auc_method = Mojolearn._UNSET, min_hl_points = Mojolearn._UNSET, adj_r_squared_factor = Mojolearn._UNSET, allow_tmax_in_half_life = Mojolearn._UNSET, first_tmax = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_pharmadev_nca, (conc = conc, time = time, subject = subject, dose = dose, duration = duration), (route = route, auc_method = auc_method, min_hl_points = min_hl_points, adj_r_squared_factor = adj_r_squared_factor, allow_tmax_in_half_life = allow_tmax_in_half_life, first_tmax = first_tmax, numeric_mode = numeric_mode, device = device), kwargs)
+
+"""
+    bioequivalence(test, reference; sequence, design, alpha, theta1, theta2, device, kwargs...)
+
+Average bioequivalence by two one-sided tests on the log scale (2x2 crossover, paired or parallel).
+
+- `test`: an array (F64).
+- `reference`: an array (F64).
+- `sequence`: an array (I32), optional.
+- `design` (default `"2x2"`): '2x2', 'paired' or 'parallel' (read by the entry).
+- `alpha` (default `0.05`): The level of each one-sided test, in (0, 0.5).
+- `theta1` (default `0.8`): The lower limit of the ratio, in (0, 1).
+- `theta2` (default `nothing`): The upper limit, above 1; None is 1 / theta1 (float 3 the given flag, from the value's kind).
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (point_estimate, ci_lower, ci_upper, p_lower, p_upper, p_value, log_difference, se, df, mse, cv, bioequivalent).
+"""
+bioequivalence(test, reference; sequence = nothing, design = Mojolearn._UNSET, alpha = Mojolearn._UNSET, theta1 = Mojolearn._UNSET, theta2 = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_pharmadev_bioequivalence, (test = test, reference = reference, sequence = sequence), (design = design, alpha = alpha, theta1 = theta1, theta2 = theta2, device = device), kwargs)
+
+"""
+    drm(dose, response; curveid, fct, weights, start, max_it, rel_tol, numeric_mode, device, kwargs...)
+
+Fit dose-response curves by nonlinear least squares (drc's LL.4 and LL.5, the Emax and sigmoid Emax models).
+
+- `dose`: an array (F32).
+- `response`: an array (F32).
+- `curveid`: an array (I64), optional.
+- `weights`: an array (F32), optional.
+- `start`: an array (F32), optional.
+- `fct` (default `"LL.4"`): The model: 'LL.4', 'LL.5', 'emax' or 'sigEmax' (lent to the entry, which reads it after the columns as the door does).
+- `max_it` (default `500`): The most Levenberg-Marquardt iterations, at least 1.
+- `rel_tol` (default `1e-06`): The relative tolerance of the residual sum of squares, finite and positive.
+- `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (coefficients, standard_errors, rss, sigma, status, n_iter, df, converged, curveid).
+"""
+drm(dose, response; curveid = nothing, fct = Mojolearn._UNSET, weights = nothing, start = nothing, max_it = Mojolearn._UNSET, rel_tol = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_pharmadev_drm, (dose = dose, response = response, curveid = curveid, weights = weights, start = start), (fct = fct, max_it = max_it, rel_tol = rel_tol, numeric_mode = numeric_mode, device = device), kwargs)
+
+"""
+    pbpk_simulate(time; amt, id, evid, cmt, rate, ii, ss, addl, volumes, flows, partition_coefficients, blood_to_plasma, fraction_unbound, hepatic_clint, renal_clearance, ka, vmax, km, bioavailability, lag, initial, method, rtol, atol, max_step, first_step, dense_output, max_steps, ss_rtol, ss_atol, max_ss_iter, numeric_mode, device, kwargs...)
+
+Simulate a flow-limited whole-body PBPK model from NONMEM-style dosing and observation records.
+
+- `time`: an array (F32).
+- `amt`: an array (F32), optional.
+- `id`: an array (I64), optional.
+- `evid`: an array (I32), optional.
+- `cmt`: an array (I32), optional.
+- `rate`: an array (F32), optional.
+- `ii`: an array (F32), optional.
+- `ss`: an array (I32), optional.
+- `addl`: an array (I32), optional.
+- `volumes`: an array (F32), optional.
+- `flows`: an array (F32), optional.
+- `partition_coefficients`: an array (F32), optional.
+- `blood_to_plasma`: an array (F32), optional.
+- `fraction_unbound`: an array (F32), optional.
+- `hepatic_clint`: an array (F32), optional.
+- `renal_clearance`: an array (F32), optional.
+- `ka`: an array (F32), optional.
+- `vmax`: an array (F32), optional.
+- `km`: an array (F32), optional.
+- `bioavailability`: an array (F32), optional.
+- `lag`: an array (F32), optional.
+- `initial`: an array (F32), optional.
+- `method` (default `"BDF"`): 'BDF', 'RK45' or 'expm' (read by the entry).
+- `rtol` (default `0.001`): The relative tolerance, positive.
+- `atol` (default `1e-06`): The absolute tolerance, non-negative.
+- `max_step` (default `Inf`): The largest step, positive (Python's default float('inf')).
+- `first_step` (default `nothing`): The first step, positive; None: chosen by the solver (float 4 the given flag, from the value's kind).
+- `dense_output` (default `true`): Interpolate the outputs at the record times (Python's bool() of the value).
+- `max_steps` (default `100000`): The most steps of one subject, positive.
+- `ss_rtol` (default `1e-06`): The steady state's relative tolerance.
+- `ss_atol` (default `1e-09`): The steady state's absolute tolerance.
+- `max_ss_iter` (default `1000`): The most dosing intervals of the steady-state search, positive.
+- `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (amounts, concentrations, nfev, njev, nlu, nsteps, subject).
+"""
+pbpk_simulate(time; amt = nothing, id = nothing, evid = nothing, cmt = nothing, rate = nothing, ii = nothing, ss = nothing, addl = nothing, volumes = nothing, flows = nothing, partition_coefficients = nothing, blood_to_plasma = nothing, fraction_unbound = nothing, hepatic_clint = nothing, renal_clearance = nothing, ka = nothing, vmax = nothing, km = nothing, bioavailability = nothing, lag = nothing, initial = nothing, method = Mojolearn._UNSET, rtol = Mojolearn._UNSET, atol = Mojolearn._UNSET, max_step = Mojolearn._UNSET, first_step = Mojolearn._UNSET, dense_output = Mojolearn._UNSET, max_steps = Mojolearn._UNSET, ss_rtol = Mojolearn._UNSET, ss_atol = Mojolearn._UNSET, max_ss_iter = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_pharmadev_pbpk_simulate, (time = time, amt = amt, id = id, evid = evid, cmt = cmt, rate = rate, ii = ii, ss = ss, addl = addl, volumes = volumes, flows = flows, partition_coefficients = partition_coefficients, blood_to_plasma = blood_to_plasma, fraction_unbound = fraction_unbound, hepatic_clint = hepatic_clint, renal_clearance = renal_clearance, ka = ka, vmax = vmax, km = km, bioavailability = bioavailability, lag = lag, initial = initial), (method = method, rtol = rtol, atol = atol, max_step = max_step, first_step = first_step, dense_output = dense_output, max_steps = max_steps, ss_rtol = ss_rtol, ss_atol = ss_atol, max_ss_iter = max_ss_iter, numeric_mode = numeric_mode, device = device), kwargs)
+
+end # @eval pharmadev
+
+@eval portfolio begin
+
+"""
+    min_variance(cov; mu, weight_bounds_lower, weight_bounds_upper, budget, risk_free_rate, eps_abs, eps_rel, max_iter, numeric_mode, device, kwargs...)
+
+The minimum variance portfolio (PyPortfolioOpt's EfficientFrontier(mu, cov, weight_bounds).min_volatility()).
+
+- `cov`: an array (F32).
+- `mu`: an array (F32), optional.
+- `weight_bounds_lower`: an array (F32), optional.
+- `weight_bounds_upper`: an array (F32), optional.
+- `budget` (default `1.0`): The sum of the weights.
+- `risk_free_rate` (default `0.0`): The risk-free rate of the reported Sharpe ratio.
+- `eps_abs` (default `1e-05`): The solver's absolute tolerance, nonnegative.
+- `eps_rel` (default `1e-05`): The solver's relative tolerance, nonnegative (not both zero).
+- `max_iter` (default `10000`): The most solver iterations, 1 to 16777216.
+- `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (weights, risk_contributions, status, status_val, iterations, expected_return, variance, volatility, sharpe_ratio).
+"""
+min_variance(cov; mu = nothing, weight_bounds_lower = nothing, weight_bounds_upper = nothing, budget = Mojolearn._UNSET, risk_free_rate = Mojolearn._UNSET, eps_abs = Mojolearn._UNSET, eps_rel = Mojolearn._UNSET, max_iter = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_portfolio_min_variance, (cov = cov, mu = mu, weight_bounds_lower = weight_bounds_lower, weight_bounds_upper = weight_bounds_upper), (budget = budget, risk_free_rate = risk_free_rate, eps_abs = eps_abs, eps_rel = eps_rel, max_iter = max_iter, numeric_mode = numeric_mode, device = device), kwargs)
+
+"""
+    mean_variance(mu, cov; risk_aversion, target_return, weight_bounds_lower, weight_bounds_upper, budget, risk_free_rate, eps_abs, eps_rel, max_iter, numeric_mode, device, kwargs...)
+
+The mean-variance portfolio: maximum quadratic utility, or the minimum variance one at a target return (PyPortfolioOpt's max_quadratic_utility / efficient_return).
+
+- `mu`: an array (F32).
+- `cov`: an array (F32).
+- `target_return`: an array (F32), optional.
+- `weight_bounds_lower`: an array (F32), optional.
+- `weight_bounds_upper`: an array (F32), optional.
+- `risk_aversion` (default `1.0`): The risk aversion, positive; not used with target_return.
+- `budget` (default `1.0`): The sum of the weights.
+- `risk_free_rate` (default `0.0`): The risk-free rate of the reported Sharpe ratio.
+- `eps_abs` (default `1e-05`): The solver's absolute tolerance, nonnegative.
+- `eps_rel` (default `1e-05`): The solver's relative tolerance, nonnegative (not both zero).
+- `max_iter` (default `10000`): The most solver iterations, 1 to 16777216.
+- `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (weights, risk_contributions, status, status_val, iterations, expected_return, variance, volatility, sharpe_ratio).
+"""
+mean_variance(mu, cov; risk_aversion = Mojolearn._UNSET, target_return = nothing, weight_bounds_lower = nothing, weight_bounds_upper = nothing, budget = Mojolearn._UNSET, risk_free_rate = Mojolearn._UNSET, eps_abs = Mojolearn._UNSET, eps_rel = Mojolearn._UNSET, max_iter = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_portfolio_mean_variance, (mu = mu, cov = cov, target_return = target_return, weight_bounds_lower = weight_bounds_lower, weight_bounds_upper = weight_bounds_upper), (risk_aversion = risk_aversion, budget = budget, risk_free_rate = risk_free_rate, eps_abs = eps_abs, eps_rel = eps_rel, max_iter = max_iter, numeric_mode = numeric_mode, device = device), kwargs)
+
+"""
+    max_sharpe(mu, cov; risk_free_rate, weight_bounds_lower, weight_bounds_upper, budget, eps_abs, eps_rel, max_iter, numeric_mode, device, kwargs...)
+
+The maximum Sharpe ratio (tangency) portfolio, solved in homogenized variables as PyPortfolioOpt's max_sharpe.
+
+- `mu`: an array (F32).
+- `cov`: an array (F32).
+- `weight_bounds_lower`: an array (F32), optional.
+- `weight_bounds_upper`: an array (F32), optional.
+- `risk_free_rate` (default `0.0`): The risk-free rate.
+- `budget` (default `1.0`): The sum of the weights, positive.
+- `eps_abs` (default `1e-05`): The solver's absolute tolerance, nonnegative.
+- `eps_rel` (default `1e-05`): The solver's relative tolerance, nonnegative (not both zero).
+- `max_iter` (default `10000`): The most solver iterations, 1 to 16777216.
+- `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (weights, risk_contributions, status, status_val, iterations, expected_return, variance, volatility, sharpe_ratio).
+"""
+max_sharpe(mu, cov; risk_free_rate = Mojolearn._UNSET, weight_bounds_lower = nothing, weight_bounds_upper = nothing, budget = Mojolearn._UNSET, eps_abs = Mojolearn._UNSET, eps_rel = Mojolearn._UNSET, max_iter = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_portfolio_max_sharpe, (mu = mu, cov = cov, weight_bounds_lower = weight_bounds_lower, weight_bounds_upper = weight_bounds_upper), (risk_free_rate = risk_free_rate, budget = budget, eps_abs = eps_abs, eps_rel = eps_rel, max_iter = max_iter, numeric_mode = numeric_mode, device = device), kwargs)
+
+"""
+    risk_parity(cov; risk_budget, mu, risk_free_rate, tol, max_iter, numeric_mode, device, kwargs...)
+
+The risk parity (risk budgeting) portfolio by cyclical coordinate descent on Spinu's convex form (riskParityPortfolio's cyclical-spinu).
+
+- `cov`: an array (F32).
+- `risk_budget`: an array (F32), optional.
+- `mu`: an array (F32), optional.
+- `risk_free_rate` (default `0.0`): The risk-free rate of the reported Sharpe ratio.
+- `tol` (default `1e-06`): The stopping tolerance on every |w_i (cov @ w)_i - b_i|, nonnegative.
+- `max_iter` (default `1000`): The most coordinate-descent sweeps.
+- `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (weights, risk_contributions, status, status_val, iterations, expected_return, variance, volatility, sharpe_ratio).
+"""
+risk_parity(cov; risk_budget = nothing, mu = nothing, risk_free_rate = Mojolearn._UNSET, tol = Mojolearn._UNSET, max_iter = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_portfolio_risk_parity, (cov = cov, risk_budget = risk_budget, mu = mu), (risk_free_rate = risk_free_rate, tol = tol, max_iter = max_iter, numeric_mode = numeric_mode, device = device), kwargs)
+
+"""
+    min_cvar(returns; mu, beta, weight_bounds, budget, market_neutral, A_ub, b_ub, eps_abs, eps_rel, max_iter, kwargs...)
+
+The minimum conditional value-at-risk (CVaR, expected shortfall) portfolio of a set of return scenarios.
+
+- `returns`: an array (F32).
+- `mu`: an array (F32), optional.
+- `A_ub`: an array (F32), optional.
+- `b_ub`: an array (F32), optional.
+- `beta` (default `0.95`): The confidence level: CVaR is the mean loss in the worst (1 - beta) share of scenarios.
+- `weight_bounds` (default `[0.0, 1.0]`): (lower, upper) for every weight, or n pairs, asset by asset; -inf / inf for no bound. (0, 1) is long only.
+- `budget` (default `1.0`): The sum of the weights.
+- `market_neutral` (default `false`): True: the weights sum to 0 (PyPortfolioOpt's market_neutral; needs negative lower bounds).
+- `eps_abs` (default `0.0001`): The absolute tolerance of the solver's termination test.
+- `eps_rel` (default `0.0001`): The relative tolerance of the solver's termination test.
+- `max_iter` (default `20000`): The most solver iterations.
+
+Returns its output, or a NamedTuple of its outputs by name (weights, expected_return, cvar, var, status_val, iterations, budget_residual, bound_residual, target_residual, linear_residual).
+"""
+min_cvar(returns; mu = nothing, beta = Mojolearn._UNSET, weight_bounds = Mojolearn._UNSET, budget = Mojolearn._UNSET, market_neutral = Mojolearn._UNSET, A_ub = nothing, b_ub = nothing, eps_abs = Mojolearn._UNSET, eps_rel = Mojolearn._UNSET, max_iter = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_portfolio_min_cvar, (returns = returns, mu = mu, A_ub = A_ub, b_ub = b_ub), (beta = beta, weight_bounds = weight_bounds, budget = budget, market_neutral = market_neutral, eps_abs = eps_abs, eps_rel = eps_rel, max_iter = max_iter), kwargs)
+
+"""
+    cvar_efficient_return(returns, mu; target_return, beta, weight_bounds, budget, market_neutral, A_ub, b_ub, eps_abs, eps_rel, max_iter, kwargs...)
+
+The minimum-CVaR portfolio whose expected return is at least a target (PyPortfolioOpt's EfficientCVaR.efficient_return).
+
+- `returns`: an array (F32).
+- `mu`: an array (F32).
+- `A_ub`: an array (F32), optional.
+- `b_ub`: an array (F32), optional.
+- `target_return` (required): The least expected return mu @ w.
+- `beta` (default `0.95`): The confidence level.
+- `weight_bounds` (default `[0.0, 1.0]`): (lower, upper) for every weight, or n pairs, asset by asset.
+- `budget` (default `1.0`): The sum of the weights.
+- `market_neutral` (default `false`): True: the weights sum to 0.
+- `eps_abs` (default `0.0001`): The absolute tolerance of the solver's termination test.
+- `eps_rel` (default `0.0001`): The relative tolerance of the solver's termination test.
+- `max_iter` (default `20000`): The most solver iterations.
+
+Returns its output, or a NamedTuple of its outputs by name (weights, expected_return, cvar, var, status_val, iterations, budget_residual, bound_residual, target_residual, linear_residual).
+"""
+cvar_efficient_return(returns, mu; target_return, beta = Mojolearn._UNSET, weight_bounds = Mojolearn._UNSET, budget = Mojolearn._UNSET, market_neutral = Mojolearn._UNSET, A_ub = nothing, b_ub = nothing, eps_abs = Mojolearn._UNSET, eps_rel = Mojolearn._UNSET, max_iter = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_portfolio_cvar_efficient_return, (returns = returns, mu = mu, A_ub = A_ub, b_ub = b_ub), (target_return = target_return, beta = beta, weight_bounds = weight_bounds, budget = budget, market_neutral = market_neutral, eps_abs = eps_abs, eps_rel = eps_rel, max_iter = max_iter), kwargs)
+
+"""
+    cvar_efficient_risk(returns, mu; target_cvar, beta, weight_bounds, budget, market_neutral, A_ub, b_ub, eps_abs, eps_rel, max_iter, kwargs...)
+
+The maximum expected return portfolio whose CVaR is at most a target (PyPortfolioOpt's EfficientCVaR.efficient_risk).
+
+- `returns`: an array (F32).
+- `mu`: an array (F32).
+- `A_ub`: an array (F32), optional.
+- `b_ub`: an array (F32), optional.
+- `target_cvar` (required): The largest CVaR (a loss) the portfolio may have.
+- `beta` (default `0.95`): The confidence level.
+- `weight_bounds` (default `[0.0, 1.0]`): (lower, upper) for every weight, or n pairs, asset by asset.
+- `budget` (default `1.0`): The sum of the weights.
+- `market_neutral` (default `false`): True: the weights sum to 0.
+- `eps_abs` (default `0.0001`): The absolute tolerance of the solver's termination test.
+- `eps_rel` (default `0.0001`): The relative tolerance of the solver's termination test.
+- `max_iter` (default `20000`): The most solver iterations.
+
+Returns its output, or a NamedTuple of its outputs by name (weights, expected_return, cvar, var, status_val, iterations, budget_residual, bound_residual, target_residual, linear_residual).
+"""
+cvar_efficient_risk(returns, mu; target_cvar, beta = Mojolearn._UNSET, weight_bounds = Mojolearn._UNSET, budget = Mojolearn._UNSET, market_neutral = Mojolearn._UNSET, A_ub = nothing, b_ub = nothing, eps_abs = Mojolearn._UNSET, eps_rel = Mojolearn._UNSET, max_iter = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_portfolio_cvar_efficient_risk, (returns = returns, mu = mu, A_ub = A_ub, b_ub = b_ub), (target_cvar = target_cvar, beta = beta, weight_bounds = weight_bounds, budget = budget, market_neutral = market_neutral, eps_abs = eps_abs, eps_rel = eps_rel, max_iter = max_iter), kwargs)
+
+"""
+    cvar_efficient_frontier(returns, mu, target_returns; beta, weight_bounds, budget, market_neutral, A_ub, b_ub, eps_abs, eps_rel, max_iter, kwargs...)
+
+The minimum-CVaR portfolio at each of several target returns (an efficient frontier), solved as one batch.
+
+- `returns`: an array (F32).
+- `mu`: an array (F32).
+- `target_returns`: an array (F32).
+- `A_ub`: an array (F32), optional.
+- `b_ub`: an array (F32), optional.
+- `beta` (default `0.95`): The confidence level.
+- `weight_bounds` (default `[0.0, 1.0]`): (lower, upper) for every weight, or n pairs, asset by asset.
+- `budget` (default `1.0`): The sum of the weights.
+- `market_neutral` (default `false`): True: the weights sum to 0.
+- `eps_abs` (default `0.0001`): The absolute tolerance of the solver's termination test.
+- `eps_rel` (default `0.0001`): The relative tolerance of the solver's termination test.
+- `max_iter` (default `20000`): The most solver iterations, per portfolio.
+
+Returns its output, or a NamedTuple of its outputs by name (weights, expected_return, cvar, var, status_val, iterations, budget_residual, bound_residual, target_residual, linear_residual).
+"""
+cvar_efficient_frontier(returns, mu, target_returns; beta = Mojolearn._UNSET, weight_bounds = Mojolearn._UNSET, budget = Mojolearn._UNSET, market_neutral = Mojolearn._UNSET, A_ub = nothing, b_ub = nothing, eps_abs = Mojolearn._UNSET, eps_rel = Mojolearn._UNSET, max_iter = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_portfolio_cvar_efficient_frontier, (returns = returns, mu = mu, target_returns = target_returns, A_ub = A_ub, b_ub = b_ub), (beta = beta, weight_bounds = weight_bounds, budget = budget, market_neutral = market_neutral, eps_abs = eps_abs, eps_rel = eps_rel, max_iter = max_iter), kwargs)
+
+end # @eval portfolio
+
+@eval resample begin
+
+"""
+    bootstrap(data; statistic, n_resamples, confidence_level, method, alternative, random_state, q_or_prop, r_first, numeric_mode, paired, device, kwargs...)
+
+Bootstrap confidence interval of a statistic chosen by name (scipy.stats.bootstrap's parameters).
+
+- `data`: a list of arrays (F32).
+- `statistic` (default `"mean"`): A name of STATISTICS or its code (an unknown code is the table's refusal).
+- `n_resamples` (default `9999`): Number of bootstrap replicates (its range is the table's refusal).
+- `confidence_level` (default `0.95`): Confidence level of the interval, in (0, 1) (the table's refusal).
+- `method` (default `"percentile"`): 'percentile', 'basic' or 'BCa' (case-insensitive), or its code in METHODS.
+- `alternative` (default `"two-sided"`): 'two-sided', 'less' or 'greater', or its code in ALTERNATIVES.
+- `random_state` (default `0`): Seed of the replicate stream.
+- `q_or_prop` (default `0.5`): q of 'quantile', proportiontocut of 'trimmed_mean'; ignored otherwise.
+- `r_first` (default `0`): Index of the first replicate (a slice equals the same slice of one whole run).
+- `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
+- `paired` (default `true`): False with two arrays in data (x, y) runs the unpaired bootstrap (its statistic must be the name 'diff_means'); one array ignores it, as in Python.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (point_estimate, distribution, sorted_distribution, standard_error, confidence_interval, order_low, order_high).
+"""
+bootstrap(data; statistic = Mojolearn._UNSET, n_resamples = Mojolearn._UNSET, confidence_level = Mojolearn._UNSET, method = Mojolearn._UNSET, alternative = Mojolearn._UNSET, random_state = Mojolearn._UNSET, q_or_prop = Mojolearn._UNSET, r_first = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, paired = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_resample_bootstrap, (data = data,), (statistic = statistic, n_resamples = n_resamples, confidence_level = confidence_level, method = method, alternative = alternative, random_state = random_state, q_or_prop = q_or_prop, r_first = r_first, numeric_mode = numeric_mode, paired = paired, device = device), kwargs)
+
+"""
+    permutation_test(x; y, statistic, n_resamples, alternative, random_state, r_first, numeric_mode, permutation_type, device, kwargs...)
+
+Permutation test of a statistic chosen by name (scipy.stats.permutation_test's parameters; the null is always sampled).
+
+- `x`: an array (F32).
+- `y`: an array (F32), optional.
+- `statistic` (default `"diff_means"`): A name of STATISTICS or its code; with permutation_type='samples' the name 'diff_means' (two samples) or 'mean' (one), checked by the entry from the lent text.
+- `n_resamples` (default `9999`): Number of permutations.
+- `alternative` (default `"two-sided"`): The alternative hypothesis.
+- `random_state` (default `0`): Seed of the permutation stream.
+- `r_first` (default `0`): Index of the first permutation.
+- `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
+- `permutation_type` (default `"independent"`): 'independent' or 'samples' (case-insensitive; 'pairings' is refused by name), read first, as the door.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (statistic, null_distribution, pvalue, count_less, count_greater).
+"""
+permutation_test(x; y = nothing, statistic = Mojolearn._UNSET, n_resamples = Mojolearn._UNSET, alternative = Mojolearn._UNSET, random_state = Mojolearn._UNSET, r_first = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, permutation_type = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_resample_permutation_test, (x = x, y = y), (statistic = statistic, n_resamples = n_resamples, alternative = alternative, random_state = random_state, r_first = r_first, numeric_mode = numeric_mode, permutation_type = permutation_type, device = device), kwargs)
+
+"""
+    monte_carlo_integrate(; integrand, lower, upper, n_samples, random_state, i_first, numeric_mode, device, kwargs...)
+
+Monte Carlo estimate of a 2-D integral over a box, with the exact value beside it.
+
+- `integrand` (required): 'const', 'sum' or 'product', or its code in INTEGRANDS.
+- `lower` (required): Lower corner of the box, 2 values (their count is checked by the entry in the door's words; each is rounded to float32).
+- `upper` (required): Upper corner of the box, 2 values.
+- `n_samples` (required): Number of uniform draws.
+- `random_state` (default `0`): Seed of the draw stream.
+- `i_first` (default `0`): Index of the first draw.
+- `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (integral, mean, volume, closed_form).
+"""
+monte_carlo_integrate(; integrand, lower, upper, n_samples, random_state = Mojolearn._UNSET, i_first = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_resample_monte_carlo_integrate, NamedTuple(), (integrand = integrand, lower = lower, upper = upper, n_samples = n_samples, random_state = random_state, i_first = i_first, numeric_mode = numeric_mode, device = device), kwargs)
+
+"""
+    resample_indices(; n, n_samples, replace, random_state, numeric_mode, device, kwargs...)
+
+Row indices of a scikit-learn style resample (with or without replacement; integer draws, the same on every device).
+
+- `n` (required): Number of rows to draw from.
+- `n_samples` (default `nothing`): Number of indices; None means n (its range is the table's refusal).
+- `replace` (default `true`): Draw with replacement (Python's truthiness, as the door).
+- `random_state` (default `0`): Seed.
+- `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (indices).
+"""
+resample_indices(; n, n_samples = Mojolearn._UNSET, replace = Mojolearn._UNSET, random_state = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_resample_resample_indices, NamedTuple(), (n = n, n_samples = n_samples, replace = replace, random_state = random_state, numeric_mode = numeric_mode, device = device), kwargs)
+
+"""
+    resample(; arrays, replace, n_samples, random_state, stratify, sample_weight, numeric_mode, device, kwargs...)
+
+Resample an array along its first axis (sklearn.utils.resample's parameters; one array a call: the same random_state gives every array the same rows).
+
+- `arrays`: a list of arrays (F32/F64/I32/I64), optional.
+- `replace` (default `true`): Draw with replacement (Python's truthiness).
+- `n_samples` (default `nothing`): Number of rows to draw; None means the array's length.
+- `random_state` (default `0`): Seed.
+- `stratify` (default `nothing`): Not supported: any value other than None is refused.
+- `sample_weight` (default `nothing`): Not supported: any value other than None is refused.
+- `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (resampled).
+"""
+resample(; arrays = nothing, replace = Mojolearn._UNSET, n_samples = Mojolearn._UNSET, random_state = Mojolearn._UNSET, stratify = Mojolearn._UNSET, sample_weight = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_resample_resample, (arrays = arrays,), (replace = replace, n_samples = n_samples, random_state = random_state, stratify = stratify, sample_weight = sample_weight, numeric_mode = numeric_mode, device = device), kwargs)
+
+end # @eval resample
+
+@eval signal begin
+
+"""
+    lfilter(b, a, x; axis, zi, device, kwargs...)
+
+Filter data along one axis with an IIR or FIR filter (scipy.signal.lfilter).
+
+- `b`: an array (F64).
+- `a`: an array (F64).
+- `x`: an array (F32).
+- `zi`: an array (F32), optional.
+- `axis` (default `-1`): The axis to filter along.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (y, zf).
+"""
+lfilter(b, a, x; axis = Mojolearn._UNSET, zi = nothing, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_signal_lfilter, (b = b, a = a, x = x, zi = zi), (axis = axis, device = device), kwargs)
+
+"""
+    sosfilt(sos, x; axis, zi, device, kwargs...)
+
+Filter data along one axis with cascaded second-order sections (scipy.signal.sosfilt).
+
+- `sos`: an array (F64).
+- `x`: an array (F32).
+- `zi`: an array (F32), optional.
+- `axis` (default `-1`): The axis to filter along.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (y, zf).
+"""
+sosfilt(sos, x; axis = Mojolearn._UNSET, zi = nothing, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_signal_sosfilt, (sos = sos, x = x, zi = zi), (axis = axis, device = device), kwargs)
+
+"""
+    filtfilt(b, a, x; axis, padtype, padlen, method, irlen, device, kwargs...)
+
+Apply a filter forward and backward, zero phase (scipy.signal.filtfilt, method 'pad').
+
+- `b`: an array (F64).
+- `a`: an array (F64).
+- `x`: an array (F32).
+- `axis` (default `-1`): The axis to filter along.
+- `padtype` (default `"odd"`): The extension at both ends: 'odd', 'even', 'constant' or None.
+- `padlen` (default `nothing`): The extension's length (None: 3 max(len(a), len(b))).
+- `method` (default `"pad"`): 'pad' ('gust' is refused by the entry).
+- `irlen` (default `nothing`): Read only by method='gust' (not read).
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (y).
+"""
+filtfilt(b, a, x; axis = Mojolearn._UNSET, padtype = Mojolearn._UNSET, padlen = Mojolearn._UNSET, method = Mojolearn._UNSET, irlen = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_signal_filtfilt, (b = b, a = a, x = x), (axis = axis, padtype = padtype, padlen = padlen, method = method, irlen = irlen, device = device), kwargs)
+
+"""
+    sosfiltfilt(sos, x; axis, padtype, padlen, device, kwargs...)
+
+Apply second-order sections forward and backward, zero phase (scipy.signal.sosfiltfilt).
+
+- `sos`: an array (F64).
+- `x`: an array (F32).
+- `axis` (default `-1`): The axis to filter along.
+- `padtype` (default `"odd"`): The extension at both ends.
+- `padlen` (default `nothing`): The extension's length (None: scipy's default).
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (y).
+"""
+sosfiltfilt(sos, x; axis = Mojolearn._UNSET, padtype = Mojolearn._UNSET, padlen = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_signal_sosfiltfilt, (sos = sos, x = x), (axis = axis, padtype = padtype, padlen = padlen, device = device), kwargs)
+
+"""
+    upfirdn(h, x; up, down, axis, mode, cval, device, kwargs...)
+
+Upsample, FIR filter and downsample (scipy.signal.upfirdn).
+
+- `h`: an array (F64).
+- `x`: an array (F32).
+- `up` (default `1`): The upsampling factor (at least 1).
+- `down` (default `1`): The downsampling factor (at least 1).
+- `axis` (default `-1`): The axis to filter along.
+- `mode` (default `"constant"`): Only 'constant' (zeros).
+- `cval` (default `0`): Only 0.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (y).
+"""
+upfirdn(h, x; up = Mojolearn._UNSET, down = Mojolearn._UNSET, axis = Mojolearn._UNSET, mode = Mojolearn._UNSET, cval = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_signal_upfirdn, (h = h, x = x), (up = up, down = down, axis = axis, mode = mode, cval = cval, device = device), kwargs)
+
+"""
+    resample_poly(x; up, down, axis, window, padtype, cval, device, kwargs...)
+
+Resample by the rational factor up / down with a polyphase FIR filter (scipy.signal.resample_poly).
+
+- `x`: an array (F32).
+- `up` (required): The upsampling factor.
+- `down` (required): The downsampling factor.
+- `axis` (default `0`): The axis to resample along.
+- `window` (default `"kaiser\\u001f5.0"`): The FIR design window (a name, a text list (name, *params), a Kaiser beta) or the FIR coefficients themselves (a number list or an array); read only when up / down do not reduce to 1 / 1.
+- `padtype` (default `"constant"`): Only 'constant' (zeros).
+- `cval` (default `nothing`): Only None or 0.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (y).
+"""
+resample_poly(x; up, down, axis = Mojolearn._UNSET, window = Mojolearn._UNSET, padtype = Mojolearn._UNSET, cval = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_signal_resample_poly, (x = x,), (up = up, down = down, axis = axis, window = window, padtype = padtype, cval = cval, device = device), kwargs)
+
+"""
+    get_window(; window, Nx, fftbins, device, kwargs...)
+
+A window of a given length and type, float64 (scipy.signal.get_window).
+
+- `window` (required): A window name, a text list (name, *params) such as ['kaiser', '8.6'] or ['dpss', '3'], or a Kaiser beta (values are refused as Python refuses them).
+- `Nx` (required): The window's length (positive).
+- `fftbins` (default `true`): True: periodic (for spectral analysis); False: symmetric.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (out).
+"""
+get_window(; window, Nx, fftbins = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_signal_get_window, NamedTuple(), (window = window, Nx = Nx, fftbins = fftbins, device = device), kwargs)
+
+"""
+    firwin(; numtaps, cutoff, width, window, pass_zero, scale, fs, device, kwargs...)
+
+Design an FIR filter by the window method, float64 (scipy.signal.firwin).
+
+- `numtaps` (required): The filter's length.
+- `cutoff` (required): The band edges, in the units of fs (default: fraction of the Nyquist).
+- `width` (default `nothing`): A Kaiser transition width (replaces window).
+- `window` (default `"hamming"`): A window name, a text list (name, *params), or a Kaiser beta.
+- `pass_zero` (default `true`): True / 'lowpass' / 'bandstop': the gain at 0 is 1; False / 'highpass' / 'bandpass': 0.
+- `scale` (default `true`): Scale so the passband's centre has unit gain.
+- `fs` (default `nothing`): The sampling frequency (None: 2, cutoff in Nyquist fractions).
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (out).
+"""
+firwin(; numtaps, cutoff, width = Mojolearn._UNSET, window = Mojolearn._UNSET, pass_zero = Mojolearn._UNSET, scale = Mojolearn._UNSET, fs = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_signal_firwin, NamedTuple(), (numtaps = numtaps, cutoff = cutoff, width = width, window = window, pass_zero = pass_zero, scale = scale, fs = fs, device = device), kwargs)
+
+"""
+    butter(; N, Wn, btype, analog, output, fs, device, kwargs...)
+
+Butterworth digital or analog filter design (scipy.signal.butter): b, a | z, p, k | sos.
+
+- `N` (required): The order.
+- `Wn` (required): The critical frequency or frequencies.
+- `btype` (default `"low"`): 'lowpass', 'highpass', 'bandpass' or 'bandstop' (scipy's aliases).
+- `analog` (default `false`): An analog filter.
+- `output` (default `"ba"`): 'ba', 'zpk' or 'sos'.
+- `fs` (default `nothing`): The sampling frequency of a digital filter (None: Wn in Nyquist fractions).
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (b, a, z, p, k, sos).
+"""
+butter(; N, Wn, btype = Mojolearn._UNSET, analog = Mojolearn._UNSET, output = Mojolearn._UNSET, fs = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_signal_butter, NamedTuple(), (N = N, Wn = Wn, btype = btype, analog = analog, output = output, fs = fs, device = device), kwargs)
+
+"""
+    cheby1(; N, rp, Wn, btype, analog, output, fs, device, kwargs...)
+
+Chebyshev type I digital or analog filter design (scipy.signal.cheby1).
+
+- `N` (required): The order.
+- `rp` (required): The passband ripple, in decibels.
+- `Wn` (required): The critical frequency or frequencies.
+- `btype` (default `"low"`): The band type (scipy's aliases).
+- `analog` (default `false`): An analog filter.
+- `output` (default `"ba"`): 'ba', 'zpk' or 'sos'.
+- `fs` (default `nothing`): The sampling frequency of a digital filter.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (b, a, z, p, k, sos).
+"""
+cheby1(; N, rp, Wn, btype = Mojolearn._UNSET, analog = Mojolearn._UNSET, output = Mojolearn._UNSET, fs = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_signal_cheby1, NamedTuple(), (N = N, rp = rp, Wn = Wn, btype = btype, analog = analog, output = output, fs = fs, device = device), kwargs)
+
+"""
+    cheby2(; N, rs, Wn, btype, analog, output, fs, device, kwargs...)
+
+Chebyshev type II digital or analog filter design (scipy.signal.cheby2).
+
+- `N` (required): The order.
+- `rs` (required): The stopband attenuation, in decibels.
+- `Wn` (required): The critical frequency or frequencies.
+- `btype` (default `"low"`): The band type (scipy's aliases).
+- `analog` (default `false`): An analog filter.
+- `output` (default `"ba"`): 'ba', 'zpk' or 'sos'.
+- `fs` (default `nothing`): The sampling frequency of a digital filter.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (b, a, z, p, k, sos).
+"""
+cheby2(; N, rs, Wn, btype = Mojolearn._UNSET, analog = Mojolearn._UNSET, output = Mojolearn._UNSET, fs = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_signal_cheby2, NamedTuple(), (N = N, rs = rs, Wn = Wn, btype = btype, analog = analog, output = output, fs = fs, device = device), kwargs)
+
+"""
+    lfilter_zi(b, a; device, kwargs...)
+
+The initial states of lfilter for the steady state of a unit step, float64 (scipy.signal.lfilter_zi).
+
+- `b`: an array (F64).
+- `a`: an array (F64).
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (out).
+"""
+lfilter_zi(b, a; device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_signal_lfilter_zi, (b = b, a = a), (device = device,), kwargs)
+
+"""
+    sosfilt_zi(sos; device, kwargs...)
+
+The initial states of sosfilt for the steady state of a unit step, float64 (scipy.signal.sosfilt_zi).
+
+- `sos`: an array (F64).
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (out).
+"""
+sosfilt_zi(sos; device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_signal_sosfilt_zi, (sos = sos,), (device = device,), kwargs)
+
+"""
+    welch(x; fs, window, nperseg, noverlap, nfft, detrend, return_onesided, scaling, axis, average, device, kwargs...)
+
+Power spectral density by Welch's method (scipy.signal.welch): f, Pxx.
+
+- `x`: an array (F32).
+- `fs` (default `1.0`): The sampling frequency.
+- `window` (default `"hann"`): A window name, a text list (name, *params), a Kaiser beta, or the window's values (a number list or an array).
+- `nperseg` (default `nothing`): The segment length (None: 256, at most the signal's).
+- `noverlap` (default `nothing`): The overlap (None: nperseg // 2).
+- `nfft` (default `nothing`): The FFT length (None: nperseg).
+- `detrend` (default `"constant"`): 'constant', 'linear', or False / None (no detrending).
+- `return_onesided` (default `true`): The one-sided spectrum of a real signal.
+- `scaling` (default `"density"`): 'density' (V**2/Hz) or 'spectrum' (V**2).
+- `axis` (default `-1`): The axis of the samples.
+- `average` (default `"mean"`): 'mean' ('median' is refused by the entry).
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (f, Pxx).
+"""
+welch(x; fs = Mojolearn._UNSET, window = Mojolearn._UNSET, nperseg = Mojolearn._UNSET, noverlap = Mojolearn._UNSET, nfft = Mojolearn._UNSET, detrend = Mojolearn._UNSET, return_onesided = Mojolearn._UNSET, scaling = Mojolearn._UNSET, axis = Mojolearn._UNSET, average = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_signal_welch, (x = x,), (fs = fs, window = window, nperseg = nperseg, noverlap = noverlap, nfft = nfft, detrend = detrend, return_onesided = return_onesided, scaling = scaling, axis = axis, average = average, device = device), kwargs)
+
+"""
+    periodogram(x; fs, window, nfft, detrend, return_onesided, scaling, axis, device, kwargs...)
+
+Power spectral density by a periodogram (scipy.signal.periodogram): f, Pxx.
+
+- `x`: an array (F32).
+- `fs` (default `1.0`): The sampling frequency.
+- `window` (default `"boxcar"`): A window name, a text list (name, *params), a Kaiser beta, the window's values, or None (the boxcar).
+- `nfft` (default `nothing`): The FFT length (None: the signal's).
+- `detrend` (default `"constant"`): 'constant', 'linear', or False / None.
+- `return_onesided` (default `true`): The one-sided spectrum of a real signal.
+- `scaling` (default `"density"`): 'density' or 'spectrum'.
+- `axis` (default `-1`): The axis of the samples.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (f, Pxx).
+"""
+periodogram(x; fs = Mojolearn._UNSET, window = Mojolearn._UNSET, nfft = Mojolearn._UNSET, detrend = Mojolearn._UNSET, return_onesided = Mojolearn._UNSET, scaling = Mojolearn._UNSET, axis = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_signal_periodogram, (x = x,), (fs = fs, window = window, nfft = nfft, detrend = detrend, return_onesided = return_onesided, scaling = scaling, axis = axis, device = device), kwargs)
+
+"""
+    stft(x; fs, window, nperseg, noverlap, nfft, detrend, return_onesided, boundary, padded, axis, scaling, device, kwargs...)
+
+Short-time Fourier transform (scipy.signal.stft): f, t, Zxx (complex64).
+
+- `x`: an array (F32).
+- `fs` (default `1.0`): The sampling frequency.
+- `window` (default `"hann"`): A window name, a text list (name, *params), a Kaiser beta, or the window's values (a number list or an array).
+- `nperseg` (default `256`): The segment length (at most the signal's).
+- `noverlap` (default `nothing`): The overlap (None: nperseg // 2).
+- `nfft` (default `nothing`): The FFT length (None: nperseg).
+- `detrend` (default `false`): False / None, 'constant' or 'linear' (boundary=None only).
+- `return_onesided` (default `true`): The one-sided spectrum of a real signal.
+- `boundary` (default `"zeros"`): The extension at both ends: 'zeros', 'even', 'odd', 'constant' or None.
+- `padded` (default `true`): Zero-pad to a whole number of segments.
+- `axis` (default `-1`): The axis of the samples.
+- `scaling` (default `"spectrum"`): 'spectrum' or 'psd'.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (f, t, Zxx).
+"""
+stft(x; fs = Mojolearn._UNSET, window = Mojolearn._UNSET, nperseg = Mojolearn._UNSET, noverlap = Mojolearn._UNSET, nfft = Mojolearn._UNSET, detrend = Mojolearn._UNSET, return_onesided = Mojolearn._UNSET, boundary = Mojolearn._UNSET, padded = Mojolearn._UNSET, axis = Mojolearn._UNSET, scaling = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_signal_stft, (x = x,), (fs = fs, window = window, nperseg = nperseg, noverlap = noverlap, nfft = nfft, detrend = detrend, return_onesided = return_onesided, boundary = boundary, padded = padded, axis = axis, scaling = scaling, device = device), kwargs)
+
+"""
+    istft(Zxx; fs, window, nperseg, noverlap, nfft, input_onesided, boundary, time_axis, freq_axis, scaling, device, kwargs...)
+
+Inverse short-time Fourier transform (scipy.signal.istft): t, x; Zxx complex64 (complex128 cast once).
+
+- `Zxx`: an array (F32/F64/I32/I64/C64).
+- `fs` (default `1.0`): The sampling frequency.
+- `window` (default `"hann"`): A window name, a text list (name, *params), a Kaiser beta, or the window's values (a number list or an array).
+- `nperseg` (default `nothing`): The segment length (None: 2 (nfreq - 1)).
+- `noverlap` (default `nothing`): The overlap (None: nperseg // 2).
+- `nfft` (default `nothing`): The FFT length (None: scipy's default).
+- `input_onesided` (default `true`): The input is one-sided (False is refused by the entry).
+- `boundary` (default `true`): The STFT was made with a boundary extension (cropped here).
+- `time_axis` (default `-1`): The segments' axis (the last).
+- `freq_axis` (default `-2`): The frequencies' axis (the one before the last).
+- `scaling` (default `"spectrum"`): 'spectrum' or 'psd'.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (t, x).
+"""
+istft(Zxx; fs = Mojolearn._UNSET, window = Mojolearn._UNSET, nperseg = Mojolearn._UNSET, noverlap = Mojolearn._UNSET, nfft = Mojolearn._UNSET, input_onesided = Mojolearn._UNSET, boundary = Mojolearn._UNSET, time_axis = Mojolearn._UNSET, freq_axis = Mojolearn._UNSET, scaling = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_signal_istft, (Zxx = Zxx,), (fs = fs, window = window, nperseg = nperseg, noverlap = noverlap, nfft = nfft, input_onesided = input_onesided, boundary = boundary, time_axis = time_axis, freq_axis = freq_axis, scaling = scaling, device = device), kwargs)
+
+"""
+    spectrogram(x; fs, window, nperseg, noverlap, nfft, detrend, return_onesided, scaling, axis, mode, device, kwargs...)
+
+A spectrogram by consecutive Fourier transforms (scipy.signal.spectrogram, mode 'psd'): f, t, Sxx.
+
+- `x`: an array (F32).
+- `fs` (default `1.0`): The sampling frequency.
+- `window` (default `"tukey\\u001f0.25"`): A window name, a text list (name, *params), a Kaiser beta, or the window's values (a number list or an array).
+- `nperseg` (default `nothing`): The segment length (None: 256, at most the signal's).
+- `noverlap` (default `nothing`): The overlap (None: nperseg // 8).
+- `nfft` (default `nothing`): The FFT length (None: nperseg).
+- `detrend` (default `"constant"`): 'constant', 'linear', or False / None.
+- `return_onesided` (default `true`): The one-sided spectrum of a real signal.
+- `scaling` (default `"density"`): 'density' or 'spectrum'.
+- `axis` (default `-1`): The axis of the samples.
+- `mode` (default `"psd"`): 'psd' (the other modes are refused by the entry).
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (f, t, Sxx).
+"""
+spectrogram(x; fs = Mojolearn._UNSET, window = Mojolearn._UNSET, nperseg = Mojolearn._UNSET, noverlap = Mojolearn._UNSET, nfft = Mojolearn._UNSET, detrend = Mojolearn._UNSET, return_onesided = Mojolearn._UNSET, scaling = Mojolearn._UNSET, axis = Mojolearn._UNSET, mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_signal_spectrogram, (x = x,), (fs = fs, window = window, nperseg = nperseg, noverlap = noverlap, nfft = nfft, detrend = detrend, return_onesided = return_onesided, scaling = scaling, axis = axis, mode = mode, device = device), kwargs)
+
+"""
+    csd(x, y; fs, window, nperseg, noverlap, nfft, detrend, return_onesided, scaling, axis, average, device, kwargs...)
+
+Cross power spectral density by Welch's method (scipy.signal.csd): f, Pxy (complex64).
+
+- `x`: an array (F32).
+- `y`: an array (F32).
+- `fs` (default `1.0`): The sampling frequency.
+- `window` (default `"hann"`): A window name, a text list (name, *params), a Kaiser beta, or the window's values (a number list or an array).
+- `nperseg` (default `nothing`): The segment length.
+- `noverlap` (default `nothing`): The overlap.
+- `nfft` (default `nothing`): The FFT length.
+- `detrend` (default `"constant"`): 'constant', 'linear', or False / None.
+- `return_onesided` (default `true`): The one-sided spectrum of real signals.
+- `scaling` (default `"density"`): 'density' or 'spectrum'.
+- `axis` (default `-1`): The axis of the samples.
+- `average` (default `"mean"`): 'mean' ('median' is refused by the entry).
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (f, Pxy).
+"""
+csd(x, y; fs = Mojolearn._UNSET, window = Mojolearn._UNSET, nperseg = Mojolearn._UNSET, noverlap = Mojolearn._UNSET, nfft = Mojolearn._UNSET, detrend = Mojolearn._UNSET, return_onesided = Mojolearn._UNSET, scaling = Mojolearn._UNSET, axis = Mojolearn._UNSET, average = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_signal_csd, (x = x, y = y), (fs = fs, window = window, nperseg = nperseg, noverlap = noverlap, nfft = nfft, detrend = detrend, return_onesided = return_onesided, scaling = scaling, axis = axis, average = average, device = device), kwargs)
+
+"""
+    dwt(data; wavelet, mode, axis, device, kwargs...)
+
+Single-level discrete wavelet transform (pywt.dwt): cA, cD.
+
+- `data`: an array (F32).
+- `wavelet` (required): The wavelet's name: haar, db1 .. db8, sym2, sym3 (read by the entry).
+- `mode` (default `"symmetric"`): The signal extension (pywt's names).
+- `axis` (default `-1`): The axis to transform along.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (cA, cD).
+"""
+dwt(data; wavelet, mode = Mojolearn._UNSET, axis = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_signal_dwt, (data = data,), (wavelet = wavelet, mode = mode, axis = axis, device = device), kwargs)
+
+"""
+    idwt(; cA, cD, wavelet, mode, axis, device, kwargs...)
+
+Single-level inverse discrete wavelet transform (pywt.idwt).
+
+- `cA`: an array (F32), optional.
+- `cD`: an array (F32), optional.
+- `wavelet` (required): The wavelet's name.
+- `mode` (default `"symmetric"`): The signal extension.
+- `axis` (default `-1`): The axis of the coefficients.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (y).
+"""
+idwt(; cA = nothing, cD = nothing, wavelet, mode = Mojolearn._UNSET, axis = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_signal_idwt, (cA = cA, cD = cD), (wavelet = wavelet, mode = mode, axis = axis, device = device), kwargs)
+
+"""
+    wavedec(data; wavelet, mode, level, axis, device, kwargs...)
+
+Multilevel discrete wavelet decomposition (pywt.wavedec): the list [cA_n, cD_n, ..., cD_1].
+
+- `data`: an array (F32).
+- `wavelet` (required): The wavelet's name.
+- `mode` (default `"symmetric"`): The signal extension.
+- `level` (default `nothing`): The number of levels (None: dwt_max_level).
+- `axis` (default `-1`): The axis to transform along.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (coeffs).
+"""
+wavedec(data; wavelet, mode = Mojolearn._UNSET, level = Mojolearn._UNSET, axis = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_signal_wavedec, (data = data,), (wavelet = wavelet, mode = mode, level = level, axis = axis, device = device), kwargs)
+
+"""
+    waverec(coeffs; wavelet, mode, axis, device, kwargs...)
+
+Multilevel discrete wavelet reconstruction (pywt.waverec) from the block wavedec returns.
+
+- `coeffs`: a list of arrays (F32/F64/I32/I64).
+- `wavelet` (required): The wavelet's name.
+- `mode` (default `"symmetric"`): The signal extension.
+- `axis` (default `-1`): The axis of the coefficients.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (out).
+"""
+waverec(coeffs; wavelet, mode = Mojolearn._UNSET, axis = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_signal_waverec, (coeffs = coeffs,), (wavelet = wavelet, mode = mode, axis = axis, device = device), kwargs)
+
+"""
+    cwt(data; scales, wavelet, sampling_period, method, axis, precision, device, kwargs...)
+
+Continuous wavelet transform (pywt.cwt, method 'conv'): coefs, frequencies.
+
+- `data`: an array (F32).
+- `scales` (required): The wavelet scales (positive).
+- `wavelet` (required): 'morl' or 'mexh' (read by the entry).
+- `sampling_period` (default `1.0`): The sampling period (the frequencies' unit).
+- `method` (default `"conv"`): 'conv'.
+- `axis` (default `-1`): The axis to transform along.
+- `precision` (default `12`): The wavelet sampled on 2**precision points (1 .. 20).
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (coefs, frequencies).
+"""
+cwt(data; scales, wavelet, sampling_period = Mojolearn._UNSET, method = Mojolearn._UNSET, axis = Mojolearn._UNSET, precision = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_signal_cwt, (data = data,), (scales = scales, wavelet = wavelet, sampling_period = sampling_period, method = method, axis = axis, precision = precision, device = device), kwargs)
+
+"""
+    cusum(x; target, k, axis, device, kwargs...)
+
+Two-sided tabular CUSUM (Page's cumulative sums) along one axis: s_pos, s_neg.
+
+- `x`: an array (F32).
+- `target` (default `0.0`): The target mean.
+- `k` (default `0.0`): The slack (allowance).
+- `axis` (default `-1`): The axis of the samples.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (s_pos, s_neg).
+"""
+cusum(x; target = Mojolearn._UNSET, k = Mojolearn._UNSET, axis = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_signal_cusum, (x = x,), (target = target, k = k, axis = axis, device = device), kwargs)
+
+"""
+    online_changepoint_detection(data; lam, alpha, beta, kappa, mu, device, kwargs...)
+
+Bayesian online change-point detection (Adams and MacKay 2007) with a constant hazard and a normal-gamma model: R, maxes.
+
+- `data`: an array (F64).
+- `lam` (default `250.0`): The hazard's mean run length (at least 1).
+- `alpha` (default `0.1`): The prior's alpha (positive).
+- `beta` (default `0.01`): The prior's beta (positive).
+- `kappa` (default `1.0`): The prior's kappa (positive).
+- `mu` (default `0.0`): The prior's mean.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (R, maxes).
+"""
+online_changepoint_detection(data; lam = Mojolearn._UNSET, alpha = Mojolearn._UNSET, beta = Mojolearn._UNSET, kappa = Mojolearn._UNSET, mu = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_signal_online_changepoint_detection, (data = data,), (lam = lam, alpha = alpha, beta = beta, kappa = kappa, mu = mu, device = device), kwargs)
+
+"""
+    csd_array_multitaper(X; sfreq, t0, fmin, fmax, tmin, tmax, ch_names, n_fft, bandwidth, adaptive, low_bias, projs, n_jobs, max_iter, verbose, kwargs...)
+
+The cross-spectral density of epochs by the multitaper method, as mne.time_frequency.csd_array_multitaper: every channel pair's cross-spectrum S_ij(f) = 2 / sum(lambda) sum_k lambda_k X_ik(f) conj(X_jk(f)) / sfreq, averaged over the epochs, with psd_array_multitaper's DPSS tapers (bandwidth in Hz; None: a half-bandwidth of 4; low_bias keeps the tapers with a concentration above 0.9). X is (epochs, channels, times) sampled at sfreq with its first sample at time t0; tmin and tmax crop the time window; the frequencies above 0 Hz between fmin and fmax are kept. Returns the CSD as its real and imaginary parts, each (frequencies, channels, channels), and the frequencies. Example: re, im, freqs = csd_array_multitaper(epochs, 250.0, fmin=8.0, fmax=30.0).
+
+- `X`: an array (F32).
+- `sfreq` (required): The sampling frequency in Hz.
+- `t0` (default `0.0`): The time of the first sample, in seconds.
+- `fmin` (default `0.0`): The lowest frequency kept (0 Hz itself is never kept).
+- `fmax` (default `Inf`): The highest frequency kept (default: all).
+- `tmin` (default `nothing`): The start of the time window in seconds (None: the first sample).
+- `tmax` (default `nothing`): The end of the time window in seconds, included (None: the last sample).
+- `ch_names` (default `nothing`): MNE's channel names of the returned object; only None through C.
+- `n_fft` (default `nothing`): The FFT length (the tapered window cropped or zero-padded to it; the frequencies are rfftfreq(n_fft)); None: the window's sample count.
+- `bandwidth` (default `nothing`): The frequency bandwidth of the tapers in Hz (None: half-bandwidth 4).
+- `adaptive` (default `false`): Weigh each signal's tapers by Thomson's adaptive weights (at least 3 tapers; fewer keep the fixed weights with MNE's warning).
+- `low_bias` (default `true`): Keep only the tapers with a concentration ratio above 0.9.
+- `projs` (default `nothing`): MNE's projectors of the returned object; only None through C.
+- `n_jobs` (default `nothing`): Accepted for MNE compatibility; the work always runs across every core (or on the device).
+- `max_iter` (default `250`): The most iterations of the adaptive weights (read with adaptive=True).
+- `verbose` (default `nothing`): Accepted for MNE compatibility; nothing is logged.
+
+Returns its output, or a NamedTuple of its outputs by name (csd_real, csd_imag, freqs, warnings).
+"""
+csd_array_multitaper(X; sfreq, t0 = Mojolearn._UNSET, fmin = Mojolearn._UNSET, fmax = Mojolearn._UNSET, tmin = Mojolearn._UNSET, tmax = Mojolearn._UNSET, ch_names = Mojolearn._UNSET, n_fft = Mojolearn._UNSET, bandwidth = Mojolearn._UNSET, adaptive = Mojolearn._UNSET, low_bias = Mojolearn._UNSET, projs = Mojolearn._UNSET, n_jobs = Mojolearn._UNSET, max_iter = Mojolearn._UNSET, verbose = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_signal_csd_array_multitaper, (X = X,), (sfreq = sfreq, t0 = t0, fmin = fmin, fmax = fmax, tmin = tmin, tmax = tmax, ch_names = ch_names, n_fft = n_fft, bandwidth = bandwidth, adaptive = adaptive, low_bias = low_bias, projs = projs, n_jobs = n_jobs, max_iter = max_iter, verbose = verbose), kwargs)
+
+"""
+    coherence_multitaper(X; sfreq, t0, fmin, fmax, tmin, tmax, bandwidth, low_bias, kwargs...)
+
+The coherence |S_ij(f)| / sqrt(S_ii(f) S_jj(f)) between every pair of channels from their multitaper cross-spectral density over the epochs (csd_array_multitaper's estimate; mne-connectivity's 'coh' in multitaper mode), between 0 and 1, 1 on the diagonal. Returns (frequencies, channels, channels) and the frequencies. Example: coh, freqs = coherence_multitaper(epochs, 250.0, fmin=8.0, fmax=13.0).
+
+- `X`: an array (F32).
+- `sfreq` (required): The sampling frequency in Hz.
+- `t0` (default `0.0`): The time of the first sample, in seconds.
+- `fmin` (default `0.0`): The lowest frequency kept (0 Hz itself is never kept).
+- `fmax` (default `1e+308`): The highest frequency kept.
+- `tmin` (default `nothing`): The start of the time window (None: the first sample).
+- `tmax` (default `nothing`): The end of the time window, included (None: the last sample).
+- `bandwidth` (default `nothing`): The frequency bandwidth of the tapers in Hz (None: half-bandwidth 4).
+- `low_bias` (default `true`): Keep only the tapers with a concentration ratio above 0.9.
+
+Returns its output, or a NamedTuple of its outputs by name (coherence, freqs, warnings).
+"""
+coherence_multitaper(X; sfreq, t0 = Mojolearn._UNSET, fmin = Mojolearn._UNSET, fmax = Mojolearn._UNSET, tmin = Mojolearn._UNSET, tmax = Mojolearn._UNSET, bandwidth = Mojolearn._UNSET, low_bias = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_signal_coherence_multitaper, (X = X,), (sfreq = sfreq, t0 = t0, fmin = fmin, fmax = fmax, tmin = tmin, tmax = tmax, bandwidth = bandwidth, low_bias = low_bias), kwargs)
+
+"""
+    tfr_array_multitaper(data, freqs; sfreq, n_cycles, zero_mean, time_bandwidth, use_fft, decim, output, n_jobs, verbose, kwargs...)
+
+The multitaper time-frequency representation of epochs, as mne.time_frequency.tfr_array_multitaper: each signal is convolved with tapered complex wavelets (n_cycles / f seconds long, floor(time_bandwidth - 1) DPSS tapers) at every frequency in freqs, keeping every decim-th time point. output 'complex' (the default; complex64) and 'phase' give (epochs, channels, tapers, frequencies, times), 'power' (epochs, channels, frequencies, times), 'avg_power' and 'itc' (inter-trial coherence) (channels, frequencies, times), 'avg_power_itc' the complex64 (channels, frequencies, times) power + 1j * itc. Mojolearn convolves directly on every column, so use_fft changes nothing but rounding (and, as MNE, whether a wavelet longer than the signal is refused). Example: power = tfr_array_multitaper(epochs, 250.0, freqs, n_cycles=freqs / 2.0, output='power').
+
+- `data`: an array (F32).
+- `freqs`: an array (F64).
+- `sfreq` (required): The sampling frequency in Hz.
+- `n_cycles` (default `7.0`): The cycles of every wavelet: one number, or one per frequency.
+- `zero_mean` (default `true`): Make every wavelet zero-mean.
+- `time_bandwidth` (default `4.0`): The time-bandwidth product of the tapers (floor(time_bandwidth - 1) tapers).
+- `use_fft` (default `true`): MNE's choice of FFT or direct convolution; Mojolearn convolves directly on every column (the same values to rounding).
+- `decim` (default `1`): Keep every decim-th time point (MNE's slice(None, None, decim): a negative decim walks back from the last sample; 0 is refused).
+- `output` (default `"complex"`): 'complex' (MNE's default), 'phase', 'power', 'avg_power', 'itc' or 'avg_power_itc'.
+- `n_jobs` (default `nothing`): Accepted for MNE compatibility; the work always runs across every core (or on the device).
+- `verbose` (default `nothing`): Accepted for MNE compatibility; nothing is logged.
+
+Returns its output, or a NamedTuple of its outputs by name (complex, phase, power, avg_power, itc, avg_power_itc).
+"""
+tfr_array_multitaper(data, freqs; sfreq, n_cycles = Mojolearn._UNSET, zero_mean = Mojolearn._UNSET, time_bandwidth = Mojolearn._UNSET, use_fft = Mojolearn._UNSET, decim = Mojolearn._UNSET, output = Mojolearn._UNSET, n_jobs = Mojolearn._UNSET, verbose = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_signal_tfr_array_multitaper, (data = data, freqs = freqs), (sfreq = sfreq, n_cycles = n_cycles, zero_mean = zero_mean, time_bandwidth = time_bandwidth, use_fft = use_fft, decim = decim, output = output, n_jobs = n_jobs, verbose = verbose), kwargs)
+
+"""
+    multitaper_jackknife(x; sfreq, fmin, fmax, bandwidth, low_bias, normalization, alpha, kwargs...)
+
+Jackknife variance and confidence interval of the multitaper PSD: psd_array_multitaper's estimate, the variance of its log from the K leave-one-taper-out estimates (nitime's jackknifed_sdf_variance: (K - 1)^2 / (K (K - 0.5)) sum_i (log S_i - mean)^2) and the interval PSD exp(-+ t sqrt(var)), t Student's quantile at 1 - alpha / 2 with K - 1 degrees of freedom (Thomson and Chave). Needs at least two tapers. Returns psd, the variance, the lower and upper bounds (signals, frequencies) and the frequencies. Example: psd, var, lo, hi, freqs = multitaper_jackknife(x, 250.0, bandwidth=4.0).
+
+- `x`: an array (F32).
+- `sfreq` (required): The sampling frequency in Hz.
+- `fmin` (default `0.0`): The lowest frequency kept.
+- `fmax` (default `1e+308`): The highest frequency kept.
+- `bandwidth` (default `nothing`): The frequency bandwidth of the tapers in Hz (None: half-bandwidth 4).
+- `low_bias` (default `true`): Keep only the tapers with a concentration ratio above 0.9.
+- `normalization` (default `"length"`): 'length' or 'full' (the PSD divided by sfreq).
+- `alpha` (default `0.05`): One minus the confidence level of the interval.
+
+Returns its output, or a NamedTuple of its outputs by name (psd, variance, lower, upper, freqs).
+"""
+multitaper_jackknife(x; sfreq, fmin = Mojolearn._UNSET, fmax = Mojolearn._UNSET, bandwidth = Mojolearn._UNSET, low_bias = Mojolearn._UNSET, normalization = Mojolearn._UNSET, alpha = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_signal_multitaper_jackknife, (x = x,), (sfreq = sfreq, fmin = fmin, fmax = fmax, bandwidth = bandwidth, low_bias = low_bias, normalization = normalization, alpha = alpha), kwargs)
+
+"""
+    covariances(X; estimator, kwargs...)
+
+The covariance matrix of every epoch, as pyriemann.utils.covariance.covariances: estimator 'cov' (numpy's np.cov: centred, divisor T - 1; the default), 'scm' (X X' / T, not centred), 'lwf' and 'oas' (scikit-learn's Ledoit-Wolf and OAS shrinkage of the centred epoch) or 'corr' (np.corrcoef). Returns (epochs, channels, channels). Example: covs = covariances(epochs, estimator='lwf').
+
+- `X`: an array (F32).
+- `estimator` (default `"cov"`): 'cov', 'scm', 'lwf', 'oas' or 'corr'.
+
+Returns its output, or a NamedTuple of its outputs by name (covmats).
+"""
+covariances(X; estimator = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_signal_covariances, (X = X,), (estimator = estimator,), kwargs)
+
+"""
+    dpss(; M, NW, Kmax, sym, norm, return_ratios, kwargs...)
+
+Discrete prolate spheroidal (Slepian) sequences, as scipy.signal.windows.dpss: the Kmax tapers of length M whose energy is most concentrated in the band [-NW/M, NW/M], most concentrated first. With Kmax None one taper is returned (a 1-D array). norm: 2 gives unit-energy tapers; 'approximate' and 'subsample' scale the largest value to about 1 (None: 'approximate' without Kmax, 2 with it). return_ratios also gives each taper's concentration ratio (with Kmax None, one ratio in a one-element array). sym=False gives the periodic form used for spectral analysis. Example: windows, ratios = dpss(512, 2.5, Kmax=4, return_ratios=True).
+
+- `M` (required): The length of each taper.
+- `NW` (required): The standardized half-bandwidth (the time-half-bandwidth product); 2 NW tapers are well concentrated.
+- `Kmax` (default `nothing`): The number of tapers; None returns one taper as a 1-D array.
+- `sym` (default `true`): True: the symmetric taper (filter design); False: the periodic one (spectral analysis).
+- `norm` (default `nothing`): 2, 'approximate' or 'subsample' (None: 'approximate' without Kmax, 2 with it).
+- `return_ratios` (default `false`): Also return the concentration ratio of each taper.
+
+Returns its output, or a NamedTuple of its outputs by name (window, windows, ratios).
+"""
+dpss(; M, NW, Kmax = Mojolearn._UNSET, sym = Mojolearn._UNSET, norm = Mojolearn._UNSET, return_ratios = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_signal_dpss, NamedTuple(), (M = M, NW = NW, Kmax = Kmax, sym = sym, norm = norm, return_ratios = return_ratios), kwargs)
+
+"""
+    lombscargle(x, y, freqs; precenter, normalize, weights, floating_mean, frequency_unit, kwargs...)
+
+The generalized Lomb-Scargle periodogram of observations y at irregular times x, as scipy.signal.lombscargle, with optional weights and a fitted (floating) mean. FREQUENCY UNITS: freqs are ANGULAR frequencies by default (radians per unit of x, SciPy's convention: pass 2*pi*f for a frequency f in cycles per unit of x); frequency_unit='cycles' takes cycles per unit of x (astropy's convention). normalize: False or 'power' gives the power in SciPy's legacy units, True or 'normalize' the power divided by the weighted sum of squares (astropy's 'standard' normalization with floating_mean=True), 'amplitude' the complex amplitude (a + ib) exp(i tau) as (real, imaginary) columns. Example: pgram = lombscargle(t, y, 2 * pi * f, normalize=True, floating_mean=True).
+
+- `x`: an array (F64).
+- `y`: an array (F64).
+- `freqs`: an array (F64).
+- `weights`: an array (F64), optional.
+- `precenter` (default `false`): Subtract the mean of y first.
+- `normalize` (default `"power"`): False / 'power', True / 'normalize', or 'amplitude'.
+- `floating_mean` (default `false`): Fit a constant offset with the sinusoid at every frequency (the generalized periodogram).
+- `frequency_unit` (default `"angular"`): 'angular' (radians per unit of x; SciPy's default) or 'cycles' (cycles per unit of x).
+
+Returns its output, or a NamedTuple of its outputs by name (pgram, amplitude).
+"""
+lombscargle(x, y, freqs; precenter = Mojolearn._UNSET, normalize = Mojolearn._UNSET, weights = nothing, floating_mean = Mojolearn._UNSET, frequency_unit = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_signal_lombscargle, (x = x, y = y, freqs = freqs, weights = weights), (precenter = precenter, normalize = normalize, floating_mean = floating_mean, frequency_unit = frequency_unit), kwargs)
+
+"""
+    lombscargle_model(x, y, x_fit; frequency, weights, precenter, floating_mean, frequency_unit, kwargs...)
+
+The best-fit sinusoid (plus offset) of the Lomb-Scargle fit at one frequency, evaluated at the times x_fit, as astropy's LombScargle.model: a cos(w t - tau) + b sin(w t - tau) + c, with the offset c fitted when floating_mean is True and the mean of y added back when precenter is True. frequency is angular (radians per unit of x) unless frequency_unit='cycles'. Example: y_fit = lombscargle_model(t, y, 2 * pi * f_best, t_grid, floating_mean=True).
+
+- `x`: an array (F64).
+- `y`: an array (F64).
+- `x_fit`: an array (F64).
+- `weights`: an array (F64), optional.
+- `frequency` (required): The frequency of the fit (angular unless frequency_unit='cycles').
+- `precenter` (default `false`): Fit y minus its mean, then add the mean back.
+- `floating_mean` (default `true`): Fit a constant offset (astropy's fit_mean, default True).
+- `frequency_unit` (default `"angular"`): 'angular' (default) or 'cycles'.
+
+Returns its output, or a NamedTuple of its outputs by name (y_fit).
+"""
+lombscargle_model(x, y, x_fit; frequency, weights = nothing, precenter = Mojolearn._UNSET, floating_mean = Mojolearn._UNSET, frequency_unit = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_signal_lombscargle_model, (x = x, y = y, x_fit = x_fit, weights = weights), (frequency = frequency, precenter = precenter, floating_mean = floating_mean, frequency_unit = frequency_unit), kwargs)
+
+"""
+    lombscargle_false_alarm_probability(power, x; fmax, dy, method, normalization, frequency_unit, kwargs...)
+
+The false-alarm probability of Lomb-Scargle peak heights, as astropy's LombScargle.false_alarm_probability with normalization 'standard' (lombscargle(..., normalize=True, floating_mean=True)): the probability that noise alone gives a peak this high anywhere up to fmax. method: 'baluev' (default, a tight upper bound), 'davies', 'naive' or 'single' (one frequency). fmax is angular unless frequency_unit='cycles'; dy are the observations' uncertainties (None: equal). Example: fap = lombscargle_false_alarm_probability(pgram.max(), t, 2 * pi * 5.0).
+
+- `power`: an array (F64).
+- `x`: an array (F64).
+- `dy`: an array (F64), optional.
+- `fmax` (required): The highest frequency searched (angular unless frequency_unit='cycles').
+- `method` (default `"baluev"`): 'baluev', 'davies', 'naive' or 'single'.
+- `normalization` (default `"standard"`): The normalization of power: 'standard'.
+- `frequency_unit` (default `"angular"`): 'angular' (default) or 'cycles': the unit of fmax.
+
+Returns its output, or a NamedTuple of its outputs by name (false_alarm_probability).
+"""
+lombscargle_false_alarm_probability(power, x; fmax, dy = nothing, method = Mojolearn._UNSET, normalization = Mojolearn._UNSET, frequency_unit = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_signal_lombscargle_false_alarm_probability, (power = power, x = x, dy = dy), (fmax = fmax, method = method, normalization = normalization, frequency_unit = frequency_unit), kwargs)
+
+"""
+    psd_array_multitaper(x; sfreq, fmin, fmax, bandwidth, adaptive, low_bias, normalization, remove_dc, output, n_jobs, max_iter, verbose, kwargs...)
+
+The multitaper power spectral density of signals, as mne.time_frequency.psd_array_multitaper: several Slepian (DPSS) tapers give nearly independent estimates that are combined, which suits short, noisy segments such as EEG epochs. x is (signals, times) (epochs x channels flattened); bandwidth is the full frequency bandwidth in Hz (None: a half-bandwidth of 4); low_bias keeps the tapers with a concentration above 0.9; adaptive uses Thomson's adaptive weights (at least 3 tapers); normalization 'length' or 'full' (divided by sfreq); output 'power' or 'complex' (the tapered spectra and their weights). Returns the estimate and the frequencies between fmin and fmax. Example: psd, freqs = psd_array_multitaper(epochs, 250.0, fmin=1.0, fmax=40.0, bandwidth=2.0).
+
+- `x`: an array (F32).
+- `sfreq` (required): The sampling frequency in Hz.
+- `fmin` (default `0.0`): The lowest frequency kept.
+- `fmax` (default `Inf`): The highest frequency kept (default: all).
+- `bandwidth` (default `nothing`): The frequency bandwidth of the tapers in Hz (None: half-bandwidth 4).
+- `adaptive` (default `false`): Combine the tapers with Thomson's adaptive weights.
+- `low_bias` (default `true`): Keep only the tapers with a concentration ratio above 0.9.
+- `normalization` (default `"length"`): 'length' or 'full' (the estimate divided by sfreq).
+- `remove_dc` (default `true`): Subtract each signal's mean first.
+- `output` (default `"power"`): 'power' or 'complex'.
+- `n_jobs` (default `nothing`): Accepted for MNE compatibility; the work always runs across every core (or on the device).
+- `max_iter` (default `150`): The most iterations of the adaptive weights.
+- `verbose` (default `nothing`): Accepted for MNE compatibility; nothing is logged.
+
+Returns its output, or a NamedTuple of its outputs by name (psd, spectra, freqs, weights, warnings).
+"""
+psd_array_multitaper(x; sfreq, fmin = Mojolearn._UNSET, fmax = Mojolearn._UNSET, bandwidth = Mojolearn._UNSET, adaptive = Mojolearn._UNSET, low_bias = Mojolearn._UNSET, normalization = Mojolearn._UNSET, remove_dc = Mojolearn._UNSET, output = Mojolearn._UNSET, n_jobs = Mojolearn._UNSET, max_iter = Mojolearn._UNSET, verbose = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_signal_psd_array_multitaper, (x = x,), (sfreq = sfreq, fmin = fmin, fmax = fmax, bandwidth = bandwidth, adaptive = adaptive, low_bias = low_bias, normalization = normalization, remove_dc = remove_dc, output = output, n_jobs = n_jobs, max_iter = max_iter, verbose = verbose), kwargs)
+
+"""
+    multitaper_ftest(x; sfreq, fmin, fmax, bandwidth, low_bias, remove_dc, kwargs...)
+
+Thomson's harmonic F-test for line components (sinusoids in coloured noise) from the multitaper spectra, with psd_array_multitaper's tapers and frequency range: at each frequency the F statistic (2 and 2K-2 degrees of freedom; large values mark a line) and the line's complex amplitude as (real, imaginary). Example: fstat, amp, freqs = multitaper_ftest(x, 1000.0, bandwidth=4.0).
+
+- `x`: an array (F32).
+- `sfreq` (required): The sampling frequency in Hz.
+- `fmin` (default `0.0`): The lowest frequency kept.
+- `fmax` (default `Inf`): The highest frequency kept (default: all).
+- `bandwidth` (default `nothing`): The frequency bandwidth of the tapers in Hz (None: half-bandwidth 4).
+- `low_bias` (default `true`): Keep only the tapers with a concentration ratio above 0.9.
+- `remove_dc` (default `true`): Subtract each signal's mean first.
+
+Returns its output, or a NamedTuple of its outputs by name (f_statistic, amplitude, freqs).
+"""
+multitaper_ftest(x; sfreq, fmin = Mojolearn._UNSET, fmax = Mojolearn._UNSET, bandwidth = Mojolearn._UNSET, low_bias = Mojolearn._UNSET, remove_dc = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_signal_multitaper_ftest, (x = x,), (sfreq = sfreq, fmin = fmin, fmax = fmax, bandwidth = bandwidth, low_bias = low_bias, remove_dc = remove_dc), kwargs)
+
+end # @eval signal

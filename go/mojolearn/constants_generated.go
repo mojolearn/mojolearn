@@ -46,8 +46,8 @@ const LinalgProfileFamily = "mojolearn.identical.gemm.fp32"
 // LinalgProfileVersion is linalg.PROFILE_VERSION: The identical GEMM profile version.
 const LinalgProfileVersion = 1
 
-// LinalgProfile is linalg.PROFILE: The identical GEMM profile: its family and its version.
-const LinalgProfile = "mojolearn.identical.gemm.fp32.v1"
+// LinalgProfileValue is linalg.PROFILE: The identical GEMM profile: its family and its version.
+const LinalgProfileValue = "mojolearn.identical.gemm.fp32.v1"
 
 // LinalgProfileBf16 is linalg.PROFILE_BF16: The bfloat16-weight low-bit profile.
 const LinalgProfileBf16 = "mojolearn.identical.gemm.bf16f32.v1"

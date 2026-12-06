@@ -6,11 +6,11 @@
 \description{Fits an unfitted model and returns the fitted one; the model given is unchanged. Further arguments are the fit method's keywords by name (for a random forest, feature_importances = TRUE).}
 \usage{
 fit(model, ...)
-\method{fit}{mojolearn_model}(model, X, y = NULL, sample_weight = NULL, ...)
+\method{fit}{mojolearn_model}(model, X = NULL, y = NULL, sample_weight = NULL, ...)
 }
 \arguments{
 \item{model}{an unfitted model from one of the estimator functions.}
-\item{X}{a numeric matrix or data frame, one row per sample.}
+\item{X}{a numeric matrix or data frame, one row per sample; a sparse matrix of the Matrix package where the estimator takes one; a rows x steps x features array for a sequence model; NULL for an estimator fitted on y alone (a forecaster's series, a label transformer's labels).}
 \item{y}{the targets: numbers for a regressor; a factor, character, logical or numeric vector of labels for a classifier. The labels are encoded by the core: its classes (attribute(model, "classes_")) are the labels sorted as Python sorts them (text by code point, so "B" comes before "a"; a factor is read as its labels, so the classes follow that sorted order, not the factor's level order, and a level with no row is not a class); text and factor labels are predicted back as a factor with those classes as levels, logical labels as TRUE / FALSE, numeric labels as numbers.}
 \item{sample_weight}{optional numeric weights, one per row.}
 \item{...}{the fit method's keywords, by name.}

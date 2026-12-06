@@ -7,6 +7,12 @@
 \usage{linalg_fast}
 \format{An environment holding:
 \itemize{
+\item matmul_fused(a, b, ..., bias = NULL, residual = NULL, activation = NULL, transpose_a = FALSE, transpose_b = FALSE, device = NULL): C = epi(op(a) @ op(b)) on the Apple fast simdgroup kernel: bias, bias + residual, bias + SiLU or bias + GELU (refused on a build without the fused-epilogue arm).
+\item has_fused(...): Whether this library carries the fused-epilogue GEMM (matmul_fused).
+\item has_bf16(...): Whether this library carries the Apple fast BF16 GEMM (linalg_fast.to_bf16, from_bf16, matmul_bf16).
+\item to_bf16(x, ...): Float32 to bfloat16 bits (round to nearest even) on the Apple fast GPU kernel; no identity claim (fast).
+\item from_bf16(bits, ...): Bfloat16 bits to float32 on the Apple fast GPU kernel.
+\item matmul_bf16(a, b, ..., transpose_a = FALSE, transpose_b = FALSE): Matrix product with bfloat16 b (and a float32 or bfloat16) on the Apple fast BF16 simdgroup kernel; float32 output, no identity claim.
 \item EPILOGUES: The fused GEMM epilogues and their codes (None: no epilogue).
 }}
 \value{each function returns its outputs by name.}

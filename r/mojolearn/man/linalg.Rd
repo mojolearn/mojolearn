@@ -7,6 +7,25 @@
 \usage{linalg}
 \format{An environment holding:
 \itemize{
+\item matmul(a, b, ..., transpose_a = FALSE, transpose_b = FALSE, identical = TRUE, device = NULL): Float32 matrix product op(a) @ op(b) under the profile mojolearn.identical.gemm.fp32.v1 (NN, NT, TN); by default the identical build is required.
+\item numeric_mode(...): The numeric mode of this library's linalg kernels ('identical' or 'fast'), checked against its GEMM profile.
+\item profile(...): The matrix-product profile of this library: profile, profile_version, numeric_mode, identity_claimed, dtype, ops, contract, kernel, oracle, certified_shapes, certified_vendors, certification_source, binary.
+\item require_identical(...): Refuse (RuntimeError) unless this library is the identical build.
+\item to_bf16(x, ..., device = NULL): Float32 to bfloat16 bits (subnormals flushed, then round to nearest even), the input format of matmul_bf16.
+\item from_bf16(bits, ..., device = NULL): Bfloat16 bits to float32, exactly.
+\item quantize_int8(x, ..., device = NULL): A 2-D float32 matrix to int8 codes with one power-of-two exponent per row (profile mojolearn.identical.gemm.int8i32.v1).
+\item dequantize_int8(codes, exponents, ..., device = NULL): Recover float32 values codes * 2**exponents[row] exactly from quantize_int8's output.
+\item matmul_bf16(a, b, ..., transpose_a = FALSE, transpose_b = FALSE, device = NULL): Matrix product with bfloat16 operands (b bf16 bits; a float32 or bf16 bits), float32 output, profile mojolearn.identical.gemm.bf16f32.v1.
+\item matmul_int8(a, b, ..., device = NULL): Matrix product a @ b.T with int8 operands (a float32 matrix quantized by the profile, or codes with exponents), float32 output, profile mojolearn.identical.gemm.int8i32.v1.
+\item quantize_int15(x, ..., device = NULL): A 2-D float32 matrix to fifteen-bit codes stored as two int8 planes (hi, lo) and one exponent per row (profile mojolearn.identical.gemm.int15i64.v1).
+\item dequantize_int15(hi, lo, exponents, ..., device = NULL): Recover float32 values (hi * 128 + lo) * 2**exponents[row] from quantize_int15's output.
+\item matmul_int15(a, b, ..., device = NULL): Matrix product a @ b.T with fifteen-bit operands (a float32 matrix quantized by the profile, or hi / lo planes with exponents), float32 output; k at most 65536.
+\item qr(a, mode = "r", ..., device = NULL): QR decomposition as numpy.linalg.qr; the default mode 'r' returns R only ('reduced' and 'complete' give Q and R, 'raw' h and tau).
+\item eigh(a, UPLO = "L", ..., device = NULL): Eigenvalues (ascending) and unit eigenvectors of a symmetric matrix read from one triangle, as numpy.linalg.eigh (round-robin Jacobi; each vector's sign fixed by a deterministic rule).
+\item svdvals(a, ..., device = NULL): Singular values in descending order, as numpy.linalg.svdvals (a wide matrix through its transpose).
+\item svd(a, full_matrices = TRUE, compute_uv = TRUE, hermitian = FALSE, ..., device = NULL): Singular value decomposition as numpy.linalg.svd: U, S (descending), Vh with deterministic signs; compute_uv=False gives S only; hermitian=True goes through eigh.
+\item expm(A, ..., numeric_mode = NULL, device = NULL): Matrix exponential (scipy.linalg.expm: scaling and squaring with a Pade approximant) of a matrix or a stack of matrices up to 17 x 17.
+\item expm_multiply(A, B, start = NULL, stop = NULL, num = NULL, endpoint = NULL, traceA = NULL, ..., t = NULL, u = NULL, numeric_mode = NULL, device = NULL): The action of the matrix exponential exp(t A) @ B (scipy.sparse.linalg.expm_multiply for a vector B), at one time, a 1-D array of times or a start / stop / num grid, with an optional constant input u.
 \item PROFILE_FAMILY: The identical GEMM profile family.
 \item PROFILE_VERSION: The identical GEMM profile version.
 \item PROFILE: The identical GEMM profile: its family and its version.

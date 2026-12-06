@@ -42,6 +42,7 @@
           "type": "param_grid",
           "distributions": false,
           "default": null,
+          "required": true,
           "stage": "fit",
           "value": "dict|list",
           "doc": "Parameter names mapped to lists of values, or a list of such dicts. C: one mojolearn_estimator_grid call per (dict index, key) with the key's values."
@@ -261,6 +262,7 @@
           "type": "param_grid",
           "distributions": true,
           "default": null,
+          "required": true,
           "stage": "fit",
           "value": "dict|list",
           "doc": "Parameter names mapped to lists of values, or a list of such dicts (scipy.stats distributions are not accepted). C: one mojolearn_estimator_grid call per (dict index, key) with the key's values."

@@ -57,6 +57,10 @@ from concurrent.futures import ProcessPoolExecutor
 
 import numpy as np
 
+# neuroCombat needs NumPy below 1.24 (np.int and 1-element array to scalar): run this file from
+# ~/mojolearn-evidence/oracle-venv-np1 (Python 3.11: numpy<1.24 scipy<1.12 pandas<2.2 scikit-learn<1.4 neuroCombat wfdb
+# lifelines scikit-survival), not from the main oracle venv.
+
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 from oracle_fixture import Fixture, main_args, write_family  # noqa: E402
 

@@ -6,12 +6,12 @@
 \description{The fitted model's solve_model (the Python method solve): the core runs the operation and gives its output.}
 \usage{
 solve_model(model, ...)
-\method{solve_model}{mojolearn_model}(model, X, y = NULL, ...)
+\method{solve_model}{mojolearn_model}(model, X = NULL, y = NULL, ...)
 }
 \arguments{
-\item{model}{a fitted model.}
-\item{X}{the data, one row per sample.}
+\item{model}{a fitted model (an estimator with no fit: the unfitted one).}
+\item{X}{the data, one row per sample (NULL for a method without X).}
 \item{y}{the true targets or labels, where the method takes them.}
-\item{...}{not used.}
+\item{...}{the method's keywords, by name.}
 }
-\value{a vector, a matrix or one number, as the method's output.}
+\value{a vector, a matrix or one number, as the method's output; several outputs as a named list.}
