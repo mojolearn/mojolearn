@@ -76,6 +76,7 @@ def linear_route_resolve(device: Int, key: LinearEntryKey, expected_vendor: Int,
 # fit entry reported (the route's own). The same two on the C path.
 
 
+@always_inline
 def linear_route_slots(mut route: DeviceRoute, mode: Int, vendor: Int, fit: NativeDescriptorCall,
                        predict: NativeDescriptorCall, key_mode: Int, key_vendor: Int):
     """The fit (`entry`) and predict (`second`) slots and the route's mode and vendor words."""
@@ -86,12 +87,14 @@ def linear_route_slots(mut route: DeviceRoute, mode: Int, vendor: Int, fit: Nati
     route.has_second = True
 
 
+@always_inline
 def linear_route_weighted_slot(mut route: DeviceRoute, entry: NativeDescriptorCall, key_mode: Int, key_vendor: Int):
     """Ridge's weighted / one-column / multi-target solve (`third`)."""
     route.third = EntryRef(entry, entry_ref_word(key_mode, key_vendor, 1))
     route.has_third = True
 
 
+@always_inline
 def linear_route_tsqr_slot(mut route: DeviceRoute, entry: NativeDescriptorCall, key_mode: Int, key_vendor: Int):
     """LinearRegression's TSQR table (`fourth`; x_linear/tsqr_descriptor_*.mojo, XD_OPERATION_COUNT operations)."""
     route.fourth = EntryRef(entry, entry_ref_word(key_mode, key_vendor, XD_OPERATION_COUNT))

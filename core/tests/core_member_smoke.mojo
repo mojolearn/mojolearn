@@ -39,7 +39,8 @@ from preprocessing.scaler_native_host import ScalerHostKernels
 from x_prep.transport_host import x_prep_transport_host_v1
 from x_prep.transport_abi import XP_OP_COUNT
 from core.kmeans_member import kmeans_member_v2
-from core.kmeans_native_api import KMeansNativeDriver, KMEANS_CAPABILITIES
+from core.kmeans_native_api import KMeansNativeDriver, KMEANS_CAPABILITIES, KMEANS_NATIVE_COUNT
+from core.member_route_rows import scaler_route_row, kmeans_route_row
 from core.kmeans_native_host import kmeans_host_native_v1
 from checks.numerics import GLOBAL_NUMERIC_MODE
 
@@ -57,17 +58,13 @@ def _require(ok: Bool, message: String) raises:
 # ---- StandardScaler
 
 
-def _scaler_route() -> DeviceRoute:
-    """The host images' route (py2mojo_host_members.mojo `host_route`)."""
+def _scaler_route() raises -> DeviceRoute:
+    """The host images' route: the family's one route row (core/member_route_rows.mojo; lane AUDIT-CAPIDEV), the
+    words the Python door and the C library fill."""
     var mode = Int(GLOBAL_NUMERIC_MODE)
-    var route = DeviceRoute(DEVICE_CPU)
-    route.mode = mode
-    route.vendor = 0
-    route.entry = EntryRef(scaler_native_v1[ScalerHostKernels], entry_ref_word(mode, 0, SCALER_OP_COUNT))
-    route.second = EntryRef(x_prep_transport_host_v1, entry_ref_word(mode, 0, XP_OP_COUNT))
-    route.has_second = True
-    route.flags = 0
-    return route^
+    var transport = EntryRef(x_prep_transport_host_v1, entry_ref_word(mode, 0, XP_OP_COUNT))
+    return scaler_route_row(mode, 0, EntryRef(scaler_native_v1[ScalerHostKernels], entry_ref_word(mode, 0, SCALER_OP_COUNT)),
+                            transport, ScalerHostKernels.direct() == 1, transport, False)
 
 
 def _scaler_x() -> List[Float32]:
@@ -138,11 +135,10 @@ def scaler_case() raises:
 
 
 def _kmeans_route() raises -> DeviceRoute:
-    """The host KMeans entry (kmeans_member_scope.mojo `_route`, host arm)."""
-    var route = DeviceRoute(0)
-    route.entry = EntryRef(kmeans_host_native_v1, 0)
-    route.flags = KMeansNativeDriver(route.entry.call).metadata(KMEANS_CAPABILITIES)
-    return route^
+    """The host KMeans route: the family's one route row (core/member_route_rows.mojo; lane AUDIT-CAPIDEV)."""
+    var mode = Int(GLOBAL_NUMERIC_MODE)
+    var entry = EntryRef(kmeans_host_native_v1, entry_ref_word(mode, 0, KMEANS_NATIVE_COUNT))
+    return kmeans_route_row(mode, 0, entry, KMeansNativeDriver(entry.call).metadata(KMEANS_CAPABILITIES))
 
 
 def _kmeans_x() -> List[Float32]:
