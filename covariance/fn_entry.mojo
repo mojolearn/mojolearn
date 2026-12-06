@@ -1,0 +1,106 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
+"""The covariance functions' entry "mojolearn.covariance.v1" (lane new-finance, 2026-12-06): one Python-free
+`NativeDescriptorCall` per column for scikit-learn's `empirical_covariance`, `shrunk_covariance`, `ledoit_wolf`,
+`ledoit_wolf_shrinkage`, `oas` and `log_likelihood` (core/schema/functions/covariance.json describes each public
+function over the operations below; covariance/words.mojo holds the request layout).
+
+`covariance_fn_v1[DEVICE]` runs covariance/run.mojo's programs on the x_prep transport of its column, named at
+compile time as the Covariance members' route names it (core/member_route_rows_new_finance.mojo): DEVICE False the
+host transport (the CPU column), True the device transport (a GPU column). The function route row
+(core/function_rows_new_finance.mojo) names the instance of its column; a host build never elaborates the device
+one. The same programs as the estimators' fits, so `ledoit_wolf(X)` and `LedoitWolf().fit(X)` give the same words.
+
+The entry runs the value refusals the schema cannot state (the kind word, the batch) itself; the schema checks the
+shapes, dtypes, finiteness and the parameters' ranges in scikit-learn's words before the call.
+"""
+from std.memory import unsafe_memcpy
+from core.native_descriptor_abi import NativeDescriptorError
+from core.native_descriptor_call import native_descriptor_report
+from core.entry_table import EntryRef, entry_ref_word
+from core.member_route_rule import MEMBER_ROUTE_MODE, MEMBER_ROUTE_VENDOR
+from core.prep_classify_prog_run import ClsRunPlan, ClsBorrowed
+from core.naive_bayes_member import (
+    naive_bayes_route_image_flags, NB_ROUTE_OUT, NB_ROUTE_SCRATCH, NB_ROUTE_RANGES, NB_ROUTE_DEV_STORE,
+    NB_ROUTE_TAKE_ROWS,
+)
+from x_prep.transport_host import x_prep_transport_host_v1
+from x_prep.transport_device import x_prep_transport_device_v1
+from x_prep.transport_abi import XP_OP_COUNT
+from covariance.words import (
+    COVARIANCE_FN_ABI, COV_FN_FIT, COV_FN_SHRUNK, COV_FN_LOGLIK, COVARIANCE_FN_OPERATION_COUNT, COV_FN_ADDRESSES,
+    COV_FN_INTS, COV_FN_FLOATS, COV_KINDS, COV_KIND_SHRUNK,
+)
+from covariance.run import cov_fit_run, cov_shrunk_run, cov_loglik_run
+
+comptime _I = MutPointer[Int, MutUntrackedOrigin]
+comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
+comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
+
+
+def cov_fn_plan[DEVICE: Bool]() -> ClsRunPlan:
+    """The run plan of this column's x_prep transport (core/naive_bayes_member.mojo `_run_plan` over the route the
+    member's row builds)."""
+    comptime m = MEMBER_ROUTE_MODE
+    comptime v = MEMBER_ROUTE_VENDOR
+    var flags = naive_bayes_route_image_flags[DEVICE]()
+    var entry: EntryRef
+    comptime if DEVICE:
+        entry = EntryRef(x_prep_transport_device_v1, entry_ref_word(m, v, XP_OP_COUNT))
+    else:
+        entry = EntryRef(x_prep_transport_host_v1, entry_ref_word(m, v, XP_OP_COUNT))
+    var dev_store = (flags & NB_ROUTE_DEV_STORE) != 0
+    return ClsRunPlan(entry, (flags & NB_ROUTE_OUT) != 0, (flags & NB_ROUTE_SCRATCH) != 0,
+                      (flags & NB_ROUTE_RANGES) != 0, dev_store, dev_store and (flags & NB_ROUTE_TAKE_ROWS) != 0)
+
+
+def _operation[DEVICE: Bool](operation: Int, a: _I, p: _I, f: _F64P) raises:
+    var n = p[0]
+    var d = p[1]
+    if d < 1 or n < 1:
+        raise Error("ValueError: mojolearn covariance: the arrays hold at least one row and one column")
+    var plan = cov_fn_plan[DEVICE]()
+    if operation == COV_FN_FIT:
+        var kind = p[2]
+        if kind < 0 or kind >= COV_KINDS:
+            raise Error("RuntimeError: mojolearn covariance entry: unknown estimator kind " + String(kind))
+        if kind == COV_KIND_SHRUNK and not (f[0] >= 0.0 and f[0] <= 1.0):
+            raise Error("ValueError: The 'shrinkage' parameter of shrunk_covariance must be a float in the range "
+                        + "[0.0, 1.0]. Got " + String(f[0]) + " instead.")
+        var kept = 0
+        var fitted = cov_fit_run(plan, ClsBorrowed(a[0], n * d, 0, 0, 0, 0), n, d, kind, p[3] != 0, f[0], False,
+                                 -1, kept)
+        if a[2]:
+            unsafe_memcpy(dest=_F32P(unsafe_from_address=a[2]), src=fitted.covariance.unsafe_ptr(), count=d * d)
+        if a[3]:
+            _F64P(unsafe_from_address=a[3])[0] = fitted.shrinkage
+    elif operation == COV_FN_SHRUNK:
+        if not (f[0] >= 0.0 and f[0] <= 1.0):
+            raise Error("ValueError: The 'shrinkage' parameter of shrunk_covariance must be a float in the range "
+                        + "[0.0, 1.0]. Got " + String(f[0]) + " instead.")
+        cov_shrunk_run(plan, a[0], n, d, f[0], a[2])
+    else:
+        # COV_FN_LOGLIK: the two d x d matrices
+        if a[1] == 0:
+            raise Error("RuntimeError: mojolearn covariance entry: log_likelihood needs the precision")
+        var ll = cov_loglik_run(plan, a[0], a[1], d)
+        if a[3]:
+            _F64P(unsafe_from_address=a[3])[1] = ll
+
+
+def covariance_fn_v1[DEVICE: Bool](operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int,
+                                   result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
+    """The entry of "mojolearn.covariance.v1" on the column DEVICE names (module note)."""
+    try:
+        if (na != COV_FN_ADDRESSES or np != COV_FN_INTS or nf != COV_FN_FLOATS or not aa or not pp or not ff
+                or not result):
+            raise Error("RuntimeError: covariance entry: the request layout differs")
+        if operation < 0 or operation >= COVARIANCE_FN_OPERATION_COUNT:
+            raise Error("RuntimeError: covariance entry: unknown operation " + String(operation))
+        _operation[DEVICE](operation, _I(unsafe_from_address=aa), _I(unsafe_from_address=pp),
+                           _F64P(unsafe_from_address=ff))
+        _I(unsafe_from_address=result)[] = 0
+        return 0
+    except error:
+        native_descriptor_report(error, context, sink)
+        return 1

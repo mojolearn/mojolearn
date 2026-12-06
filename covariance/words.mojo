@@ -1,0 +1,85 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
+"""The covariance family's words (lane new-finance, 2026-12-06): its x_prep op ids, its estimator kinds, its
+function table's operations and request layouts. No GPU import, no Python: read by the units (x_prep image), the
+programs (covariance/run.mojo), the member (core/covariance_member.mojo) and the function entry
+(covariance/fn_entry.mojo).
+
+THE x_prep OPS (x_prep/units.mojo `run_unit`; ids 142-147 were empty since x_prep/calib.mojo was deleted, the
+TOMBSTONE there): every one a unit of covariance/units.mojo, the same function on the host column and on every
+device.
+
+    142 COV_ROWS          t = row: its Ledoit-Wolf term or its squared Mahalanobis distance
+    143 COV_BLOCK_SUM     t = block of rows: the block's sum, rows ascending
+    144 COV_SHRINK        t = matrix: the shrinkage and mu of one covariance (folds the blocks, the row sums of C^2)
+    145 COV_SHRINK_APPLY  t = entry of a batch of matrices: (1 - lambda) C + lambda mu I
+    146 COV_LOGLIK        t = 0: the Gaussian log-likelihood from the distances' blocks and the eigenvalues
+    147 COV_ERROR         t = 0: error_norm's value from the difference's row sums or eigenvalues
+"""
+
+comptime COV_OP_ROWS = 142
+comptime COV_OP_BLOCK_SUM = 143
+comptime COV_OP_SHRINK = 144
+comptime COV_OP_SHRINK_APPLY = 145
+comptime COV_OP_LOGLIK = 146
+comptime COV_OP_ERROR = 147
+#: The first id past the family's ops (x_prep/units.mojo N_OPS is at least this).
+comptime COV_OPS_END = 148
+
+#: COV_ROWS modes
+comptime COV_ROWS_FOURTH = 0
+comptime COV_ROWS_MAHALANOBIS = 1
+
+#: The estimator kinds (NEW word 0 of the member; the `kind` int of the function table's FIT).
+comptime COV_KIND_EMPIRICAL = 0
+comptime COV_KIND_SHRUNK = 1
+comptime COV_KIND_LEDOIT_WOLF = 2
+comptime COV_KIND_OAS = 3
+comptime COV_KINDS = 4
+
+#: Rows one COV_BLOCK_SUM unit folds (a function of nothing but this constant: the fold order is the same on every
+#: column and for every row count, rows ascending inside a block, blocks ascending after).
+comptime COV_BLOCK_ROWS = 1024
+
+#: error_norm's `norm`
+comptime COV_NORM_FROBENIUS = 0
+comptime COV_NORM_SPECTRAL = 1
+
+#: log(2 pi), float32 (scikit-learn's `log_likelihood`: - p log(2 pi) / 2)
+comptime COV_LOG_2PI = Float32(1.8378770664093453)
+
+
+def cov_kind_name(kind: Int) -> String:
+    """The scikit-learn class name of a kind (the refusal words)."""
+    if kind == COV_KIND_SHRUNK:
+        return String("ShrunkCovariance")
+    if kind == COV_KIND_LEDOIT_WOLF:
+        return String("LedoitWolf")
+    if kind == COV_KIND_OAS:
+        return String("OAS")
+    return String("EmpiricalCovariance")
+
+
+# ------------------------------------------------------------------------------------------- the function table
+#: "mojolearn.covariance.v1": the typed function entry (covariance/fn_entry.mojo) of the public functions
+#: empirical_covariance, shrunk_covariance, ledoit_wolf, ledoit_wolf_shrinkage, oas and log_likelihood.
+comptime COVARIANCE_FN_ABI = "mojolearn.covariance.v1"
+
+comptime COV_FN_FIT = 0          # X -> covariance, location, shrinkage (empirical_covariance, ledoit_wolf, oas, ...)
+comptime COV_FN_SHRUNK = 1       # a batch of covariances -> shrunk_covariance
+comptime COV_FN_LOGLIK = 2       # emp_cov, precision -> log_likelihood
+comptime COVARIANCE_FN_OPERATION_COUNT = 3
+
+#: THE REQUEST of every operation (descriptor layout; all words borrowed until return):
+#:   addresses (COV_FN_ADDRESSES):
+#:     0 the input matrix: X (n x d float32) for FIT; the covariances (batch x d x d) for SHRUNK; emp_cov (d x d)
+#:       for LOGLIK
+#:     1 the second input: precision (d x d float32) for LOGLIK; not read otherwise (0)
+#:     2 the matrix out (d x d float32; batch x d x d for SHRUNK; 0 for LOGLIK)
+#:     3 the scalars out: float64 [shrinkage, log_likelihood] (2 words)
+#:   ints (COV_FN_INTS): 0 n (rows of X; the batch for SHRUNK; 1 for LOGLIK), 1 d, 2 kind (COV_KIND_*; FIT only),
+#:     3 assume_centered (0 / 1), 4 block_size (accepted for scikit-learn's signature; see covariance/run.mojo)
+#:   floats (COV_FN_FLOATS): 0 shrinkage (SHRUNK, and FIT of COV_KIND_SHRUNK)
+comptime COV_FN_ADDRESSES = 4
+comptime COV_FN_INTS = 5
+comptime COV_FN_FLOATS = 1
