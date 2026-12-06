@@ -5,6 +5,9 @@ keeps the device operations and the finalizer and still exports every name below
 device outputs here (bindings/linalg_dev_arrays_unpack.mojo) without importing the optimizer's public door."""
 from std.python import Python, PythonObject
 from std.python._cpython import GILReleased
+# THE DEVICE-WORK LOCK (audit-device-lock; core/device_work_lock.mojo): door-level, inside every GIL release here,
+# the finalizers' device frees included (released GIL first, then the lock)
+from bindings.device_work_released import DeviceWorkReleased
 from bindings.py_balanced import py_type, py_get, py_fields, py_setitem
 from bindings.optimizer_admission_door import opt_scalar
 from bindings.optimizer_scalar_boundary_unpack import optimizer_integer
@@ -101,7 +104,7 @@ struct DeviceHandleLease(Movable):
     def __del__(deinit self):
         if self.control.owned:
             try:
-                with GILReleased(Python()):
+                with DeviceWorkReleased():
                     self.control.release()
             except:
                 # Preserve the existing one-attempt best-effort cleanup; the
@@ -138,7 +141,7 @@ struct DeviceOutputLeases(Movable):
         for i in range(len(self.handles)):  # driver-loop: over one call's output handles (failure path frees)
             if self.owned[i]:
                 try:
-                    with GILReleased(Python()):
+                    with DeviceWorkReleased():
                         _ = self.driver.free_device(self.handles[i])
                 except:
                     # One best-effort attempt per handle, as DeviceHandleLease.
@@ -191,7 +194,7 @@ struct DeviceLayerCall(Movable):
         neural_descriptor_record_admit(self.provider_id, self.operation)
         var handles = List[Int]()
         var result = 0
-        with GILReleased(Python()):
+        with DeviceWorkReleased():
             handles = optimizer_device_outputs_call_run(self.driver, self.provider_id, self.operation, counts, slots,
                                                         addresses, words, floats, result)
         return DeviceOutputLeases(self.driver, handles^, result)
@@ -215,7 +218,7 @@ struct DeviceLayerCall(Movable):
         neural_descriptor_record_admit(self.provider_id, self.operation)
         var handles = List[Int]()
         var result = 0
-        with GILReleased(Python()):
+        with DeviceWorkReleased():
             handles = optimizer_device_layer_run(self.driver, self.provider_id, self.operation, counts, slots,
                                                  addresses, words, floats, result, phase)
         return DeviceOutputLeases(self.driver, handles^, result)
@@ -255,7 +258,7 @@ def _device_allocate(entries: PythonObject, dims: List[Int], context: PythonObje
     var count = shape_count(dims)
     var handle = -1
     try:
-        with GILReleased(Python()):
+        with DeviceWorkReleased():
             handle = driver.allocate_device(count)
     except released_error:
         # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too

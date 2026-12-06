@@ -2,6 +2,8 @@
 """Training device UNPACK/PACK; handles and transfer requests stay native."""
 from std.python import Python, PythonObject
 from std.python._cpython import GILReleased, PyObjectPtr
+# THE DEVICE-WORK LOCK (audit-device-lock; core/device_work_lock.mojo): door-level, inside every GIL release here
+from bindings.device_work_released import DeviceWorkReleased
 from bindings.py_cpython_table import cpython_table
 from bindings.py_balanced import py_call, py_type, py_get, py_fields, py_setitem
 from bindings.native_class_admission_door import dict_keys_admitted, dict_keys_admit
@@ -87,7 +89,7 @@ def device_finalize(owner: PythonObject, context: PythonObject) raises -> Python
     var driver = optimizer_driver(provider)
     var native_handle = Int(py=handle)
     try:
-        with GILReleased(Python()):
+        with DeviceWorkReleased():
             _ = driver.free_device(native_handle)
     except:
         # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
@@ -149,7 +151,7 @@ def device_operation(operation: Int, owner: PythonObject, values: PythonObject, 
         var driver = optimizer_driver(provider)
         var handle = -1
         try:
-            with GILReleased(Python()):
+            with DeviceWorkReleased():
                 handle = optimizer_train_to_device_run(driver, view)
         except released_error:
             # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
@@ -201,7 +203,7 @@ def device_operation(operation: Int, owner: PythonObject, values: PythonObject, 
             # staged and the GIL is kept (was a zero-word stage and an empty GIL release).
             if count > 0:
                 try:
-                    with GILReleased(Python()):
+                    with DeviceWorkReleased():
                         optimizer_device_to_host_run(typed_driver, typed_handle, typed_address, count, True, itemsize)
                 except released_error:
                     # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
@@ -227,7 +229,7 @@ def device_operation(operation: Int, owner: PythonObject, values: PythonObject, 
         # transfer.
         if count > 0:
             try:
-                with GILReleased(Python()):
+                with DeviceWorkReleased():
                     optimizer_device_to_host_run(driver, handle, address, count, False, 4)
             except released_error:
                 # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
