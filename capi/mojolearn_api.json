@@ -15,6 +15,22 @@
     "fit_xy": 2,
     "fit_data": 3
   },
+  "inputs": {
+    "X": 1,
+    "y": 2,
+    "y_codes": 4,
+    "sample_weight": 8
+  },
+  "outputs": {
+    "self": 0,
+    "rows": 1,
+    "scalar": 2
+  },
+  "roles": {
+    "values": 0,
+    "class_codes": 1,
+    "cluster_labels": 2
+  },
   "estimators": [
     {
       "name": "RandomForestClassifier",

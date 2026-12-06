@@ -41,9 +41,10 @@ test_that("the library's admission refuses NaN in X with the Python door's words
                "Input X contains NaN or infinity (LinearRegression).", fixed = TRUE)
 })
 
-test_that("linear argument checks: R types here, lengths in the library's words", {
-  expect_error(ridge(alpha = -1), "alpha must be one finite number >= 0")
+test_that("linear argument checks: R types here, values and lengths in the library's words", {
   X <- cbind(1:4, c(2, 1, 5, 3))
+  # alpha is checked at fit, after X and y, as Python's Ridge.fit does (core/schema/linear.json stage fit_xy)
+  expect_error(fit(ridge(alpha = -1), X, c(1, 2, 3, 4)), "alpha must be non-negative, got -1.0", fixed = TRUE)
   expect_error(fit(linear_regression(), X, 1:3), "X and y have different numbers of rows")
   expect_error(fit(linear_regression(), X, letters[1:4]), "y must be a numeric vector")
 })

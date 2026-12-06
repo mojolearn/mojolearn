@@ -38,7 +38,10 @@
 #             adapter's, lane RELSPLIT: no file outside bindings/, docs/, docs-site/ names the package-index
 #             publication unless it is on the check's explicit reasoned list; tools/release.py capped)
 #   schema    tools/ops/gen_member_schema.py --check            count = generated files that differ from
-#             core/schema/*.json (core/member_schema_table.mojo, capi/mojolearn_estimators.h), or an invalid JSON
+#             core/schema/*.json (core/member_schema_table.mojo, capi/mojolearn_estimators.h, the manifest
+#             capi/mojolearn_api.json, capi/tests/conformance.json / .h), an invalid JSON, or a Python signature
+#             that differs from the schema's; then tools/ops/gen_adapters.py --check (the R and Mojo wrappers
+#             generated from the manifest, lane ADAPTER-GEN)
 set -u
 
 if [ $# -ne 1 ]; then
@@ -86,7 +89,7 @@ run_one() {
         core) bash tools/ops/core_only_build.sh --stage-only core/tests/core_member_smoke.mojo mojo_api/tests/mojo_api_smoke.mojo ;;
         capi) python3 tools/ops/check_capi_header.py ;;
         pypi) python3 tools/ops/check_pypi_in_adapter.py ;;
-        schema) python3 tools/ops/gen_member_schema.py --check ;;
+        schema) python3 tools/ops/gen_member_schema.py --check && python3 tools/ops/gen_adapters.py --check ;;
     esac > "$log" 2>&1
     rc=$?
     echo "$rc" > "$logdir/$name.rc"

@@ -31,10 +31,22 @@ test_that("KMeans wrong column count at predict gives the core's message", {
   expect_error(predict(m, matrix(0, 2, 2)), "X has 2 features, KMeans was fitted with 3")
 })
 
-test_that("KMeans argument checks", {
+test_that("KMeans argument checks: the core's refusals and texts, at the Python stage", {
   x <- smoke_kmeans_x()
-  expect_error(kmeans_fit(x, n_clusters = 0), "n_clusters must be one whole number >= 1")
+  # n_clusters < 1: the member's own words (core/kmeans_member.mojo NEW), refused at fit as Python refuses it
+  expect_error(kmeans_fit(x, n_clusters = 0), "ValueError: n_clusters must be at least 1, got 0", fixed = TRUE)
   expect_error(kmeans_fit(x, init = "spectral"), "init must be one of")
-  expect_error(kmeans_fit(x, init = x[1:2, ]), "not in this slice")
-  expect_error(kmeans_fit(x, random_state = 1.5), "random_state")
+  # an R matrix is not one parameter value (explicit starting centers are not served on the C path)
+  expect_error(kmeans_fit(x, init = x[1:2, ]), "is not one parameter value")
+  # random_state is read as Python's int() (bindings/kmeans_native_unpack.mojo `kmeans_fit_scalars`): 1.5 is taken
+  # (as 1), a string is refused in int()'s words
+  expect_silent(kmeans_fit(x, n_clusters = 2, random_state = 1.5))
+  expect_error(kmeans_fit(x, random_state = "a"), "invalid literal for int() with base 10: 'a'", fixed = TRUE)
+})
+
+test_that("KMeans attributes are read by name", {
+  m <- kmeans_fit(smoke_kmeans_x(), n_clusters = 2, random_state = 7)
+  expect_identical(attribute(m, "cluster_centers_"), centers(m))
+  expect_identical(attribute(m, "n_features_in_"), 3L)
+  expect_error(attribute(m, "coef_"), "'KMeans' object has no attribute 'coef_'", fixed = TRUE)
 })

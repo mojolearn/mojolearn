@@ -29,6 +29,7 @@
 #include <string.h>
 
 #include "mojolearn_core.h"
+#include "conformance.h" /* GENERATED from the core schema by tools/ops/gen_member_schema.py */
 
 static int failures = 0;
 
@@ -666,6 +667,51 @@ static void schema_case(void) {
     }
 }
 
+/* ---- the language-neutral conformance cases (capi/tests/conformance.json as capi/tests/conformance.h) */
+
+static void conformance_case(void) {
+    CHECK(MOJOLEARN_CONFORMANCE_HASH == MOJOLEARN_SCHEMA_HASH, "conformance cases of schema %lld, header %lld",
+          (long long)MOJOLEARN_CONFORMANCE_HASH, (long long)MOJOLEARN_SCHEMA_HASH);
+    for (int c = 0; c < MOJOLEARN_CONFORMANCE_COUNT; c++) {
+        const mojolearn_conformance_case *k = &MOJOLEARN_CONFORMANCE[c];
+        int64_t family = -1, state = 0;
+        /* the defaults */
+        OK(mojolearn_estimator_new_named(k->estimator, 0, NULL, NULL, NULL, NULL, NULL, &family, &state));
+        OK(mojolearn_member_free(family, state));
+        /* the one refusal, at its stage, with the exact text */
+        const char *keys[1] = {k->param};
+        int64_t kinds[1] = {k->kind}, integers[1] = {k->integer};
+        double numbers[1] = {k->number};
+        const char *texts[1] = {k->text};
+        state = 0;
+        if (k->stage == 0) {
+            REFUSED(mojolearn_estimator_new_named(k->estimator, 1, keys, kinds, numbers, integers, texts, &family, &state),
+                    k->estimator);
+            EXPECT_TEXT(k->refusal);
+            continue;
+        }
+        OK(mojolearn_estimator_new_named(k->estimator, 1, keys, kinds, numbers, integers, texts, &family, &state));
+        int64_t inputs = 0;
+        OK(mojolearn_estimator_method(k->estimator, "fit", 0, NULL, 0, NULL, NULL, NULL, &inputs, NULL, NULL, NULL));
+        const void *y = NULL;
+        int64_t y_rows = 0, y_dtype = MOJOLEARN_DTYPE_F32, classes = 0;
+        if (inputs & MOJOLEARN_INPUT_Y_CODES) {
+            y = MOJOLEARN_CONFORMANCE_Y_CODES;
+            y_rows = MOJOLEARN_CONFORMANCE_ROWS;
+            y_dtype = MOJOLEARN_DTYPE_I32;
+            classes = MOJOLEARN_CONFORMANCE_CLASSES;
+        } else if (inputs & MOJOLEARN_INPUT_Y) {
+            y = MOJOLEARN_CONFORMANCE_Y;
+            y_rows = MOJOLEARN_CONFORMANCE_ROWS;
+        }
+        REFUSED(mojolearn_member_fit(family, state, MOJOLEARN_CONFORMANCE_X, MOJOLEARN_CONFORMANCE_ROWS,
+                                     MOJOLEARN_CONFORMANCE_COLS, MOJOLEARN_DTYPE_F32, y, y_rows, y_rows ? 1 : 0, y_dtype,
+                                     NULL, 0, classes, 0, 0, NULL, 0, 0, 0), k->estimator);
+        EXPECT_TEXT(k->refusal);
+        OK(mojolearn_member_free(family, state));
+    }
+}
+
 int main(void) {
     CHECK(mojolearn_core_abi_version() == MOJOLEARN_CORE_ABI_VERSION, "library ABI %lld, header %d",
           (long long)mojolearn_core_abi_version(), MOJOLEARN_CORE_ABI_VERSION);
@@ -680,6 +726,7 @@ int main(void) {
     forest_case();
     named_case();
     schema_case();
+    conformance_case();
     if (failures) {
         fprintf(stderr, "capi_smoke: %d failures\n", failures);
         return 1;

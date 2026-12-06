@@ -1,5 +1,0 @@
-# Written by ../configure from MOJOLEARN_CAPI_DIR, MOJOLEARN_LIB_DIR and MOJOLEARN_RUNTIME_LIB_DIR.
-# Two rpaths: libmojolearn_core's directory, and the Mojo runtime's (libmojolearn_core loads
-# @rpath/libKGENCompilerRTShared and @rpath/libAsyncRTMojoBindings, resolved against the loading image's rpaths).
-PKG_CPPFLAGS = -I"/Users/andrewhendel/mojolearn-wt/typed-core-L2/capi"
-PKG_LIBS = -L"/Users/andrewhendel/mojolearn-wt/typed-core-L1/build/capi" -Wl,-rpath,"/Users/andrewhendel/mojolearn-wt/typed-core-L1/build/capi" -Wl,-rpath,"/Users/andrewhendel/mojolearn-wt/post091-next/.pixi/envs/default/lib" -lmojolearn_core
