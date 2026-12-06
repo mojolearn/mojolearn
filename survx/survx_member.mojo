@@ -18,10 +18,14 @@ Cox body (`surv_cox_admit_data`, `surv_cox_fit`, `surv_penalties`), as the doors
 decisions are made here on typed words, in their order and words; the Python doors switch to these bodies in the
 Python pass. Same requests on the same words: the same bits as the Python path on the same column.
 
-THE INPUTS (core/schema/survx.json): float64 for kinds 0-6 (the core's float64 cast, survival/surv_member_words.mojo
-`surv_cast_f64`); float32 rows for the forest (the core's float32 cast, as its door's `_opt_admit(..., "<f4")`). y is
-the durations (n x 1), or the forest's (event, time) pairs (n x 2: scikit-survival's structured array has no C form);
-every other array is a method keyword in the call's option words (survival/surv_member_words.mojo SURV_FORM_*).
+THE INPUTS (core/schema/survx.json): kinds 0-6 read X and y AS GIVEN (their capabilities carry survival/
+surv_member_words.mojo SURV_AS_GIVEN, the one mechanism core/member_abi.mojo MEMBER_X_AS_GIVEN | MEMBER_Y_AS_GIVEN)
+and read them here as dense row-major float64 (`surv_cast_f64`: a float64 row-major view read in place, any other
+numeric view widened once), so the event times and their ties are the caller's float64 values, as the doors'
+`admit_family_f64`; the forest takes the door's float32 rows (no AS GIVEN bit: its door's `_opt_admit(..., "<f4")`).
+y is the durations (n x 1), or the forest's (event, time) pairs (n x 2: scikit-survival's structured array has no C
+form); every other array is a method keyword in the call's option words (survival/surv_member_words.mojo
+SURV_FORM_*), a TEXT value's bytes for label / ci_labels.
 
 NEW WORDS: AJ [0] kind, [1] alpha, [2] jitter_level, [3] calculate_variance. FineGray / CauseSpecificCox [0] kind,
 [1] alpha, [2] ties, [3] l1_ratio, [4] penalizer (a number), [5] penalizer's form, [6] its array count; then the
@@ -33,7 +37,9 @@ bootstrap, [9] max_samples form (0 None, 1 int, 2 float), [10] its value, [11] r
 
 THE OPTION WORDS (the pack words of core/schema/survx.json):
   AJ fit: [0] event_observed count, [1] timeline form, [2] count, [3] entry form, [4] count, [5] weights form, [6]
-    count, [7] alpha form, [8] alpha, [9] event_of_interest form, [10] its value, [11] event_observed form.
+    count, [7] alpha form, [8] alpha, [9] event_of_interest form, [10] its value, [11] label given, [12] its byte
+    count, [13] ci_labels given, [14] its byte count, [15] event_observed form (the highest word: the first array
+    param writes it before any array is appended); arrays: event_observed, timeline, entry, label, ci_labels, weights.
   FineGray fit: [0] event_observed count, [1] weights form, [2] count, [3] event_of_interest form, [4] its value,
     [5..9] fit_options, [10] robust, [11] event_observed form. predict_cumulative_incidence: [0] times count, [1]
     times value, [2] times form.
@@ -52,7 +58,10 @@ predict_expectation 5; forest predict (no query, risk), predict_cumulative_hazar
 predict_survival_function 2 (float32, n_samples x n_unique_times).
 
 FITTED BLOCKS: kinds 0-6 as the survival member's (survival/survival_member.mojo SurvFitBlocks: SCALARS float64
-words, FAMILY + i float64 arrays, FAMILY + SURV_RESULT_BLOCK + j the last call's RESULT); the forest: SCALARS
+words, FAMILY + i float64 arrays or TEXT blocks, FAMILY + SURV_RESULT_BLOCK + j the last call's RESULT, named reads
+only). CauseSpecificCoxFitter keeps every cause's whole Cox model (`fitters_`, Python's dict of fitted models): cause
+c's block j at FAMILY + SURVX_CS_CAUSE_BASE + c * SURVX_CS_CAUSE_STEP + j, j 0 its CoxPHFitter NEW words, 1 its
+scalars, 2 + i its Cox block i (survival_member.mojo SURV_COX_B_*, SURV_COX_OWN_BLOCKS of them); the forest: SCALARS
 [n_features_in_, slots, n_trees, nodes], FAMILY + 0 unique_times_ (float32), + 1 offsets (int32), + 2 colid (int32),
 + 3 quesval (float32), + 4 left (int32), + 5 curves (float32), FAMILY + SURV_RESULT_BLOCK the last read (float32).
 
@@ -80,14 +89,16 @@ from core.host_predict_threads import host_predict_task_count_work, host_predict
 from survival.common import F64P, any_not_positive
 from survival.cox_door_run import cox_aic_partial
 from survival.surv_member_words import (
-    SurvOptions, SurvTail, surv_vec_check, surv_fit_options_refuse, surv_copy, SURV_FORM_SCALAR,
+    SurvOptions, SurvTail, surv_vec_check, surv_fit_options_refuse, surv_copy, surv_cast_f64, surv_text_tail,
+    surv_label_text, SURV_FORM_SCALAR, SURV_AS_GIVEN,
 )
 from survival.survival_member import (
     SurvFitBlocks, SurvCoxInputs, surv_cox_admit_data, surv_cox_fit, surv_penalties, surv_matrix, surv_durations,
     surv_events, surv_weights, surv_alpha_check, surv_options, surv_new_words, surv_export, surv_import,
-    surv_label_repr, SURV_COX_BLOCKS, SURV_COX_SCALARS, SURV_COX_B_PARAMS, SURV_COX_B_SE, SURV_COX_B_MEAN,
-    SURV_COX_B_BASE_TIMES, SURV_COX_B_BASE_HAZARD, SURV_COX_B_BASE_CUMULATIVE, SURV_COX_B_TIMELINE, SURV_COX_S_N,
-    SURV_COX_S_P, SURV_COX_S_CINDEX, SURV_SUMMARY_COLUMNS, SURV_RESULT_BLOCK, SURV_RESULTS,
+    surv_label_repr, SURV_COX_BLOCKS, SURV_COX_OWN_BLOCKS, SURV_COX_SCALARS, SURV_COX_B_PARAMS, SURV_COX_B_SE,
+    SURV_COX_B_MEAN, SURV_COX_B_BASE_TIMES, SURV_COX_B_BASE_HAZARD, SURV_COX_B_BASE_CUMULATIVE, SURV_COX_B_TIMELINE,
+    SURV_COX_B_STRATA_TEXT, SURV_COX_S_N, SURV_COX_S_P, SURV_COX_S_CINDEX, SURV_SUMMARY_COLUMNS, SURV_RESULT_BLOCK,
+    SURV_RESULTS, SURV_KIND_COX, SURV_COX_WORDS,
 )
 from survx.common import distinct_causes, indicator_eq
 from survx.native_abi import SURVX_OP_DEVICE_RUN
@@ -98,10 +109,11 @@ from survx.aft import (
     AftFit, aft_fit, aft_param_count, aft_read_back, FW_LEN, AFT_SCALARS, AFT_SURVIVAL, AFT_CUMULATIVE_HAZARD,
     AFT_PERCENTILE, AFT_EXPECTATION,
 )
+from survx.aft import aft_has_scale
 from survx.aft_run import (
     aft_who, aft_check_durations, aft_check_rows, aft_check_events, aft_check_options, aft_fit_words, aft_summary,
     aft_aic, aft_bic, aft_coef_count, aft_log_scale, aft_curve_read, aft_check_quantile, aft_read_width,
-    aft_read_words,
+    aft_read_words, aft_location_name, aft_ancillary_name,
 )
 from survx.cr_run import (
     survx_check_count, survx_check_codes, survx_check_cause, survx_cause_code, survx_cause_list, survx_check_subjects,
@@ -138,7 +150,9 @@ comptime SURVX_AJ_B_CIF = 1
 comptime SURVX_AJ_B_VARIANCE = 2
 comptime SURVX_AJ_B_BAND = 3
 comptime SURVX_AJ_B_TABLE = 4
-comptime SURVX_AJ_BLOCKS = 5
+comptime SURVX_AJ_B_LABEL = 5       # TEXT: label_ (fit's label, else 'AJ_estimate')
+comptime SURVX_AJ_B_CI_LABELS = 6   # TEXT: ci_labels_ (fit's ci_labels as given; no value: None)
+comptime SURVX_AJ_BLOCKS = 7
 comptime SURVX_AJ_S_CAUSE = 0
 comptime SURVX_AJ_S_ALPHA = 1
 comptime SURVX_AJ_S_N = 2
@@ -165,6 +179,10 @@ comptime SURVX_CS_S_N = 0
 comptime SURVX_CS_S_P = 1
 comptime SURVX_CS_S_K = 2
 comptime SURVX_CS_SCALARS = 3
+#: fitters_: cause c's whole Cox model (module note FITTED BLOCKS), above the RESULT blocks (SURV_RESULT_BLOCK ..
+#: + SURV_RESULTS, read by name only), so no per-cause block shares a number with a RESULT read
+comptime SURVX_CS_CAUSE_BASE = 40
+comptime SURVX_CS_CAUSE_STEP = 2 + SURV_COX_OWN_BLOCKS
 
 #: the AFT fitters' arrays and scalars
 comptime SURVX_AFT_B_PARAMS = 0
@@ -176,7 +194,8 @@ comptime SURVX_AFT_B_SCORE = 5
 comptime SURVX_AFT_B_MEAN = 6
 comptime SURVX_AFT_B_STD = 7
 comptime SURVX_AFT_B_TIMELINE = 8
-comptime SURVX_AFT_BLOCKS = 9
+comptime SURVX_AFT_B_NAMES = 9      # TEXT: param_names_, lifelines' (parameter, covariate) pairs as 2 P values
+comptime SURVX_AFT_BLOCKS = 10
 comptime SURVX_AFT_S_LOGLIK = 0
 comptime SURVX_AFT_S_AIC = 1
 comptime SURVX_AFT_S_BIC = 2
@@ -395,11 +414,13 @@ def _aj_fit(slot: _SlotPtr, call: _CallPtr) raises:
     aj_check_jitter(slot[].params[2])
     var calc_var = slot[].params[3] != 0.0
     var opts = surv_options(call)
-    var tails: List[Int] = [0, 2, 4, 6]
+    var tails: List[Int] = [0, 2, 4, 12, 14, 6]
     opts.begin(tails)
-    var ev = opts.tail(11, 0, -1)
+    var ev = opts.tail(15, 0, -1)
     var tl = opts.tail(1, 2, -1)
     var en = opts.tail(3, 4, -1)
+    var label = opts.tail(11, 12, -1)
+    var ci_labels = opts.tail(13, 14, -1)
     var wt = opts.tail(5, 6, -1)
     var n = surv_durations(call[].y, who)
     aj_check_count(n)
@@ -465,6 +486,9 @@ def _aj_fit(slot: _SlotPtr, call: _CallPtr) raises:
     blocks.scalars[SURVX_AJ_S_ALPHA] = alpha
     blocks.scalars[SURVX_AJ_S_N] = Float64(n)
     blocks.scalars[SURVX_AJ_S_NO_VARIANCE] = 0.0 if calc_var else 1.0
+    # label_ (fit's label, else 'AJ_estimate') and ci_labels_ (as given): bindings/survx_aj_door.mojo:98-100, :155-156
+    blocks.put_text(SURVX_AJ_B_LABEL, surv_label_text(label, SurvTail(0, 0, 0), "AJ_estimate"))
+    blocks.put_text(SURVX_AJ_B_CI_LABELS, surv_text_tail(ci_labels)[0].copy())
     _ = fit^
     slot[].fit = blocks^
     slot[].result = SurvFitBlocks()
@@ -576,8 +600,8 @@ def _fg_fit(slot: _SlotPtr, call: _CallPtr) raises:
     var cluster = SurvTail(1 if robust else 0, Int(rows.subject.unsafe_ptr()), r_count if robust else 0)
     var start = SurvTail(1, Int(rows.start.unsafe_ptr()), r_count)
     var none = SurvTail(0, 0, 0)
-    surv_cox_admit_data(inp, x_rows, F64P(unsafe_from_address=Int(rows.stop.unsafe_ptr())), r_count, status, weight,
-                        none, cluster, none, none, start, opts, 5)
+    var stop = MemberMatrix(Int(rows.stop.unsafe_ptr()), r_count, 1, MEMBER_F64)
+    surv_cox_admit_data(inp, x_rows, stop, status, weight, none, cluster, none, none, start, opts, 5)
     inp.pen = surv_penalties(Int(ctor.word(5)), ctor.word(4), pen_tail, p, who)
     var fit = surv_cox_fit(inp, call[].on_cpu(), call[].route.second, 0)
     # PACK: what the Cox words do not say about the subjects (the concordance of the expanded rows is not served)
@@ -661,7 +685,7 @@ def _cs_fit(slot: _SlotPtr, call: _CallPtr) raises:
     _cox_settings(inp, slot)
     inp.robust = robust
     var none = SurvTail(0, 0, 0)
-    surv_cox_admit_data(inp, call[].x, dur, n_t, none, wt, none, none, none, none, en, opts, 5)
+    surv_cox_admit_data(inp, call[].x, call[].y, none, wt, none, none, none, none, en, opts, 5)
     inp.pen = surv_penalties(Int(ctor.word(5)), ctor.word(4), pen_tail, p, first)
     var params = List[Float64](length=k_count * p, fill=0.0)
     var errors = List[Float64](length=k_count * p, fill=0.0)
@@ -669,6 +693,7 @@ def _cs_fit(slot: _SlotPtr, call: _CallPtr) raises:
     var mean = List[Float64]()
     var base_times = List[Float64]()
     var u_count = 0
+    var models = List[SurvFitBlocks]()
     for c in range(k_count):  # driver-loop: over the causes (a handful), each fit parallel inside
         var named = who + " (cause " + String(survx_cause_code(causes[c])) + ")"
         inp.who = named.copy()
@@ -693,7 +718,9 @@ def _cs_fit(slot: _SlotPtr, call: _CallPtr) raises:
             raise Error("ValueError: CauseSpecificCoxFitter: the fitted models do not share one baseline grid")
         if u > 0:
             unsafe_memcpy(dest=hazards.unsafe_ptr() + c * u_count, src=fit.ptr(SURV_COX_B_BASE_HAZARD), count=u)
+        models.append(fit^)  # the cause's whole model (fitters_), moved: no copy
     var blocks = SurvFitBlocks(SURVX_CS_BLOCKS, SURVX_CS_SCALARS)
+    _cs_keep_models(blocks, models, slot[].params)
     blocks.put(SURVX_CS_B_CAUSES, survx_cause_list(causes), 0)
     blocks.put(SURVX_CS_B_PARAMS, params^, p)
     blocks.put(SURVX_CS_B_SE, errors^, p)
@@ -707,6 +734,31 @@ def _cs_fit(slot: _SlotPtr, call: _CallPtr) raises:
     slot[].fit = blocks^
     slot[].result = SurvFitBlocks()
     slot[].fitted = True
+
+
+def _cs_keep_models(mut blocks: SurvFitBlocks, mut models: List[SurvFitBlocks], params: List[Float64]):
+    """fitters_ (module note FITTED BLOCKS; bindings/survx_cr_door.mojo:328-345: one fitted Cox model per cause, with
+    the CauseSpecificCoxFitter's own penalizer, l1_ratio, ties and alpha): cause c's CoxPHFitter NEW words, its
+    scalars and its Cox blocks, MOVED in (each array swapped out of the cause's fit, never copied). Once per fit."""
+    var spec = List[Float64](length=SURV_COX_WORDS, fill=0.0)
+    spec[0] = Float64(SURV_KIND_COX)
+    for w in range(1, SURVX_COX_WORDS):  # small-loop(alpha, ties, l1_ratio, penalizer, its form and count: words 1-6)
+        spec[w] = params[w]  # the same NEW words 1-6 in both layouts; CoxPHFitter's [7] strata given 0, [8] count 0
+    for w in range(SURVX_COX_WORDS, len(params)):  # small-loop(the penalizer array: one value per covariate)
+        spec.append(params[w])
+    for c in range(len(models)):  # driver-loop: over the causes (a handful)
+        var base = SURVX_CS_CAUSE_BASE + c * SURVX_CS_CAUSE_STEP
+        blocks.put(base, spec.copy(), 0)
+        var scalars = List[Float64]()
+        swap(scalars, models[c].scalars)
+        blocks.put(base + 1, scalars^, 0)
+        for i in range(SURV_COX_BLOCKS):  # small-loop(the Cox model's blocks: fifteen)
+            var words = List[Float64]()
+            swap(words, models[c].blocks[i])
+            blocks.put(base + 2 + i, words^, models[c].cols[i])
+        # CoxPHFitter's own blocks past the shared ones: none (FAMILY + 15) and no TEXT strata (FAMILY + 16)
+        blocks.put(base + 2 + SURV_COX_BLOCKS, List[Float64](), 0)
+        blocks.put_text(base + 2 + SURV_COX_B_STRATA_TEXT, List[UInt8]())
 
 
 def _cs_predict(slot: _SlotPtr, call: _CallPtr) raises:
@@ -747,6 +799,31 @@ def _cs_predict(slot: _SlotPtr, call: _CallPtr) raises:
 
 
 # ---------------------------------------------------------------- the AFT models
+
+
+def _text_append(mut dst: List[UInt8], value: String):
+    """One NUL-ended TEXT value appended (its UTF-8 bytes, then a NUL)."""
+    var raw = value.as_bytes()
+    for k in range(len(raw)):  # small-loop(the bytes of one name)
+        dst.append(raw[k])
+    dst.append(UInt8(0))
+
+
+def _aft_names(model: Int, p: Int) -> List[UInt8]:
+    """param_names_ as TEXT (bindings/survx_aft_door.mojo:198-206): lifelines' (parameter, covariate) pairs, each
+    pair two values: (location, 'x0') .. (location, 'x{p-1}'), (location, 'Intercept'), then (ancillary,
+    'Intercept') for a model with a scale. Once per fit."""
+    var dst = List[UInt8]()
+    var loc = aft_location_name(model)
+    for j in range(p):  # small-loop(p: covariate names, once per fit)
+        _text_append(dst, loc)
+        _text_append(dst, "x" + String(j))
+    _text_append(dst, loc)
+    _text_append(dst, "Intercept")
+    if aft_has_scale(model):
+        _text_append(dst, aft_ancillary_name(model))
+        _text_append(dst, "Intercept")
+    return dst^
 
 
 def _aft_fit(slot: _SlotPtr, call: _CallPtr) raises:
@@ -855,6 +932,7 @@ def _aft_fit(slot: _SlotPtr, call: _CallPtr) raises:
     blocks.put(SURVX_AFT_B_MEAN, surv_copy(F64P(unsafe_from_address=Int(fit.mean.unsafe_ptr())), p), 0)
     blocks.put(SURVX_AFT_B_STD, surv_copy(F64P(unsafe_from_address=Int(fit.std.unsafe_ptr())), p), 0)
     blocks.put(SURVX_AFT_B_TIMELINE, fit.timeline.copy(), 0)
+    blocks.put_text(SURVX_AFT_B_NAMES, _aft_names(model, p))
     var ll = fit.loglik
     blocks.scalars[SURVX_AFT_S_LOGLIK] = ll
     blocks.scalars[SURVX_AFT_S_AIC] = aft_aic(ll, big_p)
@@ -1268,9 +1346,54 @@ def _new_words(kind: Int) -> Int:
     return SURVX_AFT_WORDS
 
 
+def _survx_run(slot: _SlotPtr, call: _CallPtr, operation: Int, kind: Int, who: String) raises:
+    """FIT or PREDICT of one state (`_survx_member`). A FIT that raises keeps the previous fit (each fit writes the
+    slot only at its end; the forest's resident copy of that fit stays until a refit succeeds, an import or the free:
+    `_rsf_release`), as the Python door, which raises before its PACK (audit-p3-n-surv: the state was marked unfitted
+    first, so one refused refit lost the model Python keeps)."""
+    if operation == MEMBER_OP_FIT:
+        if call[].fit_output != 0:
+            member_unsupported(who, call[].fit_output)
+        if call[].weights.rows > 0:
+            raise Error("TypeError: mojolearn core: " + who + ".fit takes its weights as the keyword weights")
+        if kind == SURVX_KIND_AJ:
+            if call[].x.given():
+                raise Error("TypeError: mojolearn core: AalenJohansenFitter.fit takes the durations (y), not X")
+            _aj_fit(slot, call)
+        elif kind == SURVX_KIND_FG:
+            _fg_fit(slot, call)
+        elif kind == SURVX_KIND_CS:
+            _cs_fit(slot, call)
+        elif kind == SURVX_KIND_RSF:
+            _rsf_fit(slot, call)
+        else:
+            _aft_fit(slot, call)
+        return
+    var query = call[].block if (call[].flags & MEMBER_FAMILY_QUERY) != 0 else -1
+    if kind == SURVX_KIND_RSF:
+        _rsf_predict(slot, call, query)
+    elif kind == SURVX_KIND_AJ:
+        _aj_at(slot, call)
+    elif kind == SURVX_KIND_FG:
+        _fg_predict(slot, call)
+    elif kind == SURVX_KIND_CS:
+        _cs_predict(slot, call)
+    else:
+        _aft_predict(slot, call, query)
+
+
 def _survx_member(operation: Int, address: Int) raises -> Int:
     var call = _CallPtr(unsafe_from_address=address)
     if operation == MEMBER_OP_CAPABILITIES:
+        # kind-exact (the door reads a state's mask once, at construction): every kind but the forest reads X and y
+        # AS GIVEN (module note THE INPUTS); the family's union (no state) is the forest's, the narrower one
+        if call[].state != 0:
+            try:
+                var held = _SlotPtr(unsafe_from_address=_lookup(call[].state, False))
+                if held[].kind != SURVX_KIND_RSF:
+                    return _CAPABILITIES | SURV_AS_GIVEN
+            except:
+                pass
         return _CAPABILITIES
     if operation == MEMBER_OP_NEW:
         if not call[].params or call[].param_count < 1:
@@ -1296,46 +1419,47 @@ def _survx_member(operation: Int, address: Int) raises -> Int:
     var slot = _SlotPtr(unsafe_from_address=_lookup(call[].state, False))
     var kind = slot[].kind
     var who = _who(kind)
-    if operation == MEMBER_OP_FIT:
-        if call[].fit_output != 0:
-            member_unsupported(who, call[].fit_output)
-        if call[].weights.rows > 0:
-            raise Error("TypeError: mojolearn core: " + who + ".fit takes its weights as the keyword weights")
-        slot[].fitted = False
-        if kind == SURVX_KIND_AJ:
-            if call[].x.given():
-                raise Error("TypeError: mojolearn core: AalenJohansenFitter.fit takes the durations (y), not X")
-            _aj_fit(slot, call)
-        elif kind == SURVX_KIND_FG:
-            _fg_fit(slot, call)
-        elif kind == SURVX_KIND_CS:
-            _cs_fit(slot, call)
-        elif kind == SURVX_KIND_RSF:
-            _rsf_fit(slot, call)
-        else:
-            _aft_fit(slot, call)
-    elif operation == MEMBER_OP_PREDICT:
-        var query = call[].block if (call[].flags & MEMBER_FAMILY_QUERY) != 0 else -1
-        if kind == SURVX_KIND_RSF:
-            _rsf_predict(slot, call, query)
-        elif kind == SURVX_KIND_AJ:
-            _aj_at(slot, call)
-        elif kind == SURVX_KIND_FG:
-            _fg_predict(slot, call)
-        elif kind == SURVX_KIND_CS:
-            _cs_predict(slot, call)
-        else:
-            _aft_predict(slot, call, query)
+    if (operation == MEMBER_OP_FIT or operation == MEMBER_OP_PREDICT) and kind != SURVX_KIND_RSF:
+        # X and y AS GIVEN (module note THE INPUTS): read here as dense row-major float64; the caller's views are put
+        # back after the call
+        var given_x = call[].x
+        var given_y = call[].y
+        var x_held = List[Float64]()
+        var y_held = List[Float64]()
+        call[].x = surv_cast_f64(given_x, x_held)
+        call[].y = surv_cast_f64(given_y, y_held)
+        try:
+            _survx_run(slot, call, operation, kind, who)
+        finally:
+            call[].x = given_x
+            call[].y = given_y
+        _ = len(x_held)  # read through the views above until the call returned
+        _ = len(y_held)
+    elif operation == MEMBER_OP_FIT or operation == MEMBER_OP_PREDICT:
+        _survx_run(slot, call, operation, kind, who)
     elif operation == MEMBER_OP_EXPORT:
         if kind == SURVX_KIND_RSF:
             _rsf_export(slot[].forest, slot[].fitted, call[])
         else:
+            if (kind == SURVX_KIND_AJ and slot[].fitted and (call[].flags & MEMBER_BLOCK_BY_INDEX) == 0
+                    and (call[].block == MEMBER_BLOCK_FAMILY + SURVX_AJ_B_VARIANCE
+                         or call[].block == MEMBER_BLOCK_FAMILY + SURVX_AJ_B_BAND)
+                    and slot[].fit.scalars[SURVX_AJ_S_NO_VARIANCE] != 0.0):
+                # calculate_variance=False: Python sets neither variance_ nor confidence_interval_
+                # (bindings/survx_aj_door.mojo:147-149); a by-index walk still carries the empty blocks
+                var name = String("variance_") if call[].block == MEMBER_BLOCK_FAMILY + SURVX_AJ_B_VARIANCE else String(
+                    "confidence_interval_")
+                raise Error("AttributeError: 'AalenJohansenFitter' object has no attribute '" + name + "'")
             surv_export(slot[].fit, slot[].result, slot[].fitted, call[], who)
     elif operation == MEMBER_OP_IMPORT:
         if kind == SURVX_KIND_RSF:
             _rsf_import(slot, call)
         else:
-            surv_import(slot[].fit, slot[].fitted, call[], _blocks_of(kind), _scalars_of(kind), who)
+            var blocks = _blocks_of(kind)
+            if kind == SURVX_KIND_CS and len(slot[].fit.scalars) == SURVX_CS_SCALARS:
+                # fitters_: every cause's model (the scalars, imported first by the by-index walk, give the count)
+                blocks = SURVX_CS_CAUSE_BASE + Int(slot[].fit.scalars[SURVX_CS_S_K]) * SURVX_CS_CAUSE_STEP
+            surv_import(slot[].fit, slot[].fitted, call[], blocks, _scalars_of(kind), who)
     else:
         member_unsupported(who, operation)
     return 0

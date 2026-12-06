@@ -14,23 +14,30 @@ doors switch to these bodies in the Python pass (C_LIBRARY_PASS3_SPEC.md 7.4). S
 same bits as the Python path on the same column. The survx member (survx/survx_member.mojo) runs its Fine-Gray and
 cause-specific Cox fits through `surv_cox_admit_data` / `surv_cox_fit` / `surv_penalties` here (one Cox body).
 
-THE INPUTS (core/schema/survival.json): float64, as the doors admit them (`admit_family_f64`): the core casts X and y
-to dense row-major float64 for this family (survival/surv_member_words.mojo `surv_cast_f64`). y is the durations
-(n x 1); every other array is a method keyword packed into the call's option words (the array form,
-survival/surv_member_words.mojo SURV_FORM_*), float64 exactly.
+THE INPUTS (core/schema/survival.json): float64, as the doors admit them (`admit_family_f64`). Every kind reads X
+and y AS GIVEN (its capabilities carry survival/surv_member_words.mojo SURV_AS_GIVEN: the door neither casts nor
+admits them) and reads them here as dense row-major float64 (`surv_cast_f64`: no copy of a float64 row-major view;
+any other numeric view widened once), so the values, and the event times' ties, are the caller's (audit-p3-n-surv:
+the lane's float64 cast in the door, its SHARED NEED R1-2, became this opt-in to the one AS GIVEN mechanism). y is the
+durations (n x 1; one value, or the column of a vector: Python's `_vec` refuses an (1, n) row); every other array is
+a method keyword packed into the call's option words (the array form, survival/surv_member_words.mojo SURV_FORM_*),
+float64 exactly, or a TEXT value's bytes (labels: strata, cluster; texts: label, ci_labels).
 
-NEW WORDS: KaplanMeierFitter [0] kind 0, [1] alpha, [2] ci_transform (survival/km.mojo KM_CI_*). CoxPHFitter [0] kind
-1, [1] alpha, [2] ties (survival/cox.mojo COX_EFRON 0 / COX_BRESLOW 1), [3] l1_ratio, [4] penalizer (a number), [5]
-penalizer's form, [6] its array count, [7] strata's form, [8] its array count; then strata's labels, then
-penalizer's array (the parameter order).
+NEW WORDS: KaplanMeierFitter [0] kind 0, [1] alpha, [2] ci_transform (survival/km.mojo KM_CI_*), [3] label given,
+[4] its byte count; then label's bytes. CoxPHFitter [0] kind 1, [1] alpha, [2] ties (survival/cox.mojo COX_EFRON 0 /
+COX_BRESLOW 1), [3] l1_ratio, [4] penalizer (a number), [5] penalizer's form, [6] its array count, [7] strata given,
+[8] its count (minus the byte count of TEXT labels); then strata's labels, then penalizer's array (the parameter
+order).
 
 THE OPTION WORDS of each method (core/schema/survival.json, the index is the pack word):
   KaplanMeierFitter.fit: [0] event_observed count, [1] timeline form, [2] count, [3] entry form, [4] count, [5]
-    weights form, [6] count, [7] alpha form, [8] alpha, [9] event_observed form; arrays: event_observed, timeline,
-    entry, weights. Reads (survival_function_at_times, cumulative_density_at_times, predict): [0] interpolate.
-  CoxPHFitter.fit: [0] event_observed count, [1] strata form, [2] count, [3] weights form, [4] count, [5] cluster form,
-    [6] count, [7] initial_point form, [8] count, [9] timeline form, [10] count, [11] entry form, [12] count, [13..17]
-    fit_options (survival/surv_member_words.mojo), [18] robust, [19] event_observed form; arrays in that order.
+    weights form, [6] count, [7] alpha form, [8] alpha, [9] label given, [10] its byte count, [11] ci_labels given,
+    [12] its byte count, [13] event_observed form (the HIGHEST word: the first array param writes it before any array
+    is appended); arrays: event_observed, timeline, entry, label, ci_labels, weights. Reads
+    (survival_function_at_times, cumulative_density_at_times, predict): [0] interpolate.
+  CoxPHFitter.fit: [0] event_observed count, [1] strata given, [2] count, [3] weights form, [4] count, [5] cluster
+    given, [6] count, [7] initial_point form, [8] count, [9] timeline form, [10] count, [11] entry form, [12] count,
+    [13..17] fit_options (survival/surv_member_words.mojo), [18] robust, [19] event_observed form; arrays in that order.
   CoxPHFitter predictions: [0] strata count, [1] strata form (predict_partial_hazard, _log_, _median, _expectation);
     predict_percentile [0] strata count, [1] strata form, [2] p; the curves [0] times count, [1] times value, [2]
     strata form, [3] strata count, [4] times form.
@@ -42,8 +49,12 @@ predict_log_partial_hazard 1, predict_cumulative_hazard 2, predict_survival_func
 predict_percentile 5, predict_expectation 6, log_likelihood_ratio_test 7 (no X: three outputs).
 
 FITTED BLOCKS (EXPORT / IMPORT): MEMBER_BLOCK_SCALARS (float64 words, SURV_*_S_* below), MEMBER_BLOCK_FAMILY + i the
-float64 arrays (SURV_KM_B_* / SURV_COX_B_*; a vector 1 x n, a matrix rows x cols), MEMBER_BLOCK_FAMILY +
+float64 arrays (SURV_KM_B_* / SURV_COX_B_*; a vector 1 x n, a matrix rows x cols) or a TEXT block (MEMBER_U8: UTF-8
+values each followed by a NUL, 1 x bytes: label_, ci_labels_, the TEXT strata classes), MEMBER_BLOCK_FAMILY +
 SURV_RESULT_BLOCK + j the last call's RESULT arrays (read right after the call by core/member_host_door.mojo).
+A refit that fails keeps the state's previous fit (the Python door raises before its PACK, so the old attributes
+stay); the door's record does the same (core/member_host_door.mojo `kept` is filled only when the member's FIT
+returns).
 
 LIFETIME: the state owns every fitted word (copied from the request's buffers); nothing points into a caller's
 buffer after FIT. THE GIL: MEMBER_GIL_DOOR (the doors released the GIL around the same RUN). The store is one process
@@ -53,7 +64,7 @@ n-sized step is the request's RUN, split over the host's cores or the device.
 from std.sys.info import size_of
 from std.memory import unsafe_memcpy, bitcast
 from core.member_abi import (
-    MemberCall, MemberMatrix, MEMBER_F64, MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT,
+    MemberCall, MemberMatrix, MEMBER_F64, MEMBER_U8, MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT,
     MEMBER_OP_PREDICT, MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT, MEMBER_OP_IMPORT, MEMBER_CAN_FIT, MEMBER_CAN_PREDICT,
     MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT, MEMBER_GIL_DOOR, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY,
     MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE, MEMBER_FAMILY_QUERY, MEMBER_FIT_OPTIONS, member_publish,
@@ -85,13 +96,13 @@ from survival.cox_door_run import (
 )
 from survival.native_abi import SURVIVAL_OP_DEVICE_RUN
 from survival.surv_member_words import (
-    SurvOptions, SurvTail, SurvLabels, surv_vec_check, surv_encode_labels, surv_fit_options_refuse, surv_copy,
-    SURV_FORM_SCALAR,
+    SurvOptions, SurvTail, SurvLabels, surv_vec_check, surv_encode_tail, surv_text_tail, surv_label_text,
+    surv_fit_options_refuse, surv_copy, surv_cast_f64, SURV_FORM_SCALAR, SURV_AS_GIVEN,
 )
 
 comptime SURV_KIND_KM = 0
 comptime SURV_KIND_COX = 1
-comptime SURV_KM_WORDS = 3
+comptime SURV_KM_WORDS = 5
 comptime SURV_COX_WORDS = 9
 
 #: KaplanMeierFitter's fitted arrays (MEMBER_BLOCK_FAMILY + i) and scalars
@@ -103,7 +114,9 @@ comptime SURV_KM_B_BAND = 4
 comptime SURV_KM_B_CDF_BAND = 5
 comptime SURV_KM_B_TABLE = 6
 comptime SURV_KM_B_MEDIAN_BAND = 7
-comptime SURV_KM_BLOCKS = 8
+comptime SURV_KM_B_LABEL = 8        # TEXT: label_ (fit's label, else the constructor's, else 'KM_estimate')
+comptime SURV_KM_B_CI_LABELS = 9    # TEXT: ci_labels_ (fit's ci_labels as given; no value: None)
+comptime SURV_KM_BLOCKS = 10
 comptime SURV_KM_S_MEDIAN = 0
 comptime SURV_KM_S_ALPHA = 1
 comptime SURV_KM_S_N = 2
@@ -126,6 +139,11 @@ comptime SURV_COX_B_MEAN = 12
 comptime SURV_COX_B_STD = 13
 comptime SURV_COX_B_SCORE = 14
 comptime SURV_COX_BLOCKS = 15
+#: the TEXT strata classes of a fit on TEXT strata labels (a block after the shared Cox blocks, so FineGrayFitter's
+#: causes_ keeps FAMILY + 15; FAMILY + 16 is read by CoxPHFitter only): strata_ answers it in place of the float64
+#: block SURV_COX_B_STRATA (empty for such a fit)
+comptime SURV_COX_B_STRATA_TEXT = 16
+comptime SURV_COX_OWN_BLOCKS = 17
 comptime SURV_COX_S_LOGLIK = 0
 comptime SURV_COX_S_LL_NULL = 1
 comptime SURV_COX_S_AIC = 2
@@ -163,37 +181,61 @@ comptime SURV_Q_COX_LR_TEST = 7
 
 comptime _CHUNK = 256
 comptime _INDEX_SPAN = 16777216
-comptime _CAPABILITIES = MEMBER_CAN_FIT | MEMBER_CAN_PREDICT | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT | MEMBER_GIL_DOOR
+comptime _CAPABILITIES = (MEMBER_CAN_FIT | MEMBER_CAN_PREDICT | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT | MEMBER_GIL_DOOR
+                          | SURV_AS_GIVEN)
 
 
 # ---------------------------------------------------------------- the fitted words of one state
 
 
+comptime _TEXT_COLS = -1  # SurvFitBlocks.cols of a TEXT block
+
+
 struct SurvFitBlocks(Copyable, Movable, Defaultable):
-    """A fit's words: float64 arrays (`cols[i]` 0: a vector, else a matrix of that many columns) and scalars."""
+    """A fit's words: float64 arrays (`cols[i]` 0: a vector, else a matrix of that many columns), TEXT blocks
+    (`cols[i]` _TEXT_COLS: `texts[i]` UTF-8 values each followed by a NUL) and scalars."""
     var blocks: List[List[Float64]]
+    var texts: List[List[UInt8]]
     var cols: List[Int]
     var scalars: List[Float64]
 
     def __init__(out self):
         self.blocks = List[List[Float64]]()
+        self.texts = List[List[UInt8]]()
         self.cols = List[Int]()
         self.scalars = List[Float64]()
 
     def __init__(out self, count: Int, scalars: Int):
         self.blocks = List[List[Float64]]()
+        self.texts = List[List[UInt8]]()
         self.cols = List[Int]()
         for _ in range(count):  # small-loop(the family's fitted arrays: a dozen)
             self.blocks.append(List[Float64]())
+            self.texts.append(List[UInt8]())
             self.cols.append(0)
         self.scalars = List[Float64](length=scalars, fill=0.0)
 
-    def put(mut self, at: Int, var words: List[Float64], cols: Int):
+    def _grow(mut self, at: Int):
         while len(self.blocks) <= at:  # small-loop(the family's fitted arrays)
             self.blocks.append(List[Float64]())
+            self.texts.append(List[UInt8]())
             self.cols.append(0)
+
+    def put(mut self, at: Int, var words: List[Float64], cols: Int):
+        self._grow(at)
         self.blocks[at] = words^
+        self.texts[at] = List[UInt8]()
         self.cols[at] = cols
+
+    def put_text(mut self, at: Int, var text: List[UInt8]):
+        """TEXT block `at`: `text` the values each followed by a NUL (empty: no value, Python's None)."""
+        self._grow(at)
+        self.blocks[at] = List[Float64]()
+        self.texts[at] = text^
+        self.cols[at] = _TEXT_COLS
+
+    def is_text(self, at: Int) -> Bool:
+        return at < len(self.cols) and self.cols[at] == _TEXT_COLS
 
     def ptr(self, at: Int) -> F64P:
         return F64P(unsafe_from_address=Int(self.blocks[at].unsafe_ptr()))
@@ -202,9 +244,16 @@ struct SurvFitBlocks(Copyable, Movable, Defaultable):
         return len(self.blocks[at])
 
     def view(self, at: Int) -> MemberMatrix:
-        """Array `at` as a host view the state owns (a vector 1 x n)."""
-        var n = len(self.blocks[at])
+        """Block `at` as a host view the state owns (a vector 1 x n; a TEXT block 1 x its bytes, MEMBER_U8)."""
         var c = self.cols[at]
+        if c == _TEXT_COLS:
+            var bytes = len(self.texts[at])
+            # an empty block is 0 x 0 (an empty list's address may be 0: a 1 x 0 view of it would be refused as a
+            # NULL source with rows when a save or a set_params walk imports it back)
+            return MemberMatrix(Int(self.texts[at].unsafe_ptr()), 1 if bytes > 0 else 0, bytes, MEMBER_U8)
+        var n = len(self.blocks[at])
+        if n == 0:
+            return MemberMatrix(Int(self.blocks[at].unsafe_ptr()), 0, 0, MEMBER_F64)
         if c <= 0:
             return MemberMatrix(Int(self.blocks[at].unsafe_ptr()), 1, n, MEMBER_F64)
         return MemberMatrix(Int(self.blocks[at].unsafe_ptr()), n // c, c, MEMBER_F64)
@@ -346,15 +395,16 @@ def surv_matrix(x: MemberMatrix, who: String) raises -> Tuple[Int, Int]:
 
 
 def surv_durations(y: MemberMatrix, who: String) raises -> Int:
-    """The durations (y float64, one value per subject: n x 1, or 1 x n, the two forms a C vector takes, the second
-    the conformance case's y-only form): one-dimensional and finite (`_vec`'s words); their count."""
+    """The durations (y float64, read as given: one value per subject, n x 1, the form every adapter gives a vector):
+    one-dimensional and finite (bindings/survival_unpack.mojo `_vec`'s rule and words: a 1-D input or an (n, 1)
+    column; an (1, n) row of several values is refused, as Python refuses it); their count."""
     if not y.given():
         return 0
-    if y.cols != 1 and y.rows != 1:
+    if y.cols != 1:
         raise Error("ValueError: " + who + ": durations must be one-dimensional")
     if y.dtype != MEMBER_F64 or y.offset != 0:
         raise Error("TypeError: mojolearn core: a " + who + " member reads the durations as float64")
-    var n = y.rows * y.cols
+    var n = y.rows
     surv_vec_check(F64P(unsafe_from_address=y.data), n, who, "durations")
     return n
 
@@ -427,6 +477,7 @@ struct SurvCoxInputs(Movable):
     var k: Int
     var codes: List[Int32]
     var strata_classes: List[Float64]
+    var strata_text: List[UInt8]  # TEXT strata labels: the classes, each followed by a NUL (empty: numeric labels)
     var has_cluster: Bool
     var cluster: List[Int32]
     var n_clusters: Int
@@ -457,6 +508,7 @@ struct SurvCoxInputs(Movable):
         self.k = 1
         self.codes = List[Int32](length=1, fill=Int32(0))
         self.strata_classes = List[Float64]()
+        self.strata_text = List[UInt8]()
         self.has_cluster = False
         self.cluster = List[Int32](length=1, fill=Int32(0))
         self.n_clusters = 0
@@ -475,12 +527,14 @@ struct SurvCoxInputs(Movable):
         self.max_steps = 500
 
 
-def surv_cox_admit_data(mut inp: SurvCoxInputs, x: MemberMatrix, t: F64P, n_t: Int, events: SurvTail,
+def surv_cox_admit_data(mut inp: SurvCoxInputs, x: MemberMatrix, y: MemberMatrix, events: SurvTail,
                         weights: SurvTail, strata: SurvTail, cluster: SurvTail, initial: SurvTail,
                         timeline: SurvTail, entry: SurvTail, options: SurvOptions, options_at: Int) raises:
     """THE COX ADMISSION from X on (bindings/survival_cox_door.mojo `cox_fit_admit` :233-328, its order and words,
-    `inp.who` naming the estimator): X, the durations, the events (0 / 1), the weights, the strata and cluster labels
-    (encoded across the host's cores), initial_point, the timeline (sorted), the entry times, fit_options (the hook's
+    `inp.who` naming the estimator): X, the durations (`y`, n x 1 float64: their shape and finite test AFTER X's, as
+    the door reads them; audit-p3-n-surv: they were read before X, so a non-finite X beside a bad durations array was
+    refused for the durations), the events (0 / 1), the weights, the strata and cluster labels (numbers or TEXT,
+    encoded across the host's cores), initial_point, the timeline (sorted), the entry times, fit_options (the hook's
     words at `options_at`). The constructor's checks (alpha, ties, the baseline, the knots, l1_ratio) ran at the fit
     stage before (core/schema/survival.json); the penalizer is the caller's (`surv_penalties`), after these."""
     var who = inp.who.copy()
@@ -491,7 +545,8 @@ def surv_cox_admit_data(mut inp: SurvCoxInputs, x: MemberMatrix, t: F64P, n_t: I
         raise Error("ValueError: " + who + ": X must hold at least one covariate (column)")
     if n < 2:
         raise Error("ValueError: " + who + ": X must hold at least two subjects")
-    surv_vec_check(t, n_t, who, "durations")
+    var n_t = surv_durations(y, who)
+    var t = F64P(unsafe_from_address=y.data)
     if n_t != n:
         raise Error("ValueError: " + who + ": durations has " + String(n_t) + " values for " + String(n) + " rows")
     inp.n = n
@@ -512,22 +567,23 @@ def surv_cox_admit_data(mut inp: SurvCoxInputs, x: MemberMatrix, t: F64P, n_t: I
     else:
         inp.w = Int(inp.ones.unsafe_ptr())
     if strata.given():
-        var labels = surv_encode_labels(strata.ptr(), strata.count)
-        if strata.count != n:
-            raise Error("ValueError: " + who + ": strata has " + String(strata.count) + " labels for " + String(n)
+        var labels = surv_encode_tail(strata, who)
+        if labels.n != n:
+            raise Error("ValueError: " + who + ": strata has " + String(labels.n) + " labels for " + String(n)
                 + " rows")
         inp.has_strata = True
-        inp.k = len(labels.classes)
+        inp.k = labels.count()
         # swapped out of the aggregate, never a nested move (AGENTS.md part 6)
         swap(inp.codes, labels.codes)
         swap(inp.strata_classes, labels.classes)
+        swap(inp.strata_text, labels.text)
     if cluster.given():
-        var labels = surv_encode_labels(cluster.ptr(), cluster.count)
-        if cluster.count != n:
-            raise Error("ValueError: " + who + ": cluster has " + String(cluster.count) + " labels for " + String(n)
+        var labels = surv_encode_tail(cluster, who)
+        if labels.n != n:
+            raise Error("ValueError: " + who + ": cluster has " + String(labels.n) + " labels for " + String(n)
                 + " rows")
         inp.has_cluster = True
-        inp.n_clusters = len(labels.classes)
+        inp.n_clusters = labels.count()
         swap(inp.cluster, labels.codes)
     inp.beta0 = List[Float64](length=p, fill=0.0)
     if initial.given():
@@ -687,9 +743,22 @@ def surv_cox_fit(inp: SurvCoxInputs, on_cpu: Bool, entry: EntryRef, events: Int)
     return fit^
 
 
+def _fitted_text_offsets(text: List[UInt8]) -> List[Int]:
+    """The first byte of every NUL-ended value of a TEXT block (once per read given TEXT strata)."""
+    var starts = List[Int]()
+    var at = 0
+    while at < len(text):  # small-loop(the bytes of the fitted strata classes: a handful of labels)
+        starts.append(at)
+        while at < len(text) and text[at] != 0:  # small-loop(one class's bytes)
+            at += 1
+        at += 1
+    return starts^
+
+
 def surv_cox_strata_codes(fit: SurvFitBlocks, given: SurvTail, m: Int, who: String) raises -> List[Int32]:
     """The fitted stratum of every row to predict (bindings/survival_cox_door.mojo `_strata_codes`): 0 without strata;
-    the given labels mapped to `strata_` (every given label must be a fitted one)."""
+    the given labels (numbers or TEXT, as fitted) mapped to `strata_` (every given label must be a fitted one, its
+    repr in the refusal as Python's: a TEXT label quoted)."""
     var out = List[Int32](length=max(m, 1), fill=Int32(0))
     var stratified = fit.scalars[SURV_COX_S_STRATIFIED] != 0.0
     if not stratified:
@@ -698,23 +767,33 @@ def surv_cox_strata_codes(fit: SurvFitBlocks, given: SurvTail, m: Int, who: Stri
         return out^
     if not given.given():
         raise Error("ValueError: " + who + ": the model was fitted with strata; pass the stratum of every row")
-    var labels = surv_encode_labels(given.ptr(), given.count)
-    if given.count != m:
-        raise Error("ValueError: " + who + ": strata has " + String(given.count) + " labels for " + String(m)
+    var labels = surv_encode_tail(given, who)
+    if labels.n != m:
+        raise Error("ValueError: " + who + ": strata has " + String(labels.n) + " labels for " + String(m)
             + " rows")
-    var kk = len(labels.classes)
+    var kk = labels.count()
     var mapped = List[Int32](length=max(kk, 1), fill=Int32(0))
+    var fitted_text = fit.is_text(SURV_COX_B_STRATA_TEXT) and len(fit.texts[SURV_COX_B_STRATA_TEXT]) > 0
     var fitted = fit.ptr(SURV_COX_B_STRATA)
     var fitted_k = fit.count(SURV_COX_B_STRATA)
+    var starts = List[Int]()
+    if fitted_text:
+        starts = _fitted_text_offsets(fit.texts[SURV_COX_B_STRATA_TEXT])
+        fitted_k = len(starts)
     for c in range(kk):  # small-loop(the given stratum labels: one lookup each among the fitted ones)
         var found = -1
         for f in range(fitted_k):  # small-loop(the fitted strata)
-            if fitted[f] == labels.classes[c]:
+            var same = False
+            if fitted_text and labels.is_text():
+                same = labels.same_text(c, fit.texts[SURV_COX_B_STRATA_TEXT], starts[f])
+            elif not fitted_text and not labels.is_text():
+                same = fitted[f] == labels.classes[c]
+            if same:
                 found = f
                 break
         if found < 0:
-            raise Error("ValueError: " + who + ": stratum " + surv_label_repr(labels.classes[c])
-                + " was not seen in fit")
+            var shown = ("'" + labels.text_class(c) + "'") if labels.is_text() else surv_label_repr(labels.classes[c])
+            raise Error("ValueError: " + who + ": stratum " + shown + " was not seen in fit")
         mapped[c] = Int32(found)
     if m > 0:
         cox_remap_strata(Int(labels.codes.unsafe_ptr()), Int(mapped.unsafe_ptr()), Int(out.unsafe_ptr()), m)
@@ -733,11 +812,13 @@ def _km_fit(slot: _SlotPtr, call: _CallPtr) raises:
     if call[].x.given():
         raise Error("TypeError: mojolearn core: KaplanMeierFitter.fit takes the durations (y), not X")
     var opts = surv_options(call)
-    var tails: List[Int] = [0, 2, 4, 6]
+    var tails: List[Int] = [0, 2, 4, 10, 12, 6]
     opts.begin(tails)
-    var ev = opts.tail(9, 0, -1)
+    var ev = opts.tail(13, 0, -1)
     var tl = opts.tail(1, 2, -1)
     var en = opts.tail(3, 4, -1)
+    var label = opts.tail(9, 10, -1)
+    var ci_labels = opts.tail(11, 12, -1)
     var wt = opts.tail(5, 6, -1)
     var n = surv_durations(call[].y, who)
     if n < 1:
@@ -816,6 +897,14 @@ def _km_fit(slot: _SlotPtr, call: _CallPtr) raises:
     fit.scalars[SURV_KM_S_ALPHA] = alpha
     fit.scalars[SURV_KM_S_N] = Float64(n)
     _ = len(out)
+    # label_: fit's label, else the constructor's, else 'KM_estimate'; ci_labels_: fit's as given (no value: None)
+    # (bindings/survival_native_door.mojo:127-131, :196-197)
+    var ctor = surv_new_words(slot)
+    var ctor_tails: List[Int] = [4]
+    ctor.begin(ctor_tails)
+    var ctor_label = ctor.tail(3, 4, -1)
+    fit.put_text(SURV_KM_B_LABEL, surv_label_text(label, ctor_label, "KM_estimate"))
+    fit.put_text(SURV_KM_B_CI_LABELS, surv_text_tail(ci_labels)[0].copy())
     slot[].fit = fit^
     slot[].result = SurvFitBlocks()
     slot[].fitted = True
@@ -895,12 +984,12 @@ def _cox_fit(slot: _SlotPtr, call: _CallPtr) raises:
     inp.alpha = slot[].params[1]
     inp.ties = Int(slot[].params[2])
     inp.l1 = slot[].params[3]
-    var n_t = surv_durations(call[].y, who)
-    var t = F64P(unsafe_from_address=call[].y.data)
     inp.robust = opts.flag(18)
-    surv_cox_admit_data(inp, call[].x, t, n_t, ev, wt, strata, cl, ip, tl, en, opts, 13)
+    surv_cox_admit_data(inp, call[].x, call[].y, ev, wt, strata, cl, ip, tl, en, opts, 13)
     inp.pen = surv_penalties(Int(ctor.word(5)), ctor.word(4), pen_tail, inp.p, who)
     var fit = surv_cox_fit(inp, call[].on_cpu(), call[].route.entry, 0)
+    # CoxPHFitter's own block: the TEXT strata classes (empty for numeric strata or none)
+    fit.put_text(SURV_COX_B_STRATA_TEXT, inp.strata_text.copy())
     slot[].fit = fit^
     slot[].result = SurvFitBlocks()
     slot[].fitted = True
@@ -919,6 +1008,10 @@ def surv_cox_predict_into(fit: SurvFitBlocks, x: MemberMatrix, kind: Int, q: Flo
         raise Error("ValueError: " + who + ": X has " + String(shape[1]) + " columns; the model was fitted with "
             + String(p))
     var strata_codes = surv_cox_strata_codes(fit, strata, m, who)
+    if kind == COX_PERCENTILE and not (q >= 0.0 and q <= 1.0):
+        # p's range after X and the strata, where the door checks it (bindings/survival_cox_door.mojo:584-587;
+        # audit-p3-n-surv: it was checked before X)
+        raise Error("ValueError: " + who + ": p must be in [0, 1]")
     var curve = kind == COX_CUMULATIVE_HAZARD or kind == COX_SURVIVAL_FUNCTION
     var times_address = Int(fit.ptr(SURV_COX_B_TIMELINE))
     var nt = fit.count(SURV_COX_B_TIMELINE)
@@ -1003,9 +1096,7 @@ def _cox_predict(slot: _SlotPtr, call: _CallPtr, query: Int) raises:
         opts.begin(tails)
         strata = opts.tail(1, 0, -1)
         if kind == COX_PERCENTILE:
-            q = opts.word(2) if opts.count > 2 else 0.5  # no keyword given: p's default
-            if not (q >= 0.0 and q <= 1.0):
-                raise Error("ValueError: CoxPHFitter: p must be in [0, 1]")
+            q = opts.word(2) if opts.count > 2 else 0.5  # no keyword given: p's default (its range: below)
     slot[].result = surv_cox_predict_into(slot[].fit, call[].x, kind, q, times, strata, who, call[].on_cpu(),
                                           call[].route.entry)
 
@@ -1020,13 +1111,17 @@ def surv_export(fit: SurvFitBlocks, result: SurvFitBlocks, fitted: Bool, mut cal
         raise Error("NotFittedError: this " + who + " member is not fitted yet")
     var block = call.block
     var count = 1 + len(fit.blocks)
-    if (call.flags & MEMBER_BLOCK_BY_INDEX) != 0:
+    var by_index = (call.flags & MEMBER_BLOCK_BY_INDEX) != 0
+    if by_index:
         if block < 0 or block >= count:
             raise Error("member ABI: a " + who + " member has " + String(count) + " fitted blocks")
         block = MEMBER_BLOCK_SCALARS if block == 0 else MEMBER_BLOCK_FAMILY + block - 1
     if block == MEMBER_BLOCK_SCALARS:
         call.dst = MemberMatrix(Int(fit.scalars.unsafe_ptr()), 1, len(fit.scalars), MEMBER_F64)
-    elif block >= MEMBER_BLOCK_FAMILY + SURV_RESULT_BLOCK and block < MEMBER_BLOCK_FAMILY + SURV_RESULT_BLOCK + SURV_RESULTS:
+    elif (not by_index and block >= MEMBER_BLOCK_FAMILY + SURV_RESULT_BLOCK
+          and block < MEMBER_BLOCK_FAMILY + SURV_RESULT_BLOCK + SURV_RESULTS):
+        # a named read of the last call's RESULT (a by-index walk reads the FITTED blocks only: a fit with more than
+        # SURV_RESULT_BLOCK blocks, CauseSpecificCoxFitter's per-cause models, is walked whole; audit-p3-n-surv)
         var j = block - MEMBER_BLOCK_FAMILY - SURV_RESULT_BLOCK
         if j >= len(result.blocks):
             raise Error("member ABI: a " + who + " member's last call kept no result " + String(j))
@@ -1044,10 +1139,19 @@ def surv_import(mut fit: SurvFitBlocks, mut fitted: Bool, mut call: MemberCall, 
     """Copy one block in (float64; a 1 x n view is a vector); MEMBER_IMPORT_DONE completes the state: every array
     and the scalars of its kind present."""
     var x = call.x
-    if call.block == MEMBER_BLOCK_SCALARS or (call.block >= MEMBER_BLOCK_FAMILY
-                                              and call.block < MEMBER_BLOCK_FAMILY + blocks):
+    if call.block >= MEMBER_BLOCK_FAMILY and call.block < MEMBER_BLOCK_FAMILY + blocks and x.dtype == MEMBER_U8:
+        # a TEXT block (label_, ci_labels_, the TEXT strata classes): its UTF-8 values as exported (none: empty)
+        var bytes = x.rows * x.cols if (x.data != 0 and x.rows > 0 and x.cols > 0) else 0
+        var text = List[UInt8](length=bytes, fill=UInt8(0))
+        if bytes > 0:
+            unsafe_memcpy(dest=text.unsafe_ptr(), src=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=x.data),
+                          count=bytes)
+        fitted = False
+        fit.put_text(call.block - MEMBER_BLOCK_FAMILY, text^)
+    elif call.block == MEMBER_BLOCK_SCALARS or (call.block >= MEMBER_BLOCK_FAMILY
+                                                and call.block < MEMBER_BLOCK_FAMILY + blocks):
         if x.rows > 0 and not x.dense_host(MEMBER_F64):
-            raise Error("member ABI: a " + who + " block is dense host float64")
+            raise Error("member ABI: a " + who + " block is dense host float64 (a TEXT block: host bytes)")
         var words = surv_copy(F64P(unsafe_from_address=x.data), x.rows * x.cols if x.rows > 0 else 0)
         fitted = False
         if call.block == MEMBER_BLOCK_SCALARS:
@@ -1068,6 +1172,35 @@ def _who(kind: Int) -> String:
     return String("KaplanMeierFitter") if kind == SURV_KIND_KM else String("CoxPHFitter")
 
 
+def _survival_run(slot: _SlotPtr, call: _CallPtr, operation: Int, kind: Int) raises:
+    """FIT or PREDICT of one state, X and y already read as float64 (`_survival_member`). A FIT that raises keeps
+    the previous fit (module note: each fit writes the slot only at its end)."""
+    if operation == MEMBER_OP_FIT:
+        if call[].fit_output != 0:
+            member_unsupported(_who(kind), call[].fit_output)
+        if call[].weights.rows > 0:
+            raise Error("TypeError: mojolearn core: " + _who(kind) + ".fit takes its weights as the keyword weights")
+        if kind == SURV_KIND_KM:
+            _km_fit(slot, call)
+        else:
+            _cox_fit(slot, call)
+        return
+    var query = call[].block if (call[].flags & MEMBER_FAMILY_QUERY) != 0 else -1
+    if kind == SURV_KIND_KM:
+        var at = KM_AT_SURVIVAL
+        if query == SURV_Q_KM_CDF:
+            at = KM_AT_CDF
+        elif query == SURV_Q_KM_PERCENTILE:
+            at = KM_AT_PERCENTILE
+        elif query == SURV_Q_KM_AT_RISK:
+            at = KM_AT_RISK_COUNTS
+        elif query != -1 and query != SURV_Q_KM_SURVIVAL:
+            raise Error("RuntimeError: unknown Kaplan-Meier read " + String(query))
+        _km_at(slot, call, at)
+    else:
+        _cox_predict(slot, call, query)
+
+
 def _survival_member(operation: Int, address: Int) raises -> Int:
     var call = _CallPtr(unsafe_from_address=address)
     if operation == MEMBER_OP_CAPABILITIES:
@@ -1078,8 +1211,9 @@ def _survival_member(operation: Int, address: Int) raises -> Int:
         var words = F64P(unsafe_from_address=call[].params)
         var kind = Int(words[0])
         if kind == SURV_KIND_KM:
-            if call[].param_count != SURV_KM_WORDS:
-                raise Error("member ABI: a KaplanMeierFitter member takes " + String(SURV_KM_WORDS) + " words")
+            if call[].param_count < SURV_KM_WORDS:
+                raise Error("member ABI: a KaplanMeierFitter member takes at least " + String(SURV_KM_WORDS)
+                    + " words")
         elif kind == SURV_KIND_COX:
             if call[].param_count < SURV_COX_WORDS:
                 raise Error("member ABI: a CoxPHFitter member takes at least " + String(SURV_COX_WORDS) + " words")
@@ -1096,35 +1230,32 @@ def _survival_member(operation: Int, address: Int) raises -> Int:
         member_unsupported("survival", operation)
     var slot = _SlotPtr(unsafe_from_address=_lookup(call[].state, False))
     var kind = slot[].kind
-    if operation == MEMBER_OP_FIT:
-        if call[].fit_output != 0:
-            member_unsupported(_who(kind), call[].fit_output)
-        if call[].weights.rows > 0:
-            raise Error("TypeError: mojolearn core: " + _who(kind) + ".fit takes its weights as the keyword weights")
-        slot[].fitted = False
-        if kind == SURV_KIND_KM:
-            _km_fit(slot, call)
-        else:
-            _cox_fit(slot, call)
-    elif operation == MEMBER_OP_PREDICT:
-        var query = call[].block if (call[].flags & MEMBER_FAMILY_QUERY) != 0 else -1
-        if kind == SURV_KIND_KM:
-            var at = KM_AT_SURVIVAL
-            if query == SURV_Q_KM_CDF:
-                at = KM_AT_CDF
-            elif query == SURV_Q_KM_PERCENTILE:
-                at = KM_AT_PERCENTILE
-            elif query == SURV_Q_KM_AT_RISK:
-                at = KM_AT_RISK_COUNTS
-            elif query != -1 and query != SURV_Q_KM_SURVIVAL:
-                raise Error("RuntimeError: unknown Kaplan-Meier read " + String(query))
-            _km_at(slot, call, at)
-        else:
-            _cox_predict(slot, call, query)
+    if operation == MEMBER_OP_FIT or operation == MEMBER_OP_PREDICT:
+        # X and y AS GIVEN (SURV_AS_GIVEN): read here as dense row-major float64, no copy of a float64 row-major view;
+        # the caller's views are put back after the call (the door reads its own call words after the member)
+        var given_x = call[].x
+        var given_y = call[].y
+        var x_held = List[Float64]()
+        var y_held = List[Float64]()
+        call[].x = surv_cast_f64(given_x, x_held)
+        call[].y = surv_cast_f64(given_y, y_held)
+        try:
+            _survival_run(slot, call, operation, kind)
+        finally:
+            call[].x = given_x
+            call[].y = given_y
+        _ = len(x_held)  # read through the views above until the call returned
+        _ = len(y_held)
     elif operation == MEMBER_OP_EXPORT:
+        if (kind == SURV_KIND_COX and call[].block == MEMBER_BLOCK_FAMILY + SURV_COX_B_STRATA
+                and (call[].flags & MEMBER_BLOCK_BY_INDEX) == 0 and slot[].fit.is_text(SURV_COX_B_STRATA_TEXT)
+                and len(slot[].fit.texts[SURV_COX_B_STRATA_TEXT]) > 0):
+            # strata_ of a fit on TEXT strata labels: the TEXT classes (Python's strata_ of str), not the empty
+            # float64 block (a by-index walk still carries both blocks)
+            call[].block = MEMBER_BLOCK_FAMILY + SURV_COX_B_STRATA_TEXT
         surv_export(slot[].fit, slot[].result, slot[].fitted, call[], _who(kind))
     elif operation == MEMBER_OP_IMPORT:
-        var blocks = SURV_KM_BLOCKS if kind == SURV_KIND_KM else SURV_COX_BLOCKS
+        var blocks = SURV_KM_BLOCKS if kind == SURV_KIND_KM else SURV_COX_OWN_BLOCKS
         var scalars = SURV_KM_SCALARS if kind == SURV_KIND_KM else SURV_COX_SCALARS
         surv_import(slot[].fit, slot[].fitted, call[], blocks, scalars, _who(kind))
     else:
