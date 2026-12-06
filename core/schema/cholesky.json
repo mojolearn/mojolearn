@@ -13,9 +13,9 @@
       "signature": ["jitter", "*", "numeric_mode", "device"],
       "words": 4,
       "fixed": {"0": 0.0},
-      "route_words": {"1": "the route's profile word", "2": "the route's profile word", "3": "jitter=None: the profile's fixed ridge (FILE FIX none_from_route profile_jitter; pass 2's route row writes it only when jitter is None)"},
+      "route_words": {"1": "the route's image word (it carries jitter's none flag until the route row reads it)", "2": "the route's linalg record word", "3": "jitter=None: the profile's fixed ridge (FILE FIX none_from_route profile_jitter; pass 2's route row writes it only when jitter is None)"},
       "params": [
-        {"name": "jitter", "type": "number", "default": null, "none": "nan", "pack": {"word": 3}, "note": "None: the route's profile ridge (route_words 3, C20): None packs NaN (\"none\", lane fam2-e: 0.0 is a jitter of its own, so None needs a word no number packs), which core/member_route_rows_fam2e.mojo `fam2e_route_words` replaces with the table's ridge.",
+        {"name": "jitter", "type": "number", "default": null, "none_flag_word": 1, "pack": {"word": 3}, "note": "None: the route's profile ridge (route_words 3, C20). None and 0.0 both pack 0.0 into word 3, so the pack modifier none_flag_word 1 (spec 0.8) tells them apart: word 1 is 1 when a jitter is given, 0 for None; core/member_route_rows_fam2e.mojo `fam2e_route_words` reads it before writing the image word there and writes the table's ridge into word 3 only for None. A given jitter keeps its value, NaN included (the Python door factors with it), so no value is a sentinel (audit lane afam2-e: replaces fam2-e's \"none\": \"nan\").",
          "kind_texts": ["", "", "TypeError: mojolearn Cholesky: jitter must be a float, 0.0 or None", "TypeError: mojolearn Cholesky: jitter must be a float, 0.0 or None", ""],
          "stage": "construct", "value": "float|None", "doc": "Ridge added to the diagonal before factoring; None uses the profile's fixed ridge, 0.0 adds none."},
         {"name": "numeric_mode", "type": "mode", "default": null,
