@@ -574,12 +574,15 @@ def _import(slot: _Slot, call: _Call) raises:
         for i in range(4):  # driver-loop: four scalar words
             slot[].scalars[i] = source[i]
     elif call[].block == _BLOCK_LABELS:
-        if not call[].x.dense_host(MEMBER_I32):
-            raise Error("member ABI: the KMeans labels block is a host int32 vector")
         var count = call[].x.rows * call[].x.cols
+        # a state that holds no labels (an import without them) exports the block empty: its SAVE walk carries it
+        # so, and the restore takes it so (lane SFIX-RESTORE)
+        if count > 0 and not call[].x.dense_host(MEMBER_I32):
+            raise Error("member ABI: the KMeans labels block is a host int32 vector")
         slot[].labels = List[Int32](length=count, fill=0)
-        unsafe_memcpy(dest=slot[].labels.unsafe_ptr(),
-            src=MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=call[].x.data), count=count)
+        if count > 0:
+            unsafe_memcpy(dest=slot[].labels.unsafe_ptr(),
+                src=MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=call[].x.data), count=count)
     elif call[].block != 0 or (call[].flags & MEMBER_IMPORT_DONE) == 0:
         raise Error("member ABI: a KMeans member has no fitted block " + String(call[].block))
     if (call[].flags & MEMBER_IMPORT_DONE) == 0:
