@@ -30,6 +30,24 @@
                 {"name": "ess_tail", "values": [8.0], "tolerance": 0}]},
     {"function": "bayes.summary", "fixture": "bindings/bayes_diag_door.mojo:136-137 (_draws: a non-finite draw)",
      "arrays": [{"key": "data", "dtype": "F64", "shape": [2, 4, 1], "rows": 2, "cols": 4, "data": [1.0, "nan", 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]}],
-     "refusal": "ValueError: mojolearn.bayes.summary: data must be finite (NaN or infinity found)"}
+     "refusal": "ValueError: mojolearn.bayes.summary: data must be finite (NaN or infinity found)"},
+    {"function": "standard_bins", "fixture": "bindings/mojolearn/geostat.py:129-131 (the docstring's example: standard_bins(max_dist=2.0, bin_no=2) is [0.0, 1.0, 2.0])",
+     "values": [{"key": "max_dist", "kind": "float", "number": 2.0}, {"key": "bin_no", "kind": "int", "integer": 2}],
+     "expect": [{"name": "edges", "values": [0.0, 1.0, 2.0], "tolerance": 0}]},
+    {"function": "standard_bins", "fixture": "bindings/geostat_door.mojo:255 (pos needed when max_dist or bin_no comes from the points)",
+     "values": [{"key": "bin_no", "kind": "int", "integer": 2}],
+     "refusal": "ValueError: standard_bins: pos is needed unless max_dist and bin_no are both given"},
+    {"function": "vario_estimate", "fixture": "bindings/mojolearn/geostat.py:88-92 (the docstring's example, gamma[0] = 0.5) and the Matheron definition on the pairs i < j: distance 1 (three pairs, each squared difference 1): 0.5; distance 2 (two pairs, differences 0): 0; centres (0.5 + 1.5) / 2 = 1 and (1.5 + 2.5) / 2 = 2; counts 3 and 2",
+     "values": [{"key": "return_counts", "kind": "bool", "integer": 1}],
+     "arrays": [{"key": "pos", "dtype": "F64", "rows": 1, "cols": 4, "data": [0.0, 1.0, 2.0, 3.0]},
+                {"key": "field", "dtype": "F64", "rows": 4, "cols": 0, "data": [0.0, 1.0, 0.0, 1.0]},
+                {"key": "bin_edges", "dtype": "F64", "rows": 3, "cols": 0, "data": [0.5, 1.5, 2.5]}],
+     "expect": [{"name": "bin_center", "values": [1.0, 2.0], "tolerance": 0}, {"name": "gamma", "values": [0.5, 0.0], "tolerance": 0},
+                {"name": "counts", "values": [3.0, 2.0], "tolerance": 0}]},
+    {"function": "vario_estimate", "fixture": "bindings/geostat_door.mojo:270-271 (sampling_size refused by name before any work)",
+     "values": [{"key": "sampling_size", "kind": "int", "integer": 2}],
+     "arrays": [{"key": "pos", "dtype": "F64", "rows": 1, "cols": 4, "data": [0.0, 1.0, 2.0, 3.0]},
+                {"key": "field", "dtype": "F64", "rows": 4, "cols": 0, "data": [0.0, 1.0, 0.0, 1.0]}],
+     "refusal": "ValueError: vario_estimate: sampling_size (a random subset of the points) is not available; pass the points to use"}
   ]
 }
