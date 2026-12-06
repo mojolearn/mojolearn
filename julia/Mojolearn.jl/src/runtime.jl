@@ -1497,8 +1497,9 @@ function _call!(m, h, op::Int64, flags::Int64, xa, ya, wa, kw::_Named, out, oc, 
     xd, yd, wd = xa.data, ya.data, wa.data
     rows = out === nothing ? 0 : size(out, 1)      # the rows the core answered (the two-call protocol)
     vp = value === nothing ? Ptr{Float64}(C_NULL) : value
-    notes = Tuple{String,Int64}[]      # the RESULT's warnings (ABI 11), raised after the call, outside the lock
-    got = _serially(m) do
+    # (got, notes): the call's value and, when it kept a RESULT, that RESULT's warnings (ABI 11), raised after the call,
+    # outside the lock; a call without a RESULT allocates nothing for them
+    got, notes = _serially(m) do
         GC.@preserve xd yd wd out value begin
             if isempty(kw.keys) && !want_result && xd !== nothing
                 rc = ccall(_fp_member_call[], Int64,
@@ -1507,7 +1508,7 @@ function _call!(m, h, op::Int64, flags::Int64, xa, ya, wa, kw::_Named, out, oc, 
                            m.family, h, op, _ptr(xa), xa.rows, xa.cols, xa.dtype, _ptr(ya), ya.rows, ya.cols, ya.dtype,
                            _ptr(wa), wa.rows, wa.dtype, _data_ptr(out), rows, oc, dst_dtype, flags, vp)
                 _check("call", rc)
-                return nothing
+                return nothing, nothing
             else
                 shape = Int64[rows, oc]
                 ndst = out === nothing ? 0 : 1
@@ -1535,17 +1536,17 @@ function _call!(m, h, op::Int64, flags::Int64, xa, ya, wa, kw::_Named, out, oc, 
                 # the RESULT the call kept (a method whose outputs are one): its fields read by name, then freed; a
                 # result kept by any other method is freed at once
                 r = result[]
-                r == 0 && return nothing
+                r == 0 && return nothing, nothing
                 try
-                    append!(notes, _result_notices(r))
-                    return want_result ? _result_fields(r) : nothing
+                    found = _result_notices(r)
+                    return (want_result ? _result_fields(r) : nothing), found
                 finally
                     ccall(_fp_result_free[], Int64, (Int64,), r)
                 end
             end
         end
     end
-    isempty(notes) || _emit_notices(notes)
+    notes === nothing || isempty(notes) || _emit_notices(notes)
     return got
 end
 
