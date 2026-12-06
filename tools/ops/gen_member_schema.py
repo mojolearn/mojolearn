@@ -308,9 +308,40 @@ def value_words(v):
     raise SchemaError("default %r is not a JSON value the schema reads" % (v,))
 
 
+#: The pass-3 family numbers (docs/plans/C_LIBRARY_PASS3_SPEC.md 7.0 "FAMILY NUMBERS": fixed in the spec because the
+#: wave-1 lanes write the schema files of these families before lane W1 writes them into core/member_families.mojo).
+#: A schema file may name one of them while core/member_families.mojo does not have it yet; once it does, the two
+#: numbers must agree (a SPARE number of core/member_families.mojo is the free slot W1 renames).
+PASS3_FAMILIES = {"SURVIVAL": 44, "SURVX": 45, "SEQMC": 46, "STATESPACE": 47, "MIXEDMODELS": 48, "BAYES": 49,
+                  "NLME": 50, "GEOSTAT": 51, "COPULA": 52, "RANDSTREAM": 53, "CAUSAL": 54, "CONFORMAL": 55,
+                  "EXPLAIN": 56, "SPLIT": 57, "FORECAST_X": 58, "GRAPH": 59, "SIGNAL": 60, "FFT": 61}
+
+
 def family_numbers():
+    """{MEMBER_FAMILY_ suffix: number} of core/member_families.mojo, with the pass-3 numbers of the spec beside them
+    (`pass3_families`)."""
     text = FAMILIES.read_text()
-    return {m.group(1): int(m.group(2)) for m in re.finditer(r"^comptime MEMBER_FAMILY_(\w+) = (\d+)", text, re.M)}
+    found = {m.group(1): int(m.group(2)) for m in re.finditer(r"^comptime MEMBER_FAMILY_(\w+) = (\d+)", text, re.M)}
+    return pass3_families(found)
+
+
+def pass3_families(found):
+    """`found` (core's families) with PASS3_FAMILIES added: a pass-3 name core already has must carry the spec's
+    number, and a pass-3 number core gives to another name must be a SPARE one (raises SchemaError)."""
+    out = dict(found)
+    by_number = {n: name for name, n in found.items() if name != "COUNT"}
+    for name, number in PASS3_FAMILIES.items():
+        if name in found:
+            if found[name] != number:
+                raise SchemaError("core/member_families.mojo MEMBER_FAMILY_%s = %d; the pass-3 spec (7.0) fixes %d"
+                                  % (name, found[name], number))
+            continue
+        other = by_number.get(number)
+        if other is not None and not other.startswith("SPARE"):
+            raise SchemaError("core/member_families.mojo gives %d to MEMBER_FAMILY_%s; the pass-3 spec (7.0) fixes it "
+                              "for %s" % (number, other, name))
+        out[name] = number
+    return out
 
 
 def abi_numbers():

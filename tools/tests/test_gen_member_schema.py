@@ -822,6 +822,37 @@ def test_conformance_digest_case():
     assert gen.column_cases(e)["digest"] is True
 
 
+# ---- pass 3 (docs/plans/C_LIBRARY_PASS3_SPEC.md; lane R2 GEN-3)
+
+def test_pass3_family_numbers_beside_core():
+    # 7.0 FAMILY NUMBERS: 44 SURVIVAL .. 61 FFT, usable before core/member_families.mojo has them; a SPARE number of
+    # core's is the free slot; a pass-3 name core already has must carry the spec's number
+    core = {"ENSEMBLE": 39, "SPARE2": 44, "SPARE3": 45, "COUNT": 46}
+    out = gen.pass3_families(core)
+    assert out["SURVIVAL"] == 44 and out["SURVX"] == 45 and out["FFT"] == 61 and out["ENSEMBLE"] == 39
+    assert len(gen.PASS3_FAMILIES) == 18 and sorted(gen.PASS3_FAMILIES.values()) == list(range(44, 62))
+    with pytest.raises(gen.SchemaError):
+        gen.pass3_families(dict(core, SURVIVAL=46))
+    with pytest.raises(gen.SchemaError):
+        gen.pass3_families(dict(core, SPARE2=40, OTHER=44))
+    assert gen.pass3_families(dict(core, SURVIVAL=44))["SURVIVAL"] == 44
+
+
+def test_two_files_of_one_family(tmp_path, monkeypatch):
+    # 7.1 R2: several schema files per family (ensemble_vote.json, ensemble_boost.json, ...): each file names the
+    # family; nothing ties a family to one file
+    monkeypatch.setattr(gen, "FAMILIES", tmp_path / "families.mojo")
+    (tmp_path / "families.mojo").write_text("comptime MEMBER_FAMILY_ENSEMBLE = 39\n")
+    del gen._PROBLEMS[:]
+    fams = gen.family_numbers()
+    for name in ("ensemble_vote.json", "ensemble_boost.json"):
+        assert gen.check_file({"family": "ENSEMBLE", "devices": ["cpu"], "modes": ["identical"], "estimators": []},
+                              tmp_path / name, fams) == "ENSEMBLE"
+    assert gen.check_file({"family": "SURVIVAL", "devices": ["cpu"], "modes": ["identical"], "estimators": []},
+                          tmp_path / "survival.json", fams) == "SURVIVAL"
+    assert gen._PROBLEMS == []
+
+
 # ---- the repository's own schema (the deciding test: every file obeys rule zero and the generator's checks)
 
 def test_repository_schema_loads():
