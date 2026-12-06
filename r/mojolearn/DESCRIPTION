@@ -2,7 +2,8 @@ Package: mojolearn
 Type: Package
 Title: R Adapter for the 'mojolearn' Core
 Version: 0.0.0.9000
-Authors@R: person("Andrew", "Hendel", role = c("aut", "cre", "cph"))
+Authors@R: person("Andrew", "Hendel", email = "ajhendel@markovsilicon.com",
+    role = c("aut", "cre", "cph"))
 Description: Fits and predicts with the estimators of the 'mojolearn' core
     schema (StandardScaler, MinMaxScaler, KMeans, LinearRegression, Ridge,
     RandomForestClassifier, RandomForestRegressor) through the core's flat C
