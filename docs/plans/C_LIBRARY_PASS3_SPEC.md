@@ -1020,4 +1020,176 @@ cluster table = core/metrics_cluster_table.mojo:84-104 (served by metrics/host/c
 | hdbscan.membership_vector | hdbscan.py:366 |
 | hdbscan.all_points_membership_vectors | hdbscan.py:421 |
 
-<!-- PART5 -->
+**NN** (81: autograd, layers, blocks, optimizers, schedulers, training primitives)
+
+| public name | kind | Python definition | public name | kind | Python definition |
+|---|---|---|---|---|---|
+| SGD | NM | _training_impl.py:430 | Sequential | NM | _x_sequence_model.py:145 |
+| Adam | NM | _training_impl.py:514 | UNet | NM | _x_sequence_unet.py:13 (a function that builds a Sequential: a model) |
+| AdamW | NM | _training_impl.py:602 | LanguageModel | NM | _x_sequence_language_model.py:17 (as UNet) |
+| RMSprop | NM | _x_sequence_optim.py:95 | SCVI | NM | _scvi.py:44 |
+| Adagrad | NM | _x_sequence_optim.py:165 | Mamba1Block | NM | _mamba_impl.py:383 |
+| Lion | NM | _x_sequence_optim.py:231 | Mamba2Block | NM | _mamba_impl.py:686 |
+| Adafactor | NM | _x_sequence_optim.py:410 | Mamba3Block | NM | _mamba_impl.py:1055 |
+| LAMB | NM | _x_sequence_optim.py:449 | TransformerBlock | NM | _transformer_impl.py:289 |
+| Adamax | NM | _x_sequence_optim.py:292 | mamba.Mamba1DecodeSession | NM | _mamba_impl.py:560 |
+| NAdam | NM | _x_sequence_optim.py:348 | mamba.Mamba2DecodeSession | NM | _mamba_impl.py:869 |
+| StepLR | NM | _x_sequence_sched.py:60 | mamba.Mamba3DecodeSession | NM | _mamba_impl.py:1241 |
+| ExponentialLR | NM | _x_sequence_sched.py:111 | transformer.TransformerDecodeSession | NM | _transformer_impl.py:774 |
+| OneCycleLR | NM | _x_sequence_sched.py:157 | ops.Session | NM | ops.py:147 |
+| training.ConstantLR | NM | _training_impl.py:913 | ops.Program | NM | ops.py:3850 |
+| training.WarmupLinearLR | NM | _training_impl.py:956 | ops.BatchSource | NM | ops.py:4217 |
+| training.WarmupCosineLR | NM | _training_impl.py:1004 | Mamba1State | CU | _mamba_impl.py:135 |
+| training.Generator | NM | _training_impl.py:1122 | Mamba2State | CU | _mamba_impl.py:160 |
+| Embedding | NM | embedding.py:39 | Mamba3State | CU | _mamba_impl.py:989 |
+| LayerNorm | NM | _x_sequence_norm.py:141 | TransformerState | CU | _transformer_impl.py:195 |
+| MoEBlock | NM | _x_sequence_moe.py:50 | import_model | FN | importers/_program.py:84 |
+| Conv3d | NM | _x_sequence_layers.py:14 | clip_grad_norm_ | FN | _training_impl.py:650 |
+| ConvTranspose2d | NM | _x_sequence_layers.py:59 | cross_entropy | FN | _training_impl.py:717 |
+| ConvTranspose3d | NM | _x_sequence_layers.py:105 | layer_norm_forward | FN | _x_sequence_norm.py:51 |
+| Upsample | NM | _x_sequence_layers.py:151 | layer_norm_backward | FN | _x_sequence_norm.py:95 |
+| AFNO2D | NM | _x_sequence_layers.py:188 | training.numeric_mode_used | FN | _training_impl.py:778 |
+| Conv2d | NM | _cnn_layers.py:31 | training.vendor_used | FN | _training_impl.py:795 |
+| Conv1d | NM | _cnn_layers.py:173 | training.accumulate_grads | FN | _training_impl.py:1073 |
+| MaxPool2d | NM | _cnn_layers.py:230 | training.accumulation_is_aligned | FN | _training_impl.py:1050 |
+| AvgPool2d | NM | _cnn_layers.py:276 | training.embedding_forward | FN | _training_impl.py:1282 |
+| MaxPool1d | NM | _cnn_layers.py:319 | training.embedding_backward | FN | _training_impl.py:1305 |
+| AvgPool1d | NM | _cnn_layers.py:336 | training.rms_norm_forward | FN | _training_impl.py:1332 |
+| BatchNorm2d | NM | _cnn_layers.py:377 | training.rms_norm_backward | FN | _training_impl.py:1357 |
+| BatchNorm1d | NM | _cnn_layers.py:509 | training.linear_forward | FN | _training_impl.py:1427 |
+| Dropout2d | NM | _cnn_layers.py:521 | training.linear_backward | FN | _training_impl.py:1454 |
+| AdaptiveAvgPool2d | NM | _cnn_layers.py:630 | training.chunked_lm_head_loss | FN | _training_impl.py:1495 |
+| AdaptiveMaxPool2d | NM | _cnn_layers.py:650 | training.mlp_inference_sessions | FN | _training_impl.py:1543 |
+| BasicBlock | NM | _cnn_layers.py:672 | training.residual_dropout | FN | _residual_dropout_impl.py:6 |
+| GCNConv | NM | _cnn_graph.py:19 | training.residual_dropout_backward | FN | _residual_dropout_impl.py:25 |
+| SAGEConv | NM | _cnn_graph.py:116 | ops.gradcheck | FN | _gradcheck.py:30 |
+| ops.GradcheckError | AO | _gradcheck.py:11 (an exception class: each language reports a refusal its own way; the core gives the text) | importers.supported_ops | FN | importers/__init__.py:21 |
+| importers.UnsupportedModel | AO | importers/_graph.py:42 (an exception class, as GradcheckError) | | | |
+
+**LM** (29: tokenizers, the byte language model, corpora, the Hugging Face model loaders)
+
+| public name | kind | Python definition | note |
+|---|---|---|---|
+| BpeTokenizer | NM | tokenizer.py:127 | |
+| GPT2Tokenizer | NM | __init__.py:632-635 | the deprecated name of BpeTokenizer (returned with a warning by tokenizer.__getattr__): open question Q15 |
+| tokenizer.BpeVocabularyTrainer | NM | tokenizer.py:492 | |
+| tokenizer.TrainedBpeVocabulary | NM | tokenizer.py:392 | |
+| SmallByteLanguageModelTrainer | NM | _byte_lm_impl.py:211 | |
+| LanguageModelTrainer | NM | language_model.py:39 | an alias of a trainer class |
+| LanguageModelInference | NM | _byte_lm_host.py:82 | |
+| ByteLanguageModelConfig | CU | _byte_lm_config.py:16 | |
+| LanguageModelConfig | CU | language_model.py:38 | an alias of the config class |
+| lm_corpus.prepare | FN | lm_corpus.py:151 | |
+| lm_corpus.TokenizedCorpus | NM | lm_corpus.py:103 | |
+| lm_corpus.TokenBatches | NM | lm_corpus.py:221 | |
+| lm_corpus.require_vocabulary | FN | lm_corpus.py:320 | |
+| lm_corpus.tokenizer_for | FN | lm_corpus.py:344 | |
+| models.ParallelCausalLM | NM | models/parallel_causal_lm.py:90 | layers over several devices (worker processes today: pyout-w5-inventory.tsv row "models.ParallelCausalLM") |
+| models.CausalLM | NM | models/causal_lm.py:121 | |
+| models.CausalLMState | CU | models/causal_lm.py:108 | |
+| models.GenerationStream | NM | models/causal_lm.py:388 | |
+| models.Checkpoint | NM | models/safetensors.py:128 | |
+| models.FAMILIES | CONST | _numeric_profile.py:144 | |
+| models.HFConfig | CU | models/config.py:76 | |
+| models.ModelPlan | CU | models/config.py:111 | |
+| models.PATTERNS | CONST | models/tokenizer.py:25 | |
+| models.SafetensorsFile | NM | models/safetensors.py:86 | |
+| models.Tokenizer | NM | models/tokenizer.py:71 | |
+| models.UnsupportedModel | AO | importers/_graph.py:42 | the same exception class as importers.UnsupportedModel, a second public path |
+| models.catalog | FN | models/_catalog.py:23 | |
+| models.plan_for | FN | models/config.py:247 | |
+| models.verify_catalog_entry | FN | models/_catalog.py:28 | |
+
+**PAR** (53: multi-GPU and mixed-vendor execution)
+
+| public name | kind | line | public name | kind | line |
+|---|---|---|---|---|---|
+| DistributedIVFIndex | NM | parallel_ivf.py:40 | parallel_ensemble.fit_isolation_forest | FN | parallel_ensemble.py:113 |
+| ParallelByteLanguageModelTrainer | NM | parallel_training.py:10 | parallel_ensemble.score_isolation_forest | FN | parallel_ensemble.py:135 |
+| parallel_classical.fit_logistic | FN | parallel_classical.py:83 | parallel_ensemble.fit_ordered_rmse | FN | parallel_ensemble.py:156 |
+| parallel_classical.fit_exponential_smoothing | FN | :105 | parallel_ensemble.fit_feature_freq | FN | parallel_ensemble.py:183 |
+| parallel_classical.fit_gram_estimator | FN | :130 | parallel_ensemble.ParallelForestPredictor | NM | parallel_ensemble.py:209 |
+| parallel_classical.fit_arima | FN | :154 | parallel_forecasting.predict_arima | FN | parallel_forecasting.py:27 |
+| parallel_classical.fit_kmeans | FN | :185 | parallel_forecasting.forecast_arima | FN | parallel_forecasting.py:36 |
+| parallel_classical.fit_coordinate_descent | FN | :207 | parallel_forecasting.predict_exponential_smoothing | FN | parallel_forecasting.py:41 |
+| parallel_classical.fit_svm | FN | :229 | parallel_forecasting.forecast_exponential_smoothing | FN | parallel_forecasting.py:53 |
+| parallel_classical.predict_svm | FN | :253 | parallel_gaussian_process.fit_gaussian_process_classifier | FN | parallel_gaussian_process.py:26 |
+| parallel_classical.fit_gaussian_process | FN | :274 | parallel_gaussian_process.predict_gaussian_process_classifier | FN | parallel_gaussian_process.py:42 |
+| parallel_classical.predict_gaussian_process | FN | :296 | parallel_graph.fit_graph | FN | parallel_graph.py:35 |
+| parallel_classical.fit_dbscan | FN | :318 | parallel_graph.transform_umap | FN | parallel_graph.py:60 |
+| parallel_classical.fit_gaussian_mixture | FN | :340 | parallel_neighbors.ParallelQueries | NM | parallel_neighbors.py:55 |
+| parallel_classical.predict_gaussian_mixture | FN | :360 | parallel_neighbors_reference.ReferenceShardedNeighbors | NM | parallel_neighbors_reference.py:35 |
+| parallel_classical.bootstrap | FN | :381 | parallel_preprocessing.fit_scaler | FN | parallel_preprocessing.py:39 |
+| parallel_classical.permutation_test | FN | :403 | parallel_preprocessing.transform_scaler | FN | parallel_preprocessing.py:68 |
+| parallel_classical.monte_carlo_integrate | FN | :424 | parallel_model_selection.cross_val_score | FN | parallel_model_selection.py:8 (added in 1.1 d) |
+| parallel_classical.fit_hdbscan | FN | :445 | cross_vendor.ordered_fold | FN | cross_vendor.py:43 |
+| parallel_classical.fit_cholesky | FN | :465 | cross_vendor.fold_pair | FN | cross_vendor.py:31 |
+| parallel_classical.solve_cholesky | FN | :485 | cross_vendor.state_hash | FN | cross_vendor.py:55 |
+| parallel_classical.fit_kernel_method | FN | :505 | cross_vendor.Coordinator | NM | cross_vendor.py:89 |
+| parallel_classical.apply_kernel_method | FN | :529 | cross_vendor.Worker | NM | cross_vendor.py:139 |
+| parallel_classical.transform_rbf_sampler | FN | :549 | cross_vendor.CrossVendorMismatch | AO | cross_vendor.py:14 (an exception class) |
+| parallel_ensemble.fit_boosting | FN | parallel_ensemble.py:52 | cross_vendor.PROTOCOL | CONST | cross_vendor.py:9 |
+| parallel_ensemble.fit_forest | FN | parallel_ensemble.py:78 | cross_vendor.BatchFeed | CU | cross_vendor.py:116 |
+| | | | cross_vendor.LearningRateTable | CU | cross_vendor.py:129 |
+
+**RUN** (16: runtime configuration and verification)
+
+| public name | kind | Python definition | note |
+|---|---|---|---|
+| numeric_mode | FN | __init__.py:662 (bound from _native_backend_public) | C: `mojolearn_core_column` answers the loaded library's mode (capi/mojolearn_core.h:378) |
+| set_numeric_mode | AO | __init__.py:67, rebound :662-663 | sets the Python process default; a C caller chooses the library of a mode (capi/mojolearn_core.h:65-79) and an adapter of a language keeps its own default: Q8 |
+| numeric_profile | FN | __init__.py:89 | the process inference profile of the transformer models (_numeric_profile.py:1-40); C: none |
+| set_numeric_profile | FN | __init__.py:90 | as numeric_profile |
+| numeric_profiles | FN | __init__.py:91 | the registered rows |
+| numeric_profile_measured | FN | __init__.py:92 | |
+| vendor | FN | __init__.py:662 | C: `mojolearn_core_column`'s vendor |
+| gpu_arch | FN | __init__.py:662 | C: none (the library's column is fixed at its build) |
+| gpu_arch_how | FN | __init__.py:662 | C: none |
+| runtime_report | FN | __init__.py:662 (_native_backend_public.py:34) | C: none |
+| digest | FN | _mode.py:676 | C: `mojolearn_member_digest` (capi/mojolearn_core.h:412) for member states only, and not yet the same fields as `digest_` (audit-wire-RESULT.md 4a, owed O2) |
+| check | AO | _verify_check.py:24 | verification tooling (AGENTS.md:275-293): Python by rule |
+| recipe | AO | _verify_recipe.py:393 | verification tooling |
+| Array | AO | _array.py:175 | the Python array type every method returns; each language has its own arrays |
+| exceptions.NotFittedError | AO | exceptions.py:10 | an exception class; C gives the refusal text with its class word |
+| __version__ | CONST | __init__.py:30 (from _version) | C: needs a version query (W1) |
+
+**MOD** (53: the namespaces; each adapter lays out its own, so none needs a C form)
+
+| module | file | module | file | module | file |
+|---|---|---|---|---|---|
+| parallel_classical | parallel_classical.py:1 | linalg | linalg.py:1 | statespace | statespace.py:1 |
+| parallel_ensemble | parallel_ensemble.py:1 | lowbit | lowbit.py:1 | seqmc | seqmc.py:1 |
+| parallel_forecasting | parallel_forecasting.py:1 | models | models/__init__.py:1 | signal | _signal_api.py (mapped at __init__.py:375) |
+| parallel_gaussian_process | parallel_gaussian_process.py:1 | mamba | mamba.py:1 | astro | astro.py:1 |
+| parallel_graph | parallel_graph.py:1 | manifold | manifold.py:1 | mcrisk | mcrisk.py:1 |
+| parallel_ivf | parallel_ivf.py:1 | metrics | metrics.py:1 | optimize | optimize.py:1 |
+| parallel_model_selection | parallel_model_selection.py:1 | neural_network | neural_network.py:1 | portfolio | portfolio.py:1 |
+| parallel_neighbors | parallel_neighbors.py:1 | language_model | language_model.py:1 | survx | survx.py:1 |
+| parallel_neighbors_reference | parallel_neighbors_reference.py:1 | ops | ops.py:1 | mixedmodels | mixedmodels.py:1 |
+| parallel_preprocessing | parallel_preprocessing.py:1 | importers | importers/__init__.py:1 | causal | causal.py:1 |
+| model_selection | model_selection.py:1 | tokenizer | tokenizer.py:1 | conformal | conformal.py:1 |
+| preprocessing | preprocessing.py:1 | transformer | transformer.py:1 | bayes | bayes.py:1 |
+| embedding | embedding.py:1 | training | training.py:1 | pharmadev | pharmadev.py:1 |
+| kernel_methods | kernel_methods.py:1 | umap | umap.py:1 | chem | chem.py:1 |
+| mixture | mixture.py:1 | fft | fft.py:1 | pde | pde.py:1 |
+| hdbscan | hdbscan.py:1 | image | image.py:1 | medimg | medimg.py:1 |
+| resample | resample.py:1 | pharmacometrics | pharmacometrics.py:1 | neuralops | neuralops.py:1 |
+| lm_corpus | lm_corpus.py:1 | svm | svm.py:1 | | |
+
+### 1.7 Check of the counts
+
+Rows per section: 1.4 158; 1.6 META-E 16, MET 69, MSEL 30, STATS 10, SURV 10, SURVX 8, CAUSAL 17, CONF 14, BAYES 13,
+SEQMC 9, SS 5, MIXED 14, GEO 7, CHEM 7, MCRISK 25, PORT 5, OPT 7, PDE 7, PHD 4, PMX 7, ASTRO 32, IMG 7, MEDIMG 21,
+SIGNAL 28, FFT 22, NOPS 16, RESAMPLE 12, RAND 3, LINALG 44, DECOMPFN 7, PREPFN 8, SCORECARD 10, PREPX 2, GRAPH 17,
+ANN 7, XCL 3, SPEC 3, TSA 11, TREEX 5, HOST 5, GPK 6, GBDTX 22, HDBX 3, NN 81, LM 29, PAR 53, RUN 16, MOD 53 = 810;
+158 + 810 = 968. Functions by module (section 4 uses it): metrics 69, astro 28, signal 26, parallel_* 39 +
+cross_vendor 3, medimg 21, mcrisk 20, linalg 18 + linalg_fast 6 + lowbit 8 + matmul 1, fft 18, neuralops 16,
+training 14, model_selection 11 + cross_val_score 1, conformal 10, scorecard 10, causal 9, prep functions 8, stats 8,
+survival 8, graph 12, decomposition functions 7, image 7, pde 7, runtime 10, chem 6, pharmacometrics 6, resample 5,
+neural top-level 5 (import_model, clip_grad_norm_, cross_entropy, layer_norm_forward / _backward), bayes 4,
+pharmadev 4, portfolio 4, ann 3, hdbscan 3, host 3, lm_corpus 3, models 3, optimize 3, geostat 2, manifold 2, tsa 2,
+ensemble 1, ops 1, importers 1 = 456.
+
+---------------------------------------------------------------------------------------------------------------------
+
+<!-- PART6 -->
