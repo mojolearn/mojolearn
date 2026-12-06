@@ -102,10 +102,10 @@ PASS 3 (lane M-MANI, 2026-12-06): what the C library's fit needs that the Python
     the entries read, kept by the state for `graph_` (`codes`); a fold's codes coded again over its rows;
   - `graph_` as three blocks by name (MF_BLOCK_GRAPH_INDPTR .. _DATA), built once after a fit from THE GRAPH
     RECORD (MANIFOLD_FIT_C_PATH = the public door's MANIFOLD_FIT_CURVE | MANIFOLD_FIT_GRAPH_KEEP);
-  - metric='precomputed' with a CSR X (core/member_csr_input.mojo's member form, dtype MEMBER_CSR): the k-NN
+  - metric='precomputed' with a CSR X (core/member_csr_input.mojo's member form, MEMBER_LAYOUT_SPARSE): the k-NN
     distance graph, fitted by the graph fit's ONE body (`_fit_supplied`, shared with MANIFOLD_FIT_GRAPH), the state
     then fitted WITHOUT training rows (`graph_only`: transform and a save refused in Python's words).
-  None of it is reached by the Python door's calls (it sends float32 codes, never MEMBER_CSR, and asks its graph
+  None of it is reached by the Python door's calls (it sends float32 codes, never a sparse X, and asks its graph
   through MANIFOLD_GRAPH_OUT): its calls pay one dtype compare per fit and nothing per row.
 
 The fitted state is OWNED here, in a process-wide store of fixed chunks
@@ -159,7 +159,7 @@ from core.arena_cache_run import arena_cache_free
 from core.neighbors_entry_table_umap import umap_rows_read_call
 from core.neighbors_entry_table_umap import UMAP_METRIC_PRECOMPUTED, UMAP_OP_FIT_KNN
 from umap.graph_out import umap_graph_capacity
-from core.member_csr_input import member_csr_given, member_csr_admit
+from core.member_csr_input import member_csr_given, member_csr_admit, member_csr_offsets_check
 from core.label_words_impl import label_dense_codes
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
@@ -679,19 +679,24 @@ def _c_coded(slot: _SlotPtr, call: _CallPtr) -> Bool:
     class codes with their count (core/member_host_door.mojo `_fit_steps`, `member_labels_encode_unlabeled`: the
     label -1 is no class and its rows keep -1, "unlabeled", spec C43), the Python door's `_umap_target` coding
     (labels other than -1 numbered 0.. in ascending order, -1 kept). The Python door sends float32 codes under
-    MANIFOLD_Y_CODES and never an int32 y."""
+    MANIFOLD_Y_CODES and never an int32 y. A class count of 0 is a y whose every label is -1 (no class: every row
+    unknown), which Python fits (its codes all -1, `_umap_target`); audit-p3-m-mani: the lane asked classes > 0, so
+    that y was refused in member words where Python fits it."""
     var y = call[].y
-    return y.rows > 0 and (y.dtype & 255) == MEMBER_I32 and call[].classes > 0 and slot[].params[16] == 0.0
+    return y.rows > 0 and (y.dtype & 255) == MEMBER_I32 and call[].classes >= 0 and slot[].params[16] == 0.0
 
 
 def _codes_whole(slot: _SlotPtr, y: MemberMatrix, n: Int) raises -> MemberMatrix:
     """The core's int32 codes of the whole X as the float32 codes the fit entries read (the door's `_umap_codes`
     form), into the state's `codes_next` (swapped into `codes`, which THE GRAPH RECORD's `graph_` reads, once the fit
     is past its refusals: `_fit_rows`, `_fit_supplied`; a refused refit leaves the fitted state's codes whole). One
-    pass over the rows, split over the host's cores. Once per fit."""
+    pass over the rows, split over the host's cores. Once per fit. A label count other than `n` is refused by
+    `_target` in the same words at the door's place, after the start's checks (audit-p3-m-mani: the lane refused it
+    here, before them, so a fit with two faults raised the other one first)."""
     var count = y.rows * y.cols
-    if (y.cols != 1 and y.rows != 1) or count != n or y.data == 0:
+    if (y.cols != 1 and y.rows != 1) or y.data == 0:
         raise Error("UMAP categorical y must be one label per row")
+    _ = n
     slot[].codes_next = List[Float32](unsafe_uninit_length=max(count, 1))
     var src = y.data
     var dst = Int(slot[].codes_next.unsafe_ptr())
@@ -1000,7 +1005,7 @@ def _fit_csr(slot: _SlotPtr, call: _CallPtr) raises:
     'precomputed'", 2.6 "sparse X"): X is the CSR k-NN DISTANCE graph (core/member_csr_input.mojo's member form),
     as umap-learn takes it for metric='precomputed' and as Python's `fit(None, graph=D)` takes it
     (bindings/member_manifold_boundary_door.mojo `_umap_public_fit_graph`). The Python unpack's square and row-count
-    refusals in its words (bindings/umap_graph_input_unpack.mojo :74-79; the offsets were checked at admission),
+    refusals in its words after the admission, as its order (bindings/umap_graph_input_unpack.mojo :70-82),
     then the SAME body as the door's graph fit (`_fit_supplied`, UMAP_OP_FIT_KNN, no X) into stores the STATE owns:
     the fitted graph is `graph_` at once (Python packs it at this fit, `_umap_fit_graph_pack`), sized as the door
     sizes them (`umap_graph_capacity` of the neighbors used and the target). The state is then FITTED WITHOUT
@@ -1011,17 +1016,19 @@ def _fit_csr(slot: _SlotPtr, call: _CallPtr) raises:
     if Int(slot[].params[12]) != UMAP_METRIC_PRECOMPUTED:
         raise Error("TypeError: Sparse data was passed for X, but dense data is required. Use '.toarray()' to convert "
             + "to a dense numpy array. (UMAP takes dense X only.)")
-    # the Python unpack's order: the square shape and the row count (bindings/umap_graph_input_unpack.mojo :74-79),
-    # then the admission of the three vectors with the offsets' words (core/member_csr_input.mojo, held through FIT)
-    var rows = call[].x.rows
-    var cols = call[].x.cols
+    # the Python unpack's order (bindings/umap_graph_input_unpack.mojo :70-82): the three vectors admitted
+    # (core/member_csr_input.mojo, held through FIT), then the square shape and the row count, then the offsets'
+    # first and last words (audit-p3-m-mani: the lane tested the shape before the admission)
+    var g = member_csr_admit(call[].x, _EST)
+    var rows = g.rows
+    var cols = g.cols
     if rows != cols:
         raise Error("ValueError: UMAP graph must be square, n_samples x n_samples, with n_samples + 1 offsets; got "
             + String(rows) + " x " + String(cols))
     var n = rows
     if n < 2:
         raise Error("ValueError: UMAP graph needs at least 2 rows")
-    var g = member_csr_admit(call[].x, _EST)
+    member_csr_offsets_check(g, _EST)
     var coded = _c_coded(slot, call)
     var y = call[].y
     if coded:
@@ -1039,7 +1046,11 @@ def _fit_csr(slot: _SlotPtr, call: _CallPtr) raises:
     var data = List[Float32](unsafe_uninit_length=max(cap, 1))
     _fit_supplied(slot, call, UMAP_OP_FIT_KNN, g.words[0], g.words[1], g.words[2], g.words[3], n,
                   Int(indptr.unsafe_ptr()), Int(indices.unsafe_ptr()), Int(data.unsafe_ptr()), False, y, coded)
-    _ = g.nnz  # the admitted vectors (borrowed or converted) are held through the fit above
+    # the admitted vectors (borrowed or converted) are held through the fit above: each named after it
+    _ = len(g.indptr)
+    _ = len(g.indices)
+    _ = len(g.data)
+    _ = len(g.words)
     var nnz = Int(indptr[n])
     if nnz < 0 or nnz > cap:
         raise Error("RuntimeError: UMAP fitted graph exceeds its output capacity")
