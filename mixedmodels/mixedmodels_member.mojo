@@ -494,7 +494,7 @@ def _option_tail(call: _CallPtr, head: Int, given_at: Int, order: List[Int]) -> 
     """The array keyword whose (given, count, columns) words start at `given_at`: its values follow the option words
     (`head` of them) after the earlier array keywords' values in `order` (their given words)."""
     if (call[].flags & MEMBER_FIT_OPTIONS) == 0 or call[].params == 0:
-        return _Arr(False, 0, 0, 0, False)
+        return _Arr(False, 0, 0, 0, False, MM_GROUPS_NONE, 0)
     var words = F64P(unsafe_from_address=call[].params)
     var at = head
     for i in range(len(order)):  # small-loop(the array keywords of one method: at most three)
@@ -505,9 +505,9 @@ def _option_tail(call: _CallPtr, head: Int, given_at: Int, order: List[Int]) -> 
         var cols = Int(words[g + 2])
         var width = cols if cols > 0 else 1
         if g == given_at:
-            return _Arr(True, at, count // width, width, cols > 0)
+            return _Arr(True, at, count // width, width, cols > 0, MM_GROUPS_F64, 0)
         at += count
-    return _Arr(False, 0, 0, 0, False)
+    return _Arr(False, 0, 0, 0, False, MM_GROUPS_NONE, 0)
 
 
 def _set(slot: _SlotPtr, k: Int, var values: List[Float64], rows: Int, cols: Int):
