@@ -11,13 +11,16 @@ from signal.host.mt_host import mt_run_host
 from signal.host.ls_host import ls_run_host
 from signal.spectral_entry import (
     SpectralWords, spectral_layout_check, spectral_dpss_decode, spectral_mt_decode, spectral_mt_finish,
-    spectral_ls_decode, SPECTRAL_OP_DPSS, SPECTRAL_OP_MULTITAPER, SPECTRAL_OP_FTEST,
+    spectral_ls_decode, SPECTRAL_OP_DPSS, SPECTRAL_OP_MULTITAPER, SPECTRAL_OP_FTEST, spectral_size, SPECTRAL_SIZE_OP,
 )
 
 
 def signal_spectral_host_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
     ff: Int, nf: Int, result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
     try:
+        if operation >= SPECTRAL_SIZE_OP:
+            spectral_size(operation - SPECTRAL_SIZE_OP, aa, na, pp, np, ff, nf)
+            return 0
         spectral_layout_check(operation, aa, na, pp, np, ff, nf, result)
         var w = SpectralWords(aa, pp, ff)
         MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = 0

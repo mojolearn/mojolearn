@@ -83,8 +83,14 @@ struct MtRequest(Copyable, Movable):
     var nfft: Int
     var psd: Int
     var dk: Int
+    #: output complex: the caller's estimate capacity in complex elements and its weights capacity (-1: not checked;
+    #: checked in `mt_select` once the kept taper count K' is known)
+    var y_capacity: Int
+    var weights_capacity: Int
 
     def __init__(out self):
+        self.y_capacity = -1
+        self.weights_capacity = -1
         self.x = 0
         self.signals = 0
         self.n_times = 0
@@ -115,6 +121,12 @@ def mt_select(mut req: MtRequest, ratios: List[Float64], mut kept: List[Int], mu
     has no degrees of freedom with one: AUDIT FIX, audit-new-signal, was a silent 0 / residual)."""
     req.warn |= mt_low_bias(ratios, req.low_bias, kept)
     req.kk = len(kept)
+    if req.y_capacity >= 0 and req.y_capacity < req.signals * req.kk * req.nf:
+        raise Error("RuntimeError: signal spectral entry: the estimate needs " + String(req.signals * req.kk * req.nf)
+                    + " elements, the buffer holds " + String(req.y_capacity))
+    if req.weights_capacity >= 0 and req.weights_capacity < req.kk:
+        raise Error("RuntimeError: signal spectral entry: weights needs " + String(req.kk) + " elements, the buffer "
+                    + "holds " + String(req.weights_capacity))
     if req.output == MT_OUTPUT_FTEST and req.kk < 2:
         raise Error("ValueError: multitaper_ftest: the F-test needs at least 2 tapers (its statistic has 2 and "
                     + "2K-2 degrees of freedom), got " + String(req.kk) + "; use a wider bandwidth or low_bias=False")

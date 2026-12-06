@@ -26,7 +26,7 @@ from signal.cross_entry import (
 from signal.host.cross_entry_host import cross_csd_host, cross_tfr_host, cross_jackknife_host
 from signal.host.csp_host import csp_covariances_host
 from signal.csp import COVS_SCM, COVS_COV, COVS_LWF, COVS_OAS, COVS_CORR
-from signal.mt_cross import TFR_POWER, TFR_AVG_POWER, TFR_ITC
+from signal.mt_cross import TFR_POWER, TFR_AVG_POWER, TFR_ITC, TFR_COMPLEX, TFR_PHASE
 
 
 struct CrossReq(Movable):
@@ -231,9 +231,116 @@ def check_covariances() raises:
                 + String(out[0]) + " " + String(out[1]) + " " + String(out[3]))
 
 
+def cross_req_tfr_full(output: Int, decim: Int, use_fft: Bool, var freqs: List[Float64]) -> CrossReq:
+    """AUDIT (audit-new-csp): the 10 Hz tone of `cross_req_tfr` (one epoch) for any output (complex sized in
+    elements: the (re, im) pairs of M = 3 tapers), decim and use_fft."""
+    var r = cross_req_tfr(TFR_POWER, 1)
+    var t = 200
+    var nf = len(freqs)
+    var step = decim if decim > 0 else -decim
+    var tout = (t + step - 1) // step
+    var elements = nf * tout
+    if output == TFR_COMPLEX or output == TFR_PHASE:
+        elements = 3 * nf * tout
+    var words = 2 * elements if output == TFR_COMPLEX else elements
+    r.freqs = freqs^
+    r.out = List[Float32](length=words, fill=Float32(0))
+    r.a[1] = Int(r.freqs.unsafe_ptr())
+    r.a[3] = Int(r.out.unsafe_ptr())
+    r.q[3] = nf
+    r.q[6] = 1 if use_fft else 0
+    r.q[7] = decim
+    r.q[8] = output
+    r.q[9] = elements
+    return r^
+
+
+def check_tfr_complex_and_decim() raises:
+    """AUDIT (audit-new-csp): output='power' is the mean over the 3 tapers of |complex|^2 (MNE `_time_frequency_loop`:
+    the same coefficients); 'phase' is atan2 of the complex pair; decim = 2 keeps times 0, 2, 4, ... and decim = -3
+    keeps 199, 196, ... of the decim = 1 words exactly (the same cells at those times)."""
+    var p = cross_req_tfr_full(TFR_POWER, 1, True, [5.0, 10.0, 15.0])
+    cross_tfr_host(cross_tfr_decode(p.words()))
+    var z = cross_req_tfr_full(TFR_COMPLEX, 1, True, [5.0, 10.0, 15.0])
+    cross_tfr_host(cross_tfr_decode(z.words()))
+    for fo in range(3):
+        for tt in range(40, 160, 7):  # interior times
+            var s = 0.0
+            for m in range(3):
+                var at = 2 * ((m * 3 + fo) * 200 + tt)
+                s += Float64(z.out[at]) ** 2 + Float64(z.out[at + 1]) ** 2
+            var want = Float64(p.out[fo * 200 + tt])
+            require(abs(s / 3.0 - want) <= 1e-4 * (1.0 + want), "complex -> power at f " + String(fo) + " t "
+                    + String(tt))
+    var d2 = cross_req_tfr_full(TFR_POWER, 2, True, [5.0, 10.0, 15.0])
+    cross_tfr_host(cross_tfr_decode(d2.words()))
+    for fo in range(3):
+        for to in range(100):
+            require(d2.out[fo * 100 + to] == p.out[fo * 200 + 2 * to], "decim 2 != every 2nd time")
+    var dn = cross_req_tfr_full(TFR_POWER, -3, True, [5.0, 10.0, 15.0])
+    cross_tfr_host(cross_tfr_decode(dn.words()))
+    for fo in range(3):
+        for to in range(67):
+            require(dn.out[fo * 67 + to] == p.out[fo * 200 + 199 - 3 * to], "decim -3 != times 199, 196, ...")
+
+
+def check_tfr_wavelet_length() raises:
+    """AUDIT (audit-new-csp): MNE refuses when the FIRST frequency's wavelet is longer than the signal; a later longer
+    one is a warning with use_fft (served) and a refusal without it."""
+    var ok = cross_req_tfr_full(TFR_POWER, 1, True, [10.0, 2.0])  # 2 Hz x 10 cycles = 500 samples > 200
+    cross_tfr_host(cross_tfr_decode(ok.words()))
+    var refused = False
+    try:
+        var direct = cross_req_tfr_full(TFR_POWER, 1, False, [10.0, 2.0])
+        cross_tfr_host(cross_tfr_decode(direct.words()))
+    except e:
+        refused = String(e).find("At least one of the wavelets (500) is longer than the signal (200)") >= 0
+    require(refused, "use_fft=False with a long wavelet: _get_nfft's refusal")
+    refused = False
+    try:
+        var first = cross_req_tfr_full(TFR_POWER, 1, True, [2.0, 10.0])
+        cross_tfr_host(cross_tfr_decode(first.words()))
+    except e:
+        refused = String(e).find("At least one of the wavelets is longer than the signal. Use a longer") >= 0
+    require(refused, "the first wavelet longer than the signal: _compute_tfr's refusal")
+
+
+def check_csd_nfft_adaptive() raises:
+    """AUDIT (audit-new-csp): n_fft equal to the window is n_fft=None word for word; n_fft = 2 T doubles the grid
+    (1 .. 32 Hz at 0.5 Hz: 64 kept); adaptive weights on two IDENTICAL channels keep the coherence 1 (each epoch's
+    two signals have the same d_k, so S_01 = S_00 word for word)."""
+    var a = cross_req_csd(CROSS_OP_CSD, False)
+    cross_csd_host(cross_csd_decode(CROSS_OP_CSD, a.words()), Int(a.result.unsafe_ptr()))
+    var b = cross_req_csd(CROSS_OP_CSD, False)
+    b.q[5] = 64
+    cross_csd_host(cross_csd_decode(CROSS_OP_CSD, b.words()), Int(b.result.unsafe_ptr()))
+    for i in range(32 * 4):
+        require(a.out[i] == b.out[i] and a.out_im[i] == b.out_im[i], "n_fft = T != n_fft None at word " + String(i))
+    var c = cross_req_csd(CROSS_OP_CSD, False)
+    c.q[5] = 128
+    c.out = List[Float32](length=65 * 4, fill=Float32(0))
+    c.out_im = List[Float32](length=65 * 4, fill=Float32(0))
+    c.freqs = List[Float64](length=65, fill=0.0)
+    c.a[1] = Int(c.out.unsafe_ptr())
+    c.a[2] = Int(c.freqs.unsafe_ptr())
+    c.a[4] = Int(c.out_im.unsafe_ptr())
+    c.q[6] = len(c.out)
+    c.q[7] = 65
+    cross_csd_host(cross_csd_decode(CROSS_OP_CSD, c.words()), Int(c.result.unsafe_ptr()))
+    require(Int(c.sizes[0]) == 64 and abs(c.freqs[0] - 0.5) <= 1e-12, "n_fft = 128: 64 frequencies from 0.5 Hz")
+    var d = cross_req_csd(CROSS_OP_COHERENCE, True)
+    d.q[4] = 1
+    cross_csd_host(cross_csd_decode(CROSS_OP_COHERENCE, d.words()), Int(d.result.unsafe_ptr()))
+    for i in range(Int(d.sizes[0]) * 4):
+        require(abs(Float64(d.out[i]) - 1.0) <= 1e-5, "adaptive coherence of identical channels != 1 at " + String(i))
+
+
 def run_checks() raises:
     check_coherence_identical()
     check_csd_hermitian()
     check_tfr_tone()
     check_jackknife()
     check_covariances()
+    check_tfr_complex_and_decim()
+    check_tfr_wavelet_length()
+    check_csd_nfft_adaptive()

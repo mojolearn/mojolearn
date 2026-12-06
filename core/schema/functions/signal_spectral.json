@@ -1,7 +1,7 @@
 {
   "module": "signal",
   "source": "lane new-signal (2026-12-06): scipy.signal.windows.dpss and scipy.signal.lombscargle (SciPy 1.15 signatures and refusal texts), mne.time_frequency.psd_array_multitaper (MNE 1.8), astropy.timeseries.LombScargle.model / false_alarm_probability (astropy 6.1); entry signal/spectral_entry.mojo (request layout in its module note)",
-  "note": "Times and frequencies are float64 (the entry reads binary64 words); the multitaper estimates are float32 like the rest of the signal family. psd_array_multitaper and multitaper_ftest return arrays whose second axis (the kept frequencies) is known only after the call: the function layout sizes data-dependent outputs along their FIRST axis only (core/function_call.mojo FunctionOutputSpec), so they are c_pending until the layout gains a data-sized axis past the first (SHARED NEED 2 of ~/mojolearn-evidence/briefs-20261206/new-signal-RESULT.md); their entry operations are complete.",
+  "note": "Times and frequencies are float64 (the entry reads binary64 words); the multitaper estimates are float32 like the rest of the signal family. psd_array_multitaper's and multitaper_ftest's kept frequencies f and kept tapers k are dims the entry decides in the SIZE CALL before any buffer exists (audit-p3-f6b SN-SIZE: \"sizes\" {\"address\": 5}, signal/spectral_entry.mojo `spectral_size`; audit-new-csp: they were c_pending); complex results are complex64 (MOJOLEARN_DTYPE_C64, audit-p3-f3b SN4), capacities count elements.",
   "functions": [
     {
       "name": "dpss",
@@ -193,12 +193,12 @@
       "signature": ["x", "sfreq", "fmin", "fmax", "bandwidth", "adaptive", "low_bias", "normalization", "remove_dc", "output", "n_jobs", "*", "max_iter", "verbose"],
       "devices": ["cpu", "gpu"],
       "modes": ["identical", "fast"],
-      "c_pending": "NotImplementedError: mojolearn core C API: psd_array_multitaper returns arrays whose frequency axis (the second) is known only after the call, and the function layout sizes data-dependent outputs along their first axis only; the entry operation 1 of mojolearn.signal.spectral.v1 is complete and the C path serves it when the layout gains a data-sized axis past the first",
       "entry": {"table": "mojolearn.signal.spectral.v1", "operation": 1,
                 "host": "signal/host/spectral_entry_host.mojo signal_spectral_host_v1",
                 "device": "signal/device/spectral_entry_device.mojo signal_spectral_device_v1",
                 "layout": "descriptor"},
-      "dims": {"s": {"int": 0}, "t": {"int": 1}},
+      "dims": {"s": {"int": 0}, "t": {"int": 1}, "f": null, "k": null},
+      "sizes": {"address": 5},
       "arrays": [
         {"name": "x", "role": "data", "dtypes": ["F32"], "cast": "F32", "shape": "[s,t]", "pack": {"address": 0}, "min_rows": 1,
          "finite_text": "ValueError: {fn}(): {name} must be finite", "doc": "The signals, one per row (leading axes flattened)."}
@@ -241,10 +241,17 @@
          "stage": "construct", "value": "bool|int|str|None", "doc": "Accepted for MNE compatibility; nothing is logged."}
       ],
       "outputs": [
-        {"name": "freqs", "kind": "data", "dtype": "F64", "shape": "[f]", "pack": {"address": 2}, "capacity": {"int": 10},
-         "bound": "t // 2 + 1", "count": {"output": "sizes", "at": 0}, "doc": "The frequencies of the estimate."},
+        {"name": "psd", "kind": "array", "dtype": "F32", "shape": "[s,f]", "pack": {"address": 1}, "capacity": {"int": 9},
+         "when": {"int": 5, "equals": 0}, "doc": "output='power': the estimate, (signals, frequencies)."},
+        {"name": "spectra", "kind": "array", "dtype": "C64", "shape": "[s,k,f]", "pack": {"address": 1}, "capacity": {"int": 9},
+         "when": {"int": 5, "equals": 1}, "doc": "output='complex': the tapered spectra (complex64), (signals, tapers, frequencies)."},
+        {"name": "freqs", "kind": "array", "dtype": "F64", "shape": "[f]", "pack": {"address": 2}, "capacity": {"int": 10},
+         "doc": "The frequencies of the estimate."},
+        {"name": "weights", "kind": "array", "dtype": "F64", "shape": "[k]", "pack": {"address": 3}, "capacity": {"int": 11},
+         "when": {"int": 5, "equals": 1}, "doc": "output='complex': the tapers' weights sqrt(concentration)."},
         {"name": "sizes", "kind": "scalar", "dtype": "I64", "pack": {"address": 4}, "elements": 2, "hidden": true,
-         "doc": "[the kept frequencies, the kept tapers]"}
+         "doc": "[the kept frequencies, the kept tapers]"},
+        {"name": "warnings", "kind": "scalar", "dtype": "I64", "result": true, "doc": "MNE's RuntimeWarnings as bits (SPECTRAL_WARNING_TEXTS): 1 adaptive with fewer than 3 tapers, 2 low_bias kept no taper above 0.9, 4 the adaptive weights did not converge."}
       ]
     },
     {
@@ -254,12 +261,12 @@
       "signature": ["x", "sfreq", "fmin", "fmax", "bandwidth", "low_bias", "remove_dc"],
       "devices": ["cpu", "gpu"],
       "modes": ["identical", "fast"],
-      "c_pending": "NotImplementedError: mojolearn core C API: multitaper_ftest returns arrays whose frequency axis (the second) is known only after the call, and the function layout sizes data-dependent outputs along their first axis only; the entry operation 2 of mojolearn.signal.spectral.v1 is complete and the C path serves it when the layout gains a data-sized axis past the first",
       "entry": {"table": "mojolearn.signal.spectral.v1", "operation": 2,
                 "host": "signal/host/spectral_entry_host.mojo signal_spectral_host_v1",
                 "device": "signal/device/spectral_entry_device.mojo signal_spectral_device_v1",
                 "layout": "descriptor"},
-      "dims": {"s": {"int": 0}, "t": {"int": 1}},
+      "dims": {"s": {"int": 0}, "t": {"int": 1}, "f": null},
+      "sizes": {"address": 5},
       "arrays": [
         {"name": "x", "role": "data", "dtypes": ["F32"], "cast": "F32", "shape": "[s,t]", "pack": {"address": 0}, "min_rows": 1,
          "finite_text": "ValueError: {fn}(): {name} must be finite", "doc": "The signals, one per row."}
@@ -283,8 +290,12 @@
          "stage": "construct", "value": "bool", "doc": "Subtract each signal's mean first."}
       ],
       "outputs": [
-        {"name": "freqs", "kind": "data", "dtype": "F64", "shape": "[f]", "pack": {"address": 2}, "capacity": {"int": 10},
-         "bound": "t // 2 + 1", "count": {"output": "sizes", "at": 0}, "doc": "The frequencies of the test."},
+        {"name": "f_statistic", "kind": "array", "dtype": "F32", "shape": "[s,f]", "pack": {"address": 1}, "capacity": {"int": 9},
+         "doc": "Thomson's F statistic, (signals, frequencies)."},
+        {"name": "amplitude", "kind": "array", "dtype": "C64", "shape": "[s,f]", "pack": {"address": 3}, "capacity": {"int": 11},
+         "doc": "The line components' complex amplitudes (complex64), (signals, frequencies)."},
+        {"name": "freqs", "kind": "array", "dtype": "F64", "shape": "[f]", "pack": {"address": 2}, "capacity": {"int": 10},
+         "doc": "The frequencies of the test."},
         {"name": "sizes", "kind": "scalar", "dtype": "I64", "pack": {"address": 4}, "elements": 2, "hidden": true,
          "doc": "[the kept frequencies, the kept tapers]"}
       ],
