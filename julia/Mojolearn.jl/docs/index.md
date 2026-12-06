@@ -12,8 +12,8 @@ using Mojolearn
 model = RandomForestClassifier(n_estimators = 50, random_state = 1)
 ```
 
-A keyword you leave out keeps the estimator's default. Pass `none` where the reference API takes Python's `None`
-(`max_depth = none`). Each estimator's docstring (`?KMeans`) lists its keywords, defaults, methods and fitted
+A keyword you do not pass keeps the estimator's default; `nothing` is Python's `None` (`max_depth = nothing`). Each
+estimator's docstring (`?KMeans`) lists its keywords, defaults, methods and fitted
 attributes. An invalid value is refused with a `MojolearnError` whose text is the reference API's message, at the
 point the reference API refuses it: when the model is made, or at `fit!`.
 

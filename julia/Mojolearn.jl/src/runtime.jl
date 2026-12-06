@@ -236,17 +236,15 @@ end
 
 @inline _check(what::AbstractString, rc::Int64) = rc == 0 ? nothing : throw(MojolearnError(_core_text(what, rc)))
 
-# ---- Python's None
-
-"""
-    none
-
-Python's `None` for a parameter that takes it (`random_state = none`). A keyword left `nothing` is not sent at all:
-the core's default holds.
-"""
-struct NoneValue end
-const none = NoneValue()
-Base.show(io::IO, ::NoneValue) = print(io, "none")
+# ---- Python's None, and "not given"
+#
+# THE RULE (one sentence, the user's): `nothing` is Python's None, and a keyword you do not pass keeps the core's
+# default. So `KMeans(random_state = nothing)` sends None (the core refuses it in its words where the parameter takes
+# no None), and `KMeans()` sends nothing for random_state. `_UNSET` is the generated keywords' internal default only:
+# never a user's value, never sent.
+struct _Unset end
+const _UNSET = _Unset()
+Base.show(io::IO, ::_Unset) = print(io, "(not given)")
 
 # ---- the model
 
@@ -416,7 +414,7 @@ end
 """The core's named value of one Julia value (a construction, a fit's or a method's keyword, a function's value).
 `vtype`: the parameter's manifest value type where it matters (array / tuple / list / dict), else ""."""
 function _pack!(v::_Named, key::String, x, vtype::AbstractString)
-    if x isa NoneValue
+    if x === nothing
         _push!(v, key, _VALUE.None)
     elseif x isa Bool
         _push!(v, key, _VALUE.bool; number = x ? 1.0 : 0.0, integer = Int64(x))
@@ -464,8 +462,8 @@ function _pack!(v::_Named, key::String, x, vtype::AbstractString)
         _pack_dict!(v, key, x)
     else
         throw(ArgumentError("$key: a $(typeof(x)) is not a value the core takes (a number, a string or Symbol, " *
-                            "true / false, `none`, a Tuple or Vector of numbers, a numeric Matrix, a Dict of numbers, " *
-                            "a model, or a Vector of models)"))
+                            "true / false, `nothing` for None, a Tuple or Vector of numbers, a numeric Matrix, a Dict " *
+                            "of numbers, a model, or a Vector of models)"))
     end
     return v
 end
@@ -511,18 +509,20 @@ function _with_named(f, v::_Named)
     end
 end
 
+# The named values of keywords: a value not given (`_UNSET`) is not sent; `nothing` is sent as None.
 function _keywords(kwargs, types::Dict{String,String})
     v = _Named()
     for (k, x) in pairs(kwargs)
-        x === nothing || _pack!(v, String(k), x, get(types, String(k), ""))
+        x isa _Unset || _pack!(v, String(k), x, get(types, String(k), ""))
     end
     return v
 end
 
 # ---- construction
 
-# A new state of estimator N from the given values (keywords left `nothing` are not sent: the core's defaults
-# hold; `extra`: names the constructor has no keyword for, passed on so the core refuses them in Python's words).
+# A new state of estimator N from the given values (keywords not given are not sent: the core's defaults hold;
+# `nothing` is None; `extra`: names the constructor has no keyword for, passed on so the core refuses them in
+# Python's words).
 function _construct(::Type{Estimator{N}}, given::NamedTuple, extra) where {N}
     name = String(N)
     types = _param_types(Estimator{N})
@@ -531,7 +531,7 @@ function _construct(::Type{Estimator{N}}, given::NamedTuple, extra) where {N}
     params = Pair{Symbol,Any}[]
     grids = Pair{String,Any}[]
     for (k, x) in pairs(given)
-        x === nothing && continue
+        x isa _Unset && continue
         push!(params, k => x)
         key = String(k)
         if get(readings, key, "") == "param_grid"
@@ -1063,7 +1063,7 @@ function set_params!(m::Estimator{N}; kwargs...) where {N}
         end
     end
     for (k, x) in pairs(kwargs)
-        x === nothing && continue
+        x isa _Unset && continue
         i = findfirst(p -> first(p) === k, m.params)
         i === nothing ? push!(m.params, k => x) : (m.params[i] = k => x)
     end
@@ -1075,7 +1075,7 @@ end
     get_params(model)
 
 scikit-learn's `get_params()[name]`: the value the model was made with, else the parameter's default, as the core
-keeps it (an int, a float, a Bool, a String, or `none`). A value the C library answers by its count only (a tuple,
+keeps it (an int, a float, a Bool, a String, or `nothing` for None). A value the C library answers by its count only (a tuple,
 an array, a dict, a model) is the one the model was given. `get_params(model)`: every parameter, by name.
 """
 function get_params(m::Estimator, key::Union{Symbol,AbstractString})
@@ -1093,7 +1093,7 @@ function get_params(m::Estimator, key::Union{Symbol,AbstractString})
     kind[] == _VALUE.float && return number[]
     kind[] == _VALUE.bool && return number[] != 0
     kind[] == _VALUE.str && return GC.@preserve buf unsafe_string(pointer(buf))
-    kind[] == _VALUE.None && return none
+    kind[] == _VALUE.None && return nothing
     i = findfirst(p -> String(first(p)) == k, m.params)
     i === nothing || return last(m.params[i])
     throw(MojolearnError(:NotImplementedError, "NotImplementedError: get_params: $k holds a value of $(integer[]) " *
@@ -1329,8 +1329,9 @@ end
 
 _function_value(A, rank) = rank == 0 ? A[1] : rank > 2 ? PermutedDimsArray(A, ndims(A):-1:1) : A
 
-# ONE CALL of a function: its arrays (nothing: an absent optional one), its given values (nothing: not given, the
-# core's default), `extra` (names it has no keyword for: the core refuses them in Python's words). Returns its one
+# ONE CALL of a function: its arrays (nothing or not given: an absent optional one, Python's None), its values (not
+# given: the core's default; nothing: None), `extra` (names it has no keyword for: the core refuses them in Python's
+# words). Returns its one
 # output, or a NamedTuple of its outputs by name (an output absent for these values is nothing).
 function _function_call(f::_Function, arrays::NamedTuple, values::NamedTuple, extra)
     _usable(f)
@@ -1340,7 +1341,7 @@ function _function_call(f::_Function, arrays::NamedTuple, values::NamedTuple, ex
     end
     akeys, adata, aranks, ashapes, adtypes = String[], Any[], Int64[], Vector{Int64}[], Int64[]
     for (k, a) in pairs(arrays)
-        a === nothing && continue
+        (a === nothing || a isa _Unset) && continue
         data, rank, shape, dtype = _function_array(a, String(k))
         push!(akeys, String(k)); push!(adata, data); push!(aranks, rank); push!(ashapes, shape); push!(adtypes, dtype)
     end

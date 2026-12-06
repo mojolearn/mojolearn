@@ -297,6 +297,11 @@ end
     @test get_params(m)[:n_clusters] == 3
     # a parameter not given: the core's default (scikit-learn's KMeans n_clusters=8, capi/mojolearn_api.json)
     @test get_params(KMeans(), :n_clusters) == 8
+    # `nothing` is Python's None, sent as None (KMeans' init takes no None: the core refuses it at fit, in its words,
+    # the conformance case of capi/tests/conformance.json); not passing init keeps "k-means++"
+    @test get_params(KMeans(), :init) == "k-means++"
+    @test refuses(() -> fit!(KMeans(n_clusters = 2, init = nothing), X), "got None")
+    @test get_params(KMeans(init_centroids = nothing), :init_centroids) === nothing
 end
 
 @testset "save_state / restore_state" begin

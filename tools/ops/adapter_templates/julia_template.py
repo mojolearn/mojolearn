@@ -13,8 +13,9 @@ here beside them when it exists):
     julia/Mojolearn.jl/test/conformance_generated.jl the conformance cases as Julia data (test/runtests.jl replays)
 
 The runtime is hand-written and generic: julia/Mojolearn.jl/src/runtime.jl (library loading, values, arrays, errors,
-lifetime). Nothing here knows a default, a check or a storage place: every default stays the core's (a keyword left
-`nothing` is not sent), every refusal is the core's text.
+lifetime). Nothing here knows a default, a check or a storage place: every default stays the core's (a keyword not
+given is not sent: its Julia default is the runtime's internal `_UNSET`; `nothing` is Python's None and is sent as
+None), every refusal is the core's text.
 
 THE NAME RULE (one rule, collisions refused in words):
   - an estimator keeps its Python class name (`KMeans`), a type alias of the runtime's `Estimator{:KMeans}`;
@@ -71,7 +72,7 @@ SUFFIX = "_ml"
 # The names the hand-written runtime defines in the package (src/runtime.jl, src/Mojolearn.jl): a generated name equal
 # to one is not offered.
 RUNTIME_NAMES = {
-    "Mojolearn", "Estimator", "AbstractEstimator", "MojolearnError", "NoneValue", "none", "attribute",
+    "Mojolearn", "Estimator", "AbstractEstimator", "MojolearnError", "attribute",
     "fitted_digest", "mojolearn_column", "set_params!", "get_params", "save_state", "restore_state", "SavedState",
     "SCHEMA_HASH", "Libdl"}
 # The fields of the runtime's `Estimator` (src/runtime.jl): an attribute of the same name cannot be a property
@@ -186,7 +187,7 @@ def default_doc(p):
     if "default_number" in p:
         return "default `%s`" % NUMBERS[str(p["default_number"])]
     if p["default"] is None:
-        return "default None"
+        return "default `nothing`"
     return "default `%s`" % jl_value(p["default"])
 
 
@@ -427,7 +428,7 @@ def estimator_doc(e):
     for p in e["params"]:
         shown.append(keyword(p["name"]))
     lines = ["    %s(; %s)" % (jname, ", ".join(shown)), "", doc_line(e["doc"]), "",
-             "Every keyword left `nothing` keeps the core's default (shown below); `none` passes Python's None.", ""]
+             "A keyword you do not pass keeps the default shown below; `nothing` is Python's None.", ""]
     if e["params"]:
         lines.append("# Keywords")
         for p in e["params"]:
@@ -458,7 +459,7 @@ def attribute_entry(a):
 def constructor(e):
     jname = e["julia_name"]
     T = "Estimator{:%s}" % e["name"]
-    kws = [keyword(p["name"]) if p.get("required") else "%s = nothing" % keyword(p["name"]) for p in e["params"]]
+    kws = [keyword(p["name"]) if p.get("required") else "%s = _UNSET" % keyword(p["name"]) for p in e["params"]]
     sig = ", ".join(kws + ["kwargs..."])
     if e["params"]:
         given = "(%s%s)" % (", ".join("%s = %s" % (keyword(p["name"]), keyword(p["name"])) for p in e["params"]),
@@ -539,7 +540,7 @@ def estimators_jl(manifest):
     estimators, left = julia_offered(manifest)
     out = ["# SPDX-License-Identifier: Apache-2.0", HEAD,
            "# The estimators of the Julia adapter: one constructor per estimator (keywords named as the Python class's,",
-           "# each `nothing` = unset: the core's default), one method per offered Python method, the value forms and",
+           "# not given = `_UNSET`: the core's default; `nothing` = None), one method per offered Python method, the value forms and",
            "# attribute ranks the runtime (src/runtime.jl) reads, and each method's slot, whose core words are read once",
            "# when the package loads. " + REGEN.lstrip("# "), "#"]
     out += offer.header_lines(left, "#")
@@ -566,7 +567,9 @@ def estimators_jl(manifest):
 
 def function_signature(f):
     """(positional, keyword) Julia arguments of a function: its required arrays positional in the Python order;
-    every other array and every value a keyword, `nothing` = not given (a required value has no default)."""
+    every other array a keyword defaulting to `nothing` (absent: an optional array's None); every value a keyword
+    defaulting to `Mojolearn._UNSET` (not given: the core's default; `nothing` sends None), a required value without
+    a default. Qualified: the wrappers live in the public modules' submodules."""
     params = {p["name"]: p for p in f["params"]}
     arrays = {a["name"]: a for a in f["arrays"]}
     positional, keywords = [], []
@@ -577,7 +580,7 @@ def function_signature(f):
             keywords.append("%s = nothing" % keyword(s["name"]))
         else:
             p = params[s["name"]]
-            keywords.append(keyword(p["name"]) if p.get("required") else "%s = nothing" % keyword(p["name"]))
+            keywords.append(keyword(p["name"]) if p.get("required") else "%s = Mojolearn._UNSET" % keyword(p["name"]))
     return positional, keywords + ["kwargs..."]
 
 
@@ -590,7 +593,9 @@ def named_tuple(names):
 def function_text(f):
     positional, keywords = function_signature(f)
     slot = "_F_%s" % f["path"].replace(".", "_")
-    doc = ["    %s(%s; %s)" % (f["julia_name"], ", ".join(positional), ", ".join(keywords)), "", doc_line(f["doc"]), ""]
+    # the docstring's signature names the keywords (their defaults are listed below; `_UNSET` is internal)
+    shown = [k.split(" = ")[0] for k in keywords]
+    doc = ["    %s(%s; %s)" % (f["julia_name"], ", ".join(positional), ", ".join(shown)), "", doc_line(f["doc"]), ""]
     for a in f["arrays"]:
         doc.append("- `%s`: an array (%s)%s." % (a["name"], "/".join(a.get("dtypes", [])),
                                                  ", optional" if a["optional"] else ""))
@@ -644,9 +649,10 @@ WHOLE_SKIPS = REFUSED_BY_NAME + ("spec",)
 
 def case_value(kind, value, cols=None):
     """A conformance value as a Julia literal: a Python tuple of numbers a Tuple of Float64 (the runtime sends a
-    Tuple as a tuple), an array a Matrix (rows given) or a Vector of Float64, None `Mojolearn.none`."""
+    Tuple as a tuple), an array a Matrix (rows given) or a Vector of Float64, None `nothing` (the runtime sends
+    `nothing` as None)."""
     if kind == "None":
-        return "Mojolearn.none"
+        return "nothing"
     if kind == "int":
         return jl_value(int(value))
     if kind == "float":

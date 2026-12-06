@@ -21,7 +21,7 @@ include("estimators_generated.jl")
 # the public functions (generated)
 include("functions_generated.jl")
 
-export AbstractEstimator, Estimator, MojolearnError, none, attribute, fitted_digest, mojolearn_column, set_params!,
+export AbstractEstimator, Estimator, MojolearnError, attribute, fitted_digest, mojolearn_column, set_params!,
        get_params, save_state, restore_state, SavedState
 
 function __init__()

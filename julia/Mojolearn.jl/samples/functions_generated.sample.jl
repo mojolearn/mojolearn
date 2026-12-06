@@ -18,7 +18,7 @@ const _FUNCTIONS = _Function[_F_metrics_r2_score]
 @eval metrics begin
 
 """
-    r2_score(y_true, y_pred; sample_weight = nothing, multioutput = nothing, kwargs...)
+    r2_score(y_true, y_pred; sample_weight, multioutput, kwargs...)
 
 The coefficient of determination R^2 of a regression.
 
@@ -29,6 +29,6 @@ The coefficient of determination R^2 of a regression.
 
 Returns its output, or a NamedTuple of its outputs by name (score).
 """
-r2_score(y_true, y_pred; sample_weight = nothing, multioutput = nothing, kwargs...) = Mojolearn._function_call(Mojolearn._F_metrics_r2_score, (y_true = y_true, y_pred = y_pred, sample_weight = sample_weight), (multioutput = multioutput,), kwargs)
+r2_score(y_true, y_pred; sample_weight = nothing, multioutput = Mojolearn._UNSET, kwargs...) =Mojolearn._function_call(Mojolearn._F_metrics_r2_score, (y_true = y_true, y_pred = y_pred, sample_weight = sample_weight), (multioutput = multioutput,), kwargs)
 
 end # @eval metrics

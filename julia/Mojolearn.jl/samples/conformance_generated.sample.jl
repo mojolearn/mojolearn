@@ -23,7 +23,7 @@ const SKIPPED = Pair{String,String}[
 ]
 
 const CASES = Any[
-  (estimator = "KMeans", fixture = "shared", param = "init", value = Mojolearn.none, stage = "fit",
+  (estimator = "KMeans", fixture = "shared", param = "init", value = nothing, stage = "fit",
    text = "TypeError: mojolearn core C API: init is a name or an int code, got None",
    construct = Pair{Symbol,Any}[],
    unknown_keyword = "TypeError: KMeans.fit() got an unexpected keyword argument 'bogus'", labels = false, targets = 0, digest = true,
