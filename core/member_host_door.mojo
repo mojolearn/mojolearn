@@ -1509,12 +1509,20 @@ def member_host_call_result(plan: MemberPlan, record: MemberSchemaRecord, operat
         for k in range(len(packed.words)):  # small-loop(the method's option words: their bits)
             if bitcast[DType.uint64](packed.words[k]) != 0:
                 options[k] = packed.words[k]
-    # the member's size of output 0 for THIS call (its keywords in the option words, its rows when not X's)
+    # the member's size of output 0 for THIS call (its keywords in the option words, its rows when not X's).
+    # lane AUDIT-W2-CORE: a FAMILY QUERY is never sized by the member's OUTPUTS of its own block (the members answer the
+    # plain operation's width there: a KNeighborsClassifier's kneighbors would get predict's one column and the member
+    # would write k columns past the buffer; NearestNeighbors' OUTPUTS refuses): the schema's size rule decides, as
+    # `member_host_outputs_sized` does (SIZE_BASE: the method its "size_as" names, asked as a plain call; SIZE_SQUARE:
+    # d x d); any other query is refused in words (its dsts are passed). An X-less method's SIZE_SQUARE likewise
+    var sized_as = operation
+    if query >= 0 and method.size_rule != SCHEMA_SIZE_BASE and method.size_rule != SCHEMA_SIZE_SQUARE:
+        raise Error("NotImplementedError: mojolearn core C API: " + e.name + "." + method.name + "'s output is not "
+            + "sized by the core (its shape names a size the inputs do not give): pass its dsts")
+    if query >= 0 and method.size_op >= 0:
+        sized_as = method.size_op
     var ask = MemberCall(plan.route, call.state)
-    ask.flags = operation
-    if query >= 0:
-        ask.flags |= MEMBER_FAMILY_QUERY
-        ask.block = query
+    ask.flags = sized_as
     if len(options) > 0:
         ask.flags |= MEMBER_FIT_OPTIONS
         ask.params = Int(options.unsafe_ptr())
@@ -1524,7 +1532,12 @@ def member_host_call_result(plan: MemberPlan, record: MemberSchemaRecord, operat
     ask.y.cols = call.y.cols if call.y.given() else 0
     _ = member_call(plan.member, MEMBER_OP_OUTPUTS, ask)
     _ = len(options)  # read by the member through ask.params
-    var rows = ask.dst.rows if ask.dst.rows > 0 else (call.x.rows if call.x.given() else 0)
+    # rows: the member's own (prophet's series x times), else X's, else y's (an X-less method of y: a label
+    # transformer's transform(y); lane AUDIT-W2-CORE), d for a SIZE_SQUARE output
+    var rows = ask.dst.rows if ask.dst.rows > 0 else (
+        call.x.rows if call.x.given() else (call.y.rows if call.y.given() else 0))
+    if method.size_rule == SCHEMA_SIZE_SQUARE:
+        rows = ask.out_cols
     if rows <= 0 or ask.out_cols <= 0:
         raise Error("NotImplementedError: mojolearn core C API: " + e.name + "." + method.name + "'s member does not "
             + "size this call's output (its OUTPUTS answers no rows for it): pass its dsts")
