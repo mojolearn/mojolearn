@@ -1,0 +1,321 @@
+#!/usr/bin/env python3
+"""THE ESTIMATOR SCHEMA GENERATOR (lane CAPI, 2026-12-05).
+
+core/schema/<family>.json is the single source of truth of a public estimator's hyperparameters (names as the
+Python surface spells them, readings, defaults, the refusal texts and order of the Python door, the NEW-word
+packing), its methods (member operations, input / output roles) and its fitted attributes (export blocks).
+This tool reads every file (imports nothing of the package, compiles nothing) and writes:
+
+    core/member_schema_table.mojo     the table core reads (core/member_schema.mojo packs named values with it)
+    capi/mojolearn_estimators.h       the C section: one #define set per estimator, and its parameters,
+                                      methods and attributes as a comment table (included by mojolearn_core.h)
+
+    python3 tools/ops/gen_member_schema.py            write both
+    python3 tools/ops/gen_member_schema.py --check    rc 1 when a file differs from what the JSON gives
+                                                      (tools/ops/merge_checks.sh `schema`), or a JSON is invalid
+
+THE JSON (one file per family; core/schema/scaler.json is the smallest example, forest.json the largest):
+  {"family": "<MEMBER_FAMILY_ suffix>", "source": "<where the truth was read: class signature, door unpack>",
+   "estimators": [{"name": <Python class>, "kind": <kind word>, "words": <NEW word count before any slots>,
+                   "fixed": {"<word>": value}, "slots": {"head", "count", "count_word"} (forests only),
+                   "fixed_slots": {"<slot>": int},
+                   "params": [<in the order the Python door CHECKS them>],
+                   "methods": [{"name", "op", "fit_output"?, "inputs", "output"}],
+                   "attributes": [{"name", "block" | "shape_query", "row"? "at"?, "shape", "dtype"}]}]}
+  a param: {"name", "type": ignored | truthy | number | enum | mode | device | refuse_unless_default |
+            max_leaves | max_features, "default": JSON value (true/false -> bool, int, float, string, null),
+            "kind_texts": [5 texts for a value of kind int, float, bool, text, None; "" = accepted],
+            "pack": {"word": i} | {"word_bits": i} | {"slot": k} | {"append_slot": true} (absent: none),
+            "truncate": true (number read by Python int()), "none": number (None packs it),
+            "min" / "max": {"value", "inclusive", "text"}, "spellings": {text: code}, "refused": {text: refusal},
+            "enum_text", "refuse_if": "truthy" | "not_none", "refuse_text", "requires": {"param", "text"}}
+  Texts take {repr} {str} {type} {estimator}.
+
+The families are independent units but there are four small files: serial by nature (well under a second).
+"""
+import argparse
+import json
+import re
+import sys
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parents[2]
+SCHEMA_DIR = REPO / "core" / "schema"
+MOJO_OUT = REPO / "core" / "member_schema_table.mojo"
+C_OUT = REPO / "capi" / "mojolearn_estimators.h"
+FAMILIES = REPO / "core" / "member_families.mojo"
+
+READS = {"ignored": "SCHEMA_IGNORED", "truthy": "SCHEMA_TRUTHY", "number": "SCHEMA_NUMBER", "enum": "SCHEMA_ENUM",
+         "mode": "SCHEMA_MODE", "device": "SCHEMA_DEVICE", "refuse_unless_default": "SCHEMA_REFUSE_UNLESS_DEFAULT",
+         "max_leaves": "SCHEMA_MAX_LEAVES", "max_features": "SCHEMA_MAX_FEATURES"}
+PACKS = {"word": "SCHEMA_PACK_WORD", "word_bits": "SCHEMA_PACK_WORD_BITS", "slot": "SCHEMA_PACK_SLOT",
+         "append_slot": "SCHEMA_PACK_APPEND_SLOT"}
+OPS = {"FIT", "PREDICT", "PREDICT_PROBA", "DECISION", "SCORE", "TRANSFORM", "INVERSE_TRANSFORM", "PARTIAL_FIT",
+       "PREDICT_STD", "SCORE_SAMPLES"}
+
+
+class SchemaError(Exception):
+    pass
+
+
+def mojo_str(text):
+    return '"' + text.replace("\\", "\\\\").replace('"', '\\"') + '"'
+
+
+def mojo_float(x):
+    r = repr(float(x))
+    return r if r not in ("inf", "-inf", "nan") else {"inf": "Float64.MAX", "-inf": "-Float64.MAX"}[r]
+
+
+def value_words(v):
+    """(SCHEMA_VALUE_* name, number, text) of a JSON default."""
+    if v is None:
+        return "SCHEMA_VALUE_NONE", 0.0, ""
+    if isinstance(v, bool):
+        return "SCHEMA_VALUE_BOOL", 1.0 if v else 0.0, ""
+    if isinstance(v, int):
+        return "SCHEMA_VALUE_INT", float(v), ""
+    if isinstance(v, float):
+        return "SCHEMA_VALUE_FLOAT", v, ""
+    if isinstance(v, str):
+        return "SCHEMA_VALUE_TEXT", 0.0, v
+    raise SchemaError("default %r is not a JSON scalar" % (v,))
+
+
+def family_numbers():
+    text = FAMILIES.read_text()
+    return {m.group(1): int(m.group(2)) for m in re.finditer(r"^comptime MEMBER_FAMILY_(\w+) = (\d+)", text, re.M)}
+
+
+def load():
+    families = family_numbers()
+    estimators = []
+    for path in sorted(SCHEMA_DIR.glob("*.json")):
+        doc = json.loads(path.read_text())
+        fam = doc.get("family")
+        if fam not in families:
+            raise SchemaError("%s: family %r is not a MEMBER_FAMILY_ of core/member_families.mojo" % (path.name, fam))
+        for e in doc["estimators"]:
+            e["_family"] = families[fam]
+            e["_family_name"] = fam
+            e["_file"] = path.name
+            check(e)
+            estimators.append(e)
+    names = [e["name"] for e in estimators]
+    if len(set(names)) != len(names):
+        raise SchemaError("an estimator name appears twice: %s" % names)
+    return estimators
+
+
+def check(e):
+    where = "%s %s" % (e["_file"], e.get("name"))
+    for key in ("name", "kind", "words", "params", "methods", "attributes"):
+        if key not in e:
+            raise SchemaError("%s: no %r" % (where, key))
+    seen = set()
+    for p in e["params"]:
+        if p["name"] in seen:
+            raise SchemaError("%s: parameter %s twice" % (where, p["name"]))
+        seen.add(p["name"])
+        if p.get("type") not in READS:
+            raise SchemaError("%s: %s: type %r" % (where, p["name"], p.get("type")))
+        if len(p.get("kind_texts", [])) != 5:
+            raise SchemaError("%s: %s: kind_texts must hold 5 texts" % (where, p["name"]))
+        pack = p.get("pack", {})
+        if len(pack) > 1 or any(k not in PACKS for k in pack):
+            raise SchemaError("%s: %s: pack %r" % (where, p["name"], pack))
+        if "slot" in pack and "slots" not in e:
+            raise SchemaError("%s: %s: a slot pack needs the estimator's slots" % (where, p["name"]))
+        kind = ["SCHEMA_VALUE_INT", "SCHEMA_VALUE_FLOAT", "SCHEMA_VALUE_BOOL", "SCHEMA_VALUE_TEXT",
+                "SCHEMA_VALUE_NONE"].index(value_words(p.get("default"))[0])
+        if p["kind_texts"][kind]:
+            raise SchemaError("%s: %s: the default's own kind is refused" % (where, p["name"]))
+        if "requires" in p and p["requires"]["param"] not in [q["name"] for q in e["params"]]:
+            raise SchemaError("%s: %s: requires an unknown parameter" % (where, p["name"]))
+    for m in e["methods"]:
+        if m["op"] not in OPS or m.get("fit_output", "PREDICT") not in OPS:
+            raise SchemaError("%s: method %s: op %r" % (where, m["name"], m["op"]))
+
+
+HEAD = '''# SPDX-License-Identifier: Apache-2.0
+# GENERATED by tools/ops/gen_member_schema.py from core/schema/*.json; do not edit (edit the JSON and rerun).
+"""The estimator schema table (core/member_schema_types.mojo; read by core/member_schema.mojo)."""
+from core.member_schema_types import (
+    SchemaValue, SchemaParam, SchemaEstimator,
+    SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NONE,
+    SCHEMA_IGNORED, SCHEMA_TRUTHY, SCHEMA_NUMBER, SCHEMA_ENUM, SCHEMA_MODE, SCHEMA_DEVICE,
+    SCHEMA_REFUSE_UNLESS_DEFAULT, SCHEMA_MAX_LEAVES, SCHEMA_MAX_FEATURES,
+    SCHEMA_PACK_NONE, SCHEMA_PACK_WORD, SCHEMA_PACK_WORD_BITS, SCHEMA_PACK_SLOT, SCHEMA_PACK_APPEND_SLOT,
+)
+'''
+
+
+def const_name(e, p, what):
+    return "SCHEMA_TEXT_%s_%s_%s" % (c_name(e["name"]), re.sub(r"[^A-Z0-9]", "_", p["name"].upper()), what)
+
+
+def param_texts(e, p):
+    """[(constant name, text)] of every refusal text of a parameter: the constants the Python doors raise too."""
+    out = []
+    for k, t in enumerate(p["kind_texts"]):
+        if t:
+            out.append((const_name(e, p, "KIND%d" % k), t))
+    for key, what in (("min", "LOW"), ("max", "HIGH")):
+        if key in p:
+            out.append((const_name(e, p, what), p[key]["text"]))
+    for spelling, refusal in p.get("refused", {}).items():
+        out.append((const_name(e, p, "REFUSED_" + re.sub(r"[^A-Z0-9]", "_", spelling.upper())), refusal))
+    for key, what in (("enum_text", "ENUM"), ("refuse_text", "REFUSE")):
+        if key in p:
+            out.append((const_name(e, p, what), p[key]))
+    if "requires" in p:
+        out.append((const_name(e, p, "REQUIRES"), p["requires"]["text"]))
+    return out
+
+
+def mojo_param(lines, p, v_name, e):
+    v = value_words(p.get("default"))
+    lines.append("    var " + v_name + " = SchemaParam(%s, %s)" % (mojo_str(p["name"]), READS[p["type"]]))
+    lines.append("    " + v_name + ".default_value = SchemaValue(%s, %s, String(%s))" % (v[0], mojo_float(v[1]), mojo_str(v[2])))
+    for k, t in enumerate(p["kind_texts"]):
+        if t:
+            lines.append("    " + v_name + ".kind_texts[%d] = String(%s)" % (k, const_name(e, p, "KIND%d" % k)))
+    pack = p.get("pack", {})
+    for kind, index in pack.items():
+        lines.append("    " + v_name + ".pack = %s" % PACKS[kind])
+        if kind != "append_slot":
+            lines.append("    " + v_name + ".index = %d" % index)
+    if p.get("truncate"):
+        lines.append("    " + v_name + ".truncate = True")
+    if "none" in p:
+        lines.append("    " + v_name + ".none_number = %s" % mojo_float(p["none"]))
+    for key, field in (("min", "low"), ("max", "high")):
+        if key in p:
+            lines.append("    " + v_name + ".has_%s = True" % field)
+            lines.append("    " + v_name + ".%s = %s" % (field, mojo_float(p[key]["value"])))
+            lines.append("    " + v_name + ".%s_inclusive = %s" % (field, "True" if p[key]["inclusive"] else "False"))
+            lines.append("    " + v_name + ".%s_text = String(%s)" % (field, const_name(e, p, field.upper())))
+    for text, code in p.get("spellings", {}).items():
+        lines.append("    " + v_name + ".spellings.append(%s)" % mojo_str(text))
+        lines.append("    " + v_name + ".codes.append(%s)" % mojo_float(code))
+    for text, refusal in p.get("refused", {}).items():
+        lines.append("    " + v_name + ".refused.append(%s)" % mojo_str(text))
+        lines.append("    " + v_name + ".refused_texts.append(String(%s))" % const_name(e, p, "REFUSED_" + re.sub(r"[^A-Z0-9]", "_", text.upper())))
+    if "enum_text" in p:
+        lines.append("    " + v_name + ".enum_text = String(%s)" % const_name(e, p, "ENUM"))
+    if p.get("refuse_if") == "truthy":
+        lines.append("    " + v_name + ".refuse_truthy = True")
+    if "refuse_text" in p:
+        lines.append("    " + v_name + ".refuse_text = String(%s)" % const_name(e, p, "REFUSE"))
+    if "requires" in p:
+        lines.append("    " + v_name + ".requires = %s" % mojo_str(p["requires"]["param"]))
+        lines.append("    " + v_name + ".requires_text = String(%s)" % const_name(e, p, "REQUIRES"))
+    lines.append("    e.params.append(" + v_name + "^)")
+
+
+def mojo_text(estimators):
+    out = [HEAD, "comptime SCHEMA_ESTIMATOR_COUNT = %d" % len(estimators)]
+    out.append("# The table index of each estimator (a door names its estimator by it: no name search).")
+    for i, e in enumerate(estimators):
+        out.append("comptime SCHEMA_INDEX_%s = %d" % (c_name(e["name"]), i))
+    out.append("# Every refusal text, once (the C path's schema and the Python doors raise these same constants).")
+    for e in estimators:
+        for p in e["params"]:
+            for name, text in param_texts(e, p):
+                out.append("comptime %s: StaticString = %s" % (name, mojo_str(text)))
+    out += ["", ""]
+    out.append("def schema_estimator_name(index: Int) -> String:")
+    for i, e in enumerate(estimators):
+        out.append("    if index == %d:" % i)
+        out.append("        return String(%s)" % mojo_str(e["name"]))
+    out.append('    return String("")')
+    out += ["", ""]
+    out.append("def schema_estimator(index: Int) raises -> SchemaEstimator:")
+    for i, e in enumerate(estimators):
+        out.append("    if index == %d:" % i)
+        out.append("        return _estimator_%d()" % i)
+    out.append('    raise Error("mojolearn core: no estimator " + String(index) + " in the schema table")')
+    for i, e in enumerate(estimators):
+        out += ["", ""]
+        out.append("def _estimator_%d() -> SchemaEstimator:" % i)
+        out.append('    """%s (core/schema/%s; MEMBER_FAMILY_%s, kind %d)."""' % (e["name"], e["_file"], e["_family_name"], e["kind"]))
+        out.append("    var e = SchemaEstimator(%s, %d, %d, %d)" % (mojo_str(e["name"]), e["_family"], e["kind"], e["words"]))
+        for word, value in sorted(e.get("fixed", {}).items(), key=lambda kv: int(kv[0])):
+            out.append("    e.fixed_index.append(%d)" % int(word))
+            out.append("    e.fixed_value.append(%s)" % mojo_float(value))
+        if "slots" in e:
+            out.append("    e.slot_head = %d" % e["slots"]["head"])
+            out.append("    e.slot_count = %d" % e["slots"]["count"])
+            out.append("    e.count_word = %d" % e["slots"]["count_word"])
+            for slot, value in sorted(e.get("fixed_slots", {}).items(), key=lambda kv: int(kv[0])):
+                out.append("    e.fixed_slot_index.append(%d)" % int(slot))
+                out.append("    e.fixed_slot_value.append(%d)" % value)
+        for j, p in enumerate(e["params"]):
+            out.append("    # %s" % p["name"])
+            mojo_param(out, p, "p%d" % j, e)
+        out.append("    return e^")
+    return "\n".join(out) + "\n"
+
+
+def c_name(name):
+    return re.sub(r"[^A-Z0-9]", "", name.upper())
+
+
+def c_text(estimators):
+    out = ["/* SPDX-License-Identifier: Apache-2.0",
+           " * GENERATED by tools/ops/gen_member_schema.py from core/schema/*.json; do not edit.",
+           " * One #define set per estimator: its name (for mojolearn_estimator_new_named), member family and kind,",
+           " * and its parameter count; then its parameters (in the order the Python door checks them, with their",
+           " * defaults), methods (member operations) and fitted attributes (export blocks) as comments. */",
+           "#ifndef MOJOLEARN_ESTIMATORS_H", "#define MOJOLEARN_ESTIMATORS_H", "",
+           "#define MOJOLEARN_ESTIMATOR_COUNT %d" % len(estimators), ""]
+    for e in estimators:
+        n = c_name(e["name"])
+        out.append('#define MOJOLEARN_EST_%s "%s"' % (n, e["name"]))
+        out.append("#define MOJOLEARN_EST_%s_FAMILY MOJOLEARN_FAMILY_%s" % (n, e["_family_name"]))
+        out.append("#define MOJOLEARN_EST_%s_KIND %d" % (n, e["kind"]))
+        out.append("#define MOJOLEARN_EST_%s_PARAMS %d" % (n, len(e["params"])))
+        out.append("/* %s parameters:" % e["name"])
+        for p in e["params"]:
+            out.append(" *   %-26s %-22s default %s" % (p["name"], p["type"], json.dumps(p.get("default"))))
+        out.append(" * %s methods:" % e["name"])
+        for m in e["methods"]:
+            fo = (" fit_output " + m["fit_output"]) if "fit_output" in m else ""
+            out.append(" *   %-18s MOJOLEARN_OP_%s%s (%s) -> %s" % (m["name"], m["op"], fo, ", ".join(m["inputs"]), m["output"]))
+        out.append(" * %s attributes:" % e["name"])
+        for a in e["attributes"]:
+            src = ("MOJOLEARN_BLOCK_" + a["block"]) if "block" in a else ("mojolearn_member_shape " + a["shape_query"])
+            out.append(" *   %-22s %s %s %s" % (a["name"], src, a["shape"], a["dtype"]))
+        out.append(" */")
+        out.append("")
+    out.append("#endif /* MOJOLEARN_ESTIMATORS_H */")
+    return "\n".join(out) + "\n"
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap.add_argument("--check", action="store_true")
+    args = ap.parse_args()
+    try:
+        estimators = load()
+    except (SchemaError, ValueError, KeyError) as e:
+        print("gen_member_schema: %s" % e)
+        return 1
+    outputs = {MOJO_OUT: mojo_text(estimators), C_OUT: c_text(estimators)}
+    differ = 0
+    for path, text in outputs.items():
+        old = path.read_text() if path.exists() else None
+        if args.check:
+            if old != text:
+                print("SCHEMA %s differs from core/schema/*.json: run python3 tools/ops/gen_member_schema.py"
+                      % path.relative_to(REPO))
+                differ += 1
+        elif old != text:
+            path.write_text(text)
+            print("gen_member_schema: wrote %s" % path.relative_to(REPO))
+    print("gen_member_schema: %d estimators, %d files differ" % (len(estimators), differ))
+    return 1 if differ else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1,0 +1,272 @@
+{
+  "family": "KMEANS",
+  "source": "bindings/mojolearn/cluster.py KMeans.__init__ (n_clusters=8, init='k-means++', n_init=1, max_iter=300, tol=1e-4, random_state=0, init_centroids=None, metric='euclidean', oversampling_factor=2.0, *, verbose=0, copy_x=True, numeric_mode=None, device=None); bindings/kmeans_native_unpack.mojo:166 `kmeans_fit_init` (init, metric, oversampling_factor) and :229 `kmeans_fit_scalars` (tol, random_state as int(), then the host integers); bindings/kmeans_descriptor_boundary_door.mojo:25 `kmeans_integer`; core/kmeans_member.mojo (NEW words; n_clusters >= 1 refused there)",
+  "estimators": [
+    {
+      "name": "KMeans",
+      "kind": 0,
+      "words": 8,
+      "fixed": {},
+      "params": [
+        {
+          "name": "init",
+          "type": "enum",
+          "default": "k-means++",
+          "pack": {
+            "word": 1
+          },
+          "spellings": {
+            "k-means++": 0,
+            "random": 1
+          },
+          "refused": {
+            "array": "NotImplementedError: mojolearn core C API: init='array' (explicit initial centers) is not supported yet"
+          },
+          "enum_text": "mojolearn: init must be one of ['array', 'k-means++', 'random'], got {repr}",
+          "kind_texts": [
+            "",
+            "TypeError: mojolearn core C API: init is a name or an int code, got {repr}",
+            "TypeError: mojolearn core C API: init is a name or an int code, got {repr}",
+            "",
+            "TypeError: mojolearn core C API: init is a name or an int code, got {repr}"
+          ]
+        },
+        {
+          "name": "init_centroids",
+          "type": "refuse_unless_default",
+          "refuse_if": "not_none",
+          "default": null,
+          "refuse_text": "NotImplementedError: mojolearn core C API: init_centroids (explicit initial centers) is not supported yet",
+          "kind_texts": [
+            "",
+            "",
+            "",
+            "",
+            ""
+          ]
+        },
+        {
+          "name": "metric",
+          "type": "enum",
+          "default": "euclidean",
+          "pack": {
+            "word": 6
+          },
+          "spellings": {
+            "euclidean": 0,
+            "l2_expanded": 0,
+            "l2_sqrt_expanded": 1
+          },
+          "enum_text": "mojolearn: metric must be one of ['euclidean', 'l2_expanded', 'l2_sqrt_expanded'], got {repr}",
+          "kind_texts": [
+            "",
+            "",
+            "",
+            "",
+            "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"
+          ]
+        },
+        {
+          "name": "oversampling_factor",
+          "type": "number",
+          "default": 2.0,
+          "pack": {
+            "word": 7
+          },
+          "kind_texts": [
+            "",
+            "",
+            "TypeError: mojolearn: oversampling_factor must be a float, got bool",
+            "TypeError: mojolearn: oversampling_factor must be a float, got str",
+            "TypeError: mojolearn: oversampling_factor must be a float, got NoneType"
+          ]
+        },
+        {
+          "name": "tol",
+          "type": "number",
+          "default": 0.0001,
+          "pack": {
+            "word": 4
+          },
+          "kind_texts": [
+            "",
+            "",
+            "",
+            "ValueError: could not convert string to float: {repr}",
+            "TypeError: float() argument must be a string or a real number, not 'NoneType'"
+          ]
+        },
+        {
+          "name": "random_state",
+          "type": "number",
+          "truncate": true,
+          "default": 0,
+          "pack": {
+            "word_bits": 5
+          },
+          "kind_texts": [
+            "",
+            "",
+            "",
+            "ValueError: invalid literal for int() with base 10: {repr}",
+            "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"
+          ]
+        },
+        {
+          "name": "n_clusters",
+          "type": "number",
+          "default": 8,
+          "pack": {
+            "word": 0
+          },
+          "kind_texts": [
+            "",
+            "TypeError: 'float' object cannot be interpreted as an integer",
+            "core host: integers expected, not booleans",
+            "TypeError: 'str' object cannot be interpreted as an integer",
+            "TypeError: 'NoneType' object cannot be interpreted as an integer"
+          ]
+        },
+        {
+          "name": "max_iter",
+          "type": "number",
+          "default": 300,
+          "pack": {
+            "word": 3
+          },
+          "kind_texts": [
+            "",
+            "TypeError: 'float' object cannot be interpreted as an integer",
+            "core host: integers expected, not booleans",
+            "TypeError: 'str' object cannot be interpreted as an integer",
+            "TypeError: 'NoneType' object cannot be interpreted as an integer"
+          ]
+        },
+        {
+          "name": "n_init",
+          "type": "number",
+          "default": 1,
+          "pack": {
+            "word": 2
+          },
+          "kind_texts": [
+            "",
+            "TypeError: 'float' object cannot be interpreted as an integer",
+            "core host: integers expected, not booleans",
+            "TypeError: 'str' object cannot be interpreted as an integer",
+            "TypeError: 'NoneType' object cannot be interpreted as an integer"
+          ]
+        },
+        {
+          "name": "verbose",
+          "type": "ignored",
+          "default": 0,
+          "kind_texts": [
+            "",
+            "",
+            "",
+            "",
+            ""
+          ]
+        },
+        {
+          "name": "copy_x",
+          "type": "ignored",
+          "default": true,
+          "kind_texts": [
+            "",
+            "",
+            "",
+            "",
+            ""
+          ]
+        },
+        {
+          "name": "numeric_mode",
+          "type": "mode",
+          "default": null,
+          "kind_texts": [
+            "numeric_mode must be fast, identical or None",
+            "numeric_mode must be fast, identical or None",
+            "numeric_mode must be fast, identical or None",
+            "",
+            ""
+          ],
+          "enum_text": "numeric_mode must be fast, identical or None"
+        },
+        {
+          "name": "device",
+          "type": "device",
+          "default": null,
+          "kind_texts": [
+            "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+            "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+            "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+            "",
+            ""
+          ],
+          "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
+        }
+      ],
+      "methods": [
+        {
+          "name": "fit",
+          "op": "FIT",
+          "inputs": [
+            "X:F32[n,d]",
+            "sample_weight:F32[n]?"
+          ],
+          "output": "self"
+        },
+        {
+          "name": "predict",
+          "op": "PREDICT",
+          "inputs": [
+            "X:F32[n,d]"
+          ],
+          "output": "I32[n]"
+        },
+        {
+          "name": "fit_predict",
+          "op": "FIT",
+          "fit_output": "PREDICT",
+          "inputs": [
+            "X:F32[n,d]",
+            "sample_weight:F32[n]?"
+          ],
+          "output": "I32[n]"
+        },
+        {
+          "name": "transform",
+          "op": "TRANSFORM",
+          "inputs": [
+            "X:F32[n,d]"
+          ],
+          "output": "F32[n,k]"
+        },
+        {
+          "name": "score",
+          "op": "SCORE",
+          "inputs": [
+            "X:F32[n,d]"
+          ],
+          "output": "F64"
+        }
+      ],
+      "attributes": [
+        {
+          "name": "cluster_centers_",
+          "block": "FAMILY",
+          "shape": "[k,d]",
+          "dtype": "F32"
+        },
+        {
+          "name": "n_features_in_",
+          "shape_query": "features",
+          "shape": "scalar",
+          "dtype": "I64"
+        }
+      ]
+    }
+  ]
+}

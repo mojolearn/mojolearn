@@ -23,6 +23,9 @@ MEMBER-ABI-V2.md; RUN: core/kmeans_member.mojo.
 SERIAL BY NATURE: one member's admission or publication (a few record reads
 and two block copies); a caller runs its members in parallel.
 """
+from core.member_schema import schema_pack
+from core.member_schema_types import SchemaValue, SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT
+from core.member_schema_table import SCHEMA_INDEX_KMEANS
 from std.memory import bitcast, unsafe_memcpy
 from std.python import Python, PythonObject
 from bindings.image_identity_pack import image_identity_words_of
@@ -57,7 +60,7 @@ from bindings.classical_attributes_door import classical_connect_numpy
 from bindings.cluster_keys_unpack import cluster_keys
 from bindings.family_common_pack import family_array
 from bindings.kmeans_descriptor_boundary_door import kmeans_connection, kmeans_provider
-from bindings.kmeans_native_unpack import kmeans_fit_init, kmeans_fit_scalars
+from bindings.kmeans_native_unpack import kmeans_fit_init, kmeans_fit_scalars, KMeansFitScalars, KMeansFitInit
 from bindings.member_owner_unpack import MemberOwner
 from bindings.p3nc_fitted_freeze_unpack import fitted_freeze
 from bindings.py_balanced import py_call, py_get, py_setitem
@@ -106,15 +109,39 @@ def kmeans_member_admit(model: PythonObject, fields: PythonObject, kind: Int, co
     var host = (capabilities & KMEANS_CAP_HOST) != 0
     var scalars = kmeans_fit_scalars(fields, settings.clusters, host, b, context)
     owner.plan.route = _kmeans_route(binding, connection, capabilities)
-    var seed_bits = bitcast[DType.float64](Int64(scalars.seed))
-    var words: List[Float64] = [Float64(scalars.clusters), Float64(settings.init_code), Float64(scalars.restarts),
-        Float64(scalars.iterations), scalars.tolerance, seed_bits, Float64(settings.metric_code),
-        settings.oversampling]
+    var words = kmeans_member_words(scalars, settings)
     if settings.init_code == _INIT_ARRAY:
         _start_words(settings.init_centroids, context, words)
     owner.plan.params = words^
     owner.pins = Python.tuple(binding, kmeans_provider(connection))
     return True
+
+
+def kmeans_member_words(scalars: KMeansFitScalars, settings: KMeansFitInit) raises -> List[Float64]:
+    """The member's eight NEW words packed by the core schema (core/schema/kmeans.json through
+    core/member_schema.mojo `schema_pack`, the C path's packing): n_clusters, init code, n_init, max_iter, tol,
+    random_state's bits, metric code, oversampling_factor, every value admitted by this door already (its
+    Python conversions), so nothing is refused here. Once per fit / plan."""
+    var keys = List[String]()
+    var values = List[SchemaValue]()
+    keys.append(String("n_clusters"))
+    values.append(SchemaValue(SCHEMA_VALUE_INT, Float64(scalars.clusters), String("")))
+    keys.append(String("init"))
+    values.append(SchemaValue(SCHEMA_VALUE_INT, Float64(settings.init_code), String("")))
+    keys.append(String("n_init"))
+    values.append(SchemaValue(SCHEMA_VALUE_INT, Float64(scalars.restarts), String("")))
+    keys.append(String("max_iter"))
+    values.append(SchemaValue(SCHEMA_VALUE_INT, Float64(scalars.iterations), String("")))
+    keys.append(String("tol"))
+    values.append(SchemaValue(SCHEMA_VALUE_FLOAT, scalars.tolerance, String("")))
+    keys.append(String("random_state"))
+    values.append(SchemaValue(SCHEMA_VALUE_INT, Float64(scalars.seed), String("")))
+    keys.append(String("metric"))
+    values.append(SchemaValue(SCHEMA_VALUE_INT, Float64(settings.metric_code), String("")))
+    keys.append(String("oversampling_factor"))
+    values.append(SchemaValue(SCHEMA_VALUE_FLOAT, settings.oversampling, String("")))
+    var packed = schema_pack(SCHEMA_INDEX_KMEANS, keys, values)
+    return packed.words.copy()
 
 
 def _kmeans_route(binding: PythonObject, connection: Int, capabilities: Int) raises -> DeviceRoute:
@@ -441,10 +468,7 @@ def kmeans_public_fit(model: PythonObject, args: PythonObject, output: Int, cont
         distances = family_array(Python.tuple(n, k), "<f4", context)
     var scalars = kmeans_fit_scalars(fields, k_obj, (capabilities & KMEANS_CAP_HOST) != 0, b, context)
     var plan = _kmeans_public_plan(model, binding, connection, capabilities, context)
-    var seed_bits = bitcast[DType.float64](Int64(scalars.seed))
-    var words: List[Float64] = [Float64(scalars.clusters), Float64(settings.init_code), Float64(scalars.restarts),
-        Float64(scalars.iterations), scalars.tolerance, seed_bits, Float64(settings.metric_code),
-        settings.oversampling]
+    var words = kmeans_member_words(scalars, settings)
     for i in range(len(start)):  # small-loop(the starting centers' packed words, once per fit)
         words.append(start[i])
     plan.params = words^

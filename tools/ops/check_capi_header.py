@@ -14,6 +14,7 @@ differs or is missing, so the header cannot drift:
     MOJOLEARN_CAN_<N>      == MEMBER_CAN_<N>      core/member_abi.mojo
     MOJOLEARN_BORROWS_FIT / _GIL_FREE / _IMPORT_DONE == MEMBER_BORROWS_FIT / _GIL_FREE / _IMPORT_DONE
     MOJOLEARN_DEVICE_<N>   == DEVICE_<N>          core/device_route.mojo
+    MOJOLEARN_VALUE_<N>    == SCHEMA_VALUE_<N>    core/member_schema_types.mojo
     MOJOLEARN_CORE_ABI_VERSION == CAPI_ABI_VERSION capi/capi_abi.mojo
 
 and the functions: every `int64_t mojolearn_*(...)` the header declares is an `@export` function of
@@ -37,6 +38,7 @@ SOURCES = {
     "abi": "core/member_abi.mojo",
     "device": "core/device_route.mojo",
     "capi": "capi/capi_abi.mojo",
+    "schema": "core/member_schema_types.mojo",
 }
 
 DEFINE_RE = re.compile(r"^#define[ \t]+(MOJOLEARN_\w+)[ \t]+(-?\d+)[ \t]*$", re.M)
@@ -63,7 +65,8 @@ def mojo_name(define):
                                 ("MOJOLEARN_DTYPE_", "abi", "MEMBER_"),
                                 ("MOJOLEARN_BLOCK_", "abi", "MEMBER_BLOCK_"),
                                 ("MOJOLEARN_CAN_", "abi", "MEMBER_CAN_"),
-                                ("MOJOLEARN_DEVICE_", "device", "DEVICE_")):
+                                ("MOJOLEARN_DEVICE_", "device", "DEVICE_"),
+                                ("MOJOLEARN_VALUE_", "schema", "SCHEMA_VALUE_")):
         if define.startswith(prefix):
             return key, target + define[len(prefix):]
     if define in ("MOJOLEARN_BORROWS_FIT", "MOJOLEARN_GIL_FREE", "MOJOLEARN_IMPORT_DONE"):

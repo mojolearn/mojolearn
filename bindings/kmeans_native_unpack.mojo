@@ -12,6 +12,8 @@
 # (`kmeans_centers_prepare`, cluster/resident_centers.mojo) instead of
 # uploading them per call; a binding without those doors (the CPU host
 # binding) takes the per-call entries as before.
+from core.member_schema import schema_fill
+from core.member_schema_table import SCHEMA_TEXT_KMEANS_METRIC_ENUM, SCHEMA_TEXT_KMEANS_INIT_ENUM
 from std.memory import unsafe_memcpy
 from std.python import Python, PythonObject
 from bindings.admitted_family_door import (
@@ -128,9 +130,9 @@ def _kmeans_metric(fields: PythonObject, context: PythonObject) raises -> Int:
         var nk = cluster_keys()
         var table = py_item(context, nk[].k_family_kmeans_metrics)
         if not py_contains(table, metric):
-            raise Error("mojolearn: metric must be one of "
-                        + family_repr(py_call(native_loaded_module("builtins").sorted, table))
-                        + ", got " + family_repr(metric))
+            # The schema's text (core/schema/kmeans.json): the sorted table it names is this table's keys.
+            var shown = family_repr(metric)
+            raise Error(schema_fill(String(SCHEMA_TEXT_KMEANS_METRIC_ENUM), shown, shown, String(""), String("KMeans")))
         return Int(py=table[metric])
     _kmeans_conversion_scalar(metric, context)
     return Int(py=family_call(builtin_types()[].t_int, metric))
@@ -184,8 +186,8 @@ def kmeans_fit_init(fields: PythonObject, b: PythonObject, context: PythonObject
     if _kmeans_is_name(init, context):
         var inits = py_item(context, nk[].k_family_kmeans_inits)
         if not py_contains(inits, init):
-            raise Error("mojolearn: init must be one of " + family_repr(py_call(b.sorted, inits))
-                        + ", got " + family_repr(init))
+            var shown = family_repr(init)
+            raise Error(schema_fill(String(SCHEMA_TEXT_KMEANS_INIT_ENUM), shown, shown, String(""), String("KMeans")))
         init_code = Int(py=inits[init])
     elif Bool(py=py_call(b.callable, init)):
         # Refused before it is called: a Python init would run Python code

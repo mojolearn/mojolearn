@@ -80,7 +80,10 @@ extern "C" {
 /* ---- version ---------------------------------------------------------------------------------- */
 
 /* The layout of THIS header's functions; bumped on any change of a signature or a meaning. */
-#define MOJOLEARN_CORE_ABI_VERSION 2
+#define MOJOLEARN_CORE_ABI_VERSION 3
+/* 3 (2026-12-05): estimators BY NAME from named parameters (the core schema, core/schema/*.json):
+ * mojolearn_estimator_count / _name / _describe / _param / _new_named, MOJOLEARN_VALUE_*, and the generated
+ * capi/mojolearn_estimators.h. */
 /* 2 (2026-12-05, the R lane's first-slice findings): fit takes a fit-output buffer (fit_predict /
  * fit_transform); export answers the block's name and the block count; mojolearn_member_import,
  * mojolearn_member_defaults, mojolearn_member_shape; the input admission of the Python doors on every
@@ -152,7 +155,9 @@ extern "C" {
 #define MOJOLEARN_GIL_FREE 268435456
 
 /* ---- families (core/member_families.mojo MEMBER_FAMILY_*; numbers are never reused) ----------- */
-/* Routed by this library (host column): SCALER, KMEANS, LINEAR, FOREST. Every other family is
+/* Routed by this library (host column; core/member_route_resolve.mojo): LINEAR, LOGISTIC, XLINEAR,
+ * LINEAR_SVM, NAIVE_BAYES, DISCRIMINANT, NEIGHBORS, XNEIGHBORS, TREE, FOREST, EXTRA_TREES, KMEANS, MIXTURE,
+ * SCALER, PREP, SELECT (by name, through the schema: the six of capi/mojolearn_estimators.h). Every other family is
  * refused at mojolearn_member_new with a text naming it until its host route is added to
  * core/member_route_resolve.mojo; the numbers are here so a caller is written once. */
 
@@ -203,6 +208,16 @@ extern "C" {
 #define MOJOLEARN_FAMILY_SPARE2 44
 #define MOJOLEARN_FAMILY_SPARE3 45
 #define MOJOLEARN_FAMILY_COUNT 46
+
+/* ---- named parameter values (core/member_schema_types.mojo SCHEMA_VALUE_*) ------------------- */
+/* A value is (kind, number, text): INT / FLOAT / BOOL read `number` (a bool is 0 or 1), TEXT reads `text`
+ * (UTF-8, NUL-terminated), NONE reads neither (Python's None). Python's int / float / bool / str / None. */
+
+#define MOJOLEARN_VALUE_INT 0
+#define MOJOLEARN_VALUE_FLOAT 1
+#define MOJOLEARN_VALUE_BOOL 2
+#define MOJOLEARN_VALUE_TEXT 3
+#define MOJOLEARN_VALUE_NONE 4
 
 /* ---- info ------------------------------------------------------------------------------------- */
 
@@ -293,8 +308,42 @@ int64_t mojolearn_member_defaults(int64_t family, int64_t kind, double *dst, int
 int64_t mojolearn_member_shape(int64_t family, int64_t state, int64_t *features, int64_t *outputs,
                                int64_t *classes);
 
+/* ---- estimators by name (the core schema; ABI 3) ---------------------------------------------- */
+/* Every public estimator the schema describes (capi/mojolearn_estimators.h lists them with their
+ * parameters, methods and attributes) is made from NAMED parameters with the Python surface's defaults and
+ * the Python door's refusal texts, checked in the door's order (core/member_schema.mojo). The state it
+ * makes is an ordinary member state: fit / call / export / free it with *family. */
+
+/* The number of estimators the library describes. */
+int64_t mojolearn_estimator_count(void);
+
+/* The name of estimator `index` (0 .. count-1) into buf (NUL-terminated, at most cap-1 bytes); *length its
+ * full length in bytes. */
+int64_t mojolearn_estimator_name(int64_t index, char *buf, int64_t cap, int64_t *length);
+
+/* The member family, kind word and parameter count of the estimator `name` (its Python class name). */
+int64_t mojolearn_estimator_describe(const char *name, int64_t *family, int64_t *kind, int64_t *n_params);
+
+/* Parameter `index` of `name` (in the door's check order): its name into name_buf, its reading
+ * (*reads: 0 ignored, 1 truthy, 2 number, 3 enum, 4 numeric mode, 5 device, 6 refused unless default,
+ * 7 max_leaves, 8 max_features), its default as a value (*default_kind MOJOLEARN_VALUE_*, *default_number,
+ * the text into text_buf). Either buffer may be NULL. */
+int64_t mojolearn_estimator_param(const char *name, int64_t index, char *name_buf, int64_t name_cap,
+                                  int64_t *reads, int64_t *default_kind, double *default_number,
+                                  char *text_buf, int64_t text_cap);
+
+/* NEW from named parameters: keys[i] is a parameter name, its value (kinds[i], numbers[i], texts[i]);
+ * texts may be NULL when no value is TEXT; every array is borrowed for the call. A parameter not given takes
+ * its default. Refusals: an unknown or repeated name (Python's TypeError words), then each parameter's in the
+ * door's order. *family receives the member family, *state the new state (as mojolearn_member_new). */
+int64_t mojolearn_estimator_new_named(const char *name, int64_t n, const char *const *keys,
+                                      const int64_t *kinds, const double *numbers, const char *const *texts,
+                                      int64_t *family, int64_t *state);
+
 #ifdef __cplusplus
 }
 #endif
+
+#include "mojolearn_estimators.h"
 
 #endif /* MOJOLEARN_CORE_H */
