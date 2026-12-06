@@ -155,7 +155,9 @@ extern "C" {
 #define MOJOLEARN_GIL_FREE 268435456
 
 /* ---- families (core/member_families.mojo MEMBER_FAMILY_*; numbers are never reused) ----------- */
-/* Routed by this library (host column): SCALER, KMEANS, LINEAR, FOREST. Every other family is
+/* Routed by this library (host column; core/member_route_resolve.mojo): LINEAR, LOGISTIC, XLINEAR,
+ * LINEAR_SVM, NAIVE_BAYES, DISCRIMINANT, NEIGHBORS, XNEIGHBORS, TREE, FOREST, EXTRA_TREES, KMEANS, MIXTURE,
+ * SCALER, PREP, SELECT (by name, through the schema: the six of capi/mojolearn_estimators.h). Every other family is
  * refused at mojolearn_member_new with a text naming it until its host route is added to
  * core/member_route_resolve.mojo; the numbers are here so a caller is written once. */
 
