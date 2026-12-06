@@ -374,7 +374,8 @@
           "shape": "scalar",
           "dtype": "I64",
           "doc": "Number of columns seen in fit."
-        }
+        },
+        {"name": "numeric_mode_", "c_pending": "AttributeError: mojolearn core C API: numeric_mode_ is not served yet (the library's numeric mode as a text attribute: owed, one reader source over the state's route mode, lane M-NB's SHARED NEED; this family's NEW words carry no mode word)", "shape": "scalar", "dtype": "text", "doc": "The numeric mode used by the fit."}
       ]
     },
     {
@@ -689,7 +690,8 @@
           "shape": "scalar",
           "dtype": "I64",
           "doc": "Number of columns seen in fit."
-        }
+        },
+        {"name": "numeric_mode_", "c_pending": "AttributeError: mojolearn core C API: numeric_mode_ is not served yet (the library's numeric mode as a text attribute: owed, one reader source over the state's route mode, lane M-NB's SHARED NEED; this family's NEW words carry no mode word)", "shape": "scalar", "dtype": "text", "doc": "The numeric mode used by the fit."}
       ]
     }
   ],

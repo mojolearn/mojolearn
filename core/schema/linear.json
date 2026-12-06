@@ -125,7 +125,8 @@
           "shape": "scalar",
           "dtype": "I64",
           "doc": "The number of features seen in `fit`."
-        }
+        },
+        {"name": "input_copied_", "c_pending": "AttributeError: mojolearn core C API: input_copied_ is not served yet (whether the fit copied X to float32 C order: owed, the core's own cast of X at fit, core/member_host_door.mojo member_host_cast, kept in the state's record and read as a bool attribute, lane M-NB's SHARED NEED)", "shape": "scalar", "dtype": "U8", "doc": "Whether `fit` had to copy `X` to float32 C order."}
       ],
       "digest": {
         "note": "spec C45 (lane CAPI-STATE): Python's digest_ of LinearRegression is its public fitted attributes (docs/api/DIGEST_FIELDS.md), as bindings/member_linear_boundary_door.mojo `_linear_pack_views` publishes them for one target: coef_ a float32 view (d,) of the COEF block, intercept_ the float SCALARS[0], n_features_in_ an int; input_copied_ is not state (digest_ skips it), _x_mean / _y_mean are private and unlisted. A multi-target fit (coef_ (t, d), intercept_ (t,)) is guarded.",
@@ -333,7 +334,8 @@
           "shape": "scalar",
           "dtype": "I64",
           "doc": "The number of features seen in `fit`."
-        }
+        },
+        {"name": "input_copied_", "c_pending": "AttributeError: mojolearn core C API: input_copied_ is not served yet (whether the fit copied X to float32 C order: owed, the core's own cast of X at fit, core/member_host_door.mojo member_host_cast, kept in the state's record and read as a bool attribute, lane M-NB's SHARED NEED)", "shape": "scalar", "dtype": "U8", "doc": "Whether `fit` had to copy `X` to float32 C order."}
       ],
       "digest": {
         "note": "spec C45 (lane CAPI-STATE): Python's digest_ of Ridge is its public fitted attributes (docs/api/DIGEST_FIELDS.md), as bindings/member_linear_boundary_door.mojo `_linear_pack_views` publishes them: coef_ a float32 view of the COEF block, (d,) for one target, (t, d) for t; intercept_ the float SCALARS[0] for one target, a float64 view (t,) of SCALARS[0 .. t) for t (either is '<f8' of shape (t,)); n_features_in_ an int; solver_ the text 'eig' (every Ridge fit of this door); input_copied_ is not state.",

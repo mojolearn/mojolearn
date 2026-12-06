@@ -64,7 +64,8 @@
         {"name": "theta_", "block": "FAMILY", "shape": "[k,d]", "dtype": "F32", "doc": "Mean of each feature per class."},
         {"name": "var_", "block": "FAMILY+1", "shape": "[k,d]", "dtype": "F32", "doc": "Smoothed variance of each feature per class."},
         {"name": "epsilon_", "block": "SCALARS", "at": 2, "shape": "scalar", "dtype": "F64", "doc": "Value added to the variances."},
-        {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of columns seen in fit."}
+        {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of columns seen in fit."},
+        {"name": "numeric_mode_", "c_pending": "AttributeError: mojolearn core C API: numeric_mode_ is not served yet (the library's numeric mode as a text attribute: owed, one reader source over the state's route mode, lane M-NB's SHARED NEED; this family's NEW words carry no mode word)", "shape": "scalar", "dtype": "text", "doc": "The numeric mode used by the fit."}
       ],
       "digest": {
         "refused": "AttributeError: GaussianNB has no digest_ through the C library yet: its digest_ hashes every public fitted attribute and the private _const and _raw_var arrays the Python door keeps (bindings/mojolearn/_digest_fields.py EXTRA_BY_NAME), and the C blocks of _const and _raw_var (their dtype, shape and bytes) are not traced into the core schema",
@@ -137,7 +138,8 @@
         {"name": "class_log_prior_", "block": "FAMILY+7", "row": 0, "shape": "[k]", "dtype": "F32", "doc": "Log prior of each class."},
         {"name": "feature_count_", "block": "FAMILY+8", "shape": "[k,d]", "dtype": "F32", "doc": "Sum of each feature per class."},
         {"name": "feature_log_prob_", "block": "FAMILY+6", "shape": "[k,d]", "dtype": "F32", "doc": "Smoothed log probability of each feature given the class."},
-        {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of columns seen in fit."}
+        {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of columns seen in fit."},
+        {"name": "numeric_mode_", "c_pending": "AttributeError: mojolearn core C API: numeric_mode_ is not served yet (the library's numeric mode as a text attribute: owed, one reader source over the state's route mode, lane M-NB's SHARED NEED; this family's NEW words carry no mode word)", "shape": "scalar", "dtype": "text", "doc": "The numeric mode used by the fit."}
       ]
     },
     {
@@ -217,7 +219,8 @@
         {"name": "class_log_prior_", "block": "FAMILY+7", "row": 0, "shape": "[k]", "dtype": "F32", "doc": "Log prior of each class."},
         {"name": "feature_count_", "block": "FAMILY+8", "shape": "[k,d]", "dtype": "F32", "doc": "Number of rows per class in which each feature is 1."},
         {"name": "feature_log_prob_", "block": "FAMILY+6", "shape": "[k,d]", "dtype": "F32", "doc": "Smoothed log probability that each feature is 1 given the class."},
-        {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of columns seen in fit."}
+        {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of columns seen in fit."},
+        {"name": "numeric_mode_", "c_pending": "AttributeError: mojolearn core C API: numeric_mode_ is not served yet (the library's numeric mode as a text attribute: owed, one reader source over the state's route mode, lane M-NB's SHARED NEED; this family's NEW words carry no mode word)", "shape": "scalar", "dtype": "text", "doc": "The numeric mode used by the fit."}
       ]
     },
     {
@@ -292,7 +295,8 @@
         {"name": "class_log_prior_", "block": "FAMILY+7", "row": 0, "shape": "[k]", "dtype": "F32", "doc": "Log prior of each class."},
         {"name": "feature_count_", "block": "FAMILY+8", "shape": "[k,d]", "dtype": "F32", "doc": "Sum of each feature per class."},
         {"name": "feature_log_prob_", "block": "FAMILY+6", "shape": "[k,d]", "dtype": "F32", "doc": "Class weights computed from the complement counts."},
-        {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of columns seen in fit."}
+        {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of columns seen in fit."},
+        {"name": "numeric_mode_", "c_pending": "AttributeError: mojolearn core C API: numeric_mode_ is not served yet (the library's numeric mode as a text attribute: owed, one reader source over the state's route mode, lane M-NB's SHARED NEED; this family's NEW words carry no mode word)", "shape": "scalar", "dtype": "text", "doc": "The numeric mode used by the fit."}
       ]
     },
     {
@@ -376,7 +380,8 @@
         {"name": "category_count_", "block": "FAMILY+12", "list": {"count_at": 0, "step": 2}, "shape": "[k,c]", "dtype": "F32", "doc": "Per feature, the (n_classes, n_categories) category counts."},
         {"name": "feature_log_prob_", "block": "FAMILY+13", "list": {"count_at": 0, "step": 2}, "shape": "[k,c]", "dtype": "F32", "doc": "Per feature, the (n_classes, n_categories) smoothed log probabilities."},
         {"name": "n_categories_", "block": "FAMILY+11", "row": 0, "as": "I64", "shape": "[d]", "dtype": "F64", "doc": "Number of categories of each feature."},
-        {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of columns seen in fit."}
+        {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of columns seen in fit."},
+        {"name": "numeric_mode_", "c_pending": "AttributeError: mojolearn core C API: numeric_mode_ is not served yet (the library's numeric mode as a text attribute: owed, one reader source over the state's route mode, lane M-NB's SHARED NEED; this family's NEW words carry no mode word)", "shape": "scalar", "dtype": "text", "doc": "The numeric mode used by the fit."}
       ]
     }
   ],
