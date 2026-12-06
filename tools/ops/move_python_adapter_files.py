@@ -114,7 +114,24 @@ PROTECTED = ("docs/TOMBSTONES.md", "docs/apple-fast/EXPERIMENTS.md", "experiment
              "bench/results/", "checks/evidence/",
              "docs/build/CORE_MOVE_2026-11-28.md", "tools/ops/core_move_map.tsv", DEFAULT_MAP,
              "tools/ops/move_python_adapter_files.py", "tools/ops/gen_python_adapter_move_map.py",
-             "tools/ops/check_move_dry_run.py", "tools/test_release_host_build_tokenizer_0857.json")
+             "tools/ops/check_move_dry_run.py", "tools/test_release_host_build_tokenizer_0857.json",
+             # RECORDED verify data (lane audit-t2misc, 2026-12-06): the packaging move (d644b934fd) rewrote
+             # python/ to bindings/ inside the reference table's n/a words and the training columns; the ledger pins
+             # the table's bytes and every record carries those words, so verify answered NO REFERENCE (exit 5) until
+             # 8d18ac95f1 restored them. A recorded word is never rewritten: a new wording is RECORD OWED.
+             "python/mojolearn/verify_reference/", "bindings/mojolearn/verify_reference/",
+             "python/mojolearn/reference_cards/", "bindings/mojolearn/reference_cards/",
+             "verification/training_columns/")
+
+#: Byte formats that are never text, even when every byte decodes as UTF-8 (lane audit-t2misc, 2026-12-06): the
+#: packaging move rewrote a path inside checks/native_tests/fixtures/stratified_group.tar (an all-ASCII member), the
+#: member grew by 2 bytes past its header's size and every later member's header sat off its 512-byte block.
+ARCHIVE_SUFFIXES = (".tar", ".tgz", ".gz", ".zip", ".npz", ".npy", ".onnx", ".pkl", ".bin", ".safetensors", ".whl")
+
+
+def is_archive(rel, raw):
+    """REL is a byte format, not text: by its suffix, or by a POSIX tar header's magic at offset 257."""
+    return rel.endswith(ARCHIVE_SUFFIXES) or raw[257:262] == b"ustar"
 DOCS_LIVE = ("docs/build/", "docs-site/")
 MARKERS = ("TOMBSTONE", "Restore:")
 
@@ -755,6 +772,8 @@ def _work(rels):
             if not is_mojo:
                 continue
         try:
+            if is_archive(rel, raw):
+                raise UnicodeDecodeError("utf-8", b"", 0, 1, "an archive is never rewritten as text")
             text = raw.decode("utf-8")
         except UnicodeDecodeError:
             if b"bindings/" in raw or b"providers/" in raw:
@@ -1039,6 +1058,8 @@ def _pkg_work(rels):
         if b"python" not in raw and b"packaging" not in raw:
             continue
         try:
+            if is_archive(rel, raw):
+                raise UnicodeDecodeError("utf-8", b"", 0, 1, "an archive is never rewritten as text")
             text = raw.decode("utf-8")
         except UnicodeDecodeError:
             if b"python/" in raw or b"packaging/" in raw:
