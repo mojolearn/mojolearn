@@ -1,0 +1,358 @@
+{
+  "module": "",
+  "source": "lane P3-F7 FN-GRAPH (2026-12-06), docs/plans/C_LIBRARY_PASS3_SPEC.md section 4 and row F7 of 7.1: the 12 public graph functions of the top-level module (connected_components, shared_neighbors_graph, the five fingerprint functions, spatial_neighbors and the four spatial statistics: bindings/mojolearn/_neighbors_components.py, _neighbors_snn.py, _neighbors_fingerprint.py, _neighbors_spatial.py, _neighbors_spatial_stats.py) through the generic C function call, on the typed entry core/graph_fn_entry.mojo (the doors' sequences moved into core; ops 0-11).",
+  "note": "Every row: values are the C library's named values; dense arrays are borrowed or cast once by core/function_call.mojo; a graph argument may also be a mojolearn_sparse descriptor (CSR; its dtype word carries MOJOLEARN_LAYOUT_SPARSE: the \"sparse\" key, p3-f7-RESULT.md SHARED NEED F0-1), admitted by core/member_csr_input.mojo (the one CSR form). Data-sized results (a CSR graph, the statistics' tables) go to the RESULT through the call's sink (the \"sink\" key and the output kinds \"entry\" / \"sparse\": SHARED NEED F0-2); a sparse output NAME is the fields NAME.indptr (int64), NAME.indices (int32), NAME.data (float32), NAME.shape (int64 [2]) (docs/plans/C_LIBRARY_SPARSE_INPUT.md 2.6). Labels are numeric (any of the four dtypes; TEXT labels: SHARED NEED F0-3). Parameter types are refused in the doors' words by the schema at construct; their values in the doors' words and order by the entry.",
+  "functions": [
+    {
+      "name": "connected_components",
+      "python": "bindings/mojolearn/_neighbors_components.py",
+      "doc": "Connected components of a graph (scipy.sparse.csgraph.connected_components); weak connectivity.",
+      "signature": ["A", "directed", "connection", "return_labels", "numeric_mode", "*", "device"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.graph.functions.v1", "operation": 0, "host": "core/graph_fn_entry.mojo graph_fn_entry_v1", "layout": "descriptor", "addresses": 12, "ints": 24, "floats": 8},
+      "dims": {"n": {"int": 1}, "m": {"int": 2}},
+      "arrays": [
+        {"name": "A", "role": "adjacency", "dtypes": ["F32"], "cast": "F32", "shape": "[n,m]", "pack": {"address": 0}, "dtype_pack": {"int": 0}, "sparse": {"rule": "kernel"}, "doc": "The adjacency matrix: a dense square array (any nonzero entry is an edge) or a CSR descriptor (its stored entries are the edges; data may be NULL, the (indptr, indices, n) form)."}
+      ],
+      "params": [
+        {"name": "directed", "type": "truthy", "default": true, "pack": {"int": 3}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool|int|float|str|None", "doc": "Whether the graph is directed (Python truthiness)."},
+        {"name": "connection", "type": "enum", "default": "weak", "pack": {"int": 4}, "spellings": {"weak": 0, "strong": 1}, "enum_text": "connection must be 'weak' or 'strong'", "kind_texts": ["connection must be 'weak' or 'strong'", "connection must be 'weak' or 'strong'", "connection must be 'weak' or 'strong'", "", "connection must be 'weak' or 'strong'"], "stage": "construct", "value": "str", "doc": "'weak' (direction ignored) or 'strong' (refused for a directed graph, NotImplementedError; equal to 'weak' on an undirected one)."},
+        {"name": "return_labels", "type": "truthy", "default": true, "pack": {"int": 5}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool|int|float|str|None", "doc": "Also return each node's component label."},
+        {"name": "numeric_mode", "type": "mode", "default": null, "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""], "enum_text": "ValueError: numeric_mode must be fast, identical or None", "stage": "construct", "value": "str|None", "doc": "Numeric mode of this call: None or this library's own."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
+      ],
+      "outputs": [
+        {"name": "n_components", "kind": "scalar", "dtype": "I64", "pack": {"address": 6}, "elements": 1, "doc": "The number of connected components."},
+        {"name": "labels", "kind": "array", "dtype": "I32", "shape": "[n]", "pack": {"address": 5}, "capacity": {"int": 6}, "when": {"int": 5, "equals": 1}, "doc": "The component of each node, numbered in order of their lowest node (only with return_labels)."}
+      ],
+      "conformance": {"refusal": {"param": "connection", "kind": "str", "value": "medium", "text": "connection must be 'weak' or 'strong'"}}
+    },
+    {
+      "name": "shared_neighbors_graph",
+      "python": "bindings/mojolearn/_neighbors_snn.py",
+      "doc": "Shared-nearest-neighbor graph of a kNN graph (Seurat's FindNeighbors / ComputeSNN): Jaccard-weighted, pruned below prune_snn.",
+      "signature": ["knn", "prune_snn", "numeric_mode", "*", "device"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.graph.functions.v1", "operation": 1, "host": "core/graph_fn_entry.mojo graph_fn_entry_v1", "layout": "descriptor", "addresses": 12, "ints": 24, "floats": 8},
+      "dims": {"n": {"int": 1}, "k": {"int": 2}},
+      "sink": {"address": 4},
+      "arrays": [
+        {"name": "knn", "role": "neighbors", "dtypes": ["I32"], "cast": "I32", "cast_from": ["I64"], "shape": "[n,k]", "pack": {"address": 0}, "dtype_pack": {"int": 0}, "sparse": {"rule": "kernel"}, "dtype_text": "TypeError: shared_neighbors_graph: knn must be an (n, k) array of integer neighbor indices or a sparse kNN graph, got an array of kind 'f'", "doc": "Row i lists the k neighbors of node i (int32 / int64), or a CSR kNN graph whose stored columns in row i are node i's neighbors (data may be NULL)."}
+      ],
+      "params": [
+        {"name": "prune_snn", "type": "number", "default": 0.06666666666666667, "pack": {"float": 0}, "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"], "stage": "construct", "value": "float|int|bool|str", "doc": "Smallest Jaccard index kept, in [0, 1] (Seurat's prune.SNN); float() of the value."},
+        {"name": "numeric_mode", "type": "mode", "default": null, "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""], "enum_text": "ValueError: numeric_mode must be fast, identical or None", "stage": "construct", "value": "str|None", "doc": "Numeric mode of this call: None or this library's own."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
+      ],
+      "outputs": [
+        {"name": "graph", "kind": "sparse", "dtype": "F32", "shape": "[n,n]", "doc": "The symmetric SNN graph (CSR: graph.indptr int64, graph.indices int32, graph.data float32 Jaccard weights, graph.shape), columns sorted within each row."}
+      ],
+      "conformance": {"refusal": {"param": "prune_snn", "kind": "str", "value": "half", "text": "ValueError: could not convert string to float: 'half'"}}
+    },
+    {
+      "name": "tanimoto_similarity",
+      "python": "bindings/mojolearn/_neighbors_fingerprint.py",
+      "doc": "Tanimoto (Jaccard) similarity of bit-packed fingerprints (RDKit TanimotoSimilarity).",
+      "signature": ["X", "Y", "*", "numeric_mode", "device"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.graph.functions.v1", "operation": 2, "host": "core/graph_fn_entry.mojo graph_fn_entry_v1", "layout": "descriptor", "addresses": 12, "ints": 24, "floats": 8},
+      "dims": {"n": {"int": 2}, "w": {"int": 3}, "m": {"int": 4}, "v": {"int": 5}},
+      "fixed": [{"int": 6, "value": 0}],
+      "sink": {"address": 4},
+      "arrays": [
+        {"name": "X", "role": "x", "dtypes": ["I32", "I64", "F32"], "cast": "F32", "cast_from": ["F64"], "shape": "[n,w]", "pack": {"address": 0}, "dtype_pack": {"int": 0}, "doc": "Packed fingerprints: int32 words (four bytes of packed bits each) or int64 words (eight); a float array is refused in the door's words."},
+        {"name": "Y", "role": "y", "dtypes": ["I32", "I64", "F32"], "cast": "F32", "cast_from": ["F64"], "shape": "[m,v]", "optional": true, "pack": {"address": 1}, "dtype_pack": {"int": 1}, "doc": "A second set with the same bytes per row; absent: X with itself."}
+      ],
+      "params": [
+        {"name": "numeric_mode", "type": "mode", "default": null, "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""], "enum_text": "ValueError: numeric_mode must be fast, identical or None", "stage": "construct", "value": "str|None", "doc": "Numeric mode of this call: None or this library's own."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
+      ],
+      "outputs": [
+        {"name": "similarity", "kind": "entry", "dtype": "F32", "shape": "[n,m]", "doc": "similarity[i, j]: the Tanimoto index of X[i] and Y[j] (n x m, float32)."}
+      ],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    },
+    {
+      "name": "minmax_similarity",
+      "python": "bindings/mojolearn/_neighbors_fingerprint.py",
+      "doc": "MinMax (generalised Tanimoto) similarity of count fingerprints: sum(min) / sum(max).",
+      "signature": ["X", "Y", "*", "numeric_mode", "device"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.graph.functions.v1", "operation": 3, "host": "core/graph_fn_entry.mojo graph_fn_entry_v1", "layout": "descriptor", "addresses": 12, "ints": 24, "floats": 8},
+      "dims": {"n": {"int": 2}, "w": {"int": 3}, "m": {"int": 4}, "v": {"int": 5}},
+      "fixed": [{"int": 6, "value": 1}],
+      "sink": {"address": 4},
+      "arrays": [
+        {"name": "X", "role": "x", "dtypes": ["I32", "I64", "F32"], "cast": "F32", "cast_from": ["F64"], "shape": "[n,w]", "pack": {"address": 0}, "dtype_pack": {"int": 0}, "doc": "Non-negative counts, read as float32 (an integer array converted once)."},
+        {"name": "Y", "role": "y", "dtypes": ["I32", "I64", "F32"], "cast": "F32", "cast_from": ["F64"], "shape": "[m,v]", "optional": true, "pack": {"address": 1}, "dtype_pack": {"int": 1}, "doc": "A second set with the same features; absent: X with itself."}
+      ],
+      "params": [
+        {"name": "numeric_mode", "type": "mode", "default": null, "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""], "enum_text": "ValueError: numeric_mode must be fast, identical or None", "stage": "construct", "value": "str|None", "doc": "Numeric mode of this call: None or this library's own."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
+      ],
+      "outputs": [
+        {"name": "similarity", "kind": "entry", "dtype": "F32", "shape": "[n,m]", "doc": "The n x m MinMax index matrix (float32)."}
+      ],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    },
+    {
+      "name": "fingerprint_distances",
+      "python": "bindings/mojolearn/_neighbors_fingerprint.py",
+      "doc": "Pairwise fingerprint distances: one minus the Tanimoto or MinMax index.",
+      "signature": ["X", "Y", "*", "metric", "numeric_mode", "device"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.graph.functions.v1", "operation": 4, "host": "core/graph_fn_entry.mojo graph_fn_entry_v1", "layout": "descriptor", "addresses": 12, "ints": 24, "floats": 8},
+      "dims": {"n": {"int": 2}, "w": {"int": 3}, "m": {"int": 4}, "v": {"int": 5}},
+      "sink": {"address": 4},
+      "arrays": [
+        {"name": "X", "role": "x", "dtypes": ["I32", "I64", "F32"], "cast": "F32", "cast_from": ["F64"], "shape": "[n,w]", "pack": {"address": 0}, "dtype_pack": {"int": 0}, "doc": "Packed bit fingerprints (metric 'tanimoto') or non-negative counts (metric 'minmax')."},
+        {"name": "Y", "role": "y", "dtypes": ["I32", "I64", "F32"], "cast": "F32", "cast_from": ["F64"], "shape": "[m,v]", "optional": true, "pack": {"address": 1}, "dtype_pack": {"int": 1}, "doc": "A second set in the same form; absent: X with itself."}
+      ],
+      "params": [
+        {"name": "metric", "type": "enum", "default": "tanimoto", "pack": {"int": 6}, "fold": "lower", "spellings": {"tanimoto": 0, "jaccard": 0, "minmax": 1}, "enum_text": "ValueError: fingerprint_distances: metric must be one of 'tanimoto', 'minmax', got '{str}'", "kind_texts": ["TypeError: fingerprint_distances: metric must be a string, got {type}", "TypeError: fingerprint_distances: metric must be a string, got {type}", "TypeError: fingerprint_distances: metric must be a string, got {type}", "", "TypeError: fingerprint_distances: metric must be a string, got {type}"], "stage": "construct", "value": "str", "doc": "'tanimoto' (or its name 'jaccard') or 'minmax', case-insensitive."},
+        {"name": "numeric_mode", "type": "mode", "default": null, "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""], "enum_text": "ValueError: numeric_mode must be fast, identical or None", "stage": "construct", "value": "str|None", "doc": "Numeric mode of this call: None or this library's own."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
+      ],
+      "outputs": [
+        {"name": "distances", "kind": "entry", "dtype": "F32", "shape": "[n,m]", "doc": "The n x m distance matrix (float32); two empty rows have distance 0."}
+      ],
+      "conformance": {"refusal": {"param": "metric", "kind": "str", "value": "dice", "text": "ValueError: fingerprint_distances: metric must be one of 'tanimoto', 'minmax', got 'dice'"}}
+    },
+    {
+      "name": "fingerprint_kneighbors",
+      "python": "bindings/mojolearn/_neighbors_fingerprint.py",
+      "doc": "Nearest fingerprints by Tanimoto or MinMax distance (NearestNeighbors.kneighbors semantics).",
+      "signature": ["X", "Y", "n_neighbors", "*", "metric", "return_distance", "numeric_mode", "device"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.graph.functions.v1", "operation": 5, "host": "core/graph_fn_entry.mojo graph_fn_entry_v1", "layout": "descriptor", "addresses": 12, "ints": 24, "floats": 8},
+      "dims": {"n": {"int": 2}, "w": {"int": 3}, "m": {"int": 4}, "v": {"int": 5}, "k": null},
+      "dim_params": {"k": {"int": 7}},
+      "arrays": [
+        {"name": "X", "role": "x", "dtypes": ["I32", "I64", "F32"], "cast": "F32", "cast_from": ["F64"], "shape": "[n,w]", "pack": {"address": 0}, "dtype_pack": {"int": 0}, "doc": "Query fingerprints: packed bits for 'tanimoto', counts for 'minmax'."},
+        {"name": "Y", "role": "y", "dtypes": ["I32", "I64", "F32"], "cast": "F32", "cast_from": ["F64"], "shape": "[m,v]", "optional": true, "pack": {"address": 1}, "dtype_pack": {"int": 1}, "doc": "The fingerprints searched; absent: X itself, each row left out of its own list."}
+      ],
+      "params": [
+        {"name": "metric", "type": "enum", "default": "tanimoto", "pack": {"int": 6}, "fold": "lower", "spellings": {"tanimoto": 0, "jaccard": 0, "minmax": 1}, "enum_text": "ValueError: fingerprint_kneighbors: metric must be one of 'tanimoto', 'minmax', got '{str}'", "kind_texts": ["TypeError: fingerprint_kneighbors: metric must be a string, got {type}", "TypeError: fingerprint_kneighbors: metric must be a string, got {type}", "TypeError: fingerprint_kneighbors: metric must be a string, got {type}", "", "TypeError: fingerprint_kneighbors: metric must be a string, got {type}"], "stage": "construct", "value": "str", "doc": "'tanimoto' (or 'jaccard') or 'minmax', case-insensitive."},
+        {"name": "n_neighbors", "type": "number", "default": 5, "pack": {"int": 7}, "kind_texts": ["", "TypeError: 'float' object cannot be interpreted as an integer", "TypeError: fingerprint_kneighbors: n_neighbors does not take bool value, enter integer value", "TypeError: 'str' object cannot be interpreted as an integer", "TypeError: 'NoneType' object cannot be interpreted as an integer"], "stage": "construct", "value": "int", "doc": "Neighbors per query, in [1, the rows searched] (one fewer without Y)."},
+        {"name": "return_distance", "type": "truthy", "default": true, "pack": {"int": 8}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool|int|float|str|None", "doc": "Return the distances as well as the indices."},
+        {"name": "numeric_mode", "type": "mode", "default": null, "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""], "enum_text": "ValueError: numeric_mode must be fast, identical or None", "stage": "construct", "value": "str|None", "doc": "Numeric mode of this call: None or this library's own."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
+      ],
+      "outputs": [
+        {"name": "distances", "kind": "array", "dtype": "F32", "shape": "[n,k]", "pack": {"address": 5}, "capacity": {"int": 9}, "when": {"int": 8, "equals": 1}, "doc": "Distances to the neighbors, nearest first (only with return_distance)."},
+        {"name": "indices", "kind": "array", "dtype": "I64", "shape": "[n,k]", "pack": {"address": 6}, "capacity": {"int": 10}, "doc": "Row indices into Y (into X without Y), int64; an equal distance lists the lower row first."}
+      ],
+      "conformance": {"refusal": {"param": "n_neighbors", "kind": "bool", "value": true, "text": "TypeError: fingerprint_kneighbors: n_neighbors does not take bool value, enter integer value"}}
+    },
+    {
+      "name": "fingerprint_radius_neighbors_graph",
+      "python": "bindings/mojolearn/_neighbors_fingerprint.py",
+      "doc": "Fingerprints within a Tanimoto or MinMax distance, as a CSR graph (radius_neighbors_graph semantics).",
+      "signature": ["X", "Y", "radius", "*", "metric", "numeric_mode", "device"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.graph.functions.v1", "operation": 6, "host": "core/graph_fn_entry.mojo graph_fn_entry_v1", "layout": "descriptor", "addresses": 12, "ints": 24, "floats": 8},
+      "dims": {"n": {"int": 2}, "w": {"int": 3}, "m": {"int": 4}, "v": {"int": 5}},
+      "sink": {"address": 4},
+      "arrays": [
+        {"name": "X", "role": "x", "dtypes": ["I32", "I64", "F32"], "cast": "F32", "cast_from": ["F64"], "shape": "[n,w]", "pack": {"address": 0}, "dtype_pack": {"int": 0}, "doc": "Query fingerprints: packed bits for 'tanimoto', counts for 'minmax'."},
+        {"name": "Y", "role": "y", "dtypes": ["I32", "I64", "F32"], "cast": "F32", "cast_from": ["F64"], "shape": "[m,v]", "optional": true, "pack": {"address": 1}, "dtype_pack": {"int": 1}, "doc": "The fingerprints searched; absent: X itself, each row left out of its own row."}
+      ],
+      "params": [
+        {"name": "radius", "type": "number", "default": 0.3, "pack": {"float": 0}, "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"], "stage": "construct", "value": "float|int|bool|str", "doc": "Largest distance kept (float() of the value); negative or NaN refused."},
+        {"name": "metric", "type": "enum", "default": "tanimoto", "pack": {"int": 6}, "fold": "lower", "spellings": {"tanimoto": 0, "jaccard": 0, "minmax": 1}, "enum_text": "ValueError: fingerprint_radius_neighbors_graph: metric must be one of 'tanimoto', 'minmax', got '{str}'", "kind_texts": ["TypeError: fingerprint_radius_neighbors_graph: metric must be a string, got {type}", "TypeError: fingerprint_radius_neighbors_graph: metric must be a string, got {type}", "TypeError: fingerprint_radius_neighbors_graph: metric must be a string, got {type}", "", "TypeError: fingerprint_radius_neighbors_graph: metric must be a string, got {type}"], "stage": "construct", "value": "str", "doc": "'tanimoto' (or 'jaccard') or 'minmax', case-insensitive."},
+        {"name": "numeric_mode", "type": "mode", "default": null, "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""], "enum_text": "ValueError: numeric_mode must be fast, identical or None", "stage": "construct", "value": "str|None", "doc": "Numeric mode of this call: None or this library's own."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
+      ],
+      "outputs": [
+        {"name": "graph", "kind": "sparse", "dtype": "F32", "shape": "[n,m]", "doc": "Every pair within radius (CSR: graph.indptr, graph.indices, graph.data float32 distances, graph.shape n x m), columns ascending within each row."}
+      ],
+      "conformance": {"refusal": {"param": "metric", "kind": "int", "value": 3, "text": "TypeError: fingerprint_radius_neighbors_graph: metric must be a string, got int"}}
+    },
+    {
+      "name": "spatial_neighbors",
+      "python": "bindings/mojolearn/_neighbors_spatial.py",
+      "doc": "Spatial neighbor graph of points in the plane or in space (Squidpy's gr.spatial_neighbors): Delaunay, kNN, radius or grid rings; the connectivities and the distances.",
+      "signature": ["coords", "*", "coord_type", "n_neighs", "radius", "delaunay", "n_rings", "percentile", "transform", "set_diag", "numeric_mode", "device"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.graph.functions.v1", "operation": 7, "host": "core/graph_fn_entry.mojo graph_fn_entry_v1", "layout": "descriptor", "addresses": 12, "ints": 24, "floats": 8},
+      "dims": {"n": {"int": 1}, "d": {"int": 2}},
+      "sink": {"address": 4},
+      "aux_counts": [{"address": 7, "count": {"int": 5}}],
+      "arrays": [
+        {"name": "coords", "role": "x", "dtypes": ["F32"], "cast": "F32", "shape": "[n,d]", "pack": {"address": 0}, "finite_text": "Input coords contains NaN or infinity (spatial_neighbors).", "doc": "Point coordinates (n, 2) or (n, 3), read as float32; must be finite."}
+      ],
+      "params": [
+        {"name": "coord_type", "type": "union", "default": null, "pack": {"int": 3}, "none": 0, "forms": [{"accept": "none"}, {"accept": "spelling", "spellings": {"generic": 0, "grid": 1}, "enum_text": "ValueError: spatial_neighbors: coord_type must be None, 'generic' or 'grid', got '{str}'"}], "kind_texts": ["TypeError: spatial_neighbors: coord_type must be None, 'generic' or 'grid'", "TypeError: spatial_neighbors: coord_type must be None, 'generic' or 'grid'", "TypeError: spatial_neighbors: coord_type must be None, 'generic' or 'grid'", "", ""], "stage": "construct", "value": "str|None", "doc": "None or 'generic' (an array carries no spatial image entry), or 'grid' for spot arrays."},
+        {"name": "n_neighs", "type": "number", "default": 6, "pack": {"int": 4}, "kind_texts": ["", "TypeError: spatial_neighbors: n_neighs must be an int, got {type}", "TypeError: spatial_neighbors: n_neighs must be an int, got {type}", "TypeError: spatial_neighbors: n_neighs must be an int, got {type}", "TypeError: spatial_neighbors: n_neighs must be an int, got {type}"], "stage": "construct", "value": "int", "doc": "Neighbors per point of the kNN graph (grid: of the base graph), in [1, n_points - 1]."},
+        {"name": "delaunay", "type": "truthy", "default": false, "pack": {"int": 6}, "kind_texts": ["TypeError: spatial_neighbors: delaunay must be a bool, got {type}", "TypeError: spatial_neighbors: delaunay must be a bool, got {type}", "", "TypeError: spatial_neighbors: delaunay must be a bool, got {type}", "TypeError: spatial_neighbors: delaunay must be a bool, got {type}"], "stage": "construct", "value": "bool", "doc": "Build the Delaunay graph (grid: the base graph of the rings)."},
+        {"name": "n_rings", "type": "number", "default": 1, "pack": {"int": 7}, "kind_texts": ["", "TypeError: spatial_neighbors: n_rings must be an int, got {type}", "TypeError: spatial_neighbors: n_rings must be an int, got {type}", "TypeError: spatial_neighbors: n_rings must be an int, got {type}", "TypeError: spatial_neighbors: n_rings must be an int, got {type}"], "stage": "construct", "value": "int", "doc": "Rings of a grid (at least 1); 1 for generic coordinates."},
+        {"name": "set_diag", "type": "truthy", "default": false, "pack": {"int": 9}, "kind_texts": ["TypeError: spatial_neighbors: set_diag must be a bool, got {type}", "TypeError: spatial_neighbors: set_diag must be a bool, got {type}", "", "TypeError: spatial_neighbors: set_diag must be a bool, got {type}", "TypeError: spatial_neighbors: set_diag must be a bool, got {type}"], "stage": "construct", "value": "bool", "doc": "Store 1 on the diagonal of the connectivities."},
+        {"name": "transform", "type": "union", "default": null, "pack": {"int": 8}, "none": 0, "forms": [{"accept": "none"}, {"accept": "spelling", "spellings": {"spectral": 1, "cosine": 2}, "enum_text": "ValueError: spatial_neighbors: transform must be None, 'spectral' or 'cosine', got '{str}'"}], "kind_texts": ["TypeError: spatial_neighbors: transform must be None, 'spectral' or 'cosine'", "TypeError: spatial_neighbors: transform must be None, 'spectral' or 'cosine'", "TypeError: spatial_neighbors: transform must be None, 'spectral' or 'cosine'", "", ""], "stage": "construct", "value": "str|None", "doc": "None, 'spectral' (a_ij / sqrt(c_i c_j)) or 'cosine' (cosine similarity of the rows)."},
+        {"name": "percentile", "type": "number", "default": null, "pack": {"float": 0}, "none": -1, "nan_refused": true, "min": {"value": 0, "inclusive": true, "text": "ValueError: spatial_neighbors: percentile must be finite and not negative, got {repr}"}, "max": {"value": 1.7976931348623157e308, "inclusive": true, "text": "ValueError: spatial_neighbors: percentile must be finite and not negative, got {repr}"}, "kind_texts": ["", "", "TypeError: spatial_neighbors: percentile must be a number, got {type}", "TypeError: spatial_neighbors: percentile must be a number, got {type}", ""], "stage": "construct", "value": "float|int|None", "doc": "Remove the edges above this percentile of the stored distances, in [0, 100] (generic coordinates only)."},
+        {"name": "radius", "type": "number_list", "default": null, "pack": {"address": 7}, "scalar_as_list": "all", "kind_texts": ["", "", "TypeError: spatial_neighbors: radius must be a number, got {type}", "TypeError: spatial_neighbors: radius must be a number, got {type}", "", ""], "stage": "construct", "value": "float|int|list|tuple|None", "doc": "None, a radius (the radius graph), or a pair (low, high): the radius graph of high (or Delaunay) pruned to [low, high]; finite and not negative."},
+        {"name": "numeric_mode", "type": "mode", "default": null, "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""], "enum_text": "ValueError: numeric_mode must be fast, identical or None", "stage": "construct", "value": "str|None", "doc": "Numeric mode of this call: None or this library's own."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
+      ],
+      "outputs": [
+        {"name": "connectivities", "kind": "sparse", "dtype": "F32", "shape": "[n,n]", "doc": "The connectivities (obsp['spatial_connectivities']) as CSR, columns sorted within each row."},
+        {"name": "distances", "kind": "sparse", "dtype": "F32", "shape": "[n,n]", "doc": "The euclidean distances of the same edges (grid: their ring numbers), without the diagonal and zero distances."}
+      ],
+      "conformance": {"refusal": {"param": "n_neighs", "kind": "float", "value": 6.0, "text": "TypeError: spatial_neighbors: n_neighs must be an int, got float"}}
+    },
+    {
+      "name": "spatial_autocorr",
+      "python": "bindings/mojolearn/_neighbors_spatial_stats.py",
+      "doc": "Global spatial autocorrelation of every feature, Moran's I or Geary's C (Squidpy's gr.spatial_autocorr), with normal, randomisation and permutation p-values.",
+      "signature": ["X", "connectivities", "*", "genes", "mode", "transformation", "n_perms", "two_tailed", "corr_method", "seed", "alternative", "n_jobs", "backend", "show_progress_bar", "numeric_mode", "device"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.graph.functions.v1", "operation": 8, "host": "core/graph_fn_entry.mojo graph_fn_entry_v1", "layout": "descriptor", "addresses": 12, "ints": 24, "floats": 8},
+      "dims": {"n": {"int": 2}, "f": {"int": 3}, "c": {"int": 4}, "c2": {"int": 5}, "g": {"int": 6}},
+      "sink": {"address": 4},
+      "arrays": [
+        {"name": "X", "role": "x", "dtypes": ["F32"], "cast": "F32", "shape": "[n,f]", "pack": {"address": 0}, "dtype_pack": {"int": 0}, "sparse": {"rule": "densify"}, "doc": "Feature values (cells x features), read as float32; a CSR X is made dense once (the door's)."},
+        {"name": "connectivities", "role": "graph", "dtypes": ["F32"], "cast": "F32", "shape": "[c,c2]", "pack": {"address": 1}, "dtype_pack": {"int": 1}, "sparse": {"rule": "kernel"}, "doc": "The cell graph: a CSR descriptor (rows sorted, no repeats; data NULL: every weight 1) or a dense square matrix."},
+        {"name": "genes", "role": "columns", "dtypes": ["I32"], "cast": "I32", "cast_from": ["I64"], "shape": "[g]", "optional": true, "pack": {"address": 2}, "doc": "Columns of X to test; absent: every column."}
+      ],
+      "params": [
+        {"name": "mode", "type": "enum", "default": "moran", "pack": {"int": 7}, "spellings": {"moran": 0, "geary": 1}, "enum_text": "ValueError: spatial_autocorr: mode must be 'moran' or 'geary', got '{str}'", "kind_texts": ["TypeError: spatial_autocorr: mode must be one of 'moran', 'geary', got {type}", "TypeError: spatial_autocorr: mode must be one of 'moran', 'geary', got {type}", "TypeError: spatial_autocorr: mode must be one of 'moran', 'geary', got {type}", "", "TypeError: spatial_autocorr: mode must be one of 'moran', 'geary', got {type}"], "stage": "construct", "value": "str", "doc": "'moran' (Moran's I) or 'geary' (Geary's C)."},
+        {"name": "transformation", "type": "truthy", "default": true, "pack": {"int": 8}, "kind_texts": ["TypeError: spatial_autocorr: transformation must be a bool, got {type}", "TypeError: spatial_autocorr: transformation must be a bool, got {type}", "", "TypeError: spatial_autocorr: transformation must be a bool, got {type}", "TypeError: spatial_autocorr: transformation must be a bool, got {type}"], "stage": "construct", "value": "bool", "doc": "Divide each row's weights by the sum of their absolute values (Squidpy's)."},
+        {"name": "n_perms", "type": "number", "default": null, "pack": {"int": 9}, "none": -9223372036854775808, "kind_texts": ["", "TypeError: spatial_autocorr: n_perms must be None or an int, got {type}", "TypeError: spatial_autocorr: n_perms must be None or an int, got {type}", "TypeError: spatial_autocorr: n_perms must be None or an int, got {type}", ""], "stage": "construct", "value": "int|None", "doc": "Permutations of the cells for the permutation p-values (at least 1); None: none."},
+        {"name": "two_tailed", "type": "truthy", "default": false, "pack": {"int": 10}, "kind_texts": ["TypeError: spatial_autocorr: two_tailed must be a bool, got {type}", "TypeError: spatial_autocorr: two_tailed must be a bool, got {type}", "", "TypeError: spatial_autocorr: two_tailed must be a bool, got {type}", "TypeError: spatial_autocorr: two_tailed must be a bool, got {type}"], "stage": "construct", "value": "bool", "doc": "Double the normal-approximation p-values (Squidpy's)."},
+        {"name": "corr_method", "type": "union", "default": "fdr_bh", "pack": {"int": 11}, "none": -1, "forms": [{"accept": "none"}, {"accept": "spelling", "spellings": {"fdr_bh": 0, "bonferroni": 1}, "enum_text": "ValueError: spatial_autocorr: corr_method '{str}' is not supported; use None, 'fdr_bh' (Benjamini-Hochberg) or 'bonferroni'"}], "kind_texts": ["TypeError: spatial_autocorr: corr_method must be one of None, 'fdr_bh', 'bonferroni', got {type}", "TypeError: spatial_autocorr: corr_method must be one of None, 'fdr_bh', 'bonferroni', got {type}", "TypeError: spatial_autocorr: corr_method must be one of None, 'fdr_bh', 'bonferroni', got {type}", "", ""], "stage": "construct", "value": "str|None", "doc": "Multiple-testing correction added as <column>_<corr_method>; None adds none."},
+        {"name": "seed", "type": "number", "default": null, "pack": {"int": 12}, "none": -9223372036854775808, "kind_texts": ["", "TypeError: spatial_autocorr: seed must be None or an int, got {type}", "TypeError: spatial_autocorr: seed must be None or an int, got {type}", "TypeError: spatial_autocorr: seed must be None or an int, got {type}", ""], "stage": "construct", "value": "int|None", "doc": "Seed of the permutations (not negative); None is 0."},
+        {"name": "alternative", "type": "union", "default": null, "pack": {"int": 13}, "none": -1, "forms": [{"accept": "none"}, {"accept": "spelling", "spellings": {"two-sided": 0, "less": 1, "greater": 2}, "enum_text": "ValueError: spatial_autocorr: alternative must be None, 'two-sided', 'greater' or 'less', got '{str}'"}], "kind_texts": ["TypeError: spatial_autocorr: alternative must be one of None, 'two-sided', 'greater', 'less', got {type}", "TypeError: spatial_autocorr: alternative must be one of None, 'two-sided', 'greater', 'less', got {type}", "TypeError: spatial_autocorr: alternative must be one of None, 'two-sided', 'greater', 'less', got {type}", "", ""], "stage": "construct", "value": "str|None", "doc": "None: Squidpy's rule; a string tests that alternative for every p-value (not with two_tailed=True)."},
+        {"name": "n_jobs", "type": "ignored", "default": null, "kind_texts": ["", "TypeError: spatial_autocorr: n_jobs must be None or an int, got {type}", "TypeError: spatial_autocorr: n_jobs must be None or an int, got {type}", "TypeError: spatial_autocorr: n_jobs must be None or an int, got {type}", ""], "stage": "construct", "value": "int|None", "doc": "Accepted for compatibility with Squidpy; no effect."},
+        {"name": "backend", "type": "ignored", "default": "loky", "kind_texts": ["TypeError: spatial_autocorr: backend must be a str, got {type}", "TypeError: spatial_autocorr: backend must be a str, got {type}", "TypeError: spatial_autocorr: backend must be a str, got {type}", "", "TypeError: spatial_autocorr: backend must be a str, got {type}"], "stage": "construct", "value": "str", "doc": "Accepted for compatibility with Squidpy; no effect."},
+        {"name": "show_progress_bar", "type": "ignored", "default": true, "kind_texts": ["TypeError: spatial_autocorr: show_progress_bar must be a bool, got {type}", "TypeError: spatial_autocorr: show_progress_bar must be a bool, got {type}", "", "TypeError: spatial_autocorr: show_progress_bar must be a bool, got {type}", "TypeError: spatial_autocorr: show_progress_bar must be a bool, got {type}"], "stage": "construct", "value": "bool", "doc": "Accepted for compatibility with Squidpy; nothing is shown."},
+        {"name": "numeric_mode", "type": "mode", "default": null, "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""], "enum_text": "ValueError: numeric_mode must be fast, identical or None", "stage": "construct", "value": "str|None", "doc": "Numeric mode of this call: None or this library's own."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
+      ],
+      "outputs": [
+        {"name": "genes", "kind": "entry", "dtype": "I32", "shape": "[g]", "doc": "The column of X of each row, rows sorted by the statistic (descending for Moran, ascending for Geary, NaN last)."},
+        {"name": "I", "kind": "entry", "dtype": "F32", "shape": "[g]", "when": {"int": 7, "equals": 0}, "doc": "Moran's I of each tested feature (mode 'moran')."},
+        {"name": "C", "kind": "entry", "dtype": "F32", "shape": "[g]", "when": {"int": 7, "equals": 1}, "doc": "Geary's C of each tested feature (mode 'geary')."},
+        {"name": "pval_norm", "kind": "entry", "dtype": "F32", "shape": "[g]", "doc": "Normal-approximation p-values."},
+        {"name": "var_norm", "kind": "entry", "dtype": "F32", "shape": "[g]", "doc": "Normality variances."},
+        {"name": "pval_z_sim", "kind": "entry", "dtype": "F32", "shape": "[g]", "when": {"int": 9, "not": -9223372036854775808}, "doc": "Permutation z p-values (with n_perms)."},
+        {"name": "pval_sim", "kind": "entry", "dtype": "F32", "shape": "[g]", "when": {"int": 9, "not": -9223372036854775808}, "doc": "Permutation p-values (with n_perms)."},
+        {"name": "var_sim", "kind": "entry", "dtype": "F32", "shape": "[g]", "when": {"int": 9, "not": -9223372036854775808}, "doc": "Permutation variances (with n_perms)."},
+        {"name": "pval_rand", "kind": "entry", "dtype": "F32", "shape": "[g]", "doc": "Randomisation p-values (esda)."},
+        {"name": "var_rand", "kind": "entry", "dtype": "F32", "shape": "[g]", "doc": "Randomisation variances (esda)."},
+        {"name": "pval_norm_fdr_bh", "kind": "entry", "dtype": "F32", "shape": "[g]", "when": {"int": 11, "equals": 0}, "doc": "Benjamini-Hochberg-corrected pval_norm (corr_method 'fdr_bh')."},
+        {"name": "pval_z_sim_fdr_bh", "kind": "entry", "dtype": "F32", "shape": "[g]", "when": {"int": 11, "equals": 0}, "doc": "Corrected pval_z_sim (corr_method 'fdr_bh', with n_perms only)."},
+        {"name": "pval_sim_fdr_bh", "kind": "entry", "dtype": "F32", "shape": "[g]", "when": {"int": 11, "equals": 0}, "doc": "Corrected pval_sim (corr_method 'fdr_bh', with n_perms only)."},
+        {"name": "pval_rand_fdr_bh", "kind": "entry", "dtype": "F32", "shape": "[g]", "when": {"int": 11, "equals": 0}, "doc": "Corrected pval_rand (corr_method 'fdr_bh')."},
+        {"name": "pval_norm_bonferroni", "kind": "entry", "dtype": "F32", "shape": "[g]", "when": {"int": 11, "equals": 1}, "doc": "Bonferroni-corrected pval_norm (corr_method 'bonferroni')."},
+        {"name": "pval_z_sim_bonferroni", "kind": "entry", "dtype": "F32", "shape": "[g]", "when": {"int": 11, "equals": 1}, "doc": "Corrected pval_z_sim (corr_method 'bonferroni', with n_perms only)."},
+        {"name": "pval_sim_bonferroni", "kind": "entry", "dtype": "F32", "shape": "[g]", "when": {"int": 11, "equals": 1}, "doc": "Corrected pval_sim (corr_method 'bonferroni', with n_perms only)."},
+        {"name": "pval_rand_bonferroni", "kind": "entry", "dtype": "F32", "shape": "[g]", "when": {"int": 11, "equals": 1}, "doc": "Corrected pval_rand (corr_method 'bonferroni')."}
+      ],
+      "conformance": {"refusal": {"param": "mode", "kind": "str", "value": "getis", "text": "ValueError: spatial_autocorr: mode must be 'moran' or 'geary', got 'getis'"}}
+    },
+    {
+      "name": "ripley",
+      "python": "bindings/mojolearn/_neighbors_spatial_stats.py",
+      "doc": "Ripley's F, G, K or L function of each cluster with simulations under complete spatial randomness (Squidpy's gr.ripley; spatstat's Kest corrections).",
+      "signature": ["coords", "clusters", "*", "mode", "metric", "n_neigh", "n_simulations", "n_observations", "max_dist", "n_steps", "seed", "support", "area", "edge_correction", "window", "numeric_mode", "device"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.graph.functions.v1", "operation": 9, "host": "core/graph_fn_entry.mojo graph_fn_entry_v1", "layout": "descriptor", "addresses": 12, "ints": 24, "floats": 8},
+      "dims": {"n": {"int": 1}, "d": {"int": 2}, "nl": {"int": 3}, "s": {"int": 4}},
+      "sink": {"address": 4},
+      "aux_counts": [{"address": 7, "count": {"int": 13}}],
+      "arrays": [
+        {"name": "coords", "role": "x", "dtypes": ["F32"], "cast": "F32", "shape": "[n,d]", "pack": {"address": 0}, "finite_text": "Input coords contains NaN or infinity (ripley).", "doc": "Cell coordinates (n, 2), read as float32; must be finite."},
+        {"name": "clusters", "role": "labels", "dtypes": ["labels"], "dtype_pack": {"int": 0}, "shape": "[nl]", "pack": {"address": 1}, "doc": "The cluster label of every cell (numeric labels, any of the four dtypes)."},
+        {"name": "support", "role": "radii", "dtypes": ["F32"], "cast": "F32", "shape": "[s]", "optional": true, "pack": {"address": 2}, "doc": "The radii, non-negative and non-decreasing; replaces max_dist and n_steps."}
+      ],
+      "params": [
+        {"name": "mode", "type": "enum", "default": "F", "pack": {"int": 5}, "spellings": {"F": 0, "G": 1, "L": 2, "K": 3}, "enum_text": "ValueError: ripley: mode must be 'F', 'G', 'L' or 'K', got '{str}'", "kind_texts": ["TypeError: ripley: mode must be one of 'F', 'G', 'L', 'K', got {type}", "TypeError: ripley: mode must be one of 'F', 'G', 'L', 'K', got {type}", "TypeError: ripley: mode must be one of 'F', 'G', 'L', 'K', got {type}", "", "TypeError: ripley: mode must be one of 'F', 'G', 'L', 'K', got {type}"], "stage": "construct", "value": "str", "doc": "The function: 'F', 'G', 'K' or 'L'."},
+        {"name": "metric", "type": "enum", "default": "euclidean", "pack": {"int": 6}, "spellings": {"euclidean": 0}, "enum_text": "ValueError: ripley: metric '{str}' is not supported; the distances are euclidean (metric='euclidean')", "kind_texts": ["TypeError: ripley: metric must be one of 'euclidean', got {type}", "TypeError: ripley: metric must be one of 'euclidean', got {type}", "TypeError: ripley: metric must be one of 'euclidean', got {type}", "", "TypeError: ripley: metric must be one of 'euclidean', got {type}"], "stage": "construct", "value": "str", "doc": "Only 'euclidean'."},
+        {"name": "n_neigh", "type": "number", "default": 2, "pack": {"int": 7}, "min": {"value": 1, "inclusive": true, "text": "ValueError: ripley: n_neigh must be at least 1, got {repr}"}, "kind_texts": ["", "TypeError: ripley: n_neigh must be an int, got {type}", "TypeError: ripley: n_neigh must be an int, got {type}", "TypeError: ripley: n_neigh must be an int, got {type}", "TypeError: ripley: n_neigh must be an int, got {type}"], "stage": "construct", "value": "int", "doc": "Neighbours of each query point for 'F' and 'G'."},
+        {"name": "n_simulations", "type": "number", "default": 100, "pack": {"int": 8}, "min": {"value": 0, "inclusive": true, "text": "ValueError: ripley: n_simulations must be at least 0, got {repr}"}, "kind_texts": ["", "TypeError: ripley: n_simulations must be an int, got {type}", "TypeError: ripley: n_simulations must be an int, got {type}", "TypeError: ripley: n_simulations must be an int, got {type}", "TypeError: ripley: n_simulations must be an int, got {type}"], "stage": "construct", "value": "int", "doc": "Number of simulations."},
+        {"name": "n_observations", "type": "number", "default": 1000, "pack": {"int": 9}, "min": {"value": 1, "inclusive": true, "text": "ValueError: ripley: n_observations must be at least 1, got {repr}"}, "kind_texts": ["", "TypeError: ripley: n_observations must be an int, got {type}", "TypeError: ripley: n_observations must be an int, got {type}", "TypeError: ripley: n_observations must be an int, got {type}", "TypeError: ripley: n_observations must be an int, got {type}"], "stage": "construct", "value": "int", "doc": "Random points per simulation (and of 'F''s sample)."},
+        {"name": "max_dist", "type": "number", "default": null, "pack": {"float": 0}, "none": -1, "nan_refused": true, "min": {"value": 0, "inclusive": true, "text": "ValueError: ripley: max_dist must be finite and not negative, got {repr}"}, "max": {"value": 1.7976931348623157e308, "inclusive": true, "text": "ValueError: ripley: max_dist must be finite and not negative, got {repr}"}, "kind_texts": ["", "", "TypeError: ripley: max_dist must be a number, got {type}", "TypeError: ripley: max_dist must be a number, got {type}", ""], "stage": "construct", "value": "float|int|None", "doc": "Largest radius; None is sqrt(area / 2)."},
+        {"name": "seed", "type": "number", "default": null, "pack": {"int": 11}, "none": 0, "min": {"value": 0, "inclusive": true, "text": "ValueError: ripley: seed must be at least 0, got {repr}"}, "kind_texts": ["", "TypeError: ripley: seed must be an int, got {type}", "TypeError: ripley: seed must be an int, got {type}", "TypeError: ripley: seed must be an int, got {type}", ""], "stage": "construct", "value": "int|None", "doc": "Seed of the random points; None is 0."},
+        {"name": "n_steps", "type": "number", "default": 50, "pack": {"int": 10}, "kind_texts": ["", "TypeError: ripley: n_steps must be an int, got {type}", "TypeError: ripley: n_steps must be an int, got {type}", "TypeError: ripley: n_steps must be an int, got {type}", "TypeError: ripley: n_steps must be an int, got {type}"], "stage": "construct", "value": "int", "doc": "Number of radii from 0 to max_dist (at least 2; not read with support)."},
+        {"name": "area", "type": "number", "default": null, "pack": {"float": 1}, "none": -1, "nan_refused": true, "min": {"value": 0, "inclusive": true, "text": "ValueError: ripley: area must be finite and not negative, got {repr}"}, "max": {"value": 1.7976931348623157e308, "inclusive": true, "text": "ValueError: ripley: area must be finite and not negative, got {repr}"}, "kind_texts": ["", "", "TypeError: ripley: area must be a number, got {type}", "TypeError: ripley: area must be a number, got {type}", ""], "stage": "construct", "value": "float|int|None", "doc": "Area of the intensity (positive); None is the window's area."},
+        {"name": "edge_correction", "type": "union", "default": null, "pack": {"int": 12}, "none": -1, "forms": [{"accept": "none"}, {"accept": "spelling", "spellings": {"none": 0, "border": 1, "isotropic": 2, "translation": 3}, "enum_text": "ValueError: ripley: edge_correction must be None, 'none', 'border', 'isotropic' or 'translation', got '{str}'"}], "kind_texts": ["TypeError: ripley: edge_correction must be one of None, 'none', 'border', 'isotropic', 'translation', got {type}", "TypeError: ripley: edge_correction must be one of None, 'none', 'border', 'isotropic', 'translation', got {type}", "TypeError: ripley: edge_correction must be one of None, 'none', 'border', 'isotropic', 'translation', got {type}", "", ""], "stage": "construct", "value": "str|None", "doc": "For 'K' and 'L': None is Squidpy's estimator, the strings spatstat's corrections."},
+        {"name": "window", "type": "union", "default": null, "pack": {"address": 7}, "forms": [{"accept": "none", "words": {"26": 0}},{"accept": "spelling", "spellings": {"convex_hull": 0, "bbox": 1}, "enum_text": "ValueError: ripley: window must be 'convex_hull', 'bbox' or (xmin, xmax, ymin, ymax), got '{str}'", "words": {"26": "code"}}, {"accept": "array", "words": {"26": 2}}], "kind_texts": ["TypeError: ripley: window must be 'convex_hull', 'bbox' or (xmin, xmax, ymin, ymax)", "TypeError: ripley: window must be 'convex_hull', 'bbox' or (xmin, xmax, ymin, ymax)", "TypeError: ripley: window must be 'convex_hull', 'bbox' or (xmin, xmax, ymin, ymax)", "", "", "", ""], "note": "The window code (RP_WINDOW_HULL 0, _BBOX 1, _GIVEN 2) goes to float 2 (word ints + 2 = 26) as a plain float by the forms' words (the spelling's own code; 2 for the rectangle; None writes nothing: 0, the hull); a float target, so SHARED NEED S4 of p3-f1-RESULT.md (int targets) does not apply. The rectangle is lent at address 7 (the array form also packs the value by the param's own pack, core/member_schema.mojo `_union`), its count in int 13.", "stage": "construct", "value": "str|tuple|list|array|None", "doc": "Study window: None or 'convex_hull' (the cells' convex hull), 'bbox', or (xmin, xmax, ymin, ymax)."},
+        {"name": "numeric_mode", "type": "mode", "default": null, "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""], "enum_text": "ValueError: numeric_mode must be fast, identical or None", "stage": "construct", "value": "str|None", "doc": "Numeric mode of this call: None or this library's own."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
+      ],
+      "outputs": [
+        {"name": "F_stat", "kind": "entry", "dtype": "F32", "when": {"int": 5, "equals": 0}, "doc": "Squidpy's F_stat: n_clusters x n_steps, rows in the order of clusters (mode 'F')."},
+        {"name": "G_stat", "kind": "entry", "dtype": "F32", "when": {"int": 5, "equals": 1}, "doc": "G_stat (mode 'G')."},
+        {"name": "L_stat", "kind": "entry", "dtype": "F32", "when": {"int": 5, "equals": 2}, "doc": "L_stat (mode 'L')."},
+        {"name": "K_stat", "kind": "entry", "dtype": "F32", "when": {"int": 5, "equals": 3}, "doc": "K_stat (mode 'K')."},
+        {"name": "sims_stat", "kind": "entry", "dtype": "F32", "doc": "The simulations' function: n_simulations x n_steps."},
+        {"name": "bins", "kind": "entry", "dtype": "F32", "doc": "The radii (n_steps)."},
+        {"name": "pvalues", "kind": "entry", "dtype": "F32", "doc": "min(p, 1 - p) of each cluster and radius: n_clusters x n_steps."},
+        {"name": "clusters", "kind": "entry", "dtype": "I64", "doc": "The sorted cluster labels (int64 for integer labels, float64 for float labels)."},
+        {"name": "area", "kind": "entry", "dtype": "F64", "doc": "The window's area used for the intensity (a scalar field)."}
+      ],
+      "conformance": {"refusal": {"param": "mode", "kind": "str", "value": "H", "text": "ValueError: ripley: mode must be 'F', 'G', 'L' or 'K', got 'H'"}}
+    },
+    {
+      "name": "nhood_enrichment",
+      "python": "bindings/mojolearn/_neighbors_spatial_stats.py",
+      "doc": "Neighbourhood enrichment of cluster pairs on a spatial graph (Squidpy's gr.nhood_enrichment): z-scores against label permutations and the edge counts.",
+      "signature": ["clusters", "connectivities", "*", "libraries", "n_perms", "numba_parallel", "seed", "n_jobs", "backend", "show_progress_bar", "normalization", "min_cell_count", "handle_nan", "numeric_mode", "device"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.graph.functions.v1", "operation": 10, "host": "core/graph_fn_entry.mojo graph_fn_entry_v1", "layout": "descriptor", "addresses": 12, "ints": 24, "floats": 8},
+      "dims": {"n": {"int": 3}, "c": {"int": 4}, "c2": {"int": 5}, "l": {"int": 6}},
+      "sink": {"address": 4},
+      "arrays": [
+        {"name": "clusters", "role": "labels", "dtypes": ["labels"], "dtype_pack": {"int": 0}, "shape": "[n]", "pack": {"address": 0}, "doc": "The cluster label of every cell (numeric labels)."},
+        {"name": "connectivities", "role": "graph", "dtypes": ["F32"], "cast": "F32", "shape": "[c,c2]", "pack": {"address": 1}, "dtype_pack": {"int": 1}, "sparse": {"rule": "kernel"}, "doc": "The spatial graph: a CSR descriptor (every stored entry counts once) or a dense square matrix."},
+        {"name": "libraries", "role": "labels", "dtypes": ["labels"], "dtype_pack": {"int": 2}, "shape": "[l]", "optional": true, "pack": {"address": 2}, "doc": "The library of every cell; the labels are then permuted within each library."}
+      ],
+      "params": [
+        {"name": "normalization", "type": "enum", "default": "none", "pack": {"int": 7}, "spellings": {"none": 0, "total": 1, "conditional": 2}, "enum_text": "ValueError: nhood_enrichment: normalization must be 'none' or 'total', got '{str}'", "kind_texts": ["TypeError: normalization must be one of 'none', 'total', got {type}", "TypeError: normalization must be one of 'none', 'total', got {type}", "TypeError: normalization must be one of 'none', 'total', got {type}", "", "TypeError: normalization must be one of 'none', 'total', got {type}"], "stage": "construct", "value": "str", "doc": "'none' or 'total' (the same z-scores and counts); 'conditional' is refused."},
+        {"name": "min_cell_count", "type": "number", "default": 0, "pack": {"int": 8}, "min": {"value": 0, "inclusive": true, "text": "ValueError: nhood_enrichment: min_cell_count must be at least 0, got {repr}"}, "kind_texts": ["", "TypeError: nhood_enrichment: min_cell_count must be an int, got {type}", "TypeError: nhood_enrichment: min_cell_count must be an int, got {type}", "TypeError: nhood_enrichment: min_cell_count must be an int, got {type}", "TypeError: nhood_enrichment: min_cell_count must be an int, got {type}"], "stage": "construct", "value": "int", "doc": "Only 0 (every cluster kept)."},
+        {"name": "handle_nan", "type": "enum", "default": "keep", "pack": {"int": 9}, "spellings": {"keep": 0, "zero": 1}, "enum_text": "ValueError: nhood_enrichment: handle_nan must be 'keep' or 'zero', got '{str}'", "kind_texts": ["TypeError: handle_nan must be one of 'keep', 'zero', got {type}", "TypeError: handle_nan must be one of 'keep', 'zero', got {type}", "TypeError: handle_nan must be one of 'keep', 'zero', got {type}", "", "TypeError: handle_nan must be one of 'keep', 'zero', got {type}"], "stage": "construct", "value": "str", "doc": "'keep' (NaN where the permutations' deviation is 0) or 'zero'."},
+        {"name": "n_perms", "type": "number", "default": 1000, "pack": {"int": 10}, "min": {"value": 1, "inclusive": true, "text": "ValueError: nhood_enrichment: n_perms must be at least 1, got {repr}"}, "kind_texts": ["", "TypeError: nhood_enrichment: n_perms must be an int, got {type}", "TypeError: nhood_enrichment: n_perms must be an int, got {type}", "TypeError: nhood_enrichment: n_perms must be an int, got {type}", "TypeError: nhood_enrichment: n_perms must be an int, got {type}"], "stage": "construct", "value": "int", "doc": "Number of permutations."},
+        {"name": "numba_parallel", "type": "ignored", "default": false, "kind_texts": ["TypeError: nhood_enrichment: numba_parallel must be a bool, got {type}", "TypeError: nhood_enrichment: numba_parallel must be a bool, got {type}", "", "TypeError: nhood_enrichment: numba_parallel must be a bool, got {type}", "TypeError: nhood_enrichment: numba_parallel must be a bool, got {type}"], "stage": "construct", "value": "bool", "doc": "Accepted for compatibility with Squidpy; no effect."},
+        {"name": "seed", "type": "number", "default": null, "pack": {"int": 11}, "none": 0, "min": {"value": 0, "inclusive": true, "text": "ValueError: nhood_enrichment: seed must be at least 0, got {repr}"}, "kind_texts": ["", "TypeError: nhood_enrichment: seed must be an int, got {type}", "TypeError: nhood_enrichment: seed must be an int, got {type}", "TypeError: nhood_enrichment: seed must be an int, got {type}", ""], "stage": "construct", "value": "int|None", "doc": "Seed of the permutations; None is 0."},
+        {"name": "n_jobs", "type": "ignored", "default": null, "kind_texts": ["", "TypeError: nhood_enrichment: n_jobs must be None or an int, got {type}", "TypeError: nhood_enrichment: n_jobs must be None or an int, got {type}", "TypeError: nhood_enrichment: n_jobs must be None or an int, got {type}", ""], "stage": "construct", "value": "int|None", "doc": "Accepted for compatibility with Squidpy; no effect."},
+        {"name": "backend", "type": "ignored", "default": "loky", "kind_texts": ["TypeError: nhood_enrichment: backend must be a str, got {type}", "TypeError: nhood_enrichment: backend must be a str, got {type}", "TypeError: nhood_enrichment: backend must be a str, got {type}", "", "TypeError: nhood_enrichment: backend must be a str, got {type}"], "stage": "construct", "value": "str", "doc": "Accepted for compatibility with Squidpy; no effect."},
+        {"name": "show_progress_bar", "type": "ignored", "default": true, "kind_texts": ["TypeError: nhood_enrichment: show_progress_bar must be a bool, got {type}", "TypeError: nhood_enrichment: show_progress_bar must be a bool, got {type}", "", "TypeError: nhood_enrichment: show_progress_bar must be a bool, got {type}", "TypeError: nhood_enrichment: show_progress_bar must be a bool, got {type}"], "stage": "construct", "value": "bool", "doc": "Accepted for compatibility with Squidpy; nothing is shown."},
+        {"name": "numeric_mode", "type": "mode", "default": null, "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""], "enum_text": "ValueError: numeric_mode must be fast, identical or None", "stage": "construct", "value": "str|None", "doc": "Numeric mode of this call: None or this library's own."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
+      ],
+      "outputs": [
+        {"name": "zscore", "kind": "entry", "dtype": "F32", "doc": "float32 z-scores, n_clusters x n_clusters in the order of the sorted labels."},
+        {"name": "count", "kind": "entry", "dtype": "I32", "doc": "int32 edge counts, n_clusters x n_clusters."}
+      ],
+      "conformance": {"refusal": {"param": "handle_nan", "kind": "str", "value": "drop", "text": "ValueError: nhood_enrichment: handle_nan must be 'keep' or 'zero', got 'drop'"}}
+    },
+    {
+      "name": "co_occurrence",
+      "python": "bindings/mojolearn/_neighbors_spatial_stats.py",
+      "doc": "Co-occurrence score of cluster pairs as a function of distance (Squidpy's gr.co_occurrence).",
+      "signature": ["coords", "clusters", "*", "interval", "n_splits", "n_jobs", "backend", "show_progress_bar", "numeric_mode", "device"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.graph.functions.v1", "operation": 11, "host": "core/graph_fn_entry.mojo graph_fn_entry_v1", "layout": "descriptor", "addresses": 12, "ints": 24, "floats": 8},
+      "dims": {"n": {"int": 1}, "d": {"int": 2}, "nl": {"int": 3}},
+      "sink": {"address": 4},
+      "aux_counts": [{"address": 7, "count": {"int": 4}}],
+      "arrays": [
+        {"name": "coords", "role": "x", "dtypes": ["F32"], "cast": "F32", "shape": "[n,d]", "pack": {"address": 0}, "finite_text": "Input coords contains NaN or infinity (co_occurrence).", "doc": "Cell coordinates (n, 2), read as float32; must be finite."},
+        {"name": "clusters", "role": "labels", "dtypes": ["labels"], "dtype_pack": {"int": 0}, "shape": "[nl]", "pack": {"address": 1}, "doc": "The cluster label of every cell (numeric labels)."}
+      ],
+      "params": [
+        {"name": "interval", "type": "number_list", "default": 50, "pack": {"address": 7}, "scalar_as_list": "all", "kind_texts": ["", "", "", "", "", ""], "stage": "construct", "value": "int|list|tuple|array", "doc": "Number of thresholds (an int, at least 2) or the thresholds themselves (at least two, sorted first)."},
+        {"name": "n_splits", "type": "number", "default": null, "pack": {"int": 5}, "none": -9223372036854775808, "kind_texts": ["", "TypeError: co_occurrence: n_splits must be an int, got {type}", "TypeError: co_occurrence: n_splits must be an int, got {type}", "TypeError: co_occurrence: n_splits must be an int, got {type}", ""], "stage": "construct", "value": "int|None", "doc": "None or 1 (the score over all pairs); other values are refused."},
+        {"name": "n_jobs", "type": "ignored", "default": null, "kind_texts": ["", "TypeError: co_occurrence: n_jobs must be None or an int, got {type}", "TypeError: co_occurrence: n_jobs must be None or an int, got {type}", "TypeError: co_occurrence: n_jobs must be None or an int, got {type}", ""], "stage": "construct", "value": "int|None", "doc": "Accepted for compatibility with Squidpy; no effect."},
+        {"name": "backend", "type": "ignored", "default": "loky", "kind_texts": ["TypeError: co_occurrence: backend must be a str, got {type}", "TypeError: co_occurrence: backend must be a str, got {type}", "TypeError: co_occurrence: backend must be a str, got {type}", "", "TypeError: co_occurrence: backend must be a str, got {type}"], "stage": "construct", "value": "str", "doc": "Accepted for compatibility with Squidpy; no effect."},
+        {"name": "show_progress_bar", "type": "ignored", "default": true, "kind_texts": ["TypeError: co_occurrence: show_progress_bar must be a bool, got {type}", "TypeError: co_occurrence: show_progress_bar must be a bool, got {type}", "", "TypeError: co_occurrence: show_progress_bar must be a bool, got {type}", "TypeError: co_occurrence: show_progress_bar must be a bool, got {type}"], "stage": "construct", "value": "bool", "doc": "Accepted for compatibility with Squidpy; nothing is shown."},
+        {"name": "numeric_mode", "type": "mode", "default": null, "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""], "enum_text": "ValueError: numeric_mode must be fast, identical or None", "stage": "construct", "value": "str|None", "doc": "Numeric mode of this call: None or this library's own."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
+      ],
+      "outputs": [
+        {"name": "occ", "kind": "entry", "dtype": "F32", "doc": "float32 scores, n_clusters x n_clusters x (len(interval) - 1), clusters in the order of the sorted labels (a rank-3 field)."},
+        {"name": "interval", "kind": "entry", "dtype": "F32", "doc": "The float32 thresholds."}
+      ],
+      "conformance": {"refusal": {"param": "n_splits", "kind": "float", "value": 2.0, "text": "TypeError: co_occurrence: n_splits must be an int, got float"}}
+    }
+  ]
+}
