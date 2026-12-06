@@ -26,7 +26,7 @@ namespace mojolearn {
 namespace generated {
 /// The estimator schema and C API version these wrappers were generated from (capi/mojolearn_api.json).
 inline constexpr std::int64_t schema_hash = 944799813528532527LL;
-inline constexpr std::int64_t abi_version = 9;
+inline constexpr std::int64_t abi_version = 10;
 static_assert(schema_hash == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
               "estimators.hpp was generated from another estimator schema than capi/mojolearn_estimators.h: regenerate (python3 tools/ops/gen_adapters.py --lang cpp)");
 static_assert(abi_version == MOJOLEARN_CORE_ABI_VERSION,

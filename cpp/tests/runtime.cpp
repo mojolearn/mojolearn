@@ -8,7 +8,7 @@
 // generated classes' calls.
 //
 // PARALLEL PLAN: one process of a few small fits (well under a second); ctest runs it beside the conformance shards.
-// The threads case runs two fits at once to show the family lock serializes them; it is not a parallel speed-up.
+// The threads case runs two fits at once to show the process-wide lock (ABI 10) serializes them; it is not a parallel speed-up.
 #include <cmath>
 #include <cstdint>
 #include <cstring>
@@ -299,9 +299,25 @@ void text_labels() {
     mojolearn::LogisticRegression lr;
     lr.fit(x, labels);
     CHECK(lr.classes_text() == (std::vector<std::string>{"a", "b"}));
-    // digest_ of a fit on text labels is refused in words, never another digest (capi/mojolearn_core.h "THE LABELS
-    // RULE"; the core's words name the class, so any Python-classed refusal passes here)
-    check::expect_refused(__LINE__, [&] { (void)lr.fitted_digest(); }, "the digest of a fit on text labels");
+    // digest_ of a fit on text labels is SERVED (ABI 10, lane M-DIGEST: capi/mojolearn_core.h "THE LABELS RULE":
+    // classes_ is hashed as its text): 64 hex digits, a function of the fit (the same fit twice, the same digest), and
+    // not the digest of the same fit on numeric labels (the classes are hashed as what they are). On a fast library
+    // there is no digest at all (the conformance runner checks that refusal). Lane A3-CPP: round two expected a refusal
+    // here (cpp-ctest.log "FAIL line 304"), the words of the header before M-DIGEST.
+    if (mojolearn::column().numeric_mode == "identical") {
+        const std::string text_digest = lr.fitted_digest();
+        bool hex = text_digest.size() == 64;
+        for (char ch : text_digest) hex = hex && ((ch >= '0' && ch <= '9') || (ch >= 'a' && ch <= 'f'));
+        CHECK(hex);
+        mojolearn::LogisticRegression twin;
+        twin.fit(x, labels);
+        CHECK(twin.fitted_digest() == text_digest);
+        std::vector<double> coded;
+        for (std::int64_t i = 0; i < kRows; ++i) coded.push_back(i < kRows / 2 ? 1.0 : 0.0);
+        mojolearn::LogisticRegression numeric_twin;
+        numeric_twin.fit(x, coded);
+        CHECK(numeric_twin.fitted_digest() != text_digest);
+    }
     const std::vector<std::string> p = lr.predict_text(x);
     CHECK(static_cast<std::int64_t>(p.size()) == kRows);
     std::int64_t hits = 0;
@@ -339,7 +355,11 @@ void text_labels() {
     // model's view of its labels
     std::vector<float> holed(kX);
     holed[0] = std::numeric_limits<float>::quiet_NaN();
-    check::expect_refused(__LINE__, [&] { rf.fit(Input(holed.data(), kRows, kCols), three); }, "a refused refit");
+    // The core's whole words (core/admitted_rows_plan.mojo:36; capi/tests/capi_smoke.c and mojo_api_smoke assert the
+    // same form). Lane A3-CPP: round two asked for a Python class word here (cpp-ctest.log "FAIL line 342"), which this
+    // admission text does not carry (Python raises it as ValueError: a SHARED NEED of the core's text, not the adapter's).
+    check::expect_error(__LINE__, [&] { rf.fit(Input(holed.data(), kRows, kCols), three); },
+                        "Input X contains NaN or infinity (RandomForestClassifier).", "a refused refit");
     CHECK(rf.classes_text() == (std::vector<std::string>{"B", "a", "b"}));
     const std::vector<std::string> before = rf.call_text("predict", x);
     const double score_before = rf.call_number("score", x, three);
@@ -427,7 +447,7 @@ void length_protocol() {
 }
 
 void threads() {
-    // two models of one family on two threads at once: the runtime's family lock (a kind without
+    // two models of one family on two threads at once: the runtime's process-wide lock (a kind without
     // MOJOLEARN_GIL_FREE) or the core's tracing (a kind with it) keeps them apart; each gives the serial answer
     const Input x(kX.data(), kRows, kCols);
     mojolearn::KMeans::Params p;

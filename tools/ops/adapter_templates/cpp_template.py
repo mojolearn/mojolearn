@@ -346,22 +346,36 @@ def method_form(e, m):
 
 
 def inputs_mask(m):
-    bits = []
+    """The method's MOJOLEARN_INPUT_* mask as the core answers it (tools/ops/gen_member_schema.py `method_words`, the
+    one rule: an optional y is MOJOLEARN_INPUT_Y_OPTIONAL, a raw y MOJOLEARN_INPUT_Y_RAW, an X of rank 3
+    MOJOLEARN_INPUT_X3, and a method without a required X MOJOLEARN_INPUT_NO_X beside X when X is optional). Lane
+    A3-CPP: the optional-y bit was missing here, so the conformance runner saw UMAP.fit / SelectKBest.fit / PLSRegression.fit
+    / HighlyVariableGenes.fit words differ from the core's by 2048 (round-two log, cpp-ctest.log)."""
+    bits, has_x = [], False
     for i in m["inputs"]:
         if i["name"] == "X":
             bits.append("MOJOLEARN_INPUT_X")
+            has_x = not i.get("optional")
+            if len(shape_dims(i.get("shape"))) == 3:
+                bits.append("MOJOLEARN_INPUT_X3")
         elif i["name"] == "y":
             bits.append("MOJOLEARN_INPUT_Y")
             if i.get("class_codes"):
                 bits.append("MOJOLEARN_INPUT_Y_CODES")
             if i.get("labels"):
                 bits.append("MOJOLEARN_INPUT_Y_LABELS")
+            if i.get("optional"):
+                bits.append("MOJOLEARN_INPUT_Y_OPTIONAL")
+            if i.get("raw"):
+                bits.append("MOJOLEARN_INPUT_Y_RAW")
         elif i["name"] == "sample_weight":
             bits.append("MOJOLEARN_INPUT_WEIGHTS")
         else:
             raise Refused("cpp_template: input %s has no C++ form (offer.py offers X, y, sample_weight only)"
                           % i["name"])
-    return " | ".join(bits) if bits else "0"
+    if not has_x:
+        bits.append("MOJOLEARN_INPUT_NO_X")
+    return " | ".join(bits)
 
 
 def output_rank(m):
