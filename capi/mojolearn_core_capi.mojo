@@ -914,7 +914,8 @@ def mojolearn_member_import(family: Int, state: Int, block: Int, flags: Int, src
         call.classes = classes
         # A block of 0 rows (an empty seen row, a 1 x 0 count block) keeps its width: the member reads the shape.
         call.x = MemberMatrix(src, rows, cols, dtype)
-        _ = member_call(entry[].plan.member, MEMBER_OP_IMPORT, call)
+        if not (major_done and block == 0):  # a caller's own bare completion (block 0) is the one below
+            _ = member_call(entry[].plan.member, MEMBER_OP_IMPORT, call)
         if major_done:
             var done = MemberCall(entry[].plan.route, made)
             done.block = 0

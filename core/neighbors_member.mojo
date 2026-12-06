@@ -2819,9 +2819,14 @@ def _index_member(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
         _release_index(slot)
         slot[].fitted = False
         var done = (call[].flags & MEMBER_IMPORT_DONE) != 0
-        var at = -1 if call[].block == MEMBER_BLOCK_SCALARS else (
-            -2 if call[].block == 0 else call[].block - MEMBER_BLOCK_FAMILY)
-        if at < -2 or (at == -2 and not done):
+        var at = -3  # not a block of the walk
+        if call[].block == MEMBER_BLOCK_SCALARS:
+            at = -1
+        elif call[].block == 0:
+            at = -2  # a bare completion
+        elif call[].block >= MEMBER_BLOCK_FAMILY:
+            at = call[].block - MEMBER_BLOCK_FAMILY
+        if at == -3 or (at == -2 and not done):
             raise Error("member ABI: a " + owner + " member imports no fitted block " + String(call[].block))
         if ann_member_import(slot[].ann, kind, at, call[].x, done):
             slot[].rows = slot[].ann.n
