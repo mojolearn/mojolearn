@@ -567,7 +567,10 @@ def meta_vote_renew(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows: 
     var kind = Int(entry[].plan.params[0])
     var labelled = classes == MEMBER_CLASSES_LABELS and y.given()
     if kind == META_MULTI_CLASSIFIER:
-        if labelled:
+        # each output's labels on its own (the door's per-output encode); class codes of several outputs too (one
+        # `classes` word cannot carry each output's count: their unique codes are that output's classes, as
+        # scikit-learn reads any labels)
+        if y.given() and (labelled or y.cols > 1):
             meta_admit_encode_outputs(y, record.name, fit)
         return fit^
     ref e = schema_estimator_ref(record.index)[]
