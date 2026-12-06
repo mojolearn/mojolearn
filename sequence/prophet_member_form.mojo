@@ -843,8 +843,10 @@ def _outputs(call: _CallP, fitted_batch: Int) raises:
     """OUTPUTS: PREDICT writes float32 SERIES x TIMES (Python's (batch_size, n_times)): `call.dst.rows` the fitted
     series (1 before a fit) and out_cols the m time values of the coming call's t (its X: `call.x.rows` x
     `call.x.cols`, the sizing's rows and features; X's columns alone when the sizing gave no rows). The core takes the
-    member's row count by SHARED NEED X6 of audit-p3-n-prophet-RESULT.md. Once per sizing call."""
-    if call[].flags != MEMBER_OP_PREDICT:
+    member's row count by SHARED NEED X6 of audit-p3-n-prophet-RESULT.md. Once per sizing call. (Lane GENFIX3: the
+    core's RESULT sizing, `member_host_call_result`, asks with predict's option words, holidays: the size does not
+    depend on them; MEMBER_FIT_OPTIONS is not part of the operation asked.)"""
+    if (call[].flags & ~MEMBER_FIT_OPTIONS) != MEMBER_OP_PREDICT:
         member_unsupported(String(_CLASS), call[].flags)
     var cols = call[].x.cols if call[].x.cols > 0 else 0
     call[].classes = 0

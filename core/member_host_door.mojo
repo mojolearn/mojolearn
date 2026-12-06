@@ -1611,12 +1611,47 @@ def member_host_call_result(plan: MemberPlan, record: MemberSchemaRecord, operat
     if asks_query:
         try:
             _ = member_call(plan.member, MEMBER_OP_OUTPUTS, ask)
-        except:
-            raise Error(refused)
+        except error:
+            # a member that does not size this query refuses it as an operation it lacks (member_unsupported's
+            # words) or in member-ABI words: the refusal above; any other text is the member's own refusal of the
+            # call (an unfitted state, in Python's words) and stands
+            var said = String(error)
+            if said.startswith("member ABI:") or (said.startswith("AttributeError: a ")
+                                                    and said.find(" member has no ") >= 0):
+                raise Error(refused)
+            raise error^
         if ask.dst.rows <= 0 or ask.out_cols <= 0:
             raise Error(refused)
     else:
-        _ = member_call(plan.member, MEMBER_OP_OUTPUTS, ask)
+        # lane GENFIX3: the plain operation asked first exactly as every other sizing caller asks it (no option words:
+        # a member's OUTPUTS compares the operation word whole, and one that met MEMBER_FIT_OPTIONS there refused or
+        # answered another operation's width); then, for a call with option words, asked again with them: that answer
+        # is taken only when it gives its rows (`dst.rows` > 0: the keyword-sized members, ARIMA's predict(start,
+        # end), a forecaster's predict(h), VAR's forecast(steps)); a member that refuses it or answers no rows keeps
+        # the plain answer. One more OUTPUTS call for a call with keywords, once per call
+        var plain = MemberCall(plan.route, call.state)
+        plain.flags = sized_as
+        plain.x.rows = ask.x.rows
+        plain.x.cols = ask.x.cols
+        plain.y.cols = ask.y.cols
+        var said = String("")
+        var answered = True
+        try:
+            _ = member_call(plan.member, MEMBER_OP_OUTPUTS, plain)
+        except error:
+            said = String(error)
+            answered = False
+        var keyworded = False
+        if len(options) > 0:
+            try:
+                _ = member_call(plan.member, MEMBER_OP_OUTPUTS, ask)
+                keyworded = ask.dst.rows > 0 and ask.out_cols > 0
+            except:
+                keyworded = False
+        if not keyworded:
+            if not answered:
+                raise Error(said)
+            ask = plain^
     _ = len(options)  # read by the member through ask.params
     # rows: the member's own (prophet's series x times), else X's, else y's (an X-less method of y: a label
     # transformer's transform(y); lane AUDIT-W2-CORE), d for a SIZE_SQUARE output
