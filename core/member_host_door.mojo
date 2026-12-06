@@ -145,6 +145,7 @@ from core.member_schema_types import (
     SCHEMA_VALUE_NONE, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_INT, SCHEMA_SCORE_MEMBER, SCHEMA_SCORE_ACCURACY,
     SCHEMA_SCORE_R2,
     SchemaNested, SCHEMA_INPUT_NO_X, SCHEMA_INPUT_Y, SCHEMA_OUTPUT_RESULT, SCHEMA_ESTIMATOR, SCHEMA_PARAM_GRID,
+    SCHEMA_ESTIMATOR_REGRESSOR, SCHEMA_ESTIMATOR_CLASSIFIER,
 )
 from core.member_schema_table import schema_estimator
 from core.member_schema_text import schema_repr_text
@@ -1011,9 +1012,11 @@ def _aux_lend(record: MemberSchemaRecord, mut call: MemberCall):
     slot the Python doors fill (core/member_abi.mojo MEMBER_SEEDS_LENT: MeanShift's seeds, MiniBatchKMeans' init,
     AffinityPropagation's preference, the mixtures' priors and starts): ONE array in its own shape (rows x cols; a
     vector 1 x n), several end to end as 1 x total (the member knows each one's size from its NEW words). The view
-    is `call.y` when the fit has no y (every unsupervised member above), else `call.eval_x` (SVGP's
-    inducing_points: a regressor's y is its targets; no member with aux reads a held-out set). Borrowed by pointer
-    for the call: the record outlives it. A state with none pays one length test."""
+    is `call.eval_x` for a supervised estimator (role regressor or classifier: SVGP's inducing_points; its y is its
+    targets; no member with aux reads a held-out set), else `call.y` (every unsupervised member above). Chosen by the
+    schema role, never by whether the caller passed a y (lane P3-R1-AUDIT: an unsupervised fit given a y, which
+    scikit-learn ignores, sent the aux words to `eval_x`, which those members never read). Borrowed by pointer for
+    the call: the record outlives it. A state with none pays one length test."""
     if len(record.aux) == 0:
         return
     var rows = 1
@@ -1023,10 +1026,10 @@ def _aux_lend(record: MemberSchemaRecord, mut call: MemberCall):
         cols = record.aux_parts[3]
     var view = MemberMatrix(Int(record.aux.unsafe_ptr()), rows, cols, MEMBER_F32)
     call.flags |= MEMBER_SEEDS_LENT
-    if call.y.given():
+    if record.role == SCHEMA_ESTIMATOR_REGRESSOR or record.role == SCHEMA_ESTIMATOR_CLASSIFIER:
         call.eval_x = view
     else:
-        call.y = view
+        call.y = view  # an unsupervised fit's y (ignored, as scikit-learn ignores it) gives way to the aux words
 
 
 def _needs_settings(family: Int) -> Bool:
