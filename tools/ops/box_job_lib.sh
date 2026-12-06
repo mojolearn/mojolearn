@@ -197,7 +197,7 @@ arith_gate() {
             phase_end 2
             return 0
         fi
-        timeout 1200 pixi run mojo build -D MOJOLEARN_NUMERIC_IDENTICAL=1 -I . -o "$bin" checks/ieee_arith_main.mojo \
+        timeout 1200 pixi run mojo build -j "${MOJOLEARN_COMPILE_JOBS:-1}" -D MOJOLEARN_NUMERIC_IDENTICAL=1 -I . -o "$bin" checks/ieee_arith_main.mojo \
             >> "$RES/logs/arith-build.log" 2>&1
         rc=$?
         if [ "$rc" != 0 ]; then

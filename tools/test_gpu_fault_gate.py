@@ -21,13 +21,19 @@ def test_cheap_arms_are_registered_mojo_run_tasks():
     for arm in g.CHEAP_ARMS:
         argv, args = g.build_argv(tasks[arm], "/cache/x")
         assert argv[:2] == ["mojo", "build"] and argv[-3:-1] == ["-o", "/cache/x"] and argv[-1].endswith(".mojo")
-        assert "-j" not in argv and any(w.endswith("SABOTAGE=1") for w in argv)
+        assert any(w.endswith("SABOTAGE=1") for w in argv)
+        # exactly one thread count, the one compiler thread (Andrew 2026-12-06)
+        assert argv.count("-j") == 1 and argv[argv.index("-j") + 1] == os.environ.get("MOJOLEARN_COMPILE_JOBS", "1")
 
 
-def test_build_argv_keeps_run_args_and_drops_threads():
+def test_build_argv_keeps_run_args_and_builds_with_one_thread(monkeypatch):
+    monkeypatch.delenv("MOJOLEARN_COMPILE_JOBS", raising=False)
     argv, args = g.build_argv("mojo run -j 2 -I . -D A=1 checks/x.mojo border_types_check", "/b")
-    assert argv == ["mojo", "build", "-I", ".", "-D", "A=1", "-o", "/b", "checks/x.mojo"]
+    assert argv == ["mojo", "build", "-j", "1", "-I", ".", "-D", "A=1", "-o", "/b", "checks/x.mojo"]
     assert args == ["border_types_check"]
+    monkeypatch.setenv("MOJOLEARN_COMPILE_JOBS", "3")
+    argv, _ = g.build_argv("mojo run -I . checks/x.mojo", "/b")
+    assert argv == ["mojo", "build", "-j", "3", "-I", ".", "-o", "/b", "checks/x.mojo"]
 
 
 def test_verdict():

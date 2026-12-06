@@ -125,7 +125,7 @@ say "multi_gpu_checks exited $rc"
 if [ "${MGC_MOJO_CHECKS:-0}" = 1 ]; then
     PHASE=mojo-checks
     mrc=0
-    MOJOLEARN_RESULTS_DIR="$RES/out/two-device" MOJOLEARN_COMPILE_JOBS="$CORES" \
+    MOJOLEARN_RESULTS_DIR="$RES/out/two-device" MOJOLEARN_BUILD_JOBS="$CORES" \
         bash "$ROOT/tools/two_device_checks.sh" > "$J/two-device.log" 2>&1 || mrc=$?
     say "two_device_checks exited $mrc: $(tail -n 1 "$RES/out/two-device/summary.txt" 2>/dev/null)"
     [ "$rc" != 0 ] || rc=$mrc

@@ -55,8 +55,11 @@ for r in "${roots[@]}"; do
     out="$PWD/build/core-only/$stem"
     # The compile runs INSIDE the staged directory (the `cd` is in the command pixi runs), so neither the include
     # root nor the working directory holds the checkout's bindings/.
-    pixi run bash -c 'cd "$1" && mojo build -D MOJOLEARN_NUMERIC_IDENTICAL=1 -D MOJOLEARN_COLUMN_CPU=1 -I . -o "$2" "$3"' \
-        _ "$stage_dir" "$out" "$r" || { echo "core_only_build: $r did not compile"; status=1; continue; }
+    # ONE COMPILER THREAD PER UNIT (AGENTS.md "Compiles", Andrew 2026-12-06; bindings/compile_jobs.sh): -j 1 unless
+    # MOJOLEARN_COMPILE_JOBS overrides (mojo's default is every thread).
+    echo "core_only_build: $r, ${MOJOLEARN_COMPILE_JOBS:-1} compiler thread(s)"
+    pixi run bash -c 'cd "$1" && mojo build -j "$4" -D MOJOLEARN_NUMERIC_IDENTICAL=1 -D MOJOLEARN_COLUMN_CPU=1 -I . -o "$2" "$3"' \
+        _ "$stage_dir" "$out" "$r" "${MOJOLEARN_COMPILE_JOBS:-1}" || { echo "core_only_build: $r did not compile"; status=1; continue; }
     if command -v otool > /dev/null; then libs=$(otool -L "$out"); else libs=$(ldd "$out" 2> /dev/null || true); fi
     if printf '%s\n' "$libs" | grep -qi python; then
         echo "core_only_build: $out links Python:"; printf '%s\n' "$libs" | grep -i python; status=1; continue
