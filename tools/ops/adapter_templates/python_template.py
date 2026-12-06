@@ -388,7 +388,7 @@ def python_offered(manifest):
                 except Refused as w:
                     why = str(w)
             if why:
-                left.append((name, m["name"], "Python: %s" % why))
+                left.append((name, m["name"], why if why.startswith("C path: ") else "Python: %s" % why))
                 continue
             keep.append(m)
             method_names.add(m["name"])
