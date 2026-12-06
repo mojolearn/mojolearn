@@ -3,7 +3,7 @@
 # The language-neutral conformance cases as R data; test-conformance.R replays them (a case's fixture:
 # conformance_cases$fixtures[[case$fixture]]; its construct values: case$construct).
 conformance_cases <- list(
-  schema_hash = "944799813528532527",
+  schema_hash = "231369801489402573",
   fixture = list(rows = 12L, cols = 3L,
     x = c(-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0),
     y = c(0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0),
