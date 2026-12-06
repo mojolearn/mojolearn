@@ -29,13 +29,12 @@ and residuals read round t-1's trees); the per-row work of each round runs
 on the device inside the image's step, fit and add.
 """
 from core.entry_table import EntryRef
-from core.trees_entry_table import TreesEntryKey
 from core.forest_calls import xf_fit_dart, xf_export_sizes, xf_export_into, xf_export_release
 from core.forest_fit_request import ForestFitArgs
 from xtrees.dart_abi import XD_CAP_ROUND
 from xtrees.dart_calls import xd_caps, xd_open, xd_step, xd_add, xd_close
 from xtrees.glue_calls import (
-    xt_ref, xt_bag_rows, xt_dart_thresholds, xt_dart_rescale, xt_iota_i32, xt_remap_cols, xt_sample_indices,
+    xt_bag_rows, xt_dart_thresholds, xt_dart_rescale, xt_iota_i32, xt_remap_cols, xt_sample_indices,
     xt_exact_sum, xt_log64, xt_class_counts, xt_class_priors,
 )
 from xtrees.trees_boost_run import boost_dart_cap_check, _sub_seed
@@ -44,7 +43,11 @@ from core.trees_public_inputs_run import TREES_NONFINITE
 from core.forest_fit_request import FOREST_ARG_NO_INT
 from core.forest_config_run import ForestConfig, forest_request, FOREST_FEATURES_FRACTION
 
-# The x_trees glue entry is resolved once per fit (lane loops-trees-ab, 2026-11-11).
+# The x_trees glue entry is resolved once per fit (lane loops-trees-ab, 2026-11-11), by the CALLER: the plan
+# carries the glue EntryRef the member's route names (`route.second`: the Python door resolved it from the trees
+# table, the C library names x_trees_glue_v1 directly). Lane cfix-c (2026-12-06): this run read the trees table
+# itself (`xt_ref(plan.glue_key)`), which the C library never publishes, so every C DART fit refused "native entry
+# table: provider is not published: MojolearnEntriesXTreesIdenticalCPUV1".
 # TOMBSTONE: MOJOLEARN_DART_ROUND_REF_OFF (old path, no A/B recorded) deleted 2026-11-15 by lane/expdel2-02-base; code recoverable at 650388311e.
 # Restore: git apply experiments/removed/MOJOLEARN_DART_ROUND_REF_OFF.patch; record in docs/TOMBSTONES.md.
 
@@ -74,7 +77,8 @@ comptime _WALK_REFUSAL = "RuntimeError: x_trees dart: a tree walk left its tree 
 struct DartRoundPlan(Movable):
     """Everything the round loop reads, as plain values (UNPACK, once per fit)."""
     var dart: EntryRef          # the x_trees DART entry (xd_ref)
-    var glue_key: TreesEntryKey  # the x_trees image (its glue entry, xt_ref)
+    var glue: EntryRef          # the x_trees glue entry, as the caller's route names it (lane cfix-c: never read
+                                # from the trees table here: the C library publishes no table)
     var forest: EntryRef        # the rf image of the members (forest_key)
     var x: Int                  # C-order float32 X, n x d
     var y: Int                  # float32 targets / class codes, n
@@ -222,7 +226,7 @@ def dart_rounds_run(plan: DartRoundPlan, var member: ForestFitArgs) raises -> Da
     var d = plan.d
     var K = plan.k
     var n_iters = plan.n_iters
-    var glue = xt_ref(plan.glue_key)
+    var glue = plan.glue
     var all_cols = List[Int32](length=max(d, 1), fill=0)
     if d > 0:
         _ = xt_iota_i32(glue, Int(all_cols.unsafe_ptr()), d)
@@ -405,7 +409,7 @@ def dart_starts(glue: EntryRef, y: Int, n: Int, K: Int, kind: Int) raises -> Lis
     return priors^
 
 
-def dart_round_plan(words: DartWords, dart: EntryRef, glue_key: TreesEntryKey, forest: EntryRef, x: Int, y: Int,
+def dart_round_plan(words: DartWords, dart: EntryRef, glue: EntryRef, forest: EntryRef, x: Int, y: Int,
                     var inits: List[Float64], n: Int, d: Int, K: Int, kind: Int) raises -> DartRoundPlan:
     """The round loop's plan from the settings and the fit's dimensions:
     the sampled column count `max(int(d * colsample_bytree + 0.5),
@@ -420,7 +424,7 @@ def dart_round_plan(words: DartWords, dart: EntryRef, glue_key: TreesEntryKey, f
             col_count = count
             col_seed = words.col_seed
     return DartRoundPlan(
-        dart=dart, glue_key=glue_key.copy(), forest=forest, x=x, y=y, inits=inits^, n=n, d=d, k=K, kind=kind,
+        dart=dart, glue=glue, forest=forest, x=x, y=y, inits=inits^, n=n, d=d, k=K, kind=kind,
         n_iters=words.n_iters, node_cap=words.node_cap, drop_seed=words.drop_seed, skip_thr=words.skip_thr,
         uniform=words.uniform, xgb=words.xgb, max_drop=words.max_drop, drop_rate=words.drop_rate, lr=words.lr,
         lam=words.lam, l1=words.l1, mds=words.mds, bag=words.bag, bag_freq=words.bag_freq,
