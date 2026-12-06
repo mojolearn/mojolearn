@@ -448,10 +448,11 @@ class CauseSpecificCoxFitter(_CheckMixin):
     def predict_cumulative_incidence(self, X, times=None, *, event_of_interest=None):
         """Cumulative incidence of one cause, or of every cause, for each row of `X`, from all the causes' models.
 
-        The Aalen-Johansen (product-limit) estimate: at each baseline time the incidence of a cause grows by the
-        probability of having had no event of any cause before that time times the cause's hazard step there, and
-        that probability is the product of one minus the all-cause hazard step over the earlier times. The
-        incidences of all the causes therefore sum to one minus that probability.
+        The Aalen-Johansen estimate as R's ``survival`` package computes it for a multi-state Cox model: at each
+        baseline time a row with no event yet has one with probability ``1 - exp(-A)``, ``A`` the sum of the
+        causes' hazard steps there (scaled by the row's covariates), and that probability is shared among the
+        causes in proportion to their hazard steps. Each incidence is between 0 and 1 and never decreases, and
+        the incidences of all the causes sum to one minus the probability of no event, for any covariate value.
 
         Parameters
         ----------

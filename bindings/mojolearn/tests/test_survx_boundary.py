@@ -13,22 +13,27 @@ CODES = [1, 2, 1, 0]
 X6 = [[0.1], [0.7], [0.3], [0.9], [0.5], [0.2]]
 DUR6 = [2.0, 3.0, 4.0, 5.0, 6.0, 7.0]
 CODES6 = [1, 2, 1, 0, 1, 2]
-# CAUSE-SPECIFIC INCIDENCE (Aalen-Johansen, product-limit), worked from the definition, not from our output. Six
-# pairs of subjects, x = +1 and x = -1 in each pair, the pair sharing its duration and code: durations 1..6, codes
-# 1, 2, 0, 1, 2, 0. Every risk set holds whole pairs and every tied death is a pair, so each cause's Cox score is
-# zero at beta = 0 (Efron or Breslow) and both models fit beta = 0; the Breslow hazard is deaths / at risk:
-# at risk 12, 10, 8, 6, 4, 2 at t = 1..6; cause 1: 2/12 at t = 1, 2/6 at t = 4; cause 2: 2/10 at t = 2, 2/4 at t = 5.
-# All-cause steps 1/6, 1/5, 0, 1/3, 1/2, 0; S(t) = 5/6, 2/3, 2/3, 4/9, 2/9, 2/9.
-# CIF_1 = 1 * 1/6 = 1/6 (t = 1..3), + S(3) * 1/3 = 2/3 * 1/3 -> 1/6 + 2/9 = 7/18 (t >= 4);
-# CIF_2 = 0 (t = 1), S(1) * 1/5 = 5/6 * 1/5 = 1/6 (t = 2..4), + S(4) * 1/2 = 4/9 * 1/2 -> 1/6 + 2/9 = 7/18 (t >= 5).
-# CIF_1 + CIF_2 = 1 - S at every time: 1/6, 1/3, 1/3, 5/9, 7/9, 7/9.
+# CAUSE-SPECIFIC INCIDENCE, worked from the definition, not from our output: the Aalen-Johansen estimate with each
+# step's transition the exponential of its hazard matrix (R survival `survfit.coxphms`, stype 2): at a baseline time
+# with all-cause step A the event-free probability S falls by exp(-A) and the 1 - exp(-A) that leaves is shared by
+# cause in proportion to its step. Six pairs of subjects, x = +1 and x = -1 in each pair, the pair sharing its
+# duration and code: durations 1..6, codes 1, 2, 0, 1, 2, 0. Every risk set holds whole pairs and every tied death is
+# a pair, so each cause's partial-likelihood score is exactly zero at beta = 0 (Efron or Breslow), and the partial
+# likelihood is strictly concave (x varies in every risk set): beta = 0 is THE maximum, the value a correct fit must
+# return, not an assumption about ours (the test asserts it). The Breslow hazard is then deaths / at risk: at risk
+# 12, 10, 8, 6, 4, 2 at t = 1..6; cause 1: 2/12 at t = 1, 2/6 at t = 4; cause 2: 2/10 at t = 2, 2/4 at t = 5. Each
+# step holds one cause, so its share is 1: S(t) = exp(-1/6), exp(-11/30), exp(-11/30), exp(-7/10), exp(-6/5),
+# exp(-6/5); CIF_1 = 1 - exp(-1/6) (t = 1..3), then + exp(-11/30) - exp(-7/10) (t >= 4); CIF_2 = 0 (t = 1), then
+# exp(-1/6) - exp(-11/30) (t = 2..4), then + exp(-7/10) - exp(-6/5) (t >= 5); CIF_1 + CIF_2 = 1 - S at every time.
+# The decimals below are those closed forms in float64.
 XCS = [[1.0], [-1.0]] * 6
 DURCS = [t for t in (1.0, 2.0, 3.0, 4.0, 5.0, 6.0) for _ in range(2)]
 CODESCS = [c for c in (1, 2, 0, 1, 2, 0) for _ in range(2)]
 TIMESCS = [1.0, 2.0, 3.0, 4.0, 5.0, 6.0]
-CIF1CS = [1 / 6, 1 / 6, 1 / 6, 7 / 18, 7 / 18, 7 / 18]
-CIF2CS = [0.0, 1 / 6, 1 / 6, 1 / 6, 7 / 18, 7 / 18]
-SURVCS = [5 / 6, 2 / 3, 2 / 3, 4 / 9, 2 / 9, 2 / 9]
+CIF1CS = [0.15351827510938587] * 3 + [0.34997359140441786] * 3
+CIF2CS = [0.0] + [0.1534411048041726] * 3 + [0.34883219668338] * 2
+SURVCS = [0.8464817248906141, 0.6930406200864415, 0.6930406200864415, 0.4965853037914095, 0.30119421191220214,
+          0.30119421191220214]
 
 
 def test_defaults():
@@ -141,6 +146,17 @@ def test_cause_specific():
         np.testing.assert_allclose(cif2[:, j], CIF2CS, rtol=1e-9, atol=1e-12)
         np.testing.assert_allclose(cif1[:, j] + cif2[:, j] + np.asarray(SURVCS), 1.0, rtol=0, atol=1e-12)
     assert np.all(cif1 + cif2 <= 1.0 + 1e-12)
+    # a fit with nonzero coefficients read at large linear predictors (all-cause steps far past 1): each incidence
+    # is in [0, 1] and never decreases in time, and the two sum to at most 1, for every covariate value
+    wide = survx.CauseSpecificCoxFitter().fit(X6, DUR6, CODES6)
+    assert np.all(np.abs(np.asarray(wide.params_)) > 0.1)
+    far = [[-6.0], [-2.0], [0.5], [3.0], [8.0]]
+    grid = [1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 9.0]
+    w1 = np.asarray(wide.predict_cumulative_incidence(far, times=grid, event_of_interest=1))
+    w2 = np.asarray(wide.predict_cumulative_incidence(far, times=grid, event_of_interest=2))
+    assert np.all(np.isfinite(w1)) and np.all(np.isfinite(w2))
+    assert np.all(w1 >= 0.0) and np.all(w2 >= 0.0) and np.all(w1 + w2 <= 1.0)
+    assert np.all(np.diff(w1, axis=0) >= 0.0) and np.all(np.diff(w2, axis=0) >= 0.0)
     both = np.asarray(cs.predict_cumulative_incidence(XCS[:2], times=TIMESCS))
     assert both.shape == (2, 6, 2)
     np.testing.assert_array_equal(both[0], cif1)

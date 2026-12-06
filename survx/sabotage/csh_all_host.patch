@@ -1,16 +1,15 @@
 diff --git a/survx/reads.mojo b/survx/reads.mojo
-index 63b45a18e8..8874097014 100644
 --- a/survx/reads.mojo
 +++ b/survx/reads.mojo
-@@ -26,6 +26,7 @@ buffer they name alive for the call and runs them here or in the GPU image's `x_
+@@ -32,6 +32,7 @@ buffer they name alive for the call and runs them here or in the GPU image's typ
  No module state.
  """
  from std.memory import bitcast
 +from std.sys.compile import is_defined
  from core.host_parallel import host_parallelize
  from core.host_predict_threads import host_predict_chunk
- from core.d64_words import D64, D64_ZERO, D64_ONE, dadd, dsub, dmul, dexp, dlog, dlt, dgt, dneg
-@@ -251,6 +252,9 @@ def survx_reads_host(address: Int, count: Int) raises:
+ from core.d64_words import D64, D64_ZERO, D64_ONE, dadd, dsub, dmul, ddiv, dexp, dlog, dlt, dgt, dneg
+@@ -258,6 +259,9 @@ def survx_reads_host(address: Int, count: Int) raises:
      if op == READ_CSH:
          var k_count = r[R_K]
          var which = r[R_WHICH]

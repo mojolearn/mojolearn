@@ -1745,9 +1745,10 @@ LANE_REVISIONS = {
     # lane native-triage (2026-12-04): the Kalman update's covariance is the Joseph form
     "fn-astro-geodesy": "native-triage-vincenty-coincident-1",
     "fn-survx-aft": "native-triage-aft-last-step-1",
-    # lane numfix (2026-12-05): CauseSpecificCoxFitter's incidence in the Aalen-Johansen product-limit form (the
-    # digest lane's AFT step change of native-triage is in its NON_SIZE_REVISIONS sentence)
-    "fn-survx-digest": "numfix-aalen-johansen-1",
+    # lane audit-num (2026-12-05): CauseSpecificCoxFitter's incidence in the Aalen-Johansen split form (each step
+    # 1 - exp(-A) shared by cause; lane numfix's product-limit form before it, never recorded; the digest lane's AFT
+    # step change of native-triage is in its NON_SIZE_REVISIONS sentence)
+    "fn-survx-digest": "auditnum-aalen-johansen-split-1",
     # lane fix-statespace-sqrt (2026-12-04): the linear filter and smoother in the square-root form
     "fn-statespace-kf": "statespace-sqrt-filter-1",
     "fn-statespace-nl": "statespace-sqrt-filter-1",
@@ -2077,9 +2078,10 @@ LANE_REVISIONS = {
     "generic-attrs-seqmc": "bugfix-f-20261202-1",  # lane bugfix-f (NON_SIZE_REVISIONS)
     "generic-pickle-seqmc": "bugfix-f-20261202-1",  # lane bugfix-f (NON_SIZE_REVISIONS)
     "generic-digest-seqmc": "bugfix-f-20261202-1",  # lane bugfix-f (NON_SIZE_REVISIONS)
-    # lane numfix (2026-12-05): CauseSpecificCoxFitter's incidence in the Aalen-Johansen product-limit form
-    "fn-survx-csh": "numfix-aalen-johansen-1",
-    "fn-survx-check": "numfix-aalen-johansen-1",
+    # lane audit-num (2026-12-05): CauseSpecificCoxFitter's incidence in the Aalen-Johansen split form (lane numfix's
+    # product-limit form before it, never recorded)
+    "fn-survx-csh": "auditnum-aalen-johansen-split-1",
+    "fn-survx-check": "auditnum-aalen-johansen-split-1",
     # lane numfix (2026-12-05): LinearDiscriminantAnalysis(solver="svd") takes both SVDs from the data, not the Gram
     # (x-prep-da-solvers, -priors, -rfe, -score-edges and m-gridsearch-methods fit svd LDAs too; their revisions
     # above already hold their shipped cells stale, and the release records them at the new bits)
@@ -2191,8 +2193,9 @@ NON_SIZE_REVISIONS = {
     "fn-logistic-inference": ("2026-12-04 (lane native-triage): the normal quantile of the intervals is AS 241 "
                               "(x_prep/scorecard.mojo sc_ndtri -> identical_ndtri; Acklam's central denominator "
                               "cancelled in float32, 9e-5 off at 0.975); conf_int words move"),
-    "fn-survx-digest": ("2026-12-05 (lane numfix): its CauseSpecificCoxFitter incidence is the Aalen-Johansen "
-                        "product-limit form (was exp(-cumulative hazard)). Before, 2026-12-04 (lane native-triage): "
+    "fn-survx-digest": ("2026-12-05 (lanes numfix, audit-num): its CauseSpecificCoxFitter incidence is the "
+                        "Aalen-Johansen split form, each step 1 - exp(-A) shared by cause (was exp(-cumulative "
+                        "hazard) times the hazard step). Before, 2026-12-04 (lane native-triage): "
                         "the digested AFT fits take the converged-size Newton step before stopping; their parameters "
                         "and variances move"),
     "fn-survx-aft": ("2026-12-04 (lane native-triage): the AFT Newton schedule takes the converged-size step before "
@@ -2995,8 +2998,8 @@ NON_SIZE_REVISIONS = {
     "generic-attrs-seqmc": ("2026-12-02 (lane bugfix-f): GaussianHMM runs at n_components=2, n_iter=5 (was the default one state, whose transition math is the constant 1.0); fixture sizes unchanged"),
     "generic-pickle-seqmc": ("2026-12-02 (lane bugfix-f): GaussianHMM runs at n_components=2, n_iter=5 (was the default one state, whose transition math is the constant 1.0); fixture sizes unchanged"),
     "generic-digest-seqmc": ("2026-12-02 (lane bugfix-f): GaussianHMM runs at n_components=2, n_iter=5 (was the default one state, whose transition math is the constant 1.0); fixture sizes unchanged"),
-    "fn-survx-csh": ("2026-12-05 (lane numfix): CauseSpecificCoxFitter.predict_cumulative_incidence takes the survival before each baseline time as the product of one minus the all-cause hazard step (Aalen-Johansen), not exp(-cumulative hazard), so the causes' incidences sum to one minus that survival; every incidence word moves; fixture unchanged"),
-    "fn-survx-check": ("2026-12-05 (lane numfix): CauseSpecificCoxFitter.predict_cumulative_incidence takes the survival before each baseline time as the product of one minus the all-cause hazard step (Aalen-Johansen), not exp(-cumulative hazard), so the causes' incidences sum to one minus that survival; every incidence word moves; fixture unchanged"),
+    "fn-survx-csh": ("2026-12-05 (lane audit-num): CauseSpecificCoxFitter.predict_cumulative_incidence is the Aalen-Johansen split form: at each baseline time the event-free probability falls by the factor exp(-A), A the all-cause hazard step, and the 1 - exp(-A) that leaves is shared by cause (R survival survfit.coxphms), so the incidences stay in [0, 1], never decrease and sum to one minus the survival; was exp(-cumulative hazard) times the hazard step; every incidence word moves; fixture unchanged"),
+    "fn-survx-check": ("2026-12-05 (lane audit-num): CauseSpecificCoxFitter.predict_cumulative_incidence is the Aalen-Johansen split form: at each baseline time the event-free probability falls by the factor exp(-A), A the all-cause hazard step, and the 1 - exp(-A) that leaves is shared by cause (R survival survfit.coxphms), so the incidences stay in [0, 1], never decrease and sum to one minus the survival; was exp(-cumulative hazard) times the hazard step; every incidence word moves; fixture unchanged"),
     "x-prep-lda": ("2026-12-05 (lane numfix): LinearDiscriminantAnalysis(solver='svd') refines both SVDs on the matrix itself (the Gram of Z V, then its eigh) instead of taking them from the float32 Gram, so the rank by tol is resolvable; scalings_, coef_, intercept_, explained_variance_ratio_ and every read of an svd fit move; fixture unchanged"),
     "x-prep-score-edges-rfe-fit-transform": ("2026-12-05 (lane numfix): LinearDiscriminantAnalysis(solver='svd') refines both SVDs on the matrix itself (the Gram of Z V, then its eigh) instead of taking them from the float32 Gram, so the rank by tol is resolvable; scalings_, coef_, intercept_, explained_variance_ratio_ and every read of an svd fit move; fixture unchanged"),
 }

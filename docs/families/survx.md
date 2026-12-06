@@ -9,7 +9,7 @@ New family `survx`; the `survival` family is read and called, never edited.
 |---|---|---|
 | `AalenJohansenFitter` | lifelines `AalenJohansenFitter` | survx/aj.mojo over survival/km.mojo's event table and all-cause Kaplan-Meier |
 | `FineGrayFitter` | R `cmprsk::crr` (coefficients), R `survival::finegray` + `coxph` (construction) | survx/finegray.mojo rows, then the survival Cox door (`survival_cox_fit`, `cox_fit_host`) |
-| `CauseSpecificCoxFitter` | lifelines `CoxPHFitter`, one fit per cause | the survival Cox door per cause; survx/reads.mojo `csh_read_body` for the cumulative incidence (Aalen-Johansen, product-limit) |
+| `CauseSpecificCoxFitter` | lifelines `CoxPHFitter`, one fit per cause | the survival Cox door per cause; survx/reads.mojo `csh_read_body` for the cumulative incidence (Aalen-Johansen, each step the exponential of its hazard matrix: R survival `survfit.coxphms`) |
 | `WeibullAFTFitter`, `LogNormalAFTFitter`, `LogLogisticAFTFitter` | lifelines, same names | survx/aft.mojo |
 | `ExponentialAFTFitter` | the Weibull AFT model with rho fixed at 1 (lifelines has no regression class of this name) | survx/aft.mojo |
 

@@ -11,11 +11,16 @@ functions).
   READ_CSH        CauseSpecificCoxFitter.predict_cumulative_incidence (was survx/csh.mojo `csh_row_body`). One Cox
                   model per cause k, every model on the same subjects, so every Breslow baseline is on the same grid
                   u_1 < ... < u_U with the same covariate means; h_k(u | x) = h0_k(u) exp((x - mean) . beta_k) and
-                  CIF_k(t | x) = sum over u_j <= t of S(u_{j-1} | x) h_k(u_j | x), S(u_{j-1} | x) =
-                  prod over u_i < u_j of (1 - sum over causes c of h_c(u_i | x)) (S(u_0) = 1; the Aalen-Johansen
-                  product-limit form, so the causes' incidences sum to 1 - S), read at the caller's
-                  ascending times as a right-continuous step (0 before u_1). FIXED ORDER: eta_c over the covariates
-                  ascending, the causes' hazards of one time in cause order, the times ascending.
+                  A_j = sum over causes c of h_c(u_j | x) (the all-cause step), S(u_j | x) = S(u_{j-1} | x)
+                  exp(-A_j) (S(u_0) = 1) and CIF_k(t | x) = sum over u_j <= t of S(u_{j-1} | x) (1 - exp(-A_j))
+                  h_k(u_j | x) / A_j (a step with A_j = 0 adds nothing): the Aalen-Johansen estimate with each
+                  step's transition matrix taken as the exponential of its hazard matrix, R survival's
+                  `survfit.coxphms` (stype 2, `survexpm` with one state of departure). The causes' incidences
+                  sum to 1 - S, every incidence is in [0, 1] and non-decreasing for EVERY covariate value (the
+                  product-limit form S(u_j) = S(u_{j-1}) (1 - A_j) goes negative once a step exceeds 1, which a
+                  large x . beta reaches). Read at the caller's ascending times as a right-continuous step (0
+                  before u_1). FIXED ORDER: eta_c over the covariates ascending, the causes' hazards of one time
+                  in cause order, the times ascending.
   READ_FG         FineGrayFitter.predict_cumulative_incidence: the survival family's Cox curve body
                   (survival/cox.mojo `cox_predict_body`, survival function) and 1 - S in the same thread (was the
                   survival host predict, then survx/finegray.mojo `fg_one_minus`)
@@ -29,7 +34,7 @@ No module state.
 from std.memory import bitcast
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk
-from core.d64_words import D64, D64_ZERO, D64_ONE, dadd, dsub, dmul, dexp, dlog, dlt, dgt, dneg
+from core.d64_words import D64, D64_ZERO, D64_ONE, dadd, dsub, dmul, ddiv, dexp, dlog, dlt, dgt, dneg
 from survival.common import tasks_for
 from survival.w64 import WP64, IP32, wp, ip, w_last_at_or_before
 from survival.cox import COX_SURVIVAL_FUNCTION, cox_predict_body, cox_predict_at_body
@@ -156,9 +161,11 @@ def csh_read_body(i: Int, x: WP64, p: Int, mean: WP64, params: WP64, k_count: In
         for j in range(p):  # covariates, ascending
             eta = dadd(eta, dmul(dsub(x[i * p + j], mean[j]), params[k * p + j]))
         rel[k] = dexp(eta)
-    # Aalen-Johansen (product-limit): `surv` is S(u_{j-1} | x) = prod over u_i < u_j of (1 - sum over causes of
-    # h_c(u_i | x)), so sum over causes of CIF_k = 1 - S. Lane numfix (Andrew, 2026-12-05): was exp(-cumulative
-    # all-cause hazard), which let the incidences of the causes sum past 1 (one dexp per baseline time, now none).
+    # Aalen-Johansen, each step's transition the exponential of its hazard matrix (R survival `survfit.coxphms`,
+    # stype 2): `surv` is S(u_{j-1} | x); the step leaves the event-free state with probability 1 - exp(-A_j),
+    # shared out by cause as h_k / A_j. Lane audit-num (2026-12-05): lane numfix's product-limit S (1 - A_j) went
+    # negative once A_j > 1 (a large x . beta), so incidences passed 1 and fell; before it, exp(-cumulative) times
+    # h_k (lane nf-survx) also summed past 1. One dexp and one ddiv per baseline time (the original body had the dexp).
     var surv = D64_ONE
     var cif = D64_ZERO
     var c = 0
@@ -166,11 +173,14 @@ def csh_read_body(i: Int, x: WP64, p: Int, mean: WP64, params: WP64, k_count: In
         while c < nt and dlt(times[c], base_t[u]):  # small-loop(the evaluation times before this baseline time)
             dst[c * m + i] = cif
             c += 1
-        cif = dadd(cif, dmul(surv, dmul(hazard[which * u_count + u], rel[which])))
         var step = D64_ZERO
         for k in range(k_count):  # causes, ascending
             step = dadd(step, dmul(hazard[k * u_count + u], rel[k]))
-        surv = dmul(surv, dsub(D64_ONE, step))
+        if dgt(step, D64_ZERO):
+            var stay = dexp(dneg(step))
+            var share = ddiv(dmul(hazard[which * u_count + u], rel[which]), step)
+            cif = dadd(cif, dmul(dmul(surv, dsub(D64_ONE, stay)), share))
+            surv = dmul(surv, stay)
     while c < nt:  # small-loop(the evaluation times after the last baseline time)
         dst[c * m + i] = cif
         c += 1

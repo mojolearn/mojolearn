@@ -1,12 +1,12 @@
 diff --git a/survx/reads.mojo b/survx/reads.mojo
 --- a/survx/reads.mojo
 +++ b/survx/reads.mojo
-@@ -166,7 +166,7 @@
-         while c < nt and dlt(times[c], base_t[u]):  # small-loop(the evaluation times before this baseline time)
-             dst[c * m + i] = cif
-             c += 1
--        cif = dadd(cif, dmul(surv, dmul(hazard[which * u_count + u], rel[which])))
-+        cif = dadd(cif, dmul(dmul(surv, dsub(D64_ONE, dmul(hazard[u], rel[0]))), dmul(hazard[which * u_count + u], rel[which])))  # SABOTAGE (coverage-survx-csh-order)
-         var step = D64_ZERO
-         for k in range(k_count):  # causes, ascending
-             step = dadd(step, dmul(hazard[k * u_count + u], rel[k]))
+@@ -179,7 +179,7 @@ def csh_read_body(i: Int, x: WP64, p: Int, mean: WP64, params: WP64, k_count: In
+         if dgt(step, D64_ZERO):
+             var stay = dexp(dneg(step))
+             var share = ddiv(dmul(hazard[which * u_count + u], rel[which]), step)
+-            cif = dadd(cif, dmul(dmul(surv, dsub(D64_ONE, stay)), share))
++            cif = dadd(cif, dmul(dmul(dmul(surv, dexp(dneg(dmul(hazard[u], rel[0])))), dsub(D64_ONE, stay)), share))  # SABOTAGE (coverage-survx-csh-order)
+             surv = dmul(surv, stay)
+     while c < nt:  # small-loop(the evaluation times after the last baseline time)
+         dst[c * m + i] = cif

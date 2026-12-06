@@ -17,10 +17,13 @@ without censoring is the mean and the (ddof 0) standard deviation of log t; with
 least squares (the slope, intercept and sigma^2 = RSS / n). Weibull and log-logistic fits stop converged with a
 score below 1e-6; the Weibull curve read equals exp(-exp((log t - eta) / sigma)) and S(median) = 1/2. The log-normal
 tail is continuous across its pinned switch at w = 30.
-CAUSE-SPECIFIC INCIDENCE (Aalen-Johansen, product-limit), two causes on the baseline times [1, 2] with hazards
-[0.2, 0.3] and [0.1, 0.4] at the mean covariate: the all-cause steps 0.3 and 0.7, S = 1, 0.7, 0.21; F_1 = 0, 0.2,
-0.2 + 0.7 * 0.3 = 0.41 and F_2 = 0, 0.1, 0.1 + 0.7 * 0.4 = 0.38 at the times 0.5, 1, 2 (and after); F_1 + F_2 + S = 1
-at every time (0.2 + 0.1 + 0.7, 0.41 + 0.38 + 0.21).
+CAUSE-SPECIFIC INCIDENCE (Aalen-Johansen, each step's transition the exponential of its hazard matrix, R survival
+`survfit.coxphms`), two causes on the baseline times [1, 2] with hazards [0.2, 0.3] and [0.1, 0.4] at the mean
+covariate: the all-cause steps A = 0.3 and 0.7, S = 1, exp(-0.3), exp(-1); F_1 = 0, (1 - exp(-0.3)) 0.2 / 0.3, plus
+exp(-0.3) (1 - exp(-0.7)) 0.3 / 0.7 at the times 0.5, 1, 2 (and after); F_2 the same with 0.1 / 0.3 and 0.4 / 0.7;
+F_1 + F_2 + S = 1 at every time. At x = 3 with beta = (1, 0.5) the steps are 0.2 e^3 + 0.1 e^1.5 = 4.47 and
+0.3 e^3 + 0.4 e^1.5 = 7.82, both past 1 (where the product-limit survival 1 - A goes negative): every incidence
+stays in [0, 1], never decreases, and the two sum to 1 - exp(-(A_1 + A_2)).
 """
 from std.math import exp, log, sqrt
 from checks.native_tests.testsuite_cases import require
@@ -299,6 +302,23 @@ def check_normal_tail() raises:
     require(_near(log_q(-3.0), log(1.0 - 0.0013498980316301), 1e-12), "log Q(-3)")
 
 
+def _csh_split(h1: List[Float64], h2: List[Float64], r1: Float64, r2: Float64, which: Int) -> List[Float64]:
+    """The split form worked from its definition (module docstring) on two baseline times: the incidence of cause
+    `which` (0 or 1) after each time, [F(u_1), F(u_2)]."""
+    var s = 1.0
+    var f = 0.0
+    var res = List[Float64](capacity=2)
+    for u in range(2):
+        var a1 = h1[u] * r1
+        var a2 = h2[u] * r2
+        var step = a1 + a2
+        var stay = exp(-step)
+        f += s * (1.0 - stay) * ((a1 if which == 0 else a2) / step)
+        s *= stay
+        res.append(f)
+    return res^
+
+
 def check_csh_two_causes() raises:
     var x: List[Float64] = [0.0]
     var mean: List[Float64] = [0.0]
@@ -306,23 +326,51 @@ def check_csh_two_causes() raises:
     var base_t: List[Float64] = [1.0, 2.0]
     var hazard: List[Float64] = [0.2, 0.3, 0.1, 0.4]  # K x U
     var times: List[Float64] = [0.5, 1.0, 2.0, 9.0]
-    var out = List[Float64](length=4, fill=-1.0)
-    var out2 = List[Float64](length=4, fill=-1.0)
-    csh_predict(_p(x), 1, 1, _p(mean), _p(params), 2, 0, _p(base_t), 2, _p(hazard), _p(times), 4, _p(out))
-    csh_predict(_p(x), 1, 1, _p(mean), _p(params), 2, 1, _p(base_t), 2, _p(hazard), _p(times), 4, _p(out2))
+    var got1 = List[Float64](length=4, fill=-1.0)
+    var got2 = List[Float64](length=4, fill=-1.0)
+    csh_predict(_p(x), 1, 1, _p(mean), _p(params), 2, 0, _p(base_t), 2, _p(hazard), _p(times), 4, _p(got1))
+    csh_predict(_p(x), 1, 1, _p(mean), _p(params), 2, 1, _p(base_t), 2, _p(hazard), _p(times), 4, _p(got2))
+    # a large linear predictor: x = 3, beta = (1, 0.5), so both steps exceed 1
+    var xb: List[Float64] = [3.0]
+    var pb: List[Float64] = [1.0, 0.5]
+    var big = List[Float64](length=4, fill=-1.0)
+    var big2 = List[Float64](length=4, fill=-1.0)
+    csh_predict(_p(xb), 1, 1, _p(mean), _p(pb), 2, 0, _p(base_t), 2, _p(hazard), _p(times), 4, _p(big))
+    csh_predict(_p(xb), 1, 1, _p(mean), _p(pb), 2, 1, _p(base_t), 2, _p(hazard), _p(times), 4, _p(big2))
     _ = base_t^
     _ = hazard^
     _ = mean^
     _ = params^
     _ = times^
     _ = x^
-    var surv: List[Float64] = [1.0, 0.7, 0.21, 0.21]
-    require(out[0] == 0.0 and out2[0] == 0.0, "CS before the first time")
-    require(_near(out[1], 0.2, 1e-15) and _near(out2[1], 0.1, 1e-15), "CS at the first time")
-    require(_near(out[2], 0.41, 1e-14) and _near(out[3], 0.41, 1e-14), "CS F_1 after the last time")
-    require(_near(out2[2], 0.38, 1e-14) and _near(out2[3], 0.38, 1e-14), "CS F_2 after the last time")
+    _ = xb^
+    _ = pb^
+    var h1: List[Float64] = [0.2, 0.3]
+    var h2: List[Float64] = [0.1, 0.4]
+    var f1 = _csh_split(h1, h2, 1.0, 1.0, 0)
+    var f2 = _csh_split(h1, h2, 1.0, 1.0, 1)
+    var surv: List[Float64] = [1.0, exp(-0.3), exp(-1.0), exp(-1.0)]
+    require(got1[0] == 0.0 and got2[0] == 0.0, "CS before the first time")
+    require(_near(got1[1], f1[0], 1e-14) and _near(got2[1], f2[0], 1e-14), "CS at the first time")
+    require(_near(got1[2], f1[1], 1e-14) and _near(got1[3], f1[1], 1e-14), "CS F_1 after the last time")
+    require(_near(got2[2], f2[1], 1e-14) and _near(got2[3], f2[1], 1e-14), "CS F_2 after the last time")
     for j in range(4):
-        require(_near(out[j] + out2[j] + surv[j], 1.0, 1e-14), "CS F_1 + F_2 + S = 1 at " + String(j))
+        require(_near(got1[j] + got2[j] + surv[j], 1.0, 1e-14), "CS F_1 + F_2 + S = 1 at " + String(j))
+    # the large linear predictor: the definition's values, and a probability at every time
+    var r1 = exp(3.0)
+    var r2 = exp(1.5)
+    var g1 = _csh_split(h1, h2, r1, r2, 0)
+    var g2 = _csh_split(h1, h2, r1, r2, 1)
+    require(big[0] == 0.0 and big2[0] == 0.0, "CS large x . beta before the first time")
+    require(_near(big[1], g1[0], 1e-14) and _near(big2[1], g2[0], 1e-14), "CS large x . beta at the first time")
+    require(_near(big[3], g1[1], 1e-14) and _near(big2[3], g2[1], 1e-14), "CS large x . beta after the last time")
+    var a_all = (0.2 + 0.3) * r1 + (0.1 + 0.4) * r2
+    require(_near(big[3] + big2[3], 1.0 - exp(-a_all), 1e-14), "CS large x . beta: F_1 + F_2 = 1 - S")
+    for j in range(4):
+        require(big[j] >= 0.0 and big2[j] >= 0.0, "CS large x . beta: incidence >= 0 at " + String(j))
+        require(big[j] + big2[j] <= 1.0, "CS large x . beta: F_1 + F_2 <= 1 at " + String(j))
+        if j > 0:
+            require(big[j] >= big[j - 1] and big2[j] >= big2[j - 1], "CS large x . beta: monotone at " + String(j))
 
 
 def run_checks() raises:
