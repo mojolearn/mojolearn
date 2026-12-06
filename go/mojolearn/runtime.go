@@ -177,6 +177,14 @@ func (v *arrayView) pinTo(p *runtime.Pinner) {
 	}
 }
 
+// pinViews pins the descriptor buffers of every view one call passes (X, y and the weights: any Array may be a CSR).
+// A dense view has none: no work.
+func pinViews(p *runtime.Pinner, views ...arrayView) {
+	for i := range views {
+		views[i].pinTo(p)
+	}
+}
+
 // CSR is a sparse matrix in compressed sparse row form (SciPy's csr_matrix): row i holds the values
 // Data[Indptr[i]:Indptr[i+1]] at the columns Indices[Indptr[i]:Indptr[i+1]]; nil Data means every stored value is 1
 // (a pattern matrix, an unweighted graph). Canonical promises strictly ascending column indices within each row and
@@ -1378,7 +1386,9 @@ func (m *Model) fit(md *methodInfo, x, y Array, opts []CallOption) (Array, error
 		return nil, err
 	}
 	defer p.free()
-	xv.pinTo(&p.pin)
+	// every view's descriptor buffers (a CSR's three slices) pinned for the call: X's, and y's and the weights' too,
+	// since any Array may be a CSR (an unpinned Go pointer inside the descriptor is a cgo panic)
+	pinViews(&p.pin, xv, yv, wv)
 	// y's class labels (numbers, or Labels: a TEXT y) go to the core as they are (MOJOLEARN_CLASSES_LABELS); the core
 	// encodes them, keeps classes_ and refuses a TEXT y where the fit takes no labels; a partial fit on labels codes
 	// them against its first call's classes (its `classes` keyword: Classes). A y the fit requires and the caller left
@@ -1548,7 +1558,7 @@ func (m *Model) call(md *methodInfo, x, y Array, opts []CallOption) (Array, erro
 	}
 	var pin runtime.Pinner
 	defer pin.Unpin()
-	xv.pinTo(&pin)
+	pinViews(&pin, xv, yv, wv)
 	family := C.int64_t(m.family)
 	state := C.int64_t(m.state.Load())
 	// ask, allocate, call: the same flags (the query word and X's steps) for the ask and the call
@@ -1600,7 +1610,7 @@ func (m *Model) score(md *methodInfo, x, y Array, opts []CallOption) (float64, e
 	}
 	var pin runtime.Pinner
 	defer pin.Unpin()
-	xv.pinTo(&pin)
+	pinViews(&pin, xv, yv, wv)
 	var value C.double
 	flags := md.queryFlags() | xSteps(xv)
 	if len(keys) == 0 && !xv.absent {
@@ -1710,7 +1720,7 @@ func (m *Model) callResult(md *methodInfo, x, y Array, opts []CallOption) (Outpu
 	}
 	var pin runtime.Pinner
 	defer pin.Unpin()
-	xv.pinTo(&pin)
+	pinViews(&pin, xv, yv, wv)
 	flags := md.queryFlags() | xSteps(xv)
 	if op == opFit {
 		// a FIT method whose outputs are a RESULT (ABI 10): the flags' query field is its fit_output
