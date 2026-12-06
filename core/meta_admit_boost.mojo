@@ -45,20 +45,15 @@ C_PENDING (refused in words at construction, never silently different; in Python
 door, "the caller takes its own path", which C does not have: spec 3.2 item 4):
   * a base whose kind-exact capabilities do not answer what the kind needs of it, or whose class type is not the
     META's (a regressor tree under BaggingClassifier): `meta_nested_serves` False (`_admit_nested` False);
-  * a DecisionTree* with splitter='random' (Python admits its inner one-tree ExtraTrees forest as the base,
-    `forest_dt_random_inner`, META_ADA_DT_RANDOM 1; Bagging keeps its door). Lane M-TREES makes such a tree by name
-    with the inner forest's ET-layout words (word 1 = 2) on the Tree route's second entry; serving it here is owed
-    one check that its AdaBoost rounds give the Python admission's bits (then META_ADA_DT_RANDOM 1 and this refusal
-    goes; `_ada_config` already reads word 1 != 0 as the ET layout and `_fit_ada` sets tree_base for the TREE
-    family) and, for Bagging, that the per-member units of a Tree-by-name ET-layout base give the Python door's bits
-    (then the Bagging refusal goes: `_may_be_batched` already answers False for it). UNBLOCKED BY: the merge of
-    lane M-TREES (origin/lane/p3-m-trees 6d23cb1eb3 item 2) and one smoke run (audit p3-e1b);
-  * a BaggingRegressor whose base has a deviance criterion (poisson, gamma, inverse_gaussian): the per-member route
-    admits no target check (`forest_member_admit_common` without caller rows answers False). OWED (lane E0's file):
-    core/ensemble_member.mojo `_fit_bag` runs core/forest_config_run.mojo's target check on each unit's drawn
-    targets before its fit, as xtrees/trees_ada_fit_run.mojo `_target_check` does per AdaBoost round, with the
-    target codes as three more META_BAG words (this admission writes them as `_admit_ada` does); no lane's merge
-    unblocks it, it is wave-2 work (audit p3-e1b);
+  * (SERVED by lane p3-e0b, was c_pending) a DecisionTree* with splitter='random': lane M-TREES makes such a tree by
+    name with the inner forest's ET-layout words (word 1 = 2) on the Tree route's second entry; AdaBoost writes
+    META_ADA_DT_RANDOM 1 (`_ada_config` reads word 1 != 0 as the ET layout, `_fit_ada` sets tree_base for the TREE
+    family), Bagging fits its units on it (`_may_be_batched` answers False). RUN OWED: one smoke run each against the
+    Python fit's bits (audit p3-e1b);
+  * (SERVED by lane p3-e0b, was c_pending) a BaggingRegressor whose base has a deviance criterion (poisson, gamma,
+    inverse_gaussian): its target codes go to the plan entry (core/ensemble_member.mojo `meta_plan_bag_targets`, not
+    META_BAG words: the Python admission's word count stays) and the FIT checks the members' targets as the forest
+    door's `_target_check` does (`_bag_target_check`);
   * a class_weight DICT on the base: its K weights are read over the fit's labels, which a construction does not
     have; the words carry K = -1 and the member's FIT refuses in its own words (core/ensemble_member.mojo
     `_tree_class_rows`: "a member whose tree has a class_weight dict is fitted only by a caller that hands over its
@@ -104,7 +99,7 @@ from core.meta_admit import (
 from core.ensemble_member import (
     META_BAG_CLASSIFIER, META_BAG_REGRESSOR, META_ADA_CLASSIFIER, META_ADA_REGRESSOR, META_BAG_WORDS, META_ADA_WORDS,
     META_BAG_ROWS_INT, META_BAG_ROWS, META_BAG_COLS_INT, META_BAG_COLS, META_BAG_BOOTSTRAP,
-    META_BAG_BOOTSTRAP_FEATURES, META_BAG_OOB, meta_plan_refuse,
+    META_BAG_BOOTSTRAP_FEATURES, META_BAG_OOB, meta_plan_refuse, meta_plan_bag_targets,
 )
 from core.native_unit_os_threads_run import native_unit_cores
 from xtrees.trees_boost_run import (
@@ -648,13 +643,24 @@ def _admit_bagging(e: SchemaEstimator, keys: List[String], values: List[SchemaVa
         var needs = MEMBER_CAN_FIT | MEMBER_CAN_PREDICT
         if classifier:
             needs |= MEMBER_CAN_CLASSIFIER | MEMBER_CAN_PREDICT_PROBA
-        if nested[0].plan.family == MEMBER_FAMILY_TREE and _is_text(_nested_value(nested[0], "splitter"), "random"):
-            _unserved(nested, e, "a splitter='random' tree fits its inner ExtraTrees forest in Python")
+        # a splitter='random' tree (lane p3-e0b, after lane M-TREES: a random tree by name runs its inner
+        # one-tree ExtraTrees words on route.second, as the Python door's member does; `_may_be_batched` is False for
+        # it): served. A deviance criterion (lane p3-e0b): its target codes go to the plan entry below and the FIT
+        # checks each member's targets (core/ensemble_member.mojo `_bag_target_check`)
         var cw = _none()
         if classifier:
             cw = _nested_value(nested[0], "class_weight")  # the door's `weighted` when not None (caller rows)
+        var targets = List[Int]()
         if not classifier and _deviance(nested[0]):
-            _unserved(nested, e, "a deviance criterion's target check is not run on a bag's members")
+            var criterion = _nested_value(nested[0], "criterion")
+            var target = _criterion_code(nested[0], criterion)
+            var poisson = _spelling_code(nested[0].index, "criterion", "poisson", -2)
+            var gamma = -2
+            var inverse_gaussian = -2
+            if target != poisson:
+                gamma = _spelling_code(nested[0].index, "criterion", "gamma", -2)
+                inverse_gaussian = _spelling_code(nested[0].index, "criterion", "inverse_gaussian", -2)
+            targets = [target, poisson, gamma, inverse_gaussian]
         if not meta_nested_serves(nested[0], needs, classifier):
             var asked = String("fit, predict and predict_proba as a classifier")
             if not classifier:
@@ -676,8 +682,15 @@ def _admit_bagging(e: SchemaEstimator, keys: List[String], values: List[SchemaVa
             _cw_tail(nested[0], cw, words)  # None when the base has none or for a regressor
         except error:
             return _refused_first(e.kind, cap, String(error), nested)
-        return meta_admit_plan(e.kind, 0.0, 0, cap, False, nested, List[Float64](), List[Int](), words^,
-                               List[List[Int32]](), List[List[Int32]]())
+        var plan = meta_admit_plan(e.kind, 0.0, 0, cap, False, nested, List[Float64](), List[Int](), words^,
+                                   List[List[Int32]](), List[List[Int32]]())
+        if len(targets) == 4:
+            try:
+                meta_plan_bag_targets(meta_admit_handle(plan), targets^)
+            except error:
+                meta_admit_release(plan)
+                raise error^
+        return plan^
     except error:
         _release_all(nested)  # `meta_admit_plan` released them itself when it raised; nothing is left to release then
         raise error^
@@ -744,8 +757,11 @@ def _admit_ada(e: SchemaEstimator, keys: List[String], values: List[SchemaValue]
     if refusal.byte_length() > 0:
         return _refused_first(e.kind, 0, refusal^, nested)  # no n_jobs: `_cap_of` answers 0
     try:
-        if nested[0].plan.family == MEMBER_FAMILY_TREE and _is_text(_nested_value(nested[0], "splitter"), "random"):
-            _unserved(nested, e, "a splitter='random' tree's rounds fit its inner ExtraTrees forest in Python")
+        # a splitter='random' tree (lane p3-e0b, after lane M-TREES: a random tree by name carries its inner one-tree
+        # ExtraTrees words, word 1 = 2, fitted and predicted on route.second): its rounds fit that inner forest as the
+        # Python admission's `forest_dt_random_inner` base does, META_ADA_DT_RANDOM 1 (`_fit_ada`'s tree_base word)
+        var dt_random = nested[0].plan.family == MEMBER_FAMILY_TREE and _is_text(_nested_value(nested[0], "splitter"),
+                                                                                 "random")
         var needs = MEMBER_CAN_FIT | MEMBER_CAN_PREDICT | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT
         if classifier:
             needs |= MEMBER_CAN_CLASSIFIER | MEMBER_CAN_SAMPLE_WEIGHT
@@ -796,7 +812,7 @@ def _admit_ada(e: SchemaEstimator, keys: List[String], values: List[SchemaValue]
         words.append(Float64(poisson))  # META_ADA_POISSON
         words.append(Float64(gamma))  # META_ADA_GAMMA
         words.append(Float64(inverse_gaussian))  # META_ADA_INVERSE_GAUSSIAN
-        words.append(0.0)  # META_ADA_DT_RANDOM: a splitter='random' tree is refused above (C_PENDING)
+        words.append(1.0 if dt_random else 0.0)  # META_ADA_DT_RANDOM
         var cw = _none()
         if classifier:
             cw = _nested_value(nested[0], "class_weight")

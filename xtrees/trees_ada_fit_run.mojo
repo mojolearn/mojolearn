@@ -301,6 +301,12 @@ def _member_predict(plan: AdaFitPlan, state: Int, dst: Int) raises:
     _ = member_call(plan.member_plan.member, MEMBER_OP_PREDICT, call)
 
 
+def ada_target_extreme(src: Int, rows: Int, largest: Bool) -> Float64:
+    """`_extreme` for another caller of the deviance target check (lane p3-e0b: core/ensemble_member.mojo
+    `_bag_target_check`, a BaggingRegressor's members): one body of the statistics."""
+    return _extreme(src, rows, largest)
+
+
 def _extreme(src: Int, rows: Int, largest: Bool) -> Float64:
     """The smallest (or largest) of `rows` >= 1 finite float32 words at
     `src` (the forest door's `reduce_stat`): per-task extremes, then theirs

@@ -288,11 +288,13 @@ from core.trees_meta_ridge_run import RidgeMultiFit, ridge_multi_fit_run
 from core.arena_cache_run import arena_scope_store_hold, arena_cache_unhold, arena_store_take_rows, arena_cache_free
 from xtrees.trees_ada_fit_run import (
     ADA_MEMBER_SEED_WORD, AdaFitPlan, AdaFitResult, ada_fit_run, ada_release_handles, ada_release_members,
+    ada_target_extreme,
 )
 from xtrees.trees_forest_run import forest_export_counts
 from core.forest_member_run import FM_HEAD, FM_WORD_SLOTS
 from core.forest_config_run import (
-    FOREST_RF_SLOT_BINS, FOREST_RF_SLOT_MAX_SAMPLES, ForestConfig, forest_target_need,
+    FOREST_RF_SLOT_BINS, FOREST_RF_SLOT_MAX_SAMPLES, ForestConfig, forest_target_need, forest_target_check,
+    FOREST_TARGET_ANY, FOREST_TARGET_POISSON,
 )
 from core.trees_public_inputs_run import TREES_NONFINITE
 from xtrees.trees_boost_run import _sub_seed, boost_count_check, boost_weight_flags_check
@@ -654,6 +656,10 @@ struct MetaPlanSlot(Copyable, Movable, Defaultable):
     var rfe_door: String
     var rfe_door_at: Int
     var rfe_weights: String
+    # Lane p3-e0b: a BaggingRegressor's base's deviance target codes [target, poisson, gamma, inverse_gaussian] (the
+    # forest door's `_target_check` of each member's targets; `meta_plan_bag_targets`, the C admission
+    # core/meta_admit_boost.mojo); empty: none read (every Python admission's entry: its door checks them)
+    var bag_targets: List[Int]
     # Lane p3-e0 (THE OWNED CLONES): the handles of the plan entries this entry OWNS and releases with itself
     # (`meta_plan_release`): the nested META plans a C admission cloned for it (core/meta_admit.mojo
     # `meta_nested_of_state`), so the caller may free its nested handle at once. Empty for every entry the Python
@@ -684,6 +690,7 @@ struct MetaPlanSlot(Copyable, Movable, Defaultable):
         self.rfe_door = String("")
         self.rfe_door_at = 0
         self.rfe_weights = String("")
+        self.bag_targets = List[Int]()
 
 
 struct MetaPlanStore(Defaultable, Movable):
@@ -702,7 +709,8 @@ struct MetaPlanStore(Defaultable, Movable):
 # V2 (lane p3-e0): MetaPlanSlot gained `owned`; a new name, so no binary built with the V1 slot layout (a Python
 # image and the C library share the store by name in one process) ever shares this store (THE RULE,
 # core/shared_slot.mojo).
-# V3 (lane p3-e0b, audit-p3-e1d SHARED NEED 7): MetaPlanSlot gained `rfe_door`, `rfe_door_at`, `rfe_weights`.
+# V3 (lane p3-e0b, audit-p3-e1d SHARED NEED 7): MetaPlanSlot gained `rfe_door`, `rfe_door_at`, `rfe_weights`, and
+# (lane p3-e0b) `bag_targets`.
 comptime _PLANS = SharedSlot[MetaPlanStore, "MojolearnEnsembleMemberPlanStoreV3", 3]
 comptime _PlanSlotPtr = MutPointer[MetaPlanSlot, MutUntrackedOrigin]
 
@@ -977,6 +985,23 @@ def meta_plan_rfe(handle: Int, run: ClsRunPlan, var refusal: String, var hops: L
         entry[].rfe_run = run
         entry[].refusal = refusal^
         entry[].rfe_hops = hops^
+    finally:
+        shared_slot_unlock(lock)
+
+
+def meta_plan_bag_targets(handle: Int, var codes: List[Int]) raises:
+    """UNPACK (lane p3-e0b; the C admission core/meta_admit_boost.mojo): a BaggingRegressor's base's deviance target
+    codes [the base's criterion code, poisson, gamma, inverse_gaussian] (the forest tables' codes, as AdaBoost's
+    META_ADA_TARGET .. words), copied into every state NEW makes from the entry: its FIT checks the members' targets as
+    the forest door's `_target_check` checks each member's (`_bag_target_check`). Once per construction."""
+    if len(codes) != 4:
+        raise Error("member ABI: a Bagging member's target codes are four words")
+    var store = _PLANS.get_or_create_ptr()
+    var address = _plan_lookup(handle)
+    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
+    shared_slot_lock(lock)
+    try:
+        _PlanSlotPtr(unsafe_from_address=address)[].bag_targets = codes^
     finally:
         shared_slot_unlock(lock)
 
@@ -1403,6 +1428,8 @@ struct EnsembleMemberSlot(Copyable, Movable, Defaultable):
     var rfe_door: String
     var rfe_door_at: Int
     var rfe_weights: String
+    # lane p3-e0b: the plan entry's Bagging deviance target codes, copied by NEW (`meta_plan_bag_targets`)
+    var bag_targets: List[Int]
     # Lane p3-e0b, the C attributes' views (export only, rebuilt by every fit or import): `fit_loop_`
     # (META_BLOCK_FIT_LOOP, [iterations, ms]; empty: no loop recorded), a Bagging's every-column feature list
     # 0 .. d-1 (META_BLOCK_BAG_FEATURES of a unit over every feature), a stack's stack method codes
@@ -1529,6 +1556,7 @@ struct EnsembleMemberSlot(Copyable, Movable, Defaultable):
         self.rfe_door = String("")
         self.rfe_door_at = 0
         self.rfe_weights = String("")
+        self.bag_targets = List[Int]()
         self.loop_words = List[Float64]()
         self.feature_iota = List[Int32]()
         self.stack_words = List[Int64]()
@@ -1998,6 +2026,7 @@ def _new(call: _CallPtr) raises:
         slot[].rfe_door = entry[].rfe_door.copy()
         slot[].rfe_door_at = entry[].rfe_door_at
         slot[].rfe_weights = entry[].rfe_weights.copy()
+        slot[].bag_targets = entry[].bag_targets.copy()
     finally:
         shared_slot_unlock(lock)
     try:
@@ -3774,6 +3803,9 @@ def _fit_bag(slot: _SlotPtr, call: _CallPtr) raises:
     # decides it): no weights, every feature, and bootstrap or every row.
     if (slot[].words[META_BAG_BATCHED] != 0.0 and weights == 0 and n_feat == d and not bootstrap_features
             and (bootstrap or n_rows == n) and n_rows <= n):
+        if not classifier and len(slot[].bag_targets) == 4:
+            # THE BATCHED ROUTE's one forest fits the whole y (its door checks it once; lane p3-e0b)
+            _bag_target_check(slot, y, n, True, List[Int](), List[Int]())
         _fit_bag_batched(slot, call, k, n_rows, bootstrap)
         return
     _expand(slot, count)
@@ -3801,6 +3833,9 @@ def _fit_bag(slot: _SlotPtr, call: _CallPtr) raises:
     # whose kind takes none reads its gathered draw, unweighted but for the
     # class_weight rows (gathered with it).
     var by_weight = (slot[].masks[0] & MEMBER_CAN_SAMPLE_WEIGHT) != 0 if count > 0 else True
+    if not classifier and len(slot[].bag_targets) == 4:
+        # a deviance criterion's target check (lane p3-e0b; a C admission's entry only: the Python door checks them)
+        _bag_target_check(slot, y, n, by_weight or all_rows, draw_at, draw_n)
     var cw_rows = List[Float32]()
     var cw_at = 0
     if classifier and _cw_mode(slot[].words, META_BAG_WORDS) != META_CW_NONE:
@@ -4052,6 +4087,13 @@ def _ada_config(base: MemberPlan, words: List[Float64]) raises -> ForestConfig:
     (`META_ADA_TARGET` ..). The words are the configuration the door's
     `forest_config` gives the base's first validated member; the rounds
     differ only in the seed slot (`ada_fit_run`)."""
+    return _forest_config_of(base, Int(words[META_ADA_TARGET]), Int(words[META_ADA_POISSON]),
+                             Int(words[META_ADA_GAMMA]), Int(words[META_ADA_INVERSE_GAUSSIAN]))
+
+
+def _forest_config_of(base: MemberPlan, target: Int, poisson: Int, gamma: Int, inverse_gaussian: Int) raises -> ForestConfig:
+    """The base's forest configuration decoded from its plan's words (ONE body of an AdaBoost's rounds and a
+    Bagging's target check, lane p3-e0b: was inline in `_ada_config`, unchanged) with the target check's codes."""
     var params = base.params.copy()
     if len(params) < FM_HEAD:
         raise Error("member ABI: an AdaBoost member's base has no forest parameter words")
@@ -4072,11 +4114,47 @@ def _ada_config(base: MemberPlan, words: List[Float64]) raises -> ForestConfig:
     config.features.fraction = params[5]
     config.bins_image = params[6] != 0.0
     config.rows_fraction = params[7]
-    config.target_code = Int(words[META_ADA_TARGET])
-    config.poisson = Int(words[META_ADA_POISSON])
-    config.gamma = Int(words[META_ADA_GAMMA])
-    config.inverse_gaussian = Int(words[META_ADA_INVERSE_GAUSSIAN])
+    config.target_code = target
+    config.poisson = poisson
+    config.gamma = gamma
+    config.inverse_gaussian = inverse_gaussian
     return config^
+
+
+def _bag_target_check(slot: _SlotPtr, y: Int, n: Int, whole: Bool, draw_at: List[Int], draw_n: List[Int]) raises:
+    """A BaggingRegressor's deviance criterion (lane p3-e0b; `bag_targets` the C admission read): the forest door's
+    `_target_check` of each member's targets before its fit (finite, the smallest and, for Poisson when that passed,
+    the largest: xtrees/trees_ada_fit_run.mojo `_target_check`'s statistics, `forest_target_check`'s words). A member
+    that reads every row (`whole`: its kind takes sample_weight and fits the whole y with its draw's counts, scikit-
+    learn 1.9.1 _bagging.py:164-178) checks the whole y, the same check for every member: once. A member fitted on
+    its gathered draw checks its drawn targets, gathered once per member (the forest door's member y). Before any
+    member fit; nothing per row here but the gathers and the parallel extremes."""
+    var config = _forest_config_of(slot[].base_plans[0], slot[].bag_targets[0], slot[].bag_targets[1],
+                                   slot[].bag_targets[2], slot[].bag_targets[3])
+    var need = forest_target_need(config)
+    if need == FOREST_TARGET_ANY:
+        return
+    var units = 1 if whole else len(draw_at)
+    var drawn = List[Float32]()
+    var one = List[Int32](length=1, fill=Int32(0))
+    for u in range(units):  # driver-loop: over the members whose targets differ (one when every member reads all rows)
+        var at = y
+        var rows = n
+        if not whole and draw_at[u] != 0:
+            rows = draw_n[u]
+            drawn = List[Float32](length=max(rows, 1), fill=0.0)
+            _ = xt_gather_f32(slot[].glue, y, draw_at[u], Int(one.unsafe_ptr()), Int(drawn.unsafe_ptr()), n, 1, rows, 1)
+            at = Int(drawn.unsafe_ptr())
+        var finite = host_all_finite_f32(_F32P(unsafe_from_address=at), rows)
+        var lowest = 0.0
+        var highest = 1.0
+        if finite and rows > 0:
+            lowest = ada_target_extreme(at, rows, False)
+            if need == FOREST_TARGET_POISSON and not lowest < 0.0:
+                highest = ada_target_extreme(at, rows, True)
+        forest_target_check(config, finite, lowest, highest)
+        _ = len(drawn)
+    _ = len(one)
 
 
 def _ada_import_round(base: MemberPlan, forest: EntryRef, handle: Int, d: Int, k: Int) raises -> Int:
