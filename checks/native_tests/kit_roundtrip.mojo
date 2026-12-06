@@ -195,10 +195,10 @@ def _host_forms(ctx: DeviceContext) raises:
     same_words[DType.uint32](download[DType.uint32](ctx, second, KIT_WORDS), values, "upload_host_into")
     var back = ctx.enqueue_create_host_buffer[DType.uint32](KIT_WORDS)
     download_host_into[DType.uint32](ctx, second, back)
-    var read = List[UInt32](length=KIT_WORDS, fill=0)
+    var got = List[UInt32](length=KIT_WORDS, fill=0)  # never `read` (AGENTS.md part 6, 2026-12-06)
     for i in range(KIT_WORDS):
-        read[i] = back.unsafe_ptr().unsafe_load(i)
-    same_words[DType.uint32](read, values, "download_host_into")
+        got[i] = back.unsafe_ptr().unsafe_load(i)
+    same_words[DType.uint32](got, values, "download_host_into")
     var third = upload_address[DType.uint32](ctx, Int(values.unsafe_ptr()), KIT_WORDS)
     same_words[DType.uint32](download[DType.uint32](ctx, third, KIT_WORDS), values, "upload_address")
     _ = values
@@ -225,10 +225,10 @@ def _buffer_forms(ctx: DeviceContext) raises:
     same_words[DType.uint32](download[DType.uint32](ctx, second, KIT_WORDS), values, "copy_device_into")
     var back = ctx.enqueue_create_host_buffer[DType.uint32](KIT_WORDS)
     download_buffer_into[DType.uint32](ctx, second, back)
-    var read = List[UInt32](length=KIT_WORDS, fill=0)
+    var got = List[UInt32](length=KIT_WORDS, fill=0)  # never `read` (AGENTS.md part 6, 2026-12-06)
     for i in range(KIT_WORDS):
-        read[i] = back.unsafe_ptr().unsafe_load(i)
-    same_words[DType.uint32](read, values, "download_buffer_into")
+        got[i] = back.unsafe_ptr().unsafe_load(i)
+    same_words[DType.uint32](got, values, "download_buffer_into")
     _ = host^
     _ = back^
     _ = first^

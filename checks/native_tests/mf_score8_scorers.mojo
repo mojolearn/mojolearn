@@ -372,12 +372,12 @@ def check_group_words() raises:
     var code = 0
     var positive = 0
     var back = MselScorerOptions()
-    var read = List[Int32]()
-    var end = msel_scorer_group_read(words, 1, code, positive, back, read)
+    var got = List[Int32]()  # never `read` (AGENTS.md part 6, 2026-12-06)
+    var end = msel_scorer_group_read(words, 1, code, positive, back, got)
     require(end == len(words) and code == 5 and positive == -1, "the group's end, code and positive word")
     require(back.mo == 1 and back.ff == 0 and back.param == 0.25 and back.param_word == 3 and back.refuse_word == 4
             and back.flag == 1 and back.wmode == 2, "the eight words round-trip")
-    require(back.lv_n == 2 and read[back.lv_from] == 1092616192 and read[back.lv_from + 3] == 2,
+    require(back.lv_n == 2 and got[back.lv_from] == 1092616192 and got[back.lv_from + 3] == 2,
             "the label value words round-trip")
     var refuse = MselScorerOptions()
     refuse.refuse_word = 0
