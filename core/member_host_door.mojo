@@ -838,7 +838,12 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
     # X's shape (the family's own empty-X words), then the FIT_X stage, which knows X's rows and columns (C11)
     if fingerprint:
         call.flags |= kernel_svm_fp_admit_fit(plan, settings, call.x, est)
-    else:
+    elif (mask & MEMBER_X_AS_GIVEN) == 0 and not (record.fit_no_x and not x_given):
+        # a kind that reads X AS GIVEN admits X (and its absence) in its door's words (survival, Pelt's empty signal,
+        # ProphetForecaster's t, the splitters), and an X-LESS fit (the schema's fit has no X input: forecasters, state
+        # space, mixed models, MCMC, kriging, random streams) given no X has none to admit: the schema's and the mask's
+        # words decide, no family list (lane W2-CORE, for the families of N-SURV R1-1, N-FCST A, N-MIXBAYES R1-D, N-SEQSS
+        # S1, N-SIGSPEC's doubt); two compares for every other fit
         member_host_admit_shape(plan.family, kind, MEMBER_OP_FIT, call.x, est)
     at.n_samples = call.x.rows if call.x.rows > 0 else 0
     at.n_features = call.x.cols if call.x.cols > 0 else 0
@@ -1230,7 +1235,7 @@ def _apply(plan: MemberPlan, record: MemberSchemaRecord, operation: Int, mut cal
         call.flags |= member_host_x_flags(plan.family, deferred)
         if fingerprint:
             kernel_svm_fp_admit_shape(call.x, est)
-        else:
+        elif (mask & MEMBER_X_AS_GIVEN) == 0:  # X AS GIVEN: the member admits it in its door's words (one AND)
             member_host_admit_shape(plan.family, record.kind, operation, call.x, est)
         # a forest / tree / extra-trees FAMILY QUERY (apply, staged_predict, predict_with_leaves: blocks 76-78) admits X
         # without a finite test, as Python's (bindings/trees_public_auxiliary_door.mojo:263 finite=False); the glue
@@ -1791,7 +1796,7 @@ def _score_composed(plan: MemberPlan, record: MemberSchemaRecord, mut call: Memb
         plan, MEMBER_OP_PREDICT, record.precomputed or not record.named()) or fingerprint
     if fingerprint:
         kernel_svm_fp_admit_shape(call.x, est)
-    else:
+    elif (mask & MEMBER_X_AS_GIVEN) == 0:
         member_host_admit_shape(plan.family, record.kind, MEMBER_OP_PREDICT, call.x, est)
     member_host_admit(plan.family, record.kind, mask, MEMBER_OP_PREDICT, call.x, MemberMatrix(), MemberMatrix(), 0,
                       est, deferred)
@@ -2344,6 +2349,8 @@ def _new_made(index: Int, e: SchemaEstimator, keys: List[String], values: List[S
             record.score = method.score
         if method.op == MEMBER_OP_FIT and (method.inputs & SCHEMA_INPUT_Y_RAW) != 0:
             record.y_raw = True  # y handed as given (audit-p3-m-xcl X3: Harmony's batch)
+        if method.op == MEMBER_OP_FIT and method.fit_output == 0 and (method.inputs & SCHEMA_INPUT_NO_X) != 0:
+            record.fit_no_x = True  # an X-less fit: no X shape admission when none is given (lane W2-CORE)
         if (method.inputs & SCHEMA_INPUT_NO_X) != 0 and method.op != MEMBER_OP_FIT:
             # a method without X (spec 2.6: sample, log_marginal_likelihood, a forecaster's predict(h)): its call
             # skips X's cast and admission (`member_host_call`)

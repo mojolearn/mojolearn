@@ -143,6 +143,9 @@ struct MemberSchemaRecord(Copyable, Movable, Defaultable):
     # every non-fit call and fitted attribute refused in scikit-learn's NotFittedError words until a fit succeeds.
     # Every other estimator keeps its previous fit (scikit-learn's fit raises before it sets attributes)
     var cleared: Bool
+    # the schema's fit takes no X (inputs [] or y only: a forecaster, a state-space model, a mixed model, MCMC, a
+    # kriging fit on its constructor's data): a fit given no X skips the X-shape admission (lane W2-CORE)
+    var fit_no_x: Bool
     # audit-p3-m-xcl X3: the fit hands y to the member AS GIVEN (its fit method's input "y:batch[n,c]",
     # SCHEMA_INPUT_Y_RAW): no float32 cast, no label encoding
     var y_raw: Bool
@@ -202,6 +205,7 @@ struct MemberSchemaRecord(Copyable, Movable, Defaultable):
         self.aux_eval_x = False
         self.lent_to = String("")
         self.cleared = False
+        self.fit_no_x = False
         self.y_raw = False
         self.shape_imported = False
 
