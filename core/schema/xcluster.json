@@ -1248,8 +1248,8 @@
         }
       ],
       "methods": [
-        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:labels[n]"], "output": "self"},
-        {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]", "y:labels[n]"], "output": "F32[n,d]"}
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:batch[n,c]"], "output": "self", "note": "audit-p3-m-xcl X3 (applied by W1C-GEN): the batch as the caller gave it (SCHEMA_INPUT_Y_RAW: no cast, no label encoding)"},
+        {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]", "y:batch[n,c]"], "output": "F32[n,d]"}
       ],
       "attributes": [
         {"name": "embedding_", "block": "FAMILY+50", "shape": "[n,d]", "dtype": "F32", "doc": "The batch-corrected embedding."},

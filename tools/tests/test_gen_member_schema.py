@@ -1405,6 +1405,11 @@ def test_w1_optional_x_is_an_x_less_call():
     mask = gen.method_words(m, ABI)[2]
     assert mask & gen.INPUT_BITS["X"] and mask & gen.INPUT_BITS["no_x"]
     assert gen.INPUT_RE.match("X:F32[n,1]")  # MultiLabelBinarizer's label counts
+    # audit-p3-m-xcl X3: a raw batch y (Harmony), no codes / labels bits, the manifest's "raw"
+    raw = {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:batch[n,c]"], "output": "self"}
+    mask = gen.method_words(raw, ABI)[2]
+    assert mask & gen.INPUT_BITS["y_raw"] and not mask & gen.INPUT_BITS["codes"]
+    assert gen.manifest_input("y:batch[n,c]")["raw"] is True
 
 
 def test_w1_missing_y_per_fit_method():

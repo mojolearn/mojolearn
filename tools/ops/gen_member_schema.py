@@ -143,7 +143,9 @@ INPUT_BITS = {"X": 1, "y": 2, "codes": 4, "sample_weight": 8, "labels": 16, "cla
               "y_optional": 2048,  # lane P3-W1B: "y:...?" (Python's y=None); without it a missing y is refused
               # pass 3 wave 1 (decision (g), W1C-CAPI's MOJOLEARN_INPUT_SPARSE; W1C-CORE's SCHEMA_INPUT_SPARSE): the
               # caller's X is a sparse descriptor (no schema input names it: the manifest's code table carries it)
-              "sparse": 4096}
+              "sparse": 4096,
+              # audit-p3-m-xcl X3 (W1C-CORE's SCHEMA_INPUT_Y_RAW): "y:batch[...]", y as the caller gave it
+              "y_raw": 8192}
 #: pass 3 (2.6 "several outputs"): a method's named outputs, each an array whose shape follows from the inputs (a dst:
 #: at most two, lane R1 D8: output 0 the call's dst, output 1 the member's call.y), one scalar, or data-sized (the
 #: member's export block `block` copied into a RESULT the core owns, D9). The kind words are also the function
@@ -221,7 +223,9 @@ DTYPES = ("F32", "F64", "I32", "I64", "U8", "labels", "text")  # "labels": the f
 # copy, no conversion; core/member_schema_run.mojo `_converted`). Only on a dtype "F32" attribute.
 AS_DTYPES = {"I64": None, "BOOL": -2, "I32": None}
 #: (lane W1C-GEN: a dimension may be a count, MultiLabelBinarizer's "X:F32[n,1]", one label count a row)
-INPUT_RE = re.compile(r"^(X|y|sample_weight|classes|exog|lengths):(F32|I32codes|labels)\[([a-z0-9,]+)\](\??)$")
+#: (audit-p3-m-xcl X3, W1C-CORE's SCHEMA_INPUT_Y_RAW: "y:batch[n,c]", a y handed to the member as the caller gave it:
+#: no float32 cast, no label encoding; F32 / F64 / I32 / I64 / TEXT)
+INPUT_RE = re.compile(r"^(X|y|sample_weight|classes|exog|lengths):(F32|I32codes|labels|batch)\[([a-z0-9,]+)\](\??)$")
 SCALAR_RE = re.compile(r"^(h|steps|start|end):(int|int\|None)$")
 OUTPUT_RE = re.compile(r"^(F32|F64|I32|I64|labels)(?:\[([a-z,]+)\])?$")
 VALUE_PARTS = {"bool", "int", "float", "str", "None", "array", "dict", "tuple", "list",
@@ -515,6 +519,7 @@ def core_words():
                 "SCHEMA_INPUT_NO_X": INPUT_BITS["no_x"], "SCHEMA_INPUT_X3": INPUT_BITS["x3"],
                 "SCHEMA_INPUT_SCALARS": INPUT_BITS["scalars"], "SCHEMA_OUTPUT_RESULT": OUTPUT_FORMS["result"],
                 "SCHEMA_INPUT_Y_OPTIONAL": INPUT_BITS["y_optional"], "SCHEMA_INPUT_SPARSE": INPUT_BITS["sparse"],
+                "SCHEMA_INPUT_Y_RAW": INPUT_BITS["y_raw"],
                 "SCHEMA_SIZE_UNKNOWN": SIZE_UNKNOWN,
                 "SCHEMA_SIZE_BASE": SIZE_BASE, "SCHEMA_SIZE_SCALAR": SIZE_SCALAR,
                 "SCHEMA_HANDLE_DROP": -1, "SCHEMA_HANDLE_PASSTHROUGH": -2, "SCHEMA_DTYPE_TEXT": 5,
@@ -1617,7 +1622,7 @@ def check_names_method(e, m, w):
     spec = m.get("names")
     attributes = [a.get("name") for a in e.get("attributes", []) if isinstance(a, dict)]
     if not isinstance(spec, dict) or not _keys(spec, METHOD_NAMES_KEYS, w + " names") \
-            or spec.get("attribute") not in attributes or spec.get("axis", 0) not in (0, 1) \
+            or spec.get("attribute") not in attributes or spec.get("axis", 0) not in (0, 1, "one") \
             or not isinstance(spec.get("prefix", ""), str):
         problem(w, "names is {\"attribute\": an attribute of %s, \"axis\": 0 | 1, \"prefix\": text (optional)}"
                 % e.get("name"))
@@ -2208,6 +2213,11 @@ def method_words(m, abi):
                 mask |= INPUT_BITS["y_optional"]  # lane P3-W1B: the core refuses a missing y without it
         else:
             mask |= INPUT_BITS[name]
+        if dtype == "batch":
+            # audit-p3-m-xcl X3: y as the caller gave it (no cast, no encoding): SCHEMA_INPUT_Y_RAW
+            if name != "y":
+                raise SchemaError("only y is a raw batch (\"y:batch[...]\")")
+            mask |= INPUT_BITS["y_raw"]
         if dtype in ("I32codes", "labels"):
             if name not in ("y", "classes"):
                 raise SchemaError("only y (and classes) hold class codes or labels")
@@ -3122,7 +3132,8 @@ def method_pass3_lines(e, m, k, texts):
         spec = m["names"]
         out.append("    m%d.names_attribute = %d" % (k, [a["name"] for a in e["attributes"]].index(spec["attribute"])))
         if spec.get("axis", 0):
-            out.append("    m%d.names_axis = %d" % (k, spec["axis"]))
+            # (W1C-CORE: -2 is "one", one name, Python's NAMES_AXIS_ONE)
+            out.append("    m%d.names_axis = %d" % (k, -2 if spec["axis"] == "one" else spec["axis"]))
         if spec.get("prefix"):
             out.append("    m%d.names_prefix = String(%s)" % (k, mojo_str(spec["prefix"])))
     if m.get("second_in_weights"):
@@ -3332,7 +3343,7 @@ def c_text(estimators, digest):
             pend = " (not served yet)" if "c_pending" in m else ""
             if m["op"] == "NAMES":
                 # decision (a): the core's names form, no member op (mojolearn_member_call_named answers a RESULT)
-                out.append(" *   %-18s names of %s axis %d (%s) -> RESULT text \"names\"%s" % (
+                out.append(" *   %-18s names of %s axis %s (%s) -> RESULT text \"names\"%s" % (
                     m["name"], m["names"]["attribute"], m["names"].get("axis", 0), kw.lstrip(", "), pend))
                 continue
             shown = m["output"] if "output" in m else "(%s)" % ", ".join(
@@ -3383,11 +3394,17 @@ def manifest_input(spec):
         return {"name": found.group(1), "dtype": "int", "shape": None, "optional": found.group(2) == "int|None",
                 "class_codes": False, "labels": False, "scalar": True}
     found = INPUT_RE.match(spec)
-    return {"name": found.group(1),
-            "dtype": "I32" if found.group(2) in ("I32codes", "labels") else found.group(2),
-            "shape": "[%s]" % found.group(3), "optional": found.group(4) == "?",
-            "class_codes": found.group(2) in ("I32codes", "labels"),
-            "labels": found.group(2) == "labels"}
+    out = {"name": found.group(1),
+           "dtype": "I32" if found.group(2) in ("I32codes", "labels") else found.group(2),
+           "shape": "[%s]" % found.group(3), "optional": found.group(4) == "?",
+           "class_codes": found.group(2) in ("I32codes", "labels"),
+           "labels": found.group(2) == "labels"}
+    if found.group(2) == "batch":
+        # audit-p3-m-xcl X3: an adapter may pass the caller's y as given (F32 / F64 / I32 / I64 / TEXT), classes 0;
+        # "dtype" stays F32 (the form every template already passes: targets, classes 0), "raw" says any is taken
+        out["dtype"] = "F32"
+        out["raw"] = True
+    return out
 
 
 def manifest_param(p, keyword_only):
@@ -3541,7 +3558,8 @@ def manifest_estimators(estimators):
                       "sample_weight": INPUT_BITS["sample_weight"], "y_labels": INPUT_BITS["labels"],
                       "classes": INPUT_BITS["classes"], "exog": INPUT_BITS["exog"], "lengths": INPUT_BITS["lengths"],
                       "no_x": INPUT_BITS["no_x"], "x3": INPUT_BITS["x3"], "scalars": INPUT_BITS["scalars"],
-                      "y_optional": INPUT_BITS["y_optional"], "sparse": INPUT_BITS["sparse"]},
+                      "y_optional": INPUT_BITS["y_optional"], "sparse": INPUT_BITS["sparse"],
+                      "y_raw": INPUT_BITS["y_raw"]},
            "outputs": OUTPUT_FORMS, "roles": ROLES, "scores": SCORES,
            "classes_labels": CLASSES_LABELS,
            "device_codes": {"gpu": 0, "cpu": 1, "default": 2},
