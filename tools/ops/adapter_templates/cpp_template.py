@@ -1259,6 +1259,11 @@ def function_lines(f, scope_names, scope):
     if one is not None and one["kind"] == "scalar":
         ret, tail = "double", "    return answer.scalar(std::size_t{0});"
         returns = "the number %s" % one["name"]
+    elif one is not None and (one["kind"] == "state" or str(one.get("dtype")).upper() == "ESTIMATOR"):
+        # ABI 11 (a function Python returns an estimator from: from_nmtran, check_cv, get_scorer): NEW states the caller
+        # owns, as models of their own classes (an AnyArray of their handles would leave them unowned)
+        ret, tail = "std::vector<Estimator>", "    return answer.take_models(%s);" % cstr(one["name"])
+        returns = "the new models %s (each of its own class)" % one["name"]
     elif one is not None and one["kind"] in ("array", "data") and str(one.get("dtype")).upper() == "TEXT":
         ret, tail = "std::vector<std::string>", "    return answer.texts(%s);" % cstr(one["name"])
         returns = "the texts %s" % one["name"]
