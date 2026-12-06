@@ -41,8 +41,13 @@ ints (MSEL_FN_INTS: Int64 words), floats (MSEL_FN_FLOATS: binary64 words), per o
                        dtype, 7 y's columns, 8 9 10 11 the four outputs' capacities
                        f: 0 test_size kind (MSEL_SIZE_*), 1 its value, 2 train_size kind, 3 its value, 4 1: random_state
                        is None, 5 1: random_state is not None or an int (refused at the first draw)
-  2 check_cv           a: 0 y (0: none); q: 0 n, 1 y's dtype, 2 cv (0: None; an int; a state handle, >= 2**32),
-                       3 classifier, 4 shuffle, 5 random_state's int64; f: 4 random_state None, 5 random_state bad
+                       a 8 (audit p3-f8): the ARRAY LIST of *arrays (MSEL_FN_LIST_SLOT: its table's words are at that
+                       comptime); when given, X / y and their outputs are not read and every array keeps its dtype
+  2 check_cv           a: 0 y (0: none), 1 random_state's UTF-8 bytes when it is a str; q: 0 n, 1 y's dtype, 2 cv (0:
+                       None; an int; a state handle, >= 2**32), 3 classifier, 4 shuffle, 5 random_state's int64, 6 the
+                       str's byte count, 7 y's columns (a 2-D y); f: 0 1: shuffle is no bool (refused for an int cv
+                       only), 1 random_state's other kind (1 bool, 2 float, 3 str), 2 its value, 4 random_state None,
+                       5 random_state bad
   3 get_scorer         a: 0 the scoring name's UTF-8 bytes (0: not a name); q: 0 the scoring handle (0: not a handle),
                        1 the name's byte count
   4 get_scorer_names   a: 0 names (TEXT bytes out), 1 counts (1 Int64: the byte count); q: 0 the names' capacity
@@ -59,10 +64,8 @@ digests over the rows split across the host's workers; nothing per element in a 
 (one memcpy per split) and the digests (sha256 is serial by nature: one stream). State: none here (check_cv /
 get_scorer mint their states in the C state table, as a construction by name does).
 """
-from std.memory import bitcast, unsafe_memcpy
+from std.memory import unsafe_memcpy
 from std.math import floor, isfinite
-from std.ffi import external_call
-from std.os import getenv
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.member_abi import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MemberCall, member_call, MEMBER_OP_FREE
@@ -70,26 +73,32 @@ from core.member_families import MEMBER_FAMILY_SPLIT
 from core.member_schema import schema_find
 from core.member_schema_state import MemberSchemaRecord
 from core.member_schema_types import (
-    SchemaValue, SCHEMA_VALUE_INT, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_TEXT, SCHEMA_ESTIMATOR_CLASSIFIER,
+    SchemaValue, SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_TEXT, SCHEMA_ESTIMATOR_CLASSIFIER,
 )
 from core.member_schema_text import schema_float_repr
-from core.member_host_door import member_host_new_named
+from core.member_host_door import member_host_new_named, member_host_named_refusal
+from core.member_schema_cache import schema_estimator_ref
 from core.member_state_table import member_state_find, member_state_mint
 from core.member_route_rows_meta import meta_route_entries
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
-from core.label_encode import host_unique_inverse, LABEL_KIND_F64
 from core.sha256 import Sha256, sha256_hex_text
 from core.msel_fold_digest import msel_fold_digest_hex
 from core.msel_split_plan_run import (
-    MselSeed, MselSplitRoute, MselSplitPlan, MselCodes, MselSizeWord, msel_size_none, msel_split_fill,
-    msel_plan_default_folds, msel_shuffle_sizes_run, MSEL_SIZE_NONE, MSEL_SIZE_INT, MSEL_SIZE_REAL, MSEL_SIZE_BAD,
+    MselSeed, MselSplitRoute, MselCodes, MselSizeWord, msel_plan_default_folds, msel_shuffle_sizes_run,
+    MSEL_SIZE_NONE, MSEL_SIZE_INT, MSEL_SIZE_REAL,
 )
 from core.msel_split_spec_run import (
-    MselSplitSpec, MselGroupCodes, MselTargetCodes, msel_spec_sides, msel_target_codes_run, msel_spec_stratified,
-    msel_spec_grouped, MSEL_SPEC_SHUFFLE, MSEL_SPEC_STRATIFIED_SHUFFLE, MSEL_GIVEN_F64, MSEL_GIVEN_I32, MSEL_GIVEN_I64,
+    MselSplitSpec, MselGroupCodes, MselTargetCodes, MselSides, msel_spec_sides, msel_target_codes_run,
+    msel_spec_stratified, msel_spec_grouped, MSEL_SPEC_SHUFFLE, MSEL_SPEC_STRATIFIED_SHUFFLE, MSEL_GIVEN_F64,
+    MSEL_GIVEN_I32, MSEL_GIVEN_I64,
 )
-from core.split_member import split_spec_of_handle, split_is_splitter, SPLIT_W_KIND
+# ONE BODY (audit p3-f8): the SPLIT member's and the spec RUN's own helpers, not copies of them (the lane had copied
+# `_entropy_seed`, `_sabotage`, `_size_word`, the group encoder and the plan fill `_take` into this file)
+from core.msel_split_spec_run import _take
+from core.split_member import (
+    split_spec_of_handle, split_is_splitter, SPLIT_W_KIND, _entropy_seed, _sabotage, _size_word, _value_codes,
+)
 from core.msel_scorer_spec import (
     msel_scorer_spec_of_handle, msel_named_scorer, msel_scorer_spec_values, msel_scorer_names,
 )
@@ -118,7 +127,6 @@ comptime _I32P = MutPointer[Int32, MutUntrackedOrigin]
 comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
 comptime _U8P = MutPointer[UInt8, MutUntrackedOrigin]
-comptime _U64P = MutPointer[UInt64, MutUntrackedOrigin]
 comptime _IntP = MutPointer[Int, MutUntrackedOrigin]
 
 
@@ -151,24 +159,6 @@ def _typestr(dtype: Int) -> String:
     if dtype == MEMBER_I64:
         return "<i8"
     return "<f4"
-
-
-def _entropy_seed() raises -> UInt64:
-    """Eight bytes of OS entropy, little-endian (the door's `int.from_bytes(os.urandom(8), 'little')`,
-    bindings/msel_split_door.mojo:430-432; the same body as core/split_member.mojo `_entropy_seed`)."""
-    var raw = List[UInt8](length=8, fill=0)
-    var status = external_call["getentropy", Int32](raw.unsafe_ptr(), Int(8))
-    if status != 0:
-        raise Error("RuntimeError: OS entropy must return eight bytes")
-    var seed = UInt64(0)
-    for i in range(8):  # small-loop(one seed word from native entropy)
-        seed |= UInt64(raw[i]) << UInt64(8 * i)
-    return seed
-
-
-def _sabotage() -> Bool:
-    """The door's dormant fold-order control (bindings/msel_split_door.mojo `msel_sabotage`): both variables set."""
-    return getenv("MOJOLEARN_FOLD_ORDER_SABOTAGE", "") == "1" and getenv("MOJOLEARN_HOST_ALLOW_SABOTAGE", "") == "1"
 
 
 def _all_whole(address: Int, dtype: Int, n: Int) -> Bool:
@@ -211,13 +201,14 @@ def _codes(address: Int, dtype: Int, n: Int) raises -> MselTargetCodes:
 
 
 def _group_codes(address: Int, dtype: Int, n: Int) raises -> MselGroupCodes:
-    """n group ids as sorted-order int32 codes (the SPLIT member's reading of groups, core/split_member.mojo
-    `_value_codes`: widened to float64, np.unique's order, -0.0 and +0.0 one value), across the host's workers."""
-    var out = MselGroupCodes()
-    out.given = True
-    out.n = n
+    """n group ids as sorted-order int32 codes: widened to float64 across the host's workers, then THE SPLIT member's
+    encoder (core/split_member.mojo `_value_codes`: np.unique's order, -0.0 and +0.0 one value, a NaN refused in its
+    words). Audit p3-f8: the lane carried a copy of that encoder here."""
     if n <= 0:
-        return out^
+        var none = MselGroupCodes()
+        none.given = True
+        none.n = n
+        return none^
     var wide = List[Float64](length=n, fill=0.0)
     var wide_at = Int(wide.unsafe_ptr())
     var tasks = host_predict_task_count_work(n, n)
@@ -230,52 +221,18 @@ def _group_codes(address: Int, dtype: Int, n: Int) raises -> MselGroupCodes:
             _F64P(unsafe_from_address=wide_at)[i] = _at(address, dtype, i)
 
     host_parallelize(widen, max(tasks, 1))
-    out.codes = List[Int32](length=n, fill=Int32(0))
-    var classes = List[UInt64](length=n, fill=UInt64(0))
-    var m = host_unique_inverse(_U64P(unsafe_from_address=wide_at), n, LABEL_KIND_F64,
-                                _U64P(unsafe_from_address=Int(classes.unsafe_ptr())),
-                                _I32P(unsafe_from_address=Int(out.codes.unsafe_ptr())))
-    _ = len(wide)  # read through its address above
-    if m < 0:
-        raise Error("ValueError: Input groups contains NaN.")
-    out.values = List[Int](capacity=m)
-    for c in range(m):  # small-loop(the distinct ids, for the refusal words)
-        out.values.append(Int(bitcast[DType.float64](classes[c])))
-    _ = len(classes)
+    var out = _value_codes(wide_at, n, String("groups"))
+    _ = len(wide)  # read through its address by the encoder above
     return out^
 
 
 # ---------------------------------------------------------------- the folds
 
 
-struct _Folds(Movable):
-    """Every split's train and test rows, in split order."""
-    var train: List[List[Int64]]
-    var test: List[List[Int64]]
-
-    def __init__(out self):
-        self.train = List[List[Int64]]()
-        self.test = List[List[Int64]]()
-
-
-def _fill(route: MselSplitRoute, var plan: MselSplitPlan, mut folds: _Folds) raises:
-    """One plan's splits into `folds` by the door's fill (core/msel_split_spec_run.mojo `_take`'s steps)."""
-    var first = len(folds.test)
-    for s in range(plan.splits()):  # driver-loop: over the plan's splits (one pair of sides each)
-        folds.train.append(List[Int64](length=max(plan.train_sizes[s], 1), fill=Int64(0)))
-        folds.test.append(List[Int64](length=max(plan.test_sizes[s], 1), fill=Int64(0)))
-    for s in range(plan.splits()):  # driver-loop: over the plan's splits (their final addresses)
-        plan.train_dst.append(Int(folds.train[first + s].unsafe_ptr()))
-        plan.test_dst.append(Int(folds.test[first + s].unsafe_ptr()))
-    msel_split_fill(route, plan)
-    for s in range(plan.splits()):  # driver-loop: over the plan's splits (their exact lengths)
-        folds.train[first + s].resize(plan.train_sizes[s], Int64(0))
-        folds.test[first + s].resize(plan.test_sizes[s], Int64(0))
-
-
-def _default_folds(route: MselSplitRoute, n: Int, k: Int, y: Int, dtype: Int, classifier: Bool) raises -> _Folds:
+def _default_folds(route: MselSplitRoute, n: Int, k: Int, y: Int, dtype: Int, classifier: Bool) raises -> MselSides:
     """`msel_default_folds` RUN: stratified by y's sorted codes when the caller is a classifier and y is discrete,
-    else contiguous blocks; the door's plan and fill (bindings/msel_split_door.mojo:542-568)."""
+    else contiguous blocks; the door's plan and THE spec RUN's fill (core/msel_split_spec_run.mojo `_take`;
+    bindings/msel_split_door.mojo:542-568)."""
     var coded = False
     var held = MselTargetCodes()
     var codes = MselCodes(0, 0, 0)
@@ -283,8 +240,8 @@ def _default_folds(route: MselSplitRoute, n: Int, k: Int, y: Int, dtype: Int, cl
         held = _codes(y, dtype, n)
         codes = MselCodes(Int(held.codes.unsafe_ptr()), n, held.m)
         coded = True
-    var folds = _Folds()
-    _fill(route, msel_plan_default_folds(route, n, k, codes, coded, _sabotage()), folds)
+    var folds = MselSides()
+    _take(route, msel_plan_default_folds(route, n, k, codes, coded, _sabotage()), folds, codes.address, n, codes.m)
     _ = len(held.codes)  # the plan and its fill read the codes through their address
     return folds^
 
@@ -348,18 +305,6 @@ def _default_folds_op(a: _IntP, q: _IntP) raises:
 # ---------------------------------------------------------------- 1 train_test_split
 
 
-def _size(kind: Float64, value: Float64) -> MselSizeWord:
-    """One size from its kind and value words (the door's `msel_size_word`; core/split_member.mojo `_size_word`)."""
-    var k = Int(kind)
-    if k == MSEL_SIZE_INT:
-        return MselSizeWord(MSEL_SIZE_INT, Int(value), 0.0, 64, String(Int(value)))
-    if k == MSEL_SIZE_REAL:
-        return MselSizeWord(MSEL_SIZE_REAL, 0, value, 64, schema_float_repr(value))
-    if k == MSEL_SIZE_NONE:
-        return msel_size_none()
-    return MselSizeWord(MSEL_SIZE_BAD, 0, 0.0, 64, String(""))
-
-
 def _seed(q: _IntP, f: _F64P, slot: Int) raises -> MselSeed:
     """`msel_seed(random_state, True)` (bindings/msel_split_door.mojo:421-436): None draws eight bytes of OS entropy;
     a bool, a float, a str or a negative int is carried as bad and refused at the first draw."""
@@ -373,8 +318,10 @@ def _seed(q: _IntP, f: _F64P, slot: Int) raises -> MselSeed:
     return MselSeed(UInt64(bits), False)
 
 
-def _gather(src: Int, dtype: Int, cols: Int, rows: List[Int64], dst: Int, capacity: Int) raises:
-    """dst[r, :] = src[rows[r], :] as float64, row-major, the rows split across the host's workers."""
+def _gather(src: Int, dtype: Int, cols: Int, rows: List[Int64], dst: Int, capacity: Int, out_dtype: Int) raises:
+    """dst[r, :] = src[rows[r], :], row-major, the rows split across the host's workers. `out_dtype` == `dtype`: each
+    row's bytes copied as they are (one memcpy a row: exact for every dtype, as the door's `msel_resident_take` keeps
+    the input's dtype); MEMBER_F64 for another dtype: widened (the X / y words form, whose outputs are float64)."""
     var m = len(rows)
     var width = max(cols, 1)
     if m * width > capacity:
@@ -385,17 +332,32 @@ def _gather(src: Int, dtype: Int, cols: Int, rows: List[Int64], dst: Int, capaci
     var rows_at = Int(rows.unsafe_ptr())
     var tasks = host_predict_task_count_work(m, m * width)
     var chunk = host_predict_chunk(m, tasks)
+    var raw = out_dtype == dtype
+    var row_bytes = width * _item(dtype)
 
-    def take(t: Int) {imm src, imm dtype, imm width, imm rows_at, imm dst, imm chunk, imm m}:
+    def take(t: Int) {imm src, imm dtype, imm width, imm rows_at, imm dst, imm chunk, imm m, imm raw, imm row_bytes}:
         var lo = t * chunk
         var hi = min(lo + chunk, m)
         for r in range(lo, hi):
             var row = Int(_I64P(unsafe_from_address=rows_at)[r])
-            for j in range(width):
-                _F64P(unsafe_from_address=dst)[r * width + j] = _at(src, dtype, row * width + j)
+            if raw:
+                unsafe_memcpy(dest=_U8P(unsafe_from_address=dst + r * row_bytes),
+                              src=_U8P(unsafe_from_address=src + row * row_bytes), count=row_bytes)
+            else:
+                for j in range(width):
+                    _F64P(unsafe_from_address=dst)[r * width + j] = _at(src, dtype, row * width + j)
 
     host_parallelize(take, max(tasks, 1))
     _ = len(rows)  # read through its address by the workers above
+
+
+#: THE ARRAY LIST of train_test_split's `*arrays` (audit p3-f8; SHARED NEED R2-F8e' / F0-F8e' of
+#: audit-p3-f8-RESULT.md): address slot 8 holds the address of a table of Int64 words, word 0 the array count m >= 1,
+#: then MSEL_FN_LIST_WORDS words per array: its address, its columns (0: a vector), its MEMBER dtype, its train and test
+#: outputs' addresses (in ITS dtype and rank, rows bounded by n) and their capacities in elements. Every array has the
+#: n rows of int slot 0 (the call refused a mismatch in Python's words). The X / y words are not read then.
+comptime MSEL_FN_LIST_SLOT = 8
+comptime MSEL_FN_LIST_WORDS = 7
 
 
 def _range_rows(start: Int, stop: Int) -> List[Int64]:
@@ -409,8 +371,8 @@ def _train_test_split_op(a: _IntP, q: _IntP, f: _F64P) raises:
     """`train_test_split(X, y, ...)` (module note): the door's order: the sizes (default test 0.25), the shuffle=False
     refusal of stratify, then one shuffle split (or the leading rows), then the gathers."""
     var n = q[0]
-    var test = _size(f[0], f[1])
-    var train = _size(f[2], f[3])
+    var test = _size_word(f[0], f[1])
+    var train = _size_word(f[2], f[3])
     if test.kind == MSEL_SIZE_NONE and train.kind == MSEL_SIZE_NONE:
         test = MselSizeWord(MSEL_SIZE_REAL, 0, 0.25, 64, String("0.25"))  # `msel_sizes_of(..., 0.25)` :1484
     var over = False
@@ -446,18 +408,31 @@ def _train_test_split_op(a: _IntP, q: _IntP, f: _F64P) raises:
             classes = held.m
         var sides = msel_spec_sides(spec, n, codes, classes, MselGroupCodes())
         _ = len(held.codes)  # the plan and its fill read the codes through their address
-        train_rows = sides.train[0].copy()
-        test_rows = sides.test[0].copy()
+        swap(train_rows, sides.train[0])  # moved, not copied
+        swap(test_rows, sides.test[0])
     var counts = _I64P(unsafe_from_address=a[7])
-    _gather(a[0], q[4], q[1], train_rows, a[3], q[8])
-    _gather(a[0], q[4], q[1], test_rows, a[4], q[9])
     counts[0] = Int64(len(train_rows))
     counts[1] = Int64(len(test_rows))
     counts[2] = 0
     counts[3] = 0
+    if a[MSEL_FN_LIST_SLOT] != 0:
+        # the array list (*arrays): each array's two pieces in its own dtype and rank (`msel_resident_take` per input,
+        # bindings/msel_split_door.mojo:1514-1535), the arrays in the caller's order
+        var table = _I64P(unsafe_from_address=a[MSEL_FN_LIST_SLOT])
+        var m = Int(table[0])
+        for i in range(m):  # driver-loop: over the caller's arrays (two parallel gathers each)
+            var w = table + 1 + MSEL_FN_LIST_WORDS * i
+            var src = Int(w[0])
+            var cols = Int(w[1])
+            var dtype = Int(w[2])
+            _gather(src, dtype, cols, train_rows, Int(w[3]), Int(w[5]), dtype)
+            _gather(src, dtype, cols, test_rows, Int(w[4]), Int(w[6]), dtype)
+        return
+    _gather(a[0], q[4], q[1], train_rows, a[3], q[8], MEMBER_F64)
+    _gather(a[0], q[4], q[1], test_rows, a[4], q[9], MEMBER_F64)
     if a[1] != 0:
-        _gather(a[1], q[5], q[7], train_rows, a[5], q[10])
-        _gather(a[1], q[5], q[7], test_rows, a[6], q[11])
+        _gather(a[1], q[5], q[7], train_rows, a[5], q[10], MEMBER_F64)
+        _gather(a[1], q[5], q[7], test_rows, a[6], q[11], MEMBER_F64)
         counts[2] = Int64(len(train_rows))
         counts[3] = Int64(len(test_rows))
 
@@ -472,6 +447,11 @@ def _mint_named(name: String, keys: List[String], values: List[SchemaValue]) rai
     var index = schema_find(name)
     if index < 0:
         raise Error("RuntimeError: mojolearn core: no estimator named '" + name + "' in this library's schema")
+    # `_new_named`'s first step (ABI 8, C27 / C31): a c_pending estimator or an unrouted family is refused in its words
+    # before anything is made (audit p3-f8: the lane skipped it)
+    var first = member_host_named_refusal(schema_estimator_ref(index)[])
+    if first.byte_length() > 0:
+        raise Error(first)
     var made = member_host_new_named(index, keys, values)
     var record = MemberSchemaRecord()
     swap(record, made.record)
@@ -501,12 +481,18 @@ def _check_cv_op(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
     """`check_cv(cv, y, classifier=..., shuffle=..., random_state=...)` (module note)."""
     var cv = q[2]
     if cv >= MSEL_FN_HANDLE_FLOOR:
+        # a splitter is answered as it is; shuffle and random_state are not read (the door reads them only for an int)
         return _splitter_handle(cv)
     var k = 5 if cv == 0 else cv
+    if f[0] != 0.0:
+        # `msel_new_kfold` :296-297, after the fold count (the schema's min, at construction): audit p3-f8, the lane's
+        # schema refused a non-bool shuffle for every cv, a splitter's too, which the door returns unread
+        raise Error("TypeError: shuffle must be True or False")
     var stratify = False
     if q[3] != 0 and a[0] != 0:
-        # `msel_native_discrete`: integer labels, or float labels that are all whole numbers (strings have no C form)
-        stratify = _all_whole(a[0], q[1], q[0])
+        # `msel_native_discrete` / its flattened fallback (:1395-1415): integer labels, or float labels that are all
+        # whole numbers, over EVERY value of a 1-D or 2-D y (strings have no C form yet: SHARED NEED W1C TEXT arrays)
+        stratify = _all_whole(a[0], q[1], q[0] * max(q[7], 1))
     var keys = List[String]()
     var values = List[SchemaValue]()
     keys.append(String("n_splits"))
@@ -515,14 +501,31 @@ def _check_cv_op(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
     keys.append(String("shuffle"))
     values.append(SchemaValue(SCHEMA_VALUE_BOOL, 1.0 if shuffle else 0.0, String("")))
     if shuffle and f[4] == 0.0:
-        # `rs = random_state if shuffle else None` (:1416): a value the seed reader refuses is carried as text, which
-        # KFold's schema marks bad and refuses at the first draw in the same words
+        # `rs = random_state if shuffle else None` (:1416), the value AS GIVEN (audit p3-f8: the lane passed a bad one
+        # as the text "", so the splitter's get_params showed ''): KFold's schema marks a bool, a float or a str bad and
+        # refuses it at the first draw in `msel_seed_refusal`'s words
         keys.append(String("random_state"))
-        if f[5] != 0.0:
-            values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("")))
+        var given = Int(f[1])
+        if given == 1:
+            values.append(SchemaValue(SCHEMA_VALUE_BOOL, f[2], String("")))
+        elif given == 2:
+            values.append(SchemaValue(SCHEMA_VALUE_FLOAT, f[2], String("")))
+        elif given == 3:
+            values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, _lent_text(a[1], q[6])))
         else:
             values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(q[5]), String("")))
     return _mint_named(String("StratifiedKFold") if stratify else String("KFold"), keys, values)
+
+
+def _lent_text(address: Int, length: Int) -> String:
+    """A TEXT value the generic call lends by address and byte count (its `texts` rows), copied once."""
+    if address == 0 or length <= 0:
+        return String("")
+    var src = _U8P(unsafe_from_address=address)
+    var bytes = List[UInt8](capacity=length)
+    for i in range(length):  # small-loop(the bytes of one text value, once per call)
+        bytes.append(src[i])
+    return String(StringSlice(unsafe_from_utf8=Span(bytes)))
 
 
 # ---------------------------------------------------------------- 3, 4 the scorers
@@ -536,11 +539,7 @@ def _get_scorer_op(a: _IntP, q: _IntP) raises -> Int:
     if a[0] == 0:
         return 0  # None: the estimator's own score
     # the caller's name, lent by the generic call (its `texts` row: address and byte count), copied once
-    var src = _U8P(unsafe_from_address=a[0])
-    var bytes = List[UInt8](capacity=max(q[1], 1))
-    for i in range(q[1]):  # small-loop(the bytes of one scorer name)
-        bytes.append(src[i])
-    var name = String(StringSlice(unsafe_from_utf8=Span(bytes)))
+    var name = _lent_text(a[0], q[1])
     var spec = msel_named_scorer(name)
     var keys = List[String]()
     var values = List[SchemaValue]()
@@ -609,13 +608,17 @@ def _json_text(text: String) -> String:
     return "\"" + text + "\""
 
 
-def _descriptor_folds(a: _IntP, q: _IntP) raises -> _Folds:
+def _descriptor_folds(a: _IntP, q: _IntP) raises -> MselSides:
     """`msel_fold_source(cv, estimator, X, y, groups)` (bindings/msel_cv_door.mojo): cv None / int: the default
     folds (a classifier's stratified); a splitter handle: its split over X's rows, y and groups."""
     var n = q[0]
     var cv = q[6]
     var route = meta_route_entries().split
     if cv < MSEL_FN_HANDLE_FLOOR:
+        if a[2] != 0:
+            # `msel_fold_source` :175-179 (audit p3-f8: the lane read groups and ignored them here)
+            raise Error("mojolearn cross_val_score: groups is read only by a splitter passed as cv; the default "
+                + "unshuffled folds would ignore it, so it is refused (pass cv=<splitter with .split(X, y, groups)>)")
         var k = 5 if cv == 0 else cv
         if k < 2:
             raise Error("cv must specify at least two folds")
@@ -641,15 +644,7 @@ def _descriptor_folds(a: _IntP, q: _IntP) raises -> _Folds:
     var sides = msel_spec_sides(spec, n, codes, classes, groups)
     _ = len(held.codes)  # the plans and fills read the codes through their address
     _ = len(groups.codes)
-    var folds = _Folds()
-    for s in range(sides.splits()):  # driver-loop: over the splits (moved, not copied)
-        var train = List[Int64]()
-        var test = List[Int64]()
-        swap(train, sides.train[s])
-        swap(test, sides.test[s])
-        folds.train.append(train^)
-        folds.test.append(test^)
-    return folds^
+    return sides^  # audit p3-f8: the folds ARE the sides (the lane moved them into a second struct, split by split)
 
 
 def _split_descriptor_op(a: _IntP, q: _IntP) raises -> Int:
