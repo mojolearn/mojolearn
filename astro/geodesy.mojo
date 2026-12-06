@@ -156,9 +156,17 @@ def _deg_wrap180(x: Float32) -> Float32:
 @always_inline
 def _lon_wrap(x: Float32, deg: Bool) -> Float32:
     """An output longitude in the call's unit reduced to [-180, 180) degrees or [-pi, pi) radians: the one wrap of
-    every longitude this module answers (`vincenty_direct_item`, `from_local`); a word already inside is returned as
-    it is (compares only)."""
+    every longitude this module answers (`vincenty_direct_item`; `from_local` through `_lon_wrap_atan2`); a word
+    already inside is returned as it is (compares only)."""
     return _deg_wrap180(x) if deg else as_wrap_pi(x)
+
+
+@always_inline
+def _lon_wrap_atan2(x: Float32, deg: Bool) -> Float32:
+    """`_lon_wrap` into (-180, 180] degrees or (-pi, pi] radians, atan2's range, which pymap3d's enu2geodetic
+    answers in (lane audit-num, second pass, 2026-12-05: `_lon_wrap` sent an exact 180 to -180). The negation is
+    exact, so a word inside is returned as it is."""
+    return -_lon_wrap(-x, deg)
 
 
 @always_inline
@@ -298,7 +306,7 @@ def from_local(e: Float32, n: Float32, u: Float32, la0: Float32, lo0: Float32, h
         # the correction is added after ecef_to_geodetic's atan2, so near the antimeridian the sum can land one
         # float32 spacing past 180 degrees (pi): the final word is reduced (lane audit-num, 2026-12-05)
         o1 = as_a(lo1, _ang_out(as_q(pe, rp), deg))
-    o1 = _lon_wrap(o1, deg)
+    o1 = _lon_wrap_atan2(o1, deg)
     o2 = as_a(h, pu)
 
 
