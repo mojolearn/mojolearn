@@ -1015,6 +1015,10 @@ def class_lines(e):
             elif a.get("state"):
                 # ABI 11: handles wrapped in their class (mojolearn_estimator_result + mojolearn_estimator_class)
                 out.append("    %s = _StateAttribute(%r, %r)" % (a["name"], a["name"], doc))
+            elif a.get("result"):
+                # ABI 11 (audit-p3-e0b SHARED NEED B): a meta-estimator's RESULT attribute (cv_results_, best_params_,
+                # best_score_, named_estimators_, ...) read through mojolearn_estimator_result, every field by name
+                out.append("    %s = _ResultAttribute(%r, %r)" % (a["name"], a["name"], doc))
             elif a.get("compose"):
                 fields, cparams = compose_fields(a, by_attribute)
                 out.append("    %s = _Compose(%r, %s, %s, %r)" % (a["name"], a["name"], py_value(fields),
@@ -1073,7 +1077,7 @@ def estimators_py(manifest):
     out += offer.header_lines(left, "#")
     out += ['"""The estimators of mojolearn_capi (generated from the Mojolearn core\'s schema)."""', "",
             "from ._runtime import (_REQUIRED, _Attribute, _Compose, _Estimator, _Method, _NoneAttribute,  # noqa: F401",
-            "                       _StateAttribute, _Unavailable, _columns, _given)", "",
+            "                       _ResultAttribute, _StateAttribute, _Unavailable, _columns, _given)", "",
             "_INF = float(\"inf\")", "_NAN = float(\"nan\")", ""]
     slots = []
     functions_of = {}  # estimator -> its methods' module-level forms ("python_function")

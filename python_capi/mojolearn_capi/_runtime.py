@@ -1648,6 +1648,24 @@ class _StateAttribute(_Attribute):
         return value
 
 
+class _ResultAttribute(_Attribute):
+    """A meta-estimator's RESULT attribute (ABI 11, audit-p3-e0b SHARED NEED B: a search's cv_results_, best_params_,
+    best_index_, best_score_; named_estimators_, ...): read through mojolearn_estimator_result at its first read after a
+    fit (`_read_result`), then kept as any fitted attribute."""
+
+    def __init__(self, name, doc=""):
+        super().__init__(name, 0, -1, doc)
+
+    def __get__(self, obj, cls=None):
+        if obj is None:
+            return self
+        value = obj._read_result(self.key)
+        d = obj.__dict__
+        d[self.name] = value
+        d["_cached"].append(self.name)
+        return value
+
+
 class _NoneAttribute:
     """A fitted attribute that is always Python's None (the manifest's "none": true): no C call."""
 
@@ -2816,6 +2834,62 @@ class _Estimator:
             raise
         return out if rank else (out[0] if out else None)
 
+    def _read_result(self, key):
+        """A meta-estimator's RESULT attribute (ABI 11 mojolearn_estimator_result): its fields read by name, the
+        RESULT freed. One field named as the attribute: its value (best_score_, best_index_); state handles beside a
+        "family" field: each wrapped in its class (a list, or a dict by the RESULT's TEXT names: named_estimators_);
+        else a dict {field: value} (cv_results_, best_params_). Every handle is a new state: one the wrapping did not
+        take is freed here, never leaked."""
+        d = self.__dict__
+        result = c_int64(0)
+        with d["_lock"]:
+            rc = _estimator_result(self._live(), key, byref(result))
+            text = _text_of_error("estimator_result", rc) if rc else None
+        if text is not None:
+            raise _exception(text)
+        handles = families = label_values = None
+        rank = 0
+        try:
+            names = _result_names(result.value)
+            hkey = None
+            if "family" in names:
+                # the state handles: the attribute's own field, else the one int64 field beside "family"
+                handle_fields = [n for n in names if n != "family"
+                                 and _result_dtype(result.value, n) in (DTYPE_I64, DTYPE_ESTIMATOR)]
+                name = key.decode("utf-8")
+                hkey = name if name in handle_fields else (handle_fields[0] if len(handle_fields) == 1 else None)
+            if hkey is not None:
+                rank, handles = _result_int64s(result.value, hkey.encode("utf-8"))
+                _r, families = _result_int64s(result.value, b"family")
+                labels = [n for n in names if n not in (hkey, "family")
+                          and _result_dtype(result.value, n) == DTYPE_TEXT]
+                label_values = _result_field(result.value, labels[0]) if len(labels) == 1 else None
+                fields = None
+            else:
+                fields = {n: _result_field(result.value, n) for n in names}
+        except BaseException:
+            if handles is not None and families is not None:
+                for h, fam in zip(handles, families):
+                    _member_free(fam, h)  # read, never wrapped: freed here
+            raise
+        finally:
+            _result_free(result.value)
+        if fields is not None:
+            name = key.decode("utf-8")
+            return fields[name] if list(fields) == [name] else fields
+        lent = d["_lent"]
+        out = []
+        try:
+            for h, fam in zip(handles, families):
+                out.append(_wrap_state(fam, h, lent=dict(lent) if lent else None))
+        except BaseException:
+            for h, fam in list(zip(handles, families))[len(out) + 1:]:
+                _member_free(fam, h)
+            raise
+        if label_values is not None and len(label_values) == len(out):
+            return dict(zip([str(v) for v in label_values], out))
+        return out if rank else (out[0] if out else None)
+
     def _result_object(self, slot, returned):
         """The result object of a method that answers one (the manifest's "result_object": STL's fit returns
         DecomposeResult): its fields are the named fitted attributes, each read once by name now; `returned` (what
@@ -3555,6 +3629,15 @@ def _result_warnings(result):
             _raise("result_notice", rc)
         found.append((buf.raw[:length.value].decode("utf-8"), _warning_class(category.value)))
         i += 1
+
+
+def _result_dtype(result, name):
+    """The stored dtype of a RESULT field (one sizing read, nothing copied)."""
+    rows, cols, dtype = c_int64(), c_int64(), c_int64()
+    rc = _result_get(result, name.encode("utf-8"), None, 0, -1, byref(rows), byref(cols), byref(dtype))
+    if rc:
+        _raise("result_get", rc)
+    return dtype.value
 
 
 def _result_names(result):
