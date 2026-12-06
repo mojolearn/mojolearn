@@ -196,12 +196,13 @@ def _rr(c: OracleCase) raises -> List[List[Float64]]:
     var k = c.word("K", 0)
     var seconds = c.word("UNITS", 0) == 1
     var fs = c.real("FS", 0.0)
-    var lo = c.real("MIN_RR", 0.0)
+    var lo = c.real("MIN_RR", -1.0)
     var hi = c.real("MAX_RR", -1.0)
     var beats = _i32(c.ins[0].wide)
     var rr = List[Float64](length=max(m * k, 1), fill=0.0)
     var counts = List[Int32](length=max(m, 1), fill=Int32(0))
-    rr_host(m, Int(beats.unsafe_ptr()), k, fs, seconds, lo, lo > 0.0, hi, hi > 0.0, Int(rr.unsafe_ptr()),
+    # the C form's stand-ins: MIN_RR -1 and MAX_RR -1 are None (ecg/ecg_entry.mojo: min_rr >= 0, max_rr > 0 given)
+    rr_host(m, Int(beats.unsafe_ptr()), k, fs, seconds, lo, lo >= 0.0, hi, hi > 0.0, Int(rr.unsafe_ptr()),
             Int(counts.unsafe_ptr()))
     var hr = List[Float64](length=max(m, 1), fill=0.0)
     mean_hr_host(m, Int(rr.unsafe_ptr()), k, fs, seconds, 0.0, False, -1.0, False, Int(hr.unsafe_ptr()))

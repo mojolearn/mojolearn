@@ -30,7 +30,7 @@ The family's words (one op per endpoint):
   fn, sensitivity, positive predictivity, false positive rate (M each), matching_sample_nums (M x A).
 - BIO_OP_CORRECT: M, N, K, RADIUS, SMOOTH, DIR (0 up, 1 down, 2 both, 3 compare); slots sig (in: float32, M x N),
   peaks (in64, M x K). Outputs: the corrected peaks (M x K).
-- BIO_OP_RR: M, K, UNITS (0 samples, 1 seconds), floats FS, MIN_RR (0: none), MAX_RR (-1: none); slot the beats
+- BIO_OP_RR: M, K, UNITS (0 samples, 1 seconds), floats FS, MIN_RR (-1: none), MAX_RR (-1: none); slot the beats
   (in64, M x K). Outputs: rr (M x K, NaN padded), mean_hr (M).
 - BIO_OP_DETECT: M, N, A (reference beats, -1 padded), WINDOW, floats FS; slots sig (in: float32, M x N), ref
   (in64, M x A). Outputs: the sensitivity and positive predictivity of the detections against the reference
@@ -292,12 +292,38 @@ def gen_combat():
 # ---------------------------------------------------------------- wfdb processing
 
 
+class LicensedFixture(Fixture):
+    """A fixture whose stored file carries a licence notice as '#' comment lines right after the GENERATED line
+    (the oracle grammar skips '#' lines): for fixtures that store third-party data."""
+
+    def __init__(self, family, endpoint, reference, call, regenerate, notice):
+        super().__init__(family, endpoint, reference, call, regenerate)
+        self.notice = list(notice)
+
+    def text(self):
+        first, rest = super().text().split("\n", 1)
+        return "\n".join([first] + ["# " + line for line in self.notice]) + "\n" + rest
+
+
+# The MIT-BIH Arrhythmia Database's terms, as its PhysioNet page states them (physionet.org/content/mitdb/1.0.0/,
+# read 2026-12-06): open access under the Open Data Commons Attribution License v1.0; attribution and citation.
+MITDB_NOTICE = (
+    "THIRD-PARTY DATA: the signal excerpts and beat annotations of the cases below are from the MIT-BIH Arrhythmia",
+    "Database (George Moody and Roger Mark, version 1.0.0, PhysioNet, 2005, https://doi.org/10.13026/C2F305),",
+    "open access under the Open Data Commons Attribution License v1.0",
+    "(https://physionet.org/content/mitdb/view-license/1.0.0/). Attribution: Moody GB, Mark RG. The impact of the",
+    "MIT-BIH Arrhythmia Database. IEEE Eng in Med and Biol 20(3):45-50 (May-June 2001),",
+    "https://doi.org/10.1109/51.932724. Excerpts: records 100, 105, 119 and 208, lead 0, the first 30 seconds",
+    "(rounded to float32), and their beat annotations (beats within 0.5 s of either end left out).",
+)
+
+
 def gen_compare():
     import wfdb
     from wfdb.processing import compare_annotations
     fix = fx("compare_annotations", f"wfdb {wfdb.__version__} processing.compare_annotations(ref_sample,"
-             " test_sample, window_width): tp, fp, fn, specificity (= tp / n_ref), positive_predictivity,"
-             " false_positive_rate, matching_sample_nums",
+             " test_sample, window_width): tp, fp, fn, sensitivity (= tp / n_ref), positive_predictivity,"
+             " fp / n_test (the false positive rate, from wfdb's counts), matching_sample_nums",
              "mojolearn.ecg.compare_annotations(ref_sample, test_sample, window_width)")
     r = rng("compare")
     refs, tests = [], []
@@ -312,25 +338,35 @@ def gen_compare():
     # a contested case: two reference beats close to one test beat
     refs.append(np.array([100, 130, 400, 700]))
     tests.append(np.array([118, 405, 690, 1000]))
+    # an exact-window pair (|diff| == window: no match) and a test beat two contested reference beats could take
+    refs.append(np.array([100, 300, 520]))
+    tests.append(np.array([120, 319, 700]))
+    refs.append(np.array([100, 108, 116, 124]))
+    tests.append(np.array([100, 125]))
     window = 20
-    a, b = max(map(len, refs)), max(map(len, tests))
-    c = fix.case("batched").op("BIO_OP_COMPARE").items(len(refs)).word("M", len(refs)).word("A", a).word("B", b)
-    c.word("WINDOW", window).input64(padded(refs, a), a).input64(padded(tests, b), b)
-    outs = [[], [], [], [], [], []]
-    matching = []
-    for ref, test in zip(refs, tests):
-        cmp = compare_annotations(ref, test, window)
-        outs[0].append(cmp.tp)
-        outs[1].append(cmp.fp)
-        outs[2].append(cmp.fn)
-        outs[3].append(cmp.specificity)
-        outs[4].append(cmp.positive_predictivity)
-        outs[5].append(cmp.false_positive_rate)
-        matching.append(cmp.matching_sample_nums)
-    for o in outs:
-        c.output(o, 1, 1e-15, 0.0)
-    c.output(padded(matching, a), a, 0.0, 0.0)
-    c.why("exact: integer matching and ratios of counts")
+
+    def case(name, refs, tests, window):
+        a, b = max(map(len, refs)), max(map(len, tests))
+        c = fix.case(name).op("BIO_OP_COMPARE").items(len(refs)).word("M", len(refs)).word("A", a).word("B", b)
+        c.word("WINDOW", window).input64(padded(refs, a), a).input64(padded(tests, b), b)
+        outs = [[], [], [], [], [], []]
+        matching = []
+        for ref, test in zip(refs, tests):
+            cmp = compare_annotations(ref, test, window)
+            outs[0].append(cmp.tp)
+            outs[1].append(cmp.fp)
+            outs[2].append(cmp.fn)
+            outs[3].append(cmp.sensitivity)
+            outs[4].append(cmp.positive_predictivity)
+            outs[5].append(cmp.fp / cmp.n_test if cmp.n_test else float("nan"))
+            matching.append(cmp.matching_sample_nums)
+        for o in outs:
+            c.output(o, 1, 1e-15, 0.0)
+        c.output(padded(matching, a), a, 0.0, 0.0)
+        c.why("exact: integer matching and ratios of counts")
+
+    case("batched", refs, tests, window)
+    case("wide_window", refs[-1:], tests[-1:], 30)
     return fix
 
 
@@ -361,6 +397,23 @@ def gen_correct():
         c.word("RADIUS", 25).word("SMOOTH", 60).word("DIR", code)
         c.input(np.array(sigs), n).input64(padded(peaks, k), k).output(padded(outs, k), k, 0.0, 0.0)
         c.why("exact sample indices: the smoothed signal's extrema are well separated (float32 words on both sides)")
+    # the window's ends: a peak closer than search_radius to the start (wfdb's early-peak rule) and one whose
+    # window reaches the last sample
+    true = np.r_[10, np.arange(300, n - 300, 280), n - 6]
+    sig = 0.2 * np.sin(2 * np.pi * t / 900.0) + r.normal(0.0, 0.01, n)
+    for p0 in true:
+        sig += np.exp(-0.5 * ((t - p0) / 4.0) ** 2)
+    sig = f32(sig)
+    guess = true + r.integers(-15, 16, len(true))
+    guess[0] = 3
+    guess[-1] = n - 20
+    k = len(guess)
+    c = fix.case("window_ends").op("BIO_OP_CORRECT").items(1).word("M", 1).word("N", n).word("K", k)
+    c.word("RADIUS", 25).word("SMOOTH", 60).word("DIR", 0)
+    c.input(sig[None, :], n).input64(guess[None, :].astype(float), k)
+    c.output(np.asarray(correct_peaks(sig, guess, search_radius=25, smooth_window_size=60, peak_dir="up"))[None, :],
+             k, 0.0, 0.0)
+    c.why("exact sample indices at both ends of the signal (wfdb 6.x shift_peaks' window [i - r, i + r])")
     return fix
 
 
@@ -373,14 +426,18 @@ def gen_rr():
     fs = 360.0
     beats = [np.cumsum(r.integers(200, 420, 40)) for _ in range(3)]
     k = max(map(len, beats))
-    for name, units, lo, hi in (("samples", "samples", None, None), ("seconds_bounded", "seconds", 0.6, 1.1)):
+    # bounds equal to intervals that occur (wfdb keeps rr > min_rr and rr < max_rr: the equal ones are dropped)
+    d0 = np.sort(np.diff(beats[0]))
+    for name, units, lo, hi in (("samples", "samples", None, None), ("seconds_bounded", "seconds", 0.6, 1.1),
+                                ("bounds_on_intervals", "samples", float(d0[5]), float(d0[-5])),
+                                ("min_zero", "samples", 0.0, None)):
         rrs, hrs = [], []
         for b in beats:
             rr = calc_rr(b, fs=fs, min_rr=lo, max_rr=hi, rr_units=units)
             rrs.append(rr)
             hrs.append(calc_mean_hr(rr, fs=fs, rr_units=units))
         c = fix.case(name).op("BIO_OP_RR").items(3).word("M", 3).word("K", k).word("UNITS", int(units == "seconds"))
-        c.float("FS", fs).float("MIN_RR", 0.0 if lo is None else lo).float("MAX_RR", -1.0 if hi is None else hi)
+        c.float("FS", fs).float("MIN_RR", -1.0 if lo is None else lo).float("MAX_RR", -1.0 if hi is None else hi)
         c.input64(padded(beats, k), k)
         rr_tab = np.full((3, k), np.nan)
         for i, rr in enumerate(rrs):
@@ -393,13 +450,17 @@ def gen_rr():
 def gen_detect():
     import wfdb
     from wfdb import processing
-    fix = fx("pan_tompkins_detect", f"wfdb {wfdb.__version__} rdrecord / rdann of the MIT-BIH Arrhythmia Database"
-             " (PhysioNet mitdb 1.0.0), the expert beat annotations as the reference; wfdb's XQRS on the same"
-             " excerpt for the record (its statistics in `why`)",
-             "mojolearn.ecg.pan_tompkins_detect(sig, fs); compare_annotations(ref, detected, 0.15 * fs)")
+    fix = LicensedFixture(
+        FAMILY, "mojolearn.pan_tompkins_detect",
+        f"wfdb {wfdb.__version__} rdrecord / rdann of the MIT-BIH Arrhythmia Database (PhysioNet mitdb 1.0.0), the"
+        " expert beat annotations as the reference; wfdb's XQRS on the same excerpt for the record (its statistics"
+        " in `why`)",
+        "mojolearn.ecg.pan_tompkins_detect(sig, fs); compare_annotations(ref, detected, 0.15 * fs)", REGEN,
+        MITDB_NOTICE)
     beat_symbols = set("NLRBAaJSVrFejnE/fQ?")
     for record in ("100", "105", "119", "208"):
-        sampto = 360 * 60
+        # a small excerpt (30 s: the 2 s learning phase and some 35 beats) keeps the stored fixture small
+        sampto = 360 * 30
         rec = wfdb.rdrecord(record, pn_dir="mitdb", sampto=sampto)
         ann = wfdb.rdann(record, "atr", pn_dir="mitdb", sampto=sampto)
         fs = float(rec.fs)
@@ -414,7 +475,7 @@ def gen_detect():
         c.word("A", len(ref)).word("WINDOW", window).float("FS", fs)
         c.input(sig[None, :], len(sig)).input64(ref[None, :].astype(float), len(ref))
         c.output([1.0], 1, 0.0, 0.03).output([1.0], 1, 0.0, 0.03).output([0.0], 1, 0.0, 0.04 * fs)
-        c.why(f"record {record}, lead 0, the first minute (beats within 0.5 s of either end left out): sensitivity"
+        c.why(f"record {record}, lead 0, the first 30 s (beats within 0.5 s of either end left out): sensitivity"
               f" and positive predictivity within 0.03 of 1 and the mean timing error within 40 ms; wfdb's XQRS on"
               f" this excerpt: sensitivity {xcmp.specificity:.4f}, positive predictivity"
               f" {xcmp.positive_predictivity:.4f}")

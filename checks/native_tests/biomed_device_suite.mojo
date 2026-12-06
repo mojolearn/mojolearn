@@ -17,8 +17,9 @@ from survival.cox_path import CoxPathSpec, cox_path_host
 from survival.cox_path_device import cox_path_device
 from combat.combat_work import CombatSpec
 from combat.combat import combat_fit, combat_transform
-from ecg.qrs import pt_design, pt_detect_host
-from ecg.qrs_device import pt_detect_device
+from ecg.qrs import pt_design, pt_detect_host, correct_peaks_host, compare_host
+from ecg.qrs_device import pt_detect_device, correct_peaks_device, compare_device
+from ecg.qrs_body import CMP_WORDS, CP_COMPARE
 
 
 def _p(values: List[Float64]) -> F64P:
@@ -58,6 +59,45 @@ def check_ecg_columns() raises:
                 + " beats, the host " + String(hc[line]))
     for i in range(m * n):  # small-loop(every index word)
         require(hb[i] == db[i], "beat word " + String(i) + " differs between the columns")
+    # correct_peaks and compare_annotations on both columns: the detected beats moved 5 samples off, corrected back
+    # ('compare'), then matched against the detections
+    var k = 0
+    for line in range(m):  # small-loop(the lines' beat counts)
+        k = max(k, Int(hc[line]))
+    var guess = List[Int32](length=max(m * k, 1), fill=Int32(-1))
+    for line in range(m):  # small-loop(the lines)
+        for q in range(Int(hc[line])):
+            guess[line * k + q] = hb[line * n + q] - Int32(5) if hb[line * n + q] >= 5 else hb[line * n + q]
+    var hcp = List[Int32](length=max(m * k, 1), fill=Int32(-1))
+    var dcp = List[Int32](length=max(m * k, 1), fill=Int32(-1))
+    correct_peaks_host(Int(sig.unsafe_ptr()), m, n, Int(guess.unsafe_ptr()), k, 20, 50, CP_COMPARE,
+                       Int(hcp.unsafe_ptr()))
+    correct_peaks_device(Int(sig.unsafe_ptr()), m, n, Int(guess.unsafe_ptr()), k, 20, 50, CP_COMPARE,
+                         Int(dcp.unsafe_ptr()))
+    for i in range(m * k):  # small-loop(every corrected index)
+        require(hcp[i] == dcp[i], "corrected peak word " + String(i) + " differs between the columns")
+    var hm = List[Int32](length=max(m * k, 1), fill=Int32(-1))
+    var dm = List[Int32](length=max(m * k, 1), fill=Int32(-1))
+    var hs = List[List[Float64]]()
+    var ds = List[List[Float64]]()
+    var ha = List[Int]()
+    var da = List[Int]()
+    for j in range(CMP_WORDS):  # small-loop(the statistics' buffers)
+        hs.append(List[Float64](length=m, fill=0.0))
+        ds.append(List[Float64](length=m, fill=0.0))
+    for j in range(CMP_WORDS):  # small-loop(their addresses)
+        ha.append(Int(hs[j].unsafe_ptr()))
+        da.append(Int(ds[j].unsafe_ptr()))
+    compare_host(m, Int(hcp.unsafe_ptr()), k, Int(guess.unsafe_ptr()), k, 10, Int(hm.unsafe_ptr()), ha)
+    compare_device(m, Int(hcp.unsafe_ptr()), k, Int(guess.unsafe_ptr()), k, 10, Int(dm.unsafe_ptr()), da)
+    for i in range(m * k):  # small-loop(every matching word)
+        require(hm[i] == dm[i], "matching word " + String(i) + " differs between the columns")
+    for j in range(CMP_WORDS):  # small-loop(the statistics)
+        for line in range(m):
+            var a = hs[j][line]
+            var b = ds[j][line]
+            require(a == b or (a != a and b != b), "statistic " + String(j) + " of line " + String(line)
+                    + " differs between the columns")
 
 
 def _combat_table() -> List[Float32]:

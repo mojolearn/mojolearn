@@ -18,7 +18,8 @@ padded with -1 after each line's last index; statistics float64):
                           i: 0 m, 1 a, 2 b, 3 window_width
   3 calc_rr               a: 0 qrs_locs (m x k), 1 rr out (m x k float64, NaN padded), 2 counts out (m)
                           i: 0 m, 1 k, 2 rr_units (0 samples, 1 seconds)
-                          f: 0 fs (0: None), 1 min_rr (0: None), 2 max_rr (-1: None): a bound applies when positive
+                          f: 0 fs (0: None), 1 min_rr (-1: None; given values are >= 0, so 0 is a bound, as
+                          wfdb's `rr[rr > 0]`), 2 max_rr (-1: None; given values are > 0)
   4 calc_mean_hr          a: 0 rr (m x k float64, NaN padded), 1 mean heart rate out (m)
                           i: 0 m, 1 k, 2 rr_units                                         f: as calc_rr
   5 hrv_time_domain       a: 0 qrs_locs (m x k), 1 .. 6 the measures out (m each): mean_nn, sdnn, rmssd, sdsd,
@@ -28,7 +29,8 @@ Every refusal is the native error sink's text, in the public words.
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from ecg.qrs import (
-    pt_design, pt_detect_host, correct_peaks_host, compare_host, rr_host, mean_hr_host, hrv_host,
+    pt_design, pt_detect_host, correct_peaks_host, compare_host, rr_host, mean_hr_host, hrv_host, ecg_rows_check,
+    ECG_MONOTONE_TEXT, ECG_PEAK_RANGE_TEXT,
 )
 from ecg.qrs_body import CMP_WORDS, HRV_WORDS
 
@@ -59,14 +61,21 @@ def ecg_blocks(a: _IntP, first: Int, count: Int) raises -> List[Int]:
     return out^
 
 
-def ecg_check(operation: Int, q: _IntP, f: _F64P) raises:
-    """The refusals every column makes before its work (wfdb's and scipy's words where they have them)."""
+def ecg_check(operation: Int, a: _IntP, q: _IntP, f: _F64P) raises:
+    """The refusals every column makes before its work (wfdb's and scipy's words where they have them), on the
+    caller's host buffers, once per call."""
     if operation == ECG_OP_DETECT:
         if q[0] < 1 or q[1] < 1:
             raise Error("ValueError: pan_tompkins_detect: sig must hold at least one sample on each line")
+    elif operation == ECG_OP_CORRECT:
+        # numpy's empty argmax: a peak whose window [ind - r, ind + r] starts past the signal
+        if q[3] >= 1:
+            ecg_rows_check(a[1], q[0], q[2], q[1] + q[3], False, ECG_PEAK_RANGE_TEXT)
     elif operation == ECG_OP_COMPARE:
         if q[3] < 1:
             raise Error("ValueError: compare_annotations: window_width must be a positive number of samples")
+        ecg_rows_check(a[0], q[0], q[1], -1, True, ECG_MONOTONE_TEXT)
+        ecg_rows_check(a[1], q[0], q[2], -1, True, ECG_MONOTONE_TEXT)
     elif operation == ECG_OP_RR or operation == ECG_OP_MEAN_HR or operation == ECG_OP_HRV:
         var seconds = operation != ECG_OP_HRV and q[2] == 1
         # fs converts samples to seconds: calc_rr needs it for rr_units='seconds', calc_mean_hr for 'samples'
@@ -86,7 +95,7 @@ def ecg_host_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf:
         var a = _IntP(unsafe_from_address=aa)
         var q = _IntP(unsafe_from_address=pp)
         var f = _F64P(unsafe_from_address=ff)
-        ecg_check(operation, q, f)
+        ecg_check(operation, a, q, f)
         if operation == ECG_OP_DETECT:
             var design = pt_design(f[0], f[1], f[2], q[2], q[1])
             pt_detect_host(a[0], q[0], q[1], f[0], design, a[1], a[2])
@@ -95,9 +104,9 @@ def ecg_host_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf:
         elif operation == ECG_OP_COMPARE:
             compare_host(q[0], a[0], q[1], a[1], q[2], q[3], a[2], ecg_blocks(a, 3, CMP_WORDS))
         elif operation == ECG_OP_RR:
-            rr_host(q[0], a[0], q[1], f[0], q[2] == 1, f[1], f[1] > 0.0, f[2], f[2] > 0.0, a[1], a[2])
+            rr_host(q[0], a[0], q[1], f[0], q[2] == 1, f[1], f[1] >= 0.0, f[2], f[2] > 0.0, a[1], a[2])
         elif operation == ECG_OP_MEAN_HR:
-            mean_hr_host(q[0], a[0], q[1], f[0], q[2] == 1, f[1], f[1] > 0.0, f[2], f[2] > 0.0, a[1])
+            mean_hr_host(q[0], a[0], q[1], f[0], q[2] == 1, f[1], f[1] >= 0.0, f[2], f[2] > 0.0, a[1])
         elif operation == ECG_OP_HRV:
             hrv_host(q[0], a[0], q[1], f[0], ecg_blocks(a, 1, HRV_WORDS))
         else:

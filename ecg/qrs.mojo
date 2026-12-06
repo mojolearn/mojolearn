@@ -29,9 +29,44 @@ from signal.design import iir_design, zpk2sos, sosfilt_zi_design, BT_BANDPASS, F
 from signal.sig_decide import sig_sos_ntaps
 from ecg.qrs_body import (
     IP32, W64, CP_UP, CP_DOWN, CP_BOTH, CP_COMPARE, CMP_WORDS, HRV_WORDS, pt_derivative_point, pt_square_point,
-    pt_integrate_point, pt_line_body, cp_smooth_point, cp_shift_point, cp_lead_count, cp_line_choose, cmp_line_body,
+    pt_integrate_point, pt_line_body, cp_smooth_point, cp_shift_point, cp_line_choose, cmp_line_body,
     rr_line_body, mean_hr_line_body, hrv_line_body,
 )
+
+#: The words of wfdb's refusals of index tables (compare_annotations' Comparator.__init__; numpy's empty argmax in
+#: correct_peaks' shift_peaks when a peak's window starts past the signal).
+comptime ECG_MONOTONE_TEXT = "ValueError: The sample locations must be monotonically increasing"
+comptime ECG_PEAK_RANGE_TEXT = "ValueError: attempt to get argmax of an empty sequence (a peak index is search_radius or more samples past the end of the signal)"
+
+
+def ecg_rows_check(rows: Int, m: Int, cap: Int, limit: Int, monotone: Bool, text: String) raises:
+    """Admission of an m x cap index table (each row's indices up to its first -1): with `monotone`, no index below
+    the one before it (wfdb refuses a decreasing location; equal ones are allowed); with `limit` >= 0, every index
+    below `limit`. One flag per line across the host cores, then one look at the m flags; once per call, on the
+    caller's host buffer, before either column's work."""
+    var rp = _ip(rows)
+    var flags = List[Int8](length=max(m, 1), fill=Int8(0))
+    var fp = MutPointer[Int8, MutUntrackedOrigin](unsafe_from_address=Int(flags.unsafe_ptr()))
+    var l_par = _cells(m, m * cap)
+    var l_units = l_par[0]
+    var l_chunk = l_par[1]
+
+    def lines(unit: Int) {imm m, imm cap, imm limit, imm monotone, imm l_chunk, imm rp, imm fp}:
+        for line in range(unit * l_chunk, min((unit + 1) * l_chunk, m)):  # this task's lines
+            for q in range(cap):  # the line's indices, up to its first -1
+                var v = Int(rp[line * cap + q])
+                if v < 0:
+                    break
+                if (monotone and q > 0 and v < Int(rp[line * cap + q - 1])) or (limit >= 0 and v >= limit):
+                    fp[line] = Int8(1)
+                    break
+
+    if m > 0 and cap > 0:
+        host_parallelize(lines, l_units)
+    for line in range(m):  # small-loop(m line flags: the refusal is one per call)
+        if flags[line] != 0:
+            raise Error(text)
+    _ = len(flags)
 
 
 struct PtDesign(Copyable, Movable):
@@ -154,9 +189,9 @@ def pt_detect_host(sig: Int, m: Int, n: Int, fs: Float64, design: PtDesign, beat
     var cp = _ip(counts)
     var fs32 = Float32(fs)
 
-    def decide(unit: Int) {imm m, imm n, imm l_chunk, imm fs32, imm fp, imm mp, imm bp_, imm wsp, imm cp}:
+    def decide(unit: Int) {imm m, imm n, imm l_chunk, imm fs32, imm fp, imm dp_, imm mp, imm bp_, imm wsp, imm cp}:
         for line in range(unit * l_chunk, min((unit + 1) * l_chunk, m)):  # this task's lines (serial decisions)
-            pt_line_body(line, n, fs32, fp, mp, bp_, wsp, cp, n)
+            pt_line_body(line, n, fs32, fp, dp_, mp, bp_, wsp, cp, n)
 
     host_parallelize(decide, l_units)
     _ = len(filt)
@@ -193,26 +228,21 @@ def correct_peaks_host(sig: Int, m: Int, n: Int, peaks: Int, k: Int, radius: Int
 
     host_parallelize(smooth_cells, c_units)
     var pk = _ip(peaks)
-    var leads = List[Int](length=max(m, 1), fill=0)
-    for line in range(m):  # small-loop(lines: wfdb's leading-peak count, which stops at the first far peak)
-        leads[line] = cp_lead_count(pk, line, k, radius)
     var up = List[Int32](length=max(m * k, 1), fill=Int32(0))
     var down = List[Int32](length=max(m * k, 1), fill=Int32(0))
     var both = List[Int32](length=max(m * k, 1), fill=Int32(0))
     var upp = _ip(Int(up.unsafe_ptr()))
     var dnp = _ip(Int(down.unsafe_ptr()))
     var bop = _ip(Int(both.unsafe_ptr()))
-    var lp = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=Int(leads.unsafe_ptr()))
     var cells = m * k
     var p_par = _cells(cells, cells * 2 * radius)
     var p_units = p_par[0]
     var p_chunk = p_par[1]
 
-    def shifts(unit: Int) {imm cells, imm k, imm n, imm p_chunk, imm yp, imm pk, imm radius, imm lp, imm upp, imm dnp,
+    def shifts(unit: Int) {imm cells, imm k, imm n, imm p_chunk, imm yp, imm pk, imm radius, imm upp, imm dnp,
                            imm bop}:
         for cell in range(unit * p_chunk, min((unit + 1) * p_chunk, cells)):  # this task's (line, peak) cells
-            var line = cell // k
-            cp_shift_point(yp, pk, line, cell % k, k, n, radius, lp[line], upp, dnp, bop)
+            cp_shift_point(yp, pk, cell // k, cell % k, k, n, radius, upp, dnp, bop)
 
     if cells > 0:
         host_parallelize(shifts, p_units)
@@ -228,7 +258,6 @@ def correct_peaks_host(sig: Int, m: Int, n: Int, peaks: Int, k: Int, radius: Int
 
     host_parallelize(choose, l_units)
     _ = len(y)
-    _ = len(leads)
     _ = len(up)
     _ = len(down)
     _ = len(both)

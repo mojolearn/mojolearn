@@ -9,39 +9,58 @@ THE LAYOUT: m lines (recordings or leads) of n samples, row-major (`line * n + t
 line's indices left-aligned in its row of `cap` words, then -1 (the C form's batched spelling of wfdb's per-record
 index arrays: an index is never negative, so -1 ends a row).
 
-PAN-TOMPKINS (Pan and Tompkins 1985, as H. Sedghamiz's widely used implementation of it states the decisions; the
-band-pass is the signal family's Butterworth sosfiltfilt, signal/sig_body.mojo `sosfiltfilt_line`):
-  derivative   d_t = ((2 f_{t+1} + f_{t+2}) - (f_{t-2} + 2 f_{t-1})) fs / 8, zero outside the line (centred: no delay)
+PAN-TOMPKINS (Pan J, Tompkins WJ. A real-time QRS detection algorithm. IEEE Trans Biomed Eng 32(3):230-236, 1985),
+every window from fs (the paper's constants are times; nothing assumes 200 Hz):
+  band-pass    5-15 Hz (lowcut / highcut), the signal family's Butterworth applied forward and backward
+               (signal/sig_body.mojo `sosfiltfilt_line`). THE PAPER'S FORM DIFFERS HERE: its integer-coefficient
+               low-pass and high-pass at 200 Hz are causal (a fixed delay); the zero-phase Butterworth has no delay at
+               any fs, so beat positions need no delay correction
+  derivative   d_t = ((2 f_{t+1} + f_{t+2}) - (f_{t-2} + 2 f_{t-1})) fs / 8, zero outside the line (the paper's
+               five-point derivative, centred: no delay)
   squaring     s_t = d_t^2
   integration  w_t = (sum_{k = t - W/2}^{t + (W-1)/2} s_k) / W, W = round(0.150 fs), zero outside (numpy's
-               convolve(..., 'same'): centred)
-  candidates   the local maxima of w (w_{t-1} < w_t >= w_{t+1}), at least round(0.200 fs) apart (the larger of two
-               closer candidates is kept: the refractory period)
-  thresholds   (`pt_line_body`) learned on the first two seconds (signal: max / 3, noise: mean / 2) on w and on the
-               band-passed signal f; updated per candidate with weights 0.125 (signal and noise levels), 0.25 after a
-               search-back; THR = NOISE + 0.25 |SIGNAL - NOISE|, THR_NOISE = THR / 2; a candidate at or above THR is
-               a beat unless it is within 360 ms of the previous beat with less than half its maximal slope (a T
-               wave); an RR outside [0.92, 1.16] of the mean of the last eight halves the thresholds; when no beat
-               came for 1.66 mean RR, the largest candidate of the gap above the noise threshold is taken (search-back)
-  the beat     the sample of largest |f| in the 150 ms window CENTRED on the integrator's peak (the band-passed R
-               peak; the reference implementation's causal integrator lags by half its width, so it searches the
-               150 ms BEFORE its peak: the same samples)
-The reference implementation divides the band-passed signal and the derivative by their maxima: a positive scaling,
-under which every decision above is unchanged, so it is not done. It takes the signed maximum of the band-passed
-signal; the absolute value here also finds a QRS of negative polarity (wfdb's correct_peaks picks the direction
-afterwards). The candidates' order, the RR history and the
-thresholds are SERIAL BY NATURE (each decision reads the previous ones): one line per task item or device thread.
+               convolve(..., 'same'): centred); each window summed ascending, so the words are the same on every column
+THE DECISIONS (`pt_line_body`), the paper's section "Decision rules", both signal sets:
+  candidates   the local maxima of w (w_{t-1} < w_t >= w_{t+1}); of two closer than the 200 ms refractory period the
+               larger is kept, so no two decisions are closer than 200 ms
+  learning     phase 1: the first two seconds set SPKI = max(w) / 3, NPKI = mean(w) / 2 and SPKF, NPKF likewise on
+               |f|; phase 2: RR AVERAGE1 and 2 start at the second beat
+  thresholds   THRESHOLD I1 = NPKI + 0.25 (SPKI - NPKI), I2 = 0.5 I1; F1, F2 likewise from SPKF, NPKF. A candidate
+               is a QRS only when its integrator peak passes I1 AND its band-passed peak (largest |f| in the 150 ms
+               window centred on it) passes F1; then SPKI = 0.125 PEAKI + 0.875 SPKI and SPKF likewise, else the
+               noise levels NPKI, NPKF take the 0.125 update
+  RR averages  RR AVERAGE1 = the mean of the eight most recent intervals; RR AVERAGE2 = the mean of the eight most
+               recent intervals inside RR LOW LIMIT = 92 % and RR HIGH LIMIT = 116 % of RR AVERAGE2 (the first
+               interval seeds it); integer sums, one pinned division
+  irregular    when one of the eight most recent intervals is outside the limits, the first threshold of each set
+               (I1, F1) is halved for the decision
+  search-back  when no QRS came for RR MISSED LIMIT = 166 % of RR AVERAGE2, the largest integrator sample of the
+               gap (200 ms after the last beat to 200 ms before the candidate) is a QRS when it passes I2 and its
+               band-passed peak passes F2; SPKI = 0.25 PEAKI + 0.75 SPKI (and SPKF)
+  T wave       a QRS candidate less than 360 ms after the previous QRS whose maximal slope (largest |d| in its 150 ms
+               window) is under half the previous QRS's maximal slope is a T wave (a noise peak)
+  the beat     the sample of largest |f| in the 150 ms window centred on the integrator's peak (the band-passed R
+               peak; |f|, so a QRS of negative polarity is found too: wfdb's correct_peaks picks a direction afterwards)
+DIFFERENCES FROM THE PAPER, each stated: the zero-phase band-pass above; candidates are the integrator's local maxima
+over the whole line (the paper's real-time peak detector sees them in the same order); an irregular rhythm that stays
+outside the limits for eight intervals re-seeds RR AVERAGE2 from AVERAGE1's intervals (the paper reads AVERAGE1 for
+an irregular rhythm; without the re-seed AVERAGE2 could stay locked on a rate the rhythm has left). The candidates'
+order, the RR history and the thresholds are SERIAL BY NATURE (each decision reads the previous ones): one line per
+task item or device thread, the lines (recordings, leads) in parallel.
 
 wfdb.processing.correct_peaks (`cp_smooth_point`, `cp_shift_point`, `cp_line_choose`): the signal less its moving
 average (numpy convolve 'same' with ones(w) / w), each peak moved to the maximum (peak_dir 'up'), the minimum
 ('down'), the maximum of the absolute value ('both') or, 'compare', whichever of up and down has the larger mean
-|signal| at the moved peaks; the window [max(0, i - r), min(i + r, n - 1)) and wfdb's shift of the leading peaks
-closer than r to the start kept as written.
+|signal| at the moved peaks; the window [max(0, i - r), min(i + r + 1, n)) as wfdb 6.x writes it (both ends of the
+radius included; wfdb 4.x stopped one short and mis-shifted early peaks: fixed upstream).
 
-wfdb.processing.compare_annotations (`cmp_line_body`): the Comparitor's greedy matching of each reference beat to
-the closest unmatched test beat within the window (strictly less than window_width samples), its contested-sample
-rule as wfdb writes it, then tp, fp, fn, sensitivity (wfdb's `specificity` field is tp / n_ref), positive
-predictivity, false positive rate, and the timing error (mean |ref - test| and mean ref - test over the matches).
+wfdb.processing.compare_annotations (`cmp_line_body`, wfdb 6.x `Comparator.compare`): the greedy matching of each
+reference beat to the closest test beat from the cursor on, a match when the distance is STRICTLY LESS than
+window_width samples; a test beat closer to the next reference beat is left to it, and the current reference beat
+then tries the test beat before it only when that one is after the last matched test beat (`last_matched_test_num`);
+then tp = matched reference beats, fp = n_test - tp, fn = n_ref - tp, sensitivity = tp / (tp + fn) and positive
+predictivity = tp / n_test (NaN on a zero denominator, as wfdb), the false positive rate fp / n_test (wfdb 3.x's
+field; derived), and the timing error (mean |ref - test| and mean ref - test over the matches, in samples).
 
 RR AND HRV (`rr_line_body`, `hrv_line_body`): wfdb.processing.calc_rr / calc_mean_hr and the standard time-domain
 measures: mean NN, SDNN (ddof 1), RMSSD, SDSD (ddof 1), pNN50 (percent of successive differences above 50 ms) and
@@ -133,30 +152,48 @@ def _peak_abs(f: SigPtr, line: Int, lo: Int, hi: Int, n: Int) -> Tuple[Int, Floa
     return (best, top)
 
 
-@always_inline
-def _slope(w: SigPtr, line: Int, t: Int, back: Int, n: Int) -> Float32:
-    """mean(diff(w[t - back .. t])): (w_t - w_{t-back}) / back (the telescoped mean, clamped to the line)."""
-    var a = max(t - back, 0)
-    if t <= a:
-        return Float32(0)
-    return identical_div(_sub(_at(w, line, t, n), _at(w, line, a, n)), Float32(t - a))
+#: Pan and Tompkins' RR history: the eight most recent intervals (RR AVERAGE1) and the eight most recent regular
+#: ones (RR AVERAGE2)
+comptime PT_RR_HISTORY = 8
 
 
 @always_inline
-def pt_line_body(line: Int, n: Int, fs: Float32, f: SigPtr, w: SigPtr, beats: IP32, mwi_beats: IP32, counts: IP32,
-                 cap: Int):
-    """Pan-Tompkins' decisions on one line (module note): the beats (band-passed R peaks) into row `line` of `beats`
-    (cap words, -1 after the last), their count into counts[line]. `mwi_beats` is the line's workspace row (the
-    integrator's beat positions the RR history reads)."""
+def _thr(spk: Float32, npk: Float32) -> Float32:
+    """THRESHOLD 1 = NPK + 0.25 (SPK - NPK) (Pan and Tompkins 1985, eqs. 15 and 20)."""
+    return _add(npk, sig_mul(Float32(0.25), _sub(spk, npk)))
+
+
+@always_inline
+def _avg_rr(span: Int, count: Int) -> Float32:
+    """The mean of `count` intervals whose integer sum is `span` (exact integers, one pinned division)."""
+    return identical_div(Float32(span), Float32(count))
+
+
+@always_inline
+def _regular(rr: Int, avg2: Float32) -> Bool:
+    """RR LOW LIMIT <= rr <= RR HIGH LIMIT: 92 and 116 percent of RR AVERAGE2."""
+    var v = Float32(rr)
+    return v >= sig_mul(Float32(0.92), avg2) and v <= sig_mul(Float32(1.16), avg2)
+
+
+@always_inline
+def pt_line_body(line: Int, n: Int, fs: Float32, f: SigPtr, d: SigPtr, w: SigPtr, beats: IP32, reg: IP32,
+                 counts: IP32, cap: Int):
+    """Pan-Tompkins' decisions on one line (module note, THE DECISIONS): the beats (band-passed R peaks) into row
+    `line` of `beats` (cap words, -1 after the last), their count into counts[line]. `f` the band-passed line, `d` its
+    derivative, `w` the integrator's output. `reg` is the line's workspace row of `cap` words (the regular RR intervals
+    behind RR AVERAGE2). SERIAL BY NATURE: every decision reads the thresholds and RR history the previous ones
+    left, so one line runs on one host task or device thread (the lines are the parallel units)."""
     var row = line * cap
     for k in range(cap):  # the row starts empty
         beats[row + k] = Int32(-1)
-    var refractory = Int(fs * Float32(0.2) + Float32(0.5))
-    var half_win = Int(fs * Float32(0.15) + Float32(0.5))
+    # every window from fs (no 200 Hz constant): 200 ms refractory, 150 ms QRS window, 360 ms T-wave window, 2 s
+    # learning phase
+    var refractory = max(Int(fs * Float32(0.2) + Float32(0.5)), 1)
+    var half = Int(fs * Float32(0.15) + Float32(0.5)) // 2
     var tw = Int(fs * Float32(0.36) + Float32(0.5))
-    var slope_back = Int(fs * Float32(0.075) + Float32(0.5))
-    var learn = min(Int(fs * Float32(2.0) + Float32(0.5)), n)
-    # the learning phase: the first two seconds
+    var learn = min(max(Int(fs * Float32(2.0) + Float32(0.5)), 1), n)
+    # learning phase 1: the first two seconds (signal peak level a third of the maximum, noise level half the mean)
     var max_w = Float32(0)
     var sum_w = Float32(0)
     var max_f = Float32(0)
@@ -170,19 +207,17 @@ def pt_line_body(line: Int, n: Int, fs: Float32, f: SigPtr, w: SigPtr, beats: IP
             max_f = vf
         sum_w = _add(sum_w, vw)
         sum_f = _add(sum_f, vf)
-    var inv_learn = identical_div(Float32(1), Float32(max(learn, 1)))
-    var thr_sig = sig_mul(max_w, Float32(1.0 / 3.0))
-    var thr_noise = sig_mul(sig_mul(sum_w, inv_learn), Float32(0.5))
-    var sig_lev = thr_sig
-    var noise_lev = thr_noise
-    var thr_sig1 = sig_mul(max_f, Float32(1.0 / 3.0))
-    var thr_noise1 = sig_mul(sig_mul(sum_f, inv_learn), Float32(0.5))
-    var sig_lev1 = thr_sig1
-    var noise_lev1 = thr_noise1
-    var n_qrs = 0
-    var n_raw = 0
-    var selected_rr = Float32(0)
-    var mean_rr = Float32(0)
+    var inv_learn = identical_div(Float32(1), Float32(learn))
+    var spki = sig_mul(max_w, Float32(1.0 / 3.0))
+    var npki = sig_mul(sig_mul(sum_w, inv_learn), Float32(0.5))
+    var spkf = sig_mul(max_f, Float32(1.0 / 3.0))
+    var npkf = sig_mul(sig_mul(sum_f, inv_learn), Float32(0.5))
+    var thr_i1 = _thr(spki, npki)
+    var thr_f1 = _thr(spkf, npkf)
+    var n_beats = 0
+    var n_reg = 0               # regular intervals in `reg`
+    var irregular_run = 0       # consecutive intervals outside the RR limits
+    var last_slope = Float32(0)  # the maximal |derivative| of the last beat's QRS
     var pending = -1
     var t = 1
     while t <= n:  # driver-loop: over the integrator's samples, then the last pending candidate (serial by nature)
@@ -195,6 +230,7 @@ def pt_line_body(line: Int, n: Int, fs: Float32, f: SigPtr, w: SigPtr, beats: IP
                 cand = t
         var decide = -1
         if cand >= 0:
+            # candidates closer than the refractory period: the larger is kept (no QRS within 200 ms of another)
             if pending >= 0 and cand - pending < refractory:
                 if _at(w, line, cand, n) > _at(w, line, pending, n):
                     pending = cand
@@ -206,28 +242,39 @@ def pt_line_body(line: Int, n: Int, fs: Float32, f: SigPtr, w: SigPtr, beats: IP
         t += 1
         if decide < 0:
             continue
-        # the decision of candidate `decide`
+        # ---- the decision of candidate `decide`: its integrator peak, its band-passed R peak and maximal slope
         var loc = decide
         var pk = _at(w, line, loc, n)
-        var found = _peak_abs(f, line, loc - half_win // 2, loc + half_win // 2, n)
+        var found = _peak_abs(f, line, loc - half, loc + half, n)
         var x_i = found[0]
         var y_i = found[1]
-        if n_qrs >= 9:
-            var first = Int(mwi_beats[row + n_qrs - 9])
-            var last = Int(mwi_beats[row + n_qrs - 1])
-            mean_rr = identical_div(Float32(last - first), Float32(8))
-            var comp = Float32(last - Int(mwi_beats[row + n_qrs - 2]))
-            if comp <= sig_mul(Float32(0.92), mean_rr) or comp >= sig_mul(Float32(1.16), mean_rr):
-                thr_sig = sig_mul(Float32(0.5), thr_sig)
-                thr_sig1 = sig_mul(Float32(0.5), thr_sig1)
+        var slope_i = _peak_abs(d, line, loc - half, loc + half, n)[1]
+        # ---- the RR averages (beats are the history: their positions differ by exact integers)
+        var avg1 = Float32(0)
+        var avg2 = Float32(0)
+        var irregular = False
+        if n_beats >= 2:
+            var k1 = min(PT_RR_HISTORY, n_beats - 1)
+            avg1 = _avg_rr(Int(beats[row + n_beats - 1]) - Int(beats[row + n_beats - 1 - k1]), k1)
+            if n_reg > 0:
+                var k2 = min(PT_RR_HISTORY, n_reg)
+                var s2 = 0
+                for q in range(n_reg - k2, n_reg):  # the most recent regular intervals, ascending (integers)
+                    s2 += Int(reg[row + q])
+                avg2 = _avg_rr(s2, k2)
             else:
-                selected_rr = mean_rr
-        var test_m = selected_rr if selected_rr != Float32(0) else mean_rr
-        if test_m != Float32(0) and n_qrs > 0:
-            var last_qrs = Int(mwi_beats[row + n_qrs - 1])
-            if Float32(loc - last_qrs) >= sig_mul(Float32(1.66), test_m):
-                # search-back: the largest integrator sample of the gap
-                var lo = last_qrs + refractory
+                avg2 = avg1
+            # irregular heart rate: one of the eight most recent intervals outside the RR limits; then the first
+            # threshold of each set is halved for this decision
+            for q in range(n_beats - k1, n_beats):  # the most recent intervals, ascending
+                if not _regular(Int(beats[row + q]) - Int(beats[row + q - 1]), avg2):
+                    irregular = True
+        # ---- search-back: no QRS for RR MISSED LIMIT = 166 percent of RR AVERAGE2: the largest integrator peak of the
+        # gap above THRESHOLD I2, a beat when its band-passed peak is above THRESHOLD F2 (levels learned at 0.25)
+        if n_beats >= 2:
+            var last_b = Int(beats[row + n_beats - 1])
+            if Float32(loc - last_b) >= sig_mul(Float32(1.66), avg2):
+                var lo = last_b + refractory
                 var hi = loc - refractory
                 if hi >= lo:
                     var locs_temp = lo
@@ -237,44 +284,63 @@ def pt_line_body(line: Int, n: Int, fs: Float32, f: SigPtr, w: SigPtr, beats: IP
                         if v > pks_temp:
                             pks_temp = v
                             locs_temp = q
-                    if pks_temp > thr_noise and n_qrs < cap:
-                        mwi_beats[row + n_qrs] = Int32(locs_temp)
-                        n_qrs += 1
-                        var back = _peak_abs(f, line, locs_temp - half_win // 2, locs_temp + half_win // 2, n)
-                        if back[1] > thr_noise1 and n_raw < cap:
-                            beats[row + n_raw] = Int32(back[0])
-                            n_raw += 1
-                            sig_lev1 = _ema(sig_lev1, back[1], Float32(0.75), Float32(0.25))
-                        sig_lev = _ema(sig_lev, pks_temp, Float32(0.75), Float32(0.25))
-        if pk >= thr_sig:
-            var skip = False
-            if n_qrs >= 3:
-                var last_qrs = Int(mwi_beats[row + n_qrs - 1])
-                if loc - last_qrs <= tw:
-                    var slope1 = _slope(w, line, loc, slope_back, n)
-                    var slope2 = _slope(w, line, last_qrs, slope_back, n)
-                    if _absf(slope1) <= _absf(sig_mul(Float32(0.5), slope2)):
-                        skip = True
-                        noise_lev1 = _ema(noise_lev1, y_i, Float32(0.875), Float32(0.125))
-                        noise_lev = _ema(noise_lev, pk, Float32(0.875), Float32(0.125))
-            if not skip and n_qrs < cap:
-                mwi_beats[row + n_qrs] = Int32(loc)
-                n_qrs += 1
-                if y_i >= thr_sig1 and n_raw < cap:
-                    beats[row + n_raw] = Int32(x_i)
-                    n_raw += 1
-                    sig_lev1 = _ema(sig_lev1, y_i, Float32(0.875), Float32(0.125))
-                sig_lev = _ema(sig_lev, pk, Float32(0.875), Float32(0.125))
+                    var back = _peak_abs(f, line, locs_temp - half, locs_temp + half, n)
+                    var thr_i2 = sig_mul(Float32(0.5), thr_i1)
+                    var thr_f2 = sig_mul(Float32(0.5), thr_f1)
+                    if pks_temp > thr_i2 and back[1] > thr_f2 and back[0] > last_b and n_beats < cap:
+                        var rr = back[0] - last_b
+                        beats[row + n_beats] = Int32(back[0])
+                        n_beats += 1
+                        last_slope = _peak_abs(d, line, locs_temp - half, locs_temp + half, n)[1]
+                        if (n_reg == 0 or _regular(rr, avg2)) and n_reg < cap:
+                            reg[row + n_reg] = Int32(rr)
+                            n_reg += 1
+                            irregular_run = 0
+                        else:
+                            irregular_run += 1
+                        spki = _ema(spki, pks_temp, Float32(0.75), Float32(0.25))
+                        spkf = _ema(spkf, back[1], Float32(0.75), Float32(0.25))
+                        thr_i1 = _thr(spki, npki)
+                        thr_f1 = _thr(spkf, npkf)
+        # ---- the candidate: a QRS when it passes THRESHOLD 1 on BOTH the integrated and the band-passed signal
+        var use_i = sig_mul(Float32(0.5), thr_i1) if irregular else thr_i1
+        var use_f = sig_mul(Float32(0.5), thr_f1) if irregular else thr_f1
+        var is_beat = pk >= use_i and y_i >= use_f
+        if is_beat and n_beats >= 1:
+            var last_b = Int(beats[row + n_beats - 1])
+            if x_i <= last_b:
+                is_beat = False
+            elif x_i - last_b < tw and slope_i < sig_mul(Float32(0.5), last_slope):
+                # T-wave: within 360 ms of the previous QRS with less than half its maximal slope
+                is_beat = False
+        if is_beat and n_beats < cap:
+            if n_beats >= 1:
+                var rr = x_i - Int(beats[row + n_beats - 1])
+                if (n_reg == 0 or _regular(rr, avg2)) and n_reg < cap:
+                    reg[row + n_reg] = Int32(rr)
+                    n_reg += 1
+                    irregular_run = 0
+                else:
+                    irregular_run += 1
+            beats[row + n_beats] = Int32(x_i)
+            n_beats += 1
+            last_slope = slope_i
+            spki = _ema(spki, pk, Float32(0.875), Float32(0.125))
+            spkf = _ema(spkf, y_i, Float32(0.875), Float32(0.125))
         else:
-            noise_lev1 = _ema(noise_lev1, y_i, Float32(0.875), Float32(0.125))
-            noise_lev = _ema(noise_lev, pk, Float32(0.875), Float32(0.125))
-        if noise_lev != Float32(0) or sig_lev != Float32(0):
-            thr_sig = _add(noise_lev, sig_mul(Float32(0.25), _absf(_sub(sig_lev, noise_lev))))
-            thr_noise = sig_mul(Float32(0.5), thr_sig)
-        if noise_lev1 != Float32(0) or sig_lev1 != Float32(0):
-            thr_sig1 = _add(noise_lev1, sig_mul(Float32(0.25), _absf(_sub(sig_lev1, noise_lev1))))
-            thr_noise1 = sig_mul(Float32(0.5), thr_sig1)
-    counts[line] = Int32(n_raw)
+            npki = _ema(npki, pk, Float32(0.875), Float32(0.125))
+            npkf = _ema(npkf, y_i, Float32(0.875), Float32(0.125))
+        # a rhythm that stays outside the limits for eight intervals re-seeds RR AVERAGE2 from RR AVERAGE1's
+        # intervals (the paper reads RR AVERAGE1 for an irregular rhythm; without this the regular list could lock on
+        # an interval the rhythm has left)
+        if irregular_run >= PT_RR_HISTORY and n_beats >= PT_RR_HISTORY + 1 and n_reg + PT_RR_HISTORY <= cap:
+            for q in range(n_beats - PT_RR_HISTORY, n_beats):  # the eight most recent intervals, ascending
+                reg[row + n_reg] = Int32(Int(beats[row + q]) - Int(beats[row + q - 1]))
+                n_reg += 1
+            irregular_run = 0
+        thr_i1 = _thr(spki, npki)
+        thr_f1 = _thr(spkf, npkf)
+    counts[line] = Int32(n_beats)
 
 
 # ---------------------------------------------------------------- correct_peaks
@@ -290,10 +356,12 @@ def cp_smooth_point(x: SigPtr, y: SigPtr, line: Int, t: Int, n: Int, width: Int,
 
 
 @always_inline
-def cp_shift_point(y: SigPtr, peaks: IP32, line: Int, q: Int, cap: Int, n: Int, radius: Int, lead: Int, up: IP32,
+def cp_shift_point(y: SigPtr, peaks: IP32, line: Int, q: Int, cap: Int, n: Int, radius: Int, up: IP32,
                    down: IP32, both: IP32):
-    """Peak q of line `line` moved up, down and by |y| (wfdb's shift_peaks, each direction); `lead` is the count of
-    the line's leading peaks closer than `radius` to the start (wfdb adjusts those)."""
+    """Peak q of line `line` moved up, down and by |y| (wfdb 6.x `shift_peaks`, each direction): the window
+    sig[max(0, ind - r) : min(ind + r + 1, n)] (both ends of the radius included), the first argmax / argmin in it;
+    wfdb's early-peak adjustment (a window clipped at 0) makes every result window start + offset. The window is never
+    empty (the entry refuses ind - r >= n, numpy's empty argmax)."""
     var ind = Int(peaks[line * cap + q])
     if ind < 0:
         up[line * cap + q] = Int32(-1)
@@ -301,39 +369,27 @@ def cp_shift_point(y: SigPtr, peaks: IP32, line: Int, q: Int, cap: Int, n: Int, 
         both[line * cap + q] = Int32(-1)
         return
     var a = max(0, ind - radius)
-    var b = min(ind + radius, n - 1)
-    var hi_i = 0
-    var lo_i = 0
-    var ab_i = 0
-    if b > a:
-        var hv = _at(y, line, a, n)
-        var lv = hv
-        var av = _absf(hv)
-        for t in range(a + 1, b):  # the window [a, b), ascending (numpy's first argmax / argmin)
-            var v = _at(y, line, t, n)
-            if v > hv:
-                hv = v
-                hi_i = t - a
-            if v < lv:
-                lv = v
-                lo_i = t - a
-            if _absf(v) > av:
-                av = _absf(v)
-                ab_i = t - a
-    var adjust = radius - ind if q < lead else 0
-    up[line * cap + q] = Int32(ind + hi_i - adjust - radius)
-    down[line * cap + q] = Int32(ind + lo_i - adjust - radius)
-    both[line * cap + q] = Int32(ind + ab_i - adjust - radius)
-
-
-@always_inline
-def cp_lead_count(peaks: IP32, line: Int, cap: Int, radius: Int) -> Int:
-    """wfdb's leading-peak rule: the peaks before the first one at or beyond `radius`."""
-    for q in range(cap):  # the line's peaks, in order
-        var ind = Int(peaks[line * cap + q])
-        if ind < 0 or ind >= radius:
-            return q
-    return cap
+    var b = min(ind + radius + 1, n)
+    var hi_i = a
+    var lo_i = a
+    var ab_i = a
+    var hv = _at(y, line, a, n)
+    var lv = hv
+    var av = _absf(hv)
+    for t in range(a + 1, b):  # the window [a, b), ascending (numpy's first argmax / argmin)
+        var v = _at(y, line, t, n)
+        if v > hv:
+            hv = v
+            hi_i = t
+        if v < lv:
+            lv = v
+            lo_i = t
+        if _absf(v) > av:
+            av = _absf(v)
+            ab_i = t
+    up[line * cap + q] = Int32(hi_i)
+    down[line * cap + q] = Int32(lo_i)
+    both[line * cap + q] = Int32(ab_i)
 
 
 @always_inline
@@ -341,8 +397,7 @@ def cp_line_choose(y: SigPtr, peaks: IP32, line: Int, cap: Int, n: Int, directio
                    both: IP32, dst: IP32):
     """The line's corrected peaks in the requested direction; 'compare' takes up when mean |y| at the up-moved peaks
     is at least that at the down-moved ones (wfdb: up_dist >= down_dist; the common count cancels, so the sums are
-    compared). Indices outside the line read as 0 (numpy would wrap a negative index: wfdb's shift can move a
-    leading peak below 0)."""
+    compared). Every moved index lies in the line."""
     var take_up = direction == CP_UP
     if direction == CP_COMPARE:
         var su = Float32(0)
@@ -405,6 +460,7 @@ def cmp_line_body(line: Int, ref_rows: IP32, ref_cap: Int, test_rows: IP32, test
         m_row[q] = Int32(-1)
     var t = 0
     var r = 0
+    var last_matched = -1
     while r < n_ref and t < n_test:  # the greedy matching (serial by nature: each match moves the test cursor)
         var c = _closest(ref, test, r, t, n_test)
         var closest = c[0]
@@ -415,22 +471,19 @@ def cmp_line_body(line: Int, ref_rows: IP32, ref_cap: Int, test_rows: IP32, test
             var cn = _closest(ref, test, r + 1, t, n_test)
             closest_next = cn[0]
             diff_next = cn[1]
-        if closest == closest_next:
-            if diff_next < diff:
-                # the contested test beat belongs to the next reference beat; take the one before it if free
-                if closest != 0 and (r == 0 or closest - 1 != Int(m_row[r - 1])):
-                    closest = closest - 1
-                    diff = abs(Int(ref[r]) - Int(test[closest]))
-                    if diff < window:
-                        m_row[r] = Int32(closest)
-                    t = closest + 1
-            else:
+        if closest == closest_next and diff_next < diff:
+            # the contested test beat belongs to the next reference beat; the one before it, if not yet matched
+            if closest - 1 > last_matched:
+                closest = closest - 1
+                diff = abs(Int(ref[r]) - Int(test[closest]))
                 if diff < window:
                     m_row[r] = Int32(closest)
+                    last_matched = closest
                 t = closest + 1
         else:
             if diff < window:
                 m_row[r] = Int32(closest)
+                last_matched = closest
             t = closest + 1
         r += 1
     var tp = 0
@@ -468,8 +521,9 @@ def _ratio(a: Int, b: Int) -> UInt64:
 def rr_line_body(line: Int, beats: IP32, cap: Int, fs: UInt64, seconds: Bool, min_rr: UInt64, has_min: Bool,
                  max_rr: UInt64, has_max: Bool, rr: W64, counts: IP32):
     """wfdb.processing.calc_rr on one line: the successive differences of its beats, in samples or (`seconds`)
-    divided by fs, those with rr < min_rr or rr > max_rr removed (wfdb's rule), left-aligned in row `line` (cap
-    words, NaN after the last), their count into counts[line]. Binary64 words."""
+    divided by fs, only those with rr > min_rr and rr < max_rr kept (wfdb's `rr[rr > min_rr]`, `rr[rr < max_rr]`:
+    both bounds exclusive), left-aligned in row `line` (cap words, NaN after the last), their count into
+    counts[line]. Binary64 words."""
     var row = beats + line * cap
     var dst = rr + line * cap
     var n_beats = _count(row, cap)
@@ -480,9 +534,9 @@ def rr_line_body(line: Int, beats: IP32, cap: Int, fs: UInt64, seconds: Bool, mi
         var v = dfrom_int(Int(row[q]) - Int(row[q - 1]))
         if seconds:
             v = ddiv(v, fs)
-        if has_min and dlt(v, min_rr):
+        if has_min and not dgt(v, min_rr):
             continue
-        if has_max and dgt(v, max_rr):
+        if has_max and not dlt(v, max_rr):
             continue
         dst[k] = v
         k += 1
@@ -492,27 +546,28 @@ def rr_line_body(line: Int, beats: IP32, cap: Int, fs: UInt64, seconds: Bool, mi
 @always_inline
 def mean_hr_line_body(line: Int, rr: W64, cap: Int, fs: UInt64, seconds: Bool, min_rr: UInt64, has_min: Bool,
                       max_rr: UInt64, has_max: Bool, dst: W64):
-    """wfdb.processing.calc_mean_hr on one line's RR row (cap words, NaN after the last): the intervals with
-    rr < min_rr or rr > max_rr dropped, then 60 / mean(RR in seconds); NaN with no RR left."""
+    """wfdb.processing.calc_mean_hr on one line's RR row (cap words, NaN after the last): only rr > min_rr and
+    rr < max_rr kept (both exclusive, as calc_rr), then 60 / mean(rr), times fs when rr_units is 'samples' (wfdb's
+    order of operations); 0 when no interval is left (wfdb returns 0, not NaN)."""
     var k = 0
     var s = D64_ZERO
     for q in range(cap):  # the line's RR intervals, ascending, up to the first NaN
         var v = rr[line * cap + q]
         if not (dle(v, v)):
             break
-        if has_min and dlt(v, min_rr):
+        if has_min and not dgt(v, min_rr):
             continue
-        if has_max and dgt(v, max_rr):
+        if has_max and not dlt(v, max_rr):
             continue
         s = dadd(s, v)
         k += 1
     if k < 1:
-        dst[line] = D64_NAN
+        dst[line] = D64_ZERO
         return
-    var mean = ddiv(s, dfrom_int(k))
+    var hr = ddiv(dfrom_int(60), ddiv(s, dfrom_int(k)))
     if not seconds:
-        mean = ddiv(mean, fs)
-    dst[line] = ddiv(dfrom_int(60), mean)
+        hr = dmul(hr, fs)
+    dst[line] = hr
 
 
 @always_inline

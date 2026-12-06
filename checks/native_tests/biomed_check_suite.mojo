@@ -37,8 +37,12 @@ from survival.cox_tv_diag import tv_path_bounds, tv_path_host
 from survival.cox_path import CoxPathSpec, cox_path_host
 from combat.combat_work import CombatSpec, COMBAT_CONFOUNDED_TEXT
 from combat.combat import combat_fit, combat_transform
-from ecg.qrs import pt_design, pt_detect_host, correct_peaks_host, compare_host, rr_host, hrv_host
-from ecg.qrs_body import CMP_WORDS, HRV_WORDS, CP_UP
+from ecg.qrs import (
+    pt_design, pt_detect_host, correct_peaks_host, compare_host, rr_host, mean_hr_host, hrv_host, ecg_rows_check,
+    ECG_MONOTONE_TEXT, ECG_PEAK_RANGE_TEXT,
+)
+from ecg.qrs_body import CMP_WORDS, HRV_WORDS, CP_UP, IP32, pt_line_body
+from signal.sig_body import SigPtr
 
 
 def _near(a: Float64, b: Float64, tol: Float64) -> Bool:
@@ -469,6 +473,206 @@ def check_ecg_detect_and_correct() raises:
     require(Int(fixed[0]) == truth[3] and fixed[1] == -1, "correct_peaks moved the guess onto the peak")
 
 
+def _cmp_one(ref: List[Int32], test: List[Int32], window: Int) -> Tuple[List[Int32], List[Float64]]:
+    """compare_host on one line: the matching row and the CMP_WORDS statistics."""
+    var matching = List[Int32](length=max(len(ref), 1), fill=Int32(-1))
+    var stats = List[List[Float64]]()
+    var addresses = List[Int]()
+    for j in range(CMP_WORDS):  # small-loop(the statistics' buffers)
+        stats.append(List[Float64](length=1, fill=0.0))
+    for j in range(CMP_WORDS):  # small-loop(their addresses)
+        addresses.append(Int(stats[j].unsafe_ptr()))
+    compare_host(1, Int(ref.unsafe_ptr()), len(ref), Int(test.unsafe_ptr()), len(test), window,
+                 Int(matching.unsafe_ptr()), addresses)
+    var flat = List[Float64]()
+    for j in range(CMP_WORDS):  # small-loop(the statistics)
+        flat.append(stats[j][0])
+    return (matching^, flat^)
+
+
+def check_ecg_compare_rules() raises:
+    """wfdb 6.x Comparator (wfdb/processing/evaluate.py):
+    (1) STRICT WINDOW: ref [100], test [110], window 10: |diff| = 10 is not < 10: no match; tp 0, fp 1, fn 1.
+    (2) A TEST BEAT IS NEVER MATCHED TWICE: ref [100, 108, 116, 124], test [100, 125], window 30. r0: closest t0
+    (diff 0); r1's closest is t0 at 8, not contested (8 >= 0): r0 -> t0, last matched 0, cursor 1. r1: closest t1
+    (17); r2's closest t1 at 9 < 17: contested; the beat before t1 is t0 = last matched: no match, cursor stays. r2:
+    closest t1 (9); r3's t1 at 1 < 9: contested; t0 again is not after the last matched (wfdb 4.x compared it with
+    r1's match, -1, and matched r2 to t0 a second time: tp 3, fp -1). r3 -> t1. So [0, -1, -1, 1], tp 2, fp 0, fn 2.
+    (3) A decreasing location is refused in wfdb's words."""
+    var r1: List[Int32] = [100]
+    var t1: List[Int32] = [110]
+    var one = _cmp_one(r1, t1, 10)
+    require(one[0][0] == -1 and one[1][0] == 0.0 and one[1][1] == 1.0 and one[1][2] == 1.0,
+            "a distance equal to window_width is not a match")
+    var r2: List[Int32] = [100, 108, 116, 124]
+    var t2: List[Int32] = [100, 125]
+    var two = _cmp_one(r2, t2, 30)
+    require(two[0][0] == 0 and two[0][1] == -1 and two[0][2] == -1 and two[0][3] == 1,
+            "no test beat is matched twice (wfdb 6.x last_matched_test_num)")
+    require(two[1][0] == 2.0 and two[1][1] == 0.0 and two[1][2] == 2.0, "tp 2, fp 0, fn 2")
+    require(_near(two[1][3], 0.5, 1e-15) and two[1][4] == 1.0, "sensitivity 2 / 4, positive predictivity 2 / 2")
+    var bad: List[Int32] = [200, 100]
+    var text = String("")
+    try:
+        ecg_rows_check(Int(bad.unsafe_ptr()), 1, 2, -1, True, ECG_MONOTONE_TEXT)
+    except e:
+        text = String(e)
+    require(text == ECG_MONOTONE_TEXT, "a decreasing reference location is refused, got: " + text)
+    var equal: List[Int32] = [100, 100, -1]
+    ecg_rows_check(Int(equal.unsafe_ptr()), 1, 3, -1, True, ECG_MONOTONE_TEXT)  # equal locations are allowed
+
+
+def check_ecg_rr_bounds() raises:
+    """wfdb hr.py: calc_rr keeps rr > min_rr and rr < max_rr (both exclusive); calc_mean_hr returns 0 when none is
+    left and computes 60 / mean(rr) * fs in samples. Beats [0, 100, 200, 310, 400] at fs 100: RR 1.0, 1.0, 1.1, 0.9 s.
+    min_rr 1.0: only 1.1 (the two equal to the bound dropped). max_rr 1.0: only 0.9. In samples, mean of 100, 100, 110,
+    90 = 100, HR 60 / 100 * 100 = 60."""
+    var beats: List[Int32] = [0, 100, 200, 310, 400]
+    var rr = List[Float64](length=5, fill=0.0)
+    var counts = List[Int32](length=1, fill=Int32(0))
+    rr_host(1, Int(beats.unsafe_ptr()), 5, 100.0, True, 1.0, True, 0.0, False, Int(rr.unsafe_ptr()),
+            Int(counts.unsafe_ptr()))
+    require(counts[0] == 1 and _near(rr[0], 1.1, 1e-15), "min_rr 1.0 keeps only rr > 1.0")
+    rr_host(1, Int(beats.unsafe_ptr()), 5, 100.0, True, 0.0, False, 1.0, True, Int(rr.unsafe_ptr()),
+            Int(counts.unsafe_ptr()))
+    require(counts[0] == 1 and _near(rr[0], 0.9, 1e-15), "max_rr 1.0 keeps only rr < 1.0")
+    var hr = List[Float64](length=1, fill=-1.0)
+    var r1: List[Float64] = [1.0, nan[DType.float64]()]
+    mean_hr_host(1, Int(r1.unsafe_ptr()), 2, 0.0, True, 0.0, False, 0.5, True, Int(hr.unsafe_ptr()))
+    require(hr[0] == 0.0, "calc_mean_hr with no interval left is 0 (wfdb), got " + String(hr[0]))
+    var rs: List[Float64] = [100.0, 100.0, 110.0, 90.0]
+    mean_hr_host(1, Int(rs.unsafe_ptr()), 4, 100.0, False, 0.0, False, 0.0, False, Int(hr.unsafe_ptr()))
+    require(_near(hr[0], 60.0, 1e-15), "calc_mean_hr in samples: 60 / 100 * 100")
+
+
+def check_ecg_correct_window() raises:
+    """wfdb 6.x shift_peaks: the window sig[max(0, i - r) : min(i + r + 1, n)] includes i + r, and an early peak's
+    result is window start + offset. Spikes of 1 at 8 and 30 on a line of 200 zeros, smooth_window_size 101 (y = x
+    less a moving average of at most 1/101), guesses [3, 20], radius 10, 'up': the guess 20 reaches 30 (= 20 + r, the
+    window's last sample; wfdb 4.x stopped one short), the guess 3 reaches 8 (window [0, 14); wfdb 4.x returned -6).
+    A guess r or more samples past the end is refused (numpy's empty argmax)."""
+    var n = 200
+    var sig = List[Float32](length=n, fill=Float32(0))
+    sig[8] = Float32(1)
+    sig[30] = Float32(1)
+    var guess: List[Int32] = [3, 20]
+    var fixed = List[Int32](length=2, fill=Int32(-1))
+    correct_peaks_host(Int(sig.unsafe_ptr()), 1, n, Int(guess.unsafe_ptr()), 2, 10, 101, CP_UP, Int(fixed.unsafe_ptr()))
+    require(fixed[0] == 8 and fixed[1] == 30, "early peak to 8, window end included: got " + String(fixed[0]) + ", "
+            + String(fixed[1]))
+    var far: List[Int32] = [210, -1]
+    var text = String("")
+    try:
+        ecg_rows_check(Int(far.unsafe_ptr()), 1, 2, n + 10, False, ECG_PEAK_RANGE_TEXT)
+    except e:
+        text = String(e)
+    require(text == ECG_PEAK_RANGE_TEXT, "a peak whose window starts past the signal is refused")
+    var near: List[Int32] = [209, -1]
+    ecg_rows_check(Int(near.unsafe_ptr()), 1, 2, n + 10, False, ECG_PEAK_RANGE_TEXT)  # its window [199, 200) is kept
+
+
+def _pt_place(mut w: List[Float32], mut f: List[Float32], mut d: List[Float32], loc: Int, h: Float32, hf: Float32,
+              s: Float32):
+    """One candidate: an integrator triangle (h / 2, h, h / 2) peaking at loc, a band-passed peak |f| = hf at loc and
+    a derivative magnitude s two samples before it (inside the 150 ms window)."""
+    w[loc - 1] = h * Float32(0.5)
+    w[loc] = h
+    w[loc + 1] = h * Float32(0.5)
+    f[loc] = hf
+    d[loc - 2] = s
+
+
+def _pt_run(w: List[Float32], f: List[Float32], d: List[Float32], n: Int, fs: Float32) -> List[Int]:
+    var beats = List[Int32](length=n, fill=Int32(-1))
+    var reg = List[Int32](length=n, fill=Int32(0))
+    var counts = List[Int32](length=1, fill=Int32(0))
+    pt_line_body(0, n, fs, SigPtr(unsafe_from_address=Int(f.unsafe_ptr())), SigPtr(unsafe_from_address=Int(d.unsafe_ptr())),
+                 SigPtr(unsafe_from_address=Int(w.unsafe_ptr())), IP32(unsafe_from_address=Int(beats.unsafe_ptr())),
+                 IP32(unsafe_from_address=Int(reg.unsafe_ptr())), IP32(unsafe_from_address=Int(counts.unsafe_ptr())),
+                 n)
+    var got = List[Int]()
+    for k in range(Int(counts[0])):  # small-loop(the line's beats)
+        got.append(Int(beats[k]))
+    return got^
+
+
+def check_ecg_pt_decisions() raises:
+    """Pan-Tompkins' decision rules on crafted integrator / band-passed / derivative lines (pt_line_body directly), fs
+    100: refractory 20 samples, QRS window +-7, T-wave window 36, learning 200. Beats of height 1 (w, |f|, slope)
+    every 80 samples from 40 (RR 0.8 s, regular). Learning gives NPKI = NPKF = mean / 2 ~ 0.015, SPK = 1/3, rising.
+      REFRACTORY: a 0.5 candidate 10 samples after the beat at 1240 is merged into it (the larger kept): 1250 absent.
+      T WAVE: a 0.9 candidate 30 samples after the beat at 440 with maximal slope 0.3 < 0.5 x 1 is a T wave (absent;
+      it raises NPKI and NPKF to ~0.126); the same 30 samples after 840 with slope 0.6 >= 0.5 is a QRS (870 present).
+      SEARCH-BACK: the beat at 1640 has height 0.25: under THRESHOLD I1 (~0.35 with the rhythm regular: no halving)
+      so a noise peak; at 1720 the gap from 1560 is 160 >= 1.66 x RR AVERAGE2 (80) = 132.8, and the gap's largest
+      integrator sample (1640, 0.25) passes I2 (~0.18) with |f| 0.25 above F2: 1640 is a beat.
+    So the beats are every schedule position and 870, nothing else."""
+    var n = 2000
+    var w = List[Float32](length=n, fill=Float32(0))
+    var f = List[Float32](length=n, fill=Float32(0))
+    var d = List[Float32](length=n, fill=Float32(0))
+    var want = List[Int]()
+    for k in range(25):  # small-loop(the schedule)
+        var loc = 40 + 80 * k
+        var h = Float32(0.25) if loc == 1640 else Float32(1)
+        _pt_place(w, f, d, loc, h, h, Float32(1))
+        want.append(loc)
+        if loc == 840:
+            want.append(870)
+    _pt_place(w, f, d, 470, Float32(0.9), Float32(0.9), Float32(0.3))   # a T wave: rejected by slope
+    _pt_place(w, f, d, 870, Float32(0.9), Float32(0.9), Float32(0.6))   # steep enough: a QRS
+    _pt_place(w, f, d, 1250, Float32(0.5), Float32(0.5), Float32(1))    # inside the refractory period of 1240
+    var got = _pt_run(w, f, d, n, Float32(100))
+    var same = len(got) == len(want)
+    if same:
+        for k in range(len(want)):  # small-loop(the beats)
+            if got[k] != want[k]:
+                same = False
+    var shown = String("")
+    for k in range(len(got)):  # small-loop(the beats, for the message)
+        shown += String(got[k]) + " "
+    require(same, "the decisions: want every schedule beat and 870 (no 470, no 1250; 1640 by search-back), got " + shown)
+
+
+def _pulse_train(fs: Float64, n: Int, start: Float64, period: Float64, width: Float64) -> Tuple[List[Float32], List[Int]]:
+    """Gaussian beats (sd `width` seconds) every `period` seconds from `start`, on a slow wave; positions in samples."""
+    var sig = List[Float32](length=n, fill=Float32(0))
+    var truth = List[Int]()
+    var at = start
+    while Int(at * fs + 0.5) < n - Int(0.3 * fs):  # small-loop(the beats of the fixture)
+        truth.append(Int(at * fs + 0.5))
+        at += period
+    var sd = width * fs
+    for t in range(n):  # small-loop(the samples of the fixture)
+        var v = 0.1 * sin_approx(Float64(t) / (2.0 * fs))
+        for k in range(len(truth)):  # small-loop(the beats near t)
+            var z = Float64(t - truth[k]) / sd
+            if abs(z) < 10.0:
+                v += exp(-0.5 * z * z)
+        sig[t] = Float32(v)
+    return (sig^, truth^)
+
+
+def check_ecg_detect_fs_scaling() raises:
+    """Every window is a time scaled by fs: the same pulse train (beats of sd 11 ms every 0.8 s) sampled at 128, 250
+    and 500 Hz gives every beat once, within 25 ms, at each rate (a window fixed in samples, e.g. 200 Hz's 40-sample
+    refractory, would merge or split beats at another rate)."""
+    var rates: List[Float64] = [128.0, 250.0, 500.0]
+    for r in range(len(rates)):  # small-loop(the sampling rates)
+        var fs = rates[r]
+        var n = Int(12.0 * fs)
+        var made = _pulse_train(fs, n, 0.83, 0.8, 4.0 / 360.0)
+        var design = pt_design(fs, 5.0, 15.0, 3, n)
+        var beats = List[Int32](length=n, fill=Int32(-1))
+        var counts = List[Int32](length=1, fill=Int32(0))
+        pt_detect_host(Int(made[0].unsafe_ptr()), 1, n, fs, design, Int(beats.unsafe_ptr()), Int(counts.unsafe_ptr()))
+        require(Int(counts[0]) == len(made[1]), "fs " + String(fs) + ": every beat found once: " + String(counts[0])
+                + " of " + String(len(made[1])))
+        for k in range(len(made[1])):  # small-loop(the beats)
+            require(abs(Int(beats[k]) - made[1][k]) <= Int(0.025 * fs), "fs " + String(fs) + ": beat " + String(k)
+                    + " within 25 ms")
+
+
 def sin_approx(x: Float64) -> Float64:
     """sin(x) by its Taylor series around the nearest multiple of 2 pi (a fixture's slow wave only)."""
     var two_pi = 6.283185307179586
@@ -539,4 +743,9 @@ def run_checks() raises:
     check_combat_partial_confounding()
     check_ecg_compare_and_hrv()
     check_ecg_detect_and_correct()
+    check_ecg_compare_rules()
+    check_ecg_rr_bounds()
+    check_ecg_correct_window()
+    check_ecg_pt_decisions()
+    check_ecg_detect_fs_scaling()
     check_cox_path()
