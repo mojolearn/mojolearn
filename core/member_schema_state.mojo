@@ -129,6 +129,9 @@ struct MemberSchemaRecord(Copyable, Movable, Defaultable):
     var call_scoped_ops: List[List[Int]]
     # M-MANI SN3: the aux words are lent in `call.eval_x` (the estimator's "aux_slot": "eval_x")
     var aux_eval_x: Bool
+    # audit-p3-n-split R1-7: a state that is never fitted (a splitter / a spec: role SPLITTER or SPEC) with CALL-stage
+    # params checks them at each non-fit call (there is no fit to check them after); set at construction
+    var call_stage_unfitted: Bool
 
     def __init__(out self):
         """The record of no state (a released table entry): empty lists allocate nothing."""
@@ -179,6 +182,7 @@ struct MemberSchemaRecord(Copyable, Movable, Defaultable):
         self.call_scoped_texts = List[String]()
         self.call_scoped_ops = List[List[Int]]()
         self.aux_eval_x = False
+        self.call_stage_unfitted = False
 
     def named(self) -> Bool:
         """The state was made by name (it has a schema estimator)."""

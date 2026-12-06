@@ -168,7 +168,7 @@ from core.member_schema_types import (
     SchemaNested, SCHEMA_INPUT_NO_X, SCHEMA_INPUT_Y, SCHEMA_OUTPUT_RESULT, SCHEMA_ESTIMATOR, SCHEMA_PARAM_GRID,
     SCHEMA_ESTIMATOR_REGRESSOR, SCHEMA_ESTIMATOR_CLASSIFIER, SCHEMA_SIZE_BASE, SCHEMA_SIZE_SCALAR,
     SCHEMA_INPUT_Y_OPTIONAL, SCHEMA_ESTIMATOR_FORECASTER, SCHEMA_ESTIMATOR_SPEC, SCHEMA_OP_NAMES, SCHEMA_ATTR_STATE,
-    SCHEMA_DTYPE_TEXT, SchemaAttribute, SCHEMA_PACK_FIT_OPTION, SCHEMA_VALUE_DICT,
+    SCHEMA_DTYPE_TEXT, SchemaAttribute, SCHEMA_PACK_FIT_OPTION, SCHEMA_VALUE_DICT, SCHEMA_ESTIMATOR_SPLITTER,
 )
 from core.class_weight_plan import class_weight_dict_refused, class_weight_absent_words
 from core.member_schema_text import schema_float_repr
@@ -1123,6 +1123,13 @@ def _apply(plan: MemberPlan, record: MemberSchemaRecord, operation: Int, mut cal
         _pending_refuse(record, operation, call.block if (call.flags & MEMBER_FAMILY_QUERY) != 0 else -1)
     if record.call_refusal.byte_length() > 0:
         raise Error(record.call_refusal)  # the CALL stage's refusal, kept after the fit (spec C11)
+    if record.call_stage_unfitted:
+        # a state that is never fitted (a splitter: TimeSeriesSplit's test_size / gap / max_train_size refused at
+        # split, as Python stores them and refuses there; audit-p3-n-split R1-7): its CALL-stage params checked at each
+        # call, once per call of such a state only (one Bool for every other)
+        ref unfitted_e = schema_estimator_ref(record.index)[]
+        schema_check_given(unfitted_e, schema_given(unfitted_e, record.keys, record.values), SCHEMA_STAGE_CALL, True,
+                           SchemaAt())
     var query = call.block if (call.flags & MEMBER_FAMILY_QUERY) != 0 else -1
     if len(record.call_scoped_texts) > 0:
         # a call-stage refusal scoped to some methods (M-NBR SN5: NearestNeighbors' radius by radius_neighbors only);
@@ -2037,6 +2044,9 @@ def _new_made(index: Int, e: SchemaEstimator, keys: List[String], values: List[S
     record.precomputed = _precomputed(e, keys, values)
     record.role = e.role
     record.aux_eval_x = e.aux_eval_x  # UMAP's init array lent in eval_x (M-MANI SN3)
+    # a never-fitted state's CALL-stage params are checked at each call (audit-p3-n-split R1-7)
+    record.call_stage_unfitted = ((e.role == SCHEMA_ESTIMATOR_SPLITTER or e.role == SCHEMA_ESTIMATOR_SPEC)
+                                  and _has_stage(e, SCHEMA_STAGE_CALL))
     swap(record.aux, aux)  # the lent words (lane R1 READER-3): moved in, no copy
     swap(record.aux_parts, aux_parts)
     for m in range(len(e.methods)):  # small-loop(the estimator's methods: its SCORE composition, its pending ones)
