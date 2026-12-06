@@ -1,0 +1,97 @@
+---
+title: "Clustering a SingleCellExperiment"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Clustering a SingleCellExperiment}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r setup, include = FALSE}
+# the chunks run only where the Bioconductor packages are installed (they are Suggests of this package)
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>",
+                      eval = requireNamespace("SingleCellExperiment", quietly = TRUE))
+```
+
+Mojolearn's estimators take a matrix with one row per sample. A `SingleCellExperiment` holds its assays with one
+row per gene and one column per cell, and its reduced dimensions with one row per cell. The `sce_*` functions take
+the matrix out of the experiment the right way round, run a Mojolearn estimator on it, and return the same
+experiment with the result stored where Bioconductor tools look for it, named by the cells and genes.
+
+| Function | Runs | Stores |
+|---|---|---|
+| `sce_normalize()` | `total_count_normalizer()`, `log1p_transformer()` | assays `"normcounts"`, `"logcounts"` |
+| `sce_variable_genes()` | `highly_variable_genes()` | `rowData` columns `highly_variable`, `means`, ... |
+| `sce_reduce()` | `pca()`, `truncated_svd()`, `nmf()`, `umap()`, `tsne()` | `reducedDim` `"PCA"`, `"SVD"`, `"NMF"`, `"UMAP"`, `"TSNE"` |
+| `sce_cluster()` | `k_means()`, `dbscan()` | `colData` column `label` (read by `colLabels()`) |
+
+The `SingleCellExperiment` package is installed separately:
+
+```r
+install.packages("BiocManager")
+BiocManager::install("SingleCellExperiment")
+```
+
+## A small experiment
+
+Counts of 200 genes in 300 cells from three cell types; each type expresses its own 20 marker genes more.
+
+```{r data}
+library(mojolearn)
+library(SingleCellExperiment)
+
+set.seed(1)
+type <- rep(c("A", "B", "C"), each = 100)
+rate <- matrix(1, nrow = 200, ncol = 300)
+rate[1:20, type == "A"] <- 8
+rate[21:40, type == "B"] <- 8
+rate[41:60, type == "C"] <- 8
+counts <- matrix(rpois(length(rate), rate), nrow = 200,
+                 dimnames = list(paste0("gene", 1:200), paste0("cell", 1:300)))
+sce <- SingleCellExperiment(assays = list(counts = counts))
+sce
+```
+
+## Normalize, select genes, reduce
+
+```{r preprocess}
+sce <- sce_normalize(sce, target_sum = 1e4)
+sce <- sce_variable_genes(sce, n_top_genes = 60L)
+table(rowData(sce)$highly_variable)
+
+sce <- sce_reduce(sce, pca(n_components = 10L), subset_row = rowData(sce)$highly_variable)
+reducedDimNames(sce)
+head(attr(reducedDim(sce, "PCA"), "percentVar"))
+```
+
+`sce_normalize()` follows Scanpy: the counts of each cell are scaled to `target_sum` and `"logcounts"` is the
+natural logarithm of one plus the normalized value (`log_base = 2` for base 2).
+
+## Cluster
+
+```{r cluster}
+sce <- sce_cluster(sce, k_means(n_clusters = 3L, random_state = 0L))
+table(colLabels(sce), type)
+```
+
+The labels are stored by cell: subsetting or reordering the cells of the experiment keeps each label with its
+cell. A fitted model labels new cells with `predict()`: pass it instead of an unfitted one.
+
+```{r reuse}
+model <- fit(k_means(n_clusters = 3L, random_state = 0L), reducedDim(sce, "PCA"))
+some <- sce_cluster(sce[, c(5, 150, 290)], model)
+colLabels(some)
+```
+
+## Embeddings for plotting
+
+```{r umap}
+sce <- sce_reduce(sce, umap(n_neighbors = 15L, min_dist = 0.5, random_state = 0L), dimred = "PCA")
+head(reducedDim(sce, "UMAP"))
+```
+
+## Sparse and disk-backed assays
+
+A sparse (`dgCMatrix`) or disk-backed (`DelayedArray`) assay is made dense before it is passed on, up to
+`getOption("mojolearn.densify_limit", 5e7)` values; above that the functions stop and say how to proceed: select
+genes first (`subset_row`, or `x[rowData(x)$highly_variable, ]`), or make the assay dense yourself.
