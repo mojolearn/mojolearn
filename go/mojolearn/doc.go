@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
-// Package mojolearn is the Go interface to Mojolearn: scikit-learn style estimators and functions whose work runs
-// in the Mojolearn core library, on the CPU or on a GPU.
+// Package mojolearn is the Go interface to Mojolearn (beta): scikit-learn style estimators and functions whose work
+// runs in the Mojolearn core library, on the CPU or on a GPU.
 //
 // In `identical` mode, Mojolearn returns the same bits on Apple, NVIDIA and AMD GPUs.
 //
@@ -29,6 +29,12 @@
 // SampleWeight gives a fit one weight per row. Any parameter or keyword can also be given by name with With or
 // Keyword.
 //
+// A method Python answers with a tuple returns its parts in the same order (KNeighborsClassifier.Kneighbors returns
+// the distances and the indices; one the call does not give, as distances with return_distance=False, is nil). A
+// method whose outputs vary returns Outputs, read by name (Get; Sub for Python's result[a][b]; Items for a list).
+// Python's container methods are Len, Items and At, and a callable estimator's __call__ is Call. A method that
+// returns Python's result object (STL's fit and its DecomposeResult) returns a struct of the same name.
+//
 // A classifier takes its labels as numbers of any of the four element types, or as text (Labels, a []string):
 // it keeps them as classes, sorted as Python sorts them, and Predict returns them in the same kind (a
 // *Matrix[float64] for float labels, a *Matrix[int64] for integer ones, Labels for text). Score takes the labels
@@ -43,16 +49,21 @@
 // Save exports a fitted model as plain data (a SavedState: its fitted blocks, the options it was made with and its
 // class labels), and Restore<Estimator> (RestoreKMeans, ...) makes it again; the restored model predicts, scores and
 // digests as the saved one did. MarshalBinary and WriteFile give the model file the Python package's save writes,
-// and Load<Estimator> and Load<Estimator>File read one (a file the Python package saved too). Clone is
-// scikit-learn's clone, SetParams its set_params (a fitted model keeps its fit), and Param reads a parameter's value
-// as get_params does.
+// and Load<Estimator> and Load<Estimator>File read one (a file the Python package saved too; a file of another
+// class is refused). Load reads a file of any class and returns it as its own type. Clone is scikit-learn's clone,
+// SetParams its set_params (a fitted model keeps its fit), and Param reads a parameter's value as get_params does.
+// A fitted attribute that holds estimators (best_estimator_, estimators_) gives new models of their own classes.
 //
 // # Arrays
 //
-// A Matrix is dense and row-major, of float32, float64, int32 or int64. The library reads it where it is: nothing
-// is copied on the Go side. A float32 matrix is read as it is; a matrix of another element type is converted once
-// inside the library, for that call. Outputs are allocated once on the Go side and written by the library. The
-// library keeps no reference to your arrays after a call returns, so they are yours again at once.
+// A Matrix is dense and row-major, of float32, float64, int32 or int64 (and, where a function takes them, uint8,
+// uint32, int8, complex64, complex128 or BFloat16). The library reads it where it is: nothing is copied on the Go
+// side. A float32 matrix is read as it is; a matrix of another element type is converted once inside the library,
+// for that call. Datetimes go as Times (NewTimes), converted once into nanoseconds. Outputs are allocated once on the
+// Go side and written by the library; a function's out= option (Dst) has the library write into your array instead.
+// The library keeps no reference to your arrays after a call returns, so they are yours again at once, with one
+// exception: an array given to a constructor or to SetParams is kept, not copied, for the model's life. Do not
+// change it until the model is closed or that parameter is set again.
 //
 // # Errors
 //
