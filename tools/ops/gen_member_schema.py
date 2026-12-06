@@ -726,8 +726,12 @@ def check_param(e, p, j, where, ctx):
             problem(where, "matrix_words / aux pack an array value (type array or a union with an array form)")
     if "count_tail" in kinds and t not in ("number_list", "int_list", "numbers", "union"):
         problem(where, "count_tail packs a list (number_list / int_list)")
-    if "words" in kinds and t not in ("numbers", "union", "hook"):
-        problem(where, "a words pack is a numbers param's")
+    if "words" in kinds and not (t in ("numbers", "union", "hook")
+                                 or (t in ("number_list", "int_list") and _is_int(p.get("length")) and p["length"] >= 1)):
+        problem(where, "a words pack is a numbers param's (or a fixed-length list's)")
+    for key in ("note",):
+        if key in p and not isinstance(p[key], str):
+            problem(where, "note is text")
     for key in ("low_bits", "none_flag_word", "none_flag_bit", "fresh_word"):
         if key in p and (not _is_int(p[key]) or p[key] < 0):
             problem(where, "%s takes a nonnegative integer" % key)
@@ -744,8 +748,8 @@ def check_param(e, p, j, where, ctx):
         if not set(str(value).split("|")) & {"tuple", "list"}:
             problem(where, "a numbers param's value type includes tuple or list")
     if t in ("number_list", "int_list"):
-        if "list" not in str(value).split("|"):
-            problem(where, "a %s param's value type includes list" % t)
+        if not set(str(value).split("|")) & {"list", "tuple"}:
+            problem(where, "a %s param's value type includes list (or tuple, a fixed length)" % t)
         if "length" in p and (not _is_int(p["length"]) or p["length"] < -1):
             problem(where, "length is -1 (any) or a count")
     if "length" in p and t not in ("numbers", "number_list", "int_list"):
