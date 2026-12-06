@@ -190,7 +190,8 @@ gamma (`_svgp_gamma`: 1 / (2 lengthscale^2)), [3] kernel_variance, [4]
 noise_variance, [5] jitter, [6] bits, 0 for every earlier caller (lane
 typed-core-L4 wave 5b: SV_Z_LENT, the state BORROWS the caller-given
 inducing points as Z, no copy: the public adapter, whose Z_ is that array as
-the door's was; was the old-items switch), [7] the address of caller-given inducing points
+the door's was; was the old-items switch; lane AUDIT-P3-M-XNB: SV_LENGTHSCALE_GIVEN, the schema form's word [2]
+is lengthscale, from which NEW derives gamma), [7] the address of caller-given inducing points
 (float32 C order, admitted and pinned with the plan at UNPACK; 0: the rows
 are picked from X), [8] their rows, [9] their columns (lane mf-nbr6). Under `call.flags` MEMBER_SEEDS_LENT
 (lane M-XNB, the C library's aux lending) the given inducing points are `call.eval_x` instead (float32 m x
@@ -348,6 +349,7 @@ from neighbors.graph_fit_run import LeidenRequest, leiden_fit_run
 from neighbors.graph_fit_run import PagaRequest, paga_run, paga_group_csr
 from neighbors.graph_fit_run import PhenographRequest, phenograph_run
 from neighbors.neighbors_graph_run import xn_rows_match_check, xn_svgp_definite_check, xn_f32_word
+from neighbors.neighbors_graph_run import xn_svgp_gamma, xn_svgp_zero_denominator
 from neighbors.knn_imputer_run import ImpFitRequest, ImpTransformRequest, imp_fit_run, imp_transform_run, imp_result_columns
 
 comptime _CHUNK = 256
@@ -466,6 +468,16 @@ comptime SV_Z_LENT = 1
 #: NEW word [6] bit: the caller makes the definite check itself (FIT answers `call.value` 1.0 definite, 0.0 not)
 #: so it can publish precision_ before refusing, in the old door's order.
 comptime SV_DEFINITE_CALLER = 2
+#: NEW word [6] bit of THE SCHEMA FORM (lane AUDIT-P3-M-XNB; only the C library's construction by name sets it,
+#: core/schema/xneighbors.json SVGP "fixed" 6): word [2] is lengthscale as given, not gamma; NEW derives gamma as the
+#: door's `_svgp_gamma` does (bindings/neighbors_graph_native_door.mojo: `xn_svgp_gamma`, 1 / (2 ls ls)). Before it
+#: the C path packed lengthscale into the gamma word, so every C fit ran gamma = lengthscale (1.0 for the default,
+#: the door's 0.5): a silent difference.
+comptime SV_LENGTHSCALE_GIVEN = 4
+#: Member-internal bit set by NEW under SV_LENGTHSCALE_GIVEN when 2 ls ls is 0: fit and the queries refuse it in
+#: the words the door's division raised ("ZeroDivisionError: float division by zero", the core's wording, as
+#: core/member_score.mojo and core/nearest_centroid_plan.mojo give it).
+comptime SV_LENGTHSCALE_ZERO = 8
 comptime SV_QUERY_LATENT = MEMBER_BLOCK_FAMILY + 40
 comptime SV_QUERY_NOISY = MEMBER_BLOCK_FAMILY + 41
 comptime LP_BLOCK_ROWS = MEMBER_BLOCK_FAMILY
@@ -1119,6 +1131,16 @@ def _mint(words: _F64P, count: Int) raises -> Int:
             slot[].sv_given = Int(words[7])
             slot[].sv_given_rows = Int(words[8])
             slot[].sv_given_cols = Int(words[9])
+            if (slot[].sv_flags & SV_LENGTHSCALE_GIVEN) != 0:
+                # THE SCHEMA FORM (lane AUDIT-P3-M-XNB): word [2] is lengthscale as given; gamma is the door's
+                # `_svgp_gamma` (`xn_svgp_gamma`, the same IEEE double 1 / (2 ls ls)), once per state. A zero
+                # denominator is refused at fit and at a query, where the door computes it (SV_LENGTHSCALE_ZERO).
+                slot[].sv_flags &= ~SV_LENGTHSCALE_ZERO
+                if xn_svgp_zero_denominator(words[2]):
+                    slot[].sv_flags |= SV_LENGTHSCALE_ZERO
+                    slot[].sv_gamma = 0.0
+                else:
+                    slot[].sv_gamma = xn_svgp_gamma(words[2], 0)
         elif slot[].kind == XNEIGHBORS_KIND_PAGERANK:
             slot[].pr_max_iter = Int(words[1])
             slot[].pr_tol = words[2]
@@ -2900,6 +2922,9 @@ def _sv_fit(slot: _SlotPtr, call: _CallPtr) raises:
     elif m <= 0:
         raise Error("mojolearn: rows is empty, shape (0,): Found array with 0 sample(s) (shape=(0,)) "
             + "while a minimum of 1 is required.")
+    if (slot[].sv_flags & SV_LENGTHSCALE_ZERO) != 0:
+        # the door's `_svgp_gamma` after the inducing points, before kernel_variance (lane AUDIT-P3-M-XNB)
+        raise Error("ZeroDivisionError: float division by zero")
     slot[].fitted = False
     slot[].sv_z_lent = 0
     if not pick_rows and (slot[].sv_flags & SV_Z_LENT) != 0 and given == slot[].sv_given:
@@ -2953,6 +2978,10 @@ def _sv_predict(slot: _SlotPtr, call: _CallPtr) raises:
     if call[].x.cols != slot[].features:
         raise Error("ValueError: X has " + String(call[].x.cols) + " features, but SVGP is expecting "
             + String(slot[].features) + " features as input.")
+    if (slot[].sv_flags & SV_LENGTHSCALE_ZERO) != 0:
+        # an imported state of the schema form with a zero lengthscale: the door's query computes gamma (after X and
+        # the fitted arrays) and raises (lane AUDIT-P3-M-XNB); one bit test per query
+        raise Error("ZeroDivisionError: float division by zero")
     _dense(call[].dst, MEMBER_F32, "the prediction buffer", estimator)
     if call[].dst.rows != rows or call[].dst.cols != 1:
         raise Error("ValueError: the prediction buffer holds one column per row of X")
