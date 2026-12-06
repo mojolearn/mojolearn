@@ -149,6 +149,7 @@ from core.entry_table import EntryRef, entry_ref_unresolved, entry_ref_gil_free
 from core.forest_calls import (
     xf_caps, xf_export_sizes, xf_export_into, xf_export_release, xf_predict, xf_resident_prepare,
     xf_resident_predict, xf_resident_labels, xf_strict_prepare, xf_strict_predict, xf_snapshot_release,
+    xf_export_verify,
 )
 from core.forest_fit_request import (
     XF_CAP_DEVICE_SCAN, XF_CAP_DEV_ROWS, XF_CAP_ET_CODES, XF_RESIDENT_RELEASE, XF_STRICT_RELEASE,
@@ -163,7 +164,7 @@ from core.forest_config_run import ForestConfig, forest_request
 from core.forest_predict_run import (
     ForestState, forest_labels_route, FOREST_ROUTE_SEQUENTIAL, FOREST_ROUTE_STRICT,
 )
-from xtrees.trees_forest_run import ForestFit, forest_fit_core, forest_export_counts
+from xtrees.trees_forest_run import ForestFit, forest_fit_core, forest_export_counts, forest_export_verdict_check
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 from core.member_abi import (
@@ -258,6 +259,13 @@ comptime FM_QUERY_TREE_SHAPE = MEMBER_BLOCK_FAMILY + 9
 #: whole life (bindings/forest_member_common_boundary_door.mojo `forest_member_state_lent`). A fit, a
 #: copying import or a free ends the borrow. Family-local flag; off (every older caller), nothing changes.
 comptime FM_FLAG_BORROW = 562949953421312   # 2^49
+#: THE EXPORT CHECK (lane TFIX2-TREES, 2026-12-05): a FIT whose `call.flags` has `FM_FLAG_EXPORT_VERIFY` compares
+#: the export it copied into the state with the image's own export (XF_EXPORT_VERIFY, the diagnostic
+#: `MOJOLEARN_FOREST_EXPORT=verify`) and refuses a difference (`forest_export_verdict_check`), as the public
+#: forest fit door did before wave 4d moved the fit here (7b019d6288^ bindings/trees_public_forest_door.mojo
+#: `_launch_on`). The public fit reads the selection once per fit (bindings/member_tree_boundary_door.mojo
+#: `_forest_member_fit`); family-local flag, off (every other caller and the default selection): nothing changes.
+comptime FM_FLAG_EXPORT_VERIFY = 1125899906842624   # 2^50
 comptime _HEAD = FM_HEAD
 comptime _BLOCKS = 6
 comptime _SLOTS_WORD = FM_WORD_SLOTS
@@ -1407,6 +1415,8 @@ def _fit(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estim
         var dst: List[Int] = [Int(slot[].offsets.unsafe_ptr()), Int(slot[].colid.unsafe_ptr()),
             Int(slot[].quesval.unsafe_ptr()), Int(slot[].left.unsafe_ptr()), Int(slot[].leaves.unsafe_ptr())]
         xf_export_into(key, sizes, dst)
+        if (call[].flags & FM_FLAG_EXPORT_VERIFY) != 0:
+            forest_export_verdict_check(xf_export_verify(key, handle, dst))
         slot[].features = cols
         slot[].trees = sizes.trees
         slot[].nodes = sizes.nodes

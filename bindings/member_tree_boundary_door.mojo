@@ -46,7 +46,7 @@ from bindings.trees_public_forest_door import (
 )
 from bindings.trees_public_score_door import trees_shape_of, _score_codes, _score_values
 from core.forest_config_run import FOREST_FEATURES_REFUSED, _bootstrap_rows
-from xtrees.trees_forest_run import _y_rows_check, trees_check_features
+from xtrees.trees_forest_run import _y_rows_check, trees_check_features, forest_export_selection
 from core.forest_predict_run import (
     ForestState, FOREST_ROUTE_RESIDENT, FOREST_ROUTE_SEQUENTIAL, forest_labels_route, forest_route,
 )
@@ -54,7 +54,7 @@ from core.forest_calls import xf_caps
 from core.forest_fit_request import XF_CAP_DEVICE_SCAN, XF_CAP_ORDERED_RESIDENT
 from core.forest_member_run import (
     FM_FLAG_FIT_LOOP, FM_FLAG_ONE_CLASS, FM_FLAG_FIT_DST, FM_FLAG_TREE_START, FM_BLOCK_FIT_LOOP, FM_BLOCK_OOB_SCORE, FM_WORD_IMPORTANCES,
-    FM_BLOCK_SNAPSHOT,
+    FM_BLOCK_SNAPSHOT, FM_FLAG_EXPORT_VERIFY,
 )
 from core.member_families import MEMBER_FAMILY_TREE, MEMBER_FAMILY_FOREST, MEMBER_FAMILY_EXTRA_TREES
 from core.member_notices import member_notices_take
@@ -487,6 +487,12 @@ def _forest_member_fit(model: PythonObject, kind: String, X: PythonObject, y: Py
         destinations[0] = Int64(trees_address(importance))
     if oob != 0 or importances:
         flags |= FM_FLAG_FIT_DST
+    # `MOJOLEARN_FOREST_EXPORT` ('into', the default, or the diagnostic 'verify'; anything else refused), read once
+    # per fit where the door read it, after its UNPACK and before the fit (7b019d6288^ trees_public_forest_door.mojo
+    # `_launch_on`): wave 4d dropped it, so a bad value fitted silently and 'verify' compared nothing (lane
+    # TFIX2-TREES). The member compares the export under FM_FLAG_EXPORT_VERIFY.
+    if forest_export_selection() == "verify":
+        flags |= FM_FLAG_EXPORT_VERIFY
     # RUN: NEW + FIT (the previous fit's state goes first: one fitted state per model).
     member_held_drop(model)
     var call = member_new(plan)
