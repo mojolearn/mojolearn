@@ -72,7 +72,10 @@
       "methods": [
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:F32[n]", "sample_weight:F32[n]?"], "output": "self"},
         {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "F32[n,k]"},
-        {"name": "predict_proba", "op": "PREDICT_PROBA", "inputs": ["X:F32[n,d]"], "output": "F64[n,c]"}
+        {"name": "predict_proba", "op": "PREDICT_PROBA", "inputs": ["X:F32[n,d]"], "output": "F64[n,c]"},
+        {"name": "predict_classes", "op": "PREDICT", "query": 0, "inputs": ["X:F32[n,d]"], "output": "I64[n]", "note": "audit lane AUDIT-P3-M-GBDT: gbdt/gbdt_member.mojo GB_QUERY_CLASSES -> `_booster_classes` (the door's `gbdt_predict_classes` body: int64 class codes, its refusal of a regression loss in its words)."},
+        {"name": "get_tree_leaf_counts", "op": "PREDICT", "query": 1, "inputs": [], "outputs": [{"name": "leaf_counts", "kind": "data", "dtype": "I64", "block": "FAMILY+4", "doc": "The number of leaves of each tree."}], "note": "audit lane AUDIT-P3-M-GBDT: GB_QUERY_LEAF_COUNTS (the fitted check in the door's words), its RESULT the export block GB_BLOCK_LEAF_COUNTS (core/trees_gbdt_metadata.mojo, the door's body; Python answers uint32, the values are the same)."},
+        {"name": "get_leaf_values", "op": "PREDICT", "query": 2, "inputs": [], "outputs": [{"name": "leaf_values", "kind": "data", "dtype": "F64", "block": "FAMILY+5", "doc": "The stored leaf values, tree-major then leaf-major."}], "note": "audit lane AUDIT-P3-M-GBDT: GB_QUERY_LEAF_VALUES, its RESULT the export block GB_BLOCK_LEAF_VALUES (the stored float32 values widened exactly, as the door's)."}
       ],
       "attributes": [
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen in `fit`."},
@@ -83,7 +86,7 @@
         {"name": "learning_rate_", "block": "SCALARS", "at": 6, "shape": "scalar", "dtype": "F64", "doc": "The learning rate the fit used."},
         {"name": "loss_curve_", "block": "FAMILY+1", "shape": "[t]", "dtype": "F64", "doc": "The training loss after each iteration."},
         {"name": "test_loss_curve_", "block": "FAMILY+3", "shape": "[t]", "dtype": "F64", "doc": "The held-out loss after each iteration."},
-        {"name": "boosting_type_", "c_pending": "AttributeError: mojolearn core C API: boosting_type_ is not served yet (the resolved 'Plain' / 'Ordered': the member's SCALARS word 8 as a text code attribute, spec 9.1 D12 SCHEMA_ATTR_TEXT_CODES, which the generator emits from a JSON form no schema writes yet)", "shape": "scalar", "dtype": "F64", "doc": "The boosting type the fit ran."},
+        {"name": "boosting_type_", "block": "FAMILY+6", "text_codes": ["Plain", "Ordered"], "shape": "scalar", "dtype": "text", "doc": "The boosting type the fit ran.", "note": "audit lane AUDIT-P3-M-GBDT: served: gbdt/gbdt_member.mojo GB_BLOCK_BOOSTING (the fit's resolved type, SCALARS word 8, as one code) printed by SCHEMA_ATTR_TEXT_CODES, as bindings/member_gbdt_boundary_door.mojo:850 writes 'Ordered' if ordered else 'Plain'."},
         {"name": "fit_loop_", "c_pending": "AttributeError: mojolearn core C API: fit_loop_ is not served yet (iterations and milliseconds the Python fit door measures, bindings/trees_public_gbdt_fit_door.mojo GB_FLAG_FIT_REQUEST's last three words; the member's own fit does not export them yet)", "shape": "scalar", "dtype": "F64", "doc": "The fit loop's iterations and milliseconds."},
         {"name": "model_", "c_pending": "AttributeError: mojolearn core C API: model_ is not served yet (the model text: a UTF-8 text block attribute, spec 9.6 open; export block MEMBER_BLOCK_FAMILY gives its bytes)", "shape": "scalar", "dtype": "F64", "doc": "The fitted model text."}
       ]
@@ -257,10 +260,17 @@
       ],
       "methods": [
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:F32[n]", "sample_weight:F32[n]?"], "output": "self", "params": [{"name": "permutation", "type": "int_list", "default": null, "pack": {"option": 0}, "kind_texts": ["mojolearn: permutation must be an integer bijection of row ids", "mojolearn: permutation must be an integer bijection of row ids", "mojolearn: permutation must be an integer bijection of row ids", "mojolearn: permutation must be an integer bijection of row ids", ""], "element_text": "mojolearn: permutation must be an integer bijection of row ids", "stage": "fit", "value": "array|list|None", "doc": "The row order of the ordered boosting: one row id per training row, each row once.", "note": "lane M-GBDT: Python's keyword-only `permutation` (bindings/trees_public_gbdt_door.mojo:701 ordered_permutation_ids: any element that is not an integer is GBDT_ORDERED_BIJECTION's words; the bijection itself is gbdt/trees_gbdt_fit_run.mojo gbdt_ordered_order's, in the member). Packed as the option words [n, id 0 .. id n-1] (core/member_schema.mojo `_array_pack` of a method keyword's list: SHARED NEED of the lane's RESULT); not given: the member's TypeError in Python's words (gbdt/gbdt_member.mojo _ORDERED_NO_PERMUTATION)."}]},
-        {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "F32[n]"}
+        {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "F32[n]"},
+        {"name": "predict_proba", "op": "PREDICT_PROBA", "inputs": ["X:F32[n,d]"], "output": "F64[n,c]", "note": "audit lane AUDIT-P3-M-GBDT: inherited from GradientBoosting; the RMSE model's refusal in its words (gbdt/gbdt_member.mojo `_proba`)."},
+        {"name": "predict_classes", "op": "PREDICT", "query": 0, "inputs": ["X:F32[n,d]"], "output": "I64[n]", "note": "audit lane AUDIT-P3-M-GBDT: inherited from GradientBoosting; the RMSE model's refusal in its words (`_booster_classes`)."},
+        {"name": "get_tree_leaf_counts", "op": "PREDICT", "query": 1, "inputs": [], "outputs": [{"name": "leaf_counts", "kind": "data", "dtype": "I64", "block": "FAMILY+4", "doc": "The number of leaves of each tree."}], "note": "audit lane AUDIT-P3-M-GBDT: as GradientBoosting's."},
+        {"name": "get_leaf_values", "op": "PREDICT", "query": 2, "inputs": [], "outputs": [{"name": "leaf_values", "kind": "data", "dtype": "F64", "block": "FAMILY+5", "doc": "The stored leaf values, tree-major then leaf-major."}], "note": "audit lane AUDIT-P3-M-GBDT: as GradientBoosting's."}
       ],
       "attributes": [
-        {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen in `fit`."}
+        {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen in `fit`."},
+        {"name": "feature_importances_", "block": "FEATURE_IMPORTANCES", "shape": "[d]", "dtype": "F32", "doc": "The impurity-based feature importances of the fitted model.", "note": "audit lane AUDIT-P3-M-GBDT: the fit's `xg_importances` (gbdt/gbdt_member.mojo `_fit_ordered`), as Python's `_importances_pack`."},
+        {"name": "bias_", "block": "SCALARS", "at": 3, "shape": "scalar", "dtype": "F64", "doc": "The starting constant (0.0).", "note": "audit lane AUDIT-P3-M-GBDT: 0, as Python's `_fitted_text`."},
+        {"name": "stopped_early_", "block": "SCALARS", "at": 5, "shape": "scalar", "dtype": "F64", "doc": "Always False: an ordered fit runs every tree.", "note": "audit lane AUDIT-P3-M-GBDT: False (0), as Python's `_fitted_text`; best_iteration_ (None), learning_rate_ (None), the curves (None) and model_ have no C form yet (a None attribute / a text block attribute)."}
       ]
     },
     {
@@ -275,18 +285,26 @@
       "fixed": {"0": 3.0},
       "params": [
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the model is fitted and predicts."},
-        {"name": "learning_rate", "type": "number", "default": 0.03, "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"], "stage": "construct", "value": "float", "doc": "The learning rate."},
-        {"name": "l2_leaf_reg", "type": "number", "default": 3.0, "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"], "stage": "construct", "value": "float", "doc": "The L2 leaf regularization."},
-        {"name": "random_state", "type": "number", "truncate": true, "default": 0, "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"], "stage": "construct", "value": "int", "doc": "Random seed."},
+        {"name": "learning_rate", "type": "number", "default": 0.03, "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"], "stage": "fit", "value": "float", "doc": "The learning rate.", "note": "audit lane AUDIT-P3-M-GBDT: stage fit, as Python reads it: the constructor stores it as given (bindings/trees_public_gbdt_fit_door.mojo:2272) and the fit's float() refuses (bindings/member_gbdt_boundary_door.mojo:161 `_real_setting`); construct refused a text Python accepts there."},
+        {"name": "l2_leaf_reg", "type": "number", "default": 3.0, "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"], "stage": "fit", "value": "float", "doc": "The L2 leaf regularization.", "note": "audit lane AUDIT-P3-M-GBDT: stage fit, as learning_rate's (member_gbdt_boundary_door.mojo:162)."},
+        {"name": "random_state", "type": "number", "truncate": true, "default": 0, "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"], "stage": "fit", "value": "int", "doc": "Random seed.", "note": "audit lane AUDIT-P3-M-GBDT: stage fit, as learning_rate's (int() at the fit, member_gbdt_boundary_door.mojo:163)."},
         {"name": "sources", "type": "hook", "hook": "core/gbdt_schema.mojo gbdt_feature_freq_hook", "required": true, "default": null, "kind_texts": ["mojolearn: sources must be integer indices", "mojolearn: sources must be integer indices", "mojolearn: sources must be integer indices", "", "mojolearn: sources must be integer indices"], "note": "lane M-GBDT: S2 (bindings/trees_public_gbdt_fit_door.mojo:2280-2291: int() of each item of tuple(sources), at least two unique) and the kind-3 NEW words are core/gbdt_schema.mojo gbdt_feature_freq_hook; a str is tuple()'s characters, each read by int(), as Python reads it.", "stage": "construct", "value": "array|tuple", "doc": "At least two distinct column indices holding dense category codes 0..k-1."},
         {"name": "numeric_mode", "type": "mode", "default": null, "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""], "enum_text": "ValueError: numeric_mode must be fast, identical or None", "stage": "fit", "value": "str|None", "doc": "'identical' or 'fast'; None uses the process default."}
       ],
       "methods": [
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:F32[n]", "sample_weight:F32[n]?"], "output": "self"},
-        {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "F32[n]"}
+        {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "F32[n]"},
+        {"name": "predict_proba", "op": "PREDICT_PROBA", "inputs": ["X:F32[n,d]"], "output": "F64[n,c]", "note": "audit lane AUDIT-P3-M-GBDT: inherited from GradientBoosting; the RMSE model's refusal in its words (gbdt/gbdt_member.mojo `_proba`)."},
+        {"name": "predict_classes", "op": "PREDICT", "query": 0, "inputs": ["X:F32[n,d]"], "output": "I64[n]", "note": "audit lane AUDIT-P3-M-GBDT: inherited from GradientBoosting; the RMSE model's refusal in its words (`_booster_classes`)."},
+        {"name": "get_tree_leaf_counts", "op": "PREDICT", "query": 1, "inputs": [], "outputs": [{"name": "leaf_counts", "kind": "data", "dtype": "I64", "block": "FAMILY+4", "doc": "The number of leaves of each tree."}], "note": "audit lane AUDIT-P3-M-GBDT: as GradientBoosting's."},
+        {"name": "get_leaf_values", "op": "PREDICT", "query": 2, "inputs": [], "outputs": [{"name": "leaf_values", "kind": "data", "dtype": "F64", "block": "FAMILY+5", "doc": "The stored leaf values, tree-major then leaf-major."}], "note": "audit lane AUDIT-P3-M-GBDT: as GradientBoosting's."}
       ],
       "attributes": [
-        {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen in `fit`."}
+        {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen in `fit`."},
+        {"name": "feature_importances_", "block": "FEATURE_IMPORTANCES", "shape": "[d]", "dtype": "F32", "doc": "The impurity-based feature importances of the fitted model.", "note": "audit lane AUDIT-P3-M-GBDT: the fit's `xg_importances`, as Python's `_importances_pack`."},
+        {"name": "bias_", "block": "SCALARS", "at": 3, "shape": "scalar", "dtype": "F64", "doc": "The starting constant (0.0).", "note": "audit lane AUDIT-P3-M-GBDT: 0, as Python's `_fitted_text`."},
+        {"name": "best_iteration_", "block": "SCALARS", "at": 4, "shape": "scalar", "dtype": "F64", "doc": "Always 0: the model is one tree.", "note": "audit lane AUDIT-P3-M-GBDT: 0, as Python's `_text_model_pack(..., 0)`."},
+        {"name": "stopped_early_", "block": "SCALARS", "at": 5, "shape": "scalar", "dtype": "F64", "doc": "Always False.", "note": "audit lane AUDIT-P3-M-GBDT: False (0), as Python's `_fitted_text`; learning_rate_ (None), the curves (None) and model_ have no C form yet."}
       ]
     },
     {
@@ -313,7 +331,8 @@
       ],
       "methods": [
         {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "F32[n,k]"},
-        {"name": "predict_proba", "op": "PREDICT_PROBA", "inputs": ["X:F32[n,d]"], "output": "F64[n,2]"}
+        {"name": "predict_proba", "op": "PREDICT_PROBA", "inputs": ["X:F32[n,d]"], "output": "F64[n,c]", "note": "audit lane AUDIT-P3-M-GBDT: [n,c] as GradientBoosting's (a MultiClass model gives one column per class; the lane wrote [n,2])."},
+        {"name": "model_sha256", "op": "PREDICT", "query": 3, "inputs": [], "output": "F64", "c_pending": "NotImplementedError: mojolearn core C API: HostGBDT.model_sha256 is not served yet (its value is a hex str: SHA-256 of the model text, then the category map's int64 words, bindings/host_tree_native_door.mojo host_tree_hash; a method's text output has no schema form: METHOD output dtypes are F32 / F64 / I32 / I64 / labels, tools/ops/gen_member_schema.py OUTPUT_DTYPES)", "note": "audit lane AUDIT-P3-M-GBDT: listed so a call is refused in words, never answered as predict (query 3 is no member query)."}
       ],
       "attributes": [
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of input features."},
@@ -321,9 +340,9 @@
         {"name": "n_classes_", "block": "SCALARS", "at": 2, "shape": "scalar", "dtype": "F64", "doc": "Number of classes (0: None, a regression model)."},
         {"name": "bias_", "block": "SCALARS", "at": 3, "shape": "scalar", "dtype": "F64", "doc": "The starting constant."},
         {"name": "model_", "c_pending": "AttributeError: mojolearn core C API: model_ is not served yet (the model text: a UTF-8 text block attribute, spec 9.6 open; the state holds it and its export block MEMBER_BLOCK_FAMILY gives its bytes)", "shape": "scalar", "dtype": "F64", "doc": "The model text."},
-        {"name": "feature_importances_", "c_pending": "AttributeError: mojolearn core C API: feature_importances_ is not served yet for HostGBDT (Python computes it from the model text, bindings/mojolearn/_gbdt_host.py:149; owed: the member computes it at NEW kind word 6 with xg_importances over the saved model)", "shape": "[d]", "dtype": "F32", "doc": "The impurity-based feature importances of the saved model."},
-        {"name": "n_trees", "c_pending": "AttributeError: mojolearn core C API: n_trees is not served yet (the model's tree count: a SCALARS word the member does not export yet)", "shape": "scalar", "dtype": "F64", "doc": "Number of trees in the model."},
-        {"name": "inference_engine", "c_pending": "AttributeError: mojolearn core C API: inference_engine is not served yet (the constant text 'sequential': a text attribute form)", "shape": "scalar", "dtype": "F64", "doc": "Name of the prediction engine, 'sequential'."}
+        {"name": "feature_importances_", "c_pending": "AttributeError: this HostGBDT holds no feature_importances_: its model was saved without them (built from model text, not by GradientBoosting.save after a fit)", "shape": "[d]", "dtype": "F32", "doc": "The impurity-based feature importances of the saved model.", "note": "audit lane AUDIT-P3-M-GBDT: Python's own refusal for a HostGBDT built from its text (bindings/host_tree_native_door.mojo:415-418), which every HostGBDT made by name is; the lane's text claimed Python computes them, which it does not (bindings/mojolearn/_gbdt_host.py:158-163). A file's importances come with mojolearn_model_load (MERGE NOTE)."},
+        {"name": "n_trees", "block": "FAMILY+4", "block_dim": "cols", "shape": "scalar", "dtype": "I64", "doc": "Number of trees in the model.", "note": "audit lane AUDIT-P3-M-GBDT: the column count of GB_BLOCK_LEAF_COUNTS (one count per tree of the model text: the 'trees' line the parse checks, which HostGBDT's `_arrays['n_trees']` reads)."},
+        {"name": "inference_engine", "constant_text": "sequential", "shape": "scalar", "dtype": "text", "doc": "Name of the prediction engine, 'sequential'.", "note": "audit lane AUDIT-P3-M-GBDT: bindings/host_tree_native_door.mojo:409-410."}
       ]
     }
   ],

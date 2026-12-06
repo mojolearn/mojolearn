@@ -37,8 +37,10 @@ again with False, so the packer is total over any values):
   gbdt_feature_freq_hook     ExperimentalTwoLevelFeatureFreq `sources` (stage construct): S2 and the kind-3 words
                              [3, config, learning rate, l2_leaf_reg, random_state, the S source columns, S, 0, 0].
   gbdt_host_hook             HostGBDT `text` (stage construct): `host_tree_initialize_gbdt`'s checks in its order and
-                             the kind-5 words [5, config carrying the loss, THE SAVED MODEL (gbdt/gbdt_member.mojo
-                             GB_HOST_MODEL_WORDS), 0, 0]: the member imports the model at NEW.
+                             the words of NEW kind word 6 [6, config carrying the loss, THE SAVED MODEL, its count,
+                             0, 0] (gbdt/gbdt_member.mojo `_KIND_HOST_MODEL`): the member imports the model at NEW
+                             through `_import`; category_map exact (its 64-bit words as 32-bit halves; given as text,
+                             or as an array only of words |x| <= 2**53).
 
 THE NAMES (S4): `gbdt_schema_names` maps another library's spelling onto the parameter it means before the reader
 reads the keys (SHARED NEED: core/member_host_door.mojo `member_host_new_named` and W1's set_params call it); a
@@ -50,9 +52,18 @@ the other spelling: bindings/trees_gbdt_parameter_names_unpack.mojo:27-28); the 
 VALUE FORMS ON THE C PATH (what a C caller gives where Python takes an object): `monotone_constraints` a NUMBERS /
 ARRAY vector of signs, the text form "(1,0,-1)", or a DICT column index -> sign (str keys name features: refused at
 fit, above); `interaction_constraints` a rows x cols ARRAY (one group per row), or the text form "[[0, 1], [2, 3]]";
-`cat_features` / `one_hot_features` / `class_weights` / `sources` a NUMBERS or ARRAY vector. A C float64 cannot say
-int from float: a whole element is read as Python reads an int (doubt D1 of the lane's RESULT: a whole float a
-Python caller passes is refused by the door's `isinstance(key, Integral)` where C accepts it).
+`cat_features` / `one_hot_features` / `class_weights` / `sources` a NUMBERS or ARRAY vector.
+INT AGAINST FLOAT (audit lane AUDIT-P3-M-GBDT): a SCALAR is read by the KIND the caller gave (INT / FLOAT / BOOL),
+never by its value: the one scalar Python tells by type, fold_permutation_block (`isinstance(block, Integral)`, R32),
+refuses a FLOAT 2.0 as the door does; OrderedRMSE's three integers refuse any FLOAT by their kind texts. Every other
+scalar the door reads through int() / float() (max_depth 3.7 -> 3, as Python), so there the kind never decides.
+The ELEMENTS of a NUMBERS / ARRAY / DICT value are float64 in the ABI (capi/mojolearn_core.h MOJOLEARN_VALUE_NUMBERS
+/ _ARRAY / _DICT): no kind travels per element, so a whole element is read as Python reads an int (`_whole_value`).
+Of the element readers only `_constraint_feature` (a constraint's column index: `isinstance(key, Integral)`) tells
+the two apart in Python; cat_features / one_hot_features / sources go through int(), class_weights and the
+monotone signs through float(), where 2 and 2.0 are one value. So the one difference left is a column index given
+as a whole float in a constraint list, which Python refuses and C reads as the index (no element kind exists to
+read it by; an integer list kind in the ABI would close it: SHARED NEED of the audit's RESULT).
 
 Cost: a hook runs once per construction and once per fit stage of these estimators (the adapters: once per fit),
 never per row, tree or iteration. The learner's 51 values are matched by name once per hook call (51 x the
@@ -1295,6 +1306,16 @@ def gbdt_fit_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], mut wo
     if not _in(v[_BORDER_TYPE], _border_types()):
         raise Error("mojolearn: feature_border_type must be one of " + _BORDER_REPR + ", got "
             + _repr(v[_BORDER_TYPE]))
+    # the feature-list tail's int() of each cat_features / one_hot_features element (`_learner_admit` :309-318,
+    # Python's int() words: NaN, an infinity or a text that is no integer); the packer reads them as int() too, and
+    # packed 0 for a refused one, so without this a NaN index was read as column 0 (audit lane AUDIT-P3-M-GBDT)
+    for which in range(2):  # small-loop(the two feature-list arguments)
+        ref values = v[_CAT if which == 0 else _HOT]
+        if not _truthy(values):
+            continue
+        var listed = _items(values)
+        for k in range(len(listed)):  # small-loop(one feature-list argument's indices, once per fit)
+            _ = _py_int(listed[k])
     _ = at
     _ = len(words)
 
@@ -1405,12 +1426,74 @@ def _host_loss_allowed(estimator: String, loss: String) -> Bool:
     return loss == "RMSE"
 
 
+comptime _MAP_TEXT_HINT = "; give category_map as text: its int64 (or uint64) words in decimal, separated by spaces or commas"
+
+
+def _category_map_text(text: String) raises -> List[UInt64]:
+    """The category map given as TEXT: its 64-bit words in decimal (a signed int64, as the saved `<i8` member holds
+    them, or the same word unsigned), separated by spaces, commas, brackets or parentheses. Exact for every word.
+    One pass over the text, once per construction."""
+    var out = List[UInt64]()
+    var bytes = text.as_bytes()
+    var n = len(bytes)
+    var k = 0
+    while k < n:  # small-loop(the characters of the map's text, once per construction)
+        var ch = Int(bytes[k])
+        if ch == 32 or ch == 9 or ch == 10 or ch == 13 or ch == 44 or ch == 91 or ch == 93 or ch == 40 or ch == 41:
+            k += 1
+            continue
+        var negative = ch == 45
+        if ch == 45 or ch == 43:
+            k += 1
+        if k >= n or Int(bytes[k]) < 48 or Int(bytes[k]) > 57:
+            raise Error("ValueError: mojolearn core C API: category_map given as text holds no integer at byte "
+                + String(k) + _MAP_TEXT_HINT)
+        var magnitude = UInt64(0)
+        var limit = (UInt64(1) << 63) if negative else ~UInt64(0)  # 2**63 for a negative int64, else 2**64 - 1
+        while k < n and Int(bytes[k]) >= 48 and Int(bytes[k]) <= 57:  # small-loop(the digits of one word)
+            var digit = UInt64(Int(bytes[k]) - 48)
+            if magnitude > (limit - digit) // 10:
+                raise Error("ValueError: mojolearn core C API: category_map given as text holds a word outside 64 bits"
+                    + _MAP_TEXT_HINT)
+            magnitude = magnitude * 10 + digit
+            k += 1
+        out.append(UInt64(0) - magnitude if negative else magnitude)
+    return out^
+
+
+def _category_map_words(v: SchemaValue) raises -> List[UInt64]:
+    """HostGBDT's `category_map` as the map's exact 64-bit words (bindings/host_archive_helpers_door.mojo:115: the
+    saved `<i8` words, never cast): None no map; TEXT the words in decimal (`_category_map_text`); an ARRAY / NUMBERS
+    only when every element is a whole number a float64 holds exactly (|x| <= 2**53), else refused in words naming
+    the text form: a map's keys are 64-bit words above 2**53 (gbdt/data/category_map.mojo THE KEY), which a float64
+    rounds, and a rounded key codes a category as another (audit lane AUDIT-P3-M-GBDT). Once per construction."""
+    if _is_none(v):
+        return List[UInt64]()
+    if v.kind == SCHEMA_VALUE_TEXT:
+        return _category_map_text(v.text)
+    if v.kind != SCHEMA_VALUE_ARRAY and v.kind != SCHEMA_VALUE_NUMBERS:
+        raise Error("TypeError: mojolearn core C API: category_map is the model's int64 words (an array, or their "
+            + "text in decimal), got " + schema_text_type(v))
+    var out = List[UInt64](capacity=len(v.numbers))
+    for i in range(len(v.numbers)):  # small-loop(the category map's words, once per construction)
+        var x = v.numbers[i]
+        if not isfinite(x) or x > 9007199254740992.0 or x < -9007199254740992.0 or x != Float64(Int(x)):
+            raise Error("ValueError: mojolearn core C API: category_map word " + String(i) + " is "
+                + schema_float_repr(x) + ", which a float64 array cannot hold exactly (a map's keys are 64-bit words "
+                + "above 2**53)" + _MAP_TEXT_HINT)
+        out.append(bitcast[DType.uint64](Int64(Int(x))))
+    return out^
+
+
 def gbdt_host_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], mut words: List[Float64],
                    validate: Bool) raises:
     """HostGBDT `text` (stage construct): `host_tree_initialize_gbdt`'s checks in its order and words (the estimator
     name, the scalar conversions, the class's losses, the parse of the text, the three agreements), then the kind-5
-    words [5, a config carrying the loss, THE SAVED MODEL, 0, 0] (gbdt/gbdt_member.mojo GB_HOST_MODEL: the member
-    imports it at NEW: text bytes, features, approx_dim, n_classes (0 None), bias, the category map words)."""
+    words [6, a config carrying the loss, THE SAVED MODEL, its word count, 0, 0] (gbdt/gbdt_member.mojo
+    `_KIND_HOST_MODEL`: the member imports it at NEW through its one import body: text bytes, features, approx_dim,
+    n_classes (0 None), bias, the category map's words as exact 32-bit halves). The model travels in the setup words:
+    a copy of the text per construction (the record keeps the named values and the words for its life: MERGE NOTE
+    of ~/mojolearn-evidence/briefs-20261206/audit-p3-m-gbdt-RESULT.md)."""
     var estimator = _host_value(e, finals, "estimator")
     var loss_value = _host_value(e, finals, "loss")
     var text_value = _host_value(e, finals, "text")
@@ -1425,10 +1508,26 @@ def gbdt_host_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], mut w
     var parsed_dim = 0
     var parsed_bias = 0.0
     var parsed = False
+    var map_words = List[UInt64]()
     try:
         if estimator.kind != SCHEMA_VALUE_TEXT or not (estimator.text == "GradientBoosting"
                 or estimator.text == "OrderedRMSE" or estimator.text == "ExperimentalTwoLevelFeatureFreq"):
             raise Error("not a gradient boosting class this loader reads")
+        # `host_tree_scalar` of args 0..4 and 6 (bindings/host_input_native_door.mojo:140): a value that is no
+        # native scalar is refused in its words (audit lane AUDIT-P3-M-GBDT: the check was missing)
+        var scalars = List[SchemaValue]()
+        scalars.append(loss_value.copy())
+        scalars.append(text_value.copy())
+        scalars.append(features.copy())
+        scalars.append(dim.copy())
+        scalars.append(classes.copy())
+        scalars.append(bias.copy())
+        for i in range(len(scalars)):  # small-loop(the six scalar arguments, once per construction)
+            var k = scalars[i].kind
+            if not (k == SCHEMA_VALUE_INT or k == SCHEMA_VALUE_FLOAT or k == SCHEMA_VALUE_BOOL
+                    or k == SCHEMA_VALUE_TEXT or k == SCHEMA_VALUE_NONE):
+                raise Error("TypeError: tree scalar options require native scalar values without Python conversion "
+                    + "hooks")
         if not _host_loss_allowed(estimator.text, loss):
             raise Error("a " + estimator.text + " archive with loss " + loss + "; that class saves RMSE only")
         var state = host_archive_gbdt_text(text)
@@ -1444,15 +1543,17 @@ def gbdt_host_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], mut w
             raise Error("archive bias disagrees with model text")
         if not _is_none(classes):
             _ = _py_int(classes)
+        map_words = _category_map_words(category_map)
     except error:
         if validate:
             raise error^
+        map_words = List[UInt64]()
     var config = GbdtConfig()
     config.loss = loss.copy()
     _put_words(words, GBDT_KIND_HOST_MODEL, config)
     # THE SAVED MODEL (gbdt/gbdt_member.mojo GB_HOST_MODEL): [the text's byte count B, ceil(B / 4) words of four bytes
     # each (little-endian, zero padded: the export's text block form, exact in a float64), features, approx_dim,
-    # n_classes (0: None), bias, the category map's word count M, its M words, then the model word count]; a text the
+    # n_classes (0: None), bias, the category map's word count M, its 2 M halves, then the model word count]; a text the
     # parse refused packs a count of 0 (no model: the construct stage refused it, or the staged path packs a state
     # the member makes unfitted)
     var model = List[Float64]()
@@ -1472,12 +1573,14 @@ def gbdt_host_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], mut w
         model.append(Float64(parsed_dim))
         model.append(Float64(_int_or(classes, 0)) if not _is_none(classes) else 0.0)
         model.append(parsed_bias)
-        if category_map.kind == SCHEMA_VALUE_ARRAY or category_map.kind == SCHEMA_VALUE_NUMBERS:
-            model.append(Float64(len(category_map.numbers)))
-            for i in range(len(category_map.numbers)):  # small-loop(the category map's words)
-                model.append(category_map.numbers[i])
-        else:
-            model.append(0.0)
+        # the map's M words, each as two exact 32-bit halves (low, high): a key is a 64-bit word far above 2**53
+        # (gbdt/data/category_map.mojo THE KEY: v + 2**61, or a hash with the top bit set), which one float64
+        # cannot hold (audit lane AUDIT-P3-M-GBDT: the lane packed each word as one float64, so every key was
+        # rounded and the codes of a saved CTR model were silently wrong)
+        model.append(Float64(len(map_words)))
+        for i in range(len(map_words)):  # small-loop(the category map's words, once per construction)
+            model.append(Float64(Int(map_words[i] & UInt64(0xFFFFFFFF))))
+            model.append(Float64(Int(map_words[i] >> 32)))
     var count = len(model)
     words.extend(model^)
     words.append(Float64(count))

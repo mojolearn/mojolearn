@@ -225,6 +225,224 @@ static void p3gbdt_rules(void) {
     }
 }
 
+/* ---- audit lane AUDIT-P3-M-GBDT: the methods, attributes and forms the audit served or fixed. Expectations from the
+ * Python source (file:line) or properties, never from our own output. */
+
+/* the fitted state's int64 / int32 block `block` as words (NULL when it has none) */
+static void *p3gbdt_block(int64_t family, int64_t state, int64_t block, int64_t *count, int64_t width) {
+    int64_t rows = 0, cols = 0, dtype = -1;
+    *count = 0;
+    if (mojolearn_member_export(family, state, block, 0, NULL, 0, &rows, &cols, &dtype, NULL, NULL) != 0) return NULL;
+    int64_t n = rows * cols;
+    void *words = calloc((size_t)(n > 0 ? n : 1) + 1, (size_t)width);
+    if (words == NULL) return NULL;
+    if (n > 0 && mojolearn_member_export(family, state, block, 0, words, n * width, &rows, &cols, &dtype, NULL,
+                                         NULL) != 0) {
+        free(words);
+        return NULL;
+    }
+    *count = n;
+    return words;
+}
+
+/* HostGBDT by name from a fitted GradientBoosting's own model text (block FAMILY, its byte count SCALARS[7]) and its
+ * category map `map_text` (NULL: none): its predict equals the model's on the CPU column (HostGBDT is the CPU copy of
+ * a saved model, bindings/mojolearn/_gbdt_host.py; the same entry's XG_PREDICT, core/member_route_rows_p3gbdt.mojo);
+ * n_trees is the tree count. A GPU library refuses HostGBDT in words (its route row): the case is then skipped. */
+static void p3gbdt_host_copy(int64_t family, int64_t state, const char *map_text, int64_t trees, int map_as_array,
+                             const double *map_array, int64_t map_count) {
+    int64_t n_words = 0, n_scalars = 0;
+    int32_t *words = (int32_t *)p3gbdt_block(family, state, MOJOLEARN_BLOCK_FAMILY, &n_words, 4);
+    double *scalars = (double *)p3gbdt_block(family, state, MOJOLEARN_BLOCK_SCALARS, &n_scalars, 8);
+    CHECK(words != NULL && scalars != NULL && n_scalars == 9, "GradientBoosting model text / scalars blocks");
+    if (words == NULL || scalars == NULL || n_scalars != 9) {
+        free(words);
+        free(scalars);
+        return;
+    }
+    int64_t nbytes = (int64_t)scalars[7];
+    ((char *)words)[nbytes] = '\0';
+    const char *keys[6] = {"loss", "text", "n_features_in", "approx_dim", "estimator", "category_map"};
+    int64_t kinds[6] = {P3GBDT_T, P3GBDT_T, P3GBDT_I, P3GBDT_I, P3GBDT_T, P3GBDT_T};
+    double numbers[6] = {0, 0, (double)P3GBDT_D, 1.0, 0, 0};
+    int64_t integers[6] = {0, 0, P3GBDT_D, 1, 0, map_as_array ? map_count : 0};
+    const char *texts[6] = {"RMSE", (const char *)words, NULL, NULL, "GradientBoosting", map_text};
+    const double *tuples[6] = {NULL, NULL, NULL, NULL, NULL, map_as_array ? map_array : NULL};
+    if (map_as_array) kinds[5] = MOJOLEARN_VALUE_ARRAY;
+    int n = (map_text != NULL || map_as_array) ? 6 : 5;
+    int64_t hfam = -1, host = 0;
+    int64_t rc = mojolearn_estimator_new_named("HostGBDT", n, keys, kinds, numbers, integers, texts, tuples, &hfam,
+                                               &host);
+    if (map_as_array) {
+        /* a map's keys are 64-bit words above 2**53 (gbdt/data/category_map.mojo THE KEY): a float64 array cannot
+         * carry them; refused in words naming the text form, never rounded (core/gbdt_schema.mojo
+         * `_category_map_words`) */
+        CHECK(rc != 0, "HostGBDT with a float64 category_map was not refused");
+        if (rc != 0)
+            CHECK(strstr(last_error(), "give category_map as text") != NULL
+                      || strstr(last_error(), "HostGBDT is CPU inference") != NULL,
+                  "HostGBDT map refusal: %s", last_error());
+        if (rc == 0 && host != 0) OK(mojolearn_member_free(hfam, host));
+    } else if (rc != 0 && strstr(last_error(), "HostGBDT is CPU inference") != NULL) {
+        printf("capi_smoke: p3gbdt HostGBDT skipped on this GPU library: %s\n", last_error());
+    } else {
+        OK(rc);
+        if (rc == 0 && host != 0) {
+            double a[P3GBDT_N], b[P3GBDT_N];
+            OK(mojolearn_member_call(family, state, MOJOLEARN_OP_PREDICT, MOJOLEARN_CONFORMANCE_X, P3GBDT_N, P3GBDT_D,
+                                     MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0, NULL, 0, 0, a, P3GBDT_N, 1,
+                                     MOJOLEARN_DTYPE_F64, 0, NULL));
+            OK(mojolearn_member_call(hfam, host, MOJOLEARN_OP_PREDICT, MOJOLEARN_CONFORMANCE_X, P3GBDT_N, P3GBDT_D,
+                                     MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0, NULL, 0, 0, b, P3GBDT_N, 1,
+                                     MOJOLEARN_DTYPE_F64, 0, NULL));
+            for (int i = 0; i < P3GBDT_N; i++)
+                CHECK(a[i] == b[i], "HostGBDT copy predicts %.17g, the model %.17g (row %d)", b[i], a[i], i);
+            int64_t r = 0, c = 0, t = -1, count = -1;
+            OK(mojolearn_estimator_attribute("HostGBDT", host, "n_trees", &count, (int64_t)sizeof count, -1, &r, &c,
+                                             &t));
+            CHECK(count == trees, "HostGBDT.n_trees = %lld, the model has %lld trees", (long long)count,
+                  (long long)trees);
+            OK(mojolearn_member_free(hfam, host));
+        }
+    }
+    free(words);
+    free(scalars);
+}
+
+static void p3gbdt_audit(const double *targets, const double *labels) {
+    /* R32 by the value's KIND: a FLOAT 2.0 is refused as the door refuses a float (DOOR:2063 isinstance(block,
+     * Integral); repr(2.0) == '2.0') */
+    {
+        int64_t family = -1, state = 0;
+        p3gbdt_value block[1] = {{"fold_permutation_block", P3GBDT_F, 2.0, NULL}};
+        REFUSED(p3gbdt_new("GradientBoosting", 1, block, &family, &state), "fold_permutation_block=2.0");
+        EXPECT_TEXT("mojolearn: fold_permutation_block must be an integer in 0..256 or None, got 2.0");
+        if (state != 0) OK(mojolearn_member_free(family, state));
+    }
+    /* ExperimentalTwoLevelFeatureFreq's learning_rate is read by the FIT (float(), bindings/member_gbdt_boundary_door
+     * .mojo:161 `_real_setting`): constructed as given, refused at the fit in float()'s words */
+    {
+        int64_t family = -1, state = 0;
+        p3gbdt_value fast[2] = {{"sources", P3GBDT_U, 0, NULL, 2, {0.0, 1.0}}, {"learning_rate", P3GBDT_T, 0, "fast"}};
+        OK(p3gbdt_new("ExperimentalTwoLevelFeatureFreq", 2, fast, &family, &state));
+        if (state != 0) {
+            REFUSED(p3gbdt_fit(family, state, targets, 0, 0, NULL), "FeatureFreq learning_rate='fast'");
+            EXPECT_TEXT("ValueError: could not convert string to float: 'fast'");
+            OK(mojolearn_member_free(family, state));
+        }
+    }
+    /* GradientBoosting(loss='Logloss'): predict_classes (query 0: flags 1) is the argmax of predict_proba, ties to the
+     * first class (bindings/mojolearn/ensemble.py:1219-1222); the tree inspections (query 1, 2: flags 2, 3) give one
+     * count per tree, each 2 ** depth for a symmetric tree (core/trees_gbdt_metadata.mojo `1 << size`, depth <= 3),
+     * and one leaf value per leaf (dim 1); before the fit they are refused in the door's words
+     * (bindings/trees_public_gbdt_door.mojo:354) */
+    {
+        int64_t family = -1, state = 0;
+        p3gbdt_value logloss[3] = {{"loss", P3GBDT_T, 0, "Logloss"}, {"n_estimators", P3GBDT_I, 20, NULL},
+                                   {"max_depth", P3GBDT_I, 3, NULL}};
+        OK(p3gbdt_new("GradientBoosting", 3, logloss, &family, &state));
+        if (state != 0) {
+            int64_t result = 0;
+            REFUSED(mojolearn_member_call_named(family, state, MOJOLEARN_OP_PREDICT, NULL, 0, 0, 0, NULL, 0, 0, 0,
+                                                NULL, 0, 0, 0, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 0, NULL, NULL,
+                                                NULL, NULL, NULL, 0, NULL, NULL, NULL, NULL, 2, NULL, &result),
+                    "get_tree_leaf_counts before fit");
+            EXPECT_TEXT("RuntimeError: mojolearn: tree inspection before fit()");
+            OK(p3gbdt_fit(family, state, labels, 0, 0, NULL));
+            double proba[P3GBDT_N * 2], classes[P3GBDT_N];
+            OK(mojolearn_member_call(family, state, MOJOLEARN_OP_PREDICT_PROBA, MOJOLEARN_CONFORMANCE_X, P3GBDT_N,
+                                     P3GBDT_D, MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0, NULL, 0, 0, proba, P3GBDT_N, 2,
+                                     MOJOLEARN_DTYPE_F64, 0, NULL));
+            OK(mojolearn_member_call(family, state, MOJOLEARN_OP_PREDICT, MOJOLEARN_CONFORMANCE_X, P3GBDT_N, P3GBDT_D,
+                                     MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0, NULL, 0, 0, classes, P3GBDT_N, 1,
+                                     MOJOLEARN_DTYPE_F64, 1, NULL));
+            for (int i = 0; i < P3GBDT_N; i++) {
+                double want = proba[2 * i + 1] > proba[2 * i] ? 1.0 : 0.0;
+                CHECK(classes[i] == want, "predict_classes row %d = %g, argmax of predict_proba %g", i, classes[i],
+                      want);
+            }
+            int64_t rows = 0, cols = 0, dtype = -1, total = 0;
+            int64_t counts[64];
+            result = 0;
+            OK(mojolearn_member_call_named(family, state, MOJOLEARN_OP_PREDICT, NULL, 0, 0, 0, NULL, 0, 0, 0, NULL, 0,
+                                           0, 0, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 0, NULL, NULL, NULL, NULL,
+                                           NULL, 0, NULL, NULL, NULL, NULL, 2, NULL, &result));
+            if (result != 0) {
+                OK(mojolearn_result_get(result, "leaf_counts", counts, (int64_t)sizeof counts, MOJOLEARN_DTYPE_I64,
+                                        &rows, &cols, &dtype));
+                CHECK(rows * cols == 20, "get_tree_leaf_counts: %lld counts for 20 trees", (long long)(rows * cols));
+                for (int64_t t = 0; t < rows * cols && t < 64; t++) {
+                    CHECK(counts[t] == 1 || counts[t] == 2 || counts[t] == 4 || counts[t] == 8,
+                          "tree %lld has %lld leaves", (long long)t, (long long)counts[t]);
+                    total += counts[t];
+                }
+                OK(mojolearn_result_free(result));
+            }
+            result = 0;
+            OK(mojolearn_member_call_named(family, state, MOJOLEARN_OP_PREDICT, NULL, 0, 0, 0, NULL, 0, 0, 0, NULL, 0,
+                                           0, 0, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 0, NULL, NULL, NULL, NULL,
+                                           NULL, 0, NULL, NULL, NULL, NULL, 3, NULL, &result));
+            if (result != 0) {
+                OK(mojolearn_result_get(result, "leaf_values", NULL, 0, -1, &rows, &cols, &dtype));
+                CHECK(rows * cols == total, "get_leaf_values: %lld values for %lld leaves", (long long)(rows * cols),
+                      (long long)total);
+                OK(mojolearn_result_free(result));
+            }
+            OK(mojolearn_member_free(family, state));
+        }
+    }
+    /* predict_classes of an RMSE model: refused in the door's words (gbdt/gbdt_member.mojo `_booster_classes`,
+     * moved from the door's `gbdt_predict_classes`), as for OrderedRMSE, whose loss is RMSE */
+    {
+        int64_t family = -1, state = 0;
+        p3gbdt_value rmse[2] = {{"n_estimators", P3GBDT_I, 5, NULL}, {"max_depth", P3GBDT_I, 2, NULL}};
+        OK(p3gbdt_new("GradientBoosting", 2, rmse, &family, &state));
+        if (state != 0) {
+            OK(p3gbdt_fit(family, state, targets, 0, 0, NULL));
+            double classes[P3GBDT_N];
+            REFUSED(mojolearn_member_call(family, state, MOJOLEARN_OP_PREDICT, MOJOLEARN_CONFORMANCE_X, P3GBDT_N,
+                                          P3GBDT_D, MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0, NULL, 0, 0, classes, P3GBDT_N,
+                                          1, MOJOLEARN_DTYPE_F64, 1, NULL),
+                    "predict_classes of an RMSE model");
+            EXPECT_TEXT("mojolearn: predict_classes needs a classification loss; this model was fitted with 'RMSE'.");
+            /* the CPU copy of this model by name (kind word 6, imported through the member's one import body) */
+            p3gbdt_host_copy(family, state, NULL, 5, 0, NULL, 0);
+            OK(mojolearn_member_free(family, state));
+        }
+    }
+    /* a categorical model's CPU copy: its category map handed EXACTLY as text (each int64 word in decimal), the
+     * float64 array form refused; the copy predicts what the model predicts (the map codes X's raw values) */
+    {
+        int64_t family = -1, state = 0;
+        p3gbdt_value cat[3] = {{"n_estimators", P3GBDT_I, 5, NULL}, {"max_depth", P3GBDT_I, 2, NULL},
+                               {"cat_features", P3GBDT_U, 0, NULL, 1, {0.0}}};
+        OK(p3gbdt_new("GradientBoosting", 3, cat, &family, &state));
+        if (state != 0) {
+            OK(p3gbdt_fit(family, state, targets, 0, 0, NULL));
+            int64_t n_map = 0;
+            int64_t *map = (int64_t *)p3gbdt_block(family, state, MOJOLEARN_BLOCK_FAMILY + 2, &n_map, 8);
+            CHECK(map != NULL && n_map >= 2, "the categorical model's category map: %lld words", (long long)n_map);
+            if (map != NULL && n_map >= 2) {
+                char *text = (char *)calloc((size_t)n_map * 22 + 1, 1);
+                double *as_doubles = (double *)calloc((size_t)n_map, sizeof(double));
+                if (text != NULL && as_doubles != NULL) {
+                    size_t at = 0;
+                    for (int64_t k = 0; k < n_map; k++) {
+                        at += (size_t)snprintf(text + at, 22, k ? " %lld" : "%lld", (long long)map[k]);
+                        as_doubles[k] = (double)map[k];
+                    }
+                    p3gbdt_host_copy(family, state, text, 5, 0, NULL, 0);
+                    p3gbdt_host_copy(family, state, NULL, 5, 1, as_doubles, n_map);
+                }
+                free(text);
+                free(as_doubles);
+            }
+            free(map);
+            OK(mojolearn_member_free(family, state));
+        }
+    }
+}
+
 static void smoke_p3gbdt(void) {
     double targets[P3GBDT_N], labels[P3GBDT_N];
     for (int i = 0; i < P3GBDT_N; i++) {
@@ -285,6 +503,8 @@ static void smoke_p3gbdt(void) {
             OK(mojolearn_member_free(family, state));
         }
     }
+    /* 5. audit lane AUDIT-P3-M-GBDT: query methods, HostGBDT's exact copy, kinds and stages */
+    p3gbdt_audit(targets, labels);
     /* 3. the other libraries' names (bindings/mojolearn/_boosting_param_names.py) */
     {
         int64_t family = -1, state = 0;

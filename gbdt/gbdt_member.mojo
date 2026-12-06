@@ -164,9 +164,10 @@ from core.member_abi import (
     MEMBER_CAN_SAMPLE_WEIGHT, MEMBER_HOME_DEVICE, MEMBER_GIL_FREE, MEMBER_CAN_DECISION, MEMBER_CAN_SCORE,
     MEMBER_CAN_CLASSIFIER, MEMBER_CAN_IMPORTANCES, MEMBER_BLOCK_FEATURE_IMPORTANCES,
     MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE, MEMBER_FIT_OPTIONS,
-    MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE,
+    MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE, MEMBER_FAMILY_QUERY,
     member_publish, member_call_from_spans, member_unsupported,
 )
+from core.trees_gbdt_metadata import gbdt_tree_metadata
 from core.member_families import MEMBER_FAMILY_GBDT
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report, native_descriptor_call
@@ -177,7 +178,10 @@ from std.atomic import Atomic, Ordering
 # V4 (wave 5 audit A3b): the slot gained `parse_ready` / `resident_ready` / `build_lock` (core/shared_slot.mojo
 # THE RULE). V5 (wave 7b TREE-D D1): the slot gained `text_addr` / `text_len` (THE LENT TEXT). V6 (wave 7b
 # TREE-D D3): the slot gained `host_addrs` / `host_meta` / `host_bias` / `host_nonsym` / `host_lent` (THE LENT PARSE).
-comptime _STORE_NAME: StaticString = "MojolearnGbdtMemberStoreV6"
+# V7 (audit lane AUDIT-P3-M-GBDT, 2026-12-06): the slot gained `x_query` (THE QUERY BLOCKS: the tree inspection and
+# boosting-type blocks a C caller's query methods export); a new layout is a new name, so a binary built before it
+# never shares this store with one built after (tools/ops/hand_numbers_slots.tsv is regenerated: RUN OWED).
+comptime _STORE_NAME: StaticString = "MojolearnGbdtMemberStoreV7"
 comptime _ESTIMATOR = "GradientBoosting"
 #: the member kinds (the classes' `_mojolearn_member` words)
 comptime _KIND_CLASSIFIER = 0
@@ -194,6 +198,22 @@ comptime _CHUNK = 256
 comptime _INDEX_SPAN = 16777216
 comptime _BLOCKS = 6
 comptime _SCALARS = 9
+#: THE QUERY METHODS (audit lane AUDIT-P3-M-GBDT; core/schema/gbdt.json "query"): a PREDICT whose `call.flags` has
+#: MEMBER_FAMILY_QUERY names one of these in `call.block` (core/member_host_door.mojo reads the method's query so).
+#:   GB_QUERY_CLASSES      `predict_classes` (kinds 1, 3, 4): `_booster_classes`, int64 rows x 1 into `call.dst`
+#:   GB_QUERY_LEAF_COUNTS  `get_tree_leaf_counts` (no X): the fitted check; its RESULT is GB_BLOCK_LEAF_COUNTS
+#:   GB_QUERY_LEAF_VALUES  `get_leaf_values` (no X): the fitted check; its RESULT is GB_BLOCK_LEAF_VALUES
+comptime GB_QUERY_CLASSES = 0
+comptime GB_QUERY_LEAF_COUNTS = 1
+comptime GB_QUERY_LEAF_VALUES = 2
+#: THE QUERY BLOCKS (exported by name only, never by index: a save's block walk is unchanged): the leaf count of
+#: each tree (int64 1 x trees; its column count is HostGBDT's `n_trees`), the leaf values tree-major then
+#: leaf-major (float64 1 x values, the stored float32 widened exactly), and the boosting type code (float64 1 x 1:
+#: 0 'Plain', 1 'Ordered'; `boosting_type_`), each from the model text (core/trees_gbdt_metadata.mojo, the body
+#: GradientBoosting's door reads per call).
+comptime GB_BLOCK_LEAF_COUNTS = MEMBER_BLOCK_FAMILY + 4
+comptime GB_BLOCK_LEAF_VALUES = MEMBER_BLOCK_FAMILY + 5
+comptime GB_BLOCK_BOOSTING = MEMBER_BLOCK_FAMILY + 6
 #: the image's predict modes (bindings/trees_public_gbdt_door.mojo `_PREDICT_*`)
 #: X IN COLUMN-MAJOR (lane typed-core-L3, wave 4e): a PREDICT / PREDICT_PROBA / DECISION / SCORE whose
 #: `call.flags` has `GB_FLAG_X_COLUMN_MAJOR` gives `call.x` (rows x features) as column-major float32 words,
@@ -432,6 +452,10 @@ struct GbdtMemberSlot(Copyable, Movable, Defaultable):
     var host_bias: Float64
     var host_nonsym: Bool
     var host_lent: Bool
+    # THE QUERY BLOCKS (audit lane AUDIT-P3-M-GBDT): the words of the last export of GB_BLOCK_LEAF_COUNTS (int64),
+    # GB_BLOCK_LEAF_VALUES (float64) or GB_BLOCK_BOOSTING (float64), built from the model text at that export (the
+    # door's per-call `gbdt_tree_metadata`, the same body); valid until the state's next export, fit, import or free.
+    var x_query: List[UInt64]
 
     def __init__(out self):
         self.generation = 0
@@ -478,6 +502,7 @@ struct GbdtMemberSlot(Copyable, Movable, Defaultable):
         self.host_bias = 0.0
         self.host_nonsym = False
         self.host_lent = False
+        self.x_query = List[UInt64]()
 
 
 struct GbdtMemberStore(Defaultable, Movable):
@@ -525,6 +550,7 @@ def _clear[I: GbdtMemberImage](slot: _SlotPtr):
     slot[].learn = List[Float64]()
     slot[].x_text = List[Int32]()
     slot[].x_scalars = List[Float64]()
+    slot[].x_query = List[UInt64]()
     slot[].cat_map = List[UInt64]()
     slot[].test = List[Float64]()
     slot[].has_test = False
@@ -584,9 +610,11 @@ def _name(kind: Int) -> String:
 #: NEW's kind word 6 (lane M-GBDT, pass 3): a HostGBDT (kind 5) whose SAVED MODEL travels in its NEW words, made
 #: by name through the C library (core/gbdt_schema.mojo `gbdt_host_hook`; core/schema/gbdt.json HostGBDT): [6, a
 #: config carrying the loss, THE SAVED MODEL (B the text's byte count, ceil(B / 4) words of four bytes each,
-#: little-endian, features, approx_dim, n_classes (0 None), bias, M, the M category-map words), the model word
-#: count, 0, 0]. NEW makes the state FITTED from them, as an import of blocks 0, 2 and 3 makes it (`_host_model`);
-#: a count of 0 makes an unfitted kind-5 state. Every other caller's kind words are unchanged.
+#: little-endian, features, approx_dim, n_classes (0 None), bias, M, the M category-map words as 2 M exact 32-bit
+#: halves (low, high: a 64-bit key never travels as one float64), the model word count, 0, 0]. NEW makes the state
+#: FITTED by importing them as blocks 0, 2 and 3 through THE ONE IMPORT BODY (`_import`, via `_host_model_import`;
+#: audit lane AUDIT-P3-M-GBDT: the lane's own copy of `_import`'s DONE step is gone); a count of 0 makes an unfitted
+#: kind-5 state. Every other caller's kind words are unchanged.
 comptime _KIND_HOST_MODEL = 6
 
 
@@ -599,13 +627,34 @@ def _kind_word(word: Float64) raises -> Int:
     return Int(word)
 
 
-def _host_model(slot: _SlotPtr, words: _F64P, first: Int, count: Int) raises:
-    """THE SAVED MODEL of NEW kind word 6 (`_KIND_HOST_MODEL`) into a new slot: the state `_import` builds from the
-    text, scalars and category-map blocks at MEMBER_IMPORT_DONE (the same fields, the same checks), with no curves,
-    no importances (a saved model's are its file's: an import adds them) and nothing lent. Once per construction."""
+def _host_model_span(words: _F64P, count: Int) raises -> List[Int]:
+    """[first, model word count] of THE SAVED MODEL in NEW words of kind word 6 (before the feature-list tail, its
+    word count last); [-1, 0] for any other kind word."""
+    var cat = List[Int]()
+    var hot = List[Int]()
+    var head = _feature_tail(words, count, cat, hot)
+    var span: List[Int] = [-1, 0]
+    if Int(words[0]) != _KIND_HOST_MODEL:
+        return span^
+    var model_count = Int(words[head - 1]) if head >= 2 else -1
+    if model_count < 0 or head - 1 - model_count < 2:
+        raise Error("member ABI: a HostGBDT state's saved model words do not fit its words")
+    span[0] = head - 1 - model_count
+    span[1] = model_count
+    return span^
+
+
+def _host_model_import[I: GbdtMemberImage](call: _CallPtr, words: _F64P, first: Int, count: Int) raises:
+    """THE SAVED MODEL of NEW kind word 6 (`_KIND_HOST_MODEL`) imported into the state NEW just made (`call.state`)
+    through THE ONE IMPORT BODY (`_import`): block FAMILY (the text's int32 words), FAMILY + 2 (the category map's
+    int64 words, rebuilt exactly from their 32-bit halves) when it has one, then SCALARS [features, approx_dim,
+    n_classes, bias, 0, 0, 0, text bytes, 0] with MEMBER_IMPORT_DONE: the same blocks, checks and words an import of
+    a saved state takes (`_import`'s byte count, dimension and category-map checks refuse here, at NEW). The call's
+    block, flags and X are the NEW call's again on return. Once per construction; the loops are over the model's
+    own words (decoded once, as an import copies them once)."""
     if count < 7:
         raise Error("member ABI: a HostGBDT state's saved model words are [bytes, text words, features, approx_dim, "
-                    + "n_classes, bias, map count, map words]")
+                    + "n_classes, bias, map count, map halves]")
     var nbytes = Int(words[first])
     var text_words = (nbytes + 3) // 4
     if nbytes < 1 or 1 + text_words + 5 > count:
@@ -614,40 +663,40 @@ def _host_model(slot: _SlotPtr, words: _F64P, first: Int, count: Int) raises:
     for k in range(text_words):  # small-loop(the model text's words, once per construction)
         packed[k] = bitcast[DType.int32](UInt32(Int(words[first + 1 + k])))
     var at = first + 1 + text_words
-    var features = Int(words[at])
-    var dim = Int(words[at + 1])
-    var classes = Int(words[at + 2])
-    var bias = words[at + 3]
     var map_count = Int(words[at + 4])
-    if map_count < 0 or at + 5 + map_count != first + count:
+    if map_count < 0 or at + 5 + 2 * map_count != first + count:
         raise Error("member ABI: the HostGBDT category map words do not fit its model words")
-    var cat_map = List[UInt64](length=map_count, fill=0)
+    var cat_map = List[UInt64](length=max(map_count, 1), fill=UInt64(0))
     for k in range(map_count):  # small-loop(the category map's words, once per construction)
-        cat_map[k] = bitcast[DType.uint64](Int64(Int(words[at + 5 + k])))
-    if features < 1 or dim < 1:
-        raise Error("member ABI: a fitted Gbdt state needs its features and model dimension")
-    if map_count > 0:
-        _ = category_block_columns(CategoryKeyPtr(unsafe_from_address=Int(cat_map.unsafe_ptr())), map_count, features)
-    slot[].text = gbdt_string_at(Int(packed.unsafe_ptr()), nbytes)
-    _ = len(packed)  # read through the address above
-    slot[].x_text = List[Int32]()
-    slot[].host_lent = False
-    slot[].host_parsed = None
-    slot[].parse_ready = 0
-    slot[].cat_map = cat_map^
-    slot[].learn = List[Float64]()
-    slot[].test = List[Float64]()
-    slot[].has_test = False
-    slot[].imp = List[Float32]()
-    slot[].features = features
-    slot[].dim = dim
-    slot[].classes = classes
-    slot[].bias = bias
-    slot[].best_iteration = 0
-    slot[].stopped_early = False
-    slot[].rate = 0.0
-    slot[].ordered = False
-    slot[].fitted = True
+        var low = UInt64(Int(words[at + 5 + 2 * k]))
+        var high = UInt64(Int(words[at + 6 + 2 * k]))
+        cat_map[k] = low | (high << 32)
+    var scalars: List[Float64] = [words[at], words[at + 1], words[at + 2], words[at + 3], 0.0, 0.0, 0.0,
+                                  Float64(nbytes), 0.0]
+    var slot = _SlotPtr(unsafe_from_address=_lookup(call[].state, False))
+    var block = call[].block
+    var flags = call[].flags
+    var x = call[].x
+    try:
+        call[].flags = 0
+        call[].block = MEMBER_BLOCK_FAMILY
+        call[].x = MemberMatrix(Int(packed.unsafe_ptr()), 1, text_words, MEMBER_I32)
+        _import[I](slot, call)
+        if map_count > 0:
+            call[].block = MEMBER_BLOCK_FAMILY + 2
+            call[].x = MemberMatrix(Int(cat_map.unsafe_ptr()), 1, map_count, MEMBER_I64)
+            _import[I](slot, call)
+        call[].block = MEMBER_BLOCK_SCALARS
+        call[].flags = MEMBER_IMPORT_DONE
+        call[].x = MemberMatrix(Int(scalars.unsafe_ptr()), 1, _SCALARS, MEMBER_F64)
+        _import[I](slot, call)
+    finally:
+        call[].block = block
+        call[].flags = flags
+        call[].x = x
+    _ = len(packed)  # the three blocks are read through their addresses by `_import` (copied in): kept past it
+    _ = len(cat_map)
+    _ = len(scalars)
 
 
 def _feature_tail(words: _F64P, count: Int, mut cat: List[Int], mut hot: List[Int]) raises -> Int:
@@ -673,15 +722,11 @@ def _mint(words: _F64P, count: Int) raises -> Int:
     var hot = List[Int]()
     var head = _feature_tail(words, count, cat, hot)
     var kind = _kind_word(words[0])
-    # Kind word 6 (lane M-GBDT): THE SAVED MODEL before the feature-list tail, its word count last (`_KIND_HOST_MODEL`)
-    var model_first = -1
-    var model_count = 0
-    if Int(words[0]) == _KIND_HOST_MODEL:
-        model_count = Int(words[head - 1]) if head >= 2 else -1
-        if model_count < 0 or head - 1 - model_count < 2:
-            raise Error("member ABI: a HostGBDT state's saved model words do not fit its words")
-        model_first = head - 1 - model_count
-        head = model_first
+    # Kind word 6 (lane M-GBDT): THE SAVED MODEL before the feature-list tail, its word count last (`_KIND_HOST_MODEL`);
+    # the config words end where it starts. The model itself is imported after NEW by `_member` (`_host_model_import`)
+    var model = _host_model_span(words, count)
+    if model[0] >= 0:
+        head = model[0]
     # Kind 3: the FeatureFreq words before the feature-list tail (module note).
     var sources = List[Int]()
     var ff_rate = 0.0
@@ -757,14 +802,6 @@ def _mint(words: _F64P, count: Int) raises -> Int:
         slot[].resident_ready = 0
         slot[].parse_ready = 0
         slot[].host_parsed = None
-        if model_count > 0:
-            try:
-                _host_model(slot, words, model_first, model_count)
-            except error:
-                # the slot goes back to the store: a refused model leaves no live state behind
-                slot[].live = False
-                store[].free.append(index)
-                raise error^
         return slot[].generation * _INDEX_SPAN + index + 1
     finally:
         shared_slot_unlock(lock)
@@ -2613,10 +2650,62 @@ def _adapter_out(slot: _SlotPtr, call: _CallPtr, probabilities: Bool) raises:
     _binary_out(slot, call, probabilities, call[].dst.data)
 
 
+def _query(slot: _SlotPtr, call: _CallPtr) raises:
+    """THE QUERY METHODS (GB_QUERY_*; a C caller's named method, core/schema/gbdt.json): `predict_classes` through
+    the door's own body (`_booster_classes`, GB_FLAG_SYMMETRIC from the fitted config's resolved policy, as the
+    door's `_multi_output_symmetric` reads grow_policy None / 'SymmetricTree' for a multi-output loss, which no
+    split constraint accompanies); the two tree inspections' fitted check in the door's words
+    (bindings/trees_public_gbdt_door.mojo `gbdt_tree_metadata_op`), their values the RESULT's export blocks. Once
+    per call; the only work per row is `_booster_classes`' own."""
+    var which = call[].block
+    var kind = slot[].kind
+    var booster = kind == _KIND_BOOSTER or kind == _KIND_FEATURE_FREQ or kind == _KIND_ORDERED
+    if which == GB_QUERY_CLASSES and booster:
+        var flags = call[].flags
+        if slot[].config.grow_symmetric:
+            call[].flags = flags | GB_FLAG_SYMMETRIC
+        try:
+            _booster_classes(slot, call)
+        finally:
+            call[].flags = flags
+        return
+    if (which == GB_QUERY_LEAF_COUNTS or which == GB_QUERY_LEAF_VALUES) and booster:
+        if not slot[].fitted:
+            raise Error("RuntimeError: mojolearn: tree inspection before fit()")
+        return
+    raise Error("member ABI: a " + _name(kind) + " member has no query " + String(which))
+
+
+def _query_blocks(slot: _SlotPtr, block: Int) raises -> MemberMatrix:
+    """THE QUERY BLOCKS' export (GB_BLOCK_*): the leaf counts / leaf values parsed from the model text by the door's
+    body (core/trees_gbdt_metadata.mojo `gbdt_tree_metadata`, its refusals and words), or the boosting type code,
+    into `x_query`. Once per export (the door parsed once per call too); a pass over the text and its leaves."""
+    if block == GB_BLOCK_BOOSTING:
+        slot[].x_query = List[UInt64](length=1, fill=bitcast[DType.uint64](Float64(1.0 if slot[].ordered else 0.0)))
+        return MemberMatrix(Int(slot[].x_query.unsafe_ptr()), 1, 1, MEMBER_F64)
+    if slot[].host_lent:
+        raise Error("member ABI: a HostGBDT state with a lent parse holds no model text")
+    var parsed = gbdt_tree_metadata(gbdt_string_at(_text_address(slot), _text_bytes(slot)))
+    if block == GB_BLOCK_LEAF_COUNTS:
+        var n = len(parsed.counts)
+        slot[].x_query = List[UInt64](length=max(n, 1), fill=UInt64(0))
+        for t in range(n):  # small-loop(the model's trees, once per export)
+            slot[].x_query[t] = UInt64(parsed.counts[t])
+        return MemberMatrix(Int(slot[].x_query.unsafe_ptr()), 1, n, MEMBER_I64)
+    var m = len(parsed.values)
+    slot[].x_query = List[UInt64](length=max(m, 1), fill=UInt64(0))
+    for v in range(m):  # small-loop(the model's leaf values, once per export: the door's copy)
+        slot[].x_query[v] = bitcast[DType.uint64](parsed.values[v])
+    return MemberMatrix(Int(slot[].x_query.unsafe_ptr()), 1, m, MEMBER_F64)
+
+
 def _predict(slot: _SlotPtr, call: _CallPtr) raises:
     """`GradientBoosting.predict`: raw float32 scores, rows x approx_dim
     (the regressor's: rows x 1); the classifier's: `_classify`. GB_FLAG_CLASSES: `_booster_classes`;
-    GB_FLAG_BINARY_OUT: `_adapter_out` (codes)."""
+    GB_FLAG_BINARY_OUT: `_adapter_out` (codes). MEMBER_FAMILY_QUERY: `_query` (a C caller's query method)."""
+    if (call[].flags & MEMBER_FAMILY_QUERY) != 0:
+        _query(slot, call)
+        return
     if slot[].kind == _KIND_CLASSIFIER:
         _classify(slot, call, False)
         return
@@ -2668,8 +2757,11 @@ def _proba(slot: _SlotPtr, call: _CallPtr) raises:
     if (call[].flags & GB_FLAG_BINARY_OUT) != 0:
         _adapter_out(slot, call, True)
         return
-    if slot[].kind == _KIND_REGRESSOR or slot[].kind == _KIND_FEATURE_FREQ or slot[].kind == _KIND_ORDERED:
+    if slot[].kind == _KIND_REGRESSOR:
         member_unsupported(_name(slot[].kind), MEMBER_OP_PREDICT_PROBA)
+    # (audit lane AUDIT-P3-M-GBDT) OrderedRMSE and ExperimentalTwoLevelFeatureFreq inherit
+    # GradientBoosting.predict_proba: their loss is RMSE, so they reach its refusal below in its words (before, a
+    # generic unsupported-operation text no Python caller sees)
     ref loss = slot[].config.loss
     var rows = call[].x.rows
     if slot[].kind == _KIND_HOST and (call[].flags & GB_FLAG_HOST_ADMITTED) == 0:
@@ -2755,6 +2847,10 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
                             Float64(slot[].best_iteration), 1.0 if slot[].stopped_early else 0.0, slot[].rate,
                             Float64(_text_bytes(slot)), 1.0 if slot[].ordered else 0.0]
         call[].dst = MemberMatrix(Int(slot[].x_scalars.unsafe_ptr()), 1, _SCALARS, MEMBER_F64)
+    elif (block == GB_BLOCK_LEAF_COUNTS or block == GB_BLOCK_LEAF_VALUES or block == GB_BLOCK_BOOSTING) and (
+            call[].flags & MEMBER_BLOCK_BY_INDEX) == 0:
+        # THE QUERY BLOCKS (by name only: `_block_of` never yields them, so a save's walk is unchanged)
+        call[].dst = _query_blocks(slot, block)
     else:
         raise Error("member ABI: a Gbdt member has no fitted block " + String(block))
     call[].block = block
@@ -2984,7 +3080,21 @@ def _member[I: GbdtMemberImage](operation: Int, address: Int) raises -> Int:
     if operation == MEMBER_OP_NEW:
         if not call[].params:
             raise Error("member ABI: a Gbdt member needs its parameter words")
-        call[].state = _mint(_F64P(unsafe_from_address=call[].params), call[].param_count)
+        var words = _F64P(unsafe_from_address=call[].params)
+        call[].state = _mint(words, call[].param_count)
+        if Int(words[0]) == _KIND_HOST_MODEL:
+            # THE SAVED MODEL of a HostGBDT made by name: imported through `_import` (one body); a refused model
+            # frees the new state, so no live state is left behind
+            var model = _host_model_span(words, call[].param_count)
+            if model[1] > 0:
+                try:
+                    _host_model_import[I](call, words, model[0], model[1])
+                except error:
+                    var made = _SlotPtr(unsafe_from_address=_lookup(call[].state, False))
+                    _clear[I](made)
+                    _ = _lookup(call[].state, True)
+                    call[].state = 0
+                    raise error^
         return 0
     if operation == MEMBER_OP_FREE:
         var held = _SlotPtr(unsafe_from_address=_lookup(call[].state, False))
