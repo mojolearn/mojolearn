@@ -1,0 +1,419 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
+"""THE COPULA FAMILY (52) AS A MEMBER (lane N-RAND, pass 3, 2026-12-06; docs/plans/C_LIBRARY_PASS3_SPEC.md 5.1, 7.1
+row N-RAND): the five copulas of bindings/mojolearn/mcrisk.py (`GaussianCopula`, `StudentTCopula`, `ClaytonCopula`,
+`GumbelCopula`, `FrankCopula`, after statsmodels.distributions.copula) as states of the C library made by name
+(core/schema/copula.json), with no Python object and no table a Python image publishes.
+
+ONE BODY. Every method is ONE request MC_COPULA of the family's table (mcrisk/api.mojo `McDriver.copula`), run by
+the entry the Python door reaches on the same column: `mcrisk_host_v1` (mcrisk/host.mojo) in the CPU column's
+library, `mcrisk_device_v1` (mcrisk/device.mojo, which takes the device-work lock) in a GPU column's. The door's
+decisions before the request are mcrisk/copula_admit.mojo and mcrisk/mcrisk_run.mojo (the same checks and words), in
+the door's order (bindings/mcrisk_native_door.mojo `_mc_copula` :595-708): the family and task's name, k_dim, the
+`args` override, the raw parameter words (corr / df / theta), the observations or nobs, random_state, the request,
+the positive-definite status. A copula has no fit and counts as fitted from construction (as in Python): its
+parameters are checked at each call, as the door checks them, never at construction.
+
+KINDS (NEW word 0 = the door's family code, mcrisk/copula.mojo COP_*): 0 Gaussian, 1 Student t, 2 Clayton, 3 Gumbel,
+4 Frank. NEW WORDS (core/schema/copula.json): [1] k_dim, [2] corr's form (copula_admit COP_CORR_*), [3] a scalar
+corr, [4] theta given, [5] theta, [6] df given, [7] df, [8] a corr array given, [9] its rows, [10] its cols, then its
+float32 elements two per word (matrix_words). The state keeps them as given (copula_admit `CopulaGiven`).
+
+METHODS (the door's tasks):
+  rvs(nobs=1, args=(), random_state=None)  op TRANSFORM, X-less; option words [0] nobs, [1] [2] random_state
+                                           (split32), [3] the args' count then the args (count_tail). RESULT
+                                           `samples` (FAMILY, nobs x k_dim float32)
+  logpdf(u, args=())                       op SCORE_SAMPLES; X = u (n x k_dim); dst float32 [n]
+  pdf(u, args=())                          op PREDICT; the same
+  cdf(u, args=())                          op DECISION (the Archimedean copulas only: Python's elliptical copulas
+                                           have no cdf); the same
+  fit_corr_param(data)                     op TRANSFORM query 0; X = data (n x k_dim); RESULT `param` (FAMILY+1,
+                                           float64): 1 x 1 (theta, or a bivariate elliptical copula's one
+                                           correlation: Python's float) or k_dim x k_dim (the correlation matrix)
+`args` (option words: count, then the numbers) is statsmodels' override, FLAT on the C path (copula_admit
+`copula_apply_override`). Python returns a float for one (k_dim,) point: a C X has rows, so one point is a 1-row X and
+the answer one element.
+
+SECOND BINARY: compiled into the C library only (it imports the library's column constant and names both column
+entries); its state store is a process slot by name, `MojolearnCopulaMemberStoreV1`: a second C library has its own
+store (a handle of the other library is refused by the generation check). The mcrisk entries it calls keep no state
+but their device context slots (one per binding name, resolved by each library under its own name rule).
+
+Cost (AGENTS.md "Care"): per call one store lookup under the store's lock, the parameter words (d x d, as the door
+builds them), one output buffer for a RESULT method (the door allocates the returned Array once too) and one
+request; the kernels are the family's (every host core, or the device). Nothing per observation here.
+"""
+from std.sys.info import size_of
+from core.member_abi import (
+    MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64,
+    MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_TRANSFORM, MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT,
+    MEMBER_OP_PREDICT, MEMBER_OP_DECISION, MEMBER_OP_SCORE_SAMPLES,
+    MEMBER_CAN_TRANSFORM, MEMBER_CAN_EXPORT, MEMBER_CAN_PREDICT, MEMBER_CAN_DECISION, MEMBER_CAN_SCORE_SAMPLES,
+    MEMBER_CAN_TEST_ROWS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_FAMILY_QUERY, MEMBER_FIT_OPTIONS,
+    MEMBER_HOME_HOST, member_call_from_spans, member_unsupported,
+)
+from core.native_descriptor_abi import NativeDescriptorError
+from core.native_descriptor_call import native_descriptor_report
+from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
+from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
+from core.cluster_member_words import member_words_take_f32
+from mcrisk.api import McDriver
+from mcrisk.host import mcrisk_host_v1
+from mcrisk.device import mcrisk_device_v1
+from mcrisk.copula import COP_RVS, COP_LOGPDF, COP_PDF, COP_CDF, COP_FIT
+from mcrisk.mcrisk_run import (
+    mcrisk_copula_name, mcrisk_copula_elliptical, mcrisk_copula_where, mcrisk_copula_check_dims,
+    mcrisk_copula_check_nobs, mcrisk_copula_rows, mcrisk_copula_out, mcrisk_check_positive_definite,
+)
+from mcrisk.copula_admit import (
+    CopulaGiven, copula_apply_override, copula_raw_words, copula_empty_text, copula_fit_shape, COP_CORR_MATRIX,
+)
+
+# ---- NEW words
+comptime COPULA_W_KIND = 0
+comptime COPULA_W_K_DIM = 1
+comptime COPULA_W_CORR_FORM = 2
+comptime COPULA_W_CORR = 3
+comptime COPULA_W_THETA_GIVEN = 4
+comptime COPULA_W_THETA = 5
+comptime COPULA_W_DF_GIVEN = 6
+comptime COPULA_W_DF = 7
+comptime COPULA_W_MATRIX = 8   # [8] given, [9] rows, [10] cols, then the float32 elements two per word
+comptime COPULA_WORDS = 11
+
+# ---- option words
+comptime COPULA_O_NOBS = 0
+comptime COPULA_O_SEED = 1      # rvs: [1] [2] random_state (split32)
+comptime COPULA_O_RVS_ARGS = 3  # rvs: [3] the args' count, then the args
+comptime COPULA_O_ARGS = 0      # logpdf / pdf / cdf: [0] the args' count, then the args
+
+# ---- queries and blocks
+comptime COPULA_Q_FIT = 0                              # fit_corr_param: TRANSFORM query 0
+comptime COPULA_BLOCK_SAMPLES = MEMBER_BLOCK_FAMILY      # rvs: nobs x k_dim float32
+comptime COPULA_BLOCK_PARAM = MEMBER_BLOCK_FAMILY + 1    # fit_corr_param: float64, 1 x 1 or k_dim x k_dim
+comptime COPULA_BLOCK_COUNT = 2
+
+# A copula reads no finite scan of its observations: Python passes them as given (a point outside the open unit cube
+# has density NaN); MEMBER_CAN_TEST_ROWS tells every caller to make none.
+comptime _CAP_ELLIPTICAL = (MEMBER_CAN_TRANSFORM | MEMBER_CAN_PREDICT | MEMBER_CAN_SCORE_SAMPLES | MEMBER_CAN_EXPORT
+                            | MEMBER_CAN_TEST_ROWS)
+comptime _CAP_ARCHIMEDEAN = _CAP_ELLIPTICAL | MEMBER_CAN_DECISION
+comptime _CHUNK = 256
+comptime _INDEX_SPAN = 16777216
+comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
+comptime _CallPtr = MutPointer[MemberCall, MutUntrackedOrigin]
+
+
+# ---------------------------------------------------------------- the state store
+
+
+struct CopulaSlot(Copyable, Movable, Defaultable):
+    var generation: Int
+    var live: Bool
+    var kind: Int
+    var d: Int
+    var given: CopulaGiven
+    var samples: List[Float32]
+    var samples_rows: Int
+    var param: List[Float64]
+    var param_rows: Int
+    var param_cols: Int
+
+    def __init__(out self):
+        self.generation = 0
+        self.live = False
+        self.kind = 0
+        self.d = 0
+        self.given = CopulaGiven()
+        self.samples = List[Float32]()
+        self.samples_rows = 0
+        self.param = List[Float64]()
+        self.param_rows = 0
+        self.param_cols = 0
+
+
+struct CopulaStore(Defaultable, Movable):
+    var synchronization: List[Int64]
+    var chunks: List[List[CopulaSlot]]
+    var free: List[Int]
+    var count: Int
+
+    def __init__(out self):
+        # Side-effect-free even when the process slot's initializers race.
+        self.synchronization = List[Int64](length=2, fill=0)
+        self.chunks = List[List[CopulaSlot]]()
+        self.free = List[Int]()
+        self.count = 0
+
+
+comptime _STORE = SharedSlot[CopulaStore, "MojolearnCopulaMemberStoreV1", 2]
+comptime _SlotPtr = MutPointer[CopulaSlot, MutUntrackedOrigin]
+
+
+def _slot_address(index: Int) raises -> Int:
+    # Under the store's lock; a chunk's buffer never grows.
+    var store = _STORE.get_or_create_ptr()
+    return Int(store[].chunks[index // _CHUNK].unsafe_ptr()) + (index % _CHUNK) * size_of[CopulaSlot]()
+
+
+def _mint(var slot_in: CopulaSlot) raises -> Int:
+    var store = _STORE.get_or_create_ptr()
+    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
+    shared_slot_lock(lock)
+    try:
+        var index = -1
+        if len(store[].free) > 0:
+            index = store[].free.pop()
+        else:
+            if store[].count >= _INDEX_SPAN - 1:
+                raise Error("RuntimeError: mojolearn: too many live COPULA member states")
+            if store[].count == len(store[].chunks) * _CHUNK:
+                store[].chunks.append(List[CopulaSlot](length=_CHUNK, fill=CopulaSlot()))
+            index = store[].count
+            store[].count += 1
+        var slot = _SlotPtr(unsafe_from_address=_slot_address(index))
+        slot_in.generation = slot[].generation + 1
+        slot_in.live = True
+        slot[] = slot_in^
+        return slot[].generation * _INDEX_SPAN + index + 1
+    finally:
+        shared_slot_unlock(lock)
+
+
+def _lookup(handle: Int, release: Bool) raises -> Int:
+    """The slot address of a live handle; a released, foreign or made-up handle is refused (never a stale read)."""
+    var store = _STORE.get_or_create_ptr()
+    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
+    shared_slot_lock(lock)
+    try:
+        var index = handle % _INDEX_SPAN - 1
+        if handle <= 0 or index < 0 or index >= store[].count:
+            raise Error("NotFittedError: this member state was released or never created")
+        var address = _slot_address(index)
+        var slot = _SlotPtr(unsafe_from_address=address)
+        if not slot[].live or slot[].generation != handle // _INDEX_SPAN:
+            raise Error("NotFittedError: this member state was released or never created")
+        if release:
+            var empty = CopulaSlot()
+            empty.generation = slot[].generation
+            slot[] = empty^
+            store[].free.append(index)
+        return address
+    finally:
+        shared_slot_unlock(lock)
+
+
+# ---------------------------------------------------------------- words
+
+
+def _word(address: Int, count: Int, k: Int, default: Float64) -> Float64:
+    if address == 0 or k < 0 or k >= count:
+        return default
+    return _F64P(unsafe_from_address=address)[k]
+
+
+def _options(call: _CallPtr) -> Tuple[Int, Int]:
+    """(address, count) of the call's option words (the method's keywords); (0, 0): every keyword at its default."""
+    if (call[].flags & MEMBER_FIT_OPTIONS) == 0 or call[].params == 0 or call[].param_count <= 0:
+        return (0, 0)
+    return (call[].params, call[].param_count)
+
+
+def _args(address: Int, count: Int, at: Int) raises -> List[Float64]:
+    """`args` (count_tail at word `at`): its numbers, in order; () when not given."""
+    var n = Int(_word(address, count, at, 0.0))
+    var args = List[Float64](capacity=max(n, 0))
+    if n <= 0:
+        return args^
+    if at + n >= count:
+        raise Error("member ABI: a COPULA call's args words are short")
+    for k in range(n):  # small-loop(the override's numbers: 1 to k_dim * k_dim + 1, once per call)
+        args.append(_F64P(unsafe_from_address=address)[at + 1 + k])
+    return args^
+
+
+def _driver() -> McDriver:
+    """This library's column's mcrisk table (the Python door's binding of the same column)."""
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        return McDriver(mcrisk_host_v1)
+    else:
+        return McDriver(mcrisk_device_v1)
+
+
+# ---------------------------------------------------------------- one task
+
+
+def _task(slot: _SlotPtr, call: _CallPtr, task: Int) raises:
+    """One copula task in the door's order (module note). rvs and the fit write the slot's blocks (read as the
+    call's RESULT); the densities and cdf write the caller's dst (n float32)."""
+    var family = slot[].kind
+    var where = mcrisk_copula_where(family, task)
+    var elliptical = mcrisk_copula_elliptical(family)
+    var d = slot[].d
+    var o = _options(call)
+    mcrisk_copula_check_dims(family, task, d, where)
+    var g = slot[].given.copy()
+    var args = _args(o[0], o[1], COPULA_O_RVS_ARGS if task == COP_RVS else COPULA_O_ARGS)
+    copula_apply_override(family, d, args, g, where)
+    var raw = copula_raw_words(family, task, d, g, where)
+    var n = 0
+    var data = 0
+    if task == COP_RVS:
+        n = Int(_word(o[0], o[1], COPULA_O_NOBS, 1.0))
+        mcrisk_copula_check_nobs(n, where)
+    else:
+        var x = call[].x
+        var name = String("data") if task == COP_FIT else String("u")
+        var rows = x.rows if x.rows > 0 else 0
+        var cols = x.cols if x.cols > 0 else 0
+        if rows == 0 or cols == 0 or x.data == 0:
+            raise Error(copula_empty_text(name, rows, cols))
+        if x.home != MEMBER_HOME_HOST or x.dtype != MEMBER_F32 or x.stride != x.cols or x.offset != 0:
+            raise Error("TypeError: a COPULA member reads " + name + " as a dense float32 host view")
+        var shape: List[Int] = [rows, cols]
+        n = mcrisk_copula_rows(shape, d, task, where).n
+        data = x.data
+    var seed = UInt64(0)
+    if task == COP_RVS:
+        var lo = UInt64(Int(_word(o[0], o[1], COPULA_O_SEED, 0.0))) & UInt64(0xFFFFFFFF)
+        var hi = UInt64(Int(_word(o[0], o[1], COPULA_O_SEED + 1, 0.0))) & UInt64(0xFFFFFFFF)
+        seed = (hi << 32) | lo
+    var out = mcrisk_copula_out(task, elliptical, n, d)
+    var dst = 0
+    if task == COP_RVS:
+        slot[].samples = List[Float32](length=n * d, fill=Float32(0))  # zeros, as the door's admitted_zeros
+        slot[].samples_rows = n
+        dst = Int(slot[].samples.unsafe_ptr())
+    elif task == COP_FIT:
+        slot[].param = List[Float64](length=out.rows * (out.cols if out.cols > 0 else 1), fill=0.0)
+        dst = Int(slot[].param.unsafe_ptr())
+    else:
+        var view = call[].dst
+        if view.rows != n or view.home != MEMBER_HOME_HOST or view.dtype != MEMBER_F32 or (view.rows > 0 and (
+                view.stride != view.cols or view.offset != 0)):
+            raise Error("ValueError: " + where + ": the output is a dense float32 host vector of " + String(n)
+                        + " rows (one per observation)")
+        dst = view.data
+    var status = List[Int32](length=1, fill=Int32(0))
+    var a: Array[Int, 4] = [Int(raw.unsafe_ptr()), data, dst, Int(status.unsafe_ptr())]
+    var p: Array[Int, 7] = [family, task, n, d, Int(seed & UInt64(0xFFFFFFFF)), Int(seed >> 32), len(raw)]
+    var failed = _driver().copula(a, p)
+    _ = len(raw)  # read by the request through its address: named past the call
+    _ = len(status)
+    mcrisk_check_positive_definite(failed, "corr", where)
+    if task == COP_FIT:
+        # the door's PACK (:690-703): theta, a bivariate elliptical fit's one correlation, or the matrix
+        var shape = copula_fit_shape(family, d)
+        if shape.first >= 0:
+            var word = slot[].param[shape.first]
+            slot[].param = List[Float64](length=1, fill=word)
+        slot[].param_rows = shape.rows
+        slot[].param_cols = shape.cols
+
+
+# ---------------------------------------------------------------- the entry
+
+
+def _new(call: _CallPtr) raises:
+    """NEW from the schema's words (module note): the parameters as given, checked at each call (the door's
+    stage)."""
+    if call[].param_count < COPULA_WORDS or not call[].params:
+        raise Error("member ABI: a COPULA member takes " + String(COPULA_WORDS) + " words")
+    var at = call[].params
+    var count = call[].param_count
+    var kind = Int(_word(at, count, COPULA_W_KIND, -1.0))
+    if kind < 0 or kind > 4:
+        raise Error("member ABI: unknown COPULA member kind " + String(kind))
+    var slot = CopulaSlot()
+    slot.kind = kind
+    slot.d = Int(_word(at, count, COPULA_W_K_DIM, 2.0))
+    slot.given.corr_form = Int(_word(at, count, COPULA_W_CORR_FORM, 0.0))
+    slot.given.corr_scalar = _word(at, count, COPULA_W_CORR, 0.0)
+    slot.given.theta_given = _word(at, count, COPULA_W_THETA_GIVEN, 0.0) != 0.0
+    slot.given.theta = _word(at, count, COPULA_W_THETA, 0.0)
+    slot.given.df_given = _word(at, count, COPULA_W_DF_GIVEN, 0.0) != 0.0
+    slot.given.df = _word(at, count, COPULA_W_DF, 0.0)
+    if slot.given.corr_form == COP_CORR_MATRIX and _word(at, count, COPULA_W_MATRIX, 0.0) != 0.0:
+        var rows = Int(_word(at, count, COPULA_W_MATRIX + 1, 0.0))
+        var cols = Int(_word(at, count, COPULA_W_MATRIX + 2, 0.0))
+        if rows < 0 or cols < 0 or COPULA_WORDS + (rows * cols + 1) // 2 > count:
+            raise Error("member ABI: a COPULA member's corr words are short")
+        slot.given.corr = member_words_take_f32(at, COPULA_WORDS, rows * cols)
+        slot.given.corr_rows = rows
+        slot.given.corr_cols = cols
+    call[].state = _mint(slot^)
+
+
+def _export(slot: _SlotPtr, call: _CallPtr) raises:
+    """A view of one block (module note); the slot owns the words until this state's next call or free."""
+    var block = call[].block
+    if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
+        if block < 0 or block >= COPULA_BLOCK_COUNT:
+            raise Error("member ABI: a COPULA member has " + String(COPULA_BLOCK_COUNT) + " blocks")
+        block = MEMBER_BLOCK_FAMILY + block
+    if block == COPULA_BLOCK_SAMPLES:
+        call[].dst = MemberMatrix(Int(slot[].samples.unsafe_ptr()), slot[].samples_rows, slot[].d, MEMBER_F32)
+    elif block == COPULA_BLOCK_PARAM:
+        call[].dst = MemberMatrix(Int(slot[].param.unsafe_ptr()), slot[].param_rows, slot[].param_cols, MEMBER_F64)
+    else:
+        raise Error("member ABI: a COPULA member has no block " + String(block))
+    call[].block = block
+    call[].out_cols = COPULA_BLOCK_COUNT
+
+
+def _capabilities(kind: Int) -> Int:
+    return _CAP_ELLIPTICAL if mcrisk_copula_elliptical(kind) else _CAP_ARCHIMEDEAN
+
+
+def _copula_member(operation: Int, address: Int) raises -> Int:
+    var call = _CallPtr(unsafe_from_address=address)
+    if operation == MEMBER_OP_CAPABILITIES:
+        if call[].state == 0:
+            return _CAP_ARCHIMEDEAN  # the family's union
+        return _capabilities(_SlotPtr(unsafe_from_address=_lookup(call[].state, False))[].kind)
+    if operation == MEMBER_OP_NEW:
+        _new(call)
+        return 0
+    if operation == MEMBER_OP_FREE:
+        _ = _lookup(call[].state, True)
+        call[].state = 0
+        return 0
+    if operation == MEMBER_OP_OUTPUTS:
+        var asked = call[].flags
+        if asked == MEMBER_OP_SCORE_SAMPLES or asked == MEMBER_OP_PREDICT or asked == MEMBER_OP_DECISION:
+            call[].out_cols = 1  # one density / distribution value per observation, float32
+            call[].out_dtype = MEMBER_F32
+            return 0
+        raise Error("NotImplementedError: mojolearn core: a COPULA member's rvs and fit_corr_param outputs are "
+                    + "data-sized: call the method with mojolearn_member_call_named and read its RESULT")
+    var slot = _SlotPtr(unsafe_from_address=_lookup(call[].state, False))
+    var kind = slot[].kind
+    var query = call[].block if (call[].flags & MEMBER_FAMILY_QUERY) != 0 else -1
+    if operation == MEMBER_OP_EXPORT:
+        _export(slot, call)
+    elif operation == MEMBER_OP_TRANSFORM and query == -1:
+        _task(slot, call, COP_RVS)
+    elif operation == MEMBER_OP_TRANSFORM and query == COPULA_Q_FIT:
+        _task(slot, call, COP_FIT)
+    elif operation == MEMBER_OP_SCORE_SAMPLES and query == -1:
+        _task(slot, call, COP_LOGPDF)
+    elif operation == MEMBER_OP_PREDICT and query == -1:
+        _task(slot, call, COP_PDF)
+    elif operation == MEMBER_OP_DECISION and query == -1 and not mcrisk_copula_elliptical(kind):
+        _task(slot, call, COP_CDF)
+    else:
+        member_unsupported(mcrisk_copula_name(kind), operation)
+    return 0
+
+
+def copula_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int,
+    result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
+    """The member entry of the COPULA family (schema `MEMBER_ABI`)."""
+    try:
+        var word = _copula_member(operation, member_call_from_spans(operation, aa, na, np, nf))
+        if result:
+            MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = word
+        return 0
+    except error:
+        native_descriptor_report(error, context, sink)
+        return 1
