@@ -6,10 +6,13 @@ model (x_prep/common.mojo): one source for the CPU and every GPU.
 Reference: scikit-learn `sklearn/discriminant_analysis.py`:
 LinearDiscriminantAnalysis `_solve_svd` (the default solver) and
 QuadraticDiscriminantAnalysis `fit` / `_decision_function`. The reference's
-two SVDs are replaced by the symmetric eigendecomposition of the Gram
-matrices (x_prep/eigh.mojo): Z = U S V^T gives Z^T Z = V S^2 V^T, so S and V
-are the same numbers up to each vector's sign, which the decision function
-does not see. Arrays are laid out with row stride d and zero padding past
+two SVDs are taken from the symmetric eigendecomposition of the Gram
+matrices (x_prep/eigh.mojo), refined on the matrix itself
+(core/prep_classify_prog_run.mojo `cls_svd_refine`: the Gram of Z V, whose
+eigenvalues keep S to about eps32 S_max, as an SVD of Z does): Z = U S V^T
+gives Z^T Z = V S^2 V^T, so S and V are the same numbers up to each vector's
+sign, which the decision function does not see. The stage units below read
+the refined E = S^2 and V. Arrays are laid out with row stride d and zero padding past
 the data-dependent ranks, so every stage has a size known when the program is
 built.
 """
