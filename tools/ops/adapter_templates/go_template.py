@@ -232,6 +232,9 @@ def go_method_reason(m):
 
 
 def attribute_reason(a):
+    if a.get("c_pending"):
+        # the C library refuses it in these words (mojo_template.py leaves it out the same way)
+        return "C path: %s" % a["c_pending"]
     dt = a.get("as") or a.get("dtype")
     if dt != "labels" and dt not in GO_ELEMS:
         return "no typed accessor for dtype %s: read it with Attribute" % dt
