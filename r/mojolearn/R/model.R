@@ -101,7 +101,25 @@ centers <- function(model, ...) UseMethod("centers")
 # core can take: a vector, a matrix, a list or NA (a live R object the core cannot see: refused here), except that a
 # numeric vector of other than one element is a tuple of numbers (MOJOLEARN_VALUE_NUMBERS: c(0, 1) for Python's
 # (0, 1)) when the parameter's manifest value type takes a tuple; its length and values are the core's to check.
-.ml_values <- function(estimator, params, types = .ml_estimators[[estimator]]$values) {
+# ABI 9 (lane P3-W1; C_LIBRARY_PASS3_SPEC.md 3.3): A NESTED ESTIMATOR is a model of this package. Its core state is a
+# STATE HANDLE: an unfitted model's settings travel as a fresh state made from them (`.ml_nested_state`; the core
+# clones it at once, so R frees it at the next garbage collection), a fitted model's as its own state (a prefit
+# estimator). A list of models, of (name, model) pairs (list(list("a", m1), list("b", m2))) or a named list of models
+# (list(a = m1, b = m2)) is an ESTIMATOR_LIST, with "drop" / "passthrough" where the parameter takes them. A
+# param_grid / param_distributions (the parameter's reading "param_grid": a named list of candidate vectors, or a list
+# of them) is not a value: `.ml_values` returns it in `grids` and `.ml_state_new` hands it to the core entry by entry
+# (mojolearn_estimator_grid) right after the construction, before any fit.
+.ml_nested_state <- function(model) {
+  if (!is.null(model$state) && isTRUE(.Call(C_ml_is_live, model$state))) model$state else .ml_state_new(model)
+}
+
+.ml_is_model <- function(v) inherits(v, "mojolearn_model")
+
+.ml_is_pair <- function(v) is.list(v) && length(v) == 2L && is.character(v[[1L]]) && length(v[[1L]]) == 1L &&
+  (.ml_is_model(v[[2L]]) || identical(v[[2L]], "drop") || identical(v[[2L]], "passthrough"))
+
+.ml_values <- function(estimator, params, types = .ml_estimators[[estimator]]$values,
+                       readings = .ml_estimators[[estimator]]$readings) {
   n <- length(params)
   # names() of an empty list is NULL; the glue takes a character vector for every n, zero included
   keys <- if (n == 0L) character(0) else names(params)
@@ -111,11 +129,45 @@ centers <- function(model, ...) UseMethod("centers")
   bits <- logical(n)
   texts <- rep(NA_character_, n)
   tuples <- vector("list", n)
+  handles <- vector("list", n)
+  grids <- list()
+  drop <- logical(n)
   for (i in seq_len(n)) {
     key <- keys[[i]]
     v <- params[[i]]
     if (is.null(v)) {
       kinds[i] <- .ml_value_kinds[["None"]]
+      next
+    }
+    reading <- if (is.null(readings) || is.na(readings[key])) "" else readings[[key]]
+    if (identical(reading, "param_grid")) {
+      grids[[key]] <- v
+      drop[i] <- TRUE
+      next
+    }
+    if (.ml_is_model(v)) {
+      kinds[i] <- .ml_value_kinds[["estimator"]]
+      handles[[i]] <- .ml_nested_state(v)
+      next
+    }
+    if (is.list(v) && length(v) > 0L && !is.null(names(v)) && all(names(v) != "") &&
+        all(vapply(v, function(e) .ml_is_model(e) || identical(e, "drop") || identical(e, "passthrough"), logical(1)))) {
+      # a named list of models: (name, model) pairs
+      kinds[i] <- .ml_value_kinds[["estimator_list"]]
+      handles[[i]] <- lapply(v, function(e) if (.ml_is_model(e)) .ml_nested_state(e) else e)
+      texts[i] <- paste(names(v), collapse = "\x1f")
+      next
+    }
+    if (is.list(v) && length(v) > 0L && all(vapply(v, .ml_is_pair, logical(1)))) {
+      kinds[i] <- .ml_value_kinds[["estimator_list"]]
+      handles[[i]] <- lapply(v, function(p) if (.ml_is_model(p[[2L]])) .ml_nested_state(p[[2L]]) else p[[2L]])
+      texts[i] <- paste(vapply(v, function(p) p[[1L]], character(1)), collapse = "\x1f")
+      next
+    }
+    if (is.list(v) && length(v) > 0L &&
+        all(vapply(v, function(e) .ml_is_model(e) || identical(e, "drop") || identical(e, "passthrough"), logical(1)))) {
+      kinds[i] <- .ml_value_kinds[["estimator_list"]]
+      handles[[i]] <- lapply(v, function(e) if (.ml_is_model(e)) .ml_nested_state(e) else e)
       next
     }
     if (inherits(v, "integer64")) {
@@ -189,8 +241,36 @@ centers <- function(model, ...) UseMethod("centers")
       numbers[i] <- v
     }
   }
-  list(keys = keys, kinds = kinds, numbers = numbers, integers = integers, bits = bits, texts = texts,
-       tuples = tuples)
+  keep <- !drop
+  list(keys = keys[keep], kinds = kinds[keep], numbers = numbers[keep], integers = integers[keep], bits = bits[keep],
+       texts = texts[keep], tuples = tuples[keep], handles = handles[keep], grids = grids)
+}
+
+# The entries of a param_grid (one dict: a named list of candidate vectors / lists; several: a list of such dicts),
+# handed to the core once per (dict, key) on the search's new state (mojolearn_estimator_grid: the core checks every
+# candidate against the nested estimator's parameter in its words). The candidates' value types are the nested
+# estimator's (its model among the search's params).
+.ml_grids <- function(model, state, grids) {
+  if (length(grids) == 0L) return(invisible(NULL))
+  nested <- Filter(.ml_is_model, model$params)
+  types <- if (length(nested) > 0L) .ml_estimators[[nested[[1L]]$estimator]]$values else NULL
+  for (key in names(grids)) {
+    g <- grids[[key]]
+    dicts <- if (is.list(g) && !is.null(names(g))) list(g) else g
+    for (d in seq_along(dicts)) {
+      for (k in names(dicts[[d]])) {
+        candidates <- dicts[[d]][[k]]
+        values <- if (is.list(candidates)) candidates else as.list(candidates)
+        names(values) <- rep(k, length(values))
+        vt <- if (is.null(types) || is.na(types[k])) NULL else types[k]
+        if (!is.null(vt)) names(vt) <- k
+        v <- .ml_values(model$estimator, values, vt, readings = NULL)
+        .Call(C_ml_grid, state, d - 1L, k, v$keys, v$kinds, v$numbers, v$integers, v$bits, v$texts, v$tuples,
+              v$handles)
+      }
+    }
+  }
+  invisible(NULL)
 }
 
 # The `...` of a generated constructor (its keyword-only parameters come after it): a NAMED extra is passed on, so
@@ -211,7 +291,20 @@ centers <- function(model, ...) UseMethod("centers")
 # A new native state of the model's estimator from its named values (the core's NEW by name).
 .ml_state_new <- function(model) {
   v <- .ml_values(model$estimator, model$params)
-  .Call(C_ml_new_named, model$estimator, v$keys, v$kinds, v$numbers, v$integers, v$bits, v$texts, v$tuples)
+  # ABI 9: `v$handles` holds the nested models' states (kept alive by `v` until the call returns: the core clones
+  # them); a search's grid entries go to the new state before any fit
+  state <- .Call(C_ml_new_named, model$estimator, v$keys, v$kinds, v$numbers, v$integers, v$bits, v$texts, v$tuples,
+                 v$handles)
+  .ml_grids(model, state, v$grids)
+  state
+}
+
+# ABI 9: the warnings the core kept for a fit (UMAP's n_neighbors truncation, a forest's ignored max_samples, ...),
+# raised as R warnings with the Python warning's words, in Python's order (mojolearn_estimator_notice).
+.ml_warn_notices <- function(state) {
+  notes <- .Call(C_ml_notices, state)
+  for (text in notes$text) warning(text, call. = FALSE)
+  invisible(NULL)
 }
 
 # The unfitted model of a generated estimator function. The constructor's checks (the schema's construct stage)
@@ -364,6 +457,7 @@ is_live <- function(model) {
   out_cols <- if (m[[2L]] != 0L) .ml_fit_output_cols(model, method, X, y) else 0L
   state <- .ml_state_new(model)
   out <- .Call(C_ml_fit, state, X, y, sample_weight, classes, m[[2L]], out_cols, m[[5L]], keywords)
+  .ml_warn_notices(state)  # ABI 9: the fit's warnings, as Python raises them at fit
   model$state <- state
   model$classes <- levels
   model$core_labels <- core_labels
@@ -478,6 +572,65 @@ print.mojolearn_model <- function(x, ...) {
                 if (shape[[3L]] > 0L) sprintf("; %d classes", shape[[3L]]) else ""))
   }
   invisible(x)
+}
+
+# ---- the public functions (ABI 9, lane P3-W1; C_LIBRARY_PASS3_SPEC.md 4.2, 9.5) -----------------------------------
+
+# The ids of the functions called in this session, by path: each found ONCE (mojolearn_function_find), then called
+# by id (no name lookup per call).
+.ml_function_ids <- new.env(parent = emptyenv())
+
+# One array as the glue hands it to the core: its data (doubles, or integers: a logical vector becomes 0 / 1
+# integers), its shape and whether it is column-major. R is column-major: a vector is rank 1, a matrix rank 2 passed
+# as R holds it (MOJOLEARN_LAYOUT_COLUMN_MAJOR: the core reads it once, no copy here); an array of rank above 2 is
+# given ROW-MAJOR (one aperm: the core reads a volume row-major only).
+.ml_function_array <- function(a) {
+  if (is.logical(a)) a <- array(as.integer(a), dim = dim(a))
+  if (!is.numeric(a)) stop("an array argument is numeric", call. = FALSE)
+  d <- dim(a)
+  if (is.null(d)) {
+    return(list(if (is.integer(a)) as.vector(a) else as.double(a), as.integer(length(a)), FALSE))
+  }
+  if (length(d) == 2L) {
+    return(list(if (is.integer(a)) as.vector(a) else as.double(a), as.integer(d), TRUE))
+  }
+  flat <- aperm(a, rev(seq_along(d)))  # row-major: the last axis varies fastest
+  list(if (is.integer(flat)) as.vector(flat) else as.double(flat), as.integer(d), FALSE)
+}
+
+# An output of rank above 2 comes back row-major with its extents ("ml_row_major_dims"): the R array of those
+# extents (one aperm). Every other output is as the glue made it.
+.ml_function_output <- function(x) {
+  d <- attr(x, "ml_row_major_dims")
+  if (is.null(d)) return(x)
+  aperm(array(as.vector(x), dim = rev(d)), rev(seq_along(d)))
+}
+
+# ONE CALL of the function at `path` (the generated `.ml_functions` wrappers): NULL arrays (an absent optional one)
+# are dropped; every param of the function is passed as given (defaults included: the core treats them as given,
+# with the defaults' own values); `extra` (the wrapper's `...`) reaches the core, which refuses an unknown keyword in
+# Python's words. Returns the visible outputs: one output as itself, several as a named list.
+.ml_function_call <- function(path, arrays, values, extra) {
+  id <- .ml_function_ids[[path]]
+  if (is.null(id)) {
+    id <- .Call(C_ml_function_find, path)
+    assign(path, id, envir = .ml_function_ids)
+  }
+  arrays <- arrays[!vapply(arrays, is.null, logical(1))]
+  if (length(extra) > 0L) {
+    nm <- names(extra)
+    if (is.null(nm) || any(nm == "")) {
+      stop(sprintf("%s() takes its other arguments by name", sub(".*\\.", "", path)), call. = FALSE)
+    }
+  }
+  given <- c(values, extra)
+  types <- .ml_functions[[path]]$values
+  v <- .ml_values(path, given, if (is.null(types)) character(0) else types, readings = NULL)
+  out <- .Call(C_ml_function_call, id, v$keys, v$kinds, v$numbers, v$integers, v$bits, v$texts, v$tuples, v$handles,
+               names(arrays), lapply(arrays, .ml_function_array))
+  out <- lapply(out, .ml_function_output)
+  out <- out[!vapply(out, is.null, logical(1))]
+  if (length(out) == 1L) out[[1L]] else out
 }
 
 # ---- load-time check -----------------------------------------------------------------------------------------
