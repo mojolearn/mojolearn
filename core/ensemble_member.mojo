@@ -1467,7 +1467,9 @@ struct EnsembleMemberStore(Defaultable, Movable):
 # `target_*`, ...) this wave (THE RULE, core/shared_slot.mojo).
 # V3 (integration merge, wave 6): the slot's layout changed again with the IterativeImputer kind (lane ENS2,
 # 03f5cd3028 / 8f450eb77f), merged after the V2 bump; the name and the version move together.
-comptime _STORE = SharedSlot[EnsembleMemberStore, "MojolearnEnsembleMemberStoreV3", 3]
+# V4 (pass 3 merge, 2026-12-06): the layout check saw the slot's layout change again with the device-lock and W1b
+# merges (W1b: MemberLabels gained `text`); the name and the version move together.
+comptime _STORE = SharedSlot[EnsembleMemberStore, "MojolearnEnsembleMemberStoreV4", 4]
 comptime _SlotPtr = MutPointer[EnsembleMemberSlot, MutUntrackedOrigin]
 
 
