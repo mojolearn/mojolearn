@@ -173,6 +173,7 @@
       "methods": [
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "sample_weight:F32[n]?"], "output": "self"},
         {"name": "partial_fit", "op": "PARTIAL_FIT", "inputs": ["X:F32[n,d]", "sample_weight:F32[n]?"], "output": "self", "note": "lane M-XCL (pass 3): served; the member state keeps the stream the Python door keeps on the model (x_cluster/xcluster_member.mojo `_minibatch_partial_kept`)"},
+        {"name": "get_feature_names_out", "op": "NAMES", "inputs": [], "names": {"attribute": "cluster_centers_", "axis": 0}, "note": "decision (a) (audit-p3-m-xcl 6, wired by W1C-GEN): `minibatchkmeans<i>` for i below cluster_centers_.shape[0] (bindings/mojolearn/_cluster_minibatch_kmeans.py:113)", "params": [{"name": "input_features", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "list|None", "doc": "Accepted for scikit-learn compatibility: checked against the fitted features, never used."}]},
         {"name": "fit_predict", "op": "FIT", "fit_output": "PREDICT", "inputs": ["X:F32[n,d]", "sample_weight:F32[n]?"], "output": "I32[n]", "role": "cluster_labels"},
         {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]", "sample_weight:F32[n]?"], "output": "F32[n,k]"},
         {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "I32[n]", "role": "cluster_labels"},
@@ -347,7 +348,8 @@
         {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]", "sample_weight:F32[n]?"], "output": "F32[n,k]"},
         {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "I32[n]", "role": "cluster_labels"},
         {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,k]"},
-        {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]", "sample_weight:F32[n]?"], "output": "F64"}
+        {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]", "sample_weight:F32[n]?"], "output": "F64"},
+        {"name": "get_feature_names_out", "op": "NAMES", "inputs": [], "names": {"attribute": "cluster_centers_", "axis": 0}, "note": "decision (a) (audit-p3-m-xcl 6, wired by W1C-GEN): `bisectingkmeans<i>` for i below cluster_centers_.shape[0] (bindings/mojolearn/_cluster_bisecting_kmeans.py:87)", "params": [{"name": "input_features", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "list|None", "doc": "Accepted for scikit-learn compatibility: checked against the fitted features, never used."}]}
       ],
       "attributes": [
         {"name": "cluster_centers_", "block": "FAMILY", "shape": "[k,d]", "dtype": "F32", "doc": "Leaf cluster centers."},

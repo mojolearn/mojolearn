@@ -41,9 +41,9 @@
         {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]"},
         {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]"},
         {"name": "inverse_transform", "op": "INVERSE_TRANSFORM", "inputs": ["X:F32[n,c]"], "output": "F32[n,d]"},
-        {"name": "get_feature_names_out", "op": "TRANSFORM", "query": 4000, "inputs": [], "output": "F32[c]",
-         "note": "lane P3-M-XDEC: op TRANSFORM query 4000 only keys this pending refusal (the member has no query 4000); the output form is a placeholder until a method can return text",
-         "c_pending": "NotImplementedError: mojolearn core C API: get_feature_names_out is not served yet (its output is a list of str, the class name in lower case followed by the column number, as bindings/feature_names_pack.mojo `_prefixed` builds it, with input_features checked against n_features_in_; a method's text output has no C form: C_LIBRARY_PASS3_SPEC.md 2.6 gives text to attributes only)"}
+        {"name": "get_feature_names_out", "op": "NAMES", "inputs": [], "names": {"attribute": "components_", "axis": 0},
+         "note": "decision (a) (wired by W1C-GEN): the core's names form (op NAMES, no member call): `<class name lower><i>` for i below the attribute's shape[axis], as bindings/feature_names_pack.mojo `_prefixed` (audit-p3-m-xdec S3's rule per class); input_features is checked against n_features_in_ / feature_names_in_ and not used",
+         "params": [{"name": "input_features", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "list|None", "doc": "Accepted for scikit-learn compatibility: checked against the fitted features, never used."}]}
       ],
       "attributes": [
         {"name": "components_", "block": "FAMILY", "shape": "[c,d]", "dtype": "F32", "doc": "Principal axes, sorted by decreasing explained variance."},
@@ -161,9 +161,9 @@
          ]},
         {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]"},
         {"name": "inverse_transform", "op": "INVERSE_TRANSFORM", "inputs": ["X:F32[n,c]"], "output": "F32[n,d]"},
-        {"name": "get_feature_names_out", "op": "TRANSFORM", "query": 4000, "inputs": [], "output": "F32[c]",
-         "note": "lane P3-M-XDEC: op TRANSFORM query 4000 only keys this pending refusal (the member has no query 4000); the output form is a placeholder until a method can return text",
-         "c_pending": "NotImplementedError: mojolearn core C API: get_feature_names_out is not served yet (its output is a list of str, the class name in lower case followed by the column number, as bindings/feature_names_pack.mojo `_prefixed` builds it, with input_features checked against n_features_in_; a method's text output has no C form: C_LIBRARY_PASS3_SPEC.md 2.6 gives text to attributes only)"}
+        {"name": "get_feature_names_out", "op": "NAMES", "inputs": [], "names": {"attribute": "components_", "axis": 0},
+         "note": "decision (a) (wired by W1C-GEN): the core's names form (op NAMES, no member call): `<class name lower><i>` for i below the attribute's shape[axis], as bindings/feature_names_pack.mojo `_prefixed` (audit-p3-m-xdec S3's rule per class); input_features is checked against n_features_in_ / feature_names_in_ and not used",
+         "params": [{"name": "input_features", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "list|None", "doc": "Accepted for scikit-learn compatibility: checked against the fitted features, never used."}]}
       ],
       "attributes": [
         {"name": "components_", "block": "FAMILY", "shape": "[c,d]", "dtype": "F32", "doc": "The factorization matrix H."},
@@ -217,9 +217,9 @@
         {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]"},
         {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]"},
         {"name": "inverse_transform", "op": "INVERSE_TRANSFORM", "inputs": ["X:F32[n,c]"], "output": "F32[n,d]"},
-        {"name": "get_feature_names_out", "op": "TRANSFORM", "query": 4000, "inputs": [], "output": "F32[c]",
-         "note": "lane P3-M-XDEC: op TRANSFORM query 4000 only keys this pending refusal (the member has no query 4000); the output form is a placeholder until a method can return text",
-         "c_pending": "NotImplementedError: mojolearn core C API: get_feature_names_out is not served yet (its output is a list of str, the class name in lower case followed by the column number, as bindings/feature_names_pack.mojo `_prefixed` builds it, with input_features checked against n_features_in_; a method's text output has no C form: C_LIBRARY_PASS3_SPEC.md 2.6 gives text to attributes only)"}
+        {"name": "get_feature_names_out", "op": "NAMES", "inputs": [], "names": {"attribute": "n_components_", "axis": 0},
+         "note": "decision (a) (wired by W1C-GEN): the core's names form (op NAMES, no member call): `<class name lower><i>` for i below the attribute's shape[axis], as bindings/feature_names_pack.mojo `_prefixed` (audit-p3-m-xdec S3's rule per class); input_features is checked against n_features_in_ / feature_names_in_ and not used",
+         "params": [{"name": "input_features", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "list|None", "doc": "Accepted for scikit-learn compatibility: checked against the fitted features, never used."}]}
       ],
       "attributes": [
         {"name": "components_", "block": "FAMILY", "shape": "[c,d]", "dtype": "F32", "doc": "The random projection matrix."},
@@ -278,9 +278,9 @@
         {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]"},
         {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]"},
         {"name": "inverse_transform", "op": "INVERSE_TRANSFORM", "inputs": ["X:F32[n,c]"], "output": "F32[n,d]"},
-        {"name": "get_feature_names_out", "op": "TRANSFORM", "query": 4000, "inputs": [], "output": "F32[c]",
-         "note": "lane P3-M-XDEC: op TRANSFORM query 4000 only keys this pending refusal (the member has no query 4000); the output form is a placeholder until a method can return text",
-         "c_pending": "NotImplementedError: mojolearn core C API: get_feature_names_out is not served yet (its output is a list of str, the class name in lower case followed by the column number, as bindings/feature_names_pack.mojo `_prefixed` builds it, with input_features checked against n_features_in_; a method's text output has no C form: C_LIBRARY_PASS3_SPEC.md 2.6 gives text to attributes only)"}
+        {"name": "get_feature_names_out", "op": "NAMES", "inputs": [], "names": {"attribute": "n_components_", "axis": 0},
+         "note": "decision (a) (wired by W1C-GEN): the core's names form (op NAMES, no member call): `<class name lower><i>` for i below the attribute's shape[axis], as bindings/feature_names_pack.mojo `_prefixed` (audit-p3-m-xdec S3's rule per class); input_features is checked against n_features_in_ / feature_names_in_ and not used",
+         "params": [{"name": "input_features", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "list|None", "doc": "Accepted for scikit-learn compatibility: checked against the fitted features, never used."}]}
       ],
       "attributes": [
         {"name": "components_", "block": "FAMILY", "shape": "[c,d]", "dtype": "F32", "doc": "The random projection matrix."},
@@ -362,9 +362,9 @@
         {"name": "inverse_transform", "op": "INVERSE_TRANSFORM", "inputs": ["X:F32[n,c]"], "output": "F32[n,d]",
          "note": "lane P3-M-XDEC: Python's inverse_transform(X, copy=True) (bindings/mojolearn/_decomp_owner.py:587), as transform's",
          "params": [{"name": "copy", "type": "ignored", "default": true, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "bool", "doc": "Accepted for scikit-learn compatibility; the input is never modified."}]},
-        {"name": "get_feature_names_out", "op": "TRANSFORM", "query": 4000, "inputs": [], "output": "F32[c]",
-         "note": "lane P3-M-XDEC: op TRANSFORM query 4000 only keys this pending refusal (the member has no query 4000); the output form is a placeholder until a method can return text",
-         "c_pending": "NotImplementedError: mojolearn core C API: get_feature_names_out is not served yet (its output is a list of str, the class name in lower case followed by the column number, as bindings/feature_names_pack.mojo `_prefixed` builds it, with input_features checked against n_features_in_; a method's text output has no C form: C_LIBRARY_PASS3_SPEC.md 2.6 gives text to attributes only)"}
+        {"name": "get_feature_names_out", "op": "NAMES", "inputs": [], "names": {"attribute": "components_", "axis": 0},
+         "note": "decision (a) (wired by W1C-GEN): the core's names form (op NAMES, no member call): `<class name lower><i>` for i below the attribute's shape[axis], as bindings/feature_names_pack.mojo `_prefixed` (audit-p3-m-xdec S3's rule per class); input_features is checked against n_features_in_ / feature_names_in_ and not used",
+         "params": [{"name": "input_features", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "list|None", "doc": "Accepted for scikit-learn compatibility: checked against the fitted features, never used."}]}
       ],
       "attributes": [
         {"name": "components_", "block": "FAMILY", "shape": "[c,d]", "dtype": "F32", "doc": "The unmixing matrix."},
@@ -434,9 +434,9 @@
          "note": "lane P3-M-XDEC: the member's derived block 1 (core/xdecomp_member.mojo `_derived_fa`, the public door's MEMBER_DERIVED form) named by its query; no X; the caller sizes dst n_features_in_ x n_features_in_"},
         {"name": "get_precision", "op": "TRANSFORM", "query": 2, "inputs": [], "output": "F32[d,d]",
          "note": "lane P3-M-XDEC: the member's derived block 2 (`_derived_fa`) named by its query; no X"},
-        {"name": "get_feature_names_out", "op": "TRANSFORM", "query": 4000, "inputs": [], "output": "F32[c]",
-         "note": "lane P3-M-XDEC: op TRANSFORM query 4000 only keys this pending refusal (the member has no query 4000); the output form is a placeholder until a method can return text",
-         "c_pending": "NotImplementedError: mojolearn core C API: get_feature_names_out is not served yet (its output is a list of str, the class name in lower case followed by the column number, as bindings/feature_names_pack.mojo `_prefixed` builds it, with input_features checked against n_features_in_; a method's text output has no C form: C_LIBRARY_PASS3_SPEC.md 2.6 gives text to attributes only)"}
+        {"name": "get_feature_names_out", "op": "NAMES", "inputs": [], "names": {"attribute": "components_", "axis": 0},
+         "note": "decision (a) (wired by W1C-GEN): the core's names form (op NAMES, no member call): `<class name lower><i>` for i below the attribute's shape[axis], as bindings/feature_names_pack.mojo `_prefixed` (audit-p3-m-xdec S3's rule per class); input_features is checked against n_features_in_ / feature_names_in_ and not used",
+         "params": [{"name": "input_features", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "list|None", "doc": "Accepted for scikit-learn compatibility: checked against the fitted features, never used."}]}
       ],
       "attributes": [
         {"name": "components_", "block": "FAMILY", "shape": "[c,d]", "dtype": "F32", "doc": "Components with maximum variance."},
@@ -540,9 +540,9 @@
         {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]"},
         {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]"},
         {"name": "inverse_transform", "op": "INVERSE_TRANSFORM", "inputs": ["X:F32[n,c]"], "output": "F32[n,d]"},
-        {"name": "get_feature_names_out", "op": "TRANSFORM", "query": 4000, "inputs": [], "output": "F32[c]",
-         "note": "lane P3-M-XDEC: op TRANSFORM query 4000 only keys this pending refusal (the member has no query 4000); the output form is a placeholder until a method can return text",
-         "c_pending": "NotImplementedError: mojolearn core C API: get_feature_names_out is not served yet (its output is a list of str, the class name in lower case followed by the column number, as bindings/feature_names_pack.mojo `_prefixed` builds it, with input_features checked against n_features_in_; a method's text output has no C form: C_LIBRARY_PASS3_SPEC.md 2.6 gives text to attributes only)"}
+        {"name": "get_feature_names_out", "op": "NAMES", "inputs": [], "names": {"attribute": "components_", "axis": 0},
+         "note": "decision (a) (wired by W1C-GEN): the core's names form (op NAMES, no member call): `<class name lower><i>` for i below the attribute's shape[axis], as bindings/feature_names_pack.mojo `_prefixed` (audit-p3-m-xdec S3's rule per class); input_features is checked against n_features_in_ / feature_names_in_ and not used",
+         "params": [{"name": "input_features", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "list|None", "doc": "Accepted for scikit-learn compatibility: checked against the fitted features, never used."}]}
       ],
       "attributes": [
         {"name": "components_", "block": "FAMILY", "shape": "[c,d]", "dtype": "F32", "doc": "The dictionary atoms."},
@@ -647,9 +647,9 @@
         {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]"},
         {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]"},
         {"name": "inverse_transform", "op": "INVERSE_TRANSFORM", "inputs": ["X:F32[n,c]"], "output": "F32[n,d]"},
-        {"name": "get_feature_names_out", "op": "TRANSFORM", "query": 4000, "inputs": [], "output": "F32[c]",
-         "note": "lane P3-M-XDEC: op TRANSFORM query 4000 only keys this pending refusal (the member has no query 4000); the output form is a placeholder until a method can return text",
-         "c_pending": "NotImplementedError: mojolearn core C API: get_feature_names_out is not served yet (its output is a list of str, the class name in lower case followed by the column number, as bindings/feature_names_pack.mojo `_prefixed` builds it, with input_features checked against n_features_in_; a method's text output has no C form: C_LIBRARY_PASS3_SPEC.md 2.6 gives text to attributes only)"}
+        {"name": "get_feature_names_out", "op": "NAMES", "inputs": [], "names": {"attribute": "components_", "axis": 0},
+         "note": "decision (a) (wired by W1C-GEN): the core's names form (op NAMES, no member call): `<class name lower><i>` for i below the attribute's shape[axis], as bindings/feature_names_pack.mojo `_prefixed` (audit-p3-m-xdec S3's rule per class); input_features is checked against n_features_in_ / feature_names_in_ and not used",
+         "params": [{"name": "input_features", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "list|None", "doc": "Accepted for scikit-learn compatibility: checked against the fitted features, never used."}]}
       ],
       "attributes": [
         {"name": "components_", "block": "FAMILY", "shape": "[c,d]", "dtype": "F32", "doc": "The dictionary atoms."},
@@ -718,9 +718,9 @@
         {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]"},
         {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]"},
         {"name": "inverse_transform", "op": "INVERSE_TRANSFORM", "inputs": ["X:F32[n,c]"], "output": "F32[n,d]"},
-        {"name": "get_feature_names_out", "op": "TRANSFORM", "query": 4000, "inputs": [], "output": "F32[c]",
-         "note": "lane P3-M-XDEC: op TRANSFORM query 4000 only keys this pending refusal (the member has no query 4000); the output form is a placeholder until a method can return text",
-         "c_pending": "NotImplementedError: mojolearn core C API: get_feature_names_out is not served yet (its output is a list of str, the class name in lower case followed by the column number, as bindings/feature_names_pack.mojo `_prefixed` builds it, with input_features checked against n_features_in_; a method's text output has no C form: C_LIBRARY_PASS3_SPEC.md 2.6 gives text to attributes only)"}
+        {"name": "get_feature_names_out", "op": "NAMES", "inputs": [], "names": {"attribute": "components_", "axis": 0}, "c_pending": "NotImplementedError: mojolearn core C API: SparseCoder.get_feature_names_out is not served yet (Python counts the rows of the dictionary parameter and needs no fit; the core's names form reads a fitted attribute: owed, a names source over a parameter's array)",
+         "note": "decision (a) (wired by W1C-GEN): the core's names form (op NAMES, no member call): `<class name lower><i>` for i below the attribute's shape[axis], as bindings/feature_names_pack.mojo `_prefixed` (audit-p3-m-xdec S3's rule per class); input_features is checked against n_features_in_ / feature_names_in_ and not used",
+         "params": [{"name": "input_features", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "list|None", "doc": "Accepted for scikit-learn compatibility: checked against the fitted features, never used."}]}
       ],
       "attributes": [
         {"name": "components_", "block": "FAMILY", "shape": "[c,d]", "dtype": "F32", "doc": "The dictionary atoms (the `dictionary` as float32)."},
@@ -788,9 +788,9 @@
         {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]"},
         {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]"},
         {"name": "inverse_transform", "op": "INVERSE_TRANSFORM", "inputs": ["X:F32[n,c]"], "output": "F32[n,d]"},
-        {"name": "get_feature_names_out", "op": "TRANSFORM", "query": 4000, "inputs": [], "output": "F32[c]",
-         "note": "lane P3-M-XDEC: op TRANSFORM query 4000 only keys this pending refusal (the member has no query 4000); the output form is a placeholder until a method can return text",
-         "c_pending": "NotImplementedError: mojolearn core C API: get_feature_names_out is not served yet (its output is a list of str, the class name in lower case followed by the column number, as bindings/feature_names_pack.mojo `_prefixed` builds it, with input_features checked against n_features_in_; a method's text output has no C form: C_LIBRARY_PASS3_SPEC.md 2.6 gives text to attributes only)"}
+        {"name": "get_feature_names_out", "op": "NAMES", "inputs": [], "names": {"attribute": "components_", "axis": 0},
+         "note": "decision (a) (wired by W1C-GEN): the core's names form (op NAMES, no member call): `<class name lower><i>` for i below the attribute's shape[axis], as bindings/feature_names_pack.mojo `_prefixed` (audit-p3-m-xdec S3's rule per class); input_features is checked against n_features_in_ / feature_names_in_ and not used",
+         "params": [{"name": "input_features", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "list|None", "doc": "Accepted for scikit-learn compatibility: checked against the fitted features, never used."}]}
       ],
       "attributes": [
         {"name": "components_", "block": "FAMILY", "shape": "[c,d]", "dtype": "F32", "doc": "The sparse components."},
@@ -864,9 +864,9 @@
         {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]"},
         {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]"},
         {"name": "inverse_transform", "op": "INVERSE_TRANSFORM", "inputs": ["X:F32[n,c]"], "output": "F32[n,d]"},
-        {"name": "get_feature_names_out", "op": "TRANSFORM", "query": 4000, "inputs": [], "output": "F32[c]",
-         "note": "lane P3-M-XDEC: op TRANSFORM query 4000 only keys this pending refusal (the member has no query 4000); the output form is a placeholder until a method can return text",
-         "c_pending": "NotImplementedError: mojolearn core C API: get_feature_names_out is not served yet (its output is a list of str, the class name in lower case followed by the column number, as bindings/feature_names_pack.mojo `_prefixed` builds it, with input_features checked against n_features_in_; a method's text output has no C form: C_LIBRARY_PASS3_SPEC.md 2.6 gives text to attributes only)"}
+        {"name": "get_feature_names_out", "op": "NAMES", "inputs": [], "names": {"attribute": "components_", "axis": 0},
+         "note": "decision (a) (wired by W1C-GEN): the core's names form (op NAMES, no member call): `<class name lower><i>` for i below the attribute's shape[axis], as bindings/feature_names_pack.mojo `_prefixed` (audit-p3-m-xdec S3's rule per class); input_features is checked against n_features_in_ / feature_names_in_ and not used",
+         "params": [{"name": "input_features", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "list|None", "doc": "Accepted for scikit-learn compatibility: checked against the fitted features, never used."}]}
       ],
       "attributes": [
         {"name": "components_", "block": "FAMILY", "shape": "[c,d]", "dtype": "F32", "doc": "The sparse components."},
@@ -1073,9 +1073,9 @@
         {"name": "perplexity", "op": "SCORE", "query": 1, "inputs": ["X:F32[n,d]"], "output": "F64",
          "note": "lane P3-M-XDEC: Python's perplexity(X, sub_sampling=False) (:974): the member's LDA op 4 (the public door's XDECOMP_LDA_PERPLEXITY flag) named by query 1 (`_LDA_QUERY_PERPLEXITY`); sub_sampling is option word 0; total_samples is NEW word 13",
          "params": [{"name": "sub_sampling", "type": "truthy", "default": false, "pack": {"option": 0}, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "bool", "doc": "Scale the document count by total_samples, as the online updates do."}]},
-        {"name": "get_feature_names_out", "op": "TRANSFORM", "query": 4000, "inputs": [], "output": "F32[c]",
-         "note": "lane P3-M-XDEC: op TRANSFORM query 4000 only keys this pending refusal (the member has no query 4000); the output form is a placeholder until a method can return text",
-         "c_pending": "NotImplementedError: mojolearn core C API: get_feature_names_out is not served yet (its output is a list of str, the class name in lower case followed by the column number, as bindings/feature_names_pack.mojo `_prefixed` builds it, with input_features checked against n_features_in_; a method's text output has no C form: C_LIBRARY_PASS3_SPEC.md 2.6 gives text to attributes only)"}
+        {"name": "get_feature_names_out", "op": "NAMES", "inputs": [], "names": {"attribute": "components_", "axis": 0},
+         "note": "decision (a) (wired by W1C-GEN): the core's names form (op NAMES, no member call): `<class name lower><i>` for i below the attribute's shape[axis], as bindings/feature_names_pack.mojo `_prefixed` (audit-p3-m-xdec S3's rule per class); input_features is checked against n_features_in_ / feature_names_in_ and not used",
+         "params": [{"name": "input_features", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "list|None", "doc": "Accepted for scikit-learn compatibility: checked against the fitted features, never used."}]}
       ],
       "attributes": [
         {"name": "components_", "block": "FAMILY", "shape": "[c,d]", "dtype": "F32", "doc": "Variational parameters of the topic-word distribution."},
@@ -1166,9 +1166,9 @@
         {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]"},
         {"name": "reconstruction_error", "op": "SCORE", "query": 1, "inputs": [], "output": "F64",
          "note": "lane P3-M-XDEC: Python's reconstruction_error() (bindings/mojolearn/_decomp_manifold.py:197): the member's `_iso_reconstruction_error` (the public door's XDECOMP_ISO_RECON transform) named by SCORE query 1 (`_ISO_QUERY_RECONSTRUCTION`), its scalar the call's value; no X"},
-        {"name": "get_feature_names_out", "op": "TRANSFORM", "query": 4000, "inputs": [], "output": "F32[c]",
-         "note": "lane P3-M-XDEC: op TRANSFORM query 4000 only keys this pending refusal (the member has no query 4000); the output form is a placeholder until a method can return text",
-         "c_pending": "NotImplementedError: mojolearn core C API: get_feature_names_out is not served yet (its output is a list of str, the class name in lower case followed by the column number, as bindings/feature_names_pack.mojo `_prefixed` builds it, with input_features checked against n_features_in_; a method's text output has no C form: C_LIBRARY_PASS3_SPEC.md 2.6 gives text to attributes only)"}
+        {"name": "get_feature_names_out", "op": "NAMES", "inputs": [], "names": {"attribute": "embedding_", "axis": 1},
+         "note": "decision (a) (wired by W1C-GEN): the core's names form (op NAMES, no member call): `<class name lower><i>` for i below the attribute's shape[axis], as bindings/feature_names_pack.mojo `_prefixed` (audit-p3-m-xdec S3's rule per class); input_features is checked against n_features_in_ / feature_names_in_ and not used",
+         "params": [{"name": "input_features", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "list|None", "doc": "Accepted for scikit-learn compatibility: checked against the fitted features, never used."}]}
       ],
       "attributes": [
         {"name": "embedding_", "block": "FAMILY+5", "shape": "[n,c]", "dtype": "F32", "doc": "The embedding of the training rows."},
@@ -1244,9 +1244,9 @@
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]"], "output": "self"},
         {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]"},
         {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]"},
-        {"name": "get_feature_names_out", "op": "TRANSFORM", "query": 4000, "inputs": [], "output": "F32[c]",
-         "note": "lane P3-M-XDEC: op TRANSFORM query 4000 only keys this pending refusal (the member has no query 4000); the output form is a placeholder until a method can return text",
-         "c_pending": "NotImplementedError: mojolearn core C API: get_feature_names_out is not served yet (its output is a list of str, the class name in lower case followed by the column number, as bindings/feature_names_pack.mojo `_prefixed` builds it, with input_features checked against n_features_in_; a method's text output has no C form: C_LIBRARY_PASS3_SPEC.md 2.6 gives text to attributes only)"}
+        {"name": "get_feature_names_out", "op": "NAMES", "inputs": [], "names": {"attribute": "embedding_", "axis": 1},
+         "note": "decision (a) (wired by W1C-GEN): the core's names form (op NAMES, no member call): `<class name lower><i>` for i below the attribute's shape[axis], as bindings/feature_names_pack.mojo `_prefixed` (audit-p3-m-xdec S3's rule per class); input_features is checked against n_features_in_ / feature_names_in_ and not used",
+         "params": [{"name": "input_features", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "list|None", "doc": "Accepted for scikit-learn compatibility: checked against the fitted features, never used."}]}
       ],
       "attributes": [
         {"name": "embedding_", "block": "FAMILY", "shape": "[n,c]", "dtype": "F32", "doc": "The embedding of the training rows."},

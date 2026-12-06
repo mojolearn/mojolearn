@@ -4168,6 +4168,36 @@ def _class(tree, name):
     return next((n for n in ast.walk(tree) if isinstance(n, ast.ClassDef) and n.name == name), None)
 
 
+def names_rule_problems(tree, cls, source, e, m):
+    """Decision (a) (lane W1C-GEN): a NAMES method against the Python class's `get_feature_names_out =
+    [_]names_rule([_]PREFIXED, "<attribute>", <axis>)` (bindings/mojolearn/_feature_names.py), found on the class,
+    init_from or their bases in the module: the attribute and the axis must be the schema's. A c_pending NAMES method
+    is not compared (its Python rule is another form)."""
+    if "c_pending" in m:
+        return []
+    found, seen, todo = None, set(), [cls, source]
+    while todo and found is None:
+        n = todo.pop(0)
+        if n is None or n.name in seen:
+            continue
+        seen.add(n.name)
+        for b in n.body:
+            if (isinstance(b, ast.Assign) and len(b.targets) == 1 and isinstance(b.targets[0], ast.Name)
+                    and b.targets[0].id == m["name"] and isinstance(b.value, ast.Call)):
+                found = b.value
+        todo += [_class(tree, b.id) for b in n.bases if isinstance(b, ast.Name)]
+    if found is None:
+        return ["%s.%s: no `%s = names_rule(PREFIXED, attribute, axis)` in the Python class (op NAMES)" % (
+            e["name"], m["name"], m["name"])]
+    args = [a.value if isinstance(a, ast.Constant) else None for a in found.args]
+    want = [m["names"]["attribute"], m["names"].get("axis", 0)]
+    rule = found.args[0].id if found.args and isinstance(found.args[0], ast.Name) else None
+    if len(args) != 3 or args[1:] != want or rule not in ("PREFIXED", "_PREFIXED"):
+        return ["%s.%s: Python's names rule %s, schema PREFIXED %r axis %d" % (
+            e["name"], m["name"], ast.unparse(found), want[0], want[1])]
+    return []
+
+
 def signature_problems(estimators):
     """Every schema estimator's Python class signature against the JSON (names, order, keyword-only mark,
     defaults); one text per difference. C8: `init_from` names the class whose own __init__ is read (a base in the
@@ -4250,6 +4280,9 @@ def signature_problems(estimators):
                     e["name"], name))
         # a method's keyword params against the Python method's keyword-only arguments
         for m in e["methods"]:
+            if m.get("op") == "NAMES":
+                problems.extend(names_rule_problems(tree, cls, source, e, m))
+                continue
             if not m.get("params"):
                 continue
             fn, seen, todo = None, set(), [cls, source]

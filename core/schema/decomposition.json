@@ -110,9 +110,9 @@
         {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]"},
         {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]"},
         {"name": "inverse_transform", "op": "INVERSE_TRANSFORM", "inputs": ["X:F32[n,c]"], "output": "F32[n,d]"},
-        {"name": "get_feature_names_out", "op": "TRANSFORM", "query": 4000, "inputs": [], "output": "F32[c]",
-         "note": "lane P3-M-XDEC: op TRANSFORM query 4000 only keys this pending refusal (the member has no query 4000); the output form is a placeholder until a method can return text",
-         "c_pending": "NotImplementedError: mojolearn core C API: get_feature_names_out is not served yet (its output is a list of str, the class name in lower case followed by the column number, as bindings/feature_names_pack.mojo `_prefixed` builds it, with input_features checked against n_features_in_; a method's text output has no C form: C_LIBRARY_PASS3_SPEC.md 2.6 gives text to attributes only)"}
+        {"name": "get_feature_names_out", "op": "NAMES", "inputs": [], "names": {"attribute": "components_", "axis": 0},
+         "note": "decision (a) (wired by W1C-GEN): the core's names form (op NAMES, no member call): `<class name lower><i>` for i below the attribute's shape[axis], as bindings/feature_names_pack.mojo `_prefixed` (audit-p3-m-xdec S3's rule per class); input_features is checked against n_features_in_ / feature_names_in_ and not used",
+         "params": [{"name": "input_features", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "list|None", "doc": "Accepted for scikit-learn compatibility: checked against the fitted features, never used."}]}
       ],
       "attributes": [
         {"name": "input_copied_", "fit_copied": true, "shape": "scalar", "dtype": "U8", "note": "lane P3-M-XDEC: Python's door record (bindings/decomp_inputs_unpack.mojo `decomp_input_copied`), as UMAP's in manifold.json", "doc": "Whether X had to be copied to C-order float32."},
@@ -222,9 +222,9 @@
         {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]"},
         {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]"},
         {"name": "inverse_transform", "op": "INVERSE_TRANSFORM", "inputs": ["X:F32[n,c]"], "output": "F32[n,d]"},
-        {"name": "get_feature_names_out", "op": "TRANSFORM", "query": 4000, "inputs": [], "output": "F32[c]",
-         "note": "lane P3-M-XDEC: op TRANSFORM query 4000 only keys this pending refusal (the member has no query 4000); the output form is a placeholder until a method can return text",
-         "c_pending": "NotImplementedError: mojolearn core C API: get_feature_names_out is not served yet (its output is a list of str, the class name in lower case followed by the column number, as bindings/feature_names_pack.mojo `_prefixed` builds it, with input_features checked against n_features_in_; a method's text output has no C form: C_LIBRARY_PASS3_SPEC.md 2.6 gives text to attributes only)"}
+        {"name": "get_feature_names_out", "op": "NAMES", "inputs": [], "names": {"attribute": "components_", "axis": 0},
+         "note": "decision (a) (wired by W1C-GEN): the core's names form (op NAMES, no member call): `<class name lower><i>` for i below the attribute's shape[axis], as bindings/feature_names_pack.mojo `_prefixed` (audit-p3-m-xdec S3's rule per class); input_features is checked against n_features_in_ / feature_names_in_ and not used",
+         "params": [{"name": "input_features", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "list|None", "doc": "Accepted for scikit-learn compatibility: checked against the fitted features, never used."}]}
       ],
       "attributes": [
         {"name": "input_copied_", "fit_copied": true, "shape": "scalar", "dtype": "U8", "note": "lane P3-M-XDEC: Python's door record (bindings/decomp_inputs_unpack.mojo `decomp_input_copied`), as UMAP's in manifold.json", "doc": "Whether X had to be copied to C-order float32."},

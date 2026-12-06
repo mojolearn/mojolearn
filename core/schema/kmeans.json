@@ -335,7 +335,8 @@
             "X:F32[n,d]"
           ],
           "output": "F64"
-        }
+        },
+        {"name": "get_feature_names_out", "op": "NAMES", "inputs": [], "names": {"attribute": "cluster_centers_", "axis": 0}, "note": "decision (a) (audit-p3-m-xcl 6, wired by W1C-GEN): `kmeans<i>` for i below cluster_centers_.shape[0] (bindings/mojolearn/cluster.py:220)", "params": [{"name": "input_features", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "list|None", "doc": "Accepted for scikit-learn compatibility: checked against the fitted features, never used."}]}
       ],
       "attributes": [
         {
