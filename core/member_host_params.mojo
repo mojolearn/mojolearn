@@ -40,6 +40,7 @@ from core.member_schema import schema_check_on
 from core.member_schema_state import MemberSchemaRecord
 from core.member_schema_cache import schema_estimator_ref
 from core.member_families import MEMBER_FAMILY_ENSEMBLE
+from core.ensemble_member import meta_state_view, META_BLOCK_NESTED, META_EXPORT_RELEASE, META_ITERIMP
 from core.member_host_door import (
     MemberNamed, member_host_new_named, member_host_new_admitted, member_host_nested_fit, member_host_names,
     member_host_set_params_refusal,
@@ -187,6 +188,16 @@ def member_host_set_params(mut plan: MemberPlan, mut state: Int, mut record: Mem
             raise Error("NotImplementedError: mojolearn core C API: set_params of a fitted " + record.name
                 + " cannot carry its fit into the new parameters (" + String(error) + "); set the parameters "
                 + "before fit, or fit again after making it with them")
+        if plan.family == MEMBER_FAMILY_ENSEMBLE and plan.kind != META_ITERIMP:
+            # the carried nested states are the new state's now: the old state lets go of them (META_EXPORT_RELEASE,
+            # THE NESTED ADOPTION) so its FREE below does not free them (lane META-SAVE)
+            var held = meta_state_view(state)
+            for u in range(len(held.states)):  # small-loop(the nested states of one META, once per set_params)
+                var release = MemberCall(plan.route, state)
+                release.block = META_BLOCK_NESTED
+                release.flags = META_EXPORT_RELEASE
+                release.classes = u
+                _ = member_call(plan.member, MEMBER_OP_EXPORT, release)
         # what the fit kept beside the blocks: its labels and fitted shape (and its call-stage refusal)
         made.record.labels = record.labels.copy()
         made.record.fitted_shape = record.fitted_shape.copy()

@@ -538,6 +538,10 @@ pub const MOJOLEARN_STAGE_FIT_DATA: i64 = 3;
 pub const MOJOLEARN_STAGE_FIT_X: i64 = 4;
 /// `#define MOJOLEARN_STAGE_CALL` of the header.
 pub const MOJOLEARN_STAGE_CALL: i64 = 5;
+/// ABI 11 (audit-p3-n-geo S-A; core/member_schema_types.mojo SCHEMA_STAGE_UNFITTED_CALL, the manifest's "stages"
+/// "unfitted_call"): checked at construction; its refusal is raised by the state's calls made BEFORE its first fit (a
+/// VariogramModel's variogram() / covariance() unfitted), and the first successful fit replaces it
+pub const MOJOLEARN_STAGE_UNFITTED_CALL: i64 = 6;
 /// How a SCORE method is answered (the manifest's "scores", a method's "score"): the member's own score, or the core's
 /// predict then accuracy / R^2 / R^2 with sample_weight (mojolearn_member_call SCORE).
 pub const MOJOLEARN_SCORE_MEMBER: i64 = 0;
@@ -589,6 +593,9 @@ pub const MOJOLEARN_FUNCTION_DTYPE_I8: i64 = 1024;
 pub const MOJOLEARN_FUNCTION_DTYPE_C64: i64 = 2048;
 /// `#define MOJOLEARN_FUNCTION_DTYPE_C128` of the header.
 pub const MOJOLEARN_FUNCTION_DTYPE_C128: i64 = 4096;
+/// float16 (MOJOLEARN_DTYPE_F16 6; 1 << 13, never 1 << 6, which is LABELS): core/function_call.mojo FUNCTION_DTYPE_F16
+/// (lane AUDIT-W2-CAPI: the core declared it, the header did not)
+pub const MOJOLEARN_FUNCTION_DTYPE_F16: i64 = 8192;
 /// The largest rank of an array, a dst or a result field; an array that may be a vector or a matrix ([n] or [n, k])
 /// answers the rank MOJOLEARN_FUNCTION_RANK_1_OR_2. ABI 11: an array of ANY rank 0 .. 8 (numpy.fft's `a`; its rank and
 /// extents are read by the entry) answers MOJOLEARN_FUNCTION_RANK_ANY; one of rank 2 or 3 MOJOLEARN_FUNCTION_RANK_2_OR_3.
@@ -4477,7 +4484,11 @@ extern "C" {
     /// the lane that owes it. A loaded state answers an attribute its file does not hold as Python's loaded model does
     /// (AttributeError). THE ONE WAY a saved model reaches the core from C (decision (k)): a forest file Python's
     /// HostForest reads loads here as its RandomForest* / ExtraTrees* state on the CPU library.
-    /// mojolearn_model_format: the format tag, without loading.
+    /// mojolearn_model_format: the format tag, without loading. A meta-estimator (Voting*, Stacking*, OneVsRest,
+    /// CalibratedClassifierCV, MultiOutput*, Bagging*, AdaBoost*, GridSearchCV, RandomizedSearchCV, RFE, IterativeImputer)
+    /// saves the format "mojolearn-meta-1" (lane META-SAVE, core/member_meta_archive.mojo): a recursive archive of its
+    /// settings, its nested estimators' settings and every nested fitted state; it loads through mojolearn_model_load like
+    /// any other file (the C library's own format: the Python package's save does not write it).
     pub fn mojolearn_model_save(family: i64, state: i64, buf: *mut c_void, cap: i64, length: *mut i64) -> i64;
     /// MODEL FILES (ABI 10; lane P3-S1, as revised by audit-p3-s1): ONE FORMAT, ONE READER, ONE WRITER for every language.
     /// A model file is the BYTES the Python package's `save` writes (a ZIP of .npy members per format tag
@@ -4497,7 +4508,11 @@ extern "C" {
     /// the lane that owes it. A loaded state answers an attribute its file does not hold as Python's loaded model does
     /// (AttributeError). THE ONE WAY a saved model reaches the core from C (decision (k)): a forest file Python's
     /// HostForest reads loads here as its RandomForest* / ExtraTrees* state on the CPU library.
-    /// mojolearn_model_format: the format tag, without loading.
+    /// mojolearn_model_format: the format tag, without loading. A meta-estimator (Voting*, Stacking*, OneVsRest,
+    /// CalibratedClassifierCV, MultiOutput*, Bagging*, AdaBoost*, GridSearchCV, RandomizedSearchCV, RFE, IterativeImputer)
+    /// saves the format "mojolearn-meta-1" (lane META-SAVE, core/member_meta_archive.mojo): a recursive archive of its
+    /// settings, its nested estimators' settings and every nested fitted state; it loads through mojolearn_model_load like
+    /// any other file (the C library's own format: the Python package's save does not write it).
     pub fn mojolearn_model_load(bytes: *const c_void, length: i64, device: i64, family: *mut i64, state: *mut i64) -> i64;
     /// MODEL FILES (ABI 10; lane P3-S1, as revised by audit-p3-s1): ONE FORMAT, ONE READER, ONE WRITER for every language.
     /// A model file is the BYTES the Python package's `save` writes (a ZIP of .npy members per format tag
@@ -4517,7 +4532,11 @@ extern "C" {
     /// the lane that owes it. A loaded state answers an attribute its file does not hold as Python's loaded model does
     /// (AttributeError). THE ONE WAY a saved model reaches the core from C (decision (k)): a forest file Python's
     /// HostForest reads loads here as its RandomForest* / ExtraTrees* state on the CPU library.
-    /// mojolearn_model_format: the format tag, without loading.
+    /// mojolearn_model_format: the format tag, without loading. A meta-estimator (Voting*, Stacking*, OneVsRest,
+    /// CalibratedClassifierCV, MultiOutput*, Bagging*, AdaBoost*, GridSearchCV, RandomizedSearchCV, RFE, IterativeImputer)
+    /// saves the format "mojolearn-meta-1" (lane META-SAVE, core/member_meta_archive.mojo): a recursive archive of its
+    /// settings, its nested estimators' settings and every nested fitted state; it loads through mojolearn_model_load like
+    /// any other file (the C library's own format: the Python package's save does not write it).
     pub fn mojolearn_model_format(bytes: *const c_void, length: i64, buf: *mut c_char, cap: i64, len: *mut i64) -> i64;
     /// The hyperparameter words of the Python class's constructor defaults for (family, kind): SCALER 0
     /// StandardScaler / 1 MinMaxScaler; KMEANS 0; LINEAR 0 LinearRegression / 1 Ridge; FOREST 0 classifier /
@@ -4693,7 +4712,8 @@ extern "C" {
     /// (integers_cap words), `texts_buf` a DICT's text keys, a TEXTS value's items or an ESTIMATOR_LIST's names joined by
     /// "\x1f" with a NUL (texts_cap bytes); *count the item count (as get_param's *integer), *texts_length the text's bytes
     /// without the NUL. The counts are written first; a buffer too short for its part is refused before anything is
-    /// written into any. Every pointer but key may be NULL (that part not written).
+    /// written into any. Every pointer but key may be NULL (that part not written). ABI 11: a DATETIMES value answers as an
+    /// INTEGERS value does: its int64 nanoseconds in `integers` (exact) and their float64 views in `numbers`.
     pub fn mojolearn_estimator_get_param_items(state: i64, key: *const c_char, numbers: *mut f64, numbers_cap: i64, integers: *mut i64, integers_cap: i64, texts_buf: *mut c_char, texts_cap: i64, count: *mut i64, texts_length: *mut i64) -> i64;
     /// One entry of a search's param_grid (or param_distributions): `grid` the index of its dict in a list of dicts
     /// (0 for one dict), `key` the parameter, its n candidate values (kinds[i], numbers[i], integers[i], texts[i],
@@ -4741,7 +4761,10 @@ extern "C" {
     /// ONE CALL. dsts[k] is visible output k's buffer (dst_ranks[k], dst_shapes[k], dst_dtypes[k] as an array's; the
     /// function's own dtype or any other, converted once), NULL to keep that output in the RESULT. `values` receives the
     /// visible SCALAR outputs in order (n_values places; an output absent for these values keeps its place as NaN).
-    /// *result receives the RESULT handle when an output is kept (0 otherwise; result NULL: nothing is kept).
+    /// *result receives the RESULT handle when an output is kept (0 otherwise; result NULL: nothing is kept). ABI 11: a call
+    /// that leaves WARNINGS keeps a RESULT for them even when every output went into a dst (its only fields then the
+    /// reserved "notices" / "notice_categories": core/function_call.mojo appends them before it decides to mint), so an
+    /// adapter reads mojolearn_result_notice from any nonzero *result.
     pub fn mojolearn_function_call(function: i64, n: i64, keys: *const *const c_char, kinds: *const i64, numbers: *const f64, integers: *const i64, texts: *const *const c_char, tuples: *const *const f64, handles: *const *const i64, n_arrays: i64, array_keys: *const *const c_char, arrays: *const *const c_void, ranks: *const i64, shapes: *const *const i64, dtypes: *const i64, n_dst: i64, dsts: *const *mut c_void, dst_ranks: *const i64, dst_shapes: *const *const i64, dst_dtypes: *const i64, values: *mut f64, n_values: i64, result: *mut i64) -> i64;
     /// Field `name` of a result: *rows, *cols (0: a vector), *dtype; copied into dst (dst_bytes long; dst_dtype -1 as
     /// stored, else the dtype wanted, or-ed with MOJOLEARN_LAYOUT_COLUMN_MAJOR) when dst != NULL; a buffer too short is

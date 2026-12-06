@@ -79,7 +79,11 @@ from core.function_call import (
     # `function_aux_counts`, audit-p3-f3a S-SHAPE-OF `function_output_shape_of`; FunctionOutputSpec `by_entry` /
     # `count_axis` / `shape_of` read below)
     function_size_call, function_aux_counts, function_output_shape_of,
+    # the call's lists and TEXT labels for the sizes too (lane AUDIT-W2-CAPI; W2-CORE's names)
+    function_admit_lists, function_bind_lists, function_text_labels, FUNCTION_DTYPE_LABELS,
 )
+from core.member_abi import MEMBER_I32
+from core.member_schema_types import SCHEMA_VALUE_TEXT
 # THE GENERATED TABLE (tools/ops/gen_function_schema.py; docs/plans/C_LIBRARY_PASS3_SPEC.md 4.5)
 from core.function_schema_table import (
     FUNCTION_SCHEMA_COUNT, function_schema_path, function_schema_params, function_schema_layout,
@@ -388,12 +392,61 @@ def function_sizes(id: Int, keys: List[String], values: List[SchemaValue], array
     The values decide an output's presence and a param-given symbol (audit P3-F0-AUDIT: r2_score with
     multioutput='raw_values' answers d values, fft's n sets its length; the lane's form took only the arrays, so
     such sizes could not be answered). Keys are refused in the call's words (`function_admit_keys`); arrays whose
-    shapes disagree likewise. The arrays' data is not read and nothing is called."""
+    shapes disagree likewise. The arrays' data is not read and nothing is called.
+    As the call (core/function_call.mojo `function_call_body`, lane AUDIT-W2-CAPI: W2-CORE's contract names both,
+    the second pass wired neither): TEXT labels given as a value under a labels array's key stand as that array (its
+    rows, no data: nothing is coded for a size; else the key was refused as an unexpected keyword), and the ARRAY
+    LISTs' items bind their symbols (`function_admit_lists` / `function_bind_lists`)."""
     var plan = function_plan_at(id)
+    if function_text_labels(plan[], keys, values):  # one Bool test for a function without a labels array
+        var rest_keys = List[String]()
+        var rest_values = List[SchemaValue]()
+        var all_keys = array_keys.copy()
+        var all_arrays = arrays.copy()
+        _text_label_views(plan[], keys, values, rest_keys, rest_values, all_keys, all_arrays)
+        return _function_sizes_of(plan, rest_keys, rest_values, all_keys, all_arrays)
+    return _function_sizes_of(plan, keys, values, array_keys, arrays)
+
+
+def _text_label_views(plan: FunctionPlan, keys: List[String], values: List[SchemaValue], mut rest_keys: List[String],
+                      mut rest_values: List[SchemaValue], mut all_keys: List[String],
+                      mut all_arrays: List[FunctionView]):
+    """`function_text_labels_split`'s partition for a SIZE question: each TEXT / TEXTS value named like a "labels"
+    array becomes that array's view of its value count (an int32 vector, address 0: a size reads no data), the
+    others pass as they are. The count is the split's (a TEXTS value's items, one TEXT value's chr(31)-joined items).
+    Once per sizing call of such a function."""
+    ref lay = plan.layout
+    for k in range(len(keys)):  # small-loop(the caller's named values)
+        var labels_at = -1
+        if values[k].kind == SCHEMA_VALUE_TEXT:
+            for i in range(len(lay.arrays)):  # small-loop(the function's arrays)
+                if lay.arrays[i].name == keys[k] and (lay.arrays[i].dtypes & FUNCTION_DTYPE_LABELS) != 0:
+                    labels_at = i
+        if labels_at < 0:
+            rest_keys.append(keys[k].copy())
+            rest_values.append(values[k].copy())
+            continue
+        var n = len(values[k].texts)
+        if n == 0:
+            n = 1
+            var bytes = values[k].text.as_bytes()
+            for b in range(len(bytes)):  # small-loop(the separators of the joined labels)
+                if bytes[b] == 31:
+                    n += 1
+        all_keys.append(keys[k].copy())
+        all_arrays.append(FunctionView(0, n, 0, MEMBER_I32))
+
+
+def _function_sizes_of(plan: FunctionPlanPtr, keys: List[String], values: List[SchemaValue],
+                       array_keys: List[String], arrays: List[FunctionView]) raises -> List[Int]:
+    """`function_sizes`' body over the values and arrays as the call admits them."""
     ref lay = plan[].layout
     var given_at = List[Int]()
     var view_of = function_admit_keys(plan[], keys, array_keys, given_at)
+    # THE ARRAY LISTs' items (empty lists for a function without one: one pass over its arrays), as the call
+    var items = function_admit_lists(plan[], array_keys)
     var dims = function_bind_dims(plan[], view_of, arrays)
+    function_bind_lists(plan[], items, arrays, dims)
     var packed = schema_words_staged_on(plan[].params, keys, values)
     if len(packed.words) == 0:
         packed.words.append(0.0)

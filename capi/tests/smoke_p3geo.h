@@ -718,8 +718,9 @@ static void smoke_p3geo(void) {
 #else
 
 static void smoke_p3geo(void) {
-    printf("capi_smoke: p3geo: no GEOSTAT estimators in this schema yet (core/schema/geostat.json, family 51 wired by "
-           "lane W1): the geostat cases wait\n");
+    /* lane AUDIT-W2-CAPI: core/schema/geostat.json is in the tree and family 51 is routed, so a header without it is
+       stale: a FAIL (the part never passes having run nothing) */
+    CHECK(0, "p3geo: no OrdinaryKriging in capi/mojolearn_estimators.h: regenerate (tools/ops/gen_member_schema.py)");
 }
 
 #endif /* MOJOLEARN_EST_ORDINARYKRIGING */

@@ -3339,6 +3339,121 @@ def _ph_export(slot: _SlotPtr, call: _CallPtr) raises:
     call[].out_cols = 5
 
 
+def _graph_i32(view: MemberMatrix, what: String, estimator: String) raises -> List[Int32]:
+    """An imported int32 block copied (lane META-SAVE): an EMPTY block (0 words, any address) is an empty list, as the
+    export answers one (sfix-restore: a member imports every block it exports, empties included)."""
+    var count = view.rows * view.cols
+    if count <= 0:
+        return List[Int32]()
+    _dense(view, MEMBER_I32, what, estimator)
+    var words = List[Int32](length=count, fill=Int32(0))
+    unsafe_memcpy(dest=words.unsafe_ptr(), src=_I32P(unsafe_from_address=view.data), count=count)
+    return words^
+
+
+def _graph_f32(view: MemberMatrix, what: String, estimator: String) raises -> List[Float32]:
+    """As `_graph_i32`, float32 words."""
+    var count = view.rows * view.cols
+    if count <= 0:
+        return List[Float32]()
+    _dense(view, MEMBER_F32, what, estimator)
+    var words = List[Float32](length=count, fill=Float32(0))
+    unsafe_memcpy(dest=words.unsafe_ptr(), src=_F32P(unsafe_from_address=view.data), count=count)
+    return words^
+
+
+def _csr_ok(ptr: List[Int32], idx_count: Int, val_count: Int, rows: Int) -> Bool:
+    """A CSR's row pointers: rows + 1 non-decreasing words from 0 to the indices' count, as many values."""
+    if len(ptr) != rows + 1 or idx_count != val_count or rows < 0:
+        return False
+    if Int(ptr[0]) != 0 or Int(ptr[rows]) != idx_count:
+        return False
+    for i in range(rows):  # driver-loop: over the CSR's rows (once per restore)
+        if ptr[i + 1] < ptr[i]:
+            return False
+    return True
+
+
+def _ph_import(slot: _SlotPtr, call: _CallPtr) raises:
+    """IMPORT of a PhenoGraph state (lane META-SAVE; sfix-restore doubt 3: it exported, nothing imported): its five
+    blocks by the names `_ph_export` answers, any order; MEMBER_IMPORT_DONE checks the graph against the labels
+    (n + 1 row pointers, as many indices as values) and completes the state. X's width is not kept by the blocks: an
+    imported state reads features 0."""
+    var estimator = _name(slot)
+    var block = call[].block
+    slot[].fitted = False
+    if block == PH_BLOCK_LABELS:
+        slot[].lv_labels = _graph_i32(call[].x, "labels_", estimator)
+    elif block == PH_BLOCK_INDPTR:
+        slot[].ph_indptr = _graph_i32(call[].x, "the graph's indptr", estimator)
+    elif block == PH_BLOCK_INDICES:
+        slot[].ph_indices = _graph_i32(call[].x, "the graph's indices", estimator)
+    elif block == PH_BLOCK_DATA:
+        slot[].ph_data = _graph_f32(call[].x, "the graph's data", estimator)
+    elif block == PH_BLOCK_SCALARS:
+        _dense(call[].x, MEMBER_F64, "the PhenoGraph scalars", estimator)
+        if call[].x.rows * call[].x.cols != 3:
+            raise Error("member ABI: the PhenoGraph scalars are three float64 words (communities, quality, iterations)")
+        var words = _F64P(unsafe_from_address=call[].x.data)
+        slot[].lv_scalars[0] = words[0]
+        slot[].lv_scalars[1] = words[1]
+        slot[].lv_scalars[2] = words[2]
+    elif block != 0 or (call[].flags & MEMBER_IMPORT_DONE) == 0:
+        raise Error("member ABI: a PhenoGraph member has no fitted block " + String(block))
+    if (call[].flags & MEMBER_IMPORT_DONE) == 0:
+        return
+    var n = len(slot[].ph_indptr) - 1
+    if n < 0 or len(slot[].lv_labels) != max(n, 1) or not _csr_ok(slot[].ph_indptr, len(slot[].ph_indices),
+                                                                   len(slot[].ph_data), n):
+        raise Error("member ABI: a PhenoGraph import needs labels_ (max(n, 1)), the graph's n + 1 row pointers and "
+            + "as many indices as values")
+    slot[].ph_nnz = len(slot[].ph_indices)
+    slot[].rows = n
+    slot[].features = 0
+    slot[].fitted = True
+
+
+def _pa_import(slot: _SlotPtr, call: _CallPtr) raises:
+    """IMPORT of a PAGA state (lane META-SAVE; sfix-restore doubt 3): its seven blocks by the names `_pa_export`
+    answers, any order; MEMBER_IMPORT_DONE checks both CSRs against the group sizes (c + 1 row pointers each) and
+    completes the state (rows: the groups' total, as the fit's n)."""
+    var estimator = _name(slot)
+    var block = call[].block
+    slot[].fitted = False
+    if block == PA_BLOCK_CONN_PTR:
+        slot[].pa_conn_ptr = _graph_i32(call[].x, "the connectivities' indptr", estimator)
+    elif block == PA_BLOCK_CONN_IDX:
+        slot[].pa_conn_idx = _graph_i32(call[].x, "the connectivities' indices", estimator)
+    elif block == PA_BLOCK_CONN_VAL:
+        slot[].pa_conn_val = _graph_f32(call[].x, "the connectivities' data", estimator)
+    elif block == PA_BLOCK_TREE_PTR:
+        slot[].pa_tree_ptr = _graph_i32(call[].x, "the tree's indptr", estimator)
+    elif block == PA_BLOCK_TREE_IDX:
+        slot[].pa_tree_idx = _graph_i32(call[].x, "the tree's indices", estimator)
+    elif block == PA_BLOCK_TREE_VAL:
+        slot[].pa_tree_val = _graph_f32(call[].x, "the tree's data", estimator)
+    elif block == PA_BLOCK_SIZES:
+        slot[].pa_sizes = _graph_i32(call[].x, "the group sizes", estimator)
+    elif block != 0 or (call[].flags & MEMBER_IMPORT_DONE) == 0:
+        raise Error("member ABI: a PAGA member has no fitted block " + String(block))
+    if (call[].flags & MEMBER_IMPORT_DONE) == 0:
+        return
+    var c = len(slot[].pa_sizes)
+    if (not _csr_ok(slot[].pa_conn_ptr, len(slot[].pa_conn_idx), len(slot[].pa_conn_val), c)
+            or not _csr_ok(slot[].pa_tree_ptr, len(slot[].pa_tree_idx), len(slot[].pa_tree_val), c)):
+        raise Error("member ABI: a PAGA import needs the group sizes and both CSRs over them (c + 1 row pointers, as "
+            + "many indices as values)")
+    var n = 0
+    for g in range(c):  # small-loop(the groups)
+        if slot[].pa_sizes[g] < 0:
+            raise Error("member ABI: a PAGA import's group sizes are not negative")
+        n += Int(slot[].pa_sizes[g])
+    slot[].pa_groups = c
+    slot[].rows = n
+    slot[].features = n
+    slot[].fitted = True
+
+
 # ------------------------------------------------------------ PAGA
 
 
@@ -3949,7 +4064,7 @@ def _capabilities(slot: _SlotPtr) -> Int:
             or slot[].kind == XNEIGHBORS_KIND_LEIDEN):
         return MEMBER_CAN_FIT | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT
     if slot[].kind == XNEIGHBORS_KIND_PAGA or slot[].kind == XNEIGHBORS_KIND_PHENOGRAPH:
-        return MEMBER_CAN_FIT | MEMBER_CAN_EXPORT
+        return MEMBER_CAN_FIT | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT  # lane META-SAVE: IMPORT served
     if slot[].kind == XNEIGHBORS_KIND_LABEL_PROPAGATION or slot[].kind == XNEIGHBORS_KIND_LABEL_SPREADING:
         return _LABEL_PROP | MEMBER_BORROWS_FIT
     if (slot[].kind == XNEIGHBORS_KIND_KERNEL_PCA or slot[].kind == XNEIGHBORS_KIND_PCS
@@ -4200,6 +4315,8 @@ def _xneighbors_member(operation: Int, address: Int) raises -> Int:
             _ph_fit(slot, call)
         elif operation == MEMBER_OP_EXPORT:
             _ph_export(slot, call)
+        elif operation == MEMBER_OP_IMPORT:
+            _ph_import(slot, call)  # lane META-SAVE
         else:
             member_unsupported(_name(slot), operation)
         return 0
@@ -4208,6 +4325,8 @@ def _xneighbors_member(operation: Int, address: Int) raises -> Int:
             _pa_fit(slot, call)
         elif operation == MEMBER_OP_EXPORT:
             _pa_export(slot, call)
+        elif operation == MEMBER_OP_IMPORT:
+            _pa_import(slot, call)  # lane META-SAVE
         else:
             member_unsupported(_name(slot), operation)
         return 0

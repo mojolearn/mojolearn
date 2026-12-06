@@ -1565,6 +1565,30 @@ def _scalar_count(kind: Int) -> Int:
     return 1
 
 
+def _import_scalar_count(slot: _Slot) -> Int:
+    """The scalars words a state's walk carries: `_scalar_count`, except kind 18's C form, whose fit keeps four
+    (`_fit_label_c`: K, PREP_LABEL_C_FORM, neg_label, pos_label; lane SFIX-RESTORE2: its import wanted the Python
+    door's two and refused every C-form label transformer's restore)."""
+    if _label_c(slot):
+        return 4
+    return _scalar_count(slot[].kind())
+
+
+def _block_dtype(slot: _Slot, block: Int) -> Int:
+    """The dtype `_block_view` exports a family block in, for the import to take it back as it is (lane
+    SFIX-RESTORE2): kind 18's C-form ANCHOR (y_type_) and TargetEncoder's / Scrublet's GROUPS (target_type_,
+    doublet_parents_) int32 words; TargetEncoder's ANCHOR_KIND (its classes) float64 words; every other block float32
+    (an int32 block exported as float32 slots, Scrublet's predicted_doublets_, is taken as those slots)."""
+    var kind = slot[].kind()
+    if block == PREP_BLOCK_ANCHOR and _label_c(slot):
+        return MEMBER_I32
+    if block == PREP_BLOCK_GROUPS and (kind == PREP_KIND_TARGET or kind == PREP_KIND_SCRUBLET):
+        return MEMBER_I32
+    if block == PREP_BLOCK_ANCHOR_KIND and kind == PREP_KIND_TARGET:
+        return MEMBER_F64
+    return MEMBER_F32
+
+
 def _invertible(kind: Int) -> Bool:
     return (kind == PREP_KIND_QUANTILE or kind == PREP_KIND_POWER or kind == PREP_KIND_KBINS
             or _encoder(kind) or kind == PREP_KIND_LABEL)
@@ -6601,7 +6625,7 @@ def _import(slot: _Slot, call: _Call) raises:
         slot[].clear()
     var count = _block_count(kind)
     if block == MEMBER_BLOCK_SCALARS:
-        var scalar_count = _scalar_count(kind)
+        var scalar_count = _import_scalar_count(slot)
         if not call[].x.dense_host(MEMBER_F64) or call[].x.rows * call[].x.cols != scalar_count:
             raise Error("member ABI: the " + estimator + " scalars block is " + String(scalar_count)
                         + " host float64 words")
@@ -6613,8 +6637,19 @@ def _import(slot: _Slot, call: _Call) raises:
         var size = call[].x.rows * call[].x.cols
         var words = List[Float32](length=size, fill=Float32(0))
         if size > 0:
-            _dense(call[].x, "a fitted block", estimator)
-            unsafe_memcpy(dest=words.unsafe_ptr(), src=_F32P(unsafe_from_address=call[].x.data), count=size)
+            # Lane SFIX-RESTORE2: the block in the dtype `_block_view` exports it (an int32 or float64 block of the
+            # kind, `_block_dtype`), its bytes kept as they are (no conversion); float32 words of the same bytes as
+            # before (an int32 block's slots) stay accepted.
+            var dtype = _block_dtype(slot, block)
+            if dtype != MEMBER_F32 and call[].x.dense_host(dtype):
+                if dtype == MEMBER_F64:
+                    words = List[Float32](length=2 * size, fill=Float32(0))  # two float32 slots per float64 word
+            elif dtype != MEMBER_F32 and not call[].x.dense_host(MEMBER_F32):
+                raise Error("TypeError: a " + estimator + " member reads fitted block " + String(block)
+                            + " as a dense host " + (String("float64") if dtype == MEMBER_F64 else String("int32")) + " view")
+            else:
+                _dense(call[].x, "a fitted block", estimator)
+            unsafe_memcpy(dest=words.unsafe_ptr(), src=_F32P(unsafe_from_address=call[].x.data), count=len(words))
         if block == PREP_BLOCK_CENTER:
             slot[].center = words^
         elif block == PREP_BLOCK_SCALE:
@@ -6636,7 +6671,7 @@ def _import(slot: _Slot, call: _Call) raises:
         raise Error("member ABI: a " + estimator + " member has no fitted block " + String(block))
     if (call[].flags & MEMBER_IMPORT_DONE) == 0:
         return
-    if len(slot[].scalars) != _scalar_count(kind):
+    if len(slot[].scalars) != _import_scalar_count(slot):
         raise Error("member ABI: a fitted " + estimator + " state needs its scalars block")
     var d = Int(slot[].scalars[0])
     # Lane pyout-w6-L6d: count-data kinds take a width of 0: their door admits a CSR X of n x 0
@@ -6738,10 +6773,33 @@ def _import(slot: _Slot, call: _Call) raises:
         # its read. The fit's reporting blocks are never read after it (empty after an import).
         var k = Int(slot[].scalars[1])
         complete = complete and k >= 0 and k <= d and (len(slot[].drop_idx) == d or len(slot[].drop_idx) == 0)
+    elif kind == PREP_KIND_LABEL and _label_c(slot):
+        # Lane SFIX-RESTORE2: the C FORM's walk (`_fit_label_c`): scalars [K, PREP_LABEL_C_FORM, neg_label,
+        # pos_label], no class words (the classes are the C owner's record: mojolearn_member_labels_restore), and
+        # LabelBinarizer's ANCHOR its one int32 y_type_ code (0 for K <= 2, else 1); empty for the other two.
+        var which = Int(slot[].words[4])
+        complete = (complete and Int(slot[].scalars[1]) == PREP_LABEL_C_FORM and len(slot[].center) == 0
+                    and len(slot[].scale) == 0 and len(slot[].extra) == 0)
+        if which == PREP_LABEL_C_BINARIZER:
+            complete = (complete and len(slot[].anchor) == 1
+                        and Int(MutPointer[Int32, MutUntrackedOrigin](
+                            unsafe_from_address=Int(slot[].anchor.unsafe_ptr()))[0]) == (0 if d <= 2 else 1))
+        else:
+            complete = complete and len(slot[].anchor) == 0
     elif kind == PREP_KIND_LABEL:
         # Lane pyout-w6-L6e (kind 18): an import is the numeric classes' (the adapter's miss: `_cats`); scalars
         # [K, form], CENTER the K class words.
         complete = complete and len(slot[].center) == d
+    elif kind == PREP_KIND_SCRUBLET:
+        # Lane SFIX-RESTORE2: the seven blocks of PREP_KIND_SCRUBLET's note, of the sizes its scalars name (n cells,
+        # m simulated doublets): doublet_scores_ / doublet_errors_ / z_scores_ / predicted_doublets_ n words each,
+        # doublet_scores_sim_ / doublet_errors_sim_ m words, doublet_parents_ 2 m int32 words. Before, the generic
+        # check below wanted n_features_in_ words of the cell blocks and refused every fitted Scrublet.
+        var n = Int(slot[].scalars[6])
+        var m = Int(slot[].scalars[7])
+        complete = (complete and n >= 1 and m >= 0 and len(slot[].center) == n and len(slot[].scale) == n
+                    and len(slot[].extra) == m and len(slot[].anchor) == m and len(slot[].anchor_kind) == n
+                    and len(slot[].groups_words) == _exact_mul(2, m) and len(slot[].inf_words) == n)
     elif kind == PREP_KIND_TARGET:
         # Lane pyout-w5-L6: the category block and sizes, `_enc` (r x cmax x T for r <= d columns: lane pyout-w6-L6c,
         # the encodings of X's columns when a user-assigned `categories_` is wider than X; the transform refuses an X

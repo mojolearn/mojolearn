@@ -501,7 +501,9 @@ static void smoke_p3boost(void) {
     bst_bag_settings_cases();
     bst_bag_unserved_cases();
 #else
-    printf("capi_smoke: p3boost: no BaggingClassifier in this schema (core/schema/ensemble_boost.json not generated)\n");
+    /* lane AUDIT-W2-CAPI: core/schema/ensemble_boost.json is in the tree, so a header without it is stale: a FAIL (the
+       part never passes having run nothing) */
+    CHECK(0, "p3boost: no BaggingClassifier in capi/mojolearn_estimators.h: regenerate (tools/ops/gen_member_schema.py)");
 #endif
 #ifdef MOJOLEARN_EST_BAGGINGREGRESSOR
     bst_bag_reg_case();
