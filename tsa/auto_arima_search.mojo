@@ -99,6 +99,10 @@ comptime _I64P = MutPointer[Int64, MutUntrackedOrigin]
 comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
 # the largest magnitude a float64 option keeps exactly as an Int (a larger value is outside every order range)
 comptime _INT_SPAN = 4.0e18
+#: the door's refusal of an order option that is not an int, bool, list, tuple, range or 1-d array
+#: (bindings/autoarima_search_pyapi_door.mojo:124-127: `_buffer` of a scalar has no axis); the same words the schema's
+#: kind texts of d, p, q, P, Q and fit_intercept carry (RUN OWED: the parity fixture records Python's own text)
+comptime AUTOARIMA_OPTION_KIND_TEXT: StaticString = "TypeError: AutoARIMA order options require a native vector, range, list or tuple"
 
 
 def autoarima_arima_member() -> MemberRef:
@@ -176,11 +180,15 @@ def autoarima_default_options(which: Int) -> List[Float64]:
 
 def autoarima_options(ic: Int, maxiter: Int, s_given: Bool, s: Int, raw_seasonal_d: List[Float64],
                       raw_d: List[Float64], raw_p: List[Float64], raw_q: List[Float64], raw_seasonal_p: List[Float64],
-                      raw_seasonal_q: List[Float64], auto_k: Bool, raw_k: List[Float64]) raises -> AutoArimaOptions:
+                      raw_seasonal_q: List[Float64], auto_k: Bool, raw_k: List[Float64],
+                      seasonal_d_refused: Bool = False) raises -> AutoArimaOptions:
     """`search`'s option rules in the door's order (bindings/autoarima_search_pyapi_door.mojo:148-176, after the
     kind checks of ic, test, method, h, truncate and maxiter, which are the schema's): ic's code (0 aic, 1 aicc, 2
     bic); the season (None, 0 or 1 is none); D (only with a season: one value); d in 0 .. 2 - D; p, q in 0 .. s - 1
-    with a season, else 0 .. 4; P, Q in 0 .. 4 with a season, else 0; an explicit intercept list in 0 .. 1."""
+    with a season, else 0 .. 4; P, Q in 0 .. 4 with a season, else 0; an explicit intercept list in 0 .. 1.
+    `seasonal_d_refused`: D was given in a kind the door's `_options` refuses (a float, str, None or dict scalar: the
+    schema's D forms pass it as form 4, audit-p3-n-autoarima); refused HERE, only with a season, because the door
+    reads D only then (:163-164): without a season Python accepts any D."""
     var opts = AutoArimaOptions()
     if ic == 0:
         opts.criterion = String("aic")
@@ -196,6 +204,8 @@ def autoarima_options(ic: Int, maxiter: Int, s_given: Bool, s: Int, raw_seasonal
         period = 0
     opts.period = period
     if period != 0:
+        if seasonal_d_refused:
+            raise Error(String(AUTOARIMA_OPTION_KIND_TEXT))
         var seasonal = _options("D", raw_seasonal_d, 0, 1)
         if len(seasonal) > 1:
             raise Error("NotImplementedError: AutoARIMA: seasonal_test over multiple D options is not implemented; "
@@ -438,12 +448,14 @@ def _ic_fold(device_ic: Bool, llf: List[Int], count: Int, grid: List[_Candidate]
 
 def _split_units(units: Int, series: Int) -> Bool:
     """Whether the independent units (candidates, models) run across the host workers (module note PARALLEL PLAN):
-    when they are at least as many as the workers, or when the series are too few for one unit's own series split to
-    fill them; else the units run one after another on the calling thread and each unit's batched fit or query splits
-    its series across the workers (the larger split). Once per search group, fit or predict; the bits do not depend
-    on it (every series is computed by the same body in the caller's floating-point environment)."""
+    the LARGER of the two splits, capped by the workers: the units when they fill the workers or are at least as many
+    as the series; else the units run one after another on the calling thread and each unit's batched fit or query
+    splits its series across the workers. Once per search group, fit or predict; the bits do not depend on it (every
+    series is computed by the same body in the caller's floating-point environment).
+    (audit-p3-n-autoarima: was `units >= workers or series < workers`, which split 18 candidates over 64 workers
+    when 32 series would have kept 32 busy.)"""
     var workers = host_predict_workers()
-    return units >= workers or series < workers
+    return units >= min(series, workers)
 
 
 def _gather_rows(src: Int, ids: List[Int], width: Int) -> List[Float32]:

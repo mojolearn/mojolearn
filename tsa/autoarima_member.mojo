@@ -13,8 +13,9 @@ THE C FORMS (core/schema/forecast_x.json, the AutoARIMA entry in RESULT "WIRING 
   * `search(...)` is the PARTIAL_FIT operation (MEMBER_OP_PARTIAL_FIT; X-less), its keywords in the option words:
       [0] ic code (0 aic, 1 aicc, 2 bic), [1] maxiter, [2] s, [3] 1 when s is not None,
       then for D, d, p, q, P, Q, fit_intercept at 4, 7, 10, 13, 16, 19, 22 three words each: [form] (1 one value,
-      2 a list, 3 "auto": fit_intercept only), [value] (form 1), [count] (form 2: its values follow the 25 words,
-      in that order of the seven; the schema's count_tail);
+      2 a list, 3 "auto": fit_intercept only, 4 D only: a float / str / None / dict the door refuses when it reads
+      D, i.e. with a season), [value] (form 1), [count] (form 2: its values follow the 25 words, in that order of
+      the seven; the schema's count_tail);
     a call with no keywords takes Python's defaults (s=None, d=range(3), D=range(2), p=q=range(1, 4),
     P=Q=range(3), fit_intercept="auto", ic="aicc", maxiter=20). ic / test / method / h / truncate / maxiter / s are
     checked by the schema (their kind and value texts are the door's); the order options' rules are this body's.
@@ -87,6 +88,7 @@ comptime _OPT_WORDS = 25  # the tails follow
 comptime _FORM_VALUE = 1
 comptime _FORM_LIST = 2
 comptime _FORM_AUTO = 3
+comptime _FORM_REFUSED = 4  # D only: a kind the door refuses when it reads D (with a season)
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
 comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
 comptime _A = "AutoARIMA"
@@ -331,8 +333,11 @@ def _search(slot: _SlotP, call: _CallP) raises:
                 raise Error("RuntimeError: mojolearn core: AutoARIMA.search's option words are shorter than their lists")
             for i in range(n):  # small-loop(the intercept options: at most a handful)
                 raw_k.append(_option(call, tail + i))
+    # D in a kind the door's `_options` refuses (form 4: a float, str, None or dict scalar) is refused by the body only
+    # with a season, where the door reads D (audit-p3-n-autoarima: the schema refused it always)
+    var seasonal_d_refused = count > 0 and Int(_option(call, _OPT_ORDERS)) == _FORM_REFUSED
     var opts = autoarima_options(ic, maxiter, s_given, s, raw_seasonal_d, raw_d, raw_p, raw_q, raw_seasonal_p,
-                                 raw_seasonal_q, auto_k, raw_k)
+                                 raw_seasonal_q, auto_k, raw_k, seasonal_d_refused)
     _endog(call)  # after the option rules, where the door reads endog (autoarima_search_pyapi_door.mojo:177-180)
     var found =autoarima_search_run(call[].route, autoarima_arima_member(), call[].y.data, call[].y.rows,
                                      call[].y.cols, opts)
