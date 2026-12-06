@@ -1088,6 +1088,36 @@ static int case_spec_only(const mojolearn_conformance_case *k) {
 #endif
 }
 
+/* ABI 10 (lane W1C-GEN's skip kinds, wired by W1C-CAPI): a META whose case needs nested estimators (NESTED 5: an
+ * estimator list, an estimator param that is not a spec, a required estimator) and an estimator with no fit method
+ * (NO_FIT 6: HostGBDT, fitted at NEW) are WHOLE skips of the generic replay: their own smoke parts test them. */
+static int case_nested_only(const mojolearn_conformance_case *k) {
+    int skipped = 0;
+#ifdef MOJOLEARN_CONFORMANCE_SKIP_NESTED
+    skipped = skipped || k->skip_kind == MOJOLEARN_CONFORMANCE_SKIP_NESTED;
+#endif
+#ifdef MOJOLEARN_CONFORMANCE_SKIP_NO_FIT
+    skipped = skipped || k->skip_kind == MOJOLEARN_CONFORMANCE_SKIP_NO_FIT;
+#endif
+    (void)k;
+    return skipped;
+}
+
+/* the library's column (main reads it once, mojolearn_core_column; devices_case checks it) */
+static int64_t column_device = -1, column_vendor = -1, column_mode = -1;
+
+/* ABI 10: an estimator whose kernels exist on a GPU column only (IVFIndex; the case's `gpu_only`): on the CPU library
+ * the case constructs and its fit is refused in Python's ImportError words (core/neighbors_member.mojo), nothing after
+ * (audit-p3-m-nbr SHARED NEED 3). */
+static int case_gpu_only_here(const mojolearn_conformance_case *k) {
+#ifdef MOJOLEARN_CONFORMANCE_FIT_LABEL_COUNTS
+    return k->gpu_only && column_device == MOJOLEARN_DEVICE_CPU;
+#else
+    (void)k;
+    return 0;
+#endif
+}
+
 /* the case's construct values (conformance_construct: CNNClassifier's input_shape, MLP*'s random_state, ...) and, when
  * `key` is given, the case's one value for it; a key both name is passed once, with the case's value */
 #define CONFORMANCE_MAX_NAMED (MOJOLEARN_CONFORMANCE_CONSTRUCT_MAX + 1)
@@ -1160,6 +1190,23 @@ static case_fit case_fit_of(const mojolearn_conformance_case *k) {
         c.y_rows = f->rows;
         c.y_cols = 1;
     }
+    if ((inputs & MOJOLEARN_INPUT_NO_X) && (inputs & MOJOLEARN_INPUT_Y_CODES)) {
+        /* a label-only transformer (LabelEncoder, LabelBinarizer): y alone, no X (audit-p3-m-prep SHARED NEED 8) */
+        c.x = NULL;
+        c.x_rows = 0;
+        c.x_cols = 0;
+    }
+#ifdef MOJOLEARN_CONFORMANCE_FIT_LABEL_COUNTS
+    /* lane W1C-GEN's fit form of the case (no name test): MultiLabelBinarizer's RAGGED INPUT, X each row's label count
+       (one label a row: the fixture's y codes) */
+    if (k->fit_form == MOJOLEARN_CONFORMANCE_FIT_LABEL_COUNTS) {
+        static float ones[MOJOLEARN_CONFORMANCE_MAX_ROWS];
+        for (int64_t i = 0; i < f->rows && i < MOJOLEARN_CONFORMANCE_MAX_ROWS; i++) ones[i] = 1.0f;
+        c.x = ones;
+        c.x_rows = f->rows;
+        c.x_cols = 1;
+    }
+#endif
     if ((inputs & MOJOLEARN_INPUT_NO_X) && (inputs & MOJOLEARN_INPUT_Y) && !(inputs & MOJOLEARN_INPUT_Y_CODES)) {
         c.x = NULL;
         c.x_rows = 0;
@@ -1198,6 +1245,18 @@ static void conformance_case(void) {
             case_named spec;
             case_values(k, NULL, 0, 0.0, 0, NULL, &spec);
             OK(case_new(k, &spec, &family, &state));
+            OK(mojolearn_member_free(family, state));
+            continue;
+        }
+        if (case_nested_only(k)) continue;  /* ABI 10: a META's or a no-fit estimator's own part tests it */
+        if (case_gpu_only_here(k)) {
+            /* ABI 10 (audit-p3-m-nbr SHARED NEED 3): constructed on the CPU library, its fit refused (needs a GPU) */
+            case_named only;
+            case_values(k, NULL, 0, 0.0, 0, NULL, &only);
+            OK(case_new(k, &only, &family, &state));
+            case_fit gfit = case_fit_of(k);
+            REFUSED(case_fit_call(family, state, &gfit, 0, NULL, NULL, NULL), k->estimator);
+            CHECK(strstr(last_error(), "needs a GPU") != NULL, "%s on a CPU library: %s", k->estimator, last_error());
             OK(mojolearn_member_free(family, state));
             continue;
         }
@@ -1275,7 +1334,7 @@ static void conformance_case(void) {
  * Every case above makes its members with MOJOLEARN_DEVICE_DEFAULT, so on a GPU library (tools/ops/capi_smoke.sh
  * --target T --mode M, on a box with that GPU) the whole smoke runs on the GPU column: those are the GPU cases. */
 
-static int64_t column_device = -1, column_vendor = -1, column_mode = -1;
+/* (the library's column words are declared above the conformance helpers: case_gpu_only_here reads them) */
 
 /* the conformance cases' ABI 7 part (capi/tests/conformance.h: device_*, mode_*), on this library's column */
 static void column_conformance_case(void) {
@@ -1283,7 +1342,7 @@ static void column_conformance_case(void) {
         const mojolearn_conformance_case *k = &MOJOLEARN_CONFORMANCE[c];
         if (smoke_only && strcmp(smoke_only, k->estimator)) continue;
         /* C29: refused by name at NEW (conformance_case checks it); a no_refusal estimator is served: its cases run */
-        if (case_refused_by_name(k) || case_spec_only(k)) continue;
+        if (case_refused_by_name(k) || case_spec_only(k) || case_nested_only(k) || case_gpu_only_here(k)) continue;
         int64_t family = -1, state = 0;
         case_named v;
         if (k->device_param) {
@@ -1327,9 +1386,9 @@ static int is_hex64(const char *text, int64_t length) {
     return 1;
 }
 
-/* lane CAPI-STATE (spec C45): the C digest is Python's digest_ for an estimator whose schema describes digest_'s
- * members (its conformance case's `digest` 1), and refused in words for every other one (`digest` 0), never another
- * digest under the same name. The words every such refusal carries after the estimator's name: */
+/* lane CAPI-STATE (spec C45), lane M-DIGEST: the C digest (the core's) is served for every served estimator (its
+ * case's `digest` 1), never another digest under the same name. The words every refusal carries after the
+ * estimator's name (a state of mojolearn_member_new): */
 #define DIGEST_REFUSED_WORDS "has no digest_ through the C library yet"
 
 /* the conformance case of the estimator named `est` (NULL: none) */
@@ -1428,14 +1487,14 @@ static void devices_case(void) {
      * digests of one source can be compared (the release's verification compares them, not this test) */
     for (int c = 0; c < MOJOLEARN_CONFORMANCE_COUNT; c++) {
         const mojolearn_conformance_case *k = &MOJOLEARN_CONFORMANCE[c];
-        if (case_refused_by_name(k) || case_spec_only(k)) continue;  /* C29: not served yet; a SPEC has no fit */
+        /* C29: not served yet; a SPEC has no fit; ABI 10: a META / no-fit estimator, a GPU-only one on the CPU */
+        if (case_refused_by_name(k) || case_spec_only(k) || case_nested_only(k) || case_gpu_only_here(k)) continue;
         const char *est = k->estimator;
         char a[65], b[65];
         fixture_digest(k, a);
         fixture_digest(k, b);
         CHECK(strcmp(a, b) == 0, "%s: two equal fits gave digests %s and %s", est, a, b);
-        /* served: the string Python's digest_ of the same fit gives (lane CAPI-STATE; the RESULT's comparison
-         * snippet); refused: the case's refusal, in words */
+        /* served: the core's digest (lane M-DIGEST); refused: the case's refusal, in words */
         printf("capi_smoke: digest %s %s\n", est, k->digest ? a : "refused");
     }
     /* the digest's refusals: a short buffer (nothing written), an unfitted state; the length alone with buf NULL */
@@ -1467,6 +1526,44 @@ static void devices_case(void) {
 /* lane P3-W1B: the C interface changes the language adapters need (text labels, the length and two-call protocols, a
    missing required y) */
 #include "smoke_p3w1b.h"
+/* the wave-1 member lanes (pass 3; wired by lane W1C-CAPI, one include and one part each) */
+/* lane M-SVM: fingerprint SVC / SVR, predict_log_proba, the probability methods' availability */
+#include "smoke_p3svm.h"
+/* lane M-NB: partial_fit on labels, the list attributes, the parity items */
+#include "smoke_p3nb.h"
+/* lane M-MIX: GaussianMixture / BayesianGaussianMixture / KernelDensity */
+#include "smoke_p3mix.h"
+/* lane M-XNB: LabelPropagation / LabelSpreading with -1, LOF by novelty, SVGP's lent inducing points, Cs_ */
+#include "smoke_p3xnb.h"
+/* lane M-FCST: ARIMA / theta / ETS forecasting methods */
+#include "smoke_p3fcst.h"
+/* lane M-MANI: UMAP / TSNE pass 3 (categorical target, graph_, precomputed CSR X, metric_kwds, fit_loop_, init array) */
+#include "smoke_p3mani.h"
+/* lane M-XDEC: the x_decomposition methods (LDA batch_size, NMF custom, fun_args, ALS) */
+#include "smoke_p3xdec.h"
+/* lane M-GP: the GP kernels as specifications, the GP methods */
+#include "smoke_p3gp.h"
+/* lane M-MLPSEQ: MLP / recurrent partial_fit, classes=, the training records */
+#include "smoke_p3mlpseq.h"
+/* lane P3-S1: model files saved by the Python package, loaded, re-saved byte for byte */
+#include "smoke_p3save.h"
+/* lane M-PREP: the label transformers, MultiLabelBinarizer, Scrublet */
+#include "smoke_p3prep.h"
+/* lane M-GBDT: the GBDT validator, predict_classes, leaf inspections, HostGBDT */
+#include "smoke_p3gbdt.h"
+/* lane N-SPLIT: the splitters (family 57) */
+#include "smoke_p3split.h"
+/* lane M-TREES: class_weight, splitter='random', apply / staged_predict, RandomTreesEmbedding */
+#include "smoke_p3trees.h"
+/* lane M-NBR: RadiusNeighbors*, IVFIndex, the member form of the neighbors queries */
+#include "smoke_p3nbr.h"
+/* lane M-XCL: Harmony, SelfOrganizingMap, FlowSOM, the clusterers' pass-3 attributes */
+#include "smoke_p3xcl.h"
+/* lane M-DIGEST: the core's digests (digest_ and training_digest_) of every served estimator */
+#include "smoke_p3digest.h"
+/* lane W1C-CAPI: ABI 10's own entries (version, used, clone, get_param items, the wire value kinds, fit-output sizing
+   on a refit, model format refusals) */
+#include "smoke_w1c.h"
 
 /* capi_smoke                 the whole smoke (the deciding run)
    capi_smoke base            the hand-written cases of the first families
@@ -1474,6 +1571,9 @@ static void devices_case(void) {
    capi_smoke fam2a .. fam2g  one family lane's cases
    capi_smoke abi9            ABI 9's wiring (notices, the named call, parameters, handles, a nested estimator)
    capi_smoke w1b             text labels, the length and two-call protocols, a missing required y (lane P3-W1B)
+   capi_smoke p3svm p3nb p3mix p3xnb p3fcst p3mani p3xdec p3gp p3mlpseq save p3prep p3gbdt p3split p3trees p3nbr
+              p3xcl digest    one wave-1 lane's cases (pass 3)
+   capi_smoke abi10           ABI 10's entries (lane W1C-CAPI)
    (the parts exist so that tools/ops/capi_smoke_each.sh can run each in its own process) */
 int main(int argc, char **argv) {
     /* line-buffered stdout: a FAIL on stderr (2>&1 into one log) lands between whole lines, never inside one
@@ -1522,6 +1622,25 @@ int main(int argc, char **argv) {
     /* pass 3 (ABI 9): the wiring's cases (capi/tests/smoke_p3w1.h); the member lanes' parts join here */
     if (!part || !strcmp(part, "abi9")) smoke_p3w1();
     if (!part || !strcmp(part, "w1b")) smoke_p3w1b();
+    /* pass 3 wave 1: the member lanes' parts (wired by lane W1C-CAPI) */
+    if (!part || !strcmp(part, "p3svm")) smoke_p3svm();
+    if (!part || !strcmp(part, "p3nb")) smoke_p3nb();
+    if (!part || !strcmp(part, "p3mix")) smoke_p3mix();
+    if (!part || !strcmp(part, "p3xnb")) smoke_p3xnb();
+    if (!part || !strcmp(part, "p3fcst")) smoke_p3fcst();
+    if (!part || !strcmp(part, "p3mani")) smoke_p3mani();
+    if (!part || !strcmp(part, "p3xdec")) smoke_p3xdec();
+    if (!part || !strcmp(part, "p3gp")) smoke_p3gp();
+    if (!part || !strcmp(part, "p3mlpseq")) smoke_p3mlpseq();
+    if (!part || !strcmp(part, "save")) smoke_p3save();
+    if (!part || !strcmp(part, "p3prep")) smoke_p3prep();
+    if (!part || !strcmp(part, "p3gbdt")) smoke_p3gbdt();
+    if (!part || !strcmp(part, "p3split")) smoke_p3split();
+    if (!part || !strcmp(part, "p3trees")) smoke_p3trees();
+    if (!part || !strcmp(part, "p3nbr")) smoke_p3nbr();
+    if (!part || !strcmp(part, "p3xcl")) smoke_p3xcl();
+    if (!part || !strcmp(part, "digest")) smoke_p3digest();
+    if (!part || !strcmp(part, "abi10")) smoke_w1c();
     if (failures) {
         fprintf(stderr, "capi_smoke: %d failures\n", failures);
         return 1;

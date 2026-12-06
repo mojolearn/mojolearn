@@ -1,0 +1,136 @@
+/* SPDX-License-Identifier: Apache-2.0
+ *
+ * smoke_w1c.h: ABI 10's own entries (lane W1C-CAPI, 2026-12-06; docs/plans/C_LIBRARY_PASS3_SPEC.md 9.8), part `abi10`
+ * of capi_smoke.c (included above its main; uses OK / CHECK / REFUSED / EXPECT_TEXT / last_error and the column words
+ * defined there). The wave-1 lanes' own entries are their parts' (save: model files; digest: the training digest):
+ *   version      mojolearn_core_version: a length, the text, a short buffer refused with nothing written
+ *   used         mojolearn_member_used answers this library's column words; all-NULL refused
+ *   clone        an UNFITTED state with the same parameters (its get_param equal; its digest refused unfitted)
+ *   items        mojolearn_estimator_get_param_items of a NUMBERS value; an INTEGERS value keeps its kind and exact
+ *                elements; a TEXTS value without its texts refused as arguments
+ *   refit size   MOJOLEARN_SIZE_FIT_OUTPUT: a fitted StandardScaler asked for fit_transform's width on a 4-column X
+ *                answers 4 (the new input), never the last fit's 3
+ *   set_params   on a FITTED StandardScaler: served (the fit carried; the state still fitted and transforming)
+ *   result       a non-handle attribute refused in words by mojolearn_estimator_result
+ *   format       mojolearn_model_format refuses bytes that are no model file, and a negative length as arguments
+ * One small part, serial by nature (one library load, a few 8-row fits).
+ */
+#ifndef MOJOLEARN_SMOKE_W1C_H
+#define MOJOLEARN_SMOKE_W1C_H
+
+enum { W1C_N = 8, W1C_D = 3 };
+
+static void smoke_w1c(void) {
+    float x[W1C_N * W1C_D], z[W1C_N * W1C_D];
+    for (int i = 0; i < W1C_N * W1C_D; i++) x[i] = (float)((i * 7) % 11) - 3.0f;
+    int64_t family = -1, state = 0, length = -1;
+
+    /* version */
+    OK(mojolearn_core_version(NULL, 0, &length));
+    CHECK(length > 0, "mojolearn_core_version: length %lld", (long long)length);
+    char version[64] = "unset";
+    if (length > 0 && length < (int64_t)sizeof version) {
+        OK(mojolearn_core_version(version, length + 1, NULL));
+        CHECK((int64_t)strlen(version) == length, "mojolearn_core_version: '%s' is not %lld bytes", version,
+              (long long)length);
+    }
+    char tiny[1] = {'u'};
+    if (length > 0) {
+        REFUSED(mojolearn_core_version(tiny, 1, NULL), "a version buffer of one byte");
+        CHECK(tiny[0] == 'u', "a refused version buffer was written");
+    }
+
+    /* used */
+    OK(mojolearn_estimator_new_named(MOJOLEARN_EST_STANDARDSCALER, 0, NULL, NULL, NULL, NULL, NULL, NULL, &family,
+                                     &state));
+    int64_t dev = -9, ven = -9, mod = -9;
+    OK(mojolearn_member_used(family, state, &dev, &ven, &mod));
+    CHECK(dev == column_device && ven == column_vendor && mod == column_mode,
+          "mojolearn_member_used: (%lld, %lld, %lld), the library's column (%lld, %lld, %lld)", (long long)dev,
+          (long long)ven, (long long)mod, (long long)column_device, (long long)column_vendor, (long long)column_mode);
+    REFUSED(mojolearn_member_used(family, state, NULL, NULL, NULL), "used with every pointer NULL");
+    OK(mojolearn_member_free(family, state));
+
+    /* clone: StandardScaler(with_mean=False), fitted; its clone unfitted with the same with_mean */
+    const char *wm[1] = {"with_mean"};
+    int64_t kb[1] = {MOJOLEARN_VALUE_BOOL};
+    double zero[1] = {0.0};
+    OK(mojolearn_estimator_new_named(MOJOLEARN_EST_STANDARDSCALER, 1, wm, kb, zero, NULL, NULL, NULL, &family, &state));
+    OK(mojolearn_member_fit(family, state, x, W1C_N, W1C_D, MOJOLEARN_DTYPE_F32, NULL, 0, 0, MOJOLEARN_DTYPE_F32, NULL,
+                            0, MOJOLEARN_DTYPE_F32, 0, 0, 0, NULL, 0, 0, 0, 0, NULL, NULL, NULL, NULL, NULL, NULL));
+    int64_t cfam = -1, clone = 0, kind = -1;
+    double number = -1.0;
+    OK(mojolearn_estimator_clone(state, &cfam, &clone));
+    CHECK(cfam == family && clone != 0 && clone != state, "clone: family %lld, handle %lld", (long long)cfam,
+          (long long)clone);
+    OK(mojolearn_estimator_get_param(clone, "with_mean", &kind, &number, NULL, NULL, 0, NULL, NULL));
+    CHECK(kind == MOJOLEARN_VALUE_BOOL && number == 0.0, "clone's with_mean: kind %lld, %g", (long long)kind, number);
+    char digest[65];
+    REFUSED(mojolearn_member_digest(cfam, clone, digest, (int64_t)sizeof digest, NULL), "the clone is unfitted");
+    OK(mojolearn_member_free(cfam, clone));
+
+    /* refit size: the fitted state (3 columns) asked for fit_transform on 4 columns */
+    int64_t rows = -1, cols = -1, dtype = -9;
+    OK(mojolearn_member_outputs(family, state, MOJOLEARN_OP_TRANSFORM, MOJOLEARN_SIZE_FIT_OUTPUT, W1C_N, 4, 0, &rows,
+                                &cols, &dtype));
+    CHECK(rows == W1C_N && cols == 4, "a refit's fit_transform sized %lld x %lld, want %d x 4 (the new input)",
+          (long long)rows, (long long)cols, W1C_N);
+    (void)dtype;
+
+    /* set_params on the fitted state: the fit is carried, the state still transforms */
+    double one[1] = {1.0};
+    const char *ws[1] = {"with_std"};
+    OK(mojolearn_estimator_set_params(state, 1, ws, kb, one, NULL, NULL, NULL, NULL));
+    int64_t features = -1, outputs = -1, classes = -1;
+    OK(mojolearn_member_shape(family, state, &features, &outputs, &classes));
+    CHECK(features == W1C_D, "set_params of a fitted state lost its fit: features %lld", (long long)features);
+    OK(mojolearn_member_call(family, state, MOJOLEARN_OP_TRANSFORM, x, W1C_N, W1C_D, MOJOLEARN_DTYPE_F32, NULL, 0, 0,
+                             MOJOLEARN_DTYPE_F32, NULL, 0, 0, z, W1C_N, W1C_D, MOJOLEARN_DTYPE_F32, 0, NULL));
+
+    /* result: a non-handle attribute */
+    int64_t result = -1;
+    REFUSED(mojolearn_estimator_result(state, "mean_", &result), "mean_ is not handle-valued");
+    CHECK(strstr(last_error(), "is not a handle-valued attribute") != NULL, "result refusal: %s", last_error());
+    CHECK(result == 0, "a refused result answered handle %lld", (long long)result);
+    OK(mojolearn_member_free(family, state));
+
+    /* items: MinMaxScaler(feature_range=(2, 3)) as NUMBERS, then as INTEGERS (exact, its kind kept) */
+    const char *fr[1] = {"feature_range"};
+    int64_t kn[1] = {MOJOLEARN_VALUE_NUMBERS}, ki[1] = {MOJOLEARN_VALUE_INTEGERS}, len2[1] = {2};
+    double range23[2] = {2.0, 3.0};
+    int64_t irange[2] = {2, 3};
+    const double *t23[1] = {range23};
+    const double *ti[1] = {(const double *)(const void *)irange};
+    OK(mojolearn_estimator_new_named(MOJOLEARN_EST_MINMAXSCALER, 1, fr, kn, zero, len2, NULL, t23, &family, &state));
+    double got[4] = {0, 0, 0, 0};
+    int64_t count = -1, tlen = -1;
+    OK(mojolearn_estimator_get_param_items(state, "feature_range", got, 4, NULL, 0, NULL, 0, &count, &tlen));
+    CHECK(count == 2 && got[0] == 2.0 && got[1] == 3.0 && tlen == 0, "feature_range items: %lld [%g, %g] text %lld",
+          (long long)count, got[0], got[1], (long long)tlen);
+    REFUSED(mojolearn_estimator_get_param_items(state, "feature_range", got, 1, NULL, 0, NULL, 0, &count, NULL),
+            "a numbers buffer of one double");
+    OK(mojolearn_member_free(family, state));
+    OK(mojolearn_estimator_new_named(MOJOLEARN_EST_MINMAXSCALER, 1, fr, ki, zero, len2, NULL, ti, &family, &state));
+    OK(mojolearn_estimator_get_param(state, "feature_range", &kind, NULL, &count, NULL, 0, NULL, NULL));
+    CHECK(kind == MOJOLEARN_VALUE_INTEGERS && count == 2, "an INTEGERS value answered kind %lld, count %lld",
+          (long long)kind, (long long)count);
+    int64_t exact[2] = {0, 0};
+    OK(mojolearn_estimator_get_param_items(state, "feature_range", NULL, 0, exact, 2, NULL, 0, &count, NULL));
+    CHECK(exact[0] == 2 && exact[1] == 3, "INTEGERS elements [%lld, %lld]", (long long)exact[0], (long long)exact[1]);
+    OK(mojolearn_member_fit(family, state, x, W1C_N, W1C_D, MOJOLEARN_DTYPE_F32, NULL, 0, 0, MOJOLEARN_DTYPE_F32, NULL,
+                            0, MOJOLEARN_DTYPE_F32, 0, 0, 0, NULL, 0, 0, 0, 0, NULL, NULL, NULL, NULL, NULL, NULL));
+    OK(mojolearn_member_free(family, state));
+    /* a TEXTS value with no texts: the library refuses the arguments (2) */
+    int64_t kt[1] = {MOJOLEARN_VALUE_TEXTS};
+    int64_t rc = mojolearn_estimator_new_named(MOJOLEARN_EST_MINMAXSCALER, 1, fr, kt, zero, len2, NULL, NULL, &family,
+                                               &state);
+    CHECK(rc == 2, "a TEXTS value without texts returned %lld (want 2): %s", (long long)rc, last_error());
+
+    /* format: no model file; a negative length */
+    const char junk[8] = "notazip";
+    REFUSED(mojolearn_model_format(junk, (int64_t)sizeof junk, NULL, 0, &length), "bytes that are no model file");
+    rc = mojolearn_model_format(junk, -1, NULL, 0, &length);
+    CHECK(rc == 2, "mojolearn_model_format with length -1 returned %lld (want 2)", (long long)rc);
+}
+
+#endif /* MOJOLEARN_SMOKE_W1C_H */

@@ -21,8 +21,11 @@ one() {
 export -f one; export bin out
 # pass 3 (lane P3-W1): `abi9`, ABI 9's wiring (capi/tests/smoke_p3w1.h); the wave-1 member lanes' parts join this list;
 # `w1b` (lane P3-W1B): text labels, the length and two-call protocols, a missing required y (capi/tests/smoke_p3w1b.h)
+# pass 3 wave 1 (wired by lane W1C-CAPI): one part per member lane (capi/tests/smoke_p3<lane>.h; `save` is lane S1's
+# model files, `digest` lane M-DIGEST's) and `abi10`, ABI 10's own entries (capi/tests/smoke_w1c.h)
+wave1="p3svm p3nb p3mix p3xnb p3fcst p3mani p3xdec p3gp p3mlpseq save p3prep p3gbdt p3split p3trees p3nbr p3xcl digest abi10"
 { echo "base"; for n in $names; do echo "est $n"; done; for l in a b c d e f g; do echo "fam2$l"; done; echo "abi9";
-  echo "w1b"; } \
+  echo "w1b"; for p in $wave1; do echo "$p"; done; } \
     | xargs -P "${MOJOLEARN_SMOKE_JOBS:-4}" -L 1 bash -c 'one "$0" "${1:-}"'
 total=$(wc -l < "$out/_rc.tsv" | tr -d ' ')
 clean=$(awk -F'\t' '$2 == 0 && $3 == 0' "$out/_rc.tsv" | wc -l | tr -d ' ')

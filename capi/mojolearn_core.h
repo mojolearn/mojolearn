@@ -1117,7 +1117,11 @@ int64_t mojolearn_estimator_notice(int64_t family, int64_t state, int64_t index,
  * row-major), dtype a MOJOLEARN_DTYPE_*; borrowed for the call, except an array the function writes in place (its
  * mojolearn_function_array says so in its documentation): that buffer is written. A NULL array is an absent optional
  * one. The named values are as mojolearn_estimator_new_with_handles takes them, or positional (keys NULL: the
- * function's parameters in their order). Each call refuses in the Python function's words. */
+ * function's parameters in their order). Each call refuses in the Python function's words.
+ * ABI 10 (decision (c)): an array of LABELS (a metric's y_true / y_pred on str labels) may be TEXT: dtype
+ * MOJOLEARN_DTYPE_TEXT, rank 1, shape[0] its value count, data its NUL-ended UTF-8 values back to back (the TEXT y form);
+ * an array the function reads as integers takes MOJOLEARN_DTYPE_I64 exactly (no float64 view); mojolearn_function_array
+ * *dtypes says which dtypes the array takes (bit 1 << MOJOLEARN_DTYPE_*). */
 
 /* The number of functions the library describes, and the public path of function `index` ("metrics.r2_score"; a
  * top-level function its name) into buf (NUL-terminated, at most cap-1 bytes), *length its full length. */
