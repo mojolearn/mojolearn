@@ -1,0 +1,583 @@
+# SPDX-License-Identifier: Apache-2.0
+"""THE STATISTICS FUNCTIONS' TYPED ENTRY (lane P3-F2a FN-STATS, 2026-12-06; docs/plans/C_LIBRARY_PASS3_SPEC.md 4.4
+"a RUN the door sequences", row F2a of 7.1): the work bindings/stats_tests_native_door.mojo does between its UNPACK
+and PACK, moved into core, Python-free. The generic C function call (core/function_call.mojo) reaches it through the
+route row of core/function_rows_f2a.mojo. ONE BODY: every decision, builder, tail and correction below is the door's
+own core function (x_prep/stats_tests_run.mojo, core/padjust64.mojo, x_prep/scorecard_table.mojo), called, never
+copied; what the door held inline (its layouts, its refusal words, its PACK shapes) is moved here and the Python pass
+switches the door to this entry (bindings/stats_family_door.mojo `stats_call` -> `stats_fn_entry_v1`).
+
+  STATS_FN_MANNWHITNEYU (0)   `stats_rank_sum(True)`   the rank-sum program, its float64 tails
+  STATS_FN_RANKSUMS (1)       `stats_rank_sum(False)`
+  STATS_FN_WILCOXON (2)       `stats_wilcoxon`         the signed-rank program, its tails
+  STATS_FN_TTEST_IND (3)      `stats_ttest_ind`        the two-sample t program (Yuen's trim), its tails
+  STATS_FN_TTEST_REL (4)      `stats_ttest_one(True)`  the one-sample t program of the differences
+  STATS_FN_TTEST_1SAMP (5)    `stats_ttest_one(False)`
+  STATS_FN_FDR (6)            `stats_fdr`              SC_OP_PADJUST of the column's corrections entry
+  STATS_FN_MULTIPLETESTS (7)  `stats_multipletests`    SC_OP_MULTITEST of the column's corrections entry
+
+The tests' programs run on this library's x_prep transport (x_prep/fn_prog_run.mojo: the Select member's route row,
+the route the Python door's EncProg runs on for the same column: bits unchanged). A resampling `method` is a SPLIT
+state handle (lane N-SPLIT: PermutationMethod / MonteCarloMethod made by name), read by core/split_member.mojo
+`split_resample_of_handle`, the C form of the door's `_resampling` (its checks and words).
+
+THE REQUEST (all words borrowed until return):
+  addresses (STATS_FN_ADDRESSES):
+    0 the first array: the tests' x / a (float32, row-major), the corrections' ps / pvals (float64)
+    1 the second array: y / b / popmean (float32; 0: not given, wilcoxon's y=None)
+    2 out multipletests `reject` (int32 0 / 1, n)
+    3 out multipletests `pvals_corrected` (float64, n); false_discovery_control's `ps_adjusted` (float64, rows x cols)
+    4 out multipletests `alphacSidak` (one float64)
+    5 out multipletests `alphacBonf` (one float64)
+    6 the column's corrections entry: the address of a `NativeDescriptorCall` (the route row's companion:
+      x_prep/host/scorecard_host.mojo `scorecard_ops_host_v1` / x_prep/scorecard_device.mojo `scorecard_ops_device_v1`,
+      the table the door reads as `x_prep_scorecard_native_key`)
+    7 reserved (0)
+  ints (STATS_FN_INTS):
+    0 1 the first array's rows and columns (a vector: n, 1), 2 3 the second's, 4 5 their ranks (1 or 2),
+    6 alternative (STATS_FN_ALT_*), 7 nan_policy (STATS_FN_NP_*), 8 axis (STATS_FN_NONE: None),
+    9 keepdims, 10 method (the tests: STATS_FN_METHOD_* or a SPLIT state handle > 0; ttest_ind 0 = None;
+    false_discovery_control 0 'bh' / 1 'by'; multipletests its ADJ_* / MT_* word, core/padjust_words.mojo),
+    11 use_continuity / correction / equal_var / is_sorted, 12 zero_method (STATS_FN_Z_*) / returnsorted,
+    13 maxiter (STATS_FN_NONE: None)
+  floats (STATS_FN_FLOATS): 0 trim (ttest_ind) / alpha (multipletests)
+THE RESULT: the tests answer a RESULT handle the entry mints (core/result_store.mojo `result_mint`; SHARED NEED S10 of
+~/mojolearn-evidence/briefs-20261206/p3-f2a-RESULT.md: the call body returns it): the result object's fields
+`statistic`, `pvalue` (and `zstatistic` for method='asymptotic'; `df`, `standard_error`, `estimate` for the t-tests),
+float64, in the shape the Python door gives them (`_shape`: a scalar for one feature, (d,), keepdims' (1, d) / (d, 1)
+/ (1,) / (1, 1)); the corrections answer 0 (their arrays go to the caller's dsts).
+
+CARE: once per call: the door's UNPACK words (a few compares), ONE program and ONE run (the door's), the tails over
+the host's cores (the door's `st_*_tails`, chunks of features), the RESULT's copy of d words per field (the door's
+PACK made one Array per field). No row loop here; the conversions of multipletests' reject mask run over the host's
+workers. State: none.
+"""
+from std.memory import bitcast, unsafe_memcpy
+from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
+from core.native_descriptor_call import native_descriptor_report
+from core.host_parallel import host_parallelize
+from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
+from core.result_store import ResultArray, result_mint
+from core.member_abi import MEMBER_F64
+from core.prep_encode_prog_run import EncProgram
+from core.x_prep_native_owner_run import xprep_r3
+from core.padjust64 import harmonic
+from core.padjust_words import ADJ_BH, ADJ_BY
+from core.split_member import split_resample_of_handle
+from x_prep.scorecard_table import SC_OP_PADJUST, SC_OP_MULTITEST, sc_call
+from x_prep.fn_prog_run import FnProgRun, fn_prog_run, fn_select_plan
+from x_prep.stats_tests_run import (
+    StOperand, StPlan, StResample, ttest_one_stage, st_rank_tails, st_t_tails, st_mwu_words, st_signed_rank_hw,
+    st_trim_sizes, st_check_sets, st_multitest_levels, st_rank_sum_program, st_signed_rank_program,
+    st_ttest_ind_program,
+)
+from x_prep.stats_tests import (
+    ST_ALT_TWO, ST_ALT_LESS, ST_ALT_GREATER, ST_F_CONT, ST_F_OMIT, ST_F_MWU, ST_M_ASYMPTOTIC, ST_M_EXACT,
+    ST_M_AUTO, ST_Z_SHIFT, ST_Z_WILCOX, ST_Z_PRATT, ST_Z_ZSPLIT, ST_T_WELCH, ST_T_STUDENT,
+)
+
+comptime STATS_FN_ABI = "mojolearn.stats.functions.v1"
+comptime STATS_FN_MANNWHITNEYU = 0
+comptime STATS_FN_RANKSUMS = 1
+comptime STATS_FN_WILCOXON = 2
+comptime STATS_FN_TTEST_IND = 3
+comptime STATS_FN_TTEST_REL = 4
+comptime STATS_FN_TTEST_1SAMP = 5
+comptime STATS_FN_FDR = 6
+comptime STATS_FN_MULTIPLETESTS = 7
+comptime STATS_FN_OPERATION_COUNT = 8
+comptime STATS_FN_ADDRESSES = 8
+comptime STATS_FN_INTS = 14
+comptime STATS_FN_FLOATS = 1
+#: The operation list a later tool reads (code, public name, the float word's parameter).
+comptime STATS_FN_OPERATIONS = "0 mannwhitneyu -;1 ranksums -;2 wilcoxon -;3 ttest_ind trim;4 ttest_rel -;5 ttest_1samp -;6 false_discovery_control -;7 multipletests alpha"
+#: None of an int word (axis, maxiter): the schema's union / number packs None as this Int64
+comptime STATS_FN_NONE = -9223372036854775808
+#: alternative (the schema's spellings; the door's `_alternative`)
+comptime STATS_FN_ALT_TWO = 0
+comptime STATS_FN_ALT_LESS = 1
+comptime STATS_FN_ALT_GREATER = 2
+#: nan_policy (the door's `_nan_policy`)
+comptime STATS_FN_NP_PROPAGATE = 0
+comptime STATS_FN_NP_OMIT = 1
+comptime STATS_FN_NP_RAISE = 2
+#: a test's str method (the door's `_method`); a positive word is a SPLIT state handle; 0 is ttest_ind's None
+comptime STATS_FN_METHOD_AUTO = -1
+comptime STATS_FN_METHOD_ASYMPTOTIC = -2
+comptime STATS_FN_METHOD_EXACT = -3
+#: wilcoxon's zero_method
+comptime STATS_FN_Z_WILCOX = 0
+comptime STATS_FN_Z_PRATT = 1
+comptime STATS_FN_Z_ZSPLIT = 2
+
+comptime _IntP = MutPointer[Int, MutUntrackedOrigin]
+comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
+comptime _I32P = MutPointer[Int32, MutUntrackedOrigin]
+comptime _U8P = MutPointer[UInt8, MutUntrackedOrigin]
+
+
+# ---------------------------------------------------------------- the words (the door's UNPACK, after the schema)
+
+
+def _alternative(word: Int) raises -> Int:
+    """The schema's alternative code as the program's ST_ALT_* word."""
+    if word == STATS_FN_ALT_TWO:
+        return ST_ALT_TWO
+    if word == STATS_FN_ALT_LESS:
+        return ST_ALT_LESS
+    if word == STATS_FN_ALT_GREATER:
+        return ST_ALT_GREATER
+    raise Error("RuntimeError: stats function entry: alternative word " + String(word))
+
+
+@fieldwise_init
+struct _Axis(Copyable, Movable):
+    """`axis`: None (`flat`: every value one sample of one feature) or an integer (the door's `_Axis`)."""
+    var flat: Bool
+    var which: Int
+
+
+def _axis(word: Int) -> _Axis:
+    if word == STATS_FN_NONE:
+        return _Axis(True, 0)
+    return _Axis(False, word)
+
+
+@fieldwise_init
+struct _Layout(Copyable, Movable):
+    """An operand along its axis (the door's `_Layout`): `n` samples of `d` features, sample i of feature c at word
+    i*si + c*sc; `nd` the input's rank and `axis` the 2-D input's axis (0 or 1), -1 for a vector or `axis=None`."""
+    var n: Int
+    var d: Int
+    var si: Int
+    var sc: Int
+    var nd: Int
+    var axis: Int
+
+
+def _layout_of(rows: Int, cols: Int, nd: Int, ax: _Axis, who: String, name: String) raises -> _Layout:
+    """The door's `_layout_of`, in its words."""
+    if ax.flat or nd < 2:
+        if not ax.flat and nd == 1 and ax.which != 0 and ax.which != -1:
+            raise Error("ValueError: " + who + ": axis " + String(ax.which) + " is out of bounds for the 1-D `"
+                        + name + "`")
+        return _Layout(rows * cols, 1, 1, 0, nd, -1)
+    var a = ax.which
+    if a == -2:
+        a = 0
+    elif a == -1:
+        a = 1
+    if a == 0:
+        return _Layout(rows, cols, cols, 1, nd, 0)
+    if a == 1:
+        return _Layout(cols, rows, 1, cols, nd, 1)
+    raise Error("ValueError: " + who + ": axis " + String(ax.which) + " is out of bounds for the 2-D `" + name + "`")
+
+
+def _same_features(a: _Layout, b2: _Layout, who: String, an: String, bn: String) raises:
+    """The door's `_same_features`: the same rank and the same features (no broadcasting)."""
+    if a.d != b2.d or (a.axis >= 0) != (b2.axis >= 0):
+        raise Error("ValueError: " + who + ": `" + an + "` and `" + bn + "` must have the same shape except along"
+                    " `axis` (" + String(a.d) + " and " + String(b2.d) + " features)")
+
+
+@fieldwise_init
+struct _Shape(Copyable, Movable):
+    """A result field's shape as the door's `_shape` gives it: rank 0 (one Python float), (rows,) with cols 0, or
+    (rows, cols)."""
+    var rank: Int
+    var rows: Int
+    var cols: Int
+
+
+def _shape(lay: _Layout, keepdims: Bool) -> _Shape:
+    """The door's `_shape(lay, keepdims)`."""
+    if lay.axis < 0:
+        if not keepdims or lay.nd == 0:
+            return _Shape(0, 1, 0)
+        if lay.nd == 2:
+            return _Shape(2, 1, 1)
+        return _Shape(1, 1, 0)
+    if not keepdims:
+        return _Shape(1, lay.d, 0)
+    if lay.axis == 0:
+        return _Shape(2, 1, lay.d)
+    return _Shape(2, lay.d, 1)
+
+
+@always_inline
+def _rank_of(word: Int) -> Int:
+    """An array's rank word (1 or 2: the generic call's "[n] or [n,k]" arrays; SHARED NEED S6)."""
+    return 2 if word >= 2 else 1
+
+
+def _resampling(word: Int, allow_mc: Bool, who: String) raises -> StResample:
+    """A `method=` SPLIT state handle as the program's words (core/split_member.mojo, lane N-SPLIT: the door's
+    `_resampling` checks and words)."""
+    return split_resample_of_handle(word, allow_mc, who)
+
+
+def _method_word(word: Int) raises -> Int:
+    """A test's str method as the program's ST_M_* word (the door's `_method`)."""
+    if word == STATS_FN_METHOD_AUTO:
+        return ST_M_AUTO
+    if word == STATS_FN_METHOD_ASYMPTOTIC:
+        return ST_M_ASYMPTOTIC
+    if word == STATS_FN_METHOD_EXACT:
+        return ST_M_EXACT
+    raise Error("RuntimeError: stats function entry: method word " + String(word))
+
+
+# ---------------------------------------------------------------- PACK: the result object's fields
+
+
+def _field(var name: String, vals: List[Float64], at: Int, d: Int, shape: _Shape) -> ResultArray:
+    """d float64 values from vals[at] as one result field of `shape` (one copy: the door's `_f64_block`)."""
+    var data = List[UInt8](length=max(d * 8, 8), fill=UInt8(0))
+    if d > 0:
+        unsafe_memcpy(dest=data.unsafe_ptr(), src=(vals.unsafe_ptr() + at).bitcast[UInt8](), count=d * 8)
+    return ResultArray(name^, MEMBER_F64, shape.rank, shape.rows, shape.cols, data^)
+
+
+def _raise_nan(ran: FnProgRun, plan: StPlan, policy: Int) raises:
+    """nan_policy='raise' from the program's NaN flag (the door's `_raise_nan`)."""
+    if policy == STATS_FN_NP_RAISE and Int(_I32P(unsafe_from_address=ran.address())[plan.flag]) != 0:
+        raise Error("ValueError: The input contains nan values")
+
+
+def _rank_fields(ran: FnProgRun, plan: StPlan, d: Int, alt: Int, shape: _Shape, zstat: Bool) raises -> Int:
+    """The door's `_publish_rank`: statistic, pvalue (and zstatistic) from THE TAIL WORDS; the RESULT's handle."""
+    var vals = List[Float64](length=max(3 * d, 1), fill=0.0)
+    var base = Int(vals.unsafe_ptr())
+    st_rank_tails(ran.address(), plan.out, d, alt, _F64P(unsafe_from_address=base),
+                  _F64P(unsafe_from_address=base + 8 * d), _F64P(unsafe_from_address=base + 16 * d))
+    var fields = List[ResultArray]()
+    fields.append(_field(String("statistic"), vals, 0, d, shape))
+    fields.append(_field(String("pvalue"), vals, d, d, shape))
+    if zstat:
+        fields.append(_field(String("zstatistic"), vals, 2 * d, d, shape))
+    return result_mint(-1, fields^)
+
+
+def _t_fields[PERM: Bool = False](ran: FnProgRun, plan: StPlan, d: Int, alt: Int, shape: _Shape,
+                                  pw: Int = -1) raises -> Int:
+    """The door's `_publish_t`: statistic, pvalue, df, standard_error, estimate; the RESULT's handle."""
+    var vals = List[Float64](length=max(5 * d, 1), fill=0.0)
+    st_t_tails[PERM](ran.address(), plan.out, d, alt, _F64P(unsafe_from_address=Int(vals.unsafe_ptr())), pw)
+    var fields = List[ResultArray]()
+    fields.append(_field(String("statistic"), vals, 0, d, shape))
+    fields.append(_field(String("pvalue"), vals, d, d, shape))
+    fields.append(_field(String("df"), vals, 2 * d, d, shape))
+    fields.append(_field(String("standard_error"), vals, 3 * d, d, shape))
+    fields.append(_field(String("estimate"), vals, 4 * d, d, shape))
+    return result_mint(-1, fields^)
+
+
+# ---------------------------------------------------------------- the rank tests
+
+
+def _rank_sum(mwu: Bool, a: _IntP, q: _IntP) raises -> Int:
+    """`stats_rank_sum(mwu)`: mannwhitneyu / ranksums."""
+    var who = String("mannwhitneyu") if mwu else String("ranksums")
+    var alt = _alternative(q[6])
+    var ax = _axis(q[8])
+    var cont = mwu and q[11] != 0
+    var method = ST_M_ASYMPTOTIC
+    var resampled = False
+    var rs = StResample(False, 0, 0)
+    if mwu:
+        if q[10] > 0:
+            rs = _resampling(q[10], False, who)
+            resampled = True
+        else:
+            method = _method_word(q[10])
+    var policy = q[7]
+    var keepdims = q[9] != 0
+    var nx = _rank_of(q[4])
+    var ny = _rank_of(q[5])
+    var lx = _layout_of(q[0], q[1], nx, ax, who, "x")
+    var ly = _layout_of(q[2], q[3], ny, ax, who, "y")
+    _same_features(lx, ly, who, "x", "y")
+    var omit = policy == STATS_FN_NP_OMIT
+    var flags = alt + (ST_F_CONT if cont else 0) + (ST_F_OMIT if omit else 0) + (ST_F_MWU if mwu else 0) + method
+    var kmax = -1
+    if mwu:
+        var words = st_mwu_words(lx.n, ly.n, method, omit)
+        flags += words.fits
+        kmax = words.kmax
+    var prog = EncProgram(xprep_r3("work"))
+    var owners: List[Int] = [a[0], a[1]]
+    var xop = StOperand(0, q[0] * q[1], lx.n, lx.si, lx.sc)
+    var yop = StOperand(1, q[2] * q[3], ly.n, ly.si, ly.sc)
+    var plan = st_rank_sum_program(prog, xop, yop, lx.d, flags, mwu, kmax, resampled, rs)
+    var ran = fn_prog_run(fn_select_plan().route, prog, owners)
+    _raise_nan(ran, plan, policy)
+    # SciPy's MannwhitneyuResult carries `zstatistic` for method='asymptotic' only (RanksumsResult never)
+    return _rank_fields(ran, plan, lx.d, alt, _shape(lx, keepdims),
+                        mwu and method == ST_M_ASYMPTOTIC and not resampled)
+
+
+def _wilcoxon(a: _IntP, q: _IntP) raises -> Int:
+    """`stats_wilcoxon`; y not given (address 1 is 0): the one-sample test of x."""
+    var who = String("wilcoxon")
+    var zmode: Int
+    if q[12] == STATS_FN_Z_WILCOX:
+        zmode = ST_Z_WILCOX
+    elif q[12] == STATS_FN_Z_PRATT:
+        zmode = ST_Z_PRATT
+    elif q[12] == STATS_FN_Z_ZSPLIT:
+        zmode = ST_Z_ZSPLIT
+    else:
+        raise Error("RuntimeError: stats function entry: zero_method word " + String(q[12]))
+    var cont = q[11] != 0
+    var alt = _alternative(q[6])
+    var method = ST_M_ASYMPTOTIC
+    var resampled = False
+    var rs = StResample(False, 0, 0)
+    if q[10] > 0:
+        rs = _resampling(q[10], False, who)
+        resampled = True
+    else:
+        method = _method_word(q[10])
+    var ax = _axis(q[8])
+    var policy = q[7]
+    var keepdims = q[9] != 0
+    var paired = a[1] != 0
+    var lx = _layout_of(q[0], q[1], _rank_of(q[4]), ax, who, "x")
+    var ly = lx.copy()
+    if paired:
+        ly = _layout_of(q[2], q[3], _rank_of(q[5]), ax, who, "y")
+        _same_features(lx, ly, who, "x", "y")
+        if lx.n != ly.n:
+            raise Error("ValueError: wilcoxon: `x` and `y` must have the same length along `axis`.")
+    var omit = policy == STATS_FN_NP_OMIT
+    var hw = st_signed_rank_hw(lx.n, method, omit)
+    var flags = alt + (ST_F_CONT if cont else 0) + (ST_F_OMIT if omit else 0) + method + (zmode << ST_Z_SHIFT)
+    var prog = EncProgram(xprep_r3("work"))
+    var owners: List[Int] = [a[0]]
+    var yo = 0
+    var y_words = q[0] * q[1]
+    if paired:
+        owners.append(a[1])
+        yo = 1
+        y_words = q[2] * q[3]
+    var xop = StOperand(0, q[0] * q[1], lx.n, lx.si, lx.sc)
+    var yop = StOperand(yo, y_words, ly.n, ly.si, ly.sc)
+    var plan = st_signed_rank_program(prog, xop, yop, paired, lx.d, flags, zmode, hw, resampled, rs)
+    var ran = fn_prog_run(fn_select_plan().route, prog, owners)
+    _raise_nan(ran, plan, policy)
+    return _rank_fields(ran, plan, lx.d, alt, _shape(lx, keepdims), method == ST_M_ASYMPTOTIC and not resampled)
+
+
+# ---------------------------------------------------------------- the t-tests
+
+
+def _ttest_ind(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
+    """`stats_ttest_ind`: Student / Welch / Yuen; a resampling method's null for the p-value."""
+    var who = String("ttest_ind")
+    var ax = _axis(q[8])
+    var equal_var = q[11] != 0
+    var policy = q[7]
+    var alt = _alternative(q[6])
+    var trim = f[0]
+    if not (trim >= 0.0 and trim < 0.5):
+        raise Error("ValueError: ttest_ind: Trimming percentage should be 0 <= `trim` < .5.")
+    var resampled = q[10] != 0
+    var rs = StResample(False, 0, 0)
+    if resampled:
+        rs = _resampling(q[10], True, who)
+    var keepdims = q[9] != 0
+    var lx = _layout_of(q[0], q[1], _rank_of(q[4]), ax, who, "a")
+    var ly = _layout_of(q[2], q[3], _rank_of(q[5]), ax, who, "b")
+    _same_features(lx, ly, who, "a", "b")
+    var flags = alt + (ST_F_OMIT if policy == STATS_FN_NP_OMIT else 0)
+    var trim_g = st_trim_sizes(lx.n, ly.n, trim)
+    var prog = EncProgram(xprep_r3("work"))
+    var owners: List[Int] = [a[0], a[1]]
+    var xop = StOperand(0, q[0] * q[1], lx.n, lx.si, lx.sc)
+    var yop = StOperand(1, q[2] * q[3], ly.n, ly.si, ly.sc)
+    var kind = ST_T_STUDENT if equal_var else ST_T_WELCH
+    var pw = -1
+    var plan = st_ttest_ind_program(prog, xop, yop, lx.d, flags, kind, trim_g, resampled, rs, pw)
+    var ran = fn_prog_run(fn_select_plan().route, prog, owners)
+    _raise_nan(ran, plan, policy)
+    if resampled:
+        return _t_fields[True](ran, plan, lx.d, alt, _shape(lx, keepdims), pw)
+    return _t_fields(ran, plan, lx.d, alt, _shape(lx, keepdims))
+
+
+def _ttest_one(paired: Bool, a: _IntP, q: _IntP) raises -> Int:
+    """`stats_ttest_one(paired)`: ttest_rel (a - b against 0) / ttest_1samp (a against popmean: one value, or one
+    per feature)."""
+    var who = String("ttest_rel") if paired else String("ttest_1samp")
+    var ax = _axis(q[8])
+    var policy = q[7]
+    var alt = _alternative(q[6])
+    var keepdims = q[9] != 0
+    var lx = _layout_of(q[0], q[1], _rank_of(q[4]), ax, who, "a")
+    var x_words = q[0] * q[1]
+    var owners: List[Int] = [a[0]]
+    var yop = StOperand(0, x_words, lx.n, lx.si, lx.sc)
+    var pop = StOperand(0, x_words, lx.d, 1, 0)
+    var pop_given = False
+    var pop_value = Float64(0)
+    if paired:
+        var ly = _layout_of(q[2], q[3], _rank_of(q[5]), ax, who, "b")
+        _same_features(lx, ly, who, "a", "b")
+        if lx.n != ly.n:
+            raise Error("ValueError: ttest_rel: unequal length arrays")
+        owners.append(a[1])
+        yop = StOperand(1, q[2] * q[3], ly.n, ly.si, ly.sc)
+    else:
+        # popmean: one value (rounded to float32 with the data, in the program's parameter words, as the door's
+        # Python float), or one per feature
+        var count = q[2] * q[3]
+        if count == 1:
+            pop_value = Float64(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=a[1])[0])
+        elif count == lx.d:
+            pop_given = True
+            owners.append(a[1])
+            pop = StOperand(1, count, lx.d, 1, 0)
+        else:
+            raise Error("ValueError: ttest_1samp: `popmean` must be one value or one per feature ("
+                        + String(lx.d) + "), got " + String(count))
+    var flags = alt + (ST_F_OMIT if policy == STATS_FN_NP_OMIT else 0)
+    var prog = EncProgram(xprep_r3("work"))
+    var plan = ttest_one_stage(prog, StOperand(0, x_words, lx.n, lx.si, lx.sc), yop, paired, lx.d, flags, pop,
+                               pop_given, pop_value)
+    var ran = fn_prog_run(fn_select_plan().route, prog, owners)
+    _raise_nan(ran, plan, policy)
+    return _t_fields(ran, plan, lx.d, alt, _shape(lx, keepdims))
+
+
+# ---------------------------------------------------------------- the corrections (float64, no program)
+
+
+def _corrections(a: _IntP) raises -> NativeDescriptorCall:
+    if not a[6]:
+        raise Error("RuntimeError: stats function entry: the request layout differs (no corrections entry)")
+    return MutPointer[NativeDescriptorCall, MutUntrackedOrigin](unsafe_from_address=a[6])[0]
+
+
+def _fdr(a: _IntP, q: _IntP) raises -> Int:
+    """`stats_fdr`: each set of p-values along `axis` adjusted (fdr_bh / fdr_by) by SC_OP_PADJUST; the adjusted
+    values in the caller's C order (address 3, rows x cols words)."""
+    var who = String("false_discovery_control")
+    var ax = _axis(q[8])
+    var rows = q[0]
+    var cols = q[1]
+    var lay = _layout_of(rows, cols, _rank_of(q[4]), ax, who, "ps")
+    var m = lay.n
+    if m < 1 or lay.d < 1:
+        # SciPy _morestats.py:5034-5035: no p-values come back as given (an empty array)
+        return 0
+    var src = _F64P(unsafe_from_address=a[0])
+    if not st_check_sets(src, m, lay.d, lay.si, lay.sc):
+        raise Error("ValueError: false_discovery_control: `ps` must include only numbers between 0 and 1.")
+    var by = q[10] == 1
+    var method = ADJ_BY if by else ADJ_BH
+    var cm = harmonic(m) if by else 1.0
+    var addresses: List[Int] = [a[0], a[3]]
+    var ints: List[Int] = [m, lay.d, lay.si, lay.sc, method, Int(bitcast[DType.int64](cm))]
+    var floats = List[Float64]()
+    _ = sc_call(_corrections(a), SC_OP_PADJUST, addresses, ints, floats)
+    return 0
+
+
+def _widen_mask(mask: List[UInt8], dst: Int, m: Int):
+    """reject's byte mask as int32 0 / 1 words (the door's bool view), split over the host's workers (Care: never a
+    serial loop over the p-values)."""
+    var src = Int(mask.unsafe_ptr())
+    var tasks = host_predict_task_count_work(m, m)
+    var chunk = host_predict_chunk(m, tasks)
+
+    def _rows(t: Int) {imm src, imm dst, imm m, imm chunk}:
+        var bytes = _U8P(unsafe_from_address=src)
+        var words = _I32P(unsafe_from_address=dst)
+        var lo = t * chunk
+        var hi = min(lo + chunk, m)
+        for i in range(lo, hi):  # native output marshaling: this task's reject words
+            words[i] = Int32(1) if bytes[i] != 0 else Int32(0)
+
+    if tasks <= 1:
+        _rows(0)
+    else:
+        host_parallelize(_rows, tasks)
+    _ = len(mask)  # read through its address above
+
+
+def _multipletests(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
+    """`stats_multipletests`: statsmodels' (reject, pvals_corrected, alphacSidak, alphacBonf) of one set, RUN by
+    SC_OP_MULTITEST (core/padjust_words.mojo's multipletests stages)."""
+    var alpha = f[0]
+    var method = q[10]
+    var is_sorted = q[11] != 0
+    var returnsorted = q[12] != 0
+    var m = q[0]
+    # maxiter (statsmodels :128-134, fdrcorrection_twostage :689-691): None or -1 is m stages
+    var maxiter = m
+    if q[13] != STATS_FN_NONE:
+        maxiter = q[13]
+        if maxiter == -1:
+            maxiter = m
+    var src = _F64P(unsafe_from_address=a[0])
+    if m > 0 and not st_check_sets(src, m, 1, 1, 0):
+        raise Error("ValueError: multipletests: `pvals` must include only numbers between 0 and 1.")
+    var levels = st_multitest_levels(alpha, m)
+    var out_sidak = _F64P(unsafe_from_address=a[4])
+    var out_bonf = _F64P(unsafe_from_address=a[5])
+    out_sidak[] = levels[0]
+    out_bonf[] = levels[1]
+    if m < 1:
+        return 0
+    var cm = harmonic(m) if method == ADJ_BY else 1.0
+    var mask = List[UInt8](length=m, fill=0)
+    var status = List[Int64](length=1, fill=0)
+    var flags = (1 if is_sorted else 0) | (2 if returnsorted else 0)
+    var addresses: List[Int] = [a[0], a[3], Int(mask.unsafe_ptr()), Int(status.unsafe_ptr())]
+    var ints: List[Int] = [m, method, maxiter, flags, Int(bitcast[DType.int64](alpha)), Int(bitcast[DType.int64](cm)),
+                           Int(bitcast[DType.int64](levels[0])), Int(bitcast[DType.int64](levels[1]))]
+    var floats = List[Float64]()
+    _ = sc_call(_corrections(a), SC_OP_MULTITEST, addresses, ints, floats)
+    if status[0] != 0:
+        # statsmodels fdrcorrection_twostage's assertion (a later stage rejected fewer)
+        raise Error("RuntimeError:  oops - should not be here")
+    _widen_mask(mask, a[2], m)
+    _ = len(status)
+    return 0
+
+
+# ---------------------------------------------------------------- the entry
+
+
+def stats_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
+    ff: Int, nf: Int, result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
+    try:
+        if (na != STATS_FN_ADDRESSES or np != STATS_FN_INTS or nf != STATS_FN_FLOATS
+                or not aa or not pp or not ff or not result):
+            raise Error("RuntimeError: stats function entry: the request layout differs")
+        if operation < 0 or operation >= STATS_FN_OPERATION_COUNT:
+            raise Error("RuntimeError: unknown stats function " + String(operation))
+        var a = _IntP(unsafe_from_address=aa)
+        var q = _IntP(unsafe_from_address=pp)
+        var f = _F64P(unsafe_from_address=ff)
+        if not a[0] and q[0] * q[1] > 0:
+            raise Error("RuntimeError: stats function entry: the request layout differs (no first array)")
+        var word = 0
+        if operation == STATS_FN_MANNWHITNEYU or operation == STATS_FN_RANKSUMS:
+            word = _rank_sum(operation == STATS_FN_MANNWHITNEYU, a, q)
+        elif operation == STATS_FN_WILCOXON:
+            word = _wilcoxon(a, q)
+        elif operation == STATS_FN_TTEST_IND:
+            word = _ttest_ind(a, q, f)
+        elif operation == STATS_FN_TTEST_REL or operation == STATS_FN_TTEST_1SAMP:
+            word = _ttest_one(operation == STATS_FN_TTEST_REL, a, q)
+        elif operation == STATS_FN_FDR:
+            word = _fdr(a, q)
+        else:
+            word = _multipletests(a, q, f)
+        _IntP(unsafe_from_address=result)[] = word
+        return 0
+    except problem:
+        native_descriptor_report(problem, context, sink)
+        return 1
