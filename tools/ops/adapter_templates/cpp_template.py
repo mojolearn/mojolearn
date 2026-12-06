@@ -1108,15 +1108,28 @@ def function_value_expr(v, what):
     return "mojolearn::Value::numbers({%s})" % ", ".join(number_literal(x, "double", what) for x in v.get("tuple", []))
 
 
-def function_conformance_lines(function_conformance):
+def function_conformance_lines(function_conformance, manifest):
     """The function cases of capi/tests/function_conformance.json as C++ data (lane P3-W1B's inline cases): helper
-    arrays at namespace scope, then `function_entries()` (cpp/tests/conformance.cpp replays them)."""
+    arrays at namespace scope, then `function_entries()` (cpp/tests/conformance.cpp replays them). A function the C++
+    adapter does not offer (`function_reason`: c_pending, or an array the core writes in place, which the runner's
+    read-only case arrays cannot take) or that the manifest does not list is a SKIP with its reason, never called (lane
+    AUDIT-A2-CPP; the R template skips the same). `required_arrays` (the manifest's non-optional arrays) lets the runner
+    leave out, with its reason, the unknown keyword and the stated refusal of a function no succeeding case gives the
+    arrays of (as the R runner does)."""
     entries = (function_conformance or {}).get("functions", [])
+    by_path = {f["path"]: f for f in manifest.get("functions", [])}
     helpers, rows = [], []
     for i, entry in enumerate(entries):
         path = entry.get("function")
         if not isinstance(path, str):
             raise Refused("cpp_template: function_conformance entry %d names no function" % i)
+        f = by_path.get(path)
+        reason = entry.get("skip") or ("not in capi/mojolearn_api.json" if f is None else function_reason(f))
+        if reason:
+            rows.append("    out.push_back(FunctionEntry{%s, %s, false, nullptr, false, nullptr, mojolearn::Value(), "
+                        "nullptr, false, 0, {}});" % (cstr(path), cstr("not offered by the C++ adapter: %s" % reason)))
+            continue
+        required = sum(1 for a in f.get("arrays", []) if not a.get("optional"))
         cases = []
         for j, c in enumerate(entry.get("cases") or []):
             what = "function case %s #%d" % (path, j)
@@ -1155,14 +1168,14 @@ def function_conformance_lines(function_conformance):
                                                                          "%s refusal" % path), cstr(r["text"]))
         else:
             refusal = "false, nullptr, mojolearn::Value(), nullptr"
-        rows.append("    out.push_back(FunctionEntry{%s, %s, %s, %s,\n"
+        rows.append("    out.push_back(FunctionEntry{%s, nullptr, %s, %s,\n"
                     "                                %s,\n"
-                    "                                %s,\n"
+                    "                                %s, %d,\n"
                     "                                {%s}});" % (
-                        cstr(path), cstr(entry["skip"]) if entry.get("skip") else "nullptr",
-                        "true" if entry.get("owes_case") else "false",
+                        cstr(path), "true" if entry.get("owes_case") else "false",
                         cstr(entry["unknown_keyword"]) if entry.get("unknown_keyword") else "nullptr", refusal,
-                        "true" if entry.get("twice") else "false", ",\n                                 ".join(cases)))
+                        "true" if entry.get("twice", True) else "false", required,
+                        ",\n                                 ".join(cases)))
     out = ["", "// ---- the function cases (capi/tests/function_conformance.json, inline) ----", "",
            "/// One array of a function case: its key, MOJOLEARN_DTYPE_* word, rows, columns (0: a vector) and elements.",
            "struct FunctionArray {", "    const char *key;", "    std::int64_t dtype;", "    std::int64_t rows;",
@@ -1174,10 +1187,11 @@ def function_conformance_lines(function_conformance):
            "    std::vector<FunctionArray> arrays;", "    std::vector<FunctionExpect> expect;",
            "    const char *refusal;  // the exact refusal text; nullptr: the call succeeds", "};", "",
            "struct FunctionEntry {", "    const char *function;  // the public path",
-           "    const char *skip;      // \"c_pending\": not served through the C library; nullptr: served",
+           "    const char *skip;      // why the C++ runner does not call it (c_pending, not offered); nullptr: replayed",
            "    bool owes_case;", "    const char *unknown_keyword;", "    bool has_refusal;",
            "    const char *refusal_param;", "    mojolearn::Value refusal_value;", "    const char *refusal_text;",
-           "    bool twice;", "    std::vector<FunctionCase> cases;", "};", ""]
+           "    bool twice;", "    std::int64_t required_arrays;  // the manifest's non-optional arrays",
+           "    std::vector<FunctionCase> cases;", "};", ""]
     out += helpers
     out += ["", "inline std::vector<FunctionEntry> function_entries() {", "    std::vector<FunctionEntry> out;",
             "    out.reserve(%d);" % len(rows)]
@@ -1320,7 +1334,7 @@ def conformance_hpp(conformance, manifest, function_conformance=None):
             "inline constexpr std::array<MethodRow, %d> methods = {{" % len(method_rows)]
     out.append(",\n".join(method_rows))
     out.append("}};")
-    out += function_conformance_lines(function_conformance)
+    out += function_conformance_lines(function_conformance, manifest)
     out += ["", "} // namespace conformance", "", "#endif // MOJOLEARN_CPP_CONFORMANCE_GENERATED_HPP"]
     return "\n".join(out) + "\n"
 
