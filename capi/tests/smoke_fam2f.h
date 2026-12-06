@@ -830,24 +830,18 @@ static void f2f_kbest(void) {
                     "mutual_info_classif or mutual_info_regression; a user callable is not supported");
 }
 
-/* ---- the three classes the C path does not serve yet: refused by name, first, in their schema words */
+/* ---- the three classes this smoke once expected refused (c_pending) are SERVED since wave 1 (lane M-PREP: 760c5d4762
+ * kind 18's C form serves LabelEncoder / LabelBinarizer, 3bbbcf3046 TargetEncoder's one-call fit; core/schema/prep.json
+ * dropped their c_pending): each is made by name with its defaults and freed here; their fits, transforms and fitted
+ * attributes are checked in capi/tests/smoke_p3prep.h */
 static void f2f_pending(void) {
-    int64_t family = -1, state = 0;
-    REFUSED(mojolearn_estimator_new_named("TargetEncoder", 0, NULL, NULL, NULL, NULL, NULL, NULL, &family, &state),
-            "TargetEncoder (c_pending)");
-    EXPECT_TEXT("NotImplementedError: mojolearn core C API: TargetEncoder is not served yet (its fit is two member calls, "
-                "the categories then the target program with the target's kind, class codes and cross-fitting folds, "
-                "which the core's C door does not stage yet)");
-    REFUSED(mojolearn_estimator_new_named("LabelEncoder", 0, NULL, NULL, NULL, NULL, NULL, NULL, &family, &state),
-            "LabelEncoder (c_pending)");
-    EXPECT_TEXT("NotImplementedError: mojolearn core C API: LabelEncoder is not served yet (a y-only transformer: the C "
-                "path encodes labels for fit and score only, and the Prep member kind 18 reads raw label words with a "
-                "load-kind word)");
-    REFUSED(mojolearn_estimator_new_named("LabelBinarizer", 0, NULL, NULL, NULL, NULL, NULL, NULL, &family, &state),
-            "LabelBinarizer (c_pending)");
-    EXPECT_TEXT("NotImplementedError: mojolearn core C API: LabelBinarizer is not served yet (a y-only transformer: the "
-                "C path encodes labels for fit and score only, and the Prep member kind 18 binarizes under "
-                "PREP_LABEL_BINARIZE with per-call words [K, W, neg_label, pos_label])");
+    static const char *const served[3] = {"TargetEncoder", "LabelEncoder", "LabelBinarizer"};
+    for (int i = 0; i < 3; i++) {
+        int64_t family = -1, state = 0;
+        OK(mojolearn_estimator_new_named(served[i], 0, NULL, NULL, NULL, NULL, NULL, NULL, &family, &state));
+        CHECK(family == MOJOLEARN_FAMILY_PREP && state != 0, "%s is not a Prep member state", served[i]);
+        if (state != 0) OK(mojolearn_member_free(family, state));
+    }
 }
 
 static void smoke_fam2f(void) {
