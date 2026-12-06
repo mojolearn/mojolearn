@@ -132,6 +132,18 @@ def schema_attribute_read(plan: MemberPlan, record: MemberSchemaRecord, state: I
     var a = e.attributes[which].copy()
     if a.source == SCHEMA_ATTR_PENDING:
         raise Error(a.text)  # not served by the C library yet (spec C26), in the schema's words
+    if a.when_at >= 0:
+        # "when_word" (lane AUDIT-RSCE): an attribute the Python class sets only for some values of a parameter
+        # (HighlyVariableGenes: dispersions_ for 'seurat' / 'cell_ranger', variances_ for 'seurat_v3', which share
+        # a block); read from the record's NEW words, once per read
+        var present = False
+        if a.when_at < len(record.words):
+            var word = Int(record.words[a.when_at])
+            for k in range(len(a.when_in)):  # small-loop(the values of one attribute's condition, once per read)
+                if a.when_in[k] == word:
+                    present = True
+        if not present:
+            raise Error("AttributeError: '" + e.name + "' object has no attribute '" + a.name + "'")
     if a.source == SCHEMA_ATTR_LIST:
         # a list of arrays (lane R1 READER-3): its count by `schema_attribute_items`, each item by
         # `schema_attribute_item` (the C library's mojolearn_estimator_attribute_info / _item)

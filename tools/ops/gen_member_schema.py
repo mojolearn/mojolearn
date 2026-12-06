@@ -269,7 +269,10 @@ ATTRIBUTE_KEYS = {"name", "shape", "dtype", "doc", "block", "shape_query", "labe
                   "c_pending", "row", "at", "lead", "as", "column", "columns", "stride", "block_dim", "negate", "part",
                   "codes_as_labels", "refuse_unless_zero", "list_from", "note",
                   # pass 3 (2.6): a list of arrays (blocks NAME, NAME+1, ...) and a text attribute's value form
-                  "list", "text_codes"}
+                  "list", "text_codes",
+                  # lane AUDIT-RSCE: the attribute exists only when NEW word `at` is one of `in` (HighlyVariableGenes'
+                  # dispersions_ / variances_ share a block and exist per flavor, as the Python class sets them)
+                  "when_word"}
 # spec C45 (lane CAPI-STATE): an estimator's "digest" (core/member_schema_types.mojo SCHEMA_DIGEST_*; built by
 # core/member_digest.mojo). "members": Python's digest_ members, each one source; "guards": conditions of the whole
 # digest; "refused": the words of an estimator with no members (its owed work)
@@ -2007,7 +2010,16 @@ def attribute_words(a, abi):
         raise SchemaError("shape %r is \"scalar\" or \"[a,b]\"" % (shape,))
     rank = 0 if shape == "scalar" else len(shape.strip("[]").split(","))
     extra = {"as_dtype": -1, "negate": bool(a.get("negate")), "arg0": 0, "arg1": 0, "text": None, "constant": 0.0,
-             "zero_at": -1}
+             "zero_at": -1, "when_at": -1, "when_in": []}
+    if "when_word" in a:
+        # lane AUDIT-RSCE: {"at": NEW word index, "in": [its values for which the attribute exists]}; otherwise the
+        # reader refuses it as Python's AttributeError (core/member_schema_run.mojo `schema_attribute_read`)
+        ww = a["when_word"]
+        if (not isinstance(ww, dict) or set(ww) != {"at", "in"} or not _is_int(ww["at"]) or ww["at"] < 0
+                or not isinstance(ww["in"], list) or not ww["in"] or not all(_is_int(v) for v in ww["in"])):
+            raise SchemaError("when_word is {\"at\": a NEW word index, \"in\": [its whole values]}")
+        extra["when_at"] = int(ww["at"])
+        extra["when_in"] = [int(v) for v in ww["in"]]
 
     def dt():
         if abi is None or dtype_name in ("labels", "text"):
@@ -2938,6 +2950,10 @@ def estimator_lines(i, e, texts, hooks, finishes):
         if extra["text"] is not None:
             body.append("    a%d.text = %s" % (k, texts.add("SCHEMA_TEXT_%s_ATTR_%s_%s" % (
                 c_name(e["name"]), _what(a["name"]), what), extra["text"])))
+        if extra["when_at"] != -1:
+            body.append("    a%d.when_at = %d" % (k, extra["when_at"]))
+            for v in extra["when_in"]:
+                body.append("    a%d.when_in.append(%d)" % (k, v))
         if extra["zero_at"] != -1:
             body.append("    a%d.zero_at = %d" % (k, extra["zero_at"]))
             body.append("    a%d.text = %s" % (k, texts.add("SCHEMA_TEXT_%s_ATTR_%s_ZERO" % (

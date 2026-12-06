@@ -1240,11 +1240,11 @@
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of columns seen in fit."},
         {"name": "n_highly_variable_", "block": "SCALARS", "at": 1, "shape": "scalar", "dtype": "F64", "doc": "The number of selected genes."},
         {"name": "means_", "block": "FAMILY", "shape": "[d]", "dtype": "F32", "doc": "Each gene's mean."},
-        {"name": "dispersions_", "block": "FAMILY+1", "shape": "[d]", "dtype": "F32", "doc": "The dispersions (``'seurat'`` and ``'cell_ranger'``)."},
-        {"name": "dispersions_norm_", "block": "FAMILY+2", "shape": "[d]", "dtype": "F32", "doc": "The normalized dispersions (``'seurat'`` and ``'cell_ranger'``)."},
-        {"name": "variances_", "block": "FAMILY+1", "shape": "[d]", "dtype": "F32", "doc": "The variances (``'seurat_v3'``)."},
-        {"name": "variances_norm_", "block": "FAMILY+2", "shape": "[d]", "dtype": "F32", "doc": "The normalized variances (``'seurat_v3'``)."},
-        {"name": "highly_variable_rank_", "block": "FAMILY+3", "shape": "[d]", "dtype": "F32", "doc": "The median rank over batches (``'seurat_v3'``)."},
+        {"name": "dispersions_", "block": "FAMILY+1", "when_word": {"at": 1, "in": [0, 1]}, "shape": "[d]", "dtype": "F32", "doc": "The dispersions (``'seurat'`` and ``'cell_ranger'``)."},
+        {"name": "dispersions_norm_", "block": "FAMILY+2", "when_word": {"at": 1, "in": [0, 1]}, "shape": "[d]", "dtype": "F32", "doc": "The normalized dispersions (``'seurat'`` and ``'cell_ranger'``)."},
+        {"name": "variances_", "block": "FAMILY+1", "when_word": {"at": 1, "in": [2]}, "shape": "[d]", "dtype": "F32", "doc": "The variances (``'seurat_v3'``)."},
+        {"name": "variances_norm_", "block": "FAMILY+2", "when_word": {"at": 1, "in": [2]}, "shape": "[d]", "dtype": "F32", "doc": "The normalized variances (``'seurat_v3'``)."},
+        {"name": "highly_variable_rank_", "block": "FAMILY+3", "when_word": {"at": 1, "in": [2]}, "shape": "[d]", "dtype": "F32", "doc": "The median rank over batches (``'seurat_v3'``)."},
         {"name": "highly_variable_", "block": "FAMILY+4", "as": "I32", "shape": "[d]", "dtype": "F32", "doc": "1 for a selected gene, 0 otherwise."},
         {"name": "highly_variable_nbatches_", "block": "FAMILY+5", "as": "I32", "shape": "[d]", "dtype": "F32", "doc": "The number of batches that selected each gene (several batches, or ``'seurat_v3'``); empty when there is none."}
       ]

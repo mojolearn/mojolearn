@@ -917,6 +917,10 @@ struct SchemaAttribute(Copyable, Movable):
     var list_step: Int         # item i is block `block + i * list_step`
     var list_dtypes: List[Int] # item i's dtype (empty: `dtype` for every item)
     var texts: List[String]    # SCHEMA_ATTR_TEXT_CODES: the text of code k
+    # lane AUDIT-RSCE ("when_word"): the attribute exists only when the state's NEW word `when_at` is one of `when_in`
+    # (-1: always); else the reader refuses it in Python's AttributeError words
+    var when_at: Int
+    var when_in: List[Int]
 
     def __init__(out self, var name: String, source: Int, block: Int, index: Int, rank: Int, dtype: Int):
         self.name = name^
@@ -937,6 +941,8 @@ struct SchemaAttribute(Copyable, Movable):
         self.list_step = 1
         self.list_dtypes = List[Int]()
         self.texts = List[String]()
+        self.when_at = -1
+        self.when_in = List[Int]()
 
 
 # ---- THE DIGEST'S MEMBERS (lane CAPI-STATE, 2026-12-06; JSON "digest", docs/plans/SCHEMA_READER_SPEC.md C45):
