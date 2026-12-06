@@ -26,7 +26,8 @@ from causal.nuisance import LogitSpec, LinearSpec
 from causal.meta import (
     META_S, META_T, META_X, meta_fit_stage1, meta_impute, meta_fit_stage2, meta_effect, meta_rows, meta_width,
 )
-from bindings.causal_members_unpack import CausalHold, logit_member, linear_member
+from bindings.causal_members_unpack import CausalHold, logit_member, linear_member, member_on_gpu, causal_work_at
+from core.device_work_lock import device_work_take, device_work_give
 from causal.uplift import Curve, curve, perfect_uplift, perfect_qini, uplift_auc, qini_auc
 from causal.request import Words, DOP_CURVE, DOP_SCORE, DOP_X_IMPUTE, DOP_EFFECT
 
@@ -69,11 +70,14 @@ def _stage1(kind: Int, release: Bool, xp: F32P, d: Int, yp: F64P, tp: F64P, n: I
            spec1: LinearSpec, logit: LogitSpec, cfp: F32P) raises:
     var failure = String("")
     if release:
+        var work = causal_work_at(member_on_gpu(spec0.plan) or member_on_gpu(spec1.plan) or member_on_gpu(logit.plan))
         with GILReleased(Python()):
+            device_work_take(work)
             try:
                 meta_fit_stage1(kind, xp, d, yp, tp, n, spec0, spec1, logit, cfp)
             except error:
                 failure = String(error)
+            device_work_give(work)
     else:
         meta_fit_stage1(kind, xp, d, yp, tp, n, spec0, spec1, logit, cfp)
     if failure != "":
@@ -84,11 +88,14 @@ def _stage2(release: Bool, xp: F32P, d: Int, tp: F64P, n: Int, ip: F64P, cate0: 
            cfp: F32P) raises:
     var failure = String("")
     if release:
+        var work = causal_work_at(member_on_gpu(cate0.plan) or member_on_gpu(cate1.plan))
         with GILReleased(Python()):
+            device_work_take(work)
             try:
                 meta_fit_stage2(xp, d, tp, n, ip, cate0, cate1, cfp)
             except error:
                 failure = String(error)
+            device_work_give(work)
     else:
         meta_fit_stage2(xp, d, tp, n, ip, cate0, cate1, cfp)
     if failure != "":

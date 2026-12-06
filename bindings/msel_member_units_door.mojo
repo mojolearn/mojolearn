@@ -121,8 +121,7 @@ from core.member_abi import (
 )
 from bindings.member_given_y_unpack import member_given_y
 from core.device_route import DEVICE_CPU
-from core.device_work_lock import device_work_word_address
-from core.shared_slot import shared_slot_wait_lock, shared_slot_unlock
+from core.device_work_lock import device_work_word_address, device_work_take, device_work_give
 
 # REMOVED: msel_member_units (the native (candidate, fold) units of bindings/msel_cv_door.mojo
 # `_msel_member_route`; not an experiment define: a door path) deleted 2026-11-23 by lane/mf-msel5c; code
@@ -307,13 +306,9 @@ def _fit_one_held(address: Int, work_at: Int):
     route). Taken after the GIL was released and given back before it is taken
     again (core/device_work_lock.mojo, THE RULE). `_fit_one` never raises, so
     the word is always given back."""
-    if work_at == 0:
-        _fit_one(address)
-        return
-    var word = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=work_at)
-    shared_slot_wait_lock(word)
+    device_work_take(work_at)
     _fit_one(address)
-    shared_slot_unlock(word)
+    device_work_give(work_at)
 
 
 comptime _LABELS_WHOLE = 0

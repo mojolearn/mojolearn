@@ -29,6 +29,8 @@ from core.member_abi import (
 )
 from core.member_families import MEMBER_FAMILY_LOGISTIC, MEMBER_FAMILY_LINEAR
 from core.device_route import DEVICE_CPU
+from core.member_abi import MemberPlan
+from core.device_work_lock import device_work_word_address
 from causal.nuisance import LogitSpec, LinearSpec, REG_RIDGE
 
 
@@ -130,6 +132,20 @@ def _on_workers(mask: Int, owner: MemberOwner) -> Bool:
     read the kind's bit alone. Read once per member at UNPACK; the fits on a GPU route run one after another on the
     calling thread (the same work, the same bits: the units are independent)."""
     return (mask & MEMBER_GIL_FREE) != 0 and owner.plan.route.device == DEVICE_CPU
+
+
+def member_on_gpu(plan: MemberPlan) -> Bool:
+    """The member is admitted (family set) and its route is a GPU image, not the CPU. A spec the call does not use
+    (the X-learner's propensity model in an S- or T-learner) keeps `MemberPlan()`, whose route word is the GPU's 0."""
+    return plan.family >= 0 and plan.route.device != DEVICE_CPU
+
+
+def causal_work_at(gpu: Bool) raises -> Int:
+    """The process's device-work word for a door that releases the GIL around member fits on a GPU route
+    (core/device_work_lock.mojo THE RULE; lane TFIX4, 2026-12-06: the msel door holds it since f1cb613b11, the causal
+    doors did not, so a causal fit and another Python thread's GPU work enqueued on one process context at once);
+    0 for host routes, which take nothing. Read once per public call with the GIL held."""
+    return device_work_word_address() if gpu else 0
 
 
 def linear_member(mut spec: LinearSpec, device: PythonObject, who: String, context: PythonObject, b: PythonObject,
