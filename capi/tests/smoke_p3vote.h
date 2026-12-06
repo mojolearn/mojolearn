@@ -17,9 +17,14 @@
  *   regressor   VotingRegressor over LinearRegression and Ridge predicts the mean of the two members' own predictions
  *               (scikit-learn's VotingRegressor: np.average of the members' predict); its score is the R^2 of its
  *               predict rounded to float32 (the Python door's `_regressor_score`), twice the same bytes
+ *               (lane p3-e0b) estimators_ as states the caller owns, each predicting what the vote's transform holds
+ *               for it (a hard vote's transform: each member's predicted label); VotingRegressor's transform: each
+ *               member's own prediction
  *   stack       StackingClassifier (cv=2) predicts the groups; a VotingClassifier STATE nested in a StackingClassifier
- *               (a nested META, its handle freed before the fit) too; cv=1 refused (:78); explicit folds refused
- *               (c_pending); StackingRegressor's score equals the R^2 of its own predict (score's definition)
+ *               (a nested META, its handle freed before the fit) too; cv=1 refused (:78); (lane p3-e0b) explicit folds
+ *               given with mojolearn_estimator_folds are fitted on (a row outside the fit refused), transform feeds
+ *               final_estimator_ to the stack's own predict; StackingRegressor's score equals the R^2 of its own
+ *               predict (score's definition)
  *   ovr         OneVsRestClassifier(LogisticRegression) on three separated groups predicts them, probability rows sum to
  *               1 (bindings/mojolearn/_trees_one_vs_rest.py: normalized per row for more than two classes); the
  *               estimator is required (the reader's missing-argument words)
@@ -27,7 +32,10 @@
  *               method :180, ensemble :184, cv='prefit' (a str: :76) refused in the door's words
  *   multi       MultiOutputRegressor(LinearRegression) predicts, per output, what LinearRegression fitted on that
  *               column predicts (scikit-learn's MultiOutputRegressor: one clone per column); its score is the uniform
- *               R^2 of its predict; MultiOutputClassifier refused by name (c_pending)
+ *               R^2 of its predict; (lane p3-e0b) MultiOutputClassifier over two labeled outputs predicts each output's
+ *               labels and lists each output's sorted classes
+ *   splitter    (lane p3-e0b) KFold as CalibratedClassifierCV's cv: fitted and predicting the groups, again after the
+ *               splitter's handle is freed; calibrated_classifiers_ one base per fold
  *
  * One part, serial by nature (its cases share one library load and a few small fits).
  */
@@ -161,6 +169,19 @@ static void pv_argmax_is(const double *p, int64_t n, int64_t k, const int32_t *w
     }
 }
 
+/* lane p3-e0b: a meta-estimator's handle-valued RESULT attribute (core/meta_admit_result.mojo): its `n` state handles
+ * and families (the caller owns the states); the count in the field, refused when more than `cap` */
+static int64_t pv_handles(int64_t state, const char *attr, int64_t *handles, int64_t *families, int64_t cap) {
+    int64_t result = 0, rows = 0, cols = 0, dtype = 0;
+    OK(mojolearn_estimator_result(state, attr, &result));
+    OK(mojolearn_result_get(result, attr, handles, cap * (int64_t)sizeof(int64_t), MOJOLEARN_DTYPE_I64, &rows, &cols,
+                            &dtype));
+    OK(mojolearn_result_get(result, "family", families, cap * (int64_t)sizeof(int64_t), MOJOLEARN_DTYPE_I64, &rows,
+                            &cols, &dtype));
+    mojolearn_result_free(result);
+    return rows;
+}
+
 /* a VotingClassifier over a fresh LogisticRegression and GaussianNB (their handles freed once it is made) */
 static int64_t pv_vote_lr_nb(const char *voting, const double *weights, int64_t n_weights, int64_t *family) {
     int64_t f1 = -1, f2 = -1;
@@ -197,7 +218,21 @@ static void pv_vote_case(void) {
     REFUSED(pv_call(family, state, MOJOLEARN_OP_PREDICT_PROBA, PV_X, PV_N, PV_D, proba, 2, MOJOLEARN_DTYPE_F64),
             "predict_proba of a hard vote");
     EXPECT_TEXT("AttributeError: predict_proba is not available when voting='hard'");
-    OK(mojolearn_member_free(family, state));
+    /* lane p3-e0b: estimators_ (scikit-learn: the fitted clones, fitted on the encoded y) as states the caller owns,
+     * and transform of a hard vote (VotingClassifier.transform: each member's predicted label, here its code) */
+    int64_t clones[2], clone_families[2];
+    CHECK(pv_handles(state, "estimators_", clones, clone_families, 2) == 2, "VotingClassifier estimators_ count");
+    double t[PV_N * 2];
+    OK(pv_call(family, state, MOJOLEARN_OP_TRANSFORM, PV_X, PV_N, PV_D, t, 2, MOJOLEARN_DTYPE_F64));
+    OK(mojolearn_member_free(family, state));  /* the clones are independent of the meta-estimator */
+    for (int j = 0; j < 2; j++) {
+        int64_t own[PV_N];
+        OK(pv_call(clone_families[j], clones[j], MOJOLEARN_OP_PREDICT, PV_X, PV_N, PV_D, own, 1, MOJOLEARN_DTYPE_I64));
+        for (int i = 0; i < PV_N; i++)
+            CHECK(t[i * 2 + j] == (double)own[i], "hard vote transform member %d row %d: %g, its clone predicts %lld", j,
+                  i, t[i * 2 + j], (long long)own[i]);
+        OK(mojolearn_member_free(clone_families[j], clones[j]));
+    }
 
     /* soft, weighted: the weighted average of probability rows is a probability row; two fits, the same bytes */
     const double w[2] = {2.0, 1.0};
@@ -314,6 +349,16 @@ static void pv_regressor_case(void) {
         CHECK(fabs(vote[i] - mean) <= 1e-9 * (1.0 + fabs(mean)), "VotingRegressor row %d: %.17g, the members' mean "
               "%.17g", i, vote[i], mean);
     }
+    /* lane p3-e0b: transform (VotingRegressor.transform: each member's prediction side by side, the door's float32
+     * block): the members fitted on their own above give the same predictions */
+    double t[PVR_N * 2];
+    OK(pv_call(family, state, MOJOLEARN_OP_TRANSFORM, PVR_X, PVR_N, PVR_D, t, 2, MOJOLEARN_DTYPE_F64));
+    for (int i = 0; i < PVR_N; i++) {
+        CHECK(fabs(t[i * 2] - (double)p1[i]) <= 1e-6 * (1.0 + fabs((double)p1[i])), "VotingRegressor transform row %d "
+              "member 0: %.9g, LinearRegression %.9g", i, t[i * 2], (double)p1[i]);
+        CHECK(fabs(t[i * 2 + 1] - (double)p2[i]) <= 1e-6 * (1.0 + fabs((double)p2[i])), "VotingRegressor transform row "
+              "%d member 1: %.9g, Ridge %.9g", i, t[i * 2 + 1], (double)p2[i]);
+    }
     /* score (audit-p3-e1a: served): RegressorMixin.score = r2_score(y, predict(X)), the Python door's R^2 of the vote
      * rounded to float32 (bindings/trees_public_meta_door.mojo `_regressor_score`: `admit_f32` of the prediction); the
      * float32 R^2 program, so a float32-sized tolerance (needs RESULT audit-p3-e1a SHARED NEED 2: the member writes
@@ -357,9 +402,41 @@ static void pv_stack_case(void) {
     double proba[PV_N * 2];
     OK(pv_call(family, state, MOJOLEARN_OP_PREDICT_PROBA, PV_X, PV_N, PV_D, proba, 2, MOJOLEARN_DTYPE_F64));
     pv_rows_sum_one(proba, PV_N, 2, "stack");
-    /* explicit folds have no META plan form yet: refused in words, never ignored (RESULT p3-e1a SHARED NEED 2) */
-    const int64_t train[4] = {0, 1, 4, 5}, test[4] = {2, 3, 6, 7};
-    REFUSED(mojolearn_estimator_folds(state, 0, train, 4, test, 4), "explicit folds of a StackingClassifier");
+    /* lane p3-e0b: transform is the meta features the final estimator reads (StackingClassifier.transform; two
+     * classes: one predict_proba column per member, scikit-learn's `_concatenate_predictions`), so the final
+     * estimator's own predict on them (final_estimator_, a state the caller owns) is the stack's predict; and
+     * stack_method_ names each member's method */
+    double meta[PV_N * 2];
+    OK(pv_call(family, state, MOJOLEARN_OP_TRANSFORM, PV_X, PV_N, PV_D, meta, 2, MOJOLEARN_DTYPE_F64));
+    float meta32[PV_N * 2];
+    for (int i = 0; i < PV_N * 2; i++) meta32[i] = (float)meta[i];
+    int64_t final_h[1], final_f[1];
+    CHECK(pv_handles(state, "final_estimator_", final_h, final_f, 1) == 1, "final_estimator_ count");
+    int64_t final_pred[PV_N];
+    OK(pv_call(final_f[0], final_h[0], MOJOLEARN_OP_PREDICT, meta32, PV_N, 2, final_pred, 1, MOJOLEARN_DTYPE_I64));
+    for (int i = 0; i < PV_N; i++)
+        CHECK(final_pred[i] == pred[i], "final_estimator_ on transform row %d: %lld, the stack %lld", i,
+              (long long)final_pred[i], (long long)pred[i]);
+    OK(mojolearn_member_free(final_f[0], final_h[0]));
+    OK(mojolearn_member_free(family, state));
+    /* lane p3-e0b: explicit folds (a user's cv index list, given with mojolearn_estimator_folds) are read by the fit:
+     * two folds that hold both classes on each side; the fit and predict are served (was refused) */
+    const int64_t train0[4] = {0, 1, 4, 5}, test0[4] = {2, 3, 6, 7};
+    pv_init(&a);
+    pv_list(&a, "estimators", 2, list, "lr\x1fnb");
+    OK(pv_new(MOJOLEARN_EST_STACKINGCLASSIFIER, &a, &family, &state));
+    OK(mojolearn_estimator_folds(state, 0, train0, 4, test0, 4));
+    OK(mojolearn_estimator_folds(state, 1, test0, 4, train0, 4));
+    OK(pv_fit_codes(family, state, PV_X, PV_N, PV_D, PV_Y, 2));
+    OK(pv_call(family, state, MOJOLEARN_OP_PREDICT, PV_X, PV_N, PV_D, pred, 1, MOJOLEARN_DTYPE_I64));
+    for (int i = 0; i < PV_N; i++)
+        CHECK(pred[i] == PV_Y[i], "stack over explicit folds, row %d: %lld, expected %d", i, (long long)pred[i], PV_Y[i]);
+    OK(mojolearn_member_free(family, state));
+    /* a fold row outside the fit's rows: the door's `_splits` words (core/ensemble_member.mojo `_user_folds`) */
+    const int64_t bad_test[4] = {2, 3, 6, 99};
+    OK(pv_new(MOJOLEARN_EST_STACKINGCLASSIFIER, &a, &family, &state));
+    OK(mojolearn_estimator_folds(state, 0, train0, 4, bad_test, 4));
+    REFUSED(pv_fit_codes(family, state, PV_X, PV_N, PV_D, PV_Y, 2), "a fold row outside the fit's rows");
     OK(mojolearn_member_free(family, state));
     /* cv=1: :78 */
     pv_init(&a);
@@ -533,19 +610,46 @@ static void pv_multi_case(void) {
      * `_score_multi`, which is not Python's public score): a float32-sized tolerance */
     CHECK(fabs(score - r2) < 1e-5, "MultiOutputRegressor score %.17g, the uniform R^2 of its predict %.17g", score, r2);
     OK(mojolearn_member_free(family, state));
-    /* MultiOutputClassifier: refused by name until the host fit encodes each output's labels (c_pending) */
+    /* MultiOutputClassifier (lane p3-e0b: served): two outputs of numeric labels, each encoded on its own (output 0
+     * {10, 20}, output 1 {-2, 3}: the groups of PV_Y under two labelings); GaussianNB separates PV_X's two groups (as
+     * pv_calibrated_case reads), so predict answers each output's labels row by row, and classes_ lists each output's
+     * sorted labels (scikit-learn's MultiOutputClassifier.classes_) */
     int64_t f2 = -1;
     int64_t nb = pv_leaf(MOJOLEARN_EST_GAUSSIANNB, &f2);
     pv_init(&a);
     pv_est(&a, "estimator", nb);
-    REFUSED(pv_new(MOJOLEARN_EST_MULTIOUTPUTCLASSIFIER, &a, &family, &state), "MultiOutputClassifier (c_pending)");
-    CHECK(strstr(last_error(), "MultiOutputClassifier is not served yet") != NULL, "MultiOutputClassifier words: %s",
-          last_error());
+    OK(pv_new(MOJOLEARN_EST_MULTIOUTPUTCLASSIFIER, &a, &family, &state));
     OK(mojolearn_member_free(f2, nb));
+    double ylab[PV_N * 2];
+    for (int i = 0; i < PV_N; i++) {
+        ylab[i * 2] = PV_Y[i] ? 20.0 : 10.0;
+        ylab[i * 2 + 1] = PV_Y[i] ? -2.0 : 3.0;
+    }
+    OK(mojolearn_member_fit(family, state, PV_X, PV_N, PV_D, MOJOLEARN_DTYPE_F32, ylab, PV_N, 2, MOJOLEARN_DTYPE_F64,
+                            NULL, 0, MOJOLEARN_DTYPE_F32, MOJOLEARN_CLASSES_LABELS, 0, 0, NULL, 0, 0, 0, 0, NULL, NULL,
+                            NULL, NULL, NULL, NULL));
+    double got[PV_N * 2];
+    OK(pv_call(family, state, MOJOLEARN_OP_PREDICT, PV_X, PV_N, PV_D, got, 2, MOJOLEARN_DTYPE_F64));
+    for (int i = 0; i < PV_N * 2; i++)
+        CHECK(got[i] == ylab[i], "MultiOutputClassifier cell %d: %g, expected %g", i, got[i], ylab[i]);
+    int64_t result = 0, rows = 0, cols = 0, dtype = 0;
+    double classes[4];
+    int64_t counts[2];
+    OK(mojolearn_estimator_result(state, "classes_", &result));
+    OK(mojolearn_result_get(result, "classes_", classes, sizeof classes, MOJOLEARN_DTYPE_F64, &rows, &cols, &dtype));
+    OK(mojolearn_result_get(result, "class_counts", counts, sizeof counts, MOJOLEARN_DTYPE_I64, &rows, &cols, &dtype));
+    mojolearn_result_free(result);
+    CHECK(counts[0] == 2 && counts[1] == 2 && classes[0] == 10.0 && classes[1] == 20.0 && classes[2] == -2.0
+          && classes[3] == 3.0, "MultiOutputClassifier classes_ [%g %g] [%g %g]", classes[0], classes[1], classes[2],
+          classes[3]);
+    OK(mojolearn_member_free(family, state));
 }
 
 #ifdef MOJOLEARN_EST_KFOLD
-/* the fallback list, item 4: one of OUR splitters as cv (served by the Python admission as typed words): refused */
+/* the fallback list, item 4: one of OUR splitters as cv (lane p3-e0b: served, its spec read at construction and
+ * again at each fit while its handle lives): KFold() (5 unshuffled folds over the 8 rows: every train side holds both
+ * groups) under CalibratedClassifierCV over GaussianNB, which separates PV_X's groups; the same predict after the
+ * splitter's handle is freed (the construction's spec) */
 static void pv_splitter_case(void) {
     int64_t fk = -1, fs = -1, family = -1, state = 0;
     int64_t kfold = pv_leaf(MOJOLEARN_EST_KFOLD, &fk);
@@ -555,11 +659,25 @@ static void pv_splitter_case(void) {
     pv_est(&a, "estimator", nb);
     pv_est(&a, "cv", kfold);
     OK(pv_new(MOJOLEARN_EST_CALIBRATEDCLASSIFIERCV, &a, &family, &state));
-    REFUSED(pv_fit_codes(family, state, PV_X, PV_N, PV_D, PV_Y, 2), "a splitter state as cv");
-    CHECK(strstr(last_error(), "a splitter state given as cv is not served yet") != NULL, "splitter words: %s",
-          last_error());
-    OK(mojolearn_member_free(family, state));
+    OK(pv_fit_codes(family, state, PV_X, PV_N, PV_D, PV_Y, 2));
+    double proba[PV_N * 2];
+    OK(pv_call(family, state, MOJOLEARN_OP_PREDICT_PROBA, PV_X, PV_N, PV_D, proba, 2, MOJOLEARN_DTYPE_F64));
+    pv_rows_sum_one(proba, PV_N, 2, "calibrated over KFold");
+    int32_t pred[PV_N];
+    OK(pv_call(family, state, MOJOLEARN_OP_PREDICT, PV_X, PV_N, PV_D, pred, 1, MOJOLEARN_DTYPE_I32));
+    for (int i = 0; i < PV_N; i++)
+        CHECK(pred[i] == PV_Y[i], "calibrated over KFold row %d: %d, expected %d", i, pred[i], PV_Y[i]);
     OK(mojolearn_member_free(fk, kfold));
+    OK(pv_fit_codes(family, state, PV_X, PV_N, PV_D, PV_Y, 2));  /* the splitter freed: the construction's spec */
+    int32_t again[PV_N];
+    OK(pv_call(family, state, MOJOLEARN_OP_PREDICT, PV_X, PV_N, PV_D, again, 1, MOJOLEARN_DTYPE_I32));
+    CHECK(memcmp(pred, again, sizeof pred) == 0, "calibrated over a freed KFold: another predict");
+    /* calibrated_classifiers_: one fitted base per fold (ensemble=True), each a state the caller owns */
+    int64_t bases[8], base_families[8];
+    int64_t m = pv_handles(state, "calibrated_classifiers_", bases, base_families, 8);
+    CHECK(m == 5, "calibrated_classifiers_ count %lld, the 5 folds", (long long)m);
+    for (int64_t u = 0; u < m; u++) OK(mojolearn_member_free(base_families[u], bases[u]));
+    OK(mojolearn_member_free(family, state));
     OK(mojolearn_member_free(fs, nb));
 }
 #endif

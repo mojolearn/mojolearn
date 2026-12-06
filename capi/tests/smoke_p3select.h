@@ -131,9 +131,21 @@ static void sel_rfe_regressor_fit(float *kept, int64_t *ranking) {
                              MOJOLEARN_DTYPE_F32, NULL, 0, MOJOLEARN_DTYPE_F32, NULL, 0, 0, MOJOLEARN_DTYPE_F64, 0,
                              &r2));
     CHECK(r2 > 0.9999, "RFE score (R^2 of an exact fit) %g", r2);
-    REFUSED(mojolearn_estimator_attribute(MOJOLEARN_EST_RFE, state, "estimator_", NULL, 0, -1, &rows, &cols, &dtype),
-            "RFE.estimator_ (c_pending)");
+    /* lane p3-e0b: estimator_ is a RESULT (a NEW state the caller owns): the estimator fitted on the kept columns,
+     * so its predict on transform(X) is RFE's predict (RFE.predict = estimator_.predict(transform(X))), after RFE
+     * is freed */
+    int64_t result = 0, est = 0, est_family = -1;
+    OK(mojolearn_estimator_result(state, "estimator_", &result));
+    OK(mojolearn_result_get(result, "estimator_", &est, sizeof est, MOJOLEARN_DTYPE_I64, &rows, &cols, &dtype));
+    OK(mojolearn_result_get(result, "family", &est_family, sizeof est_family, MOJOLEARN_DTYPE_I64, &rows, &cols,
+                            &dtype));
+    mojolearn_result_free(result);
     OK(mojolearn_member_free(family, state));
+    float own[SELN];
+    OK(mojolearn_member_call(est_family, est, MOJOLEARN_OP_PREDICT, kept, SELN, 2, MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0,
+                             NULL, 0, MOJOLEARN_DTYPE_F32, own, SELN, 1, MOJOLEARN_DTYPE_F32, 0, NULL));
+    CHECK(memcmp(own, pred, sizeof own) == 0, "RFE.estimator_ on the kept columns predicts other bits than RFE");
+    OK(mojolearn_member_free(est_family, est));
 }
 
 static void sel_rfe_regressor_case(void) {

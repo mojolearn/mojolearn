@@ -35,7 +35,10 @@
  *               n_estimators; n_estimators=0 / 'abc', n_jobs=0, random_state=-1, max_samples=1.5,
  *               max_features=None, learning_rate=0.0: file:line beside each case)
  *   unserved    (audit p3-e1b) a base the C path does not serve is refused at CONSTRUCTION in the C library's words
- *               (a DecisionTreeRegressor under BaggingClassifier; criterion='poisson' under BaggingRegressor)
+ *               (a DecisionTreeRegressor under BaggingClassifier); (lane p3-e0b) criterion='poisson' under
+ *               BaggingRegressor is served: a negative target refused at fit in the forest door's words; the member
+ *               route's estimators_ (states the caller owns), estimators_features_ and fit_loop_; THE BATCHED ROUTE's
+ *               estimators_ refused in words
  *
  * One small part, serial by nature (its cases share one library load).
  */
@@ -160,8 +163,23 @@ static void bst_bag_cls_case(void) {
     CHECK(bst_attr_i64(MOJOLEARN_EST_BAGGINGCLASSIFIER, state, "n_features_in_") == BSTD,
           "BaggingClassifier n_features_in_");
     int64_t r = 0, c = 0, t = -1;
-    REFUSED(mojolearn_estimator_attribute(MOJOLEARN_EST_BAGGINGCLASSIFIER, state, "estimators_", NULL, 0, -1, &r, &c,
-                                          &t), "estimators_ (c_pending: nested states as handles)");
+    /* lane p3-e0b: THE BATCHED ROUTE (every feature, bootstrap=False: one forest of 5 trees) hands out no member
+     * states yet (refused in words); estimators_features_ is one all-columns list per tree (the Python PACK's
+     * `shared` list); fit_loop_ is (5 trees, milliseconds) */
+    int64_t result = 0;
+    REFUSED(mojolearn_estimator_result(state, "estimators_", &result), "estimators_ of THE BATCHED ROUTE");
+    CHECK(strstr(last_error(), "THE BATCHED ROUTE") != NULL, "batched estimators_ words: %s", last_error());
+    int64_t items = -1;
+    OK(mojolearn_estimator_attribute_items(MOJOLEARN_EST_BAGGINGCLASSIFIER, state, "estimators_features_", &items));
+    CHECK(items == 5, "BaggingClassifier estimators_features_ has %lld items, 5 trees", (long long)items);
+    int32_t cols[BSTD];
+    OK(mojolearn_estimator_attribute_item(MOJOLEARN_EST_BAGGINGCLASSIFIER, state, "estimators_features_", 4, cols,
+                                          (int64_t)sizeof cols, MOJOLEARN_DTYPE_I32, &r, &c, &t));
+    CHECK(r * c == BSTD, "estimators_features_[4] has %lld columns", (long long)(r * c));
+    for (int j = 0; j < BSTD; j++) CHECK(cols[j] == j, "estimators_features_[4][%d] = %d", j, cols[j]);
+    double loop[2] = {-1.0, -1.0};
+    CHECK(bst_attr_f64(MOJOLEARN_EST_BAGGINGCLASSIFIER, state, "fit_loop_", loop, 2) == 2, "fit_loop_ is two words");
+    CHECK(loop[0] == 5.0 && loop[1] >= 0.0, "BaggingClassifier fit_loop_ (%g, %g)", loop[0], loop[1]);
     /* a second fit of the same state: the same bits (one seed, one route) */
     bst_fit_codes(family, state);
     bst_proba(family, state, again);
@@ -195,7 +213,35 @@ static void bst_bag_nested_case(void) {
     for (int i = 0; i < BSTN && words == BSTN * 2; i++)
         CHECK(fabs(oob[2 * i] + oob[2 * i + 1] - 1.0) <= 1e-9, "oob_decision_function_ row %d sums to %g", i,
               oob[2 * i] + oob[2 * i + 1]);
+    /* lane p3-e0b: the member route's estimators_ (8 DecisionTreeClassifier states the caller owns, each fitted on
+     * the encoded y: its classes are the codes 0 and 1, the Python PACK's `_codes_list`), still predicting after the
+     * meta-estimator is freed; fit_loop_ counts the 8 members; estimators_features_ one list per member over every
+     * feature (max_features=1.0, bootstrap_features=False) */
+    double loop[2] = {-1.0, -1.0};
+    bst_attr_f64(MOJOLEARN_EST_BAGGINGCLASSIFIER, state, "fit_loop_", loop, 2);
+    CHECK(loop[0] == 8.0, "BaggingClassifier fit_loop_ members %g, expected 8", loop[0]);
+    int64_t items = -1;
+    OK(mojolearn_estimator_attribute_items(MOJOLEARN_EST_BAGGINGCLASSIFIER, state, "estimators_features_", &items));
+    CHECK(items == 8, "estimators_features_ has %lld items, expected 8", (long long)items);
+    int64_t result = 0, rows = 0, cols = 0, dtype = 0;
+    int64_t members[8], member_families[8];
+    OK(mojolearn_estimator_result(state, "estimators_", &result));
+    OK(mojolearn_result_get(result, "estimators_", members, sizeof members, MOJOLEARN_DTYPE_I64, &rows, &cols, &dtype));
+    CHECK(rows == 8, "BaggingClassifier estimators_ has %lld handles, expected 8", (long long)rows);
+    OK(mojolearn_result_get(result, "family", member_families, sizeof member_families, MOJOLEARN_DTYPE_I64, &rows,
+                            &cols, &dtype));
+    mojolearn_result_free(result);
     OK(mojolearn_member_free(family, state));
+    for (int u = 0; u < 8; u++) {
+        double p[BSTN * 2];
+        OK(mojolearn_member_call(member_families[u], members[u], MOJOLEARN_OP_PREDICT_PROBA, BST_X, BSTN, BSTD,
+                                 MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0, NULL, 0, MOJOLEARN_DTYPE_F32, p, BSTN, 2,
+                                 MOJOLEARN_DTYPE_F64, 0, NULL));
+        for (int i = 0; i < BSTN; i++)
+            CHECK(fabs(p[2 * i] + p[2 * i + 1] - 1.0) <= 1e-6, "estimators_[%d] predict_proba row %d sums to %g", u, i,
+                  p[2 * i] + p[2 * i + 1]);
+        OK(mojolearn_member_free(member_families[u], members[u]));
+    }
 #endif
 }
 
@@ -309,7 +355,9 @@ static void bst_bag_unserved_cases(void) {
         OK(mojolearn_member_free(family, state));
     OK(mojolearn_member_free(tf, tree));
 #ifdef MOJOLEARN_EST_BAGGINGREGRESSOR
-    /* a deviance criterion under BaggingRegressor: no target check on a bag's members */
+    /* a deviance criterion under BaggingRegressor (lane p3-e0b: served): a non-negative target fits; a negative one
+     * is refused by the members' target check in the forest door's words (core/forest_config_run.mojo
+     * `forest_target_check`, as the Python door checks each member's y) */
     const char *pk[1] = {"criterion"};
     int64_t pkk[1] = {MOJOLEARN_VALUE_TEXT};
     double pnn[1] = {0};
@@ -319,14 +367,19 @@ static void bst_bag_unserved_cases(void) {
     eii[0] = tree;
     family = -1;
     state = 0;
-    rc = mojolearn_estimator_new_with_handles(MOJOLEARN_EST_BAGGINGREGRESSOR, 1, ek, ekk, enn, eii, NULL, NULL, NULL,
-                                              &family, &state);
-    CHECK(rc != 0, "BaggingRegressor over DecisionTreeRegressor(criterion='poisson') was not refused at construction");
-    if (rc != 0)
-        CHECK(strstr(last_error(), "a deviance criterion") != NULL, "a poisson base's words: %s", last_error());
-    else
-        OK(mojolearn_member_free(family, state));
+    OK(mojolearn_estimator_new_with_handles(MOJOLEARN_EST_BAGGINGREGRESSOR, 1, ek, ekk, enn, eii, NULL, NULL, NULL,
+                                            &family, &state));
     OK(mojolearn_member_free(tf, tree));
+    float y[BSTN];
+    for (int i = 0; i < BSTN; i++) y[i] = (float)(1 + BST_Y[i]);
+    bst_fit_values(family, state, y);
+    y[3] = -1.0f;
+    REFUSED(mojolearn_member_fit(family, state, BST_X, BSTN, BSTD, MOJOLEARN_DTYPE_F32, y, BSTN, 1, MOJOLEARN_DTYPE_F32,
+                                 NULL, 0, MOJOLEARN_DTYPE_F32, 0, 0, 0, NULL, 0, 0, 0, 0, NULL, NULL, NULL, NULL, NULL,
+                                 NULL), "a negative target under criterion='poisson'");
+    CHECK(strstr(last_error(), "criterion='poisson' requires y >= 0 with a positive sum") != NULL,
+          "the poisson target words: %s", last_error());
+    OK(mojolearn_member_free(family, state));
 #endif
 #endif
 }
