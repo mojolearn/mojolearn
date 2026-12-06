@@ -215,7 +215,10 @@ def _view(values: List[Float32], rows: Int, cols: Int) -> MemberMatrix:
 
 def diffmap_export(call: _Call, embedding: List[Float32], eigenvalues: List[Float32], n: Int, fitted: Bool) raises:
     """A view of `embedding_` (FAMILY + 1) or `eigenvalues_` (FAMILY + 2), by name or by index (0, 1). An unfitted
-    map is refused in Python's words for the attribute. The slot owns the words until its next fit, import or free."""
+    map is refused as not fitted (Python's attribute read raises AttributeError there; NotFittedError is the C
+    path's word for every unfitted state, and it keeps the core's digest of an unfitted map refused, as
+    core/member_digest.mojo requires: an AttributeError would read as "the attribute does not exist for this fit").
+    The slot owns the words until its next fit, import or free."""
     if (call[].flags & MEMBER_EXPORT_OWN) != 0:
         return  # nothing borrowed: the state owns every array
     var block = call[].block
@@ -223,14 +226,13 @@ def diffmap_export(call: _Call, embedding: List[Float32], eigenvalues: List[Floa
         if block < 0 or block >= DIFFMAP_BLOCKS:
             raise Error("member ABI: a DiffusionMap member has two fitted blocks")
         block = DIFFMAP_BLOCK_EMBEDDING + block
+    if not fitted and (block == DIFFMAP_BLOCK_EMBEDDING or block == DIFFMAP_BLOCK_EIGENVALUES):
+        raise Error("NotFittedError: This DiffusionMap instance is not fitted yet. Call 'fit' with appropriate "
+                    + "arguments before using this estimator.")
     var k = len(eigenvalues)
     if block == DIFFMAP_BLOCK_EMBEDDING:
-        if not fitted:
-            raise Error("AttributeError: 'DiffusionMap' object has no attribute 'embedding_'")
         call[].dst = _view(embedding, n, k)
     elif block == DIFFMAP_BLOCK_EIGENVALUES:
-        if not fitted:
-            raise Error("AttributeError: 'DiffusionMap' object has no attribute 'eigenvalues_'")
         call[].dst = _view(eigenvalues, 1, k)
     else:
         raise Error("member ABI: a DiffusionMap member has no fitted block " + String(block))
