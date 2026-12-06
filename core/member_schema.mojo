@@ -119,6 +119,10 @@ struct SchemaAt(Copyable, Movable):
     var n_samples_fit: Int
     var classes: Int
     var input_y: Bool
+    # True only while the NEW words are packed before any data exists (`schema_words_on`, `schema_words_staged_on`):
+    # a read_when that reads the data (y given, X's rows) is not known yet, so a given value is READ and packed and
+    # its check waits for its stage, where the condition is known (`_read_when`; lane AUDIT-CFIX)
+    var packing: Bool
 
     def __init__(out self):
         self.n_samples = -1
@@ -126,6 +130,7 @@ struct SchemaAt(Copyable, Movable):
         self.n_samples_fit = -1
         self.classes = -1
         self.input_y = False
+        self.packing = False
 
 
 def schema_find(name: String) -> Int:
@@ -382,6 +387,27 @@ def _cond(e: SchemaEstimator, which: Int, finals: List[SchemaValue], at: SchemaA
                 break
         held.append(answer)
     return held[which]
+
+
+def _read_when(e: SchemaEstimator, which: Int, finals: List[SchemaValue], at: SchemaAt) -> Bool:
+    """Whether a parameter whose `read_when` is cond `which` is read. At a stage: the cond itself. While the NEW
+    words are PACKED (`at.packing`, before any data): the cond with its data leaves taken as holding (y given, X's
+    rows above any count), so a value the caller GAVE reaches the member's words whenever the data could make it
+    read, as the Python door packs it at the fit that reads it; the check of that value stays at its stage, under
+    the cond as the data makes it (lane AUDIT-CFIX). The members read such words only when the data condition holds
+    (UMAP's target words 16 .. 18 only with a y, core/manifold_member.mojo `_target`; QuantileTransformer's seed
+    words 4 / 5 only when the fit subsamples, core/prep_member.mojo `_quantile_fit`), so no fit without that data
+    changes. Before this, a C / Mojo API caller's target_metric='l2' and a subsampling random_state were packed as
+    their defaults and never seen (UMAP refused its y; QuantileTransformer subsampled with seed 0).
+    Cost: one more cond walk per such parameter at construction (four parameters in the table), none elsewhere."""
+    if _cond(e, which, finals, at):
+        return True
+    if not at.packing:
+        return False
+    var later = at.copy()
+    later.input_y = True
+    later.n_samples = 9223372036854775807
+    return _cond(e, which, finals, later)
 
 
 def _cond_leaf(e: SchemaEstimator, which: Int, finals: List[SchemaValue], at: SchemaAt) -> Bool:
@@ -717,7 +743,7 @@ def _kind_phase(e: SchemaEstimator, j: Int, value_in: SchemaValue, finals: List[
     scalar-as-list reading, the kind text, then the refuse_when conditions. Python reads the value the same way
     at every later stage, so the value phase calls this again with `validate` False for the read value."""
     ref p = e.params[j]
-    if p.read_when >= 0 and not _cond(e, p.read_when, finals, at):
+    if p.read_when >= 0 and not _read_when(e, p.read_when, finals, at):
         if (given and p.unread_text.byte_length() > 0 and _differs(value_in, p.default_value)):
             _ = _refuse(validate, schema_format_at(p.unread_text, value_in, e, finals, at))
             return _Read(False, True, value_in.copy())
@@ -1602,6 +1628,7 @@ def schema_words_on(e: SchemaEstimator, keys: List[String], values: List[SchemaV
     var finals = _finals(e, given, values)
     var sink = _layout(e)
     var at = SchemaAt()
+    at.packing = True  # no data yet: a read_when on the data reads a given value (`_read_when`)
     for j in range(len(e.params)):  # small-loop(the estimator's parameters)
         _ = _param(e, j, finals[j], finals, at, sink, False, False, _PHASE_ALL, True)
     _finish(e, sink)
@@ -1632,6 +1659,7 @@ def schema_words_staged_on(e: SchemaEstimator, keys: List[String], values: List[
     # in Python; a GPU library's None is its GPU), resolved by core/member_route_rule.mojo
     sink.device = DEVICE_INSTALL
     var at = SchemaAt()
+    at.packing = True  # no data yet: a read_when on the data reads a given value (`_read_when`)
     for j in range(len(e.params)):  # small-loop(the estimator's parameters, once per construction)
         var keep_words = len(sink.words)
         var keep_aux = len(sink.aux)

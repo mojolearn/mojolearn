@@ -327,6 +327,7 @@ struct SchemaParam(Copyable, Movable):
     var truncate_stage: Int    # C11: -1, or the stage at which Python's int() of the value is taken
     var truncate_after: Int    #      and the param index it is taken after (-1: at the param's place)
     var read_when: Int         # C10: -1, or a cond index: when it is false the DEFAULT is packed, the value unread
+                               #      (a cond on the data packs a given value at construction: member_schema `_read_when`)
     var unread_text: String    #      ... except a value that differs from the default, refused with this text
     var range_when: Int        # C10: -1, or a cond index gating the range (min / max / nan / finite) only
     var gates: List[SchemaGate]  # C10: "when" entries

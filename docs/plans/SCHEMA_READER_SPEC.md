@@ -369,6 +369,10 @@ silently wrong words.
     DEFAULT is packed and the given value is never examined, EXCEPT `unread_text`: when the cond is false and the
     value `differs_from_default`, refused with unread_text at the param's place (SVC degree under kernel 'rbf':
     3.0 passes, "3" and True refused: Ab.N4; bindings/svc_kernel_params_unpack.mojo:109-133).
+    A cond on the DATA (`input` y, `below_rows`) is not known when the NEW words are packed (construction): there
+    the value the caller gave is read and packed (its data leaves taken as holding), and its checks run at its
+    stage under the cond as the data makes it (lane AUDIT-CFIX: UMAP target_metric / target_n_neighbors /
+    target_weight, QuantileTransformer random_state; core/member_schema.mojo `_read_when`).
   * range_when: only the range (min / max / nan / finite) is gated (RNN validation_fraction with early_stopping:
     xseq_neural_native_door.mojo:369; ALS cg_steps with use_cg).
   * when: each entry adds its checks only when its "if" holds (LogisticRegression l1_ratio under penalty

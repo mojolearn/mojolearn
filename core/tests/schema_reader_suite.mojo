@@ -15,8 +15,9 @@ from core.member_schema_types import (
     SCHEMA_VALUE_DICT,
     SCHEMA_NUMBER, SCHEMA_NUMBERS, SCHEMA_ARRAY, SCHEMA_UNION, SCHEMA_ENUM, SCHEMA_IGNORED, SCHEMA_TRUTHY,
     SCHEMA_PACK_WORD, SCHEMA_PACK_WORDS, SCHEMA_PACK_MATRIX_WORDS,
-    SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT_XY, SCHEMA_STAGE_CALL,
-    SCHEMA_COND_IN, SCHEMA_COND_NONE, SCHEMA_COND_GT, SCHEMA_COND_ANY, SCHEMA_COND_ALL,
+    SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT_XY, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_CALL,
+    SCHEMA_COND_IN, SCHEMA_COND_NONE, SCHEMA_COND_GT, SCHEMA_COND_ANY, SCHEMA_COND_ALL, SCHEMA_COND_INPUT_Y,
+    SCHEMA_COND_BELOW_ROWS,
     SCHEMA_ACCEPT_SPELLING, SCHEMA_ACCEPT_NUMBER, SCHEMA_FORM_WORD_CODE, SCHEMA_FORM_WORD_VALUE,
 )
 from core.trees_dart_words import dart_schema_finish
@@ -400,7 +401,63 @@ def dict_unserved_case() raises:
              "a dict class_weight on the C path: " + raised)
 
 
+def read_when_data_case() raises:
+    """C10 / C11 (lane AUDIT-CFIX): a parameter read only when the fit is given y (UMAP's target_metric, word 16,
+    core/schema/manifold.json) packs the value the caller GAVE into the NEW words at construction, before any data
+    exists (the member reads the word only with a y: core/manifold_member.mojo `_target`), while its check stays at
+    its stage under the cond: refused at fit_data with y, silent without. A parameter read only below X's rows
+    (QuantileTransformer's random_state under subsample, core/schema/prep.json) packs its given value too."""
+    var e = SchemaEstimator(String("UMAP"), 0, 0, 2)
+    e.conds.append(SchemaCond(SCHEMA_COND_INPUT_Y, -1))
+    var t = SchemaParam(String("target_metric"), SCHEMA_ENUM)
+    var spellings: List[String] = ["categorical", "l2"]
+    t.spellings = spellings^
+    var codes: List[Float64] = [0.0, 1.0]
+    t.codes = codes^
+    t.enum_text = String("target_metric={repr} is not implemented")
+    t.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("categorical"))
+    t.pack = SCHEMA_PACK_WORD
+    t.index = 0
+    t.stage = SCHEMA_STAGE_FIT_DATA
+    t.read_when = 0
+    e.params.append(t^)
+    var s = SchemaParam(String("subsample"), SCHEMA_IGNORED)
+    s.default_value = SchemaValue(SCHEMA_VALUE_INT, 5.0, String(""))
+    s.stage = SCHEMA_STAGE_CONSTRUCT
+    e.params.append(s^)
+    var below = SchemaCond(SCHEMA_COND_BELOW_ROWS, 1)
+    e.conds.append(below^)
+    var r = SchemaParam(String("random_state"), SCHEMA_NUMBER)
+    r.default_value = SchemaValue(SCHEMA_VALUE_INT, 0.0, String(""))
+    r.pack = SCHEMA_PACK_WORD
+    r.index = 1
+    r.stage = SCHEMA_STAGE_FIT_XY
+    r.read_when = 1
+    e.params.append(r^)
+    var keys: List[String] = ["target_metric", "random_state"]
+    var values = List[SchemaValue]()
+    values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("l2")))
+    values.append(SchemaValue(SCHEMA_VALUE_INT, 42.0, String("")))
+    var packed = schema_words_staged_on(e, keys, values)
+    _require(packed.words[0] == 1.0, "target_metric='l2' was not packed at construction (word 0 = "
+             + String(packed.words[0]) + ")")
+    _require(packed.words[1] == 42.0, "random_state=42 was not packed at construction (word 1 = "
+             + String(packed.words[1]) + ")")
+    packed = schema_words_on(e, keys, values)
+    _require(packed.words[0] == 1.0 and packed.words[1] == 42.0, "schema_words_on packs the given values too")
+    # the check stays under its cond: a bad target_metric is refused at fit_data with y, silent without
+    values[0] = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("cosine"))
+    var with_y = SchemaAt()
+    with_y.input_y = True
+    _refuses(e, keys, values, SCHEMA_STAGE_FIT_DATA, with_y, String("target_metric='cosine' is not implemented"))
+    _refuses(e, keys, values, SCHEMA_STAGE_FIT_DATA, SchemaAt(), String(""))
+    # a refused value packs its default on the staged path
+    packed = schema_words_staged_on(e, keys, values)
+    _require(packed.words[0] == 0.0, "a refused target_metric packs its default")
+
+
 def run_checks() raises:
+    read_when_data_case()
     numeric_string_case()
     str_sequence_case()
     array_case()
