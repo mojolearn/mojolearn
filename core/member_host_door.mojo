@@ -88,7 +88,7 @@ from core.member_schema_state import (
     MemberSchemaRecord, MemberSchemaPeek, member_schema_state_put, member_schema_state_get, member_schema_state_peek,
     member_schema_state_refusal, member_schema_state_drop,
 )
-from core.member_score import member_score_accuracy, member_score_r2
+from core.member_score import member_score_accuracy, member_score_r2, member_score_r2_weighted
 from core.member_route_resolve import member_route_refusal, member_route_serves
 from core.member_labels import (
     MemberLabels, MEMBER_CLASSES_LABELS, member_labels_encode, member_labels_put, member_labels_get,
@@ -102,6 +102,7 @@ from core.member_schema_types import (
     SchemaValue, SchemaEstimator, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT_XY,
     SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_X, SCHEMA_STAGE_CALL, SCHEMA_INPUT_Y_LABELS, SCHEMA_VALUE_TEXT,
     SCHEMA_VALUE_NONE, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_INT, SCHEMA_SCORE_MEMBER, SCHEMA_SCORE_ACCURACY,
+    SCHEMA_SCORE_R2,
 )
 from core.member_schema_table import schema_estimator, schema_estimator_name
 from core.member_route_resolve import member_route
@@ -603,10 +604,21 @@ def _score_composed(plan: MemberPlan, mut call: MemberCall, peek: MemberSchemaPe
         var y = call.y
         if y.stride != targets or y.offset != 0:
             raise Error("ValueError: mojolearn core: " + est + ".score takes y as dense rows")
+        if peek.score == SCHEMA_SCORE_R2 and targets != 1:
+            # SVR / GPR / SVGP's door scores one target (its `_r2_sums_of` program is single-output)
+            raise Error("ValueError: mojolearn core: " + est + ".score takes y as one target, got " + String(targets)
+                + " columns")
         var predicted = List[Float32](unsafe_uninit_length=rows * targets)
         predict.dst = MemberMatrix(Int(predicted.unsafe_ptr()), rows, targets, MEMBER_F32)
         _ = member_call(plan.member, MEMBER_OP_PREDICT, predict)
-        call.value = member_score_r2(y.data, Int(predicted.unsafe_ptr()), rows, targets)
+        # the door's own program for the class (core/member_score.mojo module note): bits equal on the column
+        var weights = 0
+        if call.weights.given() and call.weights.dense_host(MEMBER_F32):
+            weights = call.weights.data
+        if peek.score == SCHEMA_SCORE_R2:
+            call.value = member_score_r2(y.data, Int(predicted.unsafe_ptr()), rows)
+        else:
+            call.value = member_score_r2_weighted(y.data, Int(predicted.unsafe_ptr()), rows, targets, weights)
         _ = len(predicted)
     _ = len(x_held)  # read through the views above: keep them alive past the metric
     _ = len(y_held)

@@ -1,105 +1,104 @@
 # SPDX-License-Identifier: Apache-2.0
-"""SCORE THROUGH PREDICT AND A METRIC, IN CORE (lane SCHEMA-READER, 2026-12-06; docs/plans/SCHEMA_READER_SPEC.md C25):
-the metric a Python `score` computes from its own `predict`, for an estimator whose member publishes no
-MEMBER_OP_SCORE (core/member_host_door.mojo `member_host_apply` runs PREDICT into a core buffer, then one of these):
+"""SCORE THROUGH PREDICT AND A METRIC, IN CORE (lane SCHEMA-READER, 2026-12-06; docs/plans/SCHEMA_READER_SPEC.md C25;
+lane AUDIT-READER: each metric is now THE PROGRAM THE PYTHON DOOR RUNS, so the C path's score has the door's bits on
+the same column): the metric a Python `score` computes from its own `predict`, for an estimator whose member
+publishes no MEMBER_OP_SCORE (core/member_host_door.mojo `_score_composed` runs PREDICT into a core buffer, then one
+of these):
 
-  member_score_accuracy(y_codes, pred_codes, n)   the fraction of equal class codes (a label the fit did not see is
-                                                  code -1, which no prediction equals: scikit-learn's miss;
-                                                  bindings/classical_labels_door.mojo `labels_score_from_codes`)
-  member_score_r2(y, pred, rows, cols)            R^2 of float32 targets and predictions in float64: y's column mean
-                                                  rounded to float32 (the doors' "y mean (Float32 column)"), SS_res
-                                                  and SS_tot in binary64; a constant column scores 1.0 when predicted
-                                                  exactly, else 0.0 (bindings/svc_kernel_svr_pack.mojo
-                                                  `svr_score_pack`); several targets: their uniform average
+  member_score_accuracy(y_codes, pred_codes, n)   the fraction of equal class codes: an exact integer count over
+                                                  n, so any fold gives the door's bits (a label the fit did not see
+                                                  is code -1, which no prediction equals: scikit-learn's miss;
+                                                  bindings/classical_labels_door.mojo:1826 `labels_score_from_codes`)
+  member_score_r2(y, pred, rows)                  "r2": SVR / GPR / SVGP's R^2: the `_Reg` / `_r2_sums_of` program
+                                                  (core/linear_score_program.mojo LinearR2Layout, built by
+                                                  core/gp_native_score.mojo `gpr_score_program`) on the x_metrics
+                                                  program image, then the doors' constant-target rule
+                                                  (`gp_r2_value`: 1.0 when SS_tot and SS_res are 0, 0.0 when only
+                                                  SS_tot is): bindings/svc_common_door.mojo:29 `svc_r2_sums` +
+                                                  bindings/svc_kernel_svr_pack.mojo:24 `svr_score_pack`,
+                                                  bindings/gp_score_boundary_door.mojo:46 `gpr_score_result`
+  member_score_r2_weighted(y, pred, rows, cols, w) "r2_weighted": KernelRidge's RegressorScoreMixin score
+                                                  (bindings/kernel_methods_native_door.mojo:218 -> bindings/
+                                                  mcls_cluster_door.mojo:645 `_r2`): one target, uniform average,
+                                                  force_finite: the R^2 table's host bodies MR_R2 / MR_R2_WEIGHTED
+                                                  (metrics/host/r2_entry_host.mojo `_r2_value` /
+                                                  `_r2_weighted_value`, float32 answers widened as the door returns
+                                                  them); several targets: REG_R2 of the x_metrics program, uniform
+                                                  average, force_finite (core/metrics_reg_run.mojo
+                                                  `reg_metric_options_run`, the door's `_reg_metric_finite`)
 
-The C call carries no sample weights, so "accuracy" and "r2_weighted" are the unweighted forms (scikit-learn's
-sample_weight=None). FIXED FOLD ORDER: each sum is taken over fixed chunks of 4096 rows, the chunks split over the
-host's cores (`host_parallelize`), and the chunk partials are added in chunk order, so the value does not depend on
-the core count (bits change against the doors' x_metrics program, whose fold order differs: the C path's score is
-its own column, identical across vendors). Accuracy counts integers: exact in any order.
+THE IMAGE: the x_metrics program and the R^2 table run on their HOST bodies here (x_metrics/descriptor_host.mojo
+`metrics_program_host_v1`). A GPU library's Python door runs the same programs on its device image; the x_metrics
+contract is the same bits on every column, so the host body gives the door's value (no fold order of our own).
 
-Cost: one pass over y and the predictions per score call (the door's own pass), never per row of a fit.
+Cost: one program run per score call (the door's own), never per row of a fit. The programs split their passes over
+the host's cores themselves.
 """
+from core.gp_native_score import gpr_score_program, gp_r2_value
+from core.arena_prog_run import MetricRoute
+from core.metrics_reg_run import reg_metric_options_run, REG_R2, REG_MO_UNIFORM
+from x_metrics.descriptor_host import metrics_program_host_v1
+from metrics.host.r2_entry_host import _r2_value, _r2_weighted_value
 from core.host_parallel import host_parallelize
 
 comptime _CHUNK = 4096
-comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
 comptime _I32P = MutPointer[Int32, MutUntrackedOrigin]
-comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
 
 
 def member_score_accuracy(y_codes: Int, pred_codes: Int, n: Int) raises -> Float64:
-    """The fraction of rows whose predicted code equals y's (module note): int32 words at the two addresses."""
+    """The fraction of rows whose predicted code equals y's (module note): int32 words at the two addresses. The
+    count is an exact integer (fixed chunks of rows split over the host's cores, the partial counts added in chunk
+    order), divided once in float64, as the door's count program divides it."""
     if n <= 0:
-        raise Error("ValueError: mojolearn core: a score needs at least one row")
+        raise Error("ValueError: Found array with 0 sample(s) (shape=(0,)) while a minimum of 1 is required.")
     var tasks = (n + _CHUNK - 1) // _CHUNK
-    var counts = List[Int64](length=tasks, fill=Int64(0))
-    var yp = _I32P(unsafe_from_address=y_codes)
-    var pp = _I32P(unsafe_from_address=pred_codes)
-    var cp = rebind[MutPointer[Int64, MutUntrackedOrigin]](counts.unsafe_ptr())
+    var counts = List[Int](length=tasks, fill=0)
+    var hits = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=Int(counts.unsafe_ptr()))
+    var truth = _I32P(unsafe_from_address=y_codes)
+    var codes = _I32P(unsafe_from_address=pred_codes)
 
-    def _task(t: Int) {imm yp, imm pp, imm cp, imm n}:
-        var lo = t * _CHUNK
-        var hi = min(lo + _CHUNK, n)
-        var hit = Int64(0)
-        for i in range(lo, hi):  # native scoring: this chunk's rows
-            if yp[i] == pp[i]:
-                hit += 1
-        cp.unsafe_store(t, hit)
+    def task(worker: Int) {imm hits, imm truth, imm codes, imm n}:
+        var begin = worker * _CHUNK
+        var end = min(begin + _CHUNK, n)
+        var count = 0
+        for r in range(begin, end):
+            if truth[r] == codes[r]:
+                count += 1
+        hits[worker] = count
 
-    host_parallelize(_task, tasks)
-    var total = Int64(0)
-    for t in range(tasks):  # driver-loop: over the fixed chunks' partials
-        total += counts[t]
+    host_parallelize(task, tasks)
+    var total = 0
+    for worker in range(tasks):  # driver-loop: over the fixed chunks' partial counts
+        total += counts[worker]
     _ = counts^
-    return Float64(Int(total)) / Float64(n)
+    return Float64(total) / Float64(n)
 
 
-def _column_sums(y: Int, pred: Int, rows: Int, cols: Int, col: Int, mean: Float64,
-                 square_mode: Int) -> Float64:
-    """Σ over rows of (y - pred)^2 (`square_mode` 0), (y - mean)^2 (1) or y (2) of column `col`, in float64, over
-    fixed chunks added in chunk order (module note)."""
-    var tasks = (rows + _CHUNK - 1) // _CHUNK
-    var partials = List[Float64](length=tasks, fill=0.0)
-    var yp = _F32P(unsafe_from_address=y)
-    var pp = _F32P(unsafe_from_address=pred)
-    var sp = rebind[_F64P](partials.unsafe_ptr())
-
-    def _task(t: Int) {imm yp, imm pp, imm sp, imm rows, imm cols, imm col, imm mean, imm square_mode}:
-        var lo = t * _CHUNK
-        var hi = min(lo + _CHUNK, rows)
-        var acc = 0.0
-        for i in range(lo, hi):  # native scoring: this chunk's rows
-            var v = Float64(yp[i * cols + col])
-            if square_mode == 0:
-                var d = v - Float64(pp[i * cols + col])
-                acc += d * d
-            elif square_mode == 1:
-                var d = v - mean
-                acc += d * d
-            else:
-                acc += v
-        sp.unsafe_store(t, acc)
-
-    host_parallelize(_task, tasks)
-    var total = 0.0
-    for t in range(tasks):  # driver-loop: over the fixed chunks' partials, in chunk order
-        total += partials[t]
-    _ = partials^
-    return total
+def member_score_r2(y: Int, pred: Int, rows: Int) raises -> Float64:
+    """"r2" (module note): one float32 target and its float32 predictions at the two addresses, `rows` each."""
+    if rows <= 0:
+        raise Error("ValueError: Found array with 0 sample(s) (shape=(0,)) while a minimum of 1 is required.")
+    var scalar = List[Float32](length=1, fill=0.0)  # the program's scalar input word (gpr_score_program's)
+    var program = gpr_score_program(y, pred, Int(scalar.unsafe_ptr()), rows)
+    var sums = program.run(metrics_program_host_v1, False)
+    _ = len(scalar)  # copied into the program's arena above: named again past it
+    _ = program
+    return gp_r2_value(sums)
 
 
-def member_score_r2(y: Int, pred: Int, rows: Int, cols: Int) raises -> Float64:
-    """R^2 of float32 rows x cols targets and predictions (module note), the uniform average over the columns."""
-    if rows <= 0 or cols <= 0:
-        raise Error("ValueError: mojolearn core: a score needs at least one row")
-    var total = 0.0
-    for c in range(cols):  # driver-loop: over the targets (a handful)
-        var mean = Float64(Float32(_column_sums(y, pred, rows, cols, c, 0.0, 2) / Float64(rows)))
-        var ss_res = _column_sums(y, pred, rows, cols, c, mean, 0)
-        var ss_tot = _column_sums(y, pred, rows, cols, c, mean, 1)
-        if ss_tot == 0.0:
-            total += 1.0 if ss_res == 0.0 else 0.0
-        else:
-            total += 1.0 - ss_res / ss_tot
-    return total / Float64(cols)
+def member_score_r2_weighted(y: Int, pred: Int, rows: Int, cols: Int, weights: Int) raises -> Float64:
+    """"r2_weighted" (module note): `cols` float32 targets row-major and the predictions, `weights` the float32
+    sample weights' address (0: none)."""
+    if rows <= 0:
+        raise Error("ValueError: Found array with 0 sample(s) (shape=(0,)) while a minimum of 1 is required.")
+    if cols <= 1:
+        if weights != 0:
+            return Float64(_r2_weighted_value(y, pred, weights, rows))
+        return Float64(_r2_value(y, pred, rows))
+    var route = MetricRoute(metrics_program_host_v1, False, False)
+    var per_output = List[Float64]()
+    var warn = 0
+    var nan = Float64(0.0)
+    nan = nan / nan
+    return reg_metric_options_run(route, REG_R2, y, pred, rows, cols, weights, REG_MO_UNIFORM, True, nan, False,
+                                  String(""), per_output, warn)
