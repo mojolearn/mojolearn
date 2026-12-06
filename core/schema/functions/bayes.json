@@ -79,7 +79,7 @@
       "dims": {"m": {"int": 0}, "n": {"int": 1}, "k": {"int": 2}},
       "result_object": true,
       "arrays": [
-        {"name": "data", "role": "data", "dtypes": ["F64"], "cast": "F64", "shape": "[m,n,k]", "pack": {"address": 0}, "shape_text": "ValueError: mojolearn.bayes.summary: data must have shape (chain, draw, *shape)", "doc": "The draws, (chains, draws, parameters) in C order (the parameter axes flattened). Python reports one array under the name 'x'."}
+        {"name": "data", "role": "data", "dtypes": ["F64"], "cast": "F64", "shape": "[m,n,k]", "pack": {"address": 0}, "shape_text": "ValueError: mojolearn.bayes.summary: x must have shape (chain, draw, *shape)", "doc": "The draws, (chains, draws, parameters) in C order (the parameter axes flattened). Python reports one array under the name 'x' (bindings/bayes_diag_door.mojo:297-299), so do the refusals."}
       ],
       "params": [
         {"name": "var_names", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", "", ""], "refuse_when": [{"if": {"param": "var_names", "none": false}, "text": "ValueError: mojolearn.bayes.summary: var_names selects keys of a dict of arrays; leave it None for one array"}], "stage": "fit", "value": "list|tuple|str|None", "doc": "The keys of a dict of arrays; C takes one array a call, so only None."},
