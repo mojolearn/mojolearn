@@ -123,6 +123,15 @@ comptime SCALER_BLOCK_STATS = MEMBER_BLOCK_FAMILY
 comptime SCALER_BLOCK_SEEN = MEMBER_BLOCK_FAMILY + 1
 #: StandardScaler's exact int64 per-feature counts (seen kind SCALER_SEEN_INT_ROW).
 comptime SCALER_BLOCK_COUNTS = MEMBER_BLOCK_FAMILY + 2
+# EXPORT-ONLY views of the state's own NEW words (lane M-NB, the Python attributes the C path lacked; never saved,
+# imported or in the block index, so a save / load is unchanged): the words the Python PACK publishes as fitted
+# attributes (bindings/scaler_minmax_public_door.mojo `_pack_views`, bindings/scaler_standard_public_door.mojo):
+#: the whole NEW words, float64 1 x SCALER_PARAM_COUNT (MinMaxScaler clip_ = word 1, as a bool)
+comptime SCALER_BLOCK_WORDS = MEMBER_BLOCK_FAMILY + 3
+#: word 5, float64 1 x 1: numeric_mode_ (1 identical, 0 fast: the schema's mode_word)
+comptime SCALER_BLOCK_MODE = MEMBER_BLOCK_FAMILY + 4
+#: words 3 .. 4, float64 1 x 2: MinMaxScaler feature_range_ (as rounded to float32 at admission)
+comptime SCALER_BLOCK_RANGE = MEMBER_BLOCK_FAMILY + 5
 comptime SCALER_ROUTE_DIRECT = 1
 #: `route.flags` bit (lane vdf-scope-neural2): `route.fifth` is the GPU
 #: image's preprocessing member store (the bit core/seq_member_rows.mojo reads).
@@ -717,6 +726,16 @@ def _export(slot: _Slot, call: _Call) raises:
         call[].dst = MemberMatrix(Int(slot[].seen.unsafe_ptr()), 1, len(slot[].seen))
     elif block == SCALER_BLOCK_COUNTS and standard:
         call[].dst = MemberMatrix(Int(slot[].counts.unsafe_ptr()), 1, len(slot[].counts), MEMBER_I64)
+    elif (block == SCALER_BLOCK_WORDS or block == SCALER_BLOCK_MODE or (block == SCALER_BLOCK_RANGE and not standard)) and (
+            len(slot[].words) == SCALER_PARAM_COUNT):
+        # the NEW words' views (lane M-NB; note at SCALER_BLOCK_WORDS): no copy, valid while the state lives
+        var base = Int(slot[].words.unsafe_ptr())
+        if block == SCALER_BLOCK_WORDS:
+            call[].dst = MemberMatrix(base, 1, SCALER_PARAM_COUNT, MEMBER_F64)
+        elif block == SCALER_BLOCK_MODE:
+            call[].dst = MemberMatrix(base + 5 * size_of[Float64](), 1, 1, MEMBER_F64)
+        else:
+            call[].dst = MemberMatrix(base + 3 * size_of[Float64](), 1, 2, MEMBER_F64)
     else:
         raise Error("member ABI: a " + _name(slot) + " member has no fitted block " + String(block))
     call[].block = block

@@ -145,6 +145,7 @@ from core.member_abi import (
     MEMBER_FAMILY_QUERY,
     MEMBER_CAN_FIT, MEMBER_CAN_PREDICT, MEMBER_CAN_PREDICT_PROBA, MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT,
     MEMBER_CAN_SAMPLE_WEIGHT, MEMBER_CAN_CLASSIFIER, MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE, MEMBER_GIL_DOOR,
+    MEMBER_CAN_PARTIAL_FIT,
     MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE,
     member_publish, member_call_from_spans, member_unsupported,
 )
@@ -190,6 +191,13 @@ comptime NB_BLOCK_FEATURE_COUNT = MEMBER_BLOCK_FAMILY + 8
 comptime NB_BLOCK_W = MEMBER_BLOCK_FAMILY + 9
 comptime NB_BLOCK_BIAS = MEMBER_BLOCK_FAMILY + 10
 comptime NB_BLOCK_CATEGORIES = MEMBER_BLOCK_FAMILY + 11
+# CategoricalNB's two LIST attributes (lane M-NB, C_LIBRARY_PASS3_SPEC.md 2.3 / 9.1 D12; core/schema/naive_bayes.json
+# category_count_ and feature_log_prob_ with "list": {"count_at": 0, "step": 2}): EXPORT only, never saved or
+# imported, not in the kind's block index (`_block_at`). Item j of category_count_ is block NB_BLOCK_CAT_ITEMS + 2j,
+# item j of feature_log_prob_ NB_BLOCK_CAT_ITEMS + 2j + 1: a VIEW (no copy) of feature j's classes x n_categories_[j]
+# words of `_cc` / `_flp` ((features x classes) x cmax, row stride cmax), the door's `_cat_blocks`
+# (bindings/member_naive_bayes_boundary_door.mojo:261: per feature j, row k from word (j * K + k) * cmax).
+comptime NB_BLOCK_CAT_ITEMS = MEMBER_BLOCK_FAMILY + 12
 comptime NB_GAUSSIAN_SCALARS = 3
 comptime NB_DISCRETE_SCALARS = 2
 comptime NB_CATEGORICAL_SCALARS = 3
@@ -265,8 +273,8 @@ comptime NB_CSR_DENSIFY = 1.0
 comptime NB_OP_CSR_DENSE = 164
 
 # MEMBER_OP_PARTIAL_FIT (GaussianNB, wave 4g; MultinomialNB / BernoulliNB /
-# ComplementNB / CategoricalNB, wave 4i; default off: no MEMBER_CAN_PARTIAL_FIT bit, the public
-# doors call it; lane typed-core-L2), family-local
+# ComplementNB / CategoricalNB, wave 4i; the public doors call it; lane typed-core-L2; answered as
+# MEMBER_CAN_PARTIAL_FIT since lane M-NB, which serves it through the C library), family-local
 # `call.block`: NB_PARTIAL_CODES, y is the door's walk's int32 class codes;
 # 1 + k, y is the raw label words of lab_load kind k (int32 words) and `dst`
 # the K exact ascending float32 class words, looked up on the device (the
@@ -531,8 +539,11 @@ def _capabilities(flags: Int) -> Int:
     # core/prep_classify_prog_run.mojo imports std.python. The store has
     # its own lock (`shared_slot_lock`). NOT `MEMBER_GIL_FREE`: the x_prep
     # transports behind the route are not traced for parallel workers.
+    # MEMBER_CAN_PARTIAL_FIT (lane M-NB, 2026-12-06): every kind serves PARTIAL_FIT (NB_PARTIAL_CODES), and the C
+    # library serves partial_fit with its classes= (core/member_partial_classes.mojo). Read only by a META's
+    # `needs: partial_fit` check (core/member_schema.mojo `schema_need_mask`); no door reads the bit (rg, wave 1).
     var mask = (MEMBER_CAN_FIT | MEMBER_CAN_PREDICT | MEMBER_CAN_PREDICT_PROBA | MEMBER_CAN_EXPORT
-                | MEMBER_CAN_IMPORT | MEMBER_CAN_SAMPLE_WEIGHT | MEMBER_CAN_CLASSIFIER
+                | MEMBER_CAN_IMPORT | MEMBER_CAN_SAMPLE_WEIGHT | MEMBER_CAN_CLASSIFIER | MEMBER_CAN_PARTIAL_FIT
                 | MEMBER_GIL_DOOR)
     if (flags & NB_ROUTE_DEV_STORE) != 0 and (flags & NB_ROUTE_RANGES) != 0:
         mask |= MEMBER_CAN_SCOPE
@@ -1776,6 +1787,30 @@ def _block_words(slot: _Slot, block: Int) -> Int:
     return len(slot[].bias)
 
 
+def _cat_item_view(slot: _Slot, block: Int) raises -> MemberMatrix:
+    """One item of CategoricalNB's category_count_ (even offset from NB_BLOCK_CAT_ITEMS) or feature_log_prob_ (odd):
+    feature j's classes x n_categories_[j] float32 words of `_cc` / `_flp`, a view with row stride cmax (the note at
+    NB_BLOCK_CAT_ITEMS). A feature outside the fit is refused in words; a block a scoring state does not hold
+    (NB_IMPORT_SCORED: `_cc` may be absent) answers zero rows, as `_export` does for a whole block. Once per item read
+    (the C library's mojolearn_estimator_attribute_item); no copy."""
+    var offset = block - NB_BLOCK_CAT_ITEMS
+    var j = offset // 2
+    var d = slot[].features
+    var K = slot[].classes
+    if j >= d:
+        raise Error("member ABI: a CategoricalNB member has no fitted block " + String(block) + " (feature " + String(j)
+                    + " of " + String(d) + ")")
+    var cmax = Int(slot[].scalars[2])
+    var counts = offset % 2 == 0
+    var words = len(slot[].feature_count) if counts else len(slot[].log_prob)
+    var base = Int(slot[].feature_count.unsafe_ptr()) if counts else Int(slot[].log_prob.unsafe_ptr())
+    var view = MemberMatrix(base + j * K * cmax * size_of[Float32](), K, Int(slot[].categories[j]))
+    view.stride = cmax
+    if words != d * K * cmax:
+        view.rows = 0  # NB_IMPORT_SCORED without `_cc`: nothing to read
+    return view^
+
+
 def _held(words: Int, full: Int, scored: Bool) -> Bool:
     """A block's completeness at MEMBER_IMPORT_DONE: whole, or (a scoring state, NB_IMPORT_SCORED, for a block
     its scoring does not read) not held at all."""
@@ -1796,6 +1831,8 @@ def _export(slot: _Slot, call: _Call) raises:
         block = _block_at(kind, block)
     if block == MEMBER_BLOCK_SCALARS:
         call[].dst = MemberMatrix(Int(slot[].scalars.unsafe_ptr()), 1, len(slot[].scalars), MEMBER_F64)
+    elif kind == NB_KIND_CATEGORICAL and block >= NB_BLOCK_CAT_ITEMS:
+        call[].dst = _cat_item_view(slot, block)
     elif _has_block(kind, block):
         call[].dst = _block_view(slot, block)
         if _block_words(slot, block) == 0:

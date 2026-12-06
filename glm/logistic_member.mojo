@@ -86,7 +86,7 @@ from core.member_abi import (
     MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT, MEMBER_CAN_SAMPLE_WEIGHT, MEMBER_CAN_COEF, MEMBER_CAN_CLASSIFIER,
     MEMBER_CAN_TEST_ROWS, MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE, MemberMatrix,
     MEMBER_BLOCK_COEF, MEMBER_BLOCK_INTERCEPT, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX,
-    MEMBER_IMPORT_DONE, MEMBER_HOME_DEVICE, MEMBER_W_TESTED, MEMBER_PROBA_LOG,
+    MEMBER_IMPORT_DONE, MEMBER_HOME_DEVICE, MEMBER_W_TESTED, MEMBER_PROBA_LOG, MEMBER_FAMILY_QUERY,
     member_publish, member_call_from_spans, member_unsupported,
 )
 from core.member_families import MEMBER_FAMILY_LOGISTIC
@@ -97,6 +97,11 @@ from core.qn_regressor_member import qn_regressor_member, qn_regressor_member_ow
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
+
+#: The schema query of predict_log_proba (core/schema/logistic.json "query": 1; lane M-NB): PREDICT_PROBA with
+#: MEMBER_FAMILY_QUERY and call.block 1 is log(p), the same word as MEMBER_PROBA_LOG. (AUDIT M-NB: moved below the
+#: imports; it sat between two import statements.)
+comptime LOGISTIC_QUERY_LOG = 1
 
 comptime _CHUNK = 256
 comptime _INDEX_SPAN = 16777216
@@ -472,9 +477,12 @@ def _proba(slot: _SlotP, call: _CallP) raises:
     if _query_rows(call) == 0:
         return
     # MEMBER_PROBA_LOG: predict_log_proba's log(p) from the same fused entry
-    # (the request's logarithm word, as the door's `_logistic_proba_fused`).
-    _query(slot, call, QN_NATIVE_PROBA, call[].dst.data, slot[].targets, logistic_route_view(call[].route),
-        (call[].flags & MEMBER_PROBA_LOG) != 0)
+    # (the request's logarithm word, as the door's `_logistic_proba_fused`). The schema's query form of the same
+    # method (lane M-NB, core/schema/logistic.json predict_log_proba "query": LOGISTIC_QUERY_LOG: MEMBER_FAMILY_QUERY
+    # with call.block 1, the C library's mojolearn_member_call flags = query + 1) asks the same word: one body.
+    var log_word = (call[].flags & MEMBER_PROBA_LOG) != 0 or (
+        (call[].flags & MEMBER_FAMILY_QUERY) != 0 and call[].block == LOGISTIC_QUERY_LOG)
+    _query(slot, call, QN_NATIVE_PROBA, call[].dst.data, slot[].targets, logistic_route_view(call[].route), log_word)
 
 
 def _score(slot: _SlotP, call: _CallP) raises:

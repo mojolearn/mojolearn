@@ -91,6 +91,16 @@
             "X:F32[n,d]"
           ],
           "output": "F32[n]"
+        },
+        {
+          "name": "score",
+          "op": "SCORE",
+          "inputs": [
+            "X:F32[n,d]",
+            "y:F32[n]"
+          ],
+          "output": "F64",
+          "note": "lane M-NB: bindings/mojolearn/linear_model.py:299 LinearRegression.score = _ClassicalLinear.score (:109): R^2, 1 - SS_res / SS_tot in float64, 0.0 for a constant y. The member's own SCORE (glm/linear_member.mojo `_score_whole`: the x_metrics program on the route's `fifth`, as the Python door fills it, bindings/member_linear_boundary_door.mojo:83 `linear_member_metrics`). The C route's fifth slot is lane M-NB's SHARED NEED (core/member_route_resolve.mojo); until it lands the member refuses in its words (needs the metrics entry)."
         }
       ],
       "attributes": [
@@ -115,7 +125,8 @@
           "shape": "scalar",
           "dtype": "I64",
           "doc": "The number of features seen in `fit`."
-        }
+        },
+        {"name": "input_copied_", "c_pending": "AttributeError: mojolearn core C API: input_copied_ is not served yet (whether the fit copied X to float32 C order: owed, the core's own cast of X at fit, core/member_host_door.mojo member_host_cast, kept in the state's record and read as a bool attribute, lane M-NB's SHARED NEED)", "shape": "scalar", "dtype": "U8", "doc": "Whether `fit` had to copy `X` to float32 C order."}
       ],
       "digest": {
         "note": "spec C45 (lane CAPI-STATE): Python's digest_ of LinearRegression is its public fitted attributes (docs/api/DIGEST_FIELDS.md), as bindings/member_linear_boundary_door.mojo `_linear_pack_views` publishes them for one target: coef_ a float32 view (d,) of the COEF block, intercept_ the float SCALARS[0], n_features_in_ an int; input_copied_ is not state (digest_ skips it), _x_mean / _y_mean are private and unlisted. A multi-target fit (coef_ (t, d), intercept_ (t,)) is guarded.",
@@ -282,6 +293,16 @@
             "X:F32[n,d]"
           ],
           "output": "F32[n,t]"
+        },
+        {
+          "name": "score",
+          "op": "SCORE",
+          "inputs": [
+            "X:F32[n,d]",
+            "y:F32[n,t]"
+          ],
+          "output": "F64",
+          "note": "lane M-NB: bindings/mojolearn/linear_model.py:491 Ridge.score = _ClassicalLinear.score (:109): R^2, 1 - SS_res / SS_tot in float64, 0.0 for a constant y; a 2-D y the uniform average over the targets. The member's own SCORE (glm/linear_member.mojo `_score_whole`: the x_metrics program on the route's `fifth`, as the Python door fills it, bindings/member_linear_boundary_door.mojo:83 `linear_member_metrics`; the targets' average by `linear_r2_targets`). The C route's fifth slot is lane M-NB's SHARED NEED (core/member_route_resolve.mojo); until it lands the member refuses in its words (needs the metrics entry)."
         }
       ],
       "attributes": [
@@ -301,12 +322,20 @@
           "doc": "The fitted intercept, one per target for a 2-D `y`; 0.0 when `fit_intercept` is False."
         },
         {
+          "name": "solver_",
+          "constant_text": "eig",
+          "shape": "scalar",
+          "dtype": "text",
+          "doc": "The solver used, always 'eig'."
+        },
+        {
           "name": "n_features_in_",
           "shape_query": "features",
           "shape": "scalar",
           "dtype": "I64",
           "doc": "The number of features seen in `fit`."
-        }
+        },
+        {"name": "input_copied_", "c_pending": "AttributeError: mojolearn core C API: input_copied_ is not served yet (whether the fit copied X to float32 C order: owed, the core's own cast of X at fit, core/member_host_door.mojo member_host_cast, kept in the state's record and read as a bool attribute, lane M-NB's SHARED NEED)", "shape": "scalar", "dtype": "U8", "doc": "Whether `fit` had to copy `X` to float32 C order."}
       ],
       "digest": {
         "note": "spec C45 (lane CAPI-STATE): Python's digest_ of Ridge is its public fitted attributes (docs/api/DIGEST_FIELDS.md), as bindings/member_linear_boundary_door.mojo `_linear_pack_views` publishes them: coef_ a float32 view of the COEF block, (d,) for one target, (t, d) for t; intercept_ the float SCALARS[0] for one target, a float64 view (t,) of SCALARS[0 .. t) for t (either is '<f8' of shape (t,)); n_features_in_ an int; solver_ the text 'eig' (every Ridge fit of this door); input_copied_ is not state.",
