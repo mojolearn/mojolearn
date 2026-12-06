@@ -442,9 +442,8 @@ def method_form(e, m):
         if form == "rows" and op != "FIT" and x is not None and len(m.get("outputs") or []) == 2 \
                 and pair_shape(m) is not None and input_of(m, "sample_weight") is None:
             return "pair", None
-        # mojolearn_member_call_named keeps the outputs in a RESULT (read by name): X and y as given (absent: NULL)
-        if input_of(m, "sample_weight") is not None:
-            return None, "C++ runtime: sample_weight of a RESULT method (no C++ form passes it there in this pass)"
+        # mojolearn_member_call_named keeps the outputs in a RESULT (read by name): X, y and sample_weight as given
+        # (absent: NULL; lane AUDIT-W2-GEN: the weights are passed, as mojolearn_member_call passes them)
         if op == "FIT" and y is not None and y.get("class_codes"):
             return None, ("C++ runtime: a RESULT fit on labels (mojolearn_member_call_named takes no `classes` word "
                           "for a fit)")
@@ -781,10 +780,11 @@ def method_lines(e, cls, m, form, names):
             arg = cpp_name(key, "parameter")
             out.append("    Outputs %s(std::int64_t %s, const Keywords &keywords = Keywords()) {" % (name, arg))
             out.append("        const Value index(%s);" % arg)
-            out.append("        return call_result(%s, %s, %s, keywords, {{%s, &index}});" % (lit, X, yy, cstr(key)))
+            out.append("        return call_result(%s, %s, %s, %s, keywords, {{%s, &index}});" % (
+                lit, X, yy, w, cstr(key)))
         else:
             out.append("    Outputs %s(%s) {" % (name, params))
-            out.append("        return call_result(%s, %s, %s, keywords%s);" % (lit, X, yy, extra))
+            out.append("        return call_result(%s, %s, %s, %s, keywords%s);" % (lit, X, yy, w, extra))
         out.append("    }")
     elif form == "pair":
         first, second = m["outputs"][0], m["outputs"][1]

@@ -2476,11 +2476,18 @@ protected:
     /// EVERY output of a several-output, keyword-sized or X-less method there, sized by itself during the call.
     Outputs call_result(const detail::Method &m, const Input &X, const Input &y, const Keywords &keywords,
                         std::initializer_list<detail::Named> extra = {}) {
+        return call_result(m, X, y, Input(), keywords, extra);
+    }
+
+    /// The same with the method's sample_weight `w` (lane AUDIT-W2-GEN: mojolearn_member_call_named takes weights as
+    /// mojolearn_member_call does; absent: NULL).
+    Outputs call_result(const detail::Method &m, const Input &X, const Input &y, const Input &w,
+                        const Keywords &keywords, std::initializer_list<detail::Named> extra = {}) {
         require();
         Outputs out;
         {
             const std::unique_lock<std::mutex> lock = serial();
-            out = named_result(m, X, y, keywords, extra);
+            out = named_result(m, X, y, w, keywords, extra);
         }
         if (m.op == MOJOLEARN_OP_FIT) report_warnings();
         detail::report(out.warnings());  // ABI 11: the RESULT's own warnings (mojolearn_result_notice), after the lock
@@ -2713,8 +2720,8 @@ private:
     }
 
     /// One mojolearn_member_call_named whose outputs are a RESULT (call_result), under the caller's lock.
-    Outputs named_result(const detail::Method &m, const Input &X, const Input &y, const Keywords &keywords,
-                         std::initializer_list<detail::Named> extra = {}) {
+    Outputs named_result(const detail::Method &m, const Input &X, const Input &y, const Input &w,
+                         const Keywords &keywords, std::initializer_list<detail::Named> extra = {}) {
         const detail::Pack kw = detail::pack(keywords, extra);
         const bool fit = m.op == MOJOLEARN_OP_FIT;
         // a FIT through this call: the flags' query field is the method's *fit_output (capi/mojolearn_core.h ABI 10)
@@ -2723,7 +2730,7 @@ private:
         detail::ResultGuard kept;
         detail::check(mojolearn_member_call_named(
                           family_, state_, m.op, X.data(), X.rows(), X.cols(), X.dtype(), y.data(), y.rows(), y.cols(),
-                          y.dtype(), nullptr, 0, MOJOLEARN_DTYPE_F32, kw.size(), kw.keys(), kw.kinds(), kw.numbers(),
+                          y.dtype(), w.data(), w.size(), w.dtype(), kw.size(), kw.keys(), kw.kinds(), kw.numbers(),
                           kw.integers(), kw.texts(), kw.tuples(), kw.handles(), 0, nullptr, nullptr, nullptr, nullptr,
                           nullptr, 0, nullptr, nullptr, nullptr, nullptr, flags, &value, &kept.handle),
                       "call");
