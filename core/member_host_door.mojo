@@ -162,6 +162,7 @@ from core.member_schema import (
     schema_words_on, SchemaAt, SchemaPacked, schema_cond_holds, schema_check_param,
     SchemaGiven, schema_given, schema_check_given, schema_check_missing, schema_words_read,
 )
+from core.member_lent import lent_len, lent_f64_ptr  # lane LENT (decision (q))
 from core.member_schema_types import (
     SchemaValue, SchemaEstimator, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT_XY,
     SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_X, SCHEMA_STAGE_CALL, SCHEMA_INPUT_Y_LABELS, SCHEMA_VALUE_TEXT,
@@ -1684,7 +1685,9 @@ def _aux_copy(packed: SchemaPacked, mut aux: List[Float32], mut parts: List[Int]
             if packed.aux_index[j] != want:
                 continue
             ref value = packed.aux[j]
-            var count = len(value.numbers)
+            # lane LENT: a LENT view is read in the caller's memory: this float32 conversion is its one copy
+            var count = lent_len(value)
+            var src = lent_f64_ptr(value)
             var cols = value.cols if value.cols > 0 else count
             var rows = count // cols if cols > 0 else 0
             parts.append(want)
@@ -1692,7 +1695,7 @@ def _aux_copy(packed: SchemaPacked, mut aux: List[Float32], mut parts: List[Int]
             parts.append(rows)
             parts.append(cols)
             for k in range(count):  # small-loop(the elements of one parameter array, once per construction)
-                var v = value.numbers[k]
+                var v = src[k]
                 var w = Float32(v)
                 if (w - w) != (w - w) and (v - v) == (v - v):
                     # lane AUDIT-P3-N-FCST (SHARED NEED D): a finite float64 that rounds to infinity is refused by its
@@ -2253,7 +2256,9 @@ def _new_named_checked(index: Int, e: SchemaEstimator, keys: List[String], value
     """`member_host_new_named` after its refusals (and the GBDT names): the construct stage, the words, the route, NEW
     (moved unchanged; lane M-GBDT S-B: no self-recursion, AGENTS.md part 6)."""
     schema_check_on(e, keys, values, SCHEMA_STAGE_CONSTRUCT, True)
-    var packed = schema_words_staged_on(e, keys, values)
+    # lend=True (lane LENT, core/member_lent.mojo): a LENT view of a family whose member reads lent words is packed as
+    # its address (the member reads the caller's memory); every other value packs as before
+    var packed = schema_words_staged_on(e, keys, values, lend=True)
     # the route of THIS estimator's kind, resolved once here and kept with the state by the caller (the C library's
     # state table, the Mojo API's `Member.plan`): no later call resolves it again
     var plan = member_route(e.family, e.kind, packed.device, MEMBER_ROUTE_MODE_DEFAULT, -1)
