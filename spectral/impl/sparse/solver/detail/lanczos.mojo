@@ -748,7 +748,7 @@ def lock_next_root_kernel(par: _LOCK_I32P, has: _LOCK_I32P, best: _LOCK_I32P, af
         _ = Atomic.min(best.unsafe_offset(0), Int32(i))
 
 
-def lock_vector_kernel(w: _LOCK_F32P, par: _LOCK_I32P, diag_addr: Int, root: Int32, use_diag: Int32, n_in: Int32):
+def lock_vector_kernel(w: _LOCK_F32P, par: _LOCK_I32P, diag: _LOCK_F32P, root: Int32, use_diag: Int32, n_in: Int32):
     """w = the component's indicator, weighted by the Laplacian's `diag`
     (sqrt degree) when normalized: `host_null_lock`'s element."""
     var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
@@ -757,7 +757,7 @@ def lock_vector_kernel(w: _LOCK_F32P, par: _LOCK_I32P, diag_addr: Int, root: Int
     var value = Float32(0.0)
     if par.unsafe_load(i) == root:
         if use_diag != 0:
-            value = _LOCK_F32P(unsafe_from_address=diag_addr).unsafe_load(i)
+            value = diag.unsafe_load(i)
         else:
             value = Float32(1.0)
     w.unsafe_store(i, value)
@@ -832,9 +832,12 @@ def lanczos_null_lock(
         var uu = ctx.enqueue_create_buffer[DType.float32](max(locked, 1))
         var tmp = ctx.enqueue_create_buffer[DType.float32](n)
         var use_diag = Int32(1) if lock_mode == LANCZOS_LOCK_NORMALIZED else Int32(0)
+        # the diag address travels as a pointer: an Int is not device-passable (Metal refuses the launch); it is read
+        # only when use_diag is set, so a null pointer for the unnormalized mode is never loaded
+        var p_diag = _LOCK_F32P(unsafe_from_address=lock_diag)
         for j in range(locked):  # driver-loop: over the locked components (at most k)
             ctx.enqueue_function[lock_vector_kernel](
-                w.unsafe_ptr(), p_par, lock_diag, Int32(roots[j]), use_diag, Int32(n),
+                w.unsafe_ptr(), p_par, p_diag, Int32(roots[j]), use_diag, Int32(n),
                 grid_dim=(_grid(n, tpb), 1, 1), block_dim=(tpb, 1, 1),
             )
             ctx.synchronize()
