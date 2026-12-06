@@ -55,6 +55,8 @@ from core.hostptr import f32_ptr, f64_ptr, i32_ptr, read_f32, copy_f32
 from std.os import abort
 from std.python import Python, PythonObject
 from std.python._cpython import GILReleased
+# THE DEVICE-WORK LOCK (audit-device-lock; core/device_work_lock.mojo): door-level, inside every GIL release here
+from bindings.device_work_released import DeviceWorkReleased
 from std.python.bindings import PythonModuleBuilder
 from bindings.py_entry_common import entry_numeric_mode, entry_vendor
 
@@ -221,7 +223,7 @@ def svc_fit_binding(
     y = read_f32(Int(yp), max(0, n_rows))
     var c_rows = _c_rows(params, 10, n_rows, "svc_fit")
     var res = SvcFitOutputs()
-    with GILReleased(Python()):
+    with DeviceWorkReleased():
         # DEVIATION 2665: X is not copied into a host List; the fit stages
         # the caller's buffer (or gathers the fold) on the device once.
         res = svc_fit_host_borrowed(
@@ -300,7 +302,7 @@ def svc_predict_binding(
         Int(xp), n_rows, n_cols, n_support, kernel, dual_word, support_word, x, dual, support
     )
     var out = List[Float32]()
-    with GILReleased(Python()):
+    with DeviceWorkReleased():
         out = svc_predict_host(
             x, n_rows, n_cols, support, dual, n_support, b, label0, label1,
             kernel, gamma, predict_class, buffer_mib, degree, coef0,
@@ -416,7 +418,7 @@ def svr_fit_binding(
         degree = Int(py=params[10])
         coef0 = Float64(py=params[11])
     var res = SvrFitOutputs()
-    with GILReleased(Python()):
+    with DeviceWorkReleased():
         res = svr_fit_host_borrowed(
             x_word, fold, y, n_rows, n_cols, kernel, gamma, c, epsilon, tol, max_iter,
             nochange_steps, c_rows, degree, coef0, scale_gamma,
@@ -495,7 +497,7 @@ def svr_predict_binding(
         Int(xp), n_rows, n_cols, n_support, kernel, dual_word, support_word, x, dual, support
     )
     var out = List[Float32]()
-    with GILReleased(Python()):
+    with DeviceWorkReleased():
         out = svr_predict_host(
             x, n_rows, n_cols, support, dual, n_support, b, kernel, gamma,
             buffer_mib, degree, coef0,
@@ -572,7 +574,7 @@ def svc_predict_resident_binding(
     var support = Int(py=support_matrix_addr) if n_support > 0 and kernel != 4 else 0
     var fold = _svm_query_fold(params, 14)
     var words: Tuple[Int32, Int32]
-    with GILReleased(Python()):
+    with DeviceWorkReleased():
         words = svc_predict_resident_host(
             lease, slot, x, n_rows, n_cols, support, dual, n_support, b, label0, label1,
             kernel, gamma, predict_class, buffer_mib, degree, coef0, out_word, fold,
