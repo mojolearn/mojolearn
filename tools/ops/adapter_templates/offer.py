@@ -44,6 +44,10 @@ def estimator_reason(e):
             e["alias_of"])
     if not e.get("routed", True):
         return "its family has no core route yet"
+    if e.get("role") == "spec":
+        # pass 3 (docs/plans/C_LIBRARY_PASS3_SPEC.md 5.1): a SPEC value has no fit; it is made by name and passed to
+        # another estimator's ESTIMATOR parameter, so its constructor is offered
+        return None
     fit = next((m for m in e["methods"] if m["name"] == "fit"), None)
     if fit is None:
         return "no fit method"

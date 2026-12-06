@@ -853,6 +853,150 @@ def test_two_files_of_one_family(tmp_path, monkeypatch):
     assert gen._PROBLEMS == []
 
 
+REFUSE5 = ["TypeError: no {type}", "TypeError: no {type}", "TypeError: no {type}", "TypeError: no {repr}", ""]
+
+
+def est_param(**kw):
+    """A nested-estimator param (C46) as a META schema writes it."""
+    p = param("estimator", type="estimator", value="estimator|None", default=None, stage="construct",
+              kind_texts=list(REFUSE5), roles=["classifier"], role_text="ValueError: {nested} is not a classifier",
+              needs=["predict_proba"], need_texts={"predict_proba": "AttributeError: {nested} has no predict_proba"})
+    p.update(kw)
+    return p
+
+
+def test_core_words_of_pass3():
+    words = gen.core_words()
+    assert words["SCHEMA_VALUE_ESTIMATOR"] == 8 and words["SCHEMA_VALUE_ESTIMATOR_LIST"] == 9
+    assert words["SCHEMA_VALUE_KINDS"] == 10
+    assert [words["SCHEMA_" + n] for n in ("ESTIMATOR", "ESTIMATOR_LIST", "PARAM_GRID", "SCORER", "CV", "PROGRAM")] \
+        == list(range(16, 22))
+    assert words["SCHEMA_ESTIMATOR_SPEC"] == 6
+
+
+PASS3_RULE_ZERO = [
+    ("roles on a number", param(roles=["classifier"]), "roles belongs to type estimator / estimator_list"),
+    ("distributions on an estimator", est_param(distributions=True), "distributions belongs to type param_grid"),
+    ("roles need role_text", est_param(role_text=None), "roles go with role_text"),
+    ("need texts per need", est_param(need_texts={"decision_function": "x"}), "one text for each of needs"),
+    ("needs names", est_param(needs=["Predict Proba"], need_texts={"Predict Proba": "x"}), "capability names"),
+    ("fitted values", est_param(fitted="copy"), "fitted 'copy'"),
+    ("prefit_when with prefit", est_param(fitted="prefit", prefit_when={"param": "cv", "in": ["prefit"]}),
+     "prefit_when goes with fitted \"clone\""),
+    ("value names estimator", est_param(value="None"), "value types include estimator"),
+    ("default_estimator keys", est_param(default_estimator={"name": "L", "kw": {}}), "unknown key 'kw'"),
+    ("default_estimator default", est_param(default_estimator={"name": "L"}, default="x",
+                                            kind_texts=["a", "a", "a", "", ""]), "\"default\": null"),
+    ("allow words", param("estimators", type="estimator_list", value="estimator_list", default=None,
+                          kind_texts=list(REFUSE5), allow=["drop", "skip"]), "allow lists drop / passthrough"),
+    ("nested placeholder only in role texts", param(kind_texts=["{nested}", "", "", "", ""]), "placeholder {nested}"),
+]
+
+
+@pytest.mark.parametrize("what,p,want", PASS3_RULE_ZERO, ids=[c[0] for c in PASS3_RULE_ZERO])
+def test_pass3_reading_rule_zero(what, p, want):
+    if p.get("role_text", "") is None:
+        del p["role_text"]
+    found = problems(est([p, param("cv", type="enum", value="str", default="x", spellings={"x": 0}, enum_text="e",
+                                   stage="construct")]))
+    assert any(want in x for x in found), found
+
+
+def test_pass3_readings_accepted():
+    lst = param("estimators", type="estimator_list", value="estimator_list", default=None, stage="construct",
+                kind_texts=list(REFUSE5), named=True, allow=["drop", "passthrough"], roles=["regressor"],
+                role_text="ValueError: {nested} is not a regressor")
+    grid = param("param_grid", type="param_grid", value="dict|list", default=None, required=True, stage="construct")
+    del grid["kind_texts"]
+    scorer = param("scoring", type="scorer", value="str|list|dict|estimator|None", default=None, multi=True,
+                   stage="construct", kind_texts=["TypeError: no {type}"] * 3 + ["", ""])
+    cv = param("cv", type="cv", value="int|estimator|None", default=None, stage="construct",
+               kind_texts=["", "TypeError: no {type}", "TypeError: no {type}", "TypeError: no {repr}", ""])
+    prog = param("model", type="program", value="str", default=None, stage="construct", required=True,
+                 kind_texts=["TypeError: no {type}"] * 3 + ["", "TypeError: no None"])
+    e = est([est_param(default_estimator={"name": "LogisticRegression", "params": {"C": 1.0}},
+                       prefit_when={"param": "cv", "in": ["prefit"]}),
+             lst, grid, scorer, cv, prog])
+    e["signature"] = [p["name"] for p in e["params"]]
+    assert problems(e) == []
+
+
+def test_pass3_kind_texts_of_the_handle_kinds():
+    plain = gen.kind_texts(param())
+    assert len(plain) == 10
+    assert plain[8] == "TypeError: {estimator}: a takes float, not an estimator"
+    assert plain[9] == "TypeError: {estimator}: a takes float, not a list of estimators"
+    nested = gen.kind_texts(est_param())
+    assert nested[8] == "" and nested[9].endswith("not a list of estimators")
+    lst = gen.kind_texts(param("e", type="estimator_list", value="estimator_list", kind_texts=list(REFUSE5)))
+    assert lst[9] == "" and lst[8].endswith("not an estimator")
+    assert gen.kind_texts(param("s", type="scorer", value="str|estimator", kind_texts=list(REFUSE5)))[8] == ""
+    # C48: a param_grid given by name is refused, every kind, with the one text
+    grid = {"name": "param_grid", "type": "param_grid", "value": "dict"}
+    assert gen.kind_texts(grid) == ["TypeError: {estimator}: pass param_grid through mojolearn_estimator_grid"] * 10
+    # a reading of any kind whose value names the handle kinds takes them (as array / dict)
+    assert gen.kind_texts(param(type="ignored", value="int|estimator"))[8] == ""
+
+
+def test_pass3_reading_emission():
+    e = est([est_param(default_estimator={"name": "LogisticRegression", "params": {"C": 0.5, "penalty": "l2"}},
+                       prefit_when={"param": "cv", "in": ["prefit"]}),
+             param("cv", type="enum", value="str", default="x", spellings={"x": 0}, enum_text="e",
+                   stage="construct")])
+    lines = emitted(e).split("\n")
+    assert '    p0.roles.append("classifier")' in lines
+    assert "    p0.role_text = String(SCHEMA_TEXT_T_ESTIMATOR_ROLE)" in lines
+    assert '    p0.needs.append("predict_proba")' in lines
+    assert "    p0.need_texts.append(String(SCHEMA_TEXT_T_ESTIMATOR_NEED_PREDICT_PROBA))" in lines
+    assert '    p0.default_estimator = "LogisticRegression"' in lines
+    assert '    p0.default_estimator_keys.append("C")' in lines
+    assert '    p0.default_estimator_values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.5, String("")))' in lines
+    assert '    p0.default_estimator_values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("l2")))' in lines
+    assert "    p0.prefit_when = 0" in lines and e["_conds"][0]["param"] == 1
+    assert "    p0.kind_texts[9] = String(SCHEMA_TEXT_T_ESTIMATOR_KIND9)" in lines
+    assert not any(x.startswith("    p0.kind_texts[8]") for x in lines)
+    lst = param("estimators", type="estimator_list", value="estimator_list", default=None, stage="construct",
+                kind_texts=list(REFUSE5), named=True, allow=["passthrough"])
+    lines = emitted(est([lst])).split("\n")
+    assert "    p0.list_named = True" in lines and "    p0.allow_passthrough = True" in lines
+    assert "    p0.allow_drop = True" not in lines
+    multi = param("scoring", type="scorer", value="str|estimator", default=None, multi=True, kind_texts=list(REFUSE5))
+    assert "    p0.scorer_multi = True" in emitted(est([multi])).split("\n")
+
+
+def test_pass3_manifest_reading():
+    m = gen.manifest_param(est_param(fitted="prefit", default_estimator={"name": "L"}), False)
+    assert m["reading"] == "estimator" and m["roles"] == ["classifier"] and m["needs"] == ["predict_proba"]
+    assert m["fitted"] == "prefit" and m["default_estimator"] == {"name": "L", "params": {}}
+    assert "role_text" not in m and "need_texts" not in m
+    assert "reading" not in gen.manifest_param(param(), False)
+
+
+def test_pass3_estimator_refs():
+    target = est([param("C")], name="LogisticRegression")
+    meta = est([est_param(roles=["classifier", "LogisticRegression", "Nope"],
+                          default_estimator={"name": "LogisticRegression", "params": {"C": 1.0, "D": 2}})],
+               name="M", _file="m.json")
+    del gen._PROBLEMS[:]
+    gen.check_estimator_refs([target, meta])
+    assert any("roles names 'Nope'" in x for x in gen._PROBLEMS)
+    assert any("names 'D', not a parameter of LogisticRegression" in x for x in gen._PROBLEMS)
+    assert not any("'LogisticRegression'" in x and "roles" in x for x in gen._PROBLEMS)
+    del gen._PROBLEMS[:]
+    gen.check_estimator_refs([dict(meta, params=[est_param(default_estimator={"name": "Gone"})])])
+    assert any("default_estimator names 'Gone'" in x for x in gen._PROBLEMS)
+
+
+def test_pass3_spec_role_skip_and_offer():
+    spec = full_est([param()], role="spec", methods=[])
+    assert gen.skip_reason(spec) == "spec"
+    entry = gen.conformance_entry(spec)
+    assert entry == {"name": "T", "fixture": "shared", "skip": "spec"}
+    text = gen.conformance_c_text([spec], 7)
+    assert '"spec", 4, 0, 0, 0, 0, 0, 0, 0},' in text and "#define MOJOLEARN_CONFORMANCE_SKIP_SPEC 4" in text
+    assert offer.estimator_reason({"name": "RBF", "routed": True, "role": "spec", "methods": []}) is None
+
+
 # ---- the repository's own schema (the deciding test: every file obeys rule zero and the generator's checks)
 
 def test_repository_schema_loads():

@@ -339,6 +339,9 @@ def fixture_r(fx):
 #: the skip kinds of capi/tests/conformance.json whose estimator the C library refuses by name (C29); any other
 #: ("no_refusal") is served: its cases replay without the parameter refusal
 REFUSED_BY_NAME = ("c_pending", "unrouted")
+#: the skip kinds with no case at all: those two and a SPEC value (pass 3: no fit to replay; gen_member_schema.py
+#: WHOLE_SKIPS)
+WHOLE_SKIPS = REFUSED_BY_NAME + ("spec",)
 
 
 def construct_reason(e):
@@ -386,7 +389,7 @@ def conformance_r(conformance, manifest):
     fixtures = conformance.get("fixtures", {"shared": conformance["fixture"]})
     skipped = []
     for e in conformance["estimators"]:
-        if e.get("skip") in REFUSED_BY_NAME:
+        if e.get("skip") in WHOLE_SKIPS:
             skipped.append((e["name"], e["skip"]))
         elif e["name"] not in served:
             skipped.append((e["name"], reasons.get(e["name"]) or "not offered"))
@@ -398,7 +401,7 @@ def conformance_r(conformance, manifest):
            "# The language-neutral conformance cases as R data; test-conformance.R replays them (a case's fixture:",
            "# conformance_cases$fixtures[[case$fixture]]; its construct values: case$construct)."]
     out += offer.header_lines([(name, None, why) for name, why in skipped
-                               if why not in REFUSED_BY_NAME and name in served], "#")
+                               if why not in WHOLE_SKIPS and name in served], "#")
     out += ["conformance_cases <- list(",
             "  schema_hash = %s," % json.dumps(str(conformance["schema_hash"])),
             "  fixture = %s," % fixture_r(fixtures["shared"]),

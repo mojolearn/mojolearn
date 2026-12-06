@@ -62,17 +62,40 @@ SCHEMA_TYPES = REPO / "core" / "member_schema_types.mojo"
 # value kinds, in SCHEMA_VALUE_* order; a param's "kind_texts" lists the first five (the Python kinds), a sixth
 # (NUMBERS), seventh (ARRAY) and eighth (DICT) may be given, else they are derived (`kind_texts`)
 KIND_WORDS = ["SCHEMA_VALUE_INT", "SCHEMA_VALUE_FLOAT", "SCHEMA_VALUE_BOOL", "SCHEMA_VALUE_TEXT", "SCHEMA_VALUE_NONE",
-              "SCHEMA_VALUE_NUMBERS", "SCHEMA_VALUE_ARRAY", "SCHEMA_VALUE_DICT"]
-VALUE_KIND_COUNT = 8
+              "SCHEMA_VALUE_NUMBERS", "SCHEMA_VALUE_ARRAY", "SCHEMA_VALUE_DICT",
+              # pass 3 (docs/plans/C_LIBRARY_PASS3_SPEC.md 3.3, ABI 9): MOJOLEARN_VALUE_ESTIMATOR 8 (a state handle of
+              # this library) and MOJOLEARN_VALUE_ESTIMATOR_LIST 9 (n handles, -1 'drop', -2 'passthrough')
+              "SCHEMA_VALUE_ESTIMATOR", "SCHEMA_VALUE_ESTIMATOR_LIST"]
+VALUE_KIND_COUNT = 10
 READS = {"ignored": "SCHEMA_IGNORED", "truthy": "SCHEMA_TRUTHY", "number": "SCHEMA_NUMBER", "enum": "SCHEMA_ENUM",
          "mode": "SCHEMA_MODE", "device": "SCHEMA_DEVICE", "refuse_unless_default": "SCHEMA_REFUSE_UNLESS_DEFAULT",
          "max_leaves": "SCHEMA_MAX_LEAVES", "max_features": "SCHEMA_MAX_FEATURES", "numbers": "SCHEMA_NUMBERS",
          "number_list": "SCHEMA_NUMBER_LIST", "int_list": "SCHEMA_INT_LIST", "array": "SCHEMA_ARRAY",
-         "dict": "SCHEMA_DICT", "union": "SCHEMA_UNION", "hook": "SCHEMA_HOOK"}
+         "dict": "SCHEMA_DICT", "union": "SCHEMA_UNION", "hook": "SCHEMA_HOOK",
+         # pass 3 (C_LIBRARY_PASS3_SPEC.md 3.3, grammar C46-C51 in the order of its table)
+         "estimator": "SCHEMA_ESTIMATOR", "estimator_list": "SCHEMA_ESTIMATOR_LIST", "param_grid": "SCHEMA_PARAM_GRID",
+         "scorer": "SCHEMA_SCORER", "cv": "SCHEMA_CV", "program": "SCHEMA_PROGRAM"}
 READ_CODES = {"SCHEMA_IGNORED": 0, "SCHEMA_TRUTHY": 1, "SCHEMA_NUMBER": 2, "SCHEMA_ENUM": 3, "SCHEMA_MODE": 4,
               "SCHEMA_DEVICE": 5, "SCHEMA_REFUSE_UNLESS_DEFAULT": 6, "SCHEMA_MAX_LEAVES": 7, "SCHEMA_MAX_FEATURES": 8,
               "SCHEMA_NUMBERS": 9, "SCHEMA_NUMBER_LIST": 10, "SCHEMA_INT_LIST": 11, "SCHEMA_ARRAY": 12,
-              "SCHEMA_DICT": 13, "SCHEMA_UNION": 14, "SCHEMA_HOOK": 15}
+              "SCHEMA_DICT": 13, "SCHEMA_UNION": 14, "SCHEMA_HOOK": 15,
+              "SCHEMA_ESTIMATOR": 16, "SCHEMA_ESTIMATOR_LIST": 17, "SCHEMA_PARAM_GRID": 18, "SCHEMA_SCORER": 19,
+              "SCHEMA_CV": 20, "SCHEMA_PROGRAM": 21}
+# pass 3: the readings whose value is a nested estimator (C46-C51): which of the two handle kinds each takes (the
+# kind texts of those kinds are then "" for it, derived refusals for every other reading: `kind_texts`)
+TAKES_ESTIMATOR = {"estimator", "scorer", "cv"}          # SCHEMA_VALUE_ESTIMATOR (a scorer / splitter SPEC handle)
+TAKES_ESTIMATOR_LIST = {"estimator_list"}                # SCHEMA_VALUE_ESTIMATOR_LIST
+#: each pass-3 reading's own keys (rule zero: allowed on that reading only; spec 3.3's table)
+READING_KEYS = {"estimator": {"roles", "needs", "role_text", "need_texts", "default_estimator", "fitted",
+                              "prefit_when"},
+                "estimator_list": {"roles", "needs", "role_text", "need_texts", "named", "allow"},
+                "param_grid": {"distributions"}, "scorer": {"multi"}, "cv": set(), "program": set()}
+#: the values of `fitted` (C46) and `allow` (C47)
+FITTED = ("clone", "prefit")
+LIST_ALLOW = ("drop", "passthrough")
+#: C48: a param_grid given to mojolearn_estimator_new_named is refused with these words (every kind: the grid is given
+#: only through mojolearn_estimator_grid); %s is the param's name
+GRID_TEXT = "TypeError: {estimator}: pass %s through mojolearn_estimator_grid"
 STAGE_CODES = {"construct": 0, "fit": 1, "fit_xy": 2, "fit_data": 3, "fit_x": 4, "call": 5}
 STAGES = {s: "SCHEMA_STAGE_" + s.upper() for s in STAGE_CODES}
 # the order in which a fit reaches the stages (C11: FIT -> X shape -> FIT_X -> ... -> FIT_XY -> FIT_DATA; call after)
@@ -107,7 +130,10 @@ INPUT_BITS = {"X": 1, "y": 2, "codes": 4, "sample_weight": 8, "labels": 16, "cla
 OUTPUT_FORMS = {"self": 0, "rows": 1, "scalar": 2}
 ROLES = {"values": 0, "class_codes": 1, "cluster_labels": 2}
 ESTIMATOR_ROLES = {"transformer": 0, "clusterer": 1, "regressor": 2, "classifier": 3, "outlier_detector": 4,
-                   "forecaster": 5}
+                   "forecaster": 5,
+                   # pass 3 (C_LIBRARY_PASS3_SPEC.md 5.1 "SPEC values"): a specification with no fit (a GP kernel, a
+                   # splitter, a scorer, a sampler, a schedule), made by name and passed as an ESTIMATOR value
+                   "spec": 6}
 SCORES = {"member": 0, "accuracy": 1, "r2": 2, "r2_weighted": 3}
 # C29 fixtures (lane cfix-shared: positive_y, one_feature, square and series beside shared and counts; their values
 # are `fixtures()`; lane AUDIT-CFIX: class_y): the code is the index of capi/tests/conformance.h
@@ -116,7 +142,10 @@ FIXTURES = {"shared": 0, "counts": 1, "positive_y": 2, "one_feature": 3, "square
 # C29 skip kinds (lane cfix-shared): the conformance entry's "skip" word and its code in conformance.h `skip_kind`
 # (the C smoke and the R replay read the word or the code, never a text). c_pending / unrouted: refused by name at
 # NEW; no_refusal: served (every case runs) but no parameter refusal the generic case can state
-SKIP_KINDS = {"c_pending": 1, "unrouted": 2, "no_refusal": 3}
+SKIP_KINDS = {"c_pending": 1, "unrouted": 2, "no_refusal": 3,
+              # pass 3 (C_LIBRARY_PASS3_SPEC.md 5.1): a SPEC value (role "spec") has no fit to replay: it is made by
+              # name and passed to another estimator as an ESTIMATOR value (that estimator's cases cover it)
+              "spec": 4}
 # the most construct values a conformance case passes (capi/tests/capi_smoke.c CONFORMANCE_MAX_NAMED less the case's
 # one value)
 CONSTRUCT_MAX = 8
@@ -138,7 +167,9 @@ AS_DTYPES = {"I64": None, "BOOL": -2}
 INPUT_RE = re.compile(r"^(X|y|sample_weight|classes|exog|lengths):(F32|I32codes|labels)\[([a-z,]+)\](\??)$")
 SCALAR_RE = re.compile(r"^(h|steps|start|end):(int|int\|None)$")
 OUTPUT_RE = re.compile(r"^(F32|F64|I32|I64|labels)(?:\[([a-z,]+)\])?$")
-VALUE_PARTS = {"bool", "int", "float", "str", "None", "array", "dict", "tuple", "list"}
+VALUE_PARTS = {"bool", "int", "float", "str", "None", "array", "dict", "tuple", "list",
+               # pass 3 (C_LIBRARY_PASS3_SPEC.md 3.3): a nested estimator, a list of them (named or not)
+               "estimator", "estimator_list"}
 DEVICE_BITS = {"gpu": 1 << 0, "cpu": 1 << 1}       # 1 << DEVICE_* (core/device_route.mojo: GPU 0, CPU 1)
 MODE_BITS = {"fast": 1 << 0, "identical": 1 << 1}  # 1 << mode (checks/numerics.mojo: FAST 0, IDENTICAL 1)
 
@@ -183,7 +214,9 @@ PARAM_KEYS = {
     # spec C39 (afam1-e2 A4)
     "pack_also",
     # pack modifiers, beside "pack" (spec 0.8)
-    "low_bits", "none_flag_word", "none_flag_value", "none_flag_bit", "fresh_word"}
+    "low_bits", "none_flag_word", "none_flag_value", "none_flag_bit", "fresh_word"} | {
+    # pass 3 (C_LIBRARY_PASS3_SPEC.md 3.3, C46-C51): each allowed on its own reading only (READING_KEYS)
+    k for keys in READING_KEYS.values() for k in keys}
 # spec 1.99 last rows: allowed ONLY on the params of an estimator with "c_pending" whose "note" names pass 2 (the
 # GBDT validator pass, 4.2); their types likewise
 GBDT_PENDING_KEYS = {"fit_inputs_required", "split_constraints", "index_list", "numbers_any", "unique_text",
@@ -638,6 +671,9 @@ def kind_texts(p):
         texts = [MODE_TEXT, MODE_TEXT, MODE_TEXT, "", ""]
     elif p.get("type") == "device" and "kind_texts" not in p:
         texts = [DEVICE_TEXT, DEVICE_TEXT, DEVICE_TEXT, "", ""]
+    elif p.get("type") == "param_grid" and "kind_texts" not in p:
+        # C48: every value given by name is refused (the grid is given through mojolearn_estimator_grid)
+        return [GRID_TEXT % p["name"]] * VALUE_KIND_COUNT
     else:
         texts = list(p["kind_texts"])
     # A reading that takes any kind (ignored, truthy, refuse_unless_default) accepts an array / dict its "value"
@@ -654,6 +690,14 @@ def kind_texts(p):
         texts.append("" if accepts(p, "array") or (generic and "array" in parts) else derived_text(p, "an array"))
     if len(texts) == 7:
         texts.append("" if accepts(p, "dict") or (generic and "dict" in parts) else derived_text(p, "a dict"))
+    # pass 3 (C_LIBRARY_PASS3_SPEC.md 3.3, ABI 9): the two handle kinds, accepted by the readings that take them (and by
+    # a reading of any kind whose "value" names them), else refused in a derived TypeError as an array / dict is
+    if len(texts) == 8:
+        texts.append("" if p.get("type") in TAKES_ESTIMATOR or (generic and "estimator" in parts)
+                     else derived_text(p, "an estimator"))
+    if len(texts) == 9:
+        texts.append("" if p.get("type") in TAKES_ESTIMATOR_LIST or (generic and "estimator_list" in parts)
+                     else derived_text(p, "a list of estimators"))
     return texts
 
 
@@ -780,7 +824,7 @@ def check_param(e, p, j, where, ctx):
             return
         for k, text in enumerate(texts):
             check_text(text, "%s kind_texts[%d]" % (where, k), e, kind_place)
-    elif t not in ("mode", "device"):
+    elif t not in ("mode", "device", "param_grid"):
         problem(where, "kind_texts is required (5 texts: int, float, bool, str, None)")
         return
     if t == "mode":
@@ -807,8 +851,8 @@ def check_param(e, p, j, where, ctx):
     except SchemaError as err:
         problem(where, str(err))
         dkind = None
-    if dkind is not None and not p.get("required") and "default_number" not in p and kind_texts(p)[dkind] \
-            and dkind not in union_kinds(p):
+    if dkind is not None and not p.get("required") and "default_number" not in p and t != "param_grid" \
+            and kind_texts(p)[dkind] and dkind not in union_kinds(p):
         # (a union's form that takes the default's kind decides it before the kind texts: C15)
         problem(where, "the default's own kind is refused")
     if isinstance(default, list) and t not in ("numbers", "number_list", "int_list", "hook", "union"):
@@ -871,6 +915,7 @@ def check_param(e, p, j, where, ctx):
             problem(where, "a hook param names its \"hook\": \"<path>.mojo <fn>\" (C16)")
     elif "hook" in p:
         problem(where, "\"hook\" belongs to type hook")
+    check_reading_keys(e, p, j, where, value_place, ctx)
     if t == "dict" and "dict_keys" in p and p["dict_keys"] not in ("labels", "text"):
         problem(where, "dict_keys is labels / text")
     if "dict_keys" in p and not accepts(p, "dict"):
@@ -1016,7 +1061,7 @@ def check_param(e, p, j, where, ctx):
     # "@self" another list; the reader evaluates conds over the estimator's params only)
     if ctx["method"]:
         for key in ("read_when", "range_when", "relaxed_by", "when", "refuse_when", "pack_also", "requires_range",
-                    "hook"):
+                    "hook", "prefit_when"):
             if key in p:
                 problem(where, "%s is a constructor param's (a method keyword takes no cond, pack_also or hook)"
                         % key)
@@ -1099,6 +1144,116 @@ def check_param(e, p, j, where, ctx):
             problem(w, "integral_only takes true")
     if "hook" in p and not ctx["method"]:
         function_ref(p["hook"], where, "hook")
+
+
+#: every pass-3 reading key (READING_KEYS), each refused on another reading
+PASS3_PARAM_KEYS = {k for keys in READING_KEYS.values() for k in keys}
+#: the placeholder of a role / need refusal: the nested estimator's class name (its schema estimator's name)
+NESTED_PLACEHOLDER = "nested"
+
+
+def check_reading_keys(e, p, j, where, value_place, ctx):
+    """The pass-3 readings' own keys (C_LIBRARY_PASS3_SPEC.md 3.3, C46-C51): each key on its reading only, with the
+    shape of its value. `roles` and `needs` carry their refusal texts (`role_text`, `need_texts`: "refusals by role /
+    need in the Python class's words"; {nested} is the nested estimator's class name). A role is a role word
+    (ESTIMATOR_ROLES) or a schema estimator's name, resolved once every file is read (`check_estimator_refs`)."""
+    t = p.get("type")
+    own = READING_KEYS.get(t, set())
+    for key in sorted(set(p) & (PASS3_PARAM_KEYS - own)):
+        problem(where, "%s belongs to type %s (C46-C51)" % (key, " / ".join(
+            r for r, keys in sorted(READING_KEYS.items()) if key in keys)))
+    if t not in READING_KEYS:
+        return
+    parts = set(str(p.get("value", "")).split("|"))
+    if t in ("estimator", "estimator_list") and t not in parts:
+        problem(where, "a %s param's value types include %s" % (t, t))
+    texts_place = value_place | {NESTED_PLACEHOLDER}
+    if "roles" in p:
+        roles = p["roles"]
+        if not isinstance(roles, list) or not roles or not all(isinstance(r, str) and r for r in roles) \
+                or len(set(roles)) != len(roles):
+            problem(where, "roles is a nonempty list of role words (%s) or schema estimator names, each once"
+                    % ", ".join(ESTIMATOR_ROLES))
+        if "role_text" not in p:
+            problem(where, "roles go with role_text (the Python class's words refusing another role)")
+    if "role_text" in p:
+        if "roles" not in p:
+            problem(where, "role_text goes with roles")
+        check_text(p["role_text"], where + " role_text", e, texts_place)
+    needs = p.get("needs", [])
+    if "needs" in p and (not isinstance(needs, list) or not needs
+                         or not all(isinstance(x, str) and re.match(r"^[a-z_][a-z0-9_]*$", x) for x in needs)
+                         or len(set(needs)) != len(needs)):
+        problem(where, "needs is a nonempty list of capability names (a method name, or sample_weight), each once")
+        needs = []
+    need_texts = p.get("need_texts", {})
+    if "needs" in p or "need_texts" in p:
+        if not isinstance(need_texts, dict) or sorted(need_texts) != sorted(needs if isinstance(needs, list) else []):
+            problem(where, "need_texts is {need: text}, one text for each of needs")
+        else:
+            for need, text in need_texts.items():
+                check_text(text, "%s need_texts[%r]" % (where, need), e, texts_place)
+    if "default_estimator" in p:
+        d = p["default_estimator"]
+        if _keys(d, {"name", "params"}, where + " default_estimator"):
+            if not isinstance(d.get("name"), str) or not d["name"]:
+                problem(where, "default_estimator.name is a schema estimator's name (used for None)")
+            if "params" in d and not isinstance(d["params"], dict):
+                problem(where, "default_estimator.params is {param: value}")
+        if p.get("default") is not None:
+            problem(where, "default_estimator is the estimator a None default stands for: \"default\": null")
+    if "fitted" in p and p["fitted"] not in FITTED:
+        problem(where, "fitted %r (%s)" % (p["fitted"], " | ".join(FITTED)))
+    if "prefit_when" in p:
+        if p.get("fitted") == "prefit":
+            problem(where, "prefit_when goes with fitted \"clone\" (it says when the value is used prefit)")
+        if not ctx["method"]:
+            compile_cond(p["prefit_when"], e, j, p.get("stage", "construct"), where + " prefit_when")
+    if "named" in p and not isinstance(p["named"], bool):
+        problem(where, "named is true / false")
+    if "allow" in p:
+        allow = p["allow"]
+        if not isinstance(allow, list) or not set(allow) <= set(LIST_ALLOW) or len(set(allow)) != len(allow):
+            problem(where, "allow lists %s, each once" % " / ".join(LIST_ALLOW))
+    for key in ("distributions", "multi"):
+        if key in p and not isinstance(p[key], bool):
+            problem(where, "%s is true / false" % key)
+
+
+def check_estimator_refs(estimators, functions=()):
+    """The schema estimator names the pass-3 readings use, once every file is read: a role that is no role word names
+    an estimator; default_estimator names an estimator and only its parameters. `functions`: the function schemas
+    (tools/ops/gen_function_schema.py), whose params take the same readings."""
+    by_name = {e.get("name"): e for e in estimators}
+    owners = [(e, e.get("params", [])) for e in estimators]
+    owners += [(f, f.get("params", [])) for f in functions]
+    for owner, params in owners:
+        for p in params if isinstance(params, list) else []:
+            if not isinstance(p, dict):
+                continue
+            where = "%s %s param %s" % (owner.get("_file"), owner.get("name"), p.get("name"))
+            for role in p.get("roles", []) if isinstance(p.get("roles"), list) else []:
+                if role not in ESTIMATOR_ROLES and role not in by_name:
+                    problem(where, "roles names %r: neither a role word (%s) nor a schema estimator" % (
+                        role, ", ".join(ESTIMATOR_ROLES)))
+            d = p.get("default_estimator")
+            if not isinstance(d, dict) or not isinstance(d.get("name"), str):
+                continue
+            target = by_name.get(d["name"])
+            if target is None:
+                problem(where, "default_estimator names %r, not a schema estimator" % d["name"])
+                continue
+            names = [q.get("name") for q in target.get("params", [])]
+            for name, value in (d.get("params") or {}).items():
+                if name not in names:
+                    problem(where, "default_estimator.params names %r, not a parameter of %s" % (name, d["name"]))
+                if isinstance(value, dict):
+                    problem(where, "default_estimator.params %s: a dict value has no table form here" % name)
+                    continue
+                try:
+                    value_words(value)
+                except SchemaError as err:
+                    problem(where, "default_estimator.params %s: %s" % (name, err))
 
 
 def check_estimator(e, file_doc):
@@ -1404,6 +1559,7 @@ def load():
     for e in estimators:
         check_estimator(e, e.pop("_file_doc", {"devices": e.get("_devices", [])}))
         e["_routed"] = e.get("_family") in routed
+    check_estimator_refs(estimators)
     if not _PROBLEMS:
         for e in estimators:
             e["_methods"] = [method_words(m, abi) for m in e["methods"]]
@@ -2161,6 +2317,7 @@ def mojo_param(lines, p, v, e, j, texts, target, hooks):
         lines.append("    %s.forms.append(%s^)" % (v, fv))
     if "hook" in p:
         lines.append("    %s.hook = %d" % (v, hooks.index(p["hook"]) + 1))
+    reading_lines(lines, p, v, e, j, texts)
     # C6 lists
     if "length_rule" in p:
         lines.append("    %s.length_rule = 1" % v)
@@ -2200,6 +2357,50 @@ def mojo_param(lines, p, v, e, j, texts, target, hooks):
             lines.append("    %s.req_increasing = True" % v)
         lines.append("    %s.req_text = %s" % (v, texts.add(const_name(e, p, "REQRANGE"), r["text"])))
     lines.append("    %s.append(%s^)" % (target, v))
+
+
+def reading_lines(lines, p, v, e, j, texts):
+    """The table fields of the pass-3 readings (C_LIBRARY_PASS3_SPEC.md 3.3, C46-C51; the field names are this
+    lane's, listed in its RESULT under CONTRACT DEVIATIONS: the spec names the keys, not the fields):
+    roles / role_text, needs / need_texts (aligned), default_estimator with its params (keys and values aligned),
+    prefit / prefit_when (a cond index), list_named, allow_drop, allow_passthrough, grid_distributions,
+    scorer_multi."""
+    t = p["type"]
+    if t not in READING_KEYS:
+        return
+    for role in p.get("roles", []):
+        lines.append("    %s.roles.append(%s)" % (v, mojo_str(role)))
+    if "role_text" in p:
+        lines.append("    %s.role_text = %s" % (v, texts.add(const_name(e, p, "ROLE"), p["role_text"])))
+    for need in p.get("needs", []):
+        lines.append("    %s.needs.append(%s)" % (v, mojo_str(need)))
+        lines.append("    %s.need_texts.append(%s)" % (v, texts.add(const_name(e, p, "NEED_" + _what(need)),
+                                                                   p["need_texts"][need])))
+    d = p.get("default_estimator")
+    if d is not None:
+        lines.append("    %s.default_estimator = %s" % (v, mojo_str(d["name"])))
+        for name, value in (d.get("params") or {}).items():
+            lines.append("    %s.default_estimator_keys.append(%s)" % (v, mojo_str(name)))
+            if isinstance(value, list):
+                lines.append("    var %s_d%s: List[Float64] = [%s]" % (v, _what(name).lower(), ", ".join(
+                    mojo_float(float(x)) for x in value)))
+                lines.append("    %s.default_estimator_values.append(SchemaValue(%s_d%s^))" % (v, v, _what(name).lower()))
+            else:
+                kind, number, text = value_words(value)
+                lines.append("    %s.default_estimator_values.append(SchemaValue(%s, %s, String(%s)))" % (
+                    v, kind, mojo_float(number), mojo_str(text)))
+    if p.get("fitted") == "prefit":
+        lines.append("    %s.prefit = True" % v)
+    if "prefit_when" in p:
+        lines.append("    %s.prefit_when = %d" % (v, cond_of(e, p["prefit_when"], j, p["stage"])))
+    if p.get("named"):
+        lines.append("    %s.list_named = True" % v)
+    for word in p.get("allow", []):
+        lines.append("    %s.allow_%s = True" % (v, word))
+    if p.get("distributions"):
+        lines.append("    %s.grid_distributions = True" % v)
+    if p.get("multi"):
+        lines.append("    %s.scorer_multi = True" % v)
 
 
 def target_params(e, p):
@@ -2517,7 +2718,29 @@ def manifest_param(p, keyword_only):
     c = choices(p)
     if c is not None:
         entry["choices"] = c
+    entry.update(manifest_reading(p))
     return entry
+
+
+def manifest_reading(p):
+    """The manifest fields of a pass-3 reading (C_LIBRARY_PASS3_SPEC.md 3.3: "the manifest gains the value kinds and
+    per-param roles / needs"): "reading" (estimator, estimator_list, param_grid, scorer, cv, program) and the keys an
+    adapter generates from (roles, needs, fitted, default_estimator, named, allow, distributions, multi); no text."""
+    t = p["type"]
+    if t not in READING_KEYS:
+        return {}
+    out = {"reading": t}
+    for key in ("roles", "needs", "named", "allow", "distributions", "multi"):
+        if key in p:
+            out[key] = p[key]
+    if t == "estimator":
+        out["fitted"] = p.get("fitted", "clone")
+        if "prefit_when" in p:
+            out["prefit_when"] = True  # the cond itself is the core's (the reader evaluates it)
+    if "default_estimator" in p:
+        out["default_estimator"] = {"name": p["default_estimator"]["name"],
+                                    "params": dict(p["default_estimator"].get("params") or {})}
+    return out
 
 
 def manifest_method(m):
@@ -2556,7 +2779,9 @@ def manifest_body(estimators):
     """The manifest's adapter-visible body (everything but "generated", "abi_version" and "schema_hash"): what the
     schema hash is computed from."""
     out = {"value_kinds": {"int": 0, "float": 1, "bool": 2, "str": 3, "None": 4, "tuple": 5, "list": 5, "array": 6,
-                           "dict": 7},
+                           "dict": 7, "estimator": 8, "estimator_list": 9},
+           # C_LIBRARY_PASS3_SPEC.md 3.3: an ESTIMATOR_LIST's handle words for 'drop' and 'passthrough'
+           "estimator_list_words": {"drop": -1, "passthrough": -2},
            "stages": dict(STAGE_CODES),
            "inputs": {"X": INPUT_BITS["X"], "y": INPUT_BITS["y"], "y_codes": INPUT_BITS["codes"],
                       "sample_weight": INPUT_BITS["sample_weight"], "y_labels": INPUT_BITS["labels"],
@@ -2773,7 +2998,14 @@ def skip_reason(e):
         return "c_pending"
     if not e["_routed"]:
         return "unrouted"
+    if e.get("role") == "spec":
+        return "spec"  # pass 3 (5.1): no fit to replay; made by name, passed as an ESTIMATOR value
     return None
+
+
+#: the skip kinds whose case is the whole skip (no refusal, keyword, digest or column case is generated): the two the
+#: library refuses by name at NEW, and a SPEC value (pass 3) that has no fit
+WHOLE_SKIPS = ("c_pending", "unrouted", "spec")
 
 
 def admit_cases(e):
@@ -2888,7 +3120,8 @@ def conformance_c_text(estimators, digest):
            "    const char *skip;          /* ABI 8 (C29): NULL, or the skip KIND word (c_pending, unrouted, no_refusal) */",
            "    int64_t skip_kind;         /* C29 (lane cfix-shared): MOJOLEARN_CONFORMANCE_SKIP_* (0: none). C_PENDING /",
            "                                  UNROUTED: the library refuses the estimator by name at NEW (the whole",
-           "                                  case); NO_REFUSAL: served, every case runs but the refusal (param NULL) */",
+           "                                  case); NO_REFUSAL: served, every case runs but the refusal (param NULL);",
+           "                                  SPEC (pass 3): a specification value with no fit, no case of its own */",
            "    int64_t construct_count;   /* C29 (lane cfix-shared): conformance_construct, the values EVERY construct",
            "                                  of the cases passes (beside the case's own one value), in the form",
            "                                  mojolearn_estimator_new_named takes (MOJOLEARN_VALUE_* kinds; a NUMBERS /",
@@ -2938,7 +3171,7 @@ def conformance_c_text(estimators, digest):
         tail = "%d, %s, %d, %d" % (fixture_code, skip, skip_kind, len(construct))
         tail += (", MOJOLEARN_CC%d_KEYS, MOJOLEARN_CC%d_KINDS, MOJOLEARN_CC%d_NUMBERS, MOJOLEARN_CC%d_INTEGERS, "
                  "MOJOLEARN_CC%d_TEXTS, MOJOLEARN_CC%d_TUPLES" % ((i,) * 6) if construct else ", 0, 0, 0, 0, 0, 0")
-        if skip_kind in (SKIP_KINDS["c_pending"], SKIP_KINDS["unrouted"]):
+        if skip_kind in tuple(SKIP_KINDS[k] for k in WHOLE_SKIPS):
             out.append("    {%s, 0, 0, 0.0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, %s}," % (
                 c_string(e["name"]), tail))
             continue
