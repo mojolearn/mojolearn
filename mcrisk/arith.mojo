@@ -59,6 +59,21 @@ def mc_exp(x: Float32) -> Float32:
 
 
 @always_inline
+def mc_expm1(x: Float32) -> Float32:
+    """e^x - 1 without the cancellation of `mc_exp(x) - 1` near x = 0 (Kahan's form): u = e^x; x when u == 1, -1
+    when u - 1 == -1, else (u - 1) x / log(u). An overflowed exp (+inf) or a NaN x returns u itself."""
+    var u = mc_exp(x)
+    if not (u - u == Float32(0)):
+        return u
+    if u == Float32(1):
+        return ftz(x)
+    var um = mc_s(u, Float32(1))
+    if um == Float32(-1):
+        return Float32(-1)
+    return mc_q(mc_m(um, x), mc_log(u))
+
+
+@always_inline
 def mc_log(x: Float32) -> Float32:
     return ftz(identical_log(ftz(x)))
 

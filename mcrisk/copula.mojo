@@ -44,7 +44,7 @@ from std.math import sqrt as sqrt64, exp as exp64, log as log64
 from core.d64_words import dw, dv
 from core.d64_math import dsinpi
 from mcrisk.arith import (
-    FPtr, IPtr, LPtr, mc_m, mc_q, mc_a, mc_s, mc_exp, mc_log, mc_sqrt, mc_pow, mc_ncdf, mc_nppf, mc_nan,
+    FPtr, IPtr, LPtr, mc_m, mc_q, mc_a, mc_s, mc_exp, mc_expm1, mc_log, mc_sqrt, mc_pow, mc_ncdf, mc_nppf, mc_nan,
 )
 from mcrisk.streams import (
     McSeed, mc_normal_at, mc_uniform_at, mc_uniform_open_at, MC_PURPOSE_COPULA, MC_PURPOSE_MIX,
@@ -110,7 +110,7 @@ def copula_prepare(family: Int, d: Int, corr: FPtr, theta: Float32, df: Float32,
         return 0
     if family == COP_FRANK:
         prm[0] = theta
-        prm[1] = mc_s(mc_exp(-theta), Float32(1))
+        prm[1] = mc_expm1(-theta)  # e^-theta - 1 without the cancellation of exp - 1 for a small theta
         return 0
     var dd = d * d
     for j in range(d):  # small-loop(the factor's columns: d margins, once per call)
@@ -342,12 +342,19 @@ def copula_density_unit(family: Int, task: Int, d: Int, prm: FPtr, data: FPtr, w
         var em1 = prm[1]
         var u = data[at]
         var v = data[at + 1]
-        var gu = mc_s(mc_exp(-mc_m(theta, u)), Float32(1))
-        var gv = mc_s(mc_exp(-mc_m(theta, v)), Float32(1))
         if task == COP_CDF:
+            var gu = mc_s(mc_exp(-mc_m(theta, u)), Float32(1))
+            var gv = mc_s(mc_exp(-mc_m(theta, v)), Float32(1))
             y_out = -mc_q(mc_log(mc_a(Float32(1), mc_q(mc_m(gu, gv), em1))), theta)
         else:
-            var den = mc_s(-em1, mc_m(gu, gv))  # (1 - e^-th) - (1 - e^-th u)(1 - e^-th v)
+            # den = (1 - e^-th) - (1 - e^-th u)(1 - e^-th v) = e^-th u (1 - e^-th v) + e^-th v (1 - e^-th (1 - v)):
+            # two terms of one sign (the sign of theta), so no cancellation. Lane oracle-3, 2026-12-05: the
+            # difference form lost most digits when both products are near 1 (theta 20, u and v above 0.4: the
+            # density 0.4 % off statsmodels' at u = 0.73, v = 0.60); bits change on every column.
+            var eu = mc_exp(-mc_m(theta, u))
+            var ev = mc_exp(-mc_m(theta, v))
+            var den = mc_a(mc_m(eu, -mc_expm1(-mc_m(theta, v))),
+                           mc_m(ev, -mc_expm1(-mc_m(theta, mc_s(Float32(1), v)))))
             # log |theta| + log |e^-theta - 1|: theta (1 - e^-theta) > 0 for either sign of theta, so a negative
             # theta (negative dependence, statsmodels' FrankCopula accepts it) has its density too (lane oracle-G7)
             y_out = mc_a(mc_log(abs(theta)), mc_log(abs(em1)))
