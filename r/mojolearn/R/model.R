@@ -145,6 +145,21 @@ centers <- function(model, ...) UseMethod("centers")
   list(keys = keys, kinds = kinds, numbers = numbers, integers = integers, bits = bits, texts = texts)
 }
 
+# The `...` of a generated constructor (its keyword-only parameters come after it): a NAMED extra is passed on, so
+# the core refuses an unknown name in Python's words ("got an unexpected keyword argument"); an unnamed one is a
+# positional value beyond Python's positional parameters, refused here, never moved onto a keyword-only one.
+.ml_extra <- function(fn, n_positional, ...) {
+  extra <- list(...)
+  if (length(extra) > 0L) {
+    nm <- names(extra)
+    if (is.null(nm) || any(nm == "")) {
+      stop(sprintf("%s() takes %d positional argument%s; give the others by name", fn, n_positional,
+                   if (n_positional == 1L) "" else "s"), call. = FALSE)
+    }
+  }
+  extra
+}
+
 # A new native state of the model's estimator from its named values (the core's NEW by name).
 .ml_state_new <- function(model) {
   v <- .ml_values(model$estimator, model$params)

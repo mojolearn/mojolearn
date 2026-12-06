@@ -68,9 +68,10 @@
 #' @param max_batch_size cuML's node batch size for the tree builder. (default 4096)
 #' @param device Where the model is fitted and predicts. (default NULL)
 #' @param inference_engine How `predict` reduces over trees. (default "auto")
+#' @param ... nothing positional: the parameters after it are given by name (Python's keyword-only ones); a misspelled name is refused by the core in Python's words.
 #' @return an unfitted model; `fit()` returns the fitted one.
-random_forest_classifier <- function(n_estimators = 100, criterion = "gini", max_depth = NULL, min_samples_split = 2, min_samples_leaf = 1, min_weight_fraction_leaf = 0.0, max_features = "sqrt", max_leaf_nodes = NULL, min_impurity_decrease = 0.0, bootstrap = TRUE, oob_score = FALSE, n_jobs = NULL, random_state = NULL, verbose = 0, warm_start = FALSE, class_weight = NULL, ccp_alpha = 0.0, max_samples = NULL, monotonic_cst = NULL, max_leaves = -1, n_bins = 128, n_streams = 4, max_batch_size = 4096, device = NULL, inference_engine = "auto") {
-  .ml_model("RandomForestClassifier", list(n_estimators = n_estimators, criterion = criterion, max_depth = max_depth, min_samples_split = min_samples_split, min_samples_leaf = min_samples_leaf, min_weight_fraction_leaf = min_weight_fraction_leaf, max_features = max_features, max_leaf_nodes = max_leaf_nodes, min_impurity_decrease = min_impurity_decrease, bootstrap = bootstrap, oob_score = oob_score, n_jobs = n_jobs, random_state = random_state, verbose = verbose, warm_start = warm_start, class_weight = class_weight, ccp_alpha = ccp_alpha, max_samples = max_samples, monotonic_cst = monotonic_cst, max_leaves = max_leaves, n_bins = n_bins, n_streams = n_streams, max_batch_size = max_batch_size, device = device, inference_engine = inference_engine))
+random_forest_classifier <- function(n_estimators = 100, ..., criterion = "gini", max_depth = NULL, min_samples_split = 2, min_samples_leaf = 1, min_weight_fraction_leaf = 0.0, max_features = "sqrt", max_leaf_nodes = NULL, min_impurity_decrease = 0.0, bootstrap = TRUE, oob_score = FALSE, n_jobs = NULL, random_state = NULL, verbose = 0, warm_start = FALSE, class_weight = NULL, ccp_alpha = 0.0, max_samples = NULL, monotonic_cst = NULL, max_leaves = -1, n_bins = 128, n_streams = 4, max_batch_size = 4096, device = NULL, inference_engine = "auto") {
+  .ml_model("RandomForestClassifier", c(list(n_estimators = n_estimators, criterion = criterion, max_depth = max_depth, min_samples_split = min_samples_split, min_samples_leaf = min_samples_leaf, min_weight_fraction_leaf = min_weight_fraction_leaf, max_features = max_features, max_leaf_nodes = max_leaf_nodes, min_impurity_decrease = min_impurity_decrease, bootstrap = bootstrap, oob_score = oob_score, n_jobs = n_jobs, random_state = random_state, verbose = verbose, warm_start = warm_start, class_weight = class_weight, ccp_alpha = ccp_alpha, max_samples = max_samples, monotonic_cst = monotonic_cst, max_leaves = max_leaves, n_bins = n_bins, n_streams = n_streams, max_batch_size = max_batch_size, device = device, inference_engine = inference_engine), .ml_extra("random_forest_classifier", 1L, ...)))
 }
 
 #' Random forest regressor with cuML's defaults.
@@ -99,9 +100,10 @@ random_forest_classifier <- function(n_estimators = 100, criterion = "gini", max
 #' @param max_batch_size cuML's node batch size for the tree builder. (default 4096)
 #' @param device Where the model is fitted and predicts. (default NULL)
 #' @param inference_engine How `predict` reduces over trees. (default "auto")
+#' @param ... nothing positional: the parameters after it are given by name (Python's keyword-only ones); a misspelled name is refused by the core in Python's words.
 #' @return an unfitted model; `fit()` returns the fitted one.
-random_forest_regressor <- function(n_estimators = 100, criterion = "squared_error", max_depth = NULL, min_samples_split = 2, min_samples_leaf = 1, min_weight_fraction_leaf = 0.0, max_features = 1.0, max_leaf_nodes = NULL, min_impurity_decrease = 0.0, bootstrap = TRUE, oob_score = FALSE, n_jobs = NULL, random_state = NULL, verbose = 0, warm_start = FALSE, ccp_alpha = 0.0, max_samples = NULL, monotonic_cst = NULL, max_leaves = -1, n_bins = 128, n_streams = 4, max_batch_size = 4096, device = NULL, inference_engine = "auto") {
-  .ml_model("RandomForestRegressor", list(n_estimators = n_estimators, criterion = criterion, max_depth = max_depth, min_samples_split = min_samples_split, min_samples_leaf = min_samples_leaf, min_weight_fraction_leaf = min_weight_fraction_leaf, max_features = max_features, max_leaf_nodes = max_leaf_nodes, min_impurity_decrease = min_impurity_decrease, bootstrap = bootstrap, oob_score = oob_score, n_jobs = n_jobs, random_state = random_state, verbose = verbose, warm_start = warm_start, ccp_alpha = ccp_alpha, max_samples = max_samples, monotonic_cst = monotonic_cst, max_leaves = max_leaves, n_bins = n_bins, n_streams = n_streams, max_batch_size = max_batch_size, device = device, inference_engine = inference_engine))
+random_forest_regressor <- function(n_estimators = 100, ..., criterion = "squared_error", max_depth = NULL, min_samples_split = 2, min_samples_leaf = 1, min_weight_fraction_leaf = 0.0, max_features = 1.0, max_leaf_nodes = NULL, min_impurity_decrease = 0.0, bootstrap = TRUE, oob_score = FALSE, n_jobs = NULL, random_state = NULL, verbose = 0, warm_start = FALSE, ccp_alpha = 0.0, max_samples = NULL, monotonic_cst = NULL, max_leaves = -1, n_bins = 128, n_streams = 4, max_batch_size = 4096, device = NULL, inference_engine = "auto") {
+  .ml_model("RandomForestRegressor", c(list(n_estimators = n_estimators, criterion = criterion, max_depth = max_depth, min_samples_split = min_samples_split, min_samples_leaf = min_samples_leaf, min_weight_fraction_leaf = min_weight_fraction_leaf, max_features = max_features, max_leaf_nodes = max_leaf_nodes, min_impurity_decrease = min_impurity_decrease, bootstrap = bootstrap, oob_score = oob_score, n_jobs = n_jobs, random_state = random_state, verbose = verbose, warm_start = warm_start, ccp_alpha = ccp_alpha, max_samples = max_samples, monotonic_cst = monotonic_cst, max_leaves = max_leaves, n_bins = n_bins, n_streams = n_streams, max_batch_size = max_batch_size, device = device, inference_engine = inference_engine), .ml_extra("random_forest_regressor", 1L, ...)))
 }
 
 #' K-means clustering.
@@ -119,9 +121,10 @@ random_forest_regressor <- function(n_estimators = 100, criterion = "squared_err
 #' @param copy_x Accepted for scikit-learn compatibility; ignored. (default TRUE)
 #' @param numeric_mode Numeric mode for this estimator. (default NULL)
 #' @param device Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. (default NULL)
+#' @param ... nothing positional: the parameters after it are given by name (Python's keyword-only ones); a misspelled name is refused by the core in Python's words.
 #' @return an unfitted model; `fit()` returns the fitted one.
-k_means <- function(n_clusters = 8, init = "k-means++", n_init = 1, max_iter = 300, tol = 0.0001, random_state = 0, init_centroids = NULL, metric = "euclidean", oversampling_factor = 2.0, verbose = 0, copy_x = TRUE, numeric_mode = NULL, device = NULL) {
-  .ml_model("KMeans", list(n_clusters = n_clusters, init = init, n_init = n_init, max_iter = max_iter, tol = tol, random_state = random_state, init_centroids = init_centroids, metric = metric, oversampling_factor = oversampling_factor, verbose = verbose, copy_x = copy_x, numeric_mode = numeric_mode, device = device))
+k_means <- function(n_clusters = 8, init = "k-means++", n_init = 1, max_iter = 300, tol = 0.0001, random_state = 0, init_centroids = NULL, metric = "euclidean", oversampling_factor = 2.0, ..., verbose = 0, copy_x = TRUE, numeric_mode = NULL, device = NULL) {
+  .ml_model("KMeans", c(list(n_clusters = n_clusters, init = init, n_init = n_init, max_iter = max_iter, tol = tol, random_state = random_state, init_centroids = init_centroids, metric = metric, oversampling_factor = oversampling_factor, verbose = verbose, copy_x = copy_x, numeric_mode = numeric_mode, device = device), .ml_extra("k_means", 9L, ...)))
 }
 
 #' Ordinary least squares linear regression.
@@ -129,9 +132,10 @@ k_means <- function(n_clusters = 8, init = "k-means++", n_init = 1, max_iter = 3
 #' @param fit_intercept Whether to fit an intercept. (default TRUE)
 #' @param numeric_mode The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). (default NULL)
 #' @param device Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. (default NULL)
+#' @param ... nothing positional: the parameters after it are given by name (Python's keyword-only ones); a misspelled name is refused by the core in Python's words.
 #' @return an unfitted model; `fit()` returns the fitted one.
-linear_regression <- function(fit_intercept = TRUE, numeric_mode = NULL, device = NULL) {
-  .ml_model("LinearRegression", list(fit_intercept = fit_intercept, numeric_mode = numeric_mode, device = device))
+linear_regression <- function(..., fit_intercept = TRUE, numeric_mode = NULL, device = NULL) {
+  .ml_model("LinearRegression", c(list(fit_intercept = fit_intercept, numeric_mode = numeric_mode, device = device), .ml_extra("linear_regression", 0L, ...)))
 }
 
 #' Linear least squares with l2 regularization.
@@ -142,9 +146,10 @@ linear_regression <- function(fit_intercept = TRUE, numeric_mode = NULL, device 
 #' @param normalize Only False is supported; True raises `NotImplementedError`. (default FALSE)
 #' @param numeric_mode The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). (default NULL)
 #' @param device Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. (default NULL)
+#' @param ... nothing positional: the parameters after it are given by name (Python's keyword-only ones); a misspelled name is refused by the core in Python's words.
 #' @return an unfitted model; `fit()` returns the fitted one.
-ridge <- function(alpha = 1.0, solver = "auto", fit_intercept = TRUE, normalize = FALSE, numeric_mode = NULL, device = NULL) {
-  .ml_model("Ridge", list(alpha = alpha, solver = solver, fit_intercept = fit_intercept, normalize = normalize, numeric_mode = numeric_mode, device = device))
+ridge <- function(alpha = 1.0, ..., solver = "auto", fit_intercept = TRUE, normalize = FALSE, numeric_mode = NULL, device = NULL) {
+  .ml_model("Ridge", c(list(alpha = alpha, solver = solver, fit_intercept = fit_intercept, normalize = normalize, numeric_mode = numeric_mode, device = device), .ml_extra("ridge", 1L, ...)))
 }
 
 #' Standardize features by removing the mean and scaling to unit variance.
@@ -154,16 +159,17 @@ ridge <- function(alpha = 1.0, solver = "auto", fit_intercept = TRUE, normalize 
 #' @param with_std Scale the data to unit variance. (default TRUE)
 #' @param numeric_mode Numeric mode; None uses the library default. (default NULL)
 #' @param device Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. (default NULL)
+#' @param ... nothing positional: the parameters after it are given by name (Python's keyword-only ones); a misspelled name is refused by the core in Python's words.
 #' @return an unfitted model; `fit()` returns the fitted one.
-standard_scaler <- function(copy = TRUE, with_mean = TRUE, with_std = TRUE, numeric_mode = NULL, device = NULL) {
-  .ml_model("StandardScaler", list(copy = copy, with_mean = with_mean, with_std = with_std, numeric_mode = numeric_mode, device = device))
+standard_scaler <- function(..., copy = TRUE, with_mean = TRUE, with_std = TRUE, numeric_mode = NULL, device = NULL) {
+  .ml_model("StandardScaler", c(list(copy = copy, with_mean = with_mean, with_std = with_std, numeric_mode = numeric_mode, device = device), .ml_extra("standard_scaler", 0L, ...)))
 }
 
 # ---- R's idiom (tools/ops/adapter_templates/r_template.py FIT_NOW, DISPATCH, ACCESSORS, COEF)
 
 #' Fit KMeans at once (as stats::kmeans): `model$cluster` holds the training rows' clusters, numbered from 1.
-kmeans_fit <- function(X, n_clusters = 8, init = "k-means++", n_init = 1, max_iter = 300, tol = 0.0001, random_state = 0, init_centroids = NULL, metric = "euclidean", oversampling_factor = 2.0, verbose = 0, copy_x = TRUE, numeric_mode = NULL, device = NULL) {
-  fitted <- .ml_fit(k_means(n_clusters = n_clusters, init = init, n_init = n_init, max_iter = max_iter, tol = tol, random_state = random_state, init_centroids = init_centroids, metric = metric, oversampling_factor = oversampling_factor, verbose = verbose, copy_x = copy_x, numeric_mode = numeric_mode, device = device), "fit_predict", X, NULL, NULL)
+kmeans_fit <- function(X, n_clusters = 8, init = "k-means++", n_init = 1, max_iter = 300, tol = 0.0001, random_state = 0, init_centroids = NULL, metric = "euclidean", oversampling_factor = 2.0, ..., verbose = 0, copy_x = TRUE, numeric_mode = NULL, device = NULL) {
+  fitted <- .ml_fit(k_means(n_clusters = n_clusters, init = init, n_init = n_init, max_iter = max_iter, tol = tol, random_state = random_state, init_centroids = init_centroids, metric = metric, oversampling_factor = oversampling_factor, verbose = verbose, copy_x = copy_x, numeric_mode = numeric_mode, device = device, ...), "fit_predict", X, NULL, NULL)
   model <- fitted$model
   model$cluster <- fitted$output
   model

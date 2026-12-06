@@ -30,3 +30,13 @@ test_that("every estimator constructs with its defaults and refuses as the core 
     }
   }
 })
+
+test_that("a keyword-only parameter is never filled positionally; a misspelled name is the core's refusal", {
+  # Python's StandardScaler(*, copy, with_mean, ...) / Ridge(alpha, *, solver, ...): R takes the keyword-only ones
+  # after `...` (the manifest's keyword_only mark), so standard_scaler(FALSE) is refused instead of setting copy
+  expect_error(standard_scaler(FALSE), "standard_scaler() takes 0 positional arguments", fixed = TRUE)
+  expect_error(ridge(1, FALSE), "ridge() takes 1 positional argument;", fixed = TRUE)
+  expect_error(standard_scaler(with_maen = FALSE),
+               "TypeError: StandardScaler.__init__() got an unexpected keyword argument 'with_maen'", fixed = TRUE)
+  expect_s3_class(ridge(2, fit_intercept = FALSE), "mojolearn_model")
+})
