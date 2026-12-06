@@ -227,7 +227,7 @@
         {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "I32[n]", "role": "class_codes"},
         {"name": "predict_proba", "op": "PREDICT_PROBA", "inputs": ["X:F32[n,d]"], "output": "F64[n,k]"},
         {"name": "latent_mean_and_variance", "op": "PREDICT", "query": 4, "inputs": ["X:F32[n,d]"], "output": "F64[n,d]", "c_pending": "NotImplementedError: mojolearn core C API: GaussianProcessClassifier.latent_mean_and_variance is not served yet (the query writes the mean into dst and the variance into y: a tuple, gaussian_process/gp_member.mojo:1327-1331)"},
-        {"name": "log_marginal_likelihood", "op": "PREDICT", "inputs": [], "output": "F64", "c_pending": "NotImplementedError: mojolearn core C API: GaussianProcessClassifier.log_marginal_likelihood is not served yet (its theta argument: a GP query keyword method)"},
+        {"name": "log_marginal_likelihood", "op": "PREDICT", "query": 3, "note": "query 3 is GP_QUERY_LML (gaussian_process/gp_member.mojo:807), the regressor's code for the same method; it tells this pending method apart from predict: a pending method is refused by its (op, query) (core/member_host_door.mojo:554-557), and without a query it took predict's (PREDICT, -1), refusing every GaussianProcessClassifier.predict on the C path (lane cfix-b)", "inputs": [], "output": "F64", "c_pending": "NotImplementedError: mojolearn core C API: GaussianProcessClassifier.log_marginal_likelihood is not served yet (its theta argument: a GP query keyword method)"},
         {"name": "score", "op": "SCORE", "score": "accuracy", "inputs": ["X:F32[n,d]", "y:labels[n]"], "output": "F64"}
       ],
       "attributes": [

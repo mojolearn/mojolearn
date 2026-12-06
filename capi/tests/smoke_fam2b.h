@@ -458,7 +458,10 @@ static void f2b_gp(void) {
     float std[F2B_R];
     double words[64], proba[F2B_R * F2B_K];
     char digest[65];
-    f2b_new1(gpr, "alpha", MOJOLEARN_VALUE_FLOAT, 0.01, NULL, &family, &state);
+    /* alpha given explicitly as the pinned 2**-20 (core/schema/gp.json's default): NUMERIC_IDENTICAL refuses every
+     * other nonzero ridge (DEVIATION 1751, Python's fit the same; lane cfix-b: this case gave 0.01, which an
+     * identical library refuses, so nothing after it ran); the refusal of 0.01 is its own case below */
+    f2b_new1(gpr, "alpha", MOJOLEARN_VALUE_FLOAT, 9.5367431640625e-07, NULL, &family, &state);
     CHECK(family == MOJOLEARN_FAMILY_GP, "GaussianProcessRegressor family %lld", (long long)family);
     OK(f2b_fit_rc(family, state, x, 0));
     f2b_score_is_r2(gpr, family, state, x);
@@ -470,7 +473,15 @@ static void f2b_gp(void) {
     CHECK(rows * cols == 1 && words[0] == 0, "GPR info_ %g", words[0]);
     f2b_digest(gpr, family, state, digest);
     OK(mojolearn_member_free(family, state));
-    f2b_same_digest(gpr, "alpha", MOJOLEARN_VALUE_FLOAT, 0.01, NULL, x, 0, digest);
+    f2b_same_digest(gpr, "alpha", MOJOLEARN_VALUE_FLOAT, 9.5367431640625e-07, NULL, x, 0, digest);
+    if (f2b_mode != MOJOLEARN_MODE_FAST) {
+        /* an unpinned ridge is refused at fit by an identical library (gpr_fit_host, DEVIATION 1751) */
+        f2b_new1(gpr, "alpha", MOJOLEARN_VALUE_FLOAT, 0.01, NULL, &family, &state);
+        REFUSED(f2b_fit_rc(family, state, x, 0), "GaussianProcessRegressor(alpha=0.01).fit, identical");
+        CHECK(strstr(last_error(), "NUMERIC_IDENTICAL refuses the unpinned alpha 0x3c23d70a") != NULL,
+              "GPR alpha=0.01 refusal text: %s", last_error());
+        OK(mojolearn_member_free(family, state));
+    }
     f2b_refused_at_fit(gpr, x, 0, "optimizer", MOJOLEARN_VALUE_TEXT, 0, "bogus",
                        "mojolearn GaussianProcessRegressor: optimizer='bogus' is not one of None and 'fmin_l_bfgs_b'");
 
