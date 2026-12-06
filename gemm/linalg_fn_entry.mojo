@@ -57,18 +57,22 @@ THE REQUEST (all words borrowed until return; the generic call keeps every buffe
      0 1 2   the companion entries above (the address of a `NativeDescriptorCall`; 0: not on this route)
      3 .. 8  inputs 0 .. 5 (the function's arrays in the schema's order; 0: an optional array not given)
      9 .. 12 outputs 0 .. 3 (an ARRAY output's buffer: the caller's dst or the core's; a scalar's frame words)
-     13      the call's RESULT fields (`List[ResultArray]`, SHARED NEED N2 "entry outputs"): the fields whose shape only
-             the run knows (a decomposition's factors, a text) are appended here, and the call mints them
+     13      reserved: the entry's OWN copy of the address words puts its RESULT fields' `List[ResultArray]` here (lane
+             W2-CORE: the entry mints its RESULT, audit-p3-f3b SN2 "entry_result": true; the fields whose shape only
+             the run knows, a decomposition's factors, a text, are appended to it and minted at the end)
      14      a value lent by address (float64 words: expm_multiply's list `t`), its count in ints 15
-     15 .. 20 the SHAPE BLOCK of input 0 .. 5 (SHARED NEED N9: rank, then the rank extents, Int64; 0: not given)
+     15 .. 20 reserved: the entry's own copy puts here the address of input 0 .. 5's SHAPE BLOCK (N9's form: rank, then
+             the extents, Int64; 0 not given), which is the input's rank_pack / extents_pack words at ints 16 + 9 j
      21      a TEXT value lent by address (lowbit.pack_one's `name`), its byte count in ints 15
      22      the ARRAY LIST of a dict of named tensors (LINALG_FN_LIST_WORDS; its count is the table's word 0)
      23      reserved (0)
   ints (LINALG_FN_INTS): 0 .. 7 the params of the op (below), 8 .. 13 the dtype of input 0 .. 5 (MEMBER_* codes;
      LINALG_FN_DT_BF16 / LINALG_FN_DT_I8 for bfloat16 bits / int8 codes, SHARED NEED N1), 14 the column's
-     capabilities (the route row's word: LINALG_FN_CAP_BF16 | LINALG_FN_CAP_FUSED), 15 a lent count
+     capabilities (the route row's word: LINALG_FN_CAP_BF16 | LINALG_FN_CAP_FUSED), 15 a lent count, 16 + 9 j ..
+     24 + 9 j input j's rank and eight extents (rank -1: not given; lane W2-CORE), 70 expm_multiply's num given (1) or
+     None (0)
   floats (LINALG_FN_FLOATS): 0 .. 7 the float params of the op (expm_multiply's grid and times)
-THE RESULT word: 0.
+THE RESULT word: the handle of the RESULT this entry minted (0: no field).
 
 Care: once per call: the doors' checks over the shape words (a handful of compares), at most one quantization or
 copy the door makes too, the kernels. Nothing per element in this file but the copies a door makes into its own
@@ -82,7 +86,7 @@ from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorErr
 from core.native_descriptor_call import native_descriptor_report
 from core.entry_table import EntryRef, entry_ref_call
 from core.member_abi import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8
-from core.result_store import ResultArray
+from core.result_store import ResultArray, result_mint
 from core.tensor_view import shape_text
 from core.linalg_ops_lowbit_run import (
     LIN_OP_GEMM, LIN_OP_GEMM_BF16, LIN_OP_GEMM_INT8, LIN_OP_QUANTIZE_INT8, LIN_OP_DEQUANTIZE_INT8, LIN_OP_GEMM_INT15,
@@ -104,7 +108,13 @@ from pkpd.codes import PK_MMAX, PK_NMAX, PK_EXPM_SINGULAR
 comptime LINALG_FN_ABI = "mojolearn.linalg.functions.v1"
 comptime LINALG_FN_OPERATION_COUNT = 31
 comptime LINALG_FN_ADDRESSES = 24
-comptime LINALG_FN_INTS = 16
+#: lane W2-CORE (the ONE spelling, W2-GEN's conversion of the linalg / lowbit / pharmacometrics rows): ints 0 .. 15 as
+#: before, then input j's [rank, extent 0 .. 7] at ints 16 + 9 j .. 24 + 9 j (its rank_pack / extents_pack: the nine
+#: words are N9's shape block; rank -1: not given), then expm_multiply's num None flag at int 70 (none_flag_word: 1
+#: given, 0 None; was the in-band -2**63)
+comptime LINALG_FN_INTS = 71
+comptime LINALG_FN_SHAPE_INT0 = 16
+comptime LINALG_FN_NUM_GIVEN = 70
 comptime LINALG_FN_FLOATS = 8
 
 #: The operation list a later tool reads (code, public name, the float words' parameter).
@@ -161,8 +171,8 @@ comptime LINALG_FN_COUNT = 15
 #: AFN_GEMM_BF16_MMA, `has_bf16`) and the fused-epilogue arm (AFN_GEMM_EPILOGUE, `has_fused` / matmul_fused).
 comptime LINALG_FN_CAP_BF16 = 1
 comptime LINALG_FN_CAP_FUSED = 2
-#: An int param's None (the schema's union packs None as this Int64; expm_multiply's num)
-comptime LINALG_FN_NONE = -9223372036854775808
+# TOMBSTONE (lane W2-CORE): LINALG_FN_NONE (expm_multiply's num None packed as -2**63, an in-band sentinel a caller could
+# give) is gone for the num's none_flag_word (int LINALG_FN_NUM_GIVEN, audit-p3-f3b SN5). Recoverable at a506095879.
 
 #: The element types of the function surface: core/member_abi.mojo MEMBER_* 0 .. 4, the TEXT of a result field
 #: (MOJOLEARN_DTYPE_TEXT 5, the RESULT TEXT form of wiring-contracts.md decision (a): rank 1, rows the value count,
@@ -1400,7 +1410,7 @@ def _expm_multiply(a: _IntP, q: _IntP, f: _F64P) raises:
     # the times: SciPy's (start, stop, num, endpoint), or t (a number or a 1-D array), default t = 1
     var start_given = f[4] != 0.0
     var stop_given = f[5] != 0.0
-    var num_given = q[0] != LINALG_FN_NONE
+    var num_given = q[LINALG_FN_NUM_GIVEN] != 0  # the num's none_flag_word (lane W2-CORE: was q[0] != -2**63)
     var endpoint_given = f[6] != 0.0
     var t_form = Int(f[3])
     var times = List[Float32]()
@@ -1831,7 +1841,25 @@ def linalg_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
             _layout()
         if operation < 0 or operation >= LINALG_FN_OPERATION_COUNT:
             raise Error("RuntimeError: unknown linalg function " + String(operation))
-        var a = _IntP(unsafe_from_address=aa)
+        # THE ENTRY MINTS ITS RESULT (lane W2-CORE: audit-p3-f3b SN2, the ONE form; F3a's "the call lends its RESULT
+        # list at address 13" is gone): this entry's OWN copy of the address words (the precedent of
+        # core/graph_fn_entry.mojo, core/fn_entry_kit.mojo `fn_own_addresses`) with slot 13 = its own field list and
+        # slots 15 + j = the address of input j's [rank, extents] words inside the request's ints (16 + 9 j: its
+        # rank_pack / extents_pack, N9's block form), 0 for an input not given; every op below reads them as before.
+        # Once per call: 24 words copied
+        var src = _IntP(unsafe_from_address=aa)
+        var own = List[Int](length=LINALG_FN_ADDRESSES, fill=0)
+        for k in range(LINALG_FN_ADDRESSES):  # small-loop(the request's address words, once per call)
+            own[k] = src[k]
+        var fields = List[ResultArray]()
+        own[LINALG_FN_RESULTS] = Int(MutPointer(to=fields))
+        var words = _IntP(unsafe_from_address=pp)
+        for j in range(6):  # small-loop(the six input slots)
+            var block = LINALG_FN_SHAPE_INT0 + 9 * j
+            var rank = words[block]
+            var given = rank > 0 or (rank == 0 and src[LINALG_FN_IN0 + j] != 0)
+            own[LINALG_FN_SHAPE0 + j] = pp + 8 * block if given else 0
+        var a = _IntP(unsafe_from_address=Int(own.unsafe_ptr()))
         var q = _IntP(unsafe_from_address=pp)
         var f = _F64P(unsafe_from_address=ff)
         if operation == LINALG_FN_MATMUL:
@@ -1896,7 +1924,15 @@ def linalg_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
             _low_weight(a, q, _FMT_BF16)
         else:
             _low_weight(a, q, _FMT_INT8)
-        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = 0
+        # the RESULT word: the handle of the fields this call appended (moved, never copied), 0 when none
+        var handle = 0
+        if len(fields) > 0:
+            var minted = List[ResultArray]()
+            swap(minted, fields)
+            handle = result_mint(-1, minted^)
+        _ = len(fields)  # appended through `own[13]` by the ops above
+        _ = len(own)  # read through `a` by every op above
+        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = handle
         return 0
     except problem:
         native_descriptor_report(problem, context, sink)

@@ -355,9 +355,11 @@ def _gather(src: Int, dtype: Int, cols: Int, rows: List[Int64], dst: Int, capaci
 #: audit-p3-f8-RESULT.md): address slot 8 holds the address of a table of Int64 words, word 0 the array count m >= 1,
 #: then MSEL_FN_LIST_WORDS words per array: its address, its columns (0: a vector), its MEMBER dtype, its train and test
 #: outputs' addresses (in ITS dtype and rank, rows bounded by n) and their capacities in elements. Every array has the
-#: n rows of int slot 0 (the call refused a mismatch in Python's words). The X / y words are not read then.
+#: n rows of int slot 0 (the call refused a mismatch in Python's words). The X / y words are not read then. Lane
+#: W2-CORE (audit-p3-f6a N6', the ONE table layout of core/function_call.mojo): each item ends with its ROWS word
+#: (unread here: every item has n), so an item is 8 words.
 comptime MSEL_FN_LIST_SLOT = 8
-comptime MSEL_FN_LIST_WORDS = 7
+comptime MSEL_FN_LIST_WORDS = 8
 
 
 def _range_rows(start: Int, stop: Int) -> List[Int64]:
