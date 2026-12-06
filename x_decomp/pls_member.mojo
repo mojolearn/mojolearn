@@ -608,10 +608,14 @@ def _import(slot: _SlotP, call: _CallP) raises:
         slot[].scalars = List[Float64](length=4, fill=0.0)
         unsafe_memcpy(dest=slot[].scalars.unsafe_ptr(), src=_F64P(unsafe_from_address=call[].x.data), count=4)
     elif index > 0:
-        _dense(call[].x, "a fitted block", estimator)
         var count = call[].x.rows * call[].x.cols
+        # a block the state does not hold (a query state's absent blocks, PLS_IMPORT_QUERY) exports empty: its SAVE
+        # walk carries it so (lane SFIX-RESTORE: refused before); the completion checks what the state needs
+        if count > 0:
+            _dense(call[].x, "a fitted block", estimator)
         var words = List[Float32](length=count, fill=0.0)
-        unsafe_memcpy(dest=words.unsafe_ptr(), src=_F32P(unsafe_from_address=call[].x.data), count=count)
+        if count > 0:
+            unsafe_memcpy(dest=words.unsafe_ptr(), src=_F32P(unsafe_from_address=call[].x.data), count=count)
         slot[].fitted = False
         slot[].blocks[index] = words^
         slot[].rows[index] = call[].x.rows
