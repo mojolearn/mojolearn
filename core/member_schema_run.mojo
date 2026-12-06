@@ -161,51 +161,51 @@ def schema_attribute_read(plan: MemberPlan, state: Int, e: SchemaEstimator, whic
     return SchemaAttributeRead(view.rows, view.cols, view.dtype, first, view.stride)
 
 
-def schema_attribute_copy(read: SchemaAttributeRead, dst: Int, dst_bytes: Int, dst_dtype: Int = -1) raises:
-    """The attribute as dense row-major elements into `dst` (`dst_bytes` must hold `read.bytes()`). `dst_dtype`
+def schema_attribute_copy(attr: SchemaAttributeRead, dst: Int, dst_bytes: Int, dst_dtype: Int = -1) raises:
+    """The attribute as dense row-major elements into `dst` (`dst_bytes` must hold `attr.bytes()`). `dst_dtype`
     (lane CORE-ADMIT, ABI 6): -1 (every caller before it) the stored dtype, row-major; else the dtype the caller
     wants (float32 / float64 / int32 / int64), or-ed with MEMBER_LAYOUT_COLUMN_MAJOR for a column-major dst, written
     once by core/member_convert.mojo (`dst_bytes` must then hold rows x cols of that dtype)."""
     if dst_dtype >= 0:
-        _copy_converted(read, dst, dst_bytes, dst_dtype)
+        _copy_converted(attr, dst, dst_bytes, dst_dtype)
         return
-    var need = read.bytes()
+    var need = attr.bytes()
     if dst_bytes < need:
         raise Error("ValueError: mojolearn core: the attribute needs " + String(need) + " bytes, dst holds "
             + String(dst_bytes))
     if need == 0:
         return
-    if read.held:
-        MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=dst)[] = read.value
+    if attr.held:
+        MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=dst)[] = attr.value
         return
-    if len(read.owned) > 0:
-        unsafe_memcpy(dest=_BYTES(unsafe_from_address=dst), src=_BYTES(unsafe_from_address=Int(read.owned.unsafe_ptr())),
+    if len(attr.owned) > 0:
+        unsafe_memcpy(dest=_BYTES(unsafe_from_address=dst), src=_BYTES(unsafe_from_address=Int(attr.owned.unsafe_ptr())),
                       count=need)
         return
-    var element = read.element_bytes()
-    var row_bytes = read.cols * element
-    if read.stride == read.cols or read.rows == 1:
-        unsafe_memcpy(dest=_BYTES(unsafe_from_address=dst), src=_BYTES(unsafe_from_address=read.data), count=need)
+    var element = attr.element_bytes()
+    var row_bytes = attr.cols * element
+    if attr.stride == attr.cols or attr.rows == 1:
+        unsafe_memcpy(dest=_BYTES(unsafe_from_address=dst), src=_BYTES(unsafe_from_address=attr.data), count=need)
         return
-    for i in range(read.rows):  # small-loop(the rows of one fitted attribute, once per read)
+    for i in range(attr.rows):  # small-loop(the rows of one fitted attribute, once per read)
         unsafe_memcpy(dest=_BYTES(unsafe_from_address=dst + i * row_bytes),
-                      src=_BYTES(unsafe_from_address=read.data + i * read.stride * element), count=row_bytes)
+                      src=_BYTES(unsafe_from_address=attr.data + i * attr.stride * element), count=row_bytes)
 
 
-def _copy_converted(read: SchemaAttributeRead, dst: Int, dst_bytes: Int, dst_dtype: Int) raises:
+def _copy_converted(attr: SchemaAttributeRead, dst: Int, dst_bytes: Int, dst_dtype: Int) raises:
     """`schema_attribute_copy` in the caller's dtype and layout (one conversion pass, core/member_convert.mojo)."""
     var dtype = dst_dtype & (MEMBER_LAYOUT_COLUMN_MAJOR - 1)
-    var column_major = (dst_dtype & MEMBER_LAYOUT_COLUMN_MAJOR) != 0 and read.rows > 1 and read.cols > 1
-    var need = read.rows * read.cols * MemberMatrix(0, 1, 1, dtype).element_bytes()
+    var column_major = (dst_dtype & MEMBER_LAYOUT_COLUMN_MAJOR) != 0 and attr.rows > 1 and attr.cols > 1
+    var need = attr.rows * attr.cols * MemberMatrix(0, 1, 1, dtype).element_bytes()
     if dst_bytes < need:
         raise Error("ValueError: mojolearn core: the attribute needs " + String(need) + " bytes, dst holds "
             + String(dst_bytes))
     if need == 0:
         return
-    if read.held:
-        var value = List[Int64](length=1, fill=read.value)
+    if attr.held:
+        var value = List[Int64](length=1, fill=attr.value)
         member_convert(Int(value.unsafe_ptr()), MEMBER_I64, 1, dst, dtype, 1, 1, False)
         _ = len(value)
         return
-    var src = Int(read.owned.unsafe_ptr()) if len(read.owned) > 0 else read.data
-    member_convert(src, read.dtype, read.stride, dst, dtype, read.rows, read.cols, column_major)
+    var src = Int(attr.owned.unsafe_ptr()) if len(attr.owned) > 0 else attr.data
+    member_convert(src, attr.dtype, attr.stride, dst, dtype, attr.rows, attr.cols, column_major)

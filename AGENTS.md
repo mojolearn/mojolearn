@@ -905,6 +905,8 @@ them for you.
 - Never name a parameter `out`. It is a reserved word (an argument
   convention), and the compiler reports "expected argument name". Use `dst`
   or `y_out`.
+- Never name a parameter or a local `read` (2026-12-06). It was an argument convention and the parser still
+  claims the word: "'read' was removed; use 'imm'", then "expected argument name". Use `attr`, `src` or `view`.
 - Never name a local, a field or a parameter `fn`. It is a removed keyword: the compiler reports "'fn' has been
   removed; use 'def' instead" and stops parsing the file, which hides every later error in it (2026-11-15: two host
   units of a measurement build). Use `entry`, `cached` or `callee`.
