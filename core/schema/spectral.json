@@ -236,6 +236,9 @@
       "attributes": [
         {"name": "labels_", "block": "FAMILY", "shape": "[n]", "dtype": "I32", "doc": "Cluster of each training row."},
         {"name": "embedding_", "block": "FAMILY+1", "shape": "[n,c]", "dtype": "F32", "doc": "The spectral embedding of the training rows."},
+        {"name": "n_components_", "block": "SCALARS", "at": 0, "shape": "scalar", "dtype": "F64", "as": "I64", "note": "lane M-XCL (pass 3): SCALARS [n_components_, n_iter_assign_] (spectral/spectral_member.mojo module note, block 7)", "doc": "Number of eigenvectors used."},
+        {"name": "n_iter_assign_", "block": "SCALARS", "at": 1, "when_word": {"at": 7, "in": [0]}, "shape": "scalar", "dtype": "F64", "as": "I64", "note": "lane M-XCL (pass 3): set only for assign_labels='discretize' (NEW word 7 code 0), as the door publishes it (bindings/member_spectral_boundary_door.mojo:523-525)", "doc": "Iterations of the 'discretize' label assignment; set only for it."},
+        {"name": "affinity_matrix_", "block": "FAMILY+8", "when_word": {"at": 8, "in": [1, 2, 3]}, "shape": "[n,m]", "dtype": "F32", "note": "lane M-XCL (pass 3): the member's by-name block FAMILY+8 (spectral/spectral_member.mojo _BLOCK_AFFINITY_PUBLIC): X itself for 'precomputed' (word 8 code 1), the built dense matrix for 'rbf' (2) and 'precomputed_nearest_neighbors' (3); not set for 'nearest_neighbors' (bindings/member_spectral_boundary_door.mojo:508-515)", "doc": "The affinity matrix used by the fit: X itself for 'precomputed', the dense matrix for 'rbf' and 'precomputed_nearest_neighbors'."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen in `fit`."}
       ]
     },
@@ -367,6 +370,9 @@
       ],
       "attributes": [
         {"name": "embedding_", "block": "FAMILY+1", "shape": "[n,c]", "dtype": "F32", "doc": "The spectral embedding of the training rows."},
+        {"name": "affinity_matrix_", "block": "FAMILY+7", "when_word": {"at": 8, "in": [2]}, "shape": "[n,n]", "dtype": "F32", "note": "lane M-XCL (pass 3): the built 'rbf' affinity (NEW word 8 code 2), as the class door publishes it (bindings/member_spectral_boundary_door.mojo `_se_pack`:371-377; the member keeps the k-NN affinity only under _SE_KEEP_KNN, which the schema never packs)", "doc": "The dense affinity matrix built for affinity='rbf'."},
+        {"name": "n_neighbors_", "block": "SCALARS", "at": 1, "shape": "scalar", "dtype": "F64", "as": "I64", "note": "lane M-XCL (pass 3): SCALARS [n_components_, n_neighbors_, n_features_in_, gamma_]; every dense route sets it (spectral/spectral_member.mojo:1078, :1102, :1133); only a sparse 'precomputed' X leaves -1, which the C path has no form for", "doc": "Number of neighbors used, for the nearest-neighbor affinities."},
+        {"name": "gamma_", "block": "SCALARS", "at": 3, "when_word": {"at": 8, "in": [2]}, "shape": "scalar", "dtype": "F64", "note": "lane M-XCL (pass 3): the RBF coefficient used, published for 'rbf' only (bindings/member_spectral_boundary_door.mojo:376)", "doc": "The RBF coefficient used, for affinity='rbf'."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen in `fit`."}
       ]
     }

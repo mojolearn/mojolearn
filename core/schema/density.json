@@ -324,6 +324,8 @@
         {"name": "labels_", "block": "FAMILY", "shape": "[n]", "dtype": "I32", "doc": "Cluster of each training row; -1 for noise."},
         {"name": "core_sample_indices_", "block": "FAMILY+1", "shape": "[m]", "dtype": "I32", "doc": "Row index of each core sample."},
         {"name": "components_", "block": "FAMILY+2", "shape": "[m,d]", "dtype": "F32", "doc": "The core samples' rows."},
+        {"name": "n_iter_", "block": "SCALARS", "at": 0, "shape": "scalar", "dtype": "F64", "as": "I64", "note": "lane M-XCL (pass 3): SCALARS [n_iter_, n_features_in_] (bindings/member_density_boundary_door.mojo:534-537, :558)", "doc": "Total label-propagation passes, summed over batches."},
+        {"name": "n_samples_fit_", "block": "FAMILY", "block_dim": "cols", "shape": "scalar", "dtype": "I64", "note": "lane M-XCL (pass 3): the training labels block is 1 x n_samples (the door's `n = call.dst.cols`, bindings/member_density_boundary_door.mojo:540-541, :562)", "doc": "Number of training rows."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen at `fit`."}
       ]
     }

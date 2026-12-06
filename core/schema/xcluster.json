@@ -188,6 +188,7 @@
         {"name": "inertia_", "block": "SCALARS", "at": 0, "shape": "scalar", "dtype": "F64", "doc": "Sum of squared distances of the training rows to their nearest center."},
         {"name": "n_steps_", "block": "SCALARS", "at": 1, "shape": "scalar", "dtype": "F64", "as": "I64", "doc": "Number of mini-batch steps run."},
         {"name": "n_iter_", "block": "SCALARS", "at": 2, "shape": "scalar", "dtype": "F64", "as": "I64", "doc": "Number of passes over the data."},
+        {"name": "fit_loop_", "block": "FAMILY+48", "shape": "[2]", "dtype": "F64", "note": "lane M-XCL (pass 3): the member's by-name block [the last fit's mini-batch steps, its loop milliseconds] (x_cluster/xcluster_member.mojo `_BLOCK_FIT_LOOP`), kept across partial_fit steps as the Python door keeps the attribute (bindings/member_xcluster_public_door.mojo:596-600); empty before a fit", "doc": "The number of iterations the last fit ran (mini-batch steps, as `n_steps_`) and the time in milliseconds its iteration loop took."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen in `fit`."}
       ]
     },
@@ -354,6 +355,7 @@
         {"name": "cluster_centers_", "block": "FAMILY", "shape": "[k,d]", "dtype": "F32", "doc": "Leaf cluster centers."},
         {"name": "labels_", "block": "FAMILY+1", "shape": "[n]", "dtype": "I32", "doc": "Cluster of each training row."},
         {"name": "inertia_", "block": "SCALARS", "at": 0, "shape": "scalar", "dtype": "F64", "doc": "Sum of squared distances of the training rows to their cluster center."},
+        {"name": "tree_nodes_", "block": "FAMILY+3", "shape": "[m,3]", "dtype": "I32", "note": "lane M-XCL (pass 3): the member's tree block, nodes x 3 int32 (x_cluster/xcluster_member.mojo `_export`), the door's view (bindings/member_xcluster_public_door.mojo:284-287)", "doc": "The bisecting tree, root first, one (left, right, label) row per node: an inner node holds its two children's row indices; a leaf has left == -1 and holds its cluster label."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen in `fit`."}
       ]
     },
@@ -463,6 +465,7 @@
       "attributes": [
         {"name": "cluster_centers_", "block": "FAMILY", "shape": "[k,d]", "dtype": "F32", "doc": "The centers found."},
         {"name": "labels_", "block": "FAMILY+1", "shape": "[n]", "dtype": "I32", "doc": "Cluster of each training row."},
+        {"name": "bandwidth_", "block": "SCALARS", "at": 0, "shape": "scalar", "dtype": "F64", "note": "lane M-XCL (pass 3): SCALARS [bandwidth, n_iter] (x_cluster/xcluster_member.mojo kind 2), the door's bandwidth_ (bindings/member_xcluster_public_door.mojo:885)", "doc": "Bandwidth used, given or estimated."},
         {"name": "n_iter_", "block": "SCALARS", "at": 1, "shape": "scalar", "dtype": "F64", "as": "I64", "doc": "Largest number of iterations over the seeds."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen in `fit`."}
       ]
@@ -790,6 +793,7 @@
         {"name": "cluster_centers_indices_", "block": "FAMILY+5", "shape": "[k]", "dtype": "I32", "doc": "Row index of each exemplar."},
         {"name": "labels_", "block": "FAMILY+1", "shape": "[n]", "dtype": "I32", "doc": "Cluster of each training row."},
         {"name": "affinity_matrix_", "block": "FAMILY+6", "shape": "[n,n]", "dtype": "F32", "doc": "The similarity matrix the messages ran on."},
+        {"name": "message_diag_", "block": "FAMILY+7", "shape": "[m]", "dtype": "F32", "note": "lane M-XCL (pass 3): the final message diagonals, 1 x 2n float32 (x_cluster/xcluster_member.mojo kind 4 block 5), the door's view (bindings/member_xcluster_public_door.mojo:1058)", "doc": "Diagonals of the final messages: the availabilities A[i, i], then the responsibilities R[i, i]."},
         {"name": "n_iter_", "block": "SCALARS", "at": 0, "shape": "scalar", "dtype": "F64", "as": "I64", "doc": "Number of iterations run."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen in `fit`."}
       ]
@@ -1033,6 +1037,16 @@
       "attributes": [
         {"name": "weights_", "block": "FAMILY+8", "shape": "[k]", "dtype": "F32", "doc": "Weight of each component."},
         {"name": "means_", "block": "FAMILY+9", "shape": "[k,d]", "dtype": "F32", "doc": "Mean of each component."},
+        {"name": "mean_precision_", "block": "FAMILY+14", "shape": "[k]", "dtype": "F32", "note": "lane M-XCL (pass 3): entry block f[6] (x_cluster/xcluster_member.mojo kind 5, FAMILY + 8 + 6), the door's view (bindings/member_xcluster_public_door.mojo:1293)", "doc": "Precision of each component's mean."},
+        {"name": "mean_prior_", "block": "FAMILY+17", "shape": "[d]", "dtype": "F32", "note": "lane M-XCL (pass 3): entry block f[9] (FAMILY + 8 + 9), the door's view (bindings/member_xcluster_public_door.mojo:1302)", "doc": "Prior on the means (the mean of X when None was given)."},
+        {"name": "weight_concentration_prior_", "block": "SCALARS", "at": 3, "shape": "scalar", "dtype": "F64", "note": "lane M-XCL (pass 3): SCALARS [lower_bound, n_iter, converged, weight_concentration_prior, mean_precision_prior, degrees_of_freedom_prior] (bindings/member_xcluster_public_door.mojo:1319-1321)", "doc": "Dirichlet concentration of each component's weight used by the fit."},
+        {"name": "mean_precision_prior_", "block": "SCALARS", "at": 4, "shape": "scalar", "dtype": "F64", "doc": "Precision prior on the means used by the fit."},
+        {"name": "degrees_of_freedom_prior_", "block": "SCALARS", "at": 5, "shape": "scalar", "dtype": "F64", "doc": "Prior on the Wishart degrees of freedom used by the fit."},
+        {"name": "covariances_", "c_pending": "AttributeError: mojolearn core C API: BayesianGaussianMixture.covariances_ is not served yet (its shape follows covariance_type: (k, d, d) 'full', (d, d) 'tied', (k, d) 'diag', (k,) 'spherical'; owed: an attribute form whose shape and rank follow a NEW word (R1's reader, R2's generator), then the member's block FAMILY+21 in that shape)", "shape": "[k,m]", "dtype": "F32", "doc": "Covariance of each component, in the shape of `covariance_type`."},
+        {"name": "precisions_cholesky_", "c_pending": "AttributeError: mojolearn core C API: BayesianGaussianMixture.precisions_cholesky_ is not served yet (its shape follows covariance_type, as covariances_; owed: an attribute form whose shape and rank follow a NEW word (R1's reader, R2's generator), then the member's block FAMILY+22 in that shape)", "shape": "[k,m]", "dtype": "F32", "doc": "Cholesky factors of the precisions, in the shape of `covariance_type`."},
+        {"name": "weight_concentration_", "c_pending": "AttributeError: mojolearn core C API: BayesianGaussianMixture.weight_concentration_ is not served yet (a tuple of two (k,) arrays for 'dirichlet_process', one (k,) array for 'dirichlet_distribution'; owed: a list attribute whose form follows a NEW word (R1's reader, R2's generator), over the member's blocks FAMILY+12 and FAMILY+13)", "shape": "[k]", "dtype": "F32", "doc": "The Dirichlet parameters of the weights."},
+        {"name": "degrees_of_freedom_", "c_pending": "AttributeError: mojolearn core C API: BayesianGaussianMixture.degrees_of_freedom_ is not served yet (a float for covariance_type='tied', a (k,) array otherwise; owed: an attribute form whose shape follows a NEW word (R1's reader, R2's generator), over the member's block FAMILY+15)", "shape": "[k]", "dtype": "F32", "doc": "Wishart degrees of freedom of each component."},
+        {"name": "covariance_prior_", "c_pending": "AttributeError: mojolearn core C API: BayesianGaussianMixture.covariance_prior_ is not served yet (its shape follows covariance_type: (d, d) 'full' and 'tied', (d,) 'diag', a float 'spherical'; owed: an attribute form whose shape follows a NEW word (R1's reader, R2's generator), over the member's block FAMILY+23)", "shape": "[d,d]", "dtype": "F32", "doc": "Prior on the covariances, in the shape of `covariance_type`."},
         {"name": "lower_bound_", "block": "SCALARS", "at": 0, "shape": "scalar", "dtype": "F64", "doc": "Lower bound of the best fit's evidence."},
         {"name": "n_iter_", "block": "SCALARS", "at": 1, "shape": "scalar", "dtype": "F64", "as": "I64", "doc": "Iterations of the best fit."},
         {"name": "converged_", "block": "SCALARS", "at": 2, "shape": "scalar", "dtype": "F64", "as": "BOOL", "doc": "Whether the best fit converged."},

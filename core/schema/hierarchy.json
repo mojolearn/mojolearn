@@ -181,6 +181,7 @@
         {"name": "n_clusters_", "block": "SCALARS", "at": 0, "shape": "scalar", "dtype": "F64", "as": "I64", "doc": "Number of clusters found."},
         {"name": "n_boruvka_rounds_", "block": "SCALARS", "at": 1, "shape": "scalar", "dtype": "F64", "as": "I64", "doc": "Number of Boruvka rounds of the minimum spanning tree."},
         {"name": "n_connected_components_", "block": "SCALARS", "at": 2, "shape": "scalar", "dtype": "F64", "as": "I64", "doc": "Connected components of the connectivity graph."},
+        {"name": "n_leaves_", "block": "FAMILY", "block_dim": "cols", "shape": "scalar", "dtype": "I64", "note": "lane M-XCL (pass 3): the training rows, which the door publishes as n_leaves_ on both routes (bindings/member_hierarchy_boundary_door.mojo:387, :395); the labels block is 1 x n_samples (hierarchy/hierarchy_member.mojo:69, :698)", "doc": "Number of leaves of the merge tree (the training rows)."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen in `fit`."}
       ]
     }
