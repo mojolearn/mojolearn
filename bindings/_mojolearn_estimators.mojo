@@ -50,6 +50,9 @@ from glm.linear_route_controls import RIDGE_FAST_RESIDENT
 
 from max.gpu.host import DeviceContext
 from core.neural_context import process_ctx
+# THE DEVICE-WORK LOCK (lane device-lock, core/device_work_lock.mojo): these exports drive device work themselves (no
+# core entry yet): each holds the device's lock inside its GIL release (door-level; to core with the Python pass)
+from core.device_work_lock import DeviceWorkHold, device_work_entry
 
 
 # Lane binding-split-2 (2026-11-28): the DBSCAN, KernelDensity and labeled-reference imports
@@ -93,9 +96,11 @@ def ols_fit_binding(
     var nr = Int(py=params[0])
     var nf = Int(py=params[1])
     with GILReleased(Python()):
+        var hold = DeviceWorkHold(device_work_entry())
         var ctx = process_ctx[_DEVCTX_SLOT]()
         ols_fit_host(ctx, xp, yp, wp, nr, nf)
         ctx.synchronize()
+        hold.give()
     return PythonObject(0)
 
 
@@ -118,7 +123,9 @@ def lm_col_sums_binding(x_addr: PythonObject, out_addr: PythonObject, params: Py
     var nr = Int(py=params[0])
     var nc = Int(py=params[1])
     with GILReleased(Python()):
+        var hold = DeviceWorkHold(device_work_entry())
         lm_col_sums_run(xa, oa, nr, nc)
+        hold.give()
     return PythonObject(0)
 
 
@@ -154,7 +161,9 @@ def lm_center_binding(x_addr: PythonObject, mu_addr: PythonObject, out_addr: Pyt
     var nr = Int(py=params[0])
     var nc = Int(py=params[1])
     with GILReleased(Python()):
+        var hold = DeviceWorkHold(device_work_entry())
         lm_center_run(xa, ma, oa, nr, nc)
+        hold.give()
     return PythonObject(0)
 
 
@@ -169,8 +178,10 @@ def lm_scale_rows_binding(x_addr: PythonObject, w_addr: PythonObject, out_addr: 
     var nr = Int(py=params[0])
     var nc = Int(py=params[1])
     with GILReleased(Python()):
+        var hold = DeviceWorkHold(device_work_entry())
         var ctx = process_ctx[_DEVCTX_SLOT]()
         scale_rows_device(ctx, xa, wa, oa, nr, nc)
+        hold.give()
     return PythonObject(0)
 
 
@@ -224,7 +235,9 @@ def ols_predict_binding(
     var request = LinearPredictRequest(Int(xp), Int(cp), Int(dst),
         Int(py=params[0]), Int(py=params[1]), Float64(py=params[2]))
     with GILReleased(Python()):
+        var hold = DeviceWorkHold(device_work_entry())
         _ = linear_predict_device(request)
+        hold.give()
     return PythonObject(0)
 
 
@@ -245,9 +258,11 @@ def ridge_fit_binding(
     var nf = Int(py=params[1])
     var alpha = Float32(Float64(py=params[2]))
     with GILReleased(Python()):
+        var hold = DeviceWorkHold(device_work_entry())
         var ctx = process_ctx[_DEVCTX_SLOT]()
         ridge_fit_host(ctx, xp, yp, wp, nr, nf, alpha)
         ctx.synchronize()
+        hold.give()
     return PythonObject(0)
 
 
@@ -294,7 +309,9 @@ def qn_decision_function_binding(
     var status = Int(py=params[4]) if len(params) == 5 else 0
     var request = QnQueryRequest(Int(xp), Int(cp), Int(op), status, nr, nf, nc, fi, False)
     with GILReleased(Python()):
+        var hold = DeviceWorkHold(device_work_entry())
         QnDeviceKernels.query(QN_NATIVE_DECISION, request)
+        hold.give()
     return PythonObject(0)
 
 
@@ -330,7 +347,9 @@ def qn_proba_binding(
     var status = Int(py=params[5]) if len(params) == 6 else 0
     var request = QnQueryRequest(Int(xp), Int(cp), Int(op), status, nr, nf, nc, fi, log_out)
     with GILReleased(Python()):
+        var hold = DeviceWorkHold(device_work_entry())
         QnDeviceKernels.query(QN_NATIVE_PROBA, request)
+        hold.give()
     return PythonObject(0)
 
 
