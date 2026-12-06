@@ -53,16 +53,39 @@ def gnb_params_unit(t: Int, f: FP, q: IP):
 
 
 def gnb_jll_unit(t: Int, f: FP, q: IP):
-    """q = [X, n, d, THETA, VAR, CONST, K, OUT]; t = i*K + k.
-    OUT = CONST[k] - 0.5 * sum_c (x_c - theta_kc)^2 / var_kc."""
+    """q = [X, n, d, THETA, VAR, CONST, K, OUT, TS, VS]; t = i*K + k.
+    OUT = CONST[k] - 0.5 * sum_c (x_c - theta_kc)^2 / var_kc.
+    TS, VS >= 0 (`cls_jll_stages` when the scores feed the softmax or the
+    argmax, never when the joint log likelihood is the answer): the
+    col_stats rows (min at 3d, max at 4d) of theta and var over the classes.
+    A feature whose theta and var are one word in every class (min == max of
+    both: a column constant in the training data, var = epsilon) adds the same
+    term to every class, so it is left out of every class's sum: the result
+    is the joint log likelihood less one per-row constant, which the softmax
+    and the argmax do not see. Kept, that term is (x - theta)^2 / epsilon,
+    about 1e9 for an x off the constant, and float32 at 1e9 keeps no class
+    difference below 64 (oracle-1, 2026-12-05: predict_proba 1.0 where
+    scikit-learn's float64 gives 0.84). A row with no such feature sums the
+    same terms in the same order as without TS / VS (same words)."""
     var d = p(q, 2)
     var K = p(q, 6)
     var i = t // K
     var k = t % K
     var s = Float32(0)
-    for c in range(d):
-        var e = sub(ld(f, p(q, 0) + i * d + c), ld(f, p(q, 3) + k * d + c))
-        s = add(s, div(mul(e, e), ld(f, p(q, 4) + k * d + c)))
+    if p(q, 8) >= 0:
+        var ts = p(q, 8)
+        var vs = p(q, 9)
+        for c in range(d):
+            var shared = ld(f, ts + 3 * d + c) == ld(f, ts + 4 * d + c) and ld(f, vs + 3 * d + c) == ld(
+                f, vs + 4 * d + c)
+            if shared:
+                continue
+            var e = sub(ld(f, p(q, 0) + i * d + c), ld(f, p(q, 3) + k * d + c))
+            s = add(s, div(mul(e, e), ld(f, p(q, 4) + k * d + c)))
+    else:
+        for c in range(d):
+            var e = sub(ld(f, p(q, 0) + i * d + c), ld(f, p(q, 3) + k * d + c))
+            s = add(s, div(mul(e, e), ld(f, p(q, 4) + k * d + c)))
     st(f, p(q, 7) + t, sub(ld(f, p(q, 5) + k), mul(Float32(0.5), s)))
 
 
