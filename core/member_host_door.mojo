@@ -146,7 +146,10 @@ from core.member_partial_classes import (
 from core.split_grid import split_grid_words
 from core.gbdt_schema import gbdt_schema_names
 from core.member_names import member_feature_names
-from core.member_schema_state import MemberSchemaRecord, MemberFitKept
+from core.member_schema_state import (
+    MemberSchemaRecord, MemberFitKept, member_forget_point, MEMBER_FORGET_NEVER, MEMBER_FORGET_AT_START,
+    MEMBER_FORGET_AFTER_PARAMS, MEMBER_FORGET_AFTER_X_SHAPE,
+)
 from core.member_score import (
     member_score_accuracy, member_score_accuracy_weighted, member_score_r2, member_score_r2_weighted,
 )
@@ -459,6 +462,15 @@ def _has_stage(e: SchemaEstimator, stage: Int) -> Bool:
     return False
 
 
+def _forget_mark(record: MemberSchemaRecord, mut kept: MemberFitKept):
+    """Decision (p): from here a refusal of this refit leaves the state unfitted (`keep_fit` forgets the record's fit
+    and keeps scikit-learn's NotFittedError as its call refusal); the member's FIT returning unmarks it. Once per refit
+    of such a class only (the NotFittedError text built here, never on another fit)."""
+    kept.cleared = True
+    kept.cleared_text = ("NotFittedError: This " + record.name + " instance is not fitted yet. Call 'fit' with "
+        + "appropriate arguments before using this estimator.")
+
+
 def _no_fit(e: SchemaEstimator) -> Bool:
     """`e` has no fit method (op FIT / PARTIAL_FIT: a copula, a splitter, a Kalman filter): its CALL stage is checked
     at construction (audit-p3-n-rand R1-7). Once per construction."""
@@ -695,13 +707,13 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
     var partial = operation == MEMBER_OP_PARTIAL_FIT
     var keywords = len(fit_keys) > 0
     var named = record.index
-    if record.fitted and not partial and (plan.family == MEMBER_FAMILY_FOREST or plan.family == MEMBER_FAMILY_EXTRA_TREES):
-        # decision (p) (audit-a3-cpp SN2): a refit of a class that FORGETS its fit when the refit is refused (Python's
-        # forests and extra-trees: bindings/mojolearn/tests/test_forest_protocol.py:106-118); cleared below the moment
-        # the member's FIT returns, so only a refused refit leaves the state unfitted. One compare for every other fit
-        kept.cleared = True
-        kept.cleared_text = ("NotFittedError: This " + record.name + " instance is not fitted yet. Call 'fit' with "
-            + "appropriate arguments before using this estimator.")
+    # decision (p) (audit-a3-cpp SN2): a refit of a class that FORGETS its fit when the refit is refused, at the point
+    # of the old package's fit where it forgets (record.forget_at, MEMBER_FORGET_*: lane AUDIT-W2-CORE; W2-CORE marked
+    # the forests and extra-trees only, at the fit's start, so a refused parameter also forgot); unmarked below the
+    # moment the member's FIT returns, so only a refused refit leaves the state unfitted. One compare per point
+    var forgets = record.forget_at != MEMBER_FORGET_NEVER and record.fitted and not partial
+    if forgets and record.forget_at == MEMBER_FORGET_AT_START:
+        _forget_mark(record, kept)
     ref keys = record.keys
     ref values = record.values
     if named < 0 and keywords:
@@ -770,6 +782,8 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
         schema_check_given(fit_e, fit_read, SCHEMA_STAGE_FIT, True, at)  # the reading made at the names check
     # a META's nested estimators at each fit stage, after the META's own (lane RECONCILE; one length test otherwise)
     _nested_stage(record, SCHEMA_STAGE_FIT, at)
+    if forgets and record.forget_at == MEMBER_FORGET_AFTER_PARAMS:
+        _forget_mark(record, kept)  # decision (p): StandardScaler forgets after its parameter checks, before X
     # X (and a regressor's y) are cast where the Python door admits them: after the FIT stage (a bad fit-stage
     # value is refused before an overflowing float64 X, as in Python)
     var labels = call.classes == MEMBER_CLASSES_LABELS
@@ -852,6 +866,10 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
     if keywords:
         schema_check_given(fit_e, fit_read, SCHEMA_STAGE_FIT_X, True, at)
     _nested_stage(record, SCHEMA_STAGE_FIT_X, at)
+    if forgets and record.forget_at == MEMBER_FORGET_AFTER_X_SHAPE:
+        # decision (p): the trees and GradientBoosting forget after X's shape and their parameter checks, before the
+        # finite scan, the targets and the classes
+        _forget_mark(record, kept)
     if labels:
         # X first (the Python door admits X, then reads the labels), then the labels encoded by the core: a
         # classifier's, or a transformer's whose fit takes y as labels (spec C32: HVG batches, TargetEncoder, ...)
@@ -2351,6 +2369,7 @@ def _new_made(index: Int, e: SchemaEstimator, keys: List[String], values: List[S
     record.precomputed = _precomputed(e, keys, values)
     record.role = e.role
     record.aux_eval_x = e.aux_eval_x  # UMAP's init array lent in eval_x (M-MANI SN3)
+    record.forget_at = member_forget_point(e.name)  # decision (p): where a refit of this class forgets (once)
     if _has_stage(e, SCHEMA_STAGE_CALL) and _no_fit(e):
         # a state with no fit (a copula, a splitter, a Kalman filter: role spec / splitter) checks its CALL-stage
         # parameters ONCE here, as a fit would after it (spec C11): the refusal is kept and every call raises it
