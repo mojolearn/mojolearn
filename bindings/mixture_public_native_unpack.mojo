@@ -35,6 +35,7 @@ from bindings.family_common_pack import (
     family_call,
     family_array,
 )
+from bindings.family_int_float_pack import family_int, family_float
 from core.admitted_input import admitted_cast_f32
 from bindings.classical_pandas_door import classical_admit_value
 from bindings.host_inference_scalars_door import host_inference_scalar
@@ -87,12 +88,12 @@ def _get_or(model: PythonObject, name: String, default: PythonObject) raises -> 
 
 def _int(value: PythonObject) raises -> PythonObject:
     """`int(value)`, its exception unchanged."""
-    return family_call(builtin_types()[].t_int, value)
+    return family_int(value)
 
 
 def _float(value: PythonObject) raises -> PythonObject:
     """`float(value)`, its exception unchanged."""
-    return family_call(builtin_types()[].t_float, value)
+    return family_float(value)
 
 
 def _f32_ready(source: PythonObject, context: PythonObject) raises -> Bool:

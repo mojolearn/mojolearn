@@ -84,7 +84,6 @@ from x_linear.door_run import LINK_IDENTITY, LINK_EXP, xl_block_dims, xl_run_wor
 from bindings.x_linear_common_unpack import _xl_words
 from std.python._cpython import GILReleased
 from bindings.admitted_input_unpack import AdmittedX, admit_weight_words, admitted_vector
-from bindings.classical_attributes_door import classical_getattribute
 from bindings.member_held_owner_unpack import member_held_type_ready
 from bindings.member_held_view_door import (
     MemberHeldView, member_held_route_plan, member_held_key, member_held_object_keep, member_held_view_identify,
@@ -1433,7 +1432,10 @@ def _xl_public_plan(model: PythonObject, entries: XLinearOps, context: PythonObj
     if prior.published:
         swap(plan, prior.plan)  # moved out of the view: no second copy (SHR-B)
         return plan^
-    var mark = classical_getattribute(model, PythonObject("_mojolearn_member"), context)
+    # the class constant through getattr on the class (`_class_attr`, as `_power`):
+    # this door's context connects no public class layouts, so the classical
+    # attribute door refused every read (lane TFIX-B)
+    var mark = _class_attr(model, "_mojolearn_member")
     # the Sgd family's classes (lane typed-core-L1 wave 4g) run on their own
     # member (core/sgd_member.mojo), every other class here on XLinear's
     plan.family = MEMBER_FAMILY_SGD if Int(py=mark[0]) == MEMBER_FAMILY_SGD else MEMBER_FAMILY_XLINEAR
