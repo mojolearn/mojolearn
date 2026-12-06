@@ -12,8 +12,9 @@
  * same digest. Expectations are properties of the fixture computed here (group means, class counts, the separated
  * groups' codes, determinism, a SCORE equal to the metric of the state's own PREDICT), never stored numbers.
  *
- *   KernelSvm     SVC(kernel='linear', C=10) predict / decision_function / score / coef_; SVC(kernel='bogus') and
- *                 the C-only kernel='tanimoto'; SVR(kernel='linear', epsilon=0.01) predict / score; SVR(C=0.0)
+ *   KernelSvm     SVC(kernel='linear', C=10) predict / decision_function / score / coef_; SVC(kernel='bogus');
+ *                 SVR(kernel='linear', epsilon=0.01) predict / score; SVR(C=0.0) (the fingerprint kernels and
+ *                 predict_log_proba: smoke_p3svm.h)
  *   KernelRidge   KernelRidge(alpha=0.5, kernel='rbf') predict / score / X_fit_; kernel='bogus'
  *   KernelApprox  RBFSampler(gamma=0.5, n_components=8, random_state=1) fit_transform / random_offset_;
  *                 n_components=0; Nystroem(n_components=4) transform; kernel='precomputed'
@@ -374,10 +375,8 @@ static void f2b_kernel_svm(void) {
                        "mojolearn SVC: kernel='bogus' is not a kernel name; this implementation carries ['linear', "
                        "'minmax', 'poly', 'precomputed', 'rbf', 'sigmoid', 'tanimoto'] and refuses the others by name "
                        "(['polynomial', 'tanh'])");
-    /* the C-only refusal (core/schema/kernel_svm.json c_refused: the fingerprint Gram matrix is not built on C) */
-    f2b_refused_at_fit(svc, x, 1, "kernel", MOJOLEARN_VALUE_TEXT, 0, "tanimoto",
-                       "NotImplementedError: mojolearn core C API: kernel='tanimoto' (fingerprint rows and their Gram "
-                       "matrix) is not supported yet");
+    /* (lane M-SVM, pass 3: kernel='tanimoto' / 'minmax' are served on the C path; the C-only refusal that stood here
+     * is gone with core/schema/kernel_svm.json's c_refused; capi/tests/smoke_p3svm.h fits both) */
 
     const char *rk[2] = {"kernel", "epsilon"};
     int64_t rkk[2] = {MOJOLEARN_VALUE_TEXT, MOJOLEARN_VALUE_FLOAT};
