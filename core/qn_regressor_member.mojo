@@ -380,6 +380,11 @@ def _import(slot: _SlotP, call: _CallP) raises:
         slot[].fitted = False
         slot[].scalars = List[Float64](length=3, fill=0.0)
         unsafe_memcpy(dest=slot[].scalars.unsafe_ptr(), src=_F64P(unsafe_from_address=call[].x.data), count=3)
+    elif call[].block == MEMBER_BLOCK_COEF or call[].block == MEMBER_BLOCK_INTERCEPT:
+        # DERIVED (lane SFIX-RESTORE, as core/linear_svm_member.mojo): the SAVE walk's coef_ / intercept_ (indices
+        # 0, 1) are `_split`'s view of the W block, rebuilt at completion; accepted and not read (before, the walk's
+        # restore refused them)
+        slot[].fitted = False
     elif call[].block != 0 or (call[].flags & MEMBER_IMPORT_DONE) == 0:
         raise Error("member ABI: a QNRegressor member imports no fitted block " + String(call[].block))
     if (call[].flags & MEMBER_IMPORT_DONE) == 0:
