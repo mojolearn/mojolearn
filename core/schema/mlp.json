@@ -436,7 +436,7 @@
         {"name": "intercepts_", "c_pending": "AttributeError: mojolearn core C API: intercepts_ is not served yet (a list of per-layer bias vectors: block FAMILY split by the widths of FAMILY+1)", "shape": "[a,b]", "dtype": "F32", "doc": "Bias vector of each layer."},
         {"name": "n_layers_", "c_pending": "AttributeError: mojolearn core C API: n_layers_ is not served yet (the column count of block FAMILY+1)", "shape": "scalar", "dtype": "I64", "doc": "Number of layers, input and output included."},
         {"name": "out_activation_", "c_pending": "AttributeError: mojolearn core C API: out_activation_ is not served yet (a name of SCALARS[4]: 0 identity, 1 logistic, 4 softmax)", "shape": "scalar", "dtype": "text", "doc": "Output activation."},
-        {"name": "fit_loop_", "block": "FAMILY+6", "shape": "[2]", "dtype": "I64", "doc": "The number of epochs the last fit ran and the time in milliseconds its epoch loop took, from the start of the first epoch to the end of the last."},
+        {"name": "fit_loop_", "block": "FAMILY+7", "shape": "[2]", "dtype": "F64", "note": "lane cfix-g: the member's float64 (iterations, milliseconds) block from the three record words of FAMILY+6 (sequence/fit_loop_words.mojo fit_loop_ms_words), the Python door's tuple; FAMILY+6 itself is 3 int64 words with nanoseconds", "doc":"The number of epochs the last fit ran and the time in milliseconds its epoch loop took, from the start of the first epoch to the end of the last."},
         {"name": "n_outputs_", "shape_query": "outputs", "shape": "scalar", "dtype": "I64", "doc": "Number of outputs."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of input features."}
       ]
@@ -875,7 +875,7 @@
         {"name": "intercepts_", "c_pending": "AttributeError: mojolearn core C API: intercepts_ is not served yet (a list of per-layer bias vectors: block FAMILY split by the widths of FAMILY+1)", "shape": "[a,b]", "dtype": "F32", "doc": "Bias vector of each layer."},
         {"name": "n_layers_", "c_pending": "AttributeError: mojolearn core C API: n_layers_ is not served yet (the column count of block FAMILY+1)", "shape": "scalar", "dtype": "I64", "doc": "Number of layers, input and output included."},
         {"name": "out_activation_", "c_pending": "AttributeError: mojolearn core C API: out_activation_ is not served yet (a name of SCALARS[4]: 0 identity, 1 logistic, 4 softmax)", "shape": "scalar", "dtype": "text", "doc": "Output activation."},
-        {"name": "fit_loop_", "block": "FAMILY+6", "shape": "[2]", "dtype": "I64", "doc": "The number of epochs the last fit ran and the time in milliseconds its epoch loop took, from the start of the first epoch to the end of the last."},
+        {"name": "fit_loop_", "block": "FAMILY+7", "shape": "[2]", "dtype": "F64", "note": "lane cfix-g: the member's float64 (iterations, milliseconds) block from the three record words of FAMILY+6 (sequence/fit_loop_words.mojo fit_loop_ms_words), the Python door's tuple; FAMILY+6 itself is 3 int64 words with nanoseconds", "doc":"The number of epochs the last fit ran and the time in milliseconds its epoch loop took, from the start of the first epoch to the end of the last."},
         {"name": "n_outputs_", "shape_query": "outputs", "shape": "scalar", "dtype": "I64", "doc": "Number of outputs."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of input features."}
       ]

@@ -62,7 +62,7 @@
         {"name": "params_", "block": "FAMILY", "shape": "[p]", "dtype": "F32", "doc": "All parameters as one flat float32 array."},
         {"name": "loss_curve_", "block": "FAMILY+1", "shape": "[i]", "dtype": "F32", "doc": "Training loss at every optimizer step."},
         {"name": "validation_loss_", "block": "FAMILY+2", "shape": "[e]", "dtype": "F32", "doc": "With validation, the validation loss after every epoch."},
-        {"name": "fit_loop_", "block": "FAMILY+4096", "shape": "[2]", "dtype": "I64", "doc": "The number of epochs the last fit ran and the time in milliseconds its training loop took, from the start of the first epoch to the end of the last."},
+        {"name": "fit_loop_", "block": "FAMILY+4097", "shape": "[2]", "dtype": "F64", "note": "lane cfix-g: the member's float64 (iterations, milliseconds) block from the three record words of FAMILY+4096 (sequence/fit_loop_words.mojo fit_loop_ms_words), the Python door's tuple; FAMILY+4096 itself is 3 int64 words with nanoseconds", "doc":"The number of epochs the last fit ran and the time in milliseconds its training loop took, from the start of the first epoch to the end of the last."},
         {"name": "n_outputs_", "shape_query": "outputs", "shape": "scalar", "dtype": "I64", "doc": "Number of head outputs."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of input features."}
       ]
@@ -127,7 +127,7 @@
         {"name": "params_", "block": "FAMILY", "shape": "[p]", "dtype": "F32", "doc": "All parameters as one flat float32 array."},
         {"name": "loss_curve_", "block": "FAMILY+1", "shape": "[i]", "dtype": "F32", "doc": "Training loss at every optimizer step."},
         {"name": "validation_loss_", "block": "FAMILY+2", "shape": "[e]", "dtype": "F32", "doc": "With validation, the validation loss after every epoch."},
-        {"name": "fit_loop_", "block": "FAMILY+4096", "shape": "[2]", "dtype": "I64", "doc": "The number of epochs the last fit ran and the time in milliseconds its training loop took, from the start of the first epoch to the end of the last."},
+        {"name": "fit_loop_", "block": "FAMILY+4097", "shape": "[2]", "dtype": "F64", "note": "lane cfix-g: the member's float64 (iterations, milliseconds) block from the three record words of FAMILY+4096 (sequence/fit_loop_words.mojo fit_loop_ms_words), the Python door's tuple; FAMILY+4096 itself is 3 int64 words with nanoseconds", "doc":"The number of epochs the last fit ran and the time in milliseconds its training loop took, from the start of the first epoch to the end of the last."},
         {"name": "n_outputs_", "shape_query": "outputs", "shape": "scalar", "dtype": "I64", "doc": "Number of head outputs."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of input features."}
       ]
@@ -190,7 +190,7 @@
         {"name": "params_", "block": "FAMILY", "shape": "[p]", "dtype": "F32", "doc": "All parameters as one flat float32 array."},
         {"name": "loss_curve_", "block": "FAMILY+1", "shape": "[i]", "dtype": "F32", "doc": "Training loss at every optimizer step."},
         {"name": "validation_loss_", "block": "FAMILY+2", "shape": "[e]", "dtype": "F32", "doc": "With validation, the validation loss after every epoch."},
-        {"name": "fit_loop_", "block": "FAMILY+4096", "shape": "[2]", "dtype": "I64", "doc": "The number of epochs the last fit ran and the time in milliseconds its training loop took, from the start of the first epoch to the end of the last."},
+        {"name": "fit_loop_", "block": "FAMILY+4097", "shape": "[2]", "dtype": "F64", "note": "lane cfix-g: the member's float64 (iterations, milliseconds) block from the three record words of FAMILY+4096 (sequence/fit_loop_words.mojo fit_loop_ms_words), the Python door's tuple; FAMILY+4096 itself is 3 int64 words with nanoseconds", "doc":"The number of epochs the last fit ran and the time in milliseconds its training loop took, from the start of the first epoch to the end of the last."},
         {"name": "n_outputs_", "shape_query": "outputs", "shape": "scalar", "dtype": "I64", "doc": "Number of head outputs."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of input features."}
       ]
@@ -255,7 +255,7 @@
         {"name": "params_", "block": "FAMILY", "shape": "[p]", "dtype": "F32", "doc": "All parameters as one flat float32 array."},
         {"name": "loss_curve_", "block": "FAMILY+1", "shape": "[i]", "dtype": "F32", "doc": "Training loss at every optimizer step."},
         {"name": "validation_loss_", "block": "FAMILY+2", "shape": "[e]", "dtype": "F32", "doc": "With validation, the validation loss after every epoch."},
-        {"name": "fit_loop_", "block": "FAMILY+4096", "shape": "[2]", "dtype": "I64", "doc": "The number of epochs the last fit ran and the time in milliseconds its training loop took, from the start of the first epoch to the end of the last."},
+        {"name": "fit_loop_", "block": "FAMILY+4097", "shape": "[2]", "dtype": "F64", "note": "lane cfix-g: the member's float64 (iterations, milliseconds) block from the three record words of FAMILY+4096 (sequence/fit_loop_words.mojo fit_loop_ms_words), the Python door's tuple; FAMILY+4096 itself is 3 int64 words with nanoseconds", "doc":"The number of epochs the last fit ran and the time in milliseconds its training loop took, from the start of the first epoch to the end of the last."},
         {"name": "n_outputs_", "shape_query": "outputs", "shape": "scalar", "dtype": "I64", "doc": "Number of head outputs."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of input features."}
       ]
@@ -318,7 +318,7 @@
         {"name": "params_", "block": "FAMILY", "shape": "[p]", "dtype": "F32", "doc": "All parameters as one flat float32 array."},
         {"name": "loss_curve_", "block": "FAMILY+1", "shape": "[i]", "dtype": "F32", "doc": "Training loss at every optimizer step."},
         {"name": "validation_loss_", "block": "FAMILY+2", "shape": "[e]", "dtype": "F32", "doc": "With validation, the validation loss after every epoch."},
-        {"name": "fit_loop_", "block": "FAMILY+4096", "shape": "[2]", "dtype": "I64", "doc": "The number of epochs the last fit ran and the time in milliseconds its training loop took, from the start of the first epoch to the end of the last."},
+        {"name": "fit_loop_", "block": "FAMILY+4097", "shape": "[2]", "dtype": "F64", "note": "lane cfix-g: the member's float64 (iterations, milliseconds) block from the three record words of FAMILY+4096 (sequence/fit_loop_words.mojo fit_loop_ms_words), the Python door's tuple; FAMILY+4096 itself is 3 int64 words with nanoseconds", "doc":"The number of epochs the last fit ran and the time in milliseconds its training loop took, from the start of the first epoch to the end of the last."},
         {"name": "n_outputs_", "shape_query": "outputs", "shape": "scalar", "dtype": "I64", "doc": "Number of head outputs."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of input features."}
       ]
@@ -383,7 +383,7 @@
         {"name": "params_", "block": "FAMILY", "shape": "[p]", "dtype": "F32", "doc": "All parameters as one flat float32 array."},
         {"name": "loss_curve_", "block": "FAMILY+1", "shape": "[i]", "dtype": "F32", "doc": "Training loss at every optimizer step."},
         {"name": "validation_loss_", "block": "FAMILY+2", "shape": "[e]", "dtype": "F32", "doc": "With validation, the validation loss after every epoch."},
-        {"name": "fit_loop_", "block": "FAMILY+4096", "shape": "[2]", "dtype": "I64", "doc": "The number of epochs the last fit ran and the time in milliseconds its training loop took, from the start of the first epoch to the end of the last."},
+        {"name": "fit_loop_", "block": "FAMILY+4097", "shape": "[2]", "dtype": "F64", "note": "lane cfix-g: the member's float64 (iterations, milliseconds) block from the three record words of FAMILY+4096 (sequence/fit_loop_words.mojo fit_loop_ms_words), the Python door's tuple; FAMILY+4096 itself is 3 int64 words with nanoseconds", "doc":"The number of epochs the last fit ran and the time in milliseconds its training loop took, from the start of the first epoch to the end of the last."},
         {"name": "n_outputs_", "shape_query": "outputs", "shape": "scalar", "dtype": "I64", "doc": "Number of head outputs."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of input features."}
       ]

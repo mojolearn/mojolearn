@@ -43,7 +43,7 @@
         {"name": "classes_", "labels": true, "shape": "[c]", "dtype": "labels", "doc": "Sorted class labels."},
         {"name": "loss_curve_", "block": "FAMILY", "shape": "[e]", "dtype": "F32", "doc": "The mean loss of every epoch."},
         {"name": "losses_", "block": "FAMILY+1", "shape": "[i]", "dtype": "F32", "doc": "The loss of every minibatch of the last fit."},
-        {"name": "fit_loop_", "block": "FAMILY+4096", "shape": "[2]", "dtype": "I64", "doc": "The number of epochs the last fit ran and the time in milliseconds its epoch loop took, from the start of the first epoch to the end of the last."},
+        {"name": "fit_loop_", "block": "FAMILY+4097", "shape": "[2]", "dtype": "F64", "note": "lane cfix-g: the member's float64 (iterations, milliseconds) block from the three record words of FAMILY+4096 (sequence/fit_loop_words.mojo fit_loop_ms_words), the Python door's tuple; FAMILY+4096 itself is 3 int64 words with nanoseconds", "doc":"The number of epochs the last fit ran and the time in milliseconds its epoch loop took, from the start of the first epoch to the end of the last."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of input features (C * H * W)."}
       ]
     }
