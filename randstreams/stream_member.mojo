@@ -35,10 +35,11 @@ outputs a RESULT (export blocks read right after the call):
 value is Python's scalar). MEMBER_BLOCK_SCALARS: [num_generated, d, limit] (float64; Sobol / Halton's
 `num_generated` attribute).
 
-WHAT IS NOT SERVED (refused in words, never different): a seed in [2**63, 2**64) at construction (a C value is an
-int64: the C path refuses a negative seed in Python's words; Python takes the upper half of the range); a
-load_state_dict entry past 2**53 (a C dict value is a double: refused in words by the hook); `integers(dtype=)` other
-than int64 (Python refuses it too). Everything else of the three classes is served.
+EXACT 64-BIT VALUES (lane AUDIT-P3-N-RAND; the lane refused both): a seed in [2**63, 2**64) travels as its decimal
+text (a C INT is an int64), read exactly by randstreams/stream_schema.mojo `rs_seed_hook`; load_state_dict takes
+state_dict's three int64 words as a MOJOLEARN_VALUE_INTEGERS value (exact for every seed) beside Python's dict (whose
+C values are doubles, exact to 2**53; an entry past it is refused in words naming the exact form). `integers(dtype=)`
+other than int64 is refused (Python refuses it too). Everything of the three classes is served.
 
 SECOND BINARY: compiled into the C library only (it imports the C library's column constant); its state store is a
 process slot by name, `MojolearnRandStreamMemberStoreV1`: a second C library in the process has its own store and
