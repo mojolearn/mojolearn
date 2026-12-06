@@ -54,6 +54,11 @@ RUNTIME_METHODS = {"get_params", "set_params", "close", "fitted_digest", "digest
                    # lane A3-PYTHON (ABI 10): mojolearn_member_used, mojolearn_model_save / _load, scikit-learn's clone
                    "numeric_mode_used", "vendor_used", "save", "load", "save_bytes", "load_bytes", "__sklearn_clone__",
                    "training_digest_"}
+# lane AUDIT-A3-PYTHON: the model-file methods are the runtime's on every class, but the CORE writes and reads only
+# the formats it serves (core/archive_member_entry.mojo; another is refused in words naming the lane that owes it).
+# They count as served only for an estimator whose manifest entry names its model file ("model_file": its format tag;
+# SHARED NEED: the schema has no such key yet), never optimistically: until then an old save / load is a lack.
+MODEL_FILE_METHODS = {"save", "load", "save_bytes", "load_bytes"}
 # lane M-DIGEST: training_digest_ is the core's training digest (mojolearn_member_training_digest)
 RUNTIME_ATTRIBUTES = {"digest_", "training_digest_"}
 
@@ -466,8 +471,14 @@ def describe(rows, manifest, source, lanes):
                     return "%s (%s)" % (m, why_of[m]) if m in why_of else m
 
                 p_lack = [p for p in params if p not in new_params]
-                m_lack = [named(m) for m in sorted(methods) if m not in new_methods and m not in RUNTIME_METHODS]
-                a_lack = [named(a) for a in sorted(attrs) if a not in new_attrs and a not in RUNTIME_ATTRIBUTES]
+                runtime_methods = RUNTIME_METHODS if e.get("model_file") else RUNTIME_METHODS - MODEL_FILE_METHODS
+                if not offered_e:
+                    runtime_methods = set()  # an estimator not offered has none of the runtime's methods either
+                m_lack = [named(m) if m not in MODEL_FILE_METHODS or e.get("model_file") else
+                          "%s (the manifest does not name this estimator's model file: the core may refuse it)" % m
+                          for m in sorted(methods) if m not in new_methods and m not in runtime_methods]
+                a_lack = [named(a) for a in sorted(attrs)
+                          if a not in new_attrs and (a not in RUNTIME_ATTRIBUTES or not offered_e)]
                 if p_lack:
                     lacks.append("parameters: %s" % ", ".join(p_lack))
                 # a parameter both have: a different default, or keyword-only here where the old class takes it by
