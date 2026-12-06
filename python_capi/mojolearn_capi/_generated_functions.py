@@ -7417,17 +7417,17 @@ def check_cv(cv=_FD_F_model_selection_check_cv[0], y=None, *, classifier=_FD_F_m
     """
     return _function_call(_F_model_selection_check_cv, (('y', y),), (('cv', cv, _FD_F_model_selection_check_cv[0]), ('classifier', classifier, _FD_F_model_selection_check_cv[1]), ('shuffle', shuffle, _FD_F_model_selection_check_cv[2]), ('random_state', random_state, _FD_F_model_selection_check_cv[3]), ('device', device, _FD_F_model_selection_check_cv[4])))
 
-_F_model_selection_train_test_split = _Function('model_selection.train_test_split', {}, dtypes={'arrays': ('F32', 'F64', 'I32', 'I64'), 'stratify': ('F32', 'F64', 'I32', 'I64', 'labels')}, lists={'arrays': 'list'}, list_outputs={'train': 'arrays_train_', 'test': 'arrays_test_'})
+_F_model_selection_train_test_split = _Function('model_selection.train_test_split', {}, dtypes={'arrays': ('F32', 'F64', 'I32', 'I64'), 'stratify': ('F32', 'F64', 'I32', 'I64', 'labels')}, lists={'arrays': 'list'}, list_outputs={'train': 'arrays_train_', 'test': 'arrays_test_'}, star='arrays')
 _FD_F_model_selection_train_test_split = (None, None, None, True, None)
 
 
-def train_test_split(arrays, *, test_size=_FD_F_model_selection_train_test_split[0], train_size=_FD_F_model_selection_train_test_split[1], random_state=_FD_F_model_selection_train_test_split[2], shuffle=_FD_F_model_selection_train_test_split[3], stratify=None, device=_FD_F_model_selection_train_test_split[4]):
+def train_test_split(*arrays, test_size=_FD_F_model_selection_train_test_split[0], train_size=_FD_F_model_selection_train_test_split[1], random_state=_FD_F_model_selection_train_test_split[2], shuffle=_FD_F_model_selection_train_test_split[3], stratify=None, device=_FD_F_model_selection_train_test_split[4]):
     """Split arrays into random train and test subsets: one ShuffleSplit draw, or StratifiedShuffleSplit with stratify;
     with shuffle=False the leading rows train.
 
     Parameters
     ----------
-    arrays : list of arrays (F32/F64/I32/I64)
+    *arrays : arrays, each a positional argument (F32/F64/I32/I64)
     stratify : array (F32/F64/I32/I64/labels), optional
     test_size : float or int or None, default=None
         Fraction (rounded up) or number of rows in the test set; None the complement of train_size, or 0.25 when
@@ -7444,7 +7444,7 @@ def train_test_split(arrays, *, test_size=_FD_F_model_selection_train_test_split
 
     Returns
     -------
-    a tuple of its outputs (train, test); an output given only for some arguments is left out otherwise
+    a list: for each array its train, test, in order
     """
     return _function_call(_F_model_selection_train_test_split, (('arrays', arrays), ('stratify', stratify)), (('test_size', test_size, _FD_F_model_selection_train_test_split[0]), ('train_size', train_size, _FD_F_model_selection_train_test_split[1]), ('random_state', random_state, _FD_F_model_selection_train_test_split[2]), ('shuffle', shuffle, _FD_F_model_selection_train_test_split[3]), ('device', device, _FD_F_model_selection_train_test_split[4])))
 
@@ -9196,17 +9196,17 @@ def resample_indices(n, n_samples=_FD_F_resample_resample_indices[0], replace=_F
     """
     return _function_call(_F_resample_resample_indices, (), (('n', n, _REQUIRED), ('n_samples', n_samples, _FD_F_resample_resample_indices[0]), ('replace', replace, _FD_F_resample_resample_indices[1]), ('random_state', random_state, _FD_F_resample_resample_indices[2]), ('numeric_mode', numeric_mode, _FD_F_resample_resample_indices[3]), ('device', device, _FD_F_resample_resample_indices[4])))
 
-_F_resample_resample = _Function('resample.resample', {'stratify': 'array|None', 'sample_weight': 'array|None'}, dtypes={'arrays': ('F32', 'F64', 'I32', 'I64')}, lists={'arrays': 'list'}, list_outputs={'resampled': 'arrays_resampled_'})
+_F_resample_resample = _Function('resample.resample', {'stratify': 'array|None', 'sample_weight': 'array|None'}, dtypes={'arrays': ('F32', 'F64', 'I32', 'I64')}, lists={'arrays': 'list'}, list_outputs={'resampled': 'arrays_resampled_'}, star='arrays')
 _FD_F_resample_resample = (True, None, 0, None, None, None, None)
 
 
-def resample(arrays=None, *, replace=_FD_F_resample_resample[0], n_samples=_FD_F_resample_resample[1], random_state=_FD_F_resample_resample[2], stratify=_FD_F_resample_resample[3], sample_weight=_FD_F_resample_resample[4], numeric_mode=_FD_F_resample_resample[5], device=_FD_F_resample_resample[6]):
+def resample(*arrays, replace=_FD_F_resample_resample[0], n_samples=_FD_F_resample_resample[1], random_state=_FD_F_resample_resample[2], stratify=_FD_F_resample_resample[3], sample_weight=_FD_F_resample_resample[4], numeric_mode=_FD_F_resample_resample[5], device=_FD_F_resample_resample[6]):
     """Resample an array along its first axis (sklearn.utils.resample's parameters; one array a call: the same
     random_state gives every array the same rows).
 
     Parameters
     ----------
-    arrays : list of arrays (F32/F64/I32/I64), optional
+    *arrays : arrays, each a positional argument (F32/F64/I32/I64), optional
     replace : bool, default=True
         Draw with replacement (Python's truthiness).
     n_samples : int or None, default=None
@@ -9224,7 +9224,7 @@ def resample(arrays=None, *, replace=_FD_F_resample_resample[0], n_samples=_FD_F
 
     Returns
     -------
-    its output
+    a list: for each array its resampled, in order; one array gives its result alone
     """
     return _function_call(_F_resample_resample, (('arrays', arrays),), (('replace', replace, _FD_F_resample_resample[0]), ('n_samples', n_samples, _FD_F_resample_resample[1]), ('random_state', random_state, _FD_F_resample_resample[2]), ('stratify', stratify, _FD_F_resample_resample[3]), ('sample_weight', sample_weight, _FD_F_resample_resample[4]), ('numeric_mode', numeric_mode, _FD_F_resample_resample[5]), ('device', device, _FD_F_resample_resample[6])))
 

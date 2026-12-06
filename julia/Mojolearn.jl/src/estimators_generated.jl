@@ -10862,9 +10862,9 @@ const _A_KaplanMeierFitter = Dict{String,Tuple{Int64,Int64}}("timeline_" => (1, 
 _attributes(::Type{Estimator{:KaplanMeierFitter}}) = _A_KaplanMeierFitter
 _attribute_names(::Type{Estimator{:KaplanMeierFitter}}) = (Symbol("timeline_"), Symbol("timeline"), Symbol("survival_function_"), Symbol("cumulative_density_"), Symbol("variance_"), Symbol("confidence_interval_"), Symbol("confidence_interval_survival_function_"), Symbol("confidence_interval_cumulative_density_"), Symbol("event_table_"), Symbol("event_table"), Symbol("median_confidence_interval_"), Symbol("median_survival_time_"), Symbol("alpha_"), Symbol("n_samples_"), Symbol("label_"), Symbol("ci_labels_"))
 _methods(::Type{Estimator{:KaplanMeierFitter}}) = ("fit", "fit_right_censoring", "predict", "survival_function_at_times", "cumulative_density_at_times", "percentile", "at_risk_counts")
-const _M_KaplanMeierFitter_fit = _Method("KaplanMeierFitter", "fit", :none, Dict{String,String}("event_observed" => "array|None", "timeline" => "array|None", "entry" => "array|None", "ci_labels" => "tuple|None", "weights" => "array|None"))
+const _M_KaplanMeierFitter_fit = _Method("KaplanMeierFitter", "fit", :none, Dict{String,String}("event_observed" => "array|None", "timeline" => "array|None", "entry" => "array|None", "ci_labels" => "tuple|None", "weights" => "array|None"); y_rows = true)
 fit!(model::KaplanMeierFitter, y = nothing; kwargs...) = _fit!(model, _M_KaplanMeierFitter_fit, nothing, y, nothing, kwargs)
-const _M_KaplanMeierFitter_fit_right_censoring = _Method("KaplanMeierFitter", "fit_right_censoring", :none, _NO_TYPES)
+const _M_KaplanMeierFitter_fit_right_censoring = _Method("KaplanMeierFitter", "fit_right_censoring", :none, _NO_TYPES; y_rows = true)
 fit_right_censoring!(model::KaplanMeierFitter, y = nothing; kwargs...) = _fit!(model, _M_KaplanMeierFitter_fit_right_censoring, nothing, y, nothing, kwargs)
 const _M_KaplanMeierFitter_predict = _Method("KaplanMeierFitter", "predict", :none, _NO_TYPES; call = :result, outputs = String["survival"])
 predict(model::KaplanMeierFitter, X; kwargs...) = _apply(model, _M_KaplanMeierFitter_predict, X, nothing, nothing, kwargs)
@@ -10997,7 +10997,7 @@ const _A_AalenJohansenFitter = Dict{String,Tuple{Int64,Int64}}("timeline_" => (1
 _attributes(::Type{Estimator{:AalenJohansenFitter}}) = _A_AalenJohansenFitter
 _attribute_names(::Type{Estimator{:AalenJohansenFitter}}) = (Symbol("timeline_"), Symbol("timeline"), Symbol("cumulative_density_"), Symbol("variance_"), Symbol("confidence_interval_"), Symbol("event_table_"), Symbol("event_table"), Symbol("event_of_interest_"), Symbol("alpha_"), Symbol("n_samples_"), Symbol("label_"), Symbol("ci_labels_"))
 _methods(::Type{Estimator{:AalenJohansenFitter}}) = ("fit", "cumulative_density_at_times")
-const _M_AalenJohansenFitter_fit = _Method("AalenJohansenFitter", "fit", :none, Dict{String,String}("event_observed" => "array", "timeline" => "array|None", "entry" => "array|None", "ci_labels" => "tuple|None", "weights" => "array|None"))
+const _M_AalenJohansenFitter_fit = _Method("AalenJohansenFitter", "fit", :none, Dict{String,String}("event_observed" => "array", "timeline" => "array|None", "entry" => "array|None", "ci_labels" => "tuple|None", "weights" => "array|None"); y_rows = true)
 fit!(model::AalenJohansenFitter, y = nothing; kwargs...) = _fit!(model, _M_AalenJohansenFitter_fit, nothing, y, nothing, kwargs)
 const _M_AalenJohansenFitter_cumulative_density_at_times = _Method("AalenJohansenFitter", "cumulative_density_at_times", :none, _NO_TYPES; call = :result, outputs = String["cumulative_density"])
 cumulative_density_at_times(model::AalenJohansenFitter, X; kwargs...) = _apply(model, _M_AalenJohansenFitter_cumulative_density_at_times, X, nothing, nothing, kwargs)

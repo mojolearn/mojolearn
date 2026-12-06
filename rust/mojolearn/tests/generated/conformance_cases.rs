@@ -14,6 +14,10 @@ pub enum CaseValue {
     None,
     Numbers(&'static [f64]),
     Array { data: &'static [f64], cols: usize },
+    /// MOJOLEARN_VALUE_TEXTS (a function case's "texts")
+    Texts(&'static [&'static str]),
+    /// MOJOLEARN_VALUE_INTEGERS (a function case's "integers")
+    Integers(&'static [i64]),
 }
 
 /// A fixture: X row-major, y, class codes and their count.
@@ -72,9 +76,15 @@ pub struct Case {
     pub fit_form: &'static str,
     /// True when the fit needs a GPU kernel (IVFIndex): on a CPU library the fit is refused in words.
     pub gpu_only: bool,
+    /// The fit's keywords (conformance.json "fit_keywords": the schema's conformance_fit keywords).
+    pub fit_keywords: &'static [(&'static str, CaseValue)],
+    /// The X-less PARTIAL_FIT method every fit of the case runs first, by name (conformance.json "before_fit").
+    pub before_fit: Option<&'static str>,
 }
 
-/// An array of a function case: its key, dtype word (F32 / F64 / I32 / I64), rows, cols (0: a vector) and elements.
+/// An array of a function case: its key, dtype word (F32 / F64 / I32 / I64 / U8 / U32 / I8 / C64 / C128 / TEXT), rows,
+/// cols (0: a vector), elements (numbers; complex: 2 x count (re, im) parts; TEXT: `texts`) and extents (empty: the
+/// rows x cols view).
 #[derive(Debug)]
 pub struct FnArray {
     pub key: &'static str,
@@ -82,14 +92,20 @@ pub struct FnArray {
     pub rows: usize,
     pub cols: usize,
     pub data: &'static [f64],
+    pub texts: &'static [&'static str],
+    pub shape: &'static [usize],
 }
 
-/// An expected output: its name, values and tolerance (0: the same bits).
+/// An expected output: its name, values and tolerance (0: the same bits); a TEXT field's exact first value; the
+/// field's dtype word and extents where the case states them.
 #[derive(Debug)]
 pub struct FnExpect {
     pub name: &'static str,
     pub values: &'static [f64],
     pub tolerance: f64,
+    pub text: Option<&'static str>,
+    pub dtype: Option<&'static str>,
+    pub shape: Option<&'static [usize]>,
 }
 
 /// One inline case of a function: its values and arrays, then its expectations or its exact refusal text.
@@ -239,6 +255,8 @@ pub static CASES: &[Case] = &[
         mode: None,
         fit_form: "xy",
         gpu_only: false,
+        fit_keywords: &[],
+        before_fit: None,
     },
     Case {
         estimator: "IVFSQIndex",
@@ -253,6 +271,8 @@ pub static CASES: &[Case] = &[
         mode: None,
         fit_form: "xy",
         gpu_only: false,
+        fit_keywords: &[],
+        before_fit: None,
     },
     Case {
         estimator: "IVFRaBitQIndex",
@@ -267,6 +287,8 @@ pub static CASES: &[Case] = &[
         mode: None,
         fit_form: "xy",
         gpu_only: false,
+        fit_keywords: &[],
+        before_fit: None,
     },
     Case {
         estimator: "CagraIndex",
@@ -281,6 +303,8 @@ pub static CASES: &[Case] = &[
         mode: None,
         fit_form: "xy",
         gpu_only: false,
+        fit_keywords: &[],
+        before_fit: None,
     },
     Case {
         estimator: "ElasticNet",
@@ -295,6 +319,8 @@ pub static CASES: &[Case] = &[
         mode: Some(ModeCase { param: "numeric_mode", stage: "fit", on_fast: "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None" }),
         fit_form: "xy",
         gpu_only: false,
+        fit_keywords: &[],
+        before_fit: None,
     },
     Case {
         estimator: "Lasso",
@@ -309,6 +335,8 @@ pub static CASES: &[Case] = &[
         mode: Some(ModeCase { param: "numeric_mode", stage: "fit", on_fast: "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None" }),
         fit_form: "xy",
         gpu_only: false,
+        fit_keywords: &[],
+        before_fit: None,
     },
     Case {
         estimator: "Cholesky",
@@ -323,6 +351,8 @@ pub static CASES: &[Case] = &[
         mode: Some(ModeCase { param: "numeric_mode", stage: "construct", on_fast: "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None" }),
         fit_form: "xy",
         gpu_only: false,
+        fit_keywords: &[],
+        before_fit: None,
     },
     Case {
         estimator: "CNNClassifier",
@@ -337,6 +367,8 @@ pub static CASES: &[Case] = &[
         mode: Some(ModeCase { param: "numeric_mode", stage: "fit_xy", on_fast: "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None" }),
         fit_form: "xy",
         gpu_only: false,
+        fit_keywords: &[],
+        before_fit: None,
     },
     Case {
         estimator: "EmpiricalCovariance",
@@ -351,6 +383,8 @@ pub static CASES: &[Case] = &[
         mode: Some(ModeCase { param: "numeric_mode", stage: "fit", on_fast: "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None" }),
         fit_form: "xy",
         gpu_only: false,
+        fit_keywords: &[],
+        before_fit: None,
     },
     Case {
         estimator: "ShrunkCovariance",
@@ -365,6 +399,8 @@ pub static CASES: &[Case] = &[
         mode: Some(ModeCase { param: "numeric_mode", stage: "fit", on_fast: "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None" }),
         fit_form: "xy",
         gpu_only: false,
+        fit_keywords: &[],
+        before_fit: None,
     },
     Case {
         estimator: "LedoitWolf",
@@ -379,6 +415,8 @@ pub static CASES: &[Case] = &[
         mode: Some(ModeCase { param: "numeric_mode", stage: "fit", on_fast: "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None" }),
         fit_form: "xy",
         gpu_only: false,
+        fit_keywords: &[],
+        before_fit: None,
     },
     Case {
         estimator: "OAS",
@@ -393,6 +431,8 @@ pub static CASES: &[Case] = &[
         mode: Some(ModeCase { param: "numeric_mode", stage: "fit", on_fast: "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None" }),
         fit_form: "xy",
         gpu_only: false,
+        fit_keywords: &[],
+        before_fit: None,
     },
     Case {
         estimator: "CSP",
@@ -407,6 +447,8 @@ pub static CASES: &[Case] = &[
         mode: Some(ModeCase { param: "numeric_mode", stage: "fit", on_fast: "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None" }),
         fit_form: "xy",
         gpu_only: false,
+        fit_keywords: &[],
+        before_fit: None,
     },
     Case {
         estimator: "SPoC",
@@ -421,6 +463,8 @@ pub static CASES: &[Case] = &[
         mode: Some(ModeCase { param: "numeric_mode", stage: "fit", on_fast: "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None" }),
         fit_form: "xy",
         gpu_only: false,
+        fit_keywords: &[],
+        before_fit: None,
     },
     Case {
         estimator: "Xdawn",
@@ -435,6 +479,8 @@ pub static CASES: &[Case] = &[
         mode: Some(ModeCase { param: "numeric_mode", stage: "fit", on_fast: "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None" }),
         fit_form: "xy",
         gpu_only: false,
+        fit_keywords: &[],
+        before_fit: None,
     },
     Case {
         estimator: "DARTRegressor",
@@ -449,6 +495,8 @@ pub static CASES: &[Case] = &[
         mode: Some(ModeCase { param: "numeric_mode", stage: "fit_xy", on_fast: "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None" }),
         fit_form: "xy",
         gpu_only: false,
+        fit_keywords: &[],
+        before_fit: None,
     },
     Case {
         estimator: "DARTClassifier",
@@ -463,6 +511,8 @@ pub static CASES: &[Case] = &[
         mode: Some(ModeCase { param: "numeric_mode", stage: "fit_xy", on_fast: "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None" }),
         fit_form: "xy",
         gpu_only: false,
+        fit_keywords: &[],
+        before_fit: None,
     },
     Case {
         estimator: "PCA",
@@ -477,6 +527,8 @@ pub static CASES: &[Case] = &[
         mode: Some(ModeCase { param: "numeric_mode", stage: "fit", on_fast: "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None" }),
         fit_form: "xy",
         gpu_only: false,
+        fit_keywords: &[],
+        before_fit: None,
     },
     Case {
         estimator: "TruncatedSVD",
@@ -491,6 +543,8 @@ pub static CASES: &[Case] = &[
         mode: Some(ModeCase { param: "numeric_mode", stage: "fit", on_fast: "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None" }),
         fit_form: "xy",
         gpu_only: false,
+        fit_keywords: &[],
+        before_fit: None,
     },
     Case {
         estimator: "KernelDensity",
@@ -505,6 +559,8 @@ pub static CASES: &[Case] = &[
         mode: Some(ModeCase { param: "numeric_mode", stage: "fit", on_fast: "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None" }),
         fit_form: "xy",
         gpu_only: false,
+        fit_keywords: &[],
+        before_fit: None,
     },
     Case {
         estimator: "DBSCAN",
@@ -519,6 +575,8 @@ pub static CASES: &[Case] = &[
         mode: Some(ModeCase { param: "numeric_mode", stage: "fit", on_fast: "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None" }),
         fit_form: "xy",
         gpu_only: false,
+        fit_keywords: &[],
+        before_fit: None,
     },
     Case {
         estimator: "LinearDiscriminantAnalysis",
@@ -533,6 +591,8 @@ pub static CASES: &[Case] = &[
         mode: None,
         fit_form: "xy",
         gpu_only: false,
+        fit_keywords: &[],
+        before_fit: None,
     },
     Case {
         estimator: "QuadraticDiscriminantAnalysis",
@@ -547,6 +607,8 @@ pub static CASES: &[Case] = &[
         mode: None,
         fit_form: "xy",
         gpu_only: false,
+        fit_keywords: &[],
+        before_fit: None,
     },
     Case {
         estimator: "ExtraTreesClassifier",
@@ -561,6 +623,8 @@ pub static CASES: &[Case] = &[
         mode: Some(ModeCase { param: "numeric_mode", stage: "fit_xy", on_fast: "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None" }),
         fit_form: "xy",
         gpu_only: false,
+        fit_keywords: &[],
+        before_fit: None,
     },
     Case {
         estimator: "ExtraTreesRegressor",
@@ -575,6 +639,8 @@ pub static CASES: &[Case] = &[
         mode: Some(ModeCase { param: "numeric_mode", stage: "fit_xy", on_fast: "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None" }),
         fit_form: "xy",
         gpu_only: false,
+        fit_keywords: &[],
+        before_fit: None,
     },
     Case {
         estimator: "ARIMA",
@@ -589,6 +655,8 @@ pub static CASES: &[Case] = &[
         mode: Some(ModeCase { param: "numeric_mode", stage: "fit", on_fast: "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None" }),
         fit_form: "xy",
         gpu_only: false,
+        fit_keywords: &[],
+        before_fit: None,
     },
     Case {
         estimator: "AutoTheta",
@@ -603,6 +671,8 @@ pub static CASES: &[Case] = &[
         mode: Some(ModeCase { param: "numeric_mode", stage: "call", on_fast: "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None" }),
         fit_form: "xy",
         gpu_only: false,
+        fit_keywords: &[],
+        before_fit: None,
     },
     Case {
         estimator: "Theta",
@@ -617,6 +687,8 @@ pub static CASES: &[Case] = &[
         mode: Some(ModeCase { param: "numeric_mode", stage: "call", on_fast: "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None" }),
         fit_form: "xy",
         gpu_only: false,
+        fit_keywords: &[],
+        before_fit: None,
     },
     Case {
         estimator: "OptimizedTheta",
@@ -631,6 +703,8 @@ pub static CASES: &[Case] = &[
         mode: Some(ModeCase { param: "numeric_mode", stage: "call", on_fast: "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None" }),
         fit_form: "xy",
         gpu_only: false,
+        fit_keywords: &[],
+        before_fit: None,
     },
     Case {
         estimator: "DynamicTheta",
@@ -645,6 +719,8 @@ pub static CASES: &[Case] = &[
         mode: Some(ModeCase { param: "numeric_mode", stage: "call", on_fast: "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None" }),
         fit_form: "xy",
         gpu_only: false,
+        fit_keywords: &[],
+        before_fit: None,
     },
     Case {
         estimator: "DynamicOptimizedTheta",
@@ -659,6 +735,8 @@ pub static CASES: &[Case] = &[
         mode: Some(ModeCase { param: "numeric_mode", stage: "call", on_fast: "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None" }),
         fit_form: "xy",
         gpu_only: false,
+        fit_keywords: &[],
+        before_fit: None,
     },
     Case {
         estimator: "ETS",
@@ -673,6 +751,8 @@ pub static CASES: &[Case] = &[
         mode: Some(ModeCase { param: "numeric_mode", stage: "call", on_fast: "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None" }),
         fit_form: "xy",
         gpu_only: false,
+        fit_keywords: &[],
+        before_fit: None,
     },
     Case {
         estimator: "DampedETS",
@@ -687,6 +767,8 @@ pub static CASES: &[Case] = &[
         mode: Some(ModeCase { param: "numeric_mode", stage: "call", on_fast: "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None" }),
         fit_form: "xy",
         gpu_only: false,
+        fit_keywords: &[],
+        before_fit: None,
     },
     Case {
         estimator: "CrostonClassic",
@@ -701,6 +783,8 @@ pub static CASES: &[Case] = &[
         mode: Some(ModeCase { param: "numeric_mode", stage: "construct", on_fast: "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None" }),
         fit_form: "xy",
         gpu_only: false,
+        fit_keywords: &[],
+        before_fit: None,
     },
     Case {
         estimator: "CrostonOptimized",
@@ -715,6 +799,8 @@ pub static CASES: &[Case] = &[
         mode: Some(ModeCase { param: "numeric_mode", stage: "construct", on_fast: "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None" }),
         fit_form: "xy",
         gpu_only: false,
+        fit_keywords: &[],
+        before_fit: None,
     },
     Case {
         estimator: "CrostonSBA",
@@ -729,6 +815,8 @@ pub static CASES: &[Case] = &[
         mode: Some(ModeCase { param: "numeric_mode", stage: "construct", on_fast: "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None" }),
         fit_form: "xy",
         gpu_only: false,
+        fit_keywords: &[],
+        before_fit: None,
     },
     Case {
         estimator: "GARCH",
@@ -743,6 +831,8 @@ pub static CASES: &[Case] = &[
         mode: Some(ModeCase { param: "numeric_mode", stage: "construct", on_fast: "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None" }),
         fit_form: "xy",
         gpu_only: false,
+        fit_keywords: &[],
+        before_fit: None,
     },
     Case {
         estimator: "VAR",
@@ -757,6 +847,8 @@ pub static CASES: &[Case] = &[
         mode: Some(ModeCase { param: "numeric_mode", stage: "construct", on_fast: "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None" }),
         fit_form: "xy",
         gpu_only: false,
+        fit_keywords: &[],
+        before_fit: None,
     },
     Case {
         estimator: "STL",
@@ -771,6 +863,8 @@ pub static CASES: &[Case] = &[
         mode: Some(ModeCase { param: "numeric_mode", stage: "construct", on_fast: "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None" }),
         fit_form: "xy",
         gpu_only: false,
+        fit_keywords: &[],
+        before_fit: None,
     },
     Case {
         estimator: "ExponentialSmoothing",
@@ -785,6 +879,24 @@ pub static CASES: &[Case] = &[
         mode: None,
         fit_form: "xy",
         gpu_only: false,
+        fit_keywords: &[],
+        before_fit: None,
+    },
+    Case {
+        estimator: "AutoARIMA",
+        fixture: "series",
+        construct: &[("endog", CaseValue::Array { data: &[3.0, 5.0, 4.0, 6.0, 5.0, 7.0, 6.0, 8.0, 7.0, 9.0, 8.0, 10.0, 9.0, 11.0, 10.0, 12.0], cols: 16 })],
+        refusal: Some(Refusal { param: "device", value: CaseValue::Bool(true), stage: "construct", text: "ValueError: device must be 'gpu', 'cpu' or None, got True" }),
+        unknown_keyword: "TypeError: AutoARIMA.fit() got an unexpected keyword argument 'bogus'",
+        labels: false,
+        targets: 0,
+        digest: true,
+        device: Some(DeviceCase { param: "device", stage: "construct", on_cpu: "ValueError: device='gpu' needs a GPU build of mojolearn, and this installation is CPU only. Use device='cpu', or leave device=None to run on this installation's device", on_gpu: "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device" }),
+        mode: None,
+        fit_form: "xy",
+        gpu_only: false,
+        fit_keywords: &[],
+        before_fit: Some("search"),
     },
     Case {
         estimator: "RandomForestClassifier",
@@ -799,6 +911,8 @@ pub static CASES: &[Case] = &[
         mode: None,
         fit_form: "xy",
         gpu_only: false,
+        fit_keywords: &[],
+        before_fit: None,
     },
     Case {
         estimator: "RandomForestRegressor",
@@ -813,6 +927,8 @@ pub static CASES: &[Case] = &[
         mode: None,
         fit_form: "xy",
         gpu_only: false,
+        fit_keywords: &[],
+        before_fit: None,
     },
     Case {
         estimator: "GradientBoosting",
@@ -827,6 +943,8 @@ pub static CASES: &[Case] = &[
         mode: Some(ModeCase { param: "numeric_mode", stage: "fit", on_fast: "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None" }),
         fit_form: "xy",
         gpu_only: false,
+        fit_keywords: &[],
+        before_fit: None,
     },
     Case {
         estimator: "GradientBoostingClassifier",
@@ -841,6 +959,8 @@ pub static CASES: &[Case] = &[
         mode: Some(ModeCase { param: "numeric_mode", stage: "fit", on_fast: "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None" }),
         fit_form: "xy",
         gpu_only: false,
+        fit_keywords: &[],
+        before_fit: None,
     },
     Case {
         estimator: "GradientBoostingRegressor",
@@ -855,6 +975,24 @@ pub static CASES: &[Case] = &[
         mode: Some(ModeCase { param: "numeric_mode", stage: "fit", on_fast: "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None" }),
         fit_form: "xy",
         gpu_only: false,
+        fit_keywords: &[],
+        before_fit: None,
+    },
+    Case {
+        estimator: "OrderedRMSE",
+        fixture: "shared",
+        construct: &[("n_estimators", CaseValue::Int(10)), ("max_depth", CaseValue::Int(3))],
+        refusal: Some(Refusal { param: "border_count", value: CaseValue::Str("bogus"), stage: "construct", text: "mojolearn: border_count must be an integer in 1..255" }),
+        unknown_keyword: "TypeError: OrderedRMSE.fit() got an unexpected keyword argument 'bogus'",
+        labels: false,
+        targets: 0,
+        digest: true,
+        device: Some(DeviceCase { param: "device", stage: "construct", on_cpu: "ValueError: device='gpu' needs a GPU build of mojolearn, and this installation is CPU only. Use device='cpu', or leave device=None to run on this installation's device", on_gpu: "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device" }),
+        mode: Some(ModeCase { param: "numeric_mode", stage: "fit", on_fast: "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None" }),
+        fit_form: "xy",
+        gpu_only: false,
+        fit_keywords: &[("permutation", CaseValue::Numbers(&[11.0, 3.0, 7.0, 0.0, 5.0, 9.0, 1.0, 10.0, 2.0, 8.0, 4.0, 6.0]))],
+        before_fit: None,
     },
     Case {
         estimator: "ExperimentalTwoLevelFeatureFreq",
@@ -869,6 +1007,8 @@ pub static CASES: &[Case] = &[
         mode: Some(ModeCase { param: "numeric_mode", stage: "fit", on_fast: "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None" }),
         fit_form: "xy",
         gpu_only: false,
+        fit_keywords: &[],
+        before_fit: None,
     },
     Case {
         estimator: "VariogramModel",
@@ -883,6 +1023,8 @@ pub static CASES: &[Case] = &[
         mode: None,
         fit_form: "xy",
         gpu_only: false,
+        fit_keywords: &[],
+        before_fit: None,
     },
     Case {
         estimator: "SimpleKriging",
@@ -897,6 +1039,8 @@ pub static CASES: &[Case] = &[
         mode: None,
         fit_form: "xy",
         gpu_only: false,
+        fit_keywords: &[],
+        before_fit: None,
     },
     Case {
         estimator: "OrdinaryKriging",
@@ -911,6 +1055,8 @@ pub static CASES: &[Case] = &[
         mode: None,
         fit_form: "xy",
         gpu_only: false,
+        fit_keywords: &[],
+        before_fit: None,
     },
     Case {
         estimator: "UniversalKriging",
@@ -925,6 +1071,8 @@ pub static CASES: &[Case] = &[
         mode: None,
         fit_form: "xy",
         gpu_only: false,
+        fit_keywords: &[],
+        before_fit: None,
     },
     Case {
         estimator: "OrdinaryKriging3D",
@@ -939,6 +1087,8 @@ pub static CASES: &[Case] = &[
         mode: None,
         fit_form: "xy",
         gpu_only: false,
+        fit_keywords: &[],
+        before_fit: None,
     },
     Case {
         estimator: "GaussianProcessRegressor",
@@ -953,6 +1103,8 @@ pub static CASES: &[Case] = &[
         mode: Some(ModeCase { param: "numeric_mode", stage: "fit", on_fast: "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None" }),
         fit_form: "xy",
         gpu_only: false,
+        fit_keywords: &[],
+        before_fit: None,
     },
     Case {
         estimator: "GaussianProcessClassifier",
@@ -967,6 +1119,8 @@ pub static CASES: &[Case] = &[
         mode: Some(ModeCase { param: "numeric_mode", stage: "fit", on_fast: "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None" }),
         fit_form: "xy",
         gpu_only: false,
+        fit_keywords: &[],
+        before_fit: None,
     },
     Case {
         estimator: "PageRank",
@@ -981,6 +1135,8 @@ pub static CASES: &[Case] = &[
         mode: Some(ModeCase { param: "numeric_mode", stage: "fit", on_fast: "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None" }),
         fit_form: "xy",
         gpu_only: false,
+        fit_keywords: &[],
+        before_fit: None,
     },
     Case {
         estimator: "Louvain",
@@ -995,6 +1151,8 @@ pub static CASES: &[Case] = &[
         mode: Some(ModeCase { param: "numeric_mode", stage: "fit", on_fast: "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None" }),
         fit_form: "xy",
         gpu_only: false,
+        fit_keywords: &[],
+        before_fit: None,
     },
     Case {
         estimator: "Leiden",
@@ -1009,6 +1167,8 @@ pub static CASES: &[Case] = &[
         mode: Some(ModeCase { param: "numeric_mode", stage: "fit", on_fast: "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None" }),
         fit_form: "xy",
         gpu_only: false,
+        fit_keywords: &[],
+        before_fit: None,
     },
     Case {
         estimator: "PAGA",
@@ -1023,6 +1183,8 @@ pub static CASES: &[Case] = &[
         mode: Some(ModeCase { param: "numeric_mode", stage: "fit", on_fast: "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None" }),
         fit_form: "xy",
         gpu_only: false,
+        fit_keywords: &[],
+        before_fit: None,
     },
     Case {
         estimator: "PhenoGraph",
@@ -1037,6 +1199,8 @@ pub static CASES: &[Case] = &[
         mode: Some(ModeCase { param: "numeric_mode", stage: "fit", on_fast: "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None" }),
         fit_form: "xy",
         gpu_only: false,
+        fit_keywords: &[],
+        before_fit: None,
     },
     Case {
         estimator: "HDBSCAN",
@@ -1051,6 +1215,8 @@ pub static CASES: &[Case] = &[
         mode: Some(ModeCase { param: "numeric_mode", stage: "fit_data", on_fast: "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None" }),
         fit_form: "xy",
         gpu_only: false,
+        fit_keywords: &[],
+        before_fit: None,
     },
     Case {
         estimator: "AgglomerativeClustering",
@@ -1065,6 +1231,8 @@ pub static CASES: &[Case] = &[
         mode: None,
         fit_form: "xy",
         gpu_only: false,
+        fit_keywords: &[],
+        before_fit: None,
     },
     Case {
         estimator: "IsolationForest",
@@ -1079,6 +1247,8 @@ pub static CASES: &[Case] = &[
         mode: Some(ModeCase { param: "numeric_mode", stage: "fit_xy", on_fast: "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None" }),
         fit_form: "xy",
         gpu_only: false,
+        fit_keywords: &[],
+        before_fit: None,
     },
     Case {
         estimator: "Nystroem",
@@ -1093,6 +1263,8 @@ pub static CASES: &[Case] = &[
         mode: Some(ModeCase { param: "numeric_mode", stage: "fit", on_fast: "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None" }),
         fit_form: "xy",
         gpu_only: false,
+        fit_keywords: &[],
+        before_fit: None,
     },
     Case {
         estimator: "RBFSampler",
@@ -1107,6 +1279,8 @@ pub static CASES: &[Case] = &[
         mode: Some(ModeCase { param: "numeric_mode", stage: "fit", on_fast: "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None" }),
         fit_form: "xy",
         gpu_only: false,
+        fit_keywords: &[],
+        before_fit: None,
     },
     Case {
         estimator: "KernelRidge",
@@ -1121,6 +1295,8 @@ pub static CASES: &[Case] = &[
         mode: Some(ModeCase { param: "numeric_mode", stage: "fit", on_fast: "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None" }),
         fit_form: "xy",
         gpu_only: false,
+        fit_keywords: &[],
+        before_fit: None,
     },
     Case {
         estimator: "SVC",
@@ -1135,6 +1311,8 @@ pub static CASES: &[Case] = &[
         mode: Some(ModeCase { param: "numeric_mode", stage: "fit", on_fast: "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None" }),
         fit_form: "xy",
         gpu_only: false,
+        fit_keywords: &[],
+        before_fit: None,
     },
     Case {
         estimator: "SVR",
@@ -1149,6 +1327,8 @@ pub static CASES: &[Case] = &[
         mode: Some(ModeCase { param: "numeric_mode", stage: "fit", on_fast: "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None" }),
         fit_form: "xy",
         gpu_only: false,
+        fit_keywords: &[],
+        before_fit: None,
     },
     Case {
         estimator: "KMeans",
@@ -1163,6 +1343,8 @@ pub static CASES: &[Case] = &[
         mode: Some(ModeCase { param: "numeric_mode", stage: "fit", on_fast: "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None" }),
         fit_form: "xy",
         gpu_only: false,
+        fit_keywords: &[],
+        before_fit: None,
     },
     Case {
         estimator: "LinearRegression",
@@ -1177,6 +1359,8 @@ pub static CASES: &[Case] = &[
         mode: Some(ModeCase { param: "numeric_mode", stage: "fit", on_fast: "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None" }),
         fit_form: "xy",
         gpu_only: false,
+        fit_keywords: &[],
+        before_fit: None,
     },
     Case {
         estimator: "Ridge",
@@ -1191,6 +1375,8 @@ pub static CASES: &[Case] = &[
         mode: Some(ModeCase { param: "numeric_mode", stage: "fit", on_fast: "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None" }),
         fit_form: "xy",
         gpu_only: false,
+        fit_keywords: &[],
+        before_fit: None,
     },
     Case {
         estimator: "LinearSVC",
@@ -1205,6 +1391,8 @@ pub static CASES: &[Case] = &[
         mode: Some(ModeCase { param: "numeric_mode", stage: "fit_data", on_fast: "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None" }),
         fit_form: "xy",
         gpu_only: false,
+        fit_keywords: &[],
+        before_fit: None,
     },
     Case {
         estimator: "LinearSVR",
@@ -1219,6 +1407,8 @@ pub static CASES: &[Case] = &[
         mode: Some(ModeCase { param: "numeric_mode", stage: "fit_data", on_fast: "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None" }),
         fit_form: "xy",
         gpu_only: false,
+        fit_keywords: &[],
+        before_fit: None,
     },
     Case {
         estimator: "LogisticRegression",
@@ -1233,6 +1423,8 @@ pub static CASES: &[Case] = &[
         mode: Some(ModeCase { param: "numeric_mode", stage: "fit", on_fast: "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None" }),
         fit_form: "xy",
         gpu_only: false,
+        fit_keywords: &[],
+        before_fit: None,
     },
     Case {
         estimator: "QNRegressor",
@@ -1247,6 +1439,8 @@ pub static CASES: &[Case] = &[
         mode: Some(ModeCase { param: "numeric_mode", stage: "fit", on_fast: "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None" }),
         fit_form: "xy",
         gpu_only: false,
+        fit_keywords: &[],
+        before_fit: None,
     },
     Case {
         estimator: "UMAP",
@@ -1261,6 +1455,8 @@ pub static CASES: &[Case] = &[
         mode: Some(ModeCase { param: "numeric_mode", stage: "fit", on_fast: "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None" }),
         fit_form: "xy",
         gpu_only: false,
+        fit_keywords: &[],
+        before_fit: None,
     },
     Case {
         estimator: "GEE",
@@ -1275,6 +1471,8 @@ pub static CASES: &[Case] = &[
         mode: None,
         fit_form: "xy",
         gpu_only: false,
+        fit_keywords: &[],
+        before_fit: None,
     },
     Case {
         estimator: "MixedLM",
@@ -1289,6 +1487,8 @@ pub static CASES: &[Case] = &[
         mode: None,
         fit_form: "xy",
         gpu_only: false,
+        fit_keywords: &[],
+        before_fit: None,
     },
     Case {
         estimator: "MixedGLM",
@@ -1303,6 +1503,8 @@ pub static CASES: &[Case] = &[
         mode: None,
         fit_form: "xy",
         gpu_only: false,
+        fit_keywords: &[],
+        before_fit: None,
     },
     Case {
         estimator: "GaussianMixture",
@@ -1317,6 +1519,8 @@ pub static CASES: &[Case] = &[
         mode: Some(ModeCase { param: "numeric_mode", stage: "fit_xy", on_fast: "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None" }),
         fit_form: "xy",
         gpu_only: false,
+        fit_keywords: &[],
+        before_fit: None,
     },
     Case {
         estimator: "MLPRegressor",
@@ -1331,6 +1535,8 @@ pub static CASES: &[Case] = &[
         mode: Some(ModeCase { param: "numeric_mode", stage: "fit_xy", on_fast: "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None" }),
         fit_form: "xy",
         gpu_only: false,
+        fit_keywords: &[],
+        before_fit: None,
     },
     Case {
         estimator: "MLPClassifier",
@@ -1345,6 +1551,8 @@ pub static CASES: &[Case] = &[
         mode: Some(ModeCase { param: "numeric_mode", stage: "fit", on_fast: "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None" }),
         fit_form: "xy",
         gpu_only: false,
+        fit_keywords: &[],
+        before_fit: None,
     },
     Case {
         estimator: "GaussianNB",
@@ -1359,6 +1567,8 @@ pub static CASES: &[Case] = &[
         mode: Some(ModeCase { param: "numeric_mode", stage: "fit_xy", on_fast: "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None" }),
         fit_form: "xy",
         gpu_only: false,
+        fit_keywords: &[],
+        before_fit: None,
     },
     Case {
         estimator: "MultinomialNB",
@@ -1373,6 +1583,8 @@ pub static CASES: &[Case] = &[
         mode: None,
         fit_form: "xy",
         gpu_only: false,
+        fit_keywords: &[],
+        before_fit: None,
     },
     Case {
         estimator: "BernoulliNB",
@@ -1387,6 +1599,8 @@ pub static CASES: &[Case] = &[
         mode: None,
         fit_form: "xy",
         gpu_only: false,
+        fit_keywords: &[],
+        before_fit: None,
     },
     Case {
         estimator: "ComplementNB",
@@ -1401,6 +1615,8 @@ pub static CASES: &[Case] = &[
         mode: None,
         fit_form: "xy",
         gpu_only: false,
+        fit_keywords: &[],
+        before_fit: None,
     },
     Case {
         estimator: "CategoricalNB",
@@ -1415,6 +1631,8 @@ pub static CASES: &[Case] = &[
         mode: None,
         fit_form: "xy",
         gpu_only: false,
+        fit_keywords: &[],
+        before_fit: None,
     },
     Case {
         estimator: "NearestNeighbors",
@@ -1429,6 +1647,8 @@ pub static CASES: &[Case] = &[
         mode: None,
         fit_form: "xy",
         gpu_only: false,
+        fit_keywords: &[],
+        before_fit: None,
     },
     Case {
         estimator: "KNeighborsClassifier",
@@ -1443,6 +1663,8 @@ pub static CASES: &[Case] = &[
         mode: None,
         fit_form: "xy",
         gpu_only: false,
+        fit_keywords: &[],
+        before_fit: None,
     },
     Case {
         estimator: "KNeighborsRegressor",
@@ -1457,6 +1679,8 @@ pub static CASES: &[Case] = &[
         mode: None,
         fit_form: "xy",
         gpu_only: false,
+        fit_keywords: &[],
+        before_fit: None,
     },
     Case {
         estimator: "RadiusNeighbors",
@@ -1471,6 +1695,8 @@ pub static CASES: &[Case] = &[
         mode: None,
         fit_form: "xy",
         gpu_only: false,
+        fit_keywords: &[],
+        before_fit: None,
     },
     Case {
         estimator: "RadiusNeighborsClassifier",
@@ -1485,6 +1711,8 @@ pub static CASES: &[Case] = &[
         mode: None,
         fit_form: "xy",
         gpu_only: false,
+        fit_keywords: &[],
+        before_fit: None,
     },
     Case {
         estimator: "RadiusNeighborsRegressor",
@@ -1499,6 +1727,8 @@ pub static CASES: &[Case] = &[
         mode: None,
         fit_form: "xy",
         gpu_only: false,
+        fit_keywords: &[],
+        before_fit: None,
     },
     Case {
         estimator: "IVFIndex",
@@ -1513,6 +1743,24 @@ pub static CASES: &[Case] = &[
         mode: None,
         fit_form: "xy",
         gpu_only: true,
+        fit_keywords: &[],
+        before_fit: None,
+    },
+    Case {
+        estimator: "NonlinearMixedEffects",
+        fixture: "records",
+        construct: &[("theta", CaseValue::Numbers(&[2.0, 20.0])), ("omega", CaseValue::Numbers(&[0.09, 0.04])), ("sigma", CaseValue::Numbers(&[0.01])), ("max_iter", CaseValue::Int(5))],
+        refusal: Some(Refusal { param: "device", value: CaseValue::Bool(true), stage: "construct", text: "ValueError: device must be 'gpu', 'cpu' or None, got True" }),
+        unknown_keyword: "TypeError: NonlinearMixedEffects.fit() got an unexpected keyword argument 'bogus'",
+        labels: false,
+        targets: 0,
+        digest: true,
+        device: Some(DeviceCase { param: "device", stage: "construct", on_cpu: "ValueError: device='gpu' needs a GPU build of mojolearn, and this installation is CPU only. Use device='cpu', or leave device=None to run on this installation's device", on_gpu: "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device" }),
+        mode: None,
+        fit_form: "xy",
+        gpu_only: false,
+        fit_keywords: &[("AMT", CaseValue::Array { data: &[100.0, 0.0, 0.0, 0.0, 0.0, 100.0, 0.0, 0.0, 0.0, 0.0, 100.0, 0.0, 0.0, 0.0, 0.0, 100.0, 0.0, 0.0, 0.0, 0.0, 100.0, 0.0, 0.0, 0.0, 0.0], cols: 0 })],
+        before_fit: None,
     },
     Case {
         estimator: "PLSRegression",
@@ -1527,6 +1775,8 @@ pub static CASES: &[Case] = &[
         mode: Some(ModeCase { param: "numeric_mode", stage: "fit", on_fast: "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None" }),
         fit_form: "xy",
         gpu_only: false,
+        fit_keywords: &[],
+        before_fit: None,
     },
     Case {
         estimator: "PLSCanonical",
@@ -1541,6 +1791,8 @@ pub static CASES: &[Case] = &[
         mode: Some(ModeCase { param: "numeric_mode", stage: "fit", on_fast: "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None" }),
         fit_form: "xy",
         gpu_only: false,
+        fit_keywords: &[],
+        before_fit: None,
     },
     Case {
         estimator: "CCA",
@@ -1555,6 +1807,8 @@ pub static CASES: &[Case] = &[
         mode: Some(ModeCase { param: "numeric_mode", stage: "fit", on_fast: "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None" }),
         fit_form: "xy",
         gpu_only: false,
+        fit_keywords: &[],
+        before_fit: None,
     },
     Case {
         estimator: "RobustScaler",
@@ -1569,6 +1823,8 @@ pub static CASES: &[Case] = &[
         mode: Some(ModeCase { param: "numeric_mode", stage: "fit", on_fast: "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None" }),
         fit_form: "xy",
         gpu_only: false,
+        fit_keywords: &[],
+        before_fit: None,
     },
     Case {
         estimator: "MaxAbsScaler",
@@ -1583,6 +1839,8 @@ pub static CASES: &[Case] = &[
         mode: Some(ModeCase { param: "numeric_mode", stage: "fit", on_fast: "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None" }),
         fit_form: "xy",
         gpu_only: false,
+        fit_keywords: &[],
+        before_fit: None,
     },
     Case {
         estimator: "Binarizer",
@@ -1597,6 +1855,8 @@ pub static CASES: &[Case] = &[
         mode: None,
         fit_form: "xy",
         gpu_only: false,
+        fit_keywords: &[],
+        before_fit: None,
     },
     Case {
         estimator: "Normalizer",
@@ -1611,6 +1871,8 @@ pub static CASES: &[Case] = &[
         mode: None,
         fit_form: "xy",
         gpu_only: false,
+        fit_keywords: &[],
+        before_fit: None,
     },
     Case {
         estimator: "PolynomialFeatures",
@@ -1625,6 +1887,8 @@ pub static CASES: &[Case] = &[
         mode: None,
         fit_form: "xy",
         gpu_only: false,
+        fit_keywords: &[],
+        before_fit: None,
     },
     Case {
         estimator: "QuantileTransformer",
@@ -1639,6 +1903,8 @@ pub static CASES: &[Case] = &[
         mode: None,
         fit_form: "xy",
         gpu_only: false,
+        fit_keywords: &[],
+        before_fit: None,
     },
     Case {
         estimator: "PowerTransformer",
@@ -1653,6 +1919,8 @@ pub static CASES: &[Case] = &[
         mode: None,
         fit_form: "xy",
         gpu_only: false,
+        fit_keywords: &[],
+        before_fit: None,
     },
     Case {
         estimator: "SimpleImputer",
@@ -1667,6 +1935,8 @@ pub static CASES: &[Case] = &[
         mode: None,
         fit_form: "xy",
         gpu_only: false,
+        fit_keywords: &[],
+        before_fit: None,
     },
     Case {
         estimator: "KBinsDiscretizer",
@@ -1681,6 +1951,8 @@ pub static CASES: &[Case] = &[
         mode: None,
         fit_form: "xy",
         gpu_only: false,
+        fit_keywords: &[],
+        before_fit: None,
     },
     Case {
         estimator: "SplineTransformer",
@@ -1695,6 +1967,8 @@ pub static CASES: &[Case] = &[
         mode: None,
         fit_form: "xy",
         gpu_only: false,
+        fit_keywords: &[],
+        before_fit: None,
     },
     Case {
         estimator: "OrdinalEncoder",
@@ -1709,6 +1983,8 @@ pub static CASES: &[Case] = &[
         mode: None,
         fit_form: "xy",
         gpu_only: false,
+        fit_keywords: &[],
+        before_fit: None,
     },
     Case {
         estimator: "OneHotEncoder",
@@ -1723,6 +1999,8 @@ pub static CASES: &[Case] = &[
         mode: None,
         fit_form: "xy",
         gpu_only: false,
+        fit_keywords: &[],
+        before_fit: None,
     },
     Case {
         estimator: "TargetEncoder",
@@ -1737,6 +2015,8 @@ pub static CASES: &[Case] = &[
         mode: None,
         fit_form: "xy",
         gpu_only: false,
+        fit_keywords: &[],
+        before_fit: None,
     },
     Case {
         estimator: "Log1pTransformer",
@@ -1751,6 +2031,8 @@ pub static CASES: &[Case] = &[
         mode: None,
         fit_form: "xy",
         gpu_only: false,
+        fit_keywords: &[],
+        before_fit: None,
     },
     Case {
         estimator: "ArcsinhTransformer",
@@ -1765,6 +2047,8 @@ pub static CASES: &[Case] = &[
         mode: None,
         fit_form: "xy",
         gpu_only: false,
+        fit_keywords: &[],
+        before_fit: None,
     },
     Case {
         estimator: "TotalCountNormalizer",
@@ -1779,6 +2063,8 @@ pub static CASES: &[Case] = &[
         mode: None,
         fit_form: "xy",
         gpu_only: false,
+        fit_keywords: &[],
+        before_fit: None,
     },
     Case {
         estimator: "ClippedStandardScaler",
@@ -1793,6 +2079,8 @@ pub static CASES: &[Case] = &[
         mode: None,
         fit_form: "xy",
         gpu_only: false,
+        fit_keywords: &[],
+        before_fit: None,
     },
     Case {
         estimator: "RegressOut",
@@ -1807,6 +2095,8 @@ pub static CASES: &[Case] = &[
         mode: None,
         fit_form: "xy",
         gpu_only: false,
+        fit_keywords: &[],
+        before_fit: None,
     },
     Case {
         estimator: "HighlyVariableGenes",
@@ -1821,6 +2111,8 @@ pub static CASES: &[Case] = &[
         mode: None,
         fit_form: "xy",
         gpu_only: false,
+        fit_keywords: &[],
+        before_fit: None,
     },
     Case {
         estimator: "LabelEncoder",
@@ -1835,6 +2127,8 @@ pub static CASES: &[Case] = &[
         mode: None,
         fit_form: "y_only",
         gpu_only: false,
+        fit_keywords: &[],
+        before_fit: None,
     },
     Case {
         estimator: "LabelBinarizer",
@@ -1849,6 +2143,8 @@ pub static CASES: &[Case] = &[
         mode: None,
         fit_form: "y_only",
         gpu_only: false,
+        fit_keywords: &[],
+        before_fit: None,
     },
     Case {
         estimator: "MultiLabelBinarizer",
@@ -1863,6 +2159,8 @@ pub static CASES: &[Case] = &[
         mode: None,
         fit_form: "label_counts",
         gpu_only: false,
+        fit_keywords: &[],
+        before_fit: None,
     },
     Case {
         estimator: "Scrublet",
@@ -1877,6 +2175,8 @@ pub static CASES: &[Case] = &[
         mode: None,
         fit_form: "xy",
         gpu_only: false,
+        fit_keywords: &[],
+        before_fit: None,
     },
     Case {
         estimator: "StandardScaler",
@@ -1891,6 +2191,8 @@ pub static CASES: &[Case] = &[
         mode: Some(ModeCase { param: "numeric_mode", stage: "fit", on_fast: "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None" }),
         fit_form: "xy",
         gpu_only: false,
+        fit_keywords: &[],
+        before_fit: None,
     },
     Case {
         estimator: "MinMaxScaler",
@@ -1905,6 +2207,8 @@ pub static CASES: &[Case] = &[
         mode: Some(ModeCase { param: "numeric_mode", stage: "fit", on_fast: "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None" }),
         fit_form: "xy",
         gpu_only: false,
+        fit_keywords: &[],
+        before_fit: None,
     },
     Case {
         estimator: "VarianceThreshold",
@@ -1919,6 +2223,8 @@ pub static CASES: &[Case] = &[
         mode: None,
         fit_form: "xy",
         gpu_only: false,
+        fit_keywords: &[],
+        before_fit: None,
     },
     Case {
         estimator: "SelectKBest",
@@ -1933,6 +2239,8 @@ pub static CASES: &[Case] = &[
         mode: None,
         fit_form: "xy",
         gpu_only: false,
+        fit_keywords: &[],
+        before_fit: None,
     },
     Case {
         estimator: "CategoricalHMM",
@@ -1947,6 +2255,8 @@ pub static CASES: &[Case] = &[
         mode: None,
         fit_form: "xy",
         gpu_only: false,
+        fit_keywords: &[],
+        before_fit: None,
     },
     Case {
         estimator: "GaussianHMM",
@@ -1961,6 +2271,8 @@ pub static CASES: &[Case] = &[
         mode: None,
         fit_form: "xy",
         gpu_only: false,
+        fit_keywords: &[],
+        before_fit: None,
     },
     Case {
         estimator: "LSTMRegressor",
@@ -1975,6 +2287,8 @@ pub static CASES: &[Case] = &[
         mode: Some(ModeCase { param: "numeric_mode", stage: "fit", on_fast: "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None" }),
         fit_form: "xy",
         gpu_only: false,
+        fit_keywords: &[],
+        before_fit: None,
     },
     Case {
         estimator: "LSTMClassifier",
@@ -1989,6 +2303,8 @@ pub static CASES: &[Case] = &[
         mode: Some(ModeCase { param: "numeric_mode", stage: "fit", on_fast: "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None" }),
         fit_form: "xy",
         gpu_only: false,
+        fit_keywords: &[],
+        before_fit: None,
     },
     Case {
         estimator: "GRURegressor",
@@ -2003,6 +2319,8 @@ pub static CASES: &[Case] = &[
         mode: Some(ModeCase { param: "numeric_mode", stage: "fit", on_fast: "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None" }),
         fit_form: "xy",
         gpu_only: false,
+        fit_keywords: &[],
+        before_fit: None,
     },
     Case {
         estimator: "GRUClassifier",
@@ -2017,6 +2335,8 @@ pub static CASES: &[Case] = &[
         mode: Some(ModeCase { param: "numeric_mode", stage: "fit", on_fast: "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None" }),
         fit_form: "xy",
         gpu_only: false,
+        fit_keywords: &[],
+        before_fit: None,
     },
     Case {
         estimator: "RNNRegressor",
@@ -2031,6 +2351,8 @@ pub static CASES: &[Case] = &[
         mode: Some(ModeCase { param: "numeric_mode", stage: "fit", on_fast: "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None" }),
         fit_form: "xy",
         gpu_only: false,
+        fit_keywords: &[],
+        before_fit: None,
     },
     Case {
         estimator: "RNNClassifier",
@@ -2045,6 +2367,8 @@ pub static CASES: &[Case] = &[
         mode: Some(ModeCase { param: "numeric_mode", stage: "fit", on_fast: "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None" }),
         fit_form: "xy",
         gpu_only: false,
+        fit_keywords: &[],
+        before_fit: None,
     },
     Case {
         estimator: "SGDClassifier",
@@ -2059,6 +2383,8 @@ pub static CASES: &[Case] = &[
         mode: Some(ModeCase { param: "numeric_mode", stage: "fit", on_fast: "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None" }),
         fit_form: "xy",
         gpu_only: false,
+        fit_keywords: &[],
+        before_fit: None,
     },
     Case {
         estimator: "SGDRegressor",
@@ -2073,6 +2399,8 @@ pub static CASES: &[Case] = &[
         mode: Some(ModeCase { param: "numeric_mode", stage: "fit", on_fast: "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None" }),
         fit_form: "xy",
         gpu_only: false,
+        fit_keywords: &[],
+        before_fit: None,
     },
     Case {
         estimator: "Perceptron",
@@ -2087,6 +2415,8 @@ pub static CASES: &[Case] = &[
         mode: Some(ModeCase { param: "numeric_mode", stage: "fit", on_fast: "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None" }),
         fit_form: "xy",
         gpu_only: false,
+        fit_keywords: &[],
+        before_fit: None,
     },
     Case {
         estimator: "PassiveAggressiveClassifier",
@@ -2101,6 +2431,8 @@ pub static CASES: &[Case] = &[
         mode: Some(ModeCase { param: "numeric_mode", stage: "fit", on_fast: "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None" }),
         fit_form: "xy",
         gpu_only: false,
+        fit_keywords: &[],
+        before_fit: None,
     },
     Case {
         estimator: "PassiveAggressiveRegressor",
@@ -2115,6 +2447,8 @@ pub static CASES: &[Case] = &[
         mode: Some(ModeCase { param: "numeric_mode", stage: "fit", on_fast: "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None" }),
         fit_form: "xy",
         gpu_only: false,
+        fit_keywords: &[],
+        before_fit: None,
     },
     Case {
         estimator: "SGDOneClassSVM",
@@ -2129,6 +2463,8 @@ pub static CASES: &[Case] = &[
         mode: Some(ModeCase { param: "numeric_mode", stage: "fit", on_fast: "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None" }),
         fit_form: "xy",
         gpu_only: false,
+        fit_keywords: &[],
+        before_fit: None,
     },
     Case {
         estimator: "Pelt",
@@ -2143,6 +2479,8 @@ pub static CASES: &[Case] = &[
         mode: None,
         fit_form: "xy",
         gpu_only: false,
+        fit_keywords: &[],
+        before_fit: None,
     },
     Case {
         estimator: "WaveletPacket",
@@ -2157,6 +2495,8 @@ pub static CASES: &[Case] = &[
         mode: None,
         fit_form: "xy",
         gpu_only: false,
+        fit_keywords: &[],
+        before_fit: None,
     },
     Case {
         estimator: "SpectralClustering",
@@ -2171,6 +2511,8 @@ pub static CASES: &[Case] = &[
         mode: None,
         fit_form: "xy",
         gpu_only: false,
+        fit_keywords: &[],
+        before_fit: None,
     },
     Case {
         estimator: "SpectralEmbedding",
@@ -2185,6 +2527,8 @@ pub static CASES: &[Case] = &[
         mode: None,
         fit_form: "xy",
         gpu_only: false,
+        fit_keywords: &[],
+        before_fit: None,
     },
     Case {
         estimator: "DiffusionMap",
@@ -2199,6 +2543,8 @@ pub static CASES: &[Case] = &[
         mode: None,
         fit_form: "xy",
         gpu_only: false,
+        fit_keywords: &[],
+        before_fit: None,
     },
     Case {
         estimator: "UnobservedComponents",
@@ -2213,6 +2559,24 @@ pub static CASES: &[Case] = &[
         mode: None,
         fit_form: "xy",
         gpu_only: false,
+        fit_keywords: &[],
+        before_fit: None,
+    },
+    Case {
+        estimator: "KaplanMeierFitter",
+        fixture: "positive_y",
+        construct: &[],
+        refusal: Some(Refusal { param: "device", value: CaseValue::Bool(true), stage: "construct", text: "ValueError: device must be 'gpu', 'cpu' or None, got True" }),
+        unknown_keyword: "TypeError: KaplanMeierFitter.fit() got an unexpected keyword argument 'bogus'",
+        labels: false,
+        targets: 0,
+        digest: true,
+        device: Some(DeviceCase { param: "device", stage: "construct", on_cpu: "ValueError: device='gpu' needs a GPU build of mojolearn, and this installation is CPU only. Use device='cpu', or leave device=None to run on this installation's device", on_gpu: "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device" }),
+        mode: None,
+        fit_form: "y_column",
+        gpu_only: false,
+        fit_keywords: &[],
+        before_fit: None,
     },
     Case {
         estimator: "CoxPHFitter",
@@ -2227,6 +2591,56 @@ pub static CASES: &[Case] = &[
         mode: None,
         fit_form: "xy",
         gpu_only: false,
+        fit_keywords: &[],
+        before_fit: None,
+    },
+    Case {
+        estimator: "AalenJohansenFitter",
+        fixture: "positive_y",
+        construct: &[],
+        refusal: Some(Refusal { param: "device", value: CaseValue::Bool(true), stage: "construct", text: "ValueError: device must be 'gpu', 'cpu' or None, got True" }),
+        unknown_keyword: "TypeError: AalenJohansenFitter.fit() got an unexpected keyword argument 'bogus'",
+        labels: false,
+        targets: 0,
+        digest: true,
+        device: Some(DeviceCase { param: "device", stage: "construct", on_cpu: "ValueError: device='gpu' needs a GPU build of mojolearn, and this installation is CPU only. Use device='cpu', or leave device=None to run on this installation's device", on_gpu: "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device" }),
+        mode: None,
+        fit_form: "y_column",
+        gpu_only: false,
+        fit_keywords: &[("event_observed", CaseValue::Array { data: &[1.0, 2.0, 0.0, 1.0, 2.0, 0.0, 1.0, 2.0, 0.0, 1.0, 2.0, 0.0], cols: 0 }), ("event_of_interest", CaseValue::Int(1))],
+        before_fit: None,
+    },
+    Case {
+        estimator: "FineGrayFitter",
+        fixture: "positive_y",
+        construct: &[],
+        refusal: Some(Refusal { param: "device", value: CaseValue::Bool(true), stage: "construct", text: "ValueError: device must be 'gpu', 'cpu' or None, got True" }),
+        unknown_keyword: "TypeError: FineGrayFitter.fit() got an unexpected keyword argument 'bogus'",
+        labels: false,
+        targets: 0,
+        digest: true,
+        device: Some(DeviceCase { param: "device", stage: "construct", on_cpu: "ValueError: device='gpu' needs a GPU build of mojolearn, and this installation is CPU only. Use device='cpu', or leave device=None to run on this installation's device", on_gpu: "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device" }),
+        mode: None,
+        fit_form: "xy",
+        gpu_only: false,
+        fit_keywords: &[("event_observed", CaseValue::Array { data: &[1.0, 2.0, 0.0, 1.0, 2.0, 0.0, 1.0, 2.0, 0.0, 1.0, 2.0, 0.0], cols: 0 }), ("event_of_interest", CaseValue::Int(1))],
+        before_fit: None,
+    },
+    Case {
+        estimator: "CauseSpecificCoxFitter",
+        fixture: "positive_y",
+        construct: &[],
+        refusal: Some(Refusal { param: "device", value: CaseValue::Bool(true), stage: "construct", text: "ValueError: device must be 'gpu', 'cpu' or None, got True" }),
+        unknown_keyword: "TypeError: CauseSpecificCoxFitter.fit() got an unexpected keyword argument 'bogus'",
+        labels: false,
+        targets: 0,
+        digest: true,
+        device: Some(DeviceCase { param: "device", stage: "construct", on_cpu: "ValueError: device='gpu' needs a GPU build of mojolearn, and this installation is CPU only. Use device='cpu', or leave device=None to run on this installation's device", on_gpu: "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device" }),
+        mode: None,
+        fit_form: "xy",
+        gpu_only: false,
+        fit_keywords: &[("event_observed", CaseValue::Array { data: &[1.0, 2.0, 0.0, 1.0, 2.0, 0.0, 1.0, 2.0, 0.0, 1.0, 2.0, 0.0], cols: 0 })],
+        before_fit: None,
     },
     Case {
         estimator: "WeibullAFTFitter",
@@ -2241,6 +2655,8 @@ pub static CASES: &[Case] = &[
         mode: None,
         fit_form: "xy",
         gpu_only: false,
+        fit_keywords: &[],
+        before_fit: None,
     },
     Case {
         estimator: "ExponentialAFTFitter",
@@ -2255,6 +2671,8 @@ pub static CASES: &[Case] = &[
         mode: None,
         fit_form: "xy",
         gpu_only: false,
+        fit_keywords: &[],
+        before_fit: None,
     },
     Case {
         estimator: "LogNormalAFTFitter",
@@ -2269,6 +2687,8 @@ pub static CASES: &[Case] = &[
         mode: None,
         fit_form: "xy",
         gpu_only: false,
+        fit_keywords: &[],
+        before_fit: None,
     },
     Case {
         estimator: "LogLogisticAFTFitter",
@@ -2283,6 +2703,24 @@ pub static CASES: &[Case] = &[
         mode: None,
         fit_form: "xy",
         gpu_only: false,
+        fit_keywords: &[],
+        before_fit: None,
+    },
+    Case {
+        estimator: "RandomSurvivalForest",
+        fixture: "positive_y",
+        construct: &[],
+        refusal: Some(Refusal { param: "device", value: CaseValue::Bool(true), stage: "construct", text: "ValueError: device must be 'gpu', 'cpu' or None, got True" }),
+        unknown_keyword: "TypeError: RandomSurvivalForest.fit() got an unexpected keyword argument 'bogus'",
+        labels: false,
+        targets: 0,
+        digest: true,
+        device: Some(DeviceCase { param: "device", stage: "construct", on_cpu: "ValueError: device='gpu' needs a GPU build of mojolearn, and this installation is CPU only. Use device='cpu', or leave device=None to run on this installation's device", on_gpu: "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device" }),
+        mode: None,
+        fit_form: "y_pairs",
+        gpu_only: false,
+        fit_keywords: &[],
+        before_fit: None,
     },
     Case {
         estimator: "DecisionTreeClassifier",
@@ -2297,6 +2735,8 @@ pub static CASES: &[Case] = &[
         mode: Some(ModeCase { param: "numeric_mode", stage: "fit_xy", on_fast: "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None" }),
         fit_form: "xy",
         gpu_only: false,
+        fit_keywords: &[],
+        before_fit: None,
     },
     Case {
         estimator: "DecisionTreeRegressor",
@@ -2311,6 +2751,8 @@ pub static CASES: &[Case] = &[
         mode: Some(ModeCase { param: "numeric_mode", stage: "fit_xy", on_fast: "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None" }),
         fit_form: "xy",
         gpu_only: false,
+        fit_keywords: &[],
+        before_fit: None,
     },
     Case {
         estimator: "RandomTreesEmbedding",
@@ -2325,6 +2767,8 @@ pub static CASES: &[Case] = &[
         mode: Some(ModeCase { param: "numeric_mode", stage: "fit_xy", on_fast: "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None" }),
         fit_form: "xy",
         gpu_only: false,
+        fit_keywords: &[],
+        before_fit: None,
     },
     Case {
         estimator: "TSNE",
@@ -2339,6 +2783,8 @@ pub static CASES: &[Case] = &[
         mode: Some(ModeCase { param: "numeric_mode", stage: "fit_xy", on_fast: "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None" }),
         fit_form: "xy",
         gpu_only: false,
+        fit_keywords: &[],
+        before_fit: None,
     },
     Case {
         estimator: "MiniBatchKMeans",
@@ -2353,6 +2799,8 @@ pub static CASES: &[Case] = &[
         mode: Some(ModeCase { param: "numeric_mode", stage: "fit", on_fast: "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None" }),
         fit_form: "xy",
         gpu_only: false,
+        fit_keywords: &[],
+        before_fit: None,
     },
     Case {
         estimator: "BisectingKMeans",
@@ -2367,6 +2815,8 @@ pub static CASES: &[Case] = &[
         mode: Some(ModeCase { param: "numeric_mode", stage: "fit", on_fast: "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None" }),
         fit_form: "xy",
         gpu_only: false,
+        fit_keywords: &[],
+        before_fit: None,
     },
     Case {
         estimator: "MeanShift",
@@ -2381,6 +2831,8 @@ pub static CASES: &[Case] = &[
         mode: Some(ModeCase { param: "numeric_mode", stage: "fit", on_fast: "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None" }),
         fit_form: "xy",
         gpu_only: false,
+        fit_keywords: &[],
+        before_fit: None,
     },
     Case {
         estimator: "OPTICS",
@@ -2395,6 +2847,8 @@ pub static CASES: &[Case] = &[
         mode: Some(ModeCase { param: "numeric_mode", stage: "fit", on_fast: "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None" }),
         fit_form: "xy",
         gpu_only: false,
+        fit_keywords: &[],
+        before_fit: None,
     },
     Case {
         estimator: "AffinityPropagation",
@@ -2409,6 +2863,8 @@ pub static CASES: &[Case] = &[
         mode: Some(ModeCase { param: "numeric_mode", stage: "fit", on_fast: "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None" }),
         fit_form: "xy",
         gpu_only: false,
+        fit_keywords: &[],
+        before_fit: None,
     },
     Case {
         estimator: "BayesianGaussianMixture",
@@ -2423,6 +2879,8 @@ pub static CASES: &[Case] = &[
         mode: Some(ModeCase { param: "numeric_mode", stage: "fit", on_fast: "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None" }),
         fit_form: "xy",
         gpu_only: false,
+        fit_keywords: &[],
+        before_fit: None,
     },
     Case {
         estimator: "Harmony",
@@ -2437,6 +2895,8 @@ pub static CASES: &[Case] = &[
         mode: Some(ModeCase { param: "numeric_mode", stage: "fit", on_fast: "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None" }),
         fit_form: "xy",
         gpu_only: false,
+        fit_keywords: &[],
+        before_fit: None,
     },
     Case {
         estimator: "SelfOrganizingMap",
@@ -2451,6 +2911,8 @@ pub static CASES: &[Case] = &[
         mode: Some(ModeCase { param: "numeric_mode", stage: "fit", on_fast: "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None" }),
         fit_form: "xy",
         gpu_only: false,
+        fit_keywords: &[],
+        before_fit: None,
     },
     Case {
         estimator: "FlowSOM",
@@ -2465,6 +2927,8 @@ pub static CASES: &[Case] = &[
         mode: Some(ModeCase { param: "numeric_mode", stage: "fit", on_fast: "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None" }),
         fit_form: "xy",
         gpu_only: false,
+        fit_keywords: &[],
+        before_fit: None,
     },
     Case {
         estimator: "IncrementalPCA",
@@ -2479,6 +2943,8 @@ pub static CASES: &[Case] = &[
         mode: Some(ModeCase { param: "numeric_mode", stage: "fit_xy", on_fast: "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None" }),
         fit_form: "xy",
         gpu_only: false,
+        fit_keywords: &[],
+        before_fit: None,
     },
     Case {
         estimator: "NMF",
@@ -2493,6 +2959,8 @@ pub static CASES: &[Case] = &[
         mode: Some(ModeCase { param: "numeric_mode", stage: "fit_xy", on_fast: "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None" }),
         fit_form: "xy",
         gpu_only: false,
+        fit_keywords: &[],
+        before_fit: None,
     },
     Case {
         estimator: "GaussianRandomProjection",
@@ -2507,6 +2975,8 @@ pub static CASES: &[Case] = &[
         mode: Some(ModeCase { param: "numeric_mode", stage: "fit", on_fast: "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None" }),
         fit_form: "xy",
         gpu_only: false,
+        fit_keywords: &[],
+        before_fit: None,
     },
     Case {
         estimator: "SparseRandomProjection",
@@ -2521,6 +2991,8 @@ pub static CASES: &[Case] = &[
         mode: Some(ModeCase { param: "numeric_mode", stage: "fit", on_fast: "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None" }),
         fit_form: "xy",
         gpu_only: false,
+        fit_keywords: &[],
+        before_fit: None,
     },
     Case {
         estimator: "FastICA",
@@ -2535,6 +3007,8 @@ pub static CASES: &[Case] = &[
         mode: Some(ModeCase { param: "numeric_mode", stage: "fit", on_fast: "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None" }),
         fit_form: "xy",
         gpu_only: false,
+        fit_keywords: &[],
+        before_fit: None,
     },
     Case {
         estimator: "FactorAnalysis",
@@ -2549,6 +3023,8 @@ pub static CASES: &[Case] = &[
         mode: Some(ModeCase { param: "numeric_mode", stage: "fit", on_fast: "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None" }),
         fit_form: "xy",
         gpu_only: false,
+        fit_keywords: &[],
+        before_fit: None,
     },
     Case {
         estimator: "DictionaryLearning",
@@ -2563,6 +3039,8 @@ pub static CASES: &[Case] = &[
         mode: Some(ModeCase { param: "numeric_mode", stage: "fit", on_fast: "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None" }),
         fit_form: "xy",
         gpu_only: false,
+        fit_keywords: &[],
+        before_fit: None,
     },
     Case {
         estimator: "MiniBatchDictionaryLearning",
@@ -2577,6 +3055,8 @@ pub static CASES: &[Case] = &[
         mode: Some(ModeCase { param: "numeric_mode", stage: "fit", on_fast: "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None" }),
         fit_form: "xy",
         gpu_only: false,
+        fit_keywords: &[],
+        before_fit: None,
     },
     Case {
         estimator: "SparseCoder",
@@ -2591,6 +3071,8 @@ pub static CASES: &[Case] = &[
         mode: Some(ModeCase { param: "numeric_mode", stage: "fit_data", on_fast: "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None" }),
         fit_form: "xy",
         gpu_only: false,
+        fit_keywords: &[],
+        before_fit: None,
     },
     Case {
         estimator: "SparsePCA",
@@ -2605,6 +3087,8 @@ pub static CASES: &[Case] = &[
         mode: Some(ModeCase { param: "numeric_mode", stage: "fit", on_fast: "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None" }),
         fit_form: "xy",
         gpu_only: false,
+        fit_keywords: &[],
+        before_fit: None,
     },
     Case {
         estimator: "MiniBatchSparsePCA",
@@ -2619,6 +3103,8 @@ pub static CASES: &[Case] = &[
         mode: Some(ModeCase { param: "numeric_mode", stage: "fit", on_fast: "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None" }),
         fit_form: "xy",
         gpu_only: false,
+        fit_keywords: &[],
+        before_fit: None,
     },
     Case {
         estimator: "MinCovDet",
@@ -2633,6 +3119,8 @@ pub static CASES: &[Case] = &[
         mode: Some(ModeCase { param: "numeric_mode", stage: "fit", on_fast: "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None" }),
         fit_form: "xy",
         gpu_only: false,
+        fit_keywords: &[],
+        before_fit: None,
     },
     Case {
         estimator: "EllipticEnvelope",
@@ -2647,6 +3135,8 @@ pub static CASES: &[Case] = &[
         mode: Some(ModeCase { param: "numeric_mode", stage: "fit", on_fast: "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None" }),
         fit_form: "xy",
         gpu_only: false,
+        fit_keywords: &[],
+        before_fit: None,
     },
     Case {
         estimator: "LatentDirichletAllocation",
@@ -2661,6 +3151,8 @@ pub static CASES: &[Case] = &[
         mode: Some(ModeCase { param: "numeric_mode", stage: "fit_xy", on_fast: "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None" }),
         fit_form: "xy",
         gpu_only: false,
+        fit_keywords: &[],
+        before_fit: None,
     },
     Case {
         estimator: "Isomap",
@@ -2675,6 +3167,8 @@ pub static CASES: &[Case] = &[
         mode: Some(ModeCase { param: "numeric_mode", stage: "fit_xy", on_fast: "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None" }),
         fit_form: "xy",
         gpu_only: false,
+        fit_keywords: &[],
+        before_fit: None,
     },
     Case {
         estimator: "LocallyLinearEmbedding",
@@ -2689,6 +3183,8 @@ pub static CASES: &[Case] = &[
         mode: Some(ModeCase { param: "numeric_mode", stage: "fit_xy", on_fast: "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None" }),
         fit_form: "xy",
         gpu_only: false,
+        fit_keywords: &[],
+        before_fit: None,
     },
     Case {
         estimator: "MDS",
@@ -2703,6 +3199,8 @@ pub static CASES: &[Case] = &[
         mode: Some(ModeCase { param: "numeric_mode", stage: "fit_xy", on_fast: "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None" }),
         fit_form: "xy",
         gpu_only: false,
+        fit_keywords: &[],
+        before_fit: None,
     },
     Case {
         estimator: "ClassicalMDS",
@@ -2717,6 +3215,8 @@ pub static CASES: &[Case] = &[
         mode: Some(ModeCase { param: "numeric_mode", stage: "fit_xy", on_fast: "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None" }),
         fit_form: "xy",
         gpu_only: false,
+        fit_keywords: &[],
+        before_fit: None,
     },
     Case {
         estimator: "AlternatingLeastSquares",
@@ -2731,6 +3231,8 @@ pub static CASES: &[Case] = &[
         mode: Some(ModeCase { param: "numeric_mode", stage: "fit", on_fast: "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None" }),
         fit_form: "xy",
         gpu_only: false,
+        fit_keywords: &[],
+        before_fit: None,
     },
     Case {
         estimator: "PoissonRegressor",
@@ -2745,6 +3247,8 @@ pub static CASES: &[Case] = &[
         mode: Some(ModeCase { param: "numeric_mode", stage: "fit", on_fast: "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None" }),
         fit_form: "xy",
         gpu_only: false,
+        fit_keywords: &[],
+        before_fit: None,
     },
     Case {
         estimator: "GammaRegressor",
@@ -2759,6 +3263,8 @@ pub static CASES: &[Case] = &[
         mode: Some(ModeCase { param: "numeric_mode", stage: "fit", on_fast: "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None" }),
         fit_form: "xy",
         gpu_only: false,
+        fit_keywords: &[],
+        before_fit: None,
     },
     Case {
         estimator: "TweedieRegressor",
@@ -2773,6 +3279,8 @@ pub static CASES: &[Case] = &[
         mode: Some(ModeCase { param: "numeric_mode", stage: "fit", on_fast: "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None" }),
         fit_form: "xy",
         gpu_only: false,
+        fit_keywords: &[],
+        before_fit: None,
     },
     Case {
         estimator: "HuberRegressor",
@@ -2787,6 +3295,8 @@ pub static CASES: &[Case] = &[
         mode: Some(ModeCase { param: "numeric_mode", stage: "fit", on_fast: "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None" }),
         fit_form: "xy",
         gpu_only: false,
+        fit_keywords: &[],
+        before_fit: None,
     },
     Case {
         estimator: "BayesianRidge",
@@ -2801,6 +3311,8 @@ pub static CASES: &[Case] = &[
         mode: Some(ModeCase { param: "numeric_mode", stage: "fit", on_fast: "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None" }),
         fit_form: "xy",
         gpu_only: false,
+        fit_keywords: &[],
+        before_fit: None,
     },
     Case {
         estimator: "ARDRegression",
@@ -2815,6 +3327,8 @@ pub static CASES: &[Case] = &[
         mode: Some(ModeCase { param: "numeric_mode", stage: "fit", on_fast: "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None" }),
         fit_form: "xy",
         gpu_only: false,
+        fit_keywords: &[],
+        before_fit: None,
     },
     Case {
         estimator: "Lars",
@@ -2829,6 +3343,8 @@ pub static CASES: &[Case] = &[
         mode: Some(ModeCase { param: "numeric_mode", stage: "fit", on_fast: "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None" }),
         fit_form: "xy",
         gpu_only: false,
+        fit_keywords: &[],
+        before_fit: None,
     },
     Case {
         estimator: "LassoLars",
@@ -2843,6 +3359,8 @@ pub static CASES: &[Case] = &[
         mode: Some(ModeCase { param: "numeric_mode", stage: "fit", on_fast: "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None" }),
         fit_form: "xy",
         gpu_only: false,
+        fit_keywords: &[],
+        before_fit: None,
     },
     Case {
         estimator: "QuantileRegressor",
@@ -2857,6 +3375,8 @@ pub static CASES: &[Case] = &[
         mode: Some(ModeCase { param: "numeric_mode", stage: "fit", on_fast: "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None" }),
         fit_form: "xy",
         gpu_only: false,
+        fit_keywords: &[],
+        before_fit: None,
     },
     Case {
         estimator: "RidgeClassifier",
@@ -2871,6 +3391,8 @@ pub static CASES: &[Case] = &[
         mode: Some(ModeCase { param: "numeric_mode", stage: "fit", on_fast: "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None" }),
         fit_form: "xy",
         gpu_only: false,
+        fit_keywords: &[],
+        before_fit: None,
     },
     Case {
         estimator: "RidgeCV",
@@ -2885,6 +3407,8 @@ pub static CASES: &[Case] = &[
         mode: Some(ModeCase { param: "numeric_mode", stage: "fit", on_fast: "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None" }),
         fit_form: "xy",
         gpu_only: false,
+        fit_keywords: &[],
+        before_fit: None,
     },
     Case {
         estimator: "LassoCV",
@@ -2899,6 +3423,8 @@ pub static CASES: &[Case] = &[
         mode: Some(ModeCase { param: "numeric_mode", stage: "fit", on_fast: "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None" }),
         fit_form: "xy",
         gpu_only: false,
+        fit_keywords: &[],
+        before_fit: None,
     },
     Case {
         estimator: "ElasticNetCV",
@@ -2913,6 +3439,8 @@ pub static CASES: &[Case] = &[
         mode: Some(ModeCase { param: "numeric_mode", stage: "fit", on_fast: "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None" }),
         fit_form: "xy",
         gpu_only: false,
+        fit_keywords: &[],
+        before_fit: None,
     },
     Case {
         estimator: "LogisticRegressionCV",
@@ -2927,6 +3455,8 @@ pub static CASES: &[Case] = &[
         mode: Some(ModeCase { param: "numeric_mode", stage: "fit", on_fast: "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None" }),
         fit_form: "xy",
         gpu_only: false,
+        fit_keywords: &[],
+        before_fit: None,
     },
     Case {
         estimator: "IsotonicRegression",
@@ -2941,6 +3471,8 @@ pub static CASES: &[Case] = &[
         mode: Some(ModeCase { param: "numeric_mode", stage: "fit", on_fast: "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None" }),
         fit_form: "xy",
         gpu_only: false,
+        fit_keywords: &[],
+        before_fit: None,
     },
     Case {
         estimator: "NearestCentroid",
@@ -2955,6 +3487,8 @@ pub static CASES: &[Case] = &[
         mode: None,
         fit_form: "xy",
         gpu_only: false,
+        fit_keywords: &[],
+        before_fit: None,
     },
     Case {
         estimator: "LocalOutlierFactor",
@@ -2969,6 +3503,8 @@ pub static CASES: &[Case] = &[
         mode: None,
         fit_form: "xy",
         gpu_only: false,
+        fit_keywords: &[],
+        before_fit: None,
     },
     Case {
         estimator: "OneClassSVM",
@@ -2983,6 +3519,8 @@ pub static CASES: &[Case] = &[
         mode: Some(ModeCase { param: "numeric_mode", stage: "fit", on_fast: "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None" }),
         fit_form: "xy",
         gpu_only: false,
+        fit_keywords: &[],
+        before_fit: None,
     },
     Case {
         estimator: "KernelPCA",
@@ -2997,6 +3535,8 @@ pub static CASES: &[Case] = &[
         mode: Some(ModeCase { param: "numeric_mode", stage: "fit_xy", on_fast: "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None" }),
         fit_form: "xy",
         gpu_only: false,
+        fit_keywords: &[],
+        before_fit: None,
     },
     Case {
         estimator: "PolynomialCountSketch",
@@ -3011,6 +3551,8 @@ pub static CASES: &[Case] = &[
         mode: None,
         fit_form: "xy",
         gpu_only: false,
+        fit_keywords: &[],
+        before_fit: None,
     },
     Case {
         estimator: "AdditiveChi2Sampler",
@@ -3025,6 +3567,8 @@ pub static CASES: &[Case] = &[
         mode: Some(ModeCase { param: "numeric_mode", stage: "fit", on_fast: "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None" }),
         fit_form: "xy",
         gpu_only: false,
+        fit_keywords: &[],
+        before_fit: None,
     },
     Case {
         estimator: "SkewedChi2Sampler",
@@ -3039,6 +3583,8 @@ pub static CASES: &[Case] = &[
         mode: Some(ModeCase { param: "numeric_mode", stage: "fit", on_fast: "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None" }),
         fit_form: "xy",
         gpu_only: false,
+        fit_keywords: &[],
+        before_fit: None,
     },
     Case {
         estimator: "LabelPropagation",
@@ -3053,6 +3599,8 @@ pub static CASES: &[Case] = &[
         mode: Some(ModeCase { param: "numeric_mode", stage: "fit", on_fast: "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None" }),
         fit_form: "xy",
         gpu_only: false,
+        fit_keywords: &[],
+        before_fit: None,
     },
     Case {
         estimator: "LabelSpreading",
@@ -3067,6 +3615,8 @@ pub static CASES: &[Case] = &[
         mode: Some(ModeCase { param: "numeric_mode", stage: "fit", on_fast: "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None" }),
         fit_form: "xy",
         gpu_only: false,
+        fit_keywords: &[],
+        before_fit: None,
     },
     Case {
         estimator: "KNNImputer",
@@ -3081,6 +3631,8 @@ pub static CASES: &[Case] = &[
         mode: None,
         fit_form: "xy",
         gpu_only: false,
+        fit_keywords: &[],
+        before_fit: None,
     },
     Case {
         estimator: "SVGP",
@@ -3095,6 +3647,8 @@ pub static CASES: &[Case] = &[
         mode: Some(ModeCase { param: "numeric_mode", stage: "fit", on_fast: "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None" }),
         fit_form: "xy",
         gpu_only: false,
+        fit_keywords: &[],
+        before_fit: None,
     },
 ];
 
@@ -3135,9 +3689,7 @@ pub static SKIPPED: &[(&str, &str)] = &[
     ("InverseRealSHT", "own_smoke"),
     ("RealVectorSHT", "own_smoke"),
     ("InverseRealVectorSHT", "own_smoke"),
-    ("AutoARIMA", "LEFT: the Rust case form: conformance case AutoARIMA: its before_fit, which tests/conformance.rs does not replay"),
     ("ProphetForecaster", "fit takes X of shape [o]: the runtime passes a matrix only in this pass"),
-    ("OrderedRMSE", "LEFT: the Rust case form: conformance case OrderedRMSE: its fit_keywords, which tests/conformance.rs does not replay"),
     ("HostGBDT", "own_smoke"),
     ("ConstantKernel", "spec"),
     ("WhiteKernel", "spec"),
@@ -3153,7 +3705,6 @@ pub static SKIPPED: &[(&str, &str)] = &[
     ("Independence", "spec"),
     ("Exchangeable", "spec"),
     ("Autoregressive", "spec"),
-    ("NonlinearMixedEffects", "LEFT: the Rust case form: conformance case NonlinearMixedEffects: its fit_keywords, which tests/conformance.rs does not replay"),
     ("RandomStream", "spec"),
     ("Sobol", "own_smoke"),
     ("Halton", "own_smoke"),
@@ -3188,11 +3739,6 @@ pub static SKIPPED: &[(&str, &str)] = &[
     ("KalmanFilter", "spec"),
     ("ExtendedKalmanFilter", "spec"),
     ("UnscentedKalmanFilter", "spec"),
-    ("KaplanMeierFitter", "LEFT: the Rust case form: conformance case KaplanMeierFitter: fit_form 'y_column', which tests/conformance.rs does not replay"),
-    ("AalenJohansenFitter", "LEFT: the Rust case form: conformance case AalenJohansenFitter: its fit_keywords, which tests/conformance.rs does not replay"),
-    ("FineGrayFitter", "LEFT: the Rust case form: conformance case FineGrayFitter: its fit_keywords, which tests/conformance.rs does not replay"),
-    ("CauseSpecificCoxFitter", "LEFT: the Rust case form: conformance case CauseSpecificCoxFitter: its fit_keywords, which tests/conformance.rs does not replay"),
-    ("RandomSurvivalForest", "LEFT: the Rust case form: conformance case RandomSurvivalForest: fit_form 'y_pairs', which tests/conformance.rs does not replay"),
     ("HostForest", "c_pending"),
     ("ImportedTreeModel", "c_pending"),
 ];
@@ -3212,7 +3758,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "metric", value: CaseValue::Str("inner_product"), stage: "", text: "mojolearn refine: metric must be 'sqeuclidean' or 'euclidean' (inner product is not implemented), got 'inner_product'" }),
         twice: true,
         cases: &[
-            FnCase { source: "the definition (bindings/mojolearn/_ann_refine.py docstring: the k smallest exact squared distances among the candidates, ascending): dataset [0], [1], [3], query [0], candidates [2, 1, 0]: 0 (row 0), 1 (row 1)", values: &[("k", CaseValue::Int(2))], arrays: &[FnArray { key: "dataset", dtype: "F32", rows: 3, cols: 1, data: &[0.0, 1.0, 3.0] }, FnArray { key: "queries", dtype: "F32", rows: 1, cols: 1, data: &[0.0] }, FnArray { key: "candidates", dtype: "I32", rows: 1, cols: 3, data: &[2.0, 1.0, 0.0] }], expect: &[FnExpect { name: "distances", values: &[0.0, 1.0], tolerance: 0.0 }, FnExpect { name: "indices", values: &[0.0, 1.0], tolerance: 0.0 }], refusal: None },
+            FnCase { source: "the definition (bindings/mojolearn/_ann_refine.py docstring: the k smallest exact squared distances among the candidates, ascending): dataset [0], [1], [3], query [0], candidates [2, 1, 0]: 0 (row 0), 1 (row 1)", values: &[("k", CaseValue::Int(2))], arrays: &[FnArray { key: "dataset", dtype: "F32", rows: 3, cols: 1, data: &[0.0, 1.0, 3.0], texts: &[], shape: &[] }, FnArray { key: "queries", dtype: "F32", rows: 1, cols: 1, data: &[0.0], texts: &[], shape: &[] }, FnArray { key: "candidates", dtype: "I32", rows: 1, cols: 3, data: &[2.0, 1.0, 0.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "distances", values: &[0.0, 1.0], tolerance: 0.0, text: None, dtype: None, shape: None }, FnExpect { name: "indices", values: &[0.0, 1.0], tolerance: 0.0, text: None, dtype: None, shape: None }], refusal: None },
         ],
     },
     FunctionCase {
@@ -3224,7 +3770,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "method", value: CaseValue::Str("hnsw"), stage: "", text: "ValueError: mojolearn knn_graph: method must be 'exact' or 'ivf', got 'hnsw'" }),
         twice: true,
         cases: &[
-            FnCase { source: "the definition (bindings/mojolearn/_ann_knn_graph.py:20 docstring: the nearest other rows, squared euclidean, ties by row id): rows [0], [1], [3], n_neighbors 1", values: &[("n_neighbors", CaseValue::Int(1))], arrays: &[FnArray { key: "X", dtype: "F32", rows: 3, cols: 1, data: &[0.0, 1.0, 3.0] }], expect: &[FnExpect { name: "distances", values: &[1.0, 1.0, 4.0], tolerance: 0.0 }, FnExpect { name: "indices", values: &[1.0, 0.0, 1.0], tolerance: 0.0 }], refusal: None },
+            FnCase { source: "the definition (bindings/mojolearn/_ann_knn_graph.py:20 docstring: the nearest other rows, squared euclidean, ties by row id): rows [0], [1], [3], n_neighbors 1", values: &[("n_neighbors", CaseValue::Int(1))], arrays: &[FnArray { key: "X", dtype: "F32", rows: 3, cols: 1, data: &[0.0, 1.0, 3.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "distances", values: &[1.0, 1.0, 4.0], tolerance: 0.0, text: None, dtype: None, shape: None }, FnExpect { name: "indices", values: &[1.0, 0.0, 1.0], tolerance: 0.0, text: None, dtype: None, shape: None }], refusal: None },
         ],
     },
     FunctionCase {
@@ -3236,7 +3782,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "set_op_mix_ratio", value: CaseValue::Str("half"), stage: "", text: "TypeError: mojolearn neighbors_graph: set_op_mix_ratio must be a float, got str" }),
         twice: true,
         cases: &[
-            FnCase { source: "the distances graph's definition (bindings/mojolearn/_ann_knn_graph.py:99 docstring: the euclidean distances to the n_neighbors - 1 nearest other rows): rows [0], [1], [3], n_neighbors 2", values: &[("n_neighbors", CaseValue::Int(2))], arrays: &[FnArray { key: "X", dtype: "F32", rows: 3, cols: 1, data: &[0.0, 1.0, 3.0] }], expect: &[FnExpect { name: "distances.indptr", values: &[0.0, 1.0, 2.0, 3.0], tolerance: 0.0 }, FnExpect { name: "distances.indices", values: &[1.0, 0.0, 1.0], tolerance: 0.0 }, FnExpect { name: "distances.data", values: &[1.0, 1.0, 2.0], tolerance: 0.0 }], refusal: None },
+            FnCase { source: "the distances graph's definition (bindings/mojolearn/_ann_knn_graph.py:99 docstring: the euclidean distances to the n_neighbors - 1 nearest other rows): rows [0], [1], [3], n_neighbors 2", values: &[("n_neighbors", CaseValue::Int(2))], arrays: &[FnArray { key: "X", dtype: "F32", rows: 3, cols: 1, data: &[0.0, 1.0, 3.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "distances.indptr", values: &[0.0, 1.0, 2.0, 3.0], tolerance: 0.0, text: None, dtype: None, shape: None }, FnExpect { name: "distances.indices", values: &[1.0, 0.0, 1.0], tolerance: 0.0, text: None, dtype: None, shape: None }, FnExpect { name: "distances.data", values: &[1.0, 1.0, 2.0], tolerance: 0.0, text: None, dtype: None, shape: None }], refusal: None },
         ],
     },
     FunctionCase {
@@ -3248,7 +3794,8 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "scalar_first", value: CaseValue::Str("yes"), stage: "", text: "TypeError: mojolearn.astro.quaternion_multiply: scalar_first must be True or False, got str" }),
         twice: true,
         cases: &[
-            FnCase { source: "definition: the identity (0, 0, 0, 1) times q is q (Hamilton product, x y z w order, astro/attitude.mojo); ONE quaternion each, shape (4,): Python returns (4,) (astro_out_shape of an empty item grid plus width 4), not (1, 4)", values: &[], arrays: &[FnArray { key: "p", dtype: "F64", rows: 4, cols: 0, data: &[0.0, 0.0, 0.0, 1.0] }, FnArray { key: "q", dtype: "F64", rows: 4, cols: 0, data: &[0.0, 0.0, 0.7071067811865476, 0.7071067811865476] }], expect: &[FnExpect { name: "product", values: &[0.0, 0.0, 0.7071067811865476, 0.7071067811865476], tolerance: 1e-06 }], refusal: None },
+            FnCase { source: "definition: the identity (0, 0, 0, 1) times q is q (Hamilton product, x y z w order, astro/attitude.mojo); ONE quaternion each, shape (4,): Python returns (4,) (astro_out_shape of an empty item grid plus width 4), not (1, 4)", values: &[], arrays: &[FnArray { key: "p", dtype: "F64", rows: 4, cols: 0, data: &[0.0, 0.0, 0.0, 1.0], texts: &[], shape: &[4] }, FnArray { key: "q", dtype: "F64", rows: 4, cols: 0, data: &[0.0, 0.0, 0.7071067811865476, 0.7071067811865476], texts: &[], shape: &[4] }], expect: &[FnExpect { name: "product", values: &[0.0, 0.0, 0.7071067811865476, 0.7071067811865476], tolerance: 1e-06, text: None, dtype: None, shape: Some(&[4]) }], refusal: None },
+            FnCase { source: "a GRID of items: p of shape (2, 1, 4) (two identities), q one quaternion (4,) broadcast (astro_plan); the item grid is p's leading axes (2, 1), so the product has shape (2, 1, 4) and is q twice", values: &[], arrays: &[FnArray { key: "p", dtype: "F64", rows: 2, cols: 4, data: &[0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0], texts: &[], shape: &[2, 1, 4] }, FnArray { key: "q", dtype: "F64", rows: 4, cols: 0, data: &[0.0, 0.0, 0.7071067811865476, 0.7071067811865476], texts: &[], shape: &[4] }], expect: &[FnExpect { name: "product", values: &[0.0, 0.0, 0.7071067811865476, 0.7071067811865476, 0.0, 0.0, 0.7071067811865476, 0.7071067811865476], tolerance: 1e-06, text: None, dtype: None, shape: Some(&[2, 1, 4]) }], refusal: None },
         ],
     },
     FunctionCase {
@@ -3260,7 +3807,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "inverse", value: CaseValue::None, stage: "", text: "TypeError: mojolearn.astro.quaternion_rotate: inverse must be True or False, got NoneType" }),
         twice: true,
         cases: &[
-            FnCase { source: "astro.py:139 docstring call; definition: a quarter turn about z (q = (0, 0, sin 45, cos 45)) takes x to y: R_z(90) (1, 0, 0) = (cos 90, sin 90, 0)", values: &[], arrays: &[FnArray { key: "q", dtype: "F64", rows: 1, cols: 4, data: &[0.0, 0.0, 0.7071068, 0.7071068] }, FnArray { key: "vectors", dtype: "F64", rows: 1, cols: 3, data: &[1.0, 0.0, 0.0] }], expect: &[FnExpect { name: "rotated", values: &[0.0, 1.0, 0.0], tolerance: 1e-06 }], refusal: None },
+            FnCase { source: "astro.py:139 docstring call; definition: a quarter turn about z (q = (0, 0, sin 45, cos 45)) takes x to y: R_z(90) (1, 0, 0) = (cos 90, sin 90, 0)", values: &[], arrays: &[FnArray { key: "q", dtype: "F64", rows: 1, cols: 4, data: &[0.0, 0.0, 0.7071068, 0.7071068], texts: &[], shape: &[1, 4] }, FnArray { key: "vectors", dtype: "F64", rows: 1, cols: 3, data: &[1.0, 0.0, 0.0], texts: &[], shape: &[1, 3] }], expect: &[FnExpect { name: "rotated", values: &[0.0, 1.0, 0.0], tolerance: 1e-06, text: None, dtype: None, shape: Some(&[1, 3]) }], refusal: None },
         ],
     },
     FunctionCase {
@@ -3272,7 +3819,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "scalar_first", value: CaseValue::Str("bogus"), stage: "construct", text: "TypeError: mojolearn.astro.quaternion_slerp: scalar_first must be True or False, got str" }),
         twice: true,
         cases: &[
-            FnCase { source: "definition: slerp(q0, q1, t) = q0 (q0^-1 q1)^t; from the identity to a half turn about z (0, 0, 1, 0), t = 0.5 is a quarter turn (0, 0, sin 45, cos 45) and t = 0 is q0; q0, q1 one item each broadcast over the two t: the item grid is t's (2,), output (2, 4)", values: &[], arrays: &[FnArray { key: "q0", dtype: "F64", rows: 1, cols: 4, data: &[0.0, 0.0, 0.0, 1.0] }, FnArray { key: "q1", dtype: "F64", rows: 1, cols: 4, data: &[0.0, 0.0, 1.0, 0.0] }, FnArray { key: "t", dtype: "F64", rows: 2, cols: 0, data: &[0.0, 0.5] }], expect: &[FnExpect { name: "rotation", values: &[0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.7071067811865476, 0.7071067811865476], tolerance: 1e-06 }], refusal: None },
+            FnCase { source: "definition: slerp(q0, q1, t) = q0 (q0^-1 q1)^t; from the identity to a half turn about z (0, 0, 1, 0), t = 0.5 is a quarter turn (0, 0, sin 45, cos 45) and t = 0 is q0; q0, q1 one item each broadcast over the two t: the item grid is t's (2,), output (2, 4)", values: &[], arrays: &[FnArray { key: "q0", dtype: "F64", rows: 1, cols: 4, data: &[0.0, 0.0, 0.0, 1.0], texts: &[], shape: &[1, 4] }, FnArray { key: "q1", dtype: "F64", rows: 1, cols: 4, data: &[0.0, 0.0, 1.0, 0.0], texts: &[], shape: &[1, 4] }, FnArray { key: "t", dtype: "F64", rows: 2, cols: 0, data: &[0.0, 0.5], texts: &[], shape: &[2] }], expect: &[FnExpect { name: "rotation", values: &[0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.7071067811865476, 0.7071067811865476], tolerance: 1e-06, text: None, dtype: None, shape: Some(&[2, 4]) }], refusal: None },
         ],
     },
     FunctionCase {
@@ -3283,7 +3830,9 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         owes_case: false,
         refusal: Some(Refusal { param: "scalar_first", value: CaseValue::Str("bogus"), stage: "construct", text: "TypeError: mojolearn.astro.quaternion_to_matrix: scalar_first must be True or False, got str" }),
         twice: true,
-        cases: &[],
+        cases: &[
+            FnCase { source: "astro.py:198 docstring call; definition: R_z(90 deg) = [[cos, -sin, 0], [sin, cos, 0], [0, 0, 1]] = [[0, -1, 0], [1, 0, 0], [0, 0, 1]], row-major, shape (1, 3, 3)", values: &[], arrays: &[FnArray { key: "q", dtype: "F64", rows: 1, cols: 4, data: &[0.0, 0.0, 0.7071068, 0.7071068], texts: &[], shape: &[1, 4] }], expect: &[FnExpect { name: "matrix", values: &[0.0, -1.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0], tolerance: 1e-06, text: None, dtype: None, shape: Some(&[1, 3, 3]) }], refusal: None },
+        ],
     },
     FunctionCase {
         path: "astro.matrix_to_quaternion",
@@ -3294,7 +3843,8 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "scalar_first", value: CaseValue::Str("no"), stage: "", text: "TypeError: mojolearn.astro.matrix_to_quaternion: scalar_first must be True or False, got str" }),
         twice: true,
         cases: &[
-            FnCase { source: "definition: the identity matrix (shape (3, 3): one item) is the identity quaternion (0, 0, 0, 1); Python returns (4,)", values: &[], arrays: &[FnArray { key: "matrix", dtype: "F64", rows: 3, cols: 3, data: &[1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0] }], expect: &[FnExpect { name: "quaternion", values: &[0.0, 0.0, 0.0, 1.0], tolerance: 1e-06 }], refusal: None },
+            FnCase { source: "definition: the identity matrix (shape (3, 3): one item) is the identity quaternion (0, 0, 0, 1); Python returns (4,)", values: &[], arrays: &[FnArray { key: "matrix", dtype: "F64", rows: 3, cols: 3, data: &[1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0], texts: &[], shape: &[3, 3] }], expect: &[FnExpect { name: "quaternion", values: &[0.0, 0.0, 0.0, 1.0], tolerance: 1e-06, text: None, dtype: None, shape: Some(&[4]) }], refusal: None },
+            FnCase { source: "bindings/astro_door.mojo:129-133 _as_flag (scalar_first is read before the array: the schema's construct stage)", values: &[("scalar_first", CaseValue::Str("no"))], arrays: &[FnArray { key: "matrix", dtype: "F64", rows: 1, cols: 9, data: &[1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0], texts: &[], shape: &[1, 3, 3] }], expect: &[], refusal: Some("TypeError: mojolearn.astro.matrix_to_quaternion: scalar_first must be True or False, got str") },
         ],
     },
     FunctionCase {
@@ -3306,8 +3856,8 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "seq", value: CaseValue::Int(3), stage: "", text: "TypeError: mojolearn.astro.quaternion_to_euler: seq must be a string, got int" }),
         twice: true,
         cases: &[
-            FnCase { source: "astro.py:260 docstring call; definition: a quarter turn about z is (90, 0, 0) in 'zyx' (the first axis carries the whole rotation)", values: &[("seq", CaseValue::Str("zyx")), ("degrees", CaseValue::Bool(true))], arrays: &[FnArray { key: "q", dtype: "F64", rows: 1, cols: 4, data: &[0.0, 0.0, 0.7071068, 0.7071068] }], expect: &[FnExpect { name: "angles", values: &[90.0, 0.0, 0.0], tolerance: 0.0001 }], refusal: None },
-            FnCase { source: "astro/astro_run.mojo:234-237 astro_euler_check_three (bindings/astro_door.mojo:304)", values: &[("seq", CaseValue::Str("zy"))], arrays: &[FnArray { key: "q", dtype: "F64", rows: 1, cols: 4, data: &[0.0, 0.0, 0.0, 1.0] }], expect: &[], refusal: Some("ValueError: mojolearn.astro.quaternion_to_euler: Expected 3 axes, got 2.") },
+            FnCase { source: "astro.py:260 docstring call; definition: a quarter turn about z is (90, 0, 0) in 'zyx' (the first axis carries the whole rotation)", values: &[("seq", CaseValue::Str("zyx")), ("degrees", CaseValue::Bool(true))], arrays: &[FnArray { key: "q", dtype: "F64", rows: 1, cols: 4, data: &[0.0, 0.0, 0.7071068, 0.7071068], texts: &[], shape: &[1, 4] }], expect: &[FnExpect { name: "angles", values: &[90.0, 0.0, 0.0], tolerance: 0.0001, text: None, dtype: None, shape: Some(&[1, 3]) }], refusal: None },
+            FnCase { source: "astro/astro_run.mojo:234-237 astro_euler_check_three (bindings/astro_door.mojo:304)", values: &[("seq", CaseValue::Str("zy"))], arrays: &[FnArray { key: "q", dtype: "F64", rows: 1, cols: 4, data: &[0.0, 0.0, 0.0, 1.0], texts: &[], shape: &[1, 4] }], expect: &[], refusal: Some("ValueError: mojolearn.astro.quaternion_to_euler: Expected 3 axes, got 2.") },
         ],
     },
     FunctionCase {
@@ -3319,7 +3869,8 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "seq", value: CaseValue::None, stage: "construct", text: "TypeError: mojolearn.astro.euler_to_quaternion: seq must be a string, got NoneType" }),
         twice: true,
         cases: &[
-            FnCase { source: "definition: 90 degrees about z is (0, 0, sin 45, cos 45); the angle is a Python float (a RANK-0 array): one item, Python returns (4,)", values: &[("seq", CaseValue::Str("z")), ("degrees", CaseValue::Bool(true))], arrays: &[FnArray { key: "angles", dtype: "F64", rows: 1, cols: 0, data: &[90.0] }], expect: &[FnExpect { name: "quaternion", values: &[0.0, 0.0, 0.7071067811865476, 0.7071067811865476], tolerance: 1e-06 }], refusal: None },
+            FnCase { source: "definition: 90 degrees about z is (0, 0, sin 45, cos 45); the angle is a Python float (a RANK-0 array): one item, Python returns (4,)", values: &[("seq", CaseValue::Str("z")), ("degrees", CaseValue::Bool(true))], arrays: &[FnArray { key: "angles", dtype: "F64", rows: 1, cols: 0, data: &[90.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "quaternion", values: &[0.0, 0.0, 0.7071067811865476, 0.7071067811865476], tolerance: 1e-06, text: None, dtype: None, shape: Some(&[4]) }], refusal: None },
+            FnCase { source: "one axis given as a (1, 2) matrix: every element is an item (astro_plan width 1; the refusal the lane wrote here is gone, Python accepts it): 90 and 180 degrees about z are (0, 0, sin 45, cos 45) and (0, 0, 1, cos 90 = 0); the item grid (1, 2), output (1, 2, 4)", values: &[("seq", CaseValue::Str("z")), ("degrees", CaseValue::Bool(true))], arrays: &[FnArray { key: "angles", dtype: "F64", rows: 1, cols: 2, data: &[90.0, 180.0], texts: &[], shape: &[1, 2] }], expect: &[FnExpect { name: "quaternion", values: &[0.0, 0.0, 0.7071067811865476, 0.7071067811865476, 0.0, 0.0, 1.0, 0.0], tolerance: 1e-06, text: None, dtype: None, shape: Some(&[1, 2, 4]) }], refusal: None },
         ],
     },
     FunctionCase {
@@ -3331,8 +3882,8 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "ell", value: CaseValue::Str("GRS80"), stage: "", text: "NotImplementedError: mojolearn.astro.geodetic2ecef: only the WGS-84 ellipsoid is supported; pass ell=None" }),
         twice: true,
         cases: &[
-            FnCase { source: "definition (pymap3d geodetic2ecef, WGS-84): x = (N + h) cos(lat) cos(lon), N = a / sqrt(1 - e2 sin^2 lat); (0, 0, 0) is (a, 0, 0), a = 6378137 m; the three inputs are Python floats (RANK 0): the door's output of an empty item grid of width 1 is one element, shape (1,)", values: &[], arrays: &[FnArray { key: "lat", dtype: "F64", rows: 1, cols: 0, data: &[0.0] }, FnArray { key: "lon", dtype: "F64", rows: 1, cols: 0, data: &[0.0] }, FnArray { key: "alt", dtype: "F64", rows: 1, cols: 0, data: &[0.0] }], expect: &[FnExpect { name: "x", values: &[6378137.0], tolerance: 1.0 }, FnExpect { name: "y", values: &[0.0], tolerance: 0.001 }, FnExpect { name: "z", values: &[0.0], tolerance: 0.001 }], refusal: None },
-            FnCase { source: "definition: the north pole (90, 0, 0) is (0, 0, b), b = a (1 - f) = 6378137 * 0.9966471893352525 = 6356752.3142 m (z = (N (1 - e2) + h) sin lat, N = a / sqrt(1 - e2) at the pole); x = N cos 90 is float32 cos(pi/2) * N ~ -0.28 m", values: &[], arrays: &[FnArray { key: "lat", dtype: "F64", rows: 1, cols: 0, data: &[90.0] }, FnArray { key: "lon", dtype: "F64", rows: 1, cols: 0, data: &[0.0] }, FnArray { key: "alt", dtype: "F64", rows: 1, cols: 0, data: &[0.0] }], expect: &[FnExpect { name: "x", values: &[0.0], tolerance: 2.0 }, FnExpect { name: "y", values: &[0.0], tolerance: 0.001 }, FnExpect { name: "z", values: &[6356752.3142], tolerance: 1.0 }], refusal: None },
+            FnCase { source: "definition (pymap3d geodetic2ecef, WGS-84): x = (N + h) cos(lat) cos(lon), N = a / sqrt(1 - e2 sin^2 lat); (0, 0, 0) is (a, 0, 0), a = 6378137 m; the three inputs are Python floats (RANK 0): the door's output of an empty item grid of width 1 is one element, shape (1,)", values: &[], arrays: &[FnArray { key: "lat", dtype: "F64", rows: 1, cols: 0, data: &[0.0], texts: &[], shape: &[] }, FnArray { key: "lon", dtype: "F64", rows: 1, cols: 0, data: &[0.0], texts: &[], shape: &[] }, FnArray { key: "alt", dtype: "F64", rows: 1, cols: 0, data: &[0.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "x", values: &[6378137.0], tolerance: 1.0, text: None, dtype: None, shape: Some(&[1]) }, FnExpect { name: "y", values: &[0.0], tolerance: 0.001, text: None, dtype: None, shape: Some(&[1]) }, FnExpect { name: "z", values: &[0.0], tolerance: 0.001, text: None, dtype: None, shape: Some(&[1]) }], refusal: None },
+            FnCase { source: "definition: the north pole (90, 0, 0) is (0, 0, b), b = a (1 - f) = 6378137 * 0.9966471893352525 = 6356752.3142 m (z = (N (1 - e2) + h) sin lat, N = a / sqrt(1 - e2) at the pole); x = N cos 90 is float32 cos(pi/2) * N ~ -0.28 m", values: &[], arrays: &[FnArray { key: "lat", dtype: "F64", rows: 1, cols: 0, data: &[90.0], texts: &[], shape: &[1] }, FnArray { key: "lon", dtype: "F64", rows: 1, cols: 0, data: &[0.0], texts: &[], shape: &[1] }, FnArray { key: "alt", dtype: "F64", rows: 1, cols: 0, data: &[0.0], texts: &[], shape: &[1] }], expect: &[FnExpect { name: "x", values: &[0.0], tolerance: 2.0, text: None, dtype: None, shape: Some(&[1]) }, FnExpect { name: "y", values: &[0.0], tolerance: 0.001, text: None, dtype: None, shape: Some(&[1]) }, FnExpect { name: "z", values: &[6356752.3142], tolerance: 1.0, text: None, dtype: None, shape: Some(&[1]) }], refusal: None },
         ],
     },
     FunctionCase {
@@ -3344,7 +3895,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "ell", value: CaseValue::Str("bogus"), stage: "construct", text: "NotImplementedError: mojolearn.astro.ecef2geodetic: only the WGS-84 ellipsoid is supported; pass ell=None" }),
         twice: true,
         cases: &[
-            FnCase { source: "definition: (a, 0, 0) is latitude 0, longitude 0, height 0 on WGS-84", values: &[], arrays: &[FnArray { key: "x", dtype: "F64", rows: 1, cols: 0, data: &[6378137.0] }, FnArray { key: "y", dtype: "F64", rows: 1, cols: 0, data: &[0.0] }, FnArray { key: "z", dtype: "F64", rows: 1, cols: 0, data: &[0.0] }], expect: &[FnExpect { name: "lat", values: &[0.0], tolerance: 1e-05 }, FnExpect { name: "lon", values: &[0.0], tolerance: 1e-05 }, FnExpect { name: "alt", values: &[0.0], tolerance: 1.0 }], refusal: None },
+            FnCase { source: "definition: (a, 0, 0) is latitude 0, longitude 0, height 0 on WGS-84", values: &[], arrays: &[FnArray { key: "x", dtype: "F64", rows: 1, cols: 0, data: &[6378137.0], texts: &[], shape: &[1] }, FnArray { key: "y", dtype: "F64", rows: 1, cols: 0, data: &[0.0], texts: &[], shape: &[1] }, FnArray { key: "z", dtype: "F64", rows: 1, cols: 0, data: &[0.0], texts: &[], shape: &[1] }], expect: &[FnExpect { name: "lat", values: &[0.0], tolerance: 1e-05, text: None, dtype: None, shape: Some(&[1]) }, FnExpect { name: "lon", values: &[0.0], tolerance: 1e-05, text: None, dtype: None, shape: Some(&[1]) }, FnExpect { name: "alt", values: &[0.0], tolerance: 1.0, text: None, dtype: None, shape: Some(&[1]) }], refusal: None },
         ],
     },
     FunctionCase {
@@ -3356,8 +3907,8 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "ell", value: CaseValue::Str("bogus"), stage: "construct", text: "NotImplementedError: mojolearn.astro.ecef2enu: only the WGS-84 ellipsoid is supported; pass ell=None" }),
         twice: true,
         cases: &[
-            FnCase { source: "definition: at origin (0, 0, 0) up is +x, east +y, north +z; 100 m above the origin along x is up 100 m", values: &[], arrays: &[FnArray { key: "x", dtype: "F64", rows: 1, cols: 0, data: &[6378237.0] }, FnArray { key: "y", dtype: "F64", rows: 1, cols: 0, data: &[0.0] }, FnArray { key: "z", dtype: "F64", rows: 1, cols: 0, data: &[0.0] }, FnArray { key: "lat0", dtype: "F64", rows: 1, cols: 0, data: &[0.0] }, FnArray { key: "lon0", dtype: "F64", rows: 1, cols: 0, data: &[0.0] }, FnArray { key: "h0", dtype: "F64", rows: 1, cols: 0, data: &[0.0] }], expect: &[FnExpect { name: "e", values: &[0.0], tolerance: 1.0 }, FnExpect { name: "n", values: &[0.0], tolerance: 1.0 }, FnExpect { name: "u", values: &[100.0], tolerance: 1.0 }], refusal: None },
-            FnCase { source: "definition: at origin (0, 0, 0) east is +y: the point (a, 50, 0) is east 50 m (the ENU rotation's first row (-sin lon, cos lon, 0)); up = a cos(0) ... = x - a ~ 0.0002 m", values: &[], arrays: &[FnArray { key: "x", dtype: "F64", rows: 1, cols: 0, data: &[6378137.0] }, FnArray { key: "y", dtype: "F64", rows: 1, cols: 0, data: &[50.0] }, FnArray { key: "z", dtype: "F64", rows: 1, cols: 0, data: &[0.0] }, FnArray { key: "lat0", dtype: "F64", rows: 1, cols: 0, data: &[0.0] }, FnArray { key: "lon0", dtype: "F64", rows: 1, cols: 0, data: &[0.0] }, FnArray { key: "h0", dtype: "F64", rows: 1, cols: 0, data: &[0.0] }], expect: &[FnExpect { name: "e", values: &[50.0], tolerance: 1.0 }, FnExpect { name: "n", values: &[0.0], tolerance: 1.0 }, FnExpect { name: "u", values: &[0.0], tolerance: 1.0 }], refusal: None },
+            FnCase { source: "definition: at origin (0, 0, 0) up is +x, east +y, north +z; 100 m above the origin along x is up 100 m", values: &[], arrays: &[FnArray { key: "x", dtype: "F64", rows: 1, cols: 0, data: &[6378237.0], texts: &[], shape: &[1] }, FnArray { key: "y", dtype: "F64", rows: 1, cols: 0, data: &[0.0], texts: &[], shape: &[1] }, FnArray { key: "z", dtype: "F64", rows: 1, cols: 0, data: &[0.0], texts: &[], shape: &[1] }, FnArray { key: "lat0", dtype: "F64", rows: 1, cols: 0, data: &[0.0], texts: &[], shape: &[1] }, FnArray { key: "lon0", dtype: "F64", rows: 1, cols: 0, data: &[0.0], texts: &[], shape: &[1] }, FnArray { key: "h0", dtype: "F64", rows: 1, cols: 0, data: &[0.0], texts: &[], shape: &[1] }], expect: &[FnExpect { name: "e", values: &[0.0], tolerance: 1.0, text: None, dtype: None, shape: Some(&[1]) }, FnExpect { name: "n", values: &[0.0], tolerance: 1.0, text: None, dtype: None, shape: Some(&[1]) }, FnExpect { name: "u", values: &[100.0], tolerance: 1.0, text: None, dtype: None, shape: Some(&[1]) }], refusal: None },
+            FnCase { source: "definition: at origin (0, 0, 0) east is +y: the point (a, 50, 0) is east 50 m (the ENU rotation's first row (-sin lon, cos lon, 0)); up = a cos(0) ... = x - a ~ 0.0002 m", values: &[], arrays: &[FnArray { key: "x", dtype: "F64", rows: 1, cols: 0, data: &[6378137.0], texts: &[], shape: &[1] }, FnArray { key: "y", dtype: "F64", rows: 1, cols: 0, data: &[50.0], texts: &[], shape: &[1] }, FnArray { key: "z", dtype: "F64", rows: 1, cols: 0, data: &[0.0], texts: &[], shape: &[1] }, FnArray { key: "lat0", dtype: "F64", rows: 1, cols: 0, data: &[0.0], texts: &[], shape: &[1] }, FnArray { key: "lon0", dtype: "F64", rows: 1, cols: 0, data: &[0.0], texts: &[], shape: &[1] }, FnArray { key: "h0", dtype: "F64", rows: 1, cols: 0, data: &[0.0], texts: &[], shape: &[1] }], expect: &[FnExpect { name: "e", values: &[50.0], tolerance: 1.0, text: None, dtype: None, shape: Some(&[1]) }, FnExpect { name: "n", values: &[0.0], tolerance: 1.0, text: None, dtype: None, shape: Some(&[1]) }, FnExpect { name: "u", values: &[0.0], tolerance: 1.0, text: None, dtype: None, shape: Some(&[1]) }], refusal: None },
         ],
     },
     FunctionCase {
@@ -3369,7 +3920,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "ell", value: CaseValue::Str("bogus"), stage: "construct", text: "NotImplementedError: mojolearn.astro.ecef2ned: only the WGS-84 ellipsoid is supported; pass ell=None" }),
         twice: true,
         cases: &[
-            FnCase { source: "definition: NED = (n, e, -u): 100 m above the origin is down -100 m", values: &[], arrays: &[FnArray { key: "x", dtype: "F64", rows: 1, cols: 0, data: &[6378237.0] }, FnArray { key: "y", dtype: "F64", rows: 1, cols: 0, data: &[0.0] }, FnArray { key: "z", dtype: "F64", rows: 1, cols: 0, data: &[0.0] }, FnArray { key: "lat0", dtype: "F64", rows: 1, cols: 0, data: &[0.0] }, FnArray { key: "lon0", dtype: "F64", rows: 1, cols: 0, data: &[0.0] }, FnArray { key: "h0", dtype: "F64", rows: 1, cols: 0, data: &[0.0] }], expect: &[FnExpect { name: "n", values: &[0.0], tolerance: 1.0 }, FnExpect { name: "e", values: &[0.0], tolerance: 1.0 }, FnExpect { name: "d", values: &[-100.0], tolerance: 1.0 }], refusal: None },
+            FnCase { source: "definition: NED = (n, e, -u): 100 m above the origin is down -100 m", values: &[], arrays: &[FnArray { key: "x", dtype: "F64", rows: 1, cols: 0, data: &[6378237.0], texts: &[], shape: &[1] }, FnArray { key: "y", dtype: "F64", rows: 1, cols: 0, data: &[0.0], texts: &[], shape: &[1] }, FnArray { key: "z", dtype: "F64", rows: 1, cols: 0, data: &[0.0], texts: &[], shape: &[1] }, FnArray { key: "lat0", dtype: "F64", rows: 1, cols: 0, data: &[0.0], texts: &[], shape: &[1] }, FnArray { key: "lon0", dtype: "F64", rows: 1, cols: 0, data: &[0.0], texts: &[], shape: &[1] }, FnArray { key: "h0", dtype: "F64", rows: 1, cols: 0, data: &[0.0], texts: &[], shape: &[1] }], expect: &[FnExpect { name: "n", values: &[0.0], tolerance: 1.0, text: None, dtype: None, shape: Some(&[1]) }, FnExpect { name: "e", values: &[0.0], tolerance: 1.0, text: None, dtype: None, shape: Some(&[1]) }, FnExpect { name: "d", values: &[-100.0], tolerance: 1.0, text: None, dtype: None, shape: Some(&[1]) }], refusal: None },
         ],
     },
     FunctionCase {
@@ -3381,7 +3932,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "ell", value: CaseValue::Str("bogus"), stage: "construct", text: "NotImplementedError: mojolearn.astro.geodetic2enu: only the WGS-84 ellipsoid is supported; pass ell=None" }),
         twice: true,
         cases: &[
-            FnCase { source: "definition: height 100 m over the origin is up 100 m", values: &[], arrays: &[FnArray { key: "lat", dtype: "F64", rows: 1, cols: 0, data: &[0.0] }, FnArray { key: "lon", dtype: "F64", rows: 1, cols: 0, data: &[0.0] }, FnArray { key: "h", dtype: "F64", rows: 1, cols: 0, data: &[100.0] }, FnArray { key: "lat0", dtype: "F64", rows: 1, cols: 0, data: &[0.0] }, FnArray { key: "lon0", dtype: "F64", rows: 1, cols: 0, data: &[0.0] }, FnArray { key: "h0", dtype: "F64", rows: 1, cols: 0, data: &[0.0] }], expect: &[FnExpect { name: "e", values: &[0.0], tolerance: 1.0 }, FnExpect { name: "n", values: &[0.0], tolerance: 1.0 }, FnExpect { name: "u", values: &[100.0], tolerance: 1.0 }], refusal: None },
+            FnCase { source: "definition: height 100 m over the origin is up 100 m", values: &[], arrays: &[FnArray { key: "lat", dtype: "F64", rows: 1, cols: 0, data: &[0.0], texts: &[], shape: &[1] }, FnArray { key: "lon", dtype: "F64", rows: 1, cols: 0, data: &[0.0], texts: &[], shape: &[1] }, FnArray { key: "h", dtype: "F64", rows: 1, cols: 0, data: &[100.0], texts: &[], shape: &[1] }, FnArray { key: "lat0", dtype: "F64", rows: 1, cols: 0, data: &[0.0], texts: &[], shape: &[1] }, FnArray { key: "lon0", dtype: "F64", rows: 1, cols: 0, data: &[0.0], texts: &[], shape: &[1] }, FnArray { key: "h0", dtype: "F64", rows: 1, cols: 0, data: &[0.0], texts: &[], shape: &[1] }], expect: &[FnExpect { name: "e", values: &[0.0], tolerance: 1.0, text: None, dtype: None, shape: Some(&[1]) }, FnExpect { name: "n", values: &[0.0], tolerance: 1.0, text: None, dtype: None, shape: Some(&[1]) }, FnExpect { name: "u", values: &[100.0], tolerance: 1.0, text: None, dtype: None, shape: Some(&[1]) }], refusal: None },
         ],
     },
     FunctionCase {
@@ -3393,7 +3944,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "ell", value: CaseValue::Str("bogus"), stage: "construct", text: "NotImplementedError: mojolearn.astro.geodetic2ned: only the WGS-84 ellipsoid is supported; pass ell=None" }),
         twice: true,
         cases: &[
-            FnCase { source: "definition: height 100 m over the origin is down -100 m", values: &[], arrays: &[FnArray { key: "lat", dtype: "F64", rows: 1, cols: 0, data: &[0.0] }, FnArray { key: "lon", dtype: "F64", rows: 1, cols: 0, data: &[0.0] }, FnArray { key: "h", dtype: "F64", rows: 1, cols: 0, data: &[100.0] }, FnArray { key: "lat0", dtype: "F64", rows: 1, cols: 0, data: &[0.0] }, FnArray { key: "lon0", dtype: "F64", rows: 1, cols: 0, data: &[0.0] }, FnArray { key: "h0", dtype: "F64", rows: 1, cols: 0, data: &[0.0] }], expect: &[FnExpect { name: "n", values: &[0.0], tolerance: 1.0 }, FnExpect { name: "e", values: &[0.0], tolerance: 1.0 }, FnExpect { name: "d", values: &[-100.0], tolerance: 1.0 }], refusal: None },
+            FnCase { source: "definition: height 100 m over the origin is down -100 m", values: &[], arrays: &[FnArray { key: "lat", dtype: "F64", rows: 1, cols: 0, data: &[0.0], texts: &[], shape: &[1] }, FnArray { key: "lon", dtype: "F64", rows: 1, cols: 0, data: &[0.0], texts: &[], shape: &[1] }, FnArray { key: "h", dtype: "F64", rows: 1, cols: 0, data: &[100.0], texts: &[], shape: &[1] }, FnArray { key: "lat0", dtype: "F64", rows: 1, cols: 0, data: &[0.0], texts: &[], shape: &[1] }, FnArray { key: "lon0", dtype: "F64", rows: 1, cols: 0, data: &[0.0], texts: &[], shape: &[1] }, FnArray { key: "h0", dtype: "F64", rows: 1, cols: 0, data: &[0.0], texts: &[], shape: &[1] }], expect: &[FnExpect { name: "n", values: &[0.0], tolerance: 1.0, text: None, dtype: None, shape: Some(&[1]) }, FnExpect { name: "e", values: &[0.0], tolerance: 1.0, text: None, dtype: None, shape: Some(&[1]) }, FnExpect { name: "d", values: &[-100.0], tolerance: 1.0, text: None, dtype: None, shape: Some(&[1]) }], refusal: None },
         ],
     },
     FunctionCase {
@@ -3405,7 +3956,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "ell", value: CaseValue::Str("bogus"), stage: "construct", text: "NotImplementedError: mojolearn.astro.enu2ecef: only the WGS-84 ellipsoid is supported; pass ell=None" }),
         twice: true,
         cases: &[
-            FnCase { source: "definition: up 100 m over the origin (0, 0, 0) is x = a + 100", values: &[], arrays: &[FnArray { key: "e1", dtype: "F64", rows: 1, cols: 0, data: &[0.0] }, FnArray { key: "n1", dtype: "F64", rows: 1, cols: 0, data: &[0.0] }, FnArray { key: "u1", dtype: "F64", rows: 1, cols: 0, data: &[100.0] }, FnArray { key: "lat0", dtype: "F64", rows: 1, cols: 0, data: &[0.0] }, FnArray { key: "lon0", dtype: "F64", rows: 1, cols: 0, data: &[0.0] }, FnArray { key: "h0", dtype: "F64", rows: 1, cols: 0, data: &[0.0] }], expect: &[FnExpect { name: "x", values: &[6378237.0], tolerance: 1.0 }, FnExpect { name: "y", values: &[0.0], tolerance: 1.0 }, FnExpect { name: "z", values: &[0.0], tolerance: 1.0 }], refusal: None },
+            FnCase { source: "definition: up 100 m over the origin (0, 0, 0) is x = a + 100", values: &[], arrays: &[FnArray { key: "e1", dtype: "F64", rows: 1, cols: 0, data: &[0.0], texts: &[], shape: &[1] }, FnArray { key: "n1", dtype: "F64", rows: 1, cols: 0, data: &[0.0], texts: &[], shape: &[1] }, FnArray { key: "u1", dtype: "F64", rows: 1, cols: 0, data: &[100.0], texts: &[], shape: &[1] }, FnArray { key: "lat0", dtype: "F64", rows: 1, cols: 0, data: &[0.0], texts: &[], shape: &[1] }, FnArray { key: "lon0", dtype: "F64", rows: 1, cols: 0, data: &[0.0], texts: &[], shape: &[1] }, FnArray { key: "h0", dtype: "F64", rows: 1, cols: 0, data: &[0.0], texts: &[], shape: &[1] }], expect: &[FnExpect { name: "x", values: &[6378237.0], tolerance: 1.0, text: None, dtype: None, shape: Some(&[1]) }, FnExpect { name: "y", values: &[0.0], tolerance: 1.0, text: None, dtype: None, shape: Some(&[1]) }, FnExpect { name: "z", values: &[0.0], tolerance: 1.0, text: None, dtype: None, shape: Some(&[1]) }], refusal: None },
         ],
     },
     FunctionCase {
@@ -3417,7 +3968,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "ell", value: CaseValue::Str("bogus"), stage: "construct", text: "NotImplementedError: mojolearn.astro.ned2ecef: only the WGS-84 ellipsoid is supported; pass ell=None" }),
         twice: true,
         cases: &[
-            FnCase { source: "definition: down -100 m over the origin is x = a + 100", values: &[], arrays: &[FnArray { key: "n", dtype: "F64", rows: 1, cols: 0, data: &[0.0] }, FnArray { key: "e", dtype: "F64", rows: 1, cols: 0, data: &[0.0] }, FnArray { key: "d", dtype: "F64", rows: 1, cols: 0, data: &[-100.0] }, FnArray { key: "lat0", dtype: "F64", rows: 1, cols: 0, data: &[0.0] }, FnArray { key: "lon0", dtype: "F64", rows: 1, cols: 0, data: &[0.0] }, FnArray { key: "h0", dtype: "F64", rows: 1, cols: 0, data: &[0.0] }], expect: &[FnExpect { name: "x", values: &[6378237.0], tolerance: 1.0 }, FnExpect { name: "y", values: &[0.0], tolerance: 1.0 }, FnExpect { name: "z", values: &[0.0], tolerance: 1.0 }], refusal: None },
+            FnCase { source: "definition: down -100 m over the origin is x = a + 100", values: &[], arrays: &[FnArray { key: "n", dtype: "F64", rows: 1, cols: 0, data: &[0.0], texts: &[], shape: &[1] }, FnArray { key: "e", dtype: "F64", rows: 1, cols: 0, data: &[0.0], texts: &[], shape: &[1] }, FnArray { key: "d", dtype: "F64", rows: 1, cols: 0, data: &[-100.0], texts: &[], shape: &[1] }, FnArray { key: "lat0", dtype: "F64", rows: 1, cols: 0, data: &[0.0], texts: &[], shape: &[1] }, FnArray { key: "lon0", dtype: "F64", rows: 1, cols: 0, data: &[0.0], texts: &[], shape: &[1] }, FnArray { key: "h0", dtype: "F64", rows: 1, cols: 0, data: &[0.0], texts: &[], shape: &[1] }], expect: &[FnExpect { name: "x", values: &[6378237.0], tolerance: 1.0, text: None, dtype: None, shape: Some(&[1]) }, FnExpect { name: "y", values: &[0.0], tolerance: 1.0, text: None, dtype: None, shape: Some(&[1]) }, FnExpect { name: "z", values: &[0.0], tolerance: 1.0, text: None, dtype: None, shape: Some(&[1]) }], refusal: None },
         ],
     },
     FunctionCase {
@@ -3429,7 +3980,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "ell", value: CaseValue::Str("bogus"), stage: "construct", text: "NotImplementedError: mojolearn.astro.enu2geodetic: only the WGS-84 ellipsoid is supported; pass ell=None" }),
         twice: true,
         cases: &[
-            FnCase { source: "definition: up 100 m over the origin is latitude 0, longitude 0, height 100", values: &[], arrays: &[FnArray { key: "e", dtype: "F64", rows: 1, cols: 0, data: &[0.0] }, FnArray { key: "n", dtype: "F64", rows: 1, cols: 0, data: &[0.0] }, FnArray { key: "u", dtype: "F64", rows: 1, cols: 0, data: &[100.0] }, FnArray { key: "lat0", dtype: "F64", rows: 1, cols: 0, data: &[0.0] }, FnArray { key: "lon0", dtype: "F64", rows: 1, cols: 0, data: &[0.0] }, FnArray { key: "h0", dtype: "F64", rows: 1, cols: 0, data: &[0.0] }], expect: &[FnExpect { name: "lat", values: &[0.0], tolerance: 1e-05 }, FnExpect { name: "lon", values: &[0.0], tolerance: 1e-05 }, FnExpect { name: "alt", values: &[100.0], tolerance: 1.0 }], refusal: None },
+            FnCase { source: "definition: up 100 m over the origin is latitude 0, longitude 0, height 100", values: &[], arrays: &[FnArray { key: "e", dtype: "F64", rows: 1, cols: 0, data: &[0.0], texts: &[], shape: &[1] }, FnArray { key: "n", dtype: "F64", rows: 1, cols: 0, data: &[0.0], texts: &[], shape: &[1] }, FnArray { key: "u", dtype: "F64", rows: 1, cols: 0, data: &[100.0], texts: &[], shape: &[1] }, FnArray { key: "lat0", dtype: "F64", rows: 1, cols: 0, data: &[0.0], texts: &[], shape: &[1] }, FnArray { key: "lon0", dtype: "F64", rows: 1, cols: 0, data: &[0.0], texts: &[], shape: &[1] }, FnArray { key: "h0", dtype: "F64", rows: 1, cols: 0, data: &[0.0], texts: &[], shape: &[1] }], expect: &[FnExpect { name: "lat", values: &[0.0], tolerance: 1e-05, text: None, dtype: None, shape: Some(&[1]) }, FnExpect { name: "lon", values: &[0.0], tolerance: 1e-05, text: None, dtype: None, shape: Some(&[1]) }, FnExpect { name: "alt", values: &[100.0], tolerance: 1.0, text: None, dtype: None, shape: Some(&[1]) }], refusal: None },
         ],
     },
     FunctionCase {
@@ -3441,7 +3992,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "ell", value: CaseValue::Str("bogus"), stage: "construct", text: "NotImplementedError: mojolearn.astro.ned2geodetic: only the WGS-84 ellipsoid is supported; pass ell=None" }),
         twice: true,
         cases: &[
-            FnCase { source: "definition: down -100 m over the origin is latitude 0, longitude 0, height 100", values: &[], arrays: &[FnArray { key: "n", dtype: "F64", rows: 1, cols: 0, data: &[0.0] }, FnArray { key: "e", dtype: "F64", rows: 1, cols: 0, data: &[0.0] }, FnArray { key: "d", dtype: "F64", rows: 1, cols: 0, data: &[-100.0] }, FnArray { key: "lat0", dtype: "F64", rows: 1, cols: 0, data: &[0.0] }, FnArray { key: "lon0", dtype: "F64", rows: 1, cols: 0, data: &[0.0] }, FnArray { key: "h0", dtype: "F64", rows: 1, cols: 0, data: &[0.0] }], expect: &[FnExpect { name: "lat", values: &[0.0], tolerance: 1e-05 }, FnExpect { name: "lon", values: &[0.0], tolerance: 1e-05 }, FnExpect { name: "alt", values: &[100.0], tolerance: 1.0 }], refusal: None },
+            FnCase { source: "definition: down -100 m over the origin is latitude 0, longitude 0, height 100", values: &[], arrays: &[FnArray { key: "n", dtype: "F64", rows: 1, cols: 0, data: &[0.0], texts: &[], shape: &[1] }, FnArray { key: "e", dtype: "F64", rows: 1, cols: 0, data: &[0.0], texts: &[], shape: &[1] }, FnArray { key: "d", dtype: "F64", rows: 1, cols: 0, data: &[-100.0], texts: &[], shape: &[1] }, FnArray { key: "lat0", dtype: "F64", rows: 1, cols: 0, data: &[0.0], texts: &[], shape: &[1] }, FnArray { key: "lon0", dtype: "F64", rows: 1, cols: 0, data: &[0.0], texts: &[], shape: &[1] }, FnArray { key: "h0", dtype: "F64", rows: 1, cols: 0, data: &[0.0], texts: &[], shape: &[1] }], expect: &[FnExpect { name: "lat", values: &[0.0], tolerance: 1e-05, text: None, dtype: None, shape: Some(&[1]) }, FnExpect { name: "lon", values: &[0.0], tolerance: 1e-05, text: None, dtype: None, shape: Some(&[1]) }, FnExpect { name: "alt", values: &[100.0], tolerance: 1.0, text: None, dtype: None, shape: Some(&[1]) }], refusal: None },
         ],
     },
     FunctionCase {
@@ -3453,7 +4004,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "device", value: CaseValue::Bool(true), stage: "construct", text: "ValueError: device must be 'gpu', 'cpu' or None, got True" }),
         twice: true,
         cases: &[
-            FnCase { source: "definition (astro/geodesy.mojo:593-606): ECEF = R3(era) ECI, R3 = [[c, s, 0], [-s, c, 0], [0, 0, 1]]; era = pi/2 takes inertial (1, 0, 5) to Earth-fixed (0, -1, 5)", values: &[], arrays: &[FnArray { key: "x", dtype: "F64", rows: 1, cols: 0, data: &[1.0] }, FnArray { key: "y", dtype: "F64", rows: 1, cols: 0, data: &[0.0] }, FnArray { key: "z", dtype: "F64", rows: 1, cols: 0, data: &[5.0] }, FnArray { key: "era", dtype: "F64", rows: 1, cols: 0, data: &[1.5707963267948966] }], expect: &[FnExpect { name: "x", values: &[0.0], tolerance: 1e-06 }, FnExpect { name: "y", values: &[-1.0], tolerance: 1e-06 }, FnExpect { name: "z", values: &[5.0], tolerance: 0.0 }], refusal: None },
+            FnCase { source: "definition (astro/geodesy.mojo:593-606): ECEF = R3(era) ECI, R3 = [[c, s, 0], [-s, c, 0], [0, 0, 1]]; era = pi/2 takes inertial (1, 0, 5) to Earth-fixed (0, -1, 5)", values: &[], arrays: &[FnArray { key: "x", dtype: "F64", rows: 1, cols: 0, data: &[1.0], texts: &[], shape: &[1] }, FnArray { key: "y", dtype: "F64", rows: 1, cols: 0, data: &[0.0], texts: &[], shape: &[1] }, FnArray { key: "z", dtype: "F64", rows: 1, cols: 0, data: &[5.0], texts: &[], shape: &[1] }, FnArray { key: "era", dtype: "F64", rows: 1, cols: 0, data: &[1.5707963267948966], texts: &[], shape: &[1] }], expect: &[FnExpect { name: "x", values: &[0.0], tolerance: 1e-06, text: None, dtype: None, shape: Some(&[1]) }, FnExpect { name: "y", values: &[-1.0], tolerance: 1e-06, text: None, dtype: None, shape: Some(&[1]) }, FnExpect { name: "z", values: &[5.0], tolerance: 0.0, text: None, dtype: None, shape: Some(&[1]) }], refusal: None },
         ],
     },
     FunctionCase {
@@ -3465,7 +4016,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "device", value: CaseValue::Bool(true), stage: "construct", text: "ValueError: device must be 'gpu', 'cpu' or None, got True" }),
         twice: true,
         cases: &[
-            FnCase { source: "definition: the transpose of R3(pi/2) takes Earth-fixed (1, 0, 5) to inertial (0, 1, 5)", values: &[], arrays: &[FnArray { key: "x", dtype: "F64", rows: 1, cols: 0, data: &[1.0] }, FnArray { key: "y", dtype: "F64", rows: 1, cols: 0, data: &[0.0] }, FnArray { key: "z", dtype: "F64", rows: 1, cols: 0, data: &[5.0] }, FnArray { key: "era", dtype: "F64", rows: 1, cols: 0, data: &[1.5707963267948966] }], expect: &[FnExpect { name: "x", values: &[0.0], tolerance: 1e-06 }, FnExpect { name: "y", values: &[1.0], tolerance: 1e-06 }, FnExpect { name: "z", values: &[5.0], tolerance: 0.0 }], refusal: None },
+            FnCase { source: "definition: the transpose of R3(pi/2) takes Earth-fixed (1, 0, 5) to inertial (0, 1, 5)", values: &[], arrays: &[FnArray { key: "x", dtype: "F64", rows: 1, cols: 0, data: &[1.0], texts: &[], shape: &[1] }, FnArray { key: "y", dtype: "F64", rows: 1, cols: 0, data: &[0.0], texts: &[], shape: &[1] }, FnArray { key: "z", dtype: "F64", rows: 1, cols: 0, data: &[5.0], texts: &[], shape: &[1] }, FnArray { key: "era", dtype: "F64", rows: 1, cols: 0, data: &[1.5707963267948966], texts: &[], shape: &[1] }], expect: &[FnExpect { name: "x", values: &[0.0], tolerance: 1e-06, text: None, dtype: None, shape: Some(&[1]) }, FnExpect { name: "y", values: &[1.0], tolerance: 1e-06, text: None, dtype: None, shape: Some(&[1]) }, FnExpect { name: "z", values: &[5.0], tolerance: 0.0, text: None, dtype: None, shape: Some(&[1]) }], refusal: None },
         ],
     },
     FunctionCase {
@@ -3477,7 +4028,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "device", value: CaseValue::Bool(true), stage: "construct", text: "ValueError: device must be 'gpu', 'cpu' or None, got True" }),
         twice: true,
         cases: &[
-            FnCase { source: "definition (IERS / IAU 2000, astro/geodesy.mojo:41-43): ERA = 2 pi (0.7790572732640 + 1.00273781191135448 Tu), Tu = JD(UT1) - 2451545.0; at J2000.0 (Tu = 0) ERA = 2 pi * 0.7790572732640 = 4.894961212736", values: &[], arrays: &[FnArray { key: "jd_day", dtype: "F64", rows: 1, cols: 0, data: &[2451545.0] }, FnArray { key: "jd_fraction", dtype: "F64", rows: 1, cols: 0, data: &[0.0] }], expect: &[FnExpect { name: "era", values: &[4.894961212736], tolerance: 1e-05 }], refusal: None },
+            FnCase { source: "definition (IERS / IAU 2000, astro/geodesy.mojo:41-43): ERA = 2 pi (0.7790572732640 + 1.00273781191135448 Tu), Tu = JD(UT1) - 2451545.0; at J2000.0 (Tu = 0) ERA = 2 pi * 0.7790572732640 = 4.894961212736", values: &[], arrays: &[FnArray { key: "jd_day", dtype: "F64", rows: 1, cols: 0, data: &[2451545.0], texts: &[], shape: &[1] }, FnArray { key: "jd_fraction", dtype: "F64", rows: 1, cols: 0, data: &[0.0], texts: &[], shape: &[1] }], expect: &[FnExpect { name: "era", values: &[4.894961212736], tolerance: 1e-05, text: None, dtype: None, shape: Some(&[1]) }], refusal: None },
         ],
     },
     FunctionCase {
@@ -3489,7 +4040,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "radius", value: CaseValue::Bool(true), stage: "", text: "TypeError: mojolearn.astro.haversine_distance: radius must be a real number, got bool" }),
         twice: true,
         cases: &[
-            FnCase { source: "definition: d = 2 R asin(sqrt(sin^2(dlat/2) + cos lat1 cos lat2 sin^2(dlon/2))); a quarter of the equator is R pi / 2 with R = 6371008.8 m (the default radius): 10007557.18 m", values: &[], arrays: &[FnArray { key: "lat1", dtype: "F64", rows: 1, cols: 0, data: &[0.0] }, FnArray { key: "lon1", dtype: "F64", rows: 1, cols: 0, data: &[0.0] }, FnArray { key: "lat2", dtype: "F64", rows: 1, cols: 0, data: &[0.0] }, FnArray { key: "lon2", dtype: "F64", rows: 1, cols: 0, data: &[90.0] }], expect: &[FnExpect { name: "distance", values: &[10007557.18], tolerance: 10.0 }], refusal: None },
+            FnCase { source: "definition: d = 2 R asin(sqrt(sin^2(dlat/2) + cos lat1 cos lat2 sin^2(dlon/2))); a quarter of the equator is R pi / 2 with R = 6371008.8 m (the default radius): 10007557.18 m", values: &[], arrays: &[FnArray { key: "lat1", dtype: "F64", rows: 1, cols: 0, data: &[0.0], texts: &[], shape: &[1] }, FnArray { key: "lon1", dtype: "F64", rows: 1, cols: 0, data: &[0.0], texts: &[], shape: &[1] }, FnArray { key: "lat2", dtype: "F64", rows: 1, cols: 0, data: &[0.0], texts: &[], shape: &[1] }, FnArray { key: "lon2", dtype: "F64", rows: 1, cols: 0, data: &[90.0], texts: &[], shape: &[1] }], expect: &[FnExpect { name: "distance", values: &[10007557.18], tolerance: 10.0, text: None, dtype: None, shape: Some(&[1]) }], refusal: None },
         ],
     },
     FunctionCase {
@@ -3501,8 +4052,8 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "max_iter", value: CaseValue::Float(2.5), stage: "", text: "TypeError: mojolearn.astro.vincenty_inverse: max_iter must be an int, got float" }),
         twice: true,
         cases: &[
-            FnCase { source: "definition: along the equator the geodesic is the equator (for a separation below pi (1 - f)): s = a dlon = 6378137 * pi / 2 = 10018754.17 m, both azimuths 90 degrees", values: &[], arrays: &[FnArray { key: "lat1", dtype: "F64", rows: 1, cols: 0, data: &[0.0] }, FnArray { key: "lon1", dtype: "F64", rows: 1, cols: 0, data: &[0.0] }, FnArray { key: "lat2", dtype: "F64", rows: 1, cols: 0, data: &[0.0] }, FnArray { key: "lon2", dtype: "F64", rows: 1, cols: 0, data: &[90.0] }], expect: &[FnExpect { name: "distance", values: &[10018754.17], tolerance: 10.0 }, FnExpect { name: "azimuth1", values: &[90.0], tolerance: 0.001 }, FnExpect { name: "azimuth2", values: &[90.0], tolerance: 0.001 }], refusal: None },
-            FnCase { source: "astro/astro_run.mojo:243-246 astro_vincenty_check_iter (bindings/astro_door.mojo:460)", values: &[("max_iter", CaseValue::Int(0))], arrays: &[FnArray { key: "lat1", dtype: "F64", rows: 1, cols: 0, data: &[0.0] }, FnArray { key: "lon1", dtype: "F64", rows: 1, cols: 0, data: &[0.0] }, FnArray { key: "lat2", dtype: "F64", rows: 1, cols: 0, data: &[1.0] }, FnArray { key: "lon2", dtype: "F64", rows: 1, cols: 0, data: &[1.0] }], expect: &[], refusal: Some("ValueError: mojolearn.astro.vincenty_inverse: max_iter must be between 1 and 100000, got 0") },
+            FnCase { source: "definition: along the equator the geodesic is the equator (for a separation below pi (1 - f)): s = a dlon = 6378137 * pi / 2 = 10018754.17 m, both azimuths 90 degrees", values: &[], arrays: &[FnArray { key: "lat1", dtype: "F64", rows: 1, cols: 0, data: &[0.0], texts: &[], shape: &[1] }, FnArray { key: "lon1", dtype: "F64", rows: 1, cols: 0, data: &[0.0], texts: &[], shape: &[1] }, FnArray { key: "lat2", dtype: "F64", rows: 1, cols: 0, data: &[0.0], texts: &[], shape: &[1] }, FnArray { key: "lon2", dtype: "F64", rows: 1, cols: 0, data: &[90.0], texts: &[], shape: &[1] }], expect: &[FnExpect { name: "distance", values: &[10018754.17], tolerance: 10.0, text: None, dtype: None, shape: Some(&[1]) }, FnExpect { name: "azimuth1", values: &[90.0], tolerance: 0.001, text: None, dtype: None, shape: Some(&[1]) }, FnExpect { name: "azimuth2", values: &[90.0], tolerance: 0.001, text: None, dtype: None, shape: Some(&[1]) }], refusal: None },
+            FnCase { source: "astro/astro_run.mojo:243-246 astro_vincenty_check_iter (bindings/astro_door.mojo:460)", values: &[("max_iter", CaseValue::Int(0))], arrays: &[FnArray { key: "lat1", dtype: "F64", rows: 1, cols: 0, data: &[0.0], texts: &[], shape: &[1] }, FnArray { key: "lon1", dtype: "F64", rows: 1, cols: 0, data: &[0.0], texts: &[], shape: &[1] }, FnArray { key: "lat2", dtype: "F64", rows: 1, cols: 0, data: &[1.0], texts: &[], shape: &[1] }, FnArray { key: "lon2", dtype: "F64", rows: 1, cols: 0, data: &[1.0], texts: &[], shape: &[1] }], expect: &[], refusal: Some("ValueError: mojolearn.astro.vincenty_inverse: max_iter must be between 1 and 100000, got 0") },
         ],
     },
     FunctionCase {
@@ -3514,8 +4065,8 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "deg", value: CaseValue::Str("bogus"), stage: "construct", text: "TypeError: mojolearn.astro.vincenty_direct: deg must be True or False, got str" }),
         twice: true,
         cases: &[
-            FnCase { source: "astro/astro_run.mojo:32-35 astro_positive (bindings/astro_door.mojo:459); Mojo prints the float64 0 as 0.0", values: &[("tol", CaseValue::Float(0.0))], arrays: &[FnArray { key: "lat1", dtype: "F64", rows: 1, cols: 0, data: &[0.0] }, FnArray { key: "lon1", dtype: "F64", rows: 1, cols: 0, data: &[0.0] }, FnArray { key: "azimuth1", dtype: "F64", rows: 1, cols: 0, data: &[90.0] }, FnArray { key: "distance", dtype: "F64", rows: 1, cols: 0, data: &[1000.0] }], expect: &[], refusal: Some("ValueError: mojolearn.astro.vincenty_direct: tol must be positive, got 0.0") },
-            FnCase { source: "definition: due east (azimuth 90) along the equator for s = a pi / 2 = 10018754.171394622 m reaches longitude 90, latitude 0, final azimuth 90 (the inverse of the vincenty_inverse case above)", values: &[], arrays: &[FnArray { key: "lat1", dtype: "F64", rows: 1, cols: 0, data: &[0.0] }, FnArray { key: "lon1", dtype: "F64", rows: 1, cols: 0, data: &[0.0] }, FnArray { key: "azimuth1", dtype: "F64", rows: 1, cols: 0, data: &[90.0] }, FnArray { key: "distance", dtype: "F64", rows: 1, cols: 0, data: &[10018754.171394622] }], expect: &[FnExpect { name: "lat2", values: &[0.0], tolerance: 0.0001 }, FnExpect { name: "lon2", values: &[90.0], tolerance: 0.0001 }, FnExpect { name: "azimuth2", values: &[90.0], tolerance: 0.001 }], refusal: None },
+            FnCase { source: "astro/astro_run.mojo:32-35 astro_positive (bindings/astro_door.mojo:459); Mojo prints the float64 0 as 0.0", values: &[("tol", CaseValue::Float(0.0))], arrays: &[FnArray { key: "lat1", dtype: "F64", rows: 1, cols: 0, data: &[0.0], texts: &[], shape: &[1] }, FnArray { key: "lon1", dtype: "F64", rows: 1, cols: 0, data: &[0.0], texts: &[], shape: &[1] }, FnArray { key: "azimuth1", dtype: "F64", rows: 1, cols: 0, data: &[90.0], texts: &[], shape: &[1] }, FnArray { key: "distance", dtype: "F64", rows: 1, cols: 0, data: &[1000.0], texts: &[], shape: &[1] }], expect: &[], refusal: Some("ValueError: mojolearn.astro.vincenty_direct: tol must be positive, got 0.0") },
+            FnCase { source: "definition: due east (azimuth 90) along the equator for s = a pi / 2 = 10018754.171394622 m reaches longitude 90, latitude 0, final azimuth 90 (the inverse of the vincenty_inverse case above)", values: &[], arrays: &[FnArray { key: "lat1", dtype: "F64", rows: 1, cols: 0, data: &[0.0], texts: &[], shape: &[1] }, FnArray { key: "lon1", dtype: "F64", rows: 1, cols: 0, data: &[0.0], texts: &[], shape: &[1] }, FnArray { key: "azimuth1", dtype: "F64", rows: 1, cols: 0, data: &[90.0], texts: &[], shape: &[1] }, FnArray { key: "distance", dtype: "F64", rows: 1, cols: 0, data: &[10018754.171394622], texts: &[], shape: &[1] }], expect: &[FnExpect { name: "lat2", values: &[0.0], tolerance: 0.0001, text: None, dtype: None, shape: Some(&[1]) }, FnExpect { name: "lon2", values: &[90.0], tolerance: 0.0001, text: None, dtype: None, shape: Some(&[1]) }, FnExpect { name: "azimuth2", values: &[90.0], tolerance: 0.001, text: None, dtype: None, shape: Some(&[1]) }], refusal: None },
         ],
     },
     FunctionCase {
@@ -3527,8 +4078,8 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "mu", value: CaseValue::Str("bogus"), stage: "construct", text: "TypeError: mojolearn.astro.kepler_to_state: mu must be a real number, got str" }),
         twice: true,
         cases: &[
-            FnCase { source: "definition (COE2RV): a circular equatorial orbit at nu = 0 is r = (a, 0, 0), v = (0, sqrt(mu / a), 0); sqrt(3.986004418e14 / 7e6) = sqrt(56942920.26) = 7546.05329; six rank-1 (1,) inputs: the item grid (1,), outputs (1, 3)", values: &[], arrays: &[FnArray { key: "a", dtype: "F64", rows: 1, cols: 0, data: &[7000000.0] }, FnArray { key: "ecc", dtype: "F64", rows: 1, cols: 0, data: &[0.0] }, FnArray { key: "inc", dtype: "F64", rows: 1, cols: 0, data: &[0.0] }, FnArray { key: "raan", dtype: "F64", rows: 1, cols: 0, data: &[0.0] }, FnArray { key: "argp", dtype: "F64", rows: 1, cols: 0, data: &[0.0] }, FnArray { key: "nu", dtype: "F64", rows: 1, cols: 0, data: &[0.0] }], expect: &[FnExpect { name: "r", values: &[7000000.0, 0.0, 0.0], tolerance: 1.0 }, FnExpect { name: "v", values: &[0.0, 7546.05329, 0.0], tolerance: 0.01 }], refusal: None },
-            FnCase { source: "definition: a circular orbit at nu = 90 degrees (deg=True, a Python float each: rank 0) is r = (0, a, 0), v = (-sqrt(mu / a), 0, 0); Python returns (3,) each", values: &[("deg", CaseValue::Bool(true))], arrays: &[FnArray { key: "a", dtype: "F64", rows: 1, cols: 0, data: &[7000000.0] }, FnArray { key: "ecc", dtype: "F64", rows: 1, cols: 0, data: &[0.0] }, FnArray { key: "inc", dtype: "F64", rows: 1, cols: 0, data: &[0.0] }, FnArray { key: "raan", dtype: "F64", rows: 1, cols: 0, data: &[0.0] }, FnArray { key: "argp", dtype: "F64", rows: 1, cols: 0, data: &[0.0] }, FnArray { key: "nu", dtype: "F64", rows: 1, cols: 0, data: &[90.0] }], expect: &[FnExpect { name: "r", values: &[0.0, 7000000.0, 0.0], tolerance: 2.0 }, FnExpect { name: "v", values: &[-7546.05329, 0.0, 0.0], tolerance: 0.01 }], refusal: None },
+            FnCase { source: "definition (COE2RV): a circular equatorial orbit at nu = 0 is r = (a, 0, 0), v = (0, sqrt(mu / a), 0); sqrt(3.986004418e14 / 7e6) = sqrt(56942920.26) = 7546.05329; six rank-1 (1,) inputs: the item grid (1,), outputs (1, 3)", values: &[], arrays: &[FnArray { key: "a", dtype: "F64", rows: 1, cols: 0, data: &[7000000.0], texts: &[], shape: &[1] }, FnArray { key: "ecc", dtype: "F64", rows: 1, cols: 0, data: &[0.0], texts: &[], shape: &[1] }, FnArray { key: "inc", dtype: "F64", rows: 1, cols: 0, data: &[0.0], texts: &[], shape: &[1] }, FnArray { key: "raan", dtype: "F64", rows: 1, cols: 0, data: &[0.0], texts: &[], shape: &[1] }, FnArray { key: "argp", dtype: "F64", rows: 1, cols: 0, data: &[0.0], texts: &[], shape: &[1] }, FnArray { key: "nu", dtype: "F64", rows: 1, cols: 0, data: &[0.0], texts: &[], shape: &[1] }], expect: &[FnExpect { name: "r", values: &[7000000.0, 0.0, 0.0], tolerance: 1.0, text: None, dtype: None, shape: Some(&[1, 3]) }, FnExpect { name: "v", values: &[0.0, 7546.05329, 0.0], tolerance: 0.01, text: None, dtype: None, shape: Some(&[1, 3]) }], refusal: None },
+            FnCase { source: "definition: a circular orbit at nu = 90 degrees (deg=True, a Python float each: rank 0) is r = (0, a, 0), v = (-sqrt(mu / a), 0, 0); Python returns (3,) each", values: &[("deg", CaseValue::Bool(true))], arrays: &[FnArray { key: "a", dtype: "F64", rows: 1, cols: 0, data: &[7000000.0], texts: &[], shape: &[] }, FnArray { key: "ecc", dtype: "F64", rows: 1, cols: 0, data: &[0.0], texts: &[], shape: &[] }, FnArray { key: "inc", dtype: "F64", rows: 1, cols: 0, data: &[0.0], texts: &[], shape: &[] }, FnArray { key: "raan", dtype: "F64", rows: 1, cols: 0, data: &[0.0], texts: &[], shape: &[] }, FnArray { key: "argp", dtype: "F64", rows: 1, cols: 0, data: &[0.0], texts: &[], shape: &[] }, FnArray { key: "nu", dtype: "F64", rows: 1, cols: 0, data: &[90.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "r", values: &[0.0, 7000000.0, 0.0], tolerance: 2.0, text: None, dtype: None, shape: Some(&[3]) }, FnExpect { name: "v", values: &[-7546.05329, 0.0, 0.0], tolerance: 0.01, text: None, dtype: None, shape: Some(&[3]) }], refusal: None },
         ],
     },
     FunctionCase {
@@ -3540,8 +4091,8 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "mu", value: CaseValue::Str("bogus"), stage: "construct", text: "TypeError: mojolearn.astro.state_to_kepler: mu must be a real number, got str" }),
         twice: true,
         cases: &[
-            FnCase { source: "astro/astro_run.mojo:32-35 astro_positive (bindings/astro_door.mojo:518); Mojo prints -1.0", values: &[("mu", CaseValue::Float(-1.0))], arrays: &[FnArray { key: "r", dtype: "F64", rows: 1, cols: 3, data: &[7000000.0, 0.0, 0.0] }, FnArray { key: "v", dtype: "F64", rows: 1, cols: 3, data: &[0.0, 7546.05329, 0.0] }], expect: &[], refusal: Some("ValueError: mojolearn.astro.state_to_kepler: mu must be positive, got -1.0") },
-            FnCase { source: "definition (RV2COE): r = (7e6, 0, 0), v = (0, 7546.05329 * 1.1, 0) is the periapsis of an equatorial ellipse: the specific energy -mu / 2a gives a = 1 / (2 / r - v^2 / mu) = 1 / (2 / 7e6 - 1.21 / 7e6) = 7e6 / 0.79 = 8860759.49 m, ecc = r v^2 / mu - 1 = 1.21 - 1 = 0.21, inc 0, nu 0; one state (3,) each: Python returns (1,) each (width 1 over an empty grid)", values: &[], arrays: &[FnArray { key: "r", dtype: "F64", rows: 3, cols: 0, data: &[7000000.0, 0.0, 0.0] }, FnArray { key: "v", dtype: "F64", rows: 3, cols: 0, data: &[0.0, 8300.658619, 0.0] }], expect: &[FnExpect { name: "a", values: &[8860759.49], tolerance: 200.0 }, FnExpect { name: "ecc", values: &[0.21], tolerance: 0.0001 }, FnExpect { name: "inc", values: &[0.0], tolerance: 1e-05 }], refusal: None },
+            FnCase { source: "astro/astro_run.mojo:32-35 astro_positive (bindings/astro_door.mojo:518); Mojo prints -1.0", values: &[("mu", CaseValue::Float(-1.0))], arrays: &[FnArray { key: "r", dtype: "F64", rows: 1, cols: 3, data: &[7000000.0, 0.0, 0.0], texts: &[], shape: &[1, 3] }, FnArray { key: "v", dtype: "F64", rows: 1, cols: 3, data: &[0.0, 7546.05329, 0.0], texts: &[], shape: &[1, 3] }], expect: &[], refusal: Some("ValueError: mojolearn.astro.state_to_kepler: mu must be positive, got -1.0") },
+            FnCase { source: "definition (RV2COE): r = (7e6, 0, 0), v = (0, 7546.05329 * 1.1, 0) is the periapsis of an equatorial ellipse: the specific energy -mu / 2a gives a = 1 / (2 / r - v^2 / mu) = 1 / (2 / 7e6 - 1.21 / 7e6) = 7e6 / 0.79 = 8860759.49 m, ecc = r v^2 / mu - 1 = 1.21 - 1 = 0.21, inc 0, nu 0; one state (3,) each: Python returns (1,) each (width 1 over an empty grid)", values: &[], arrays: &[FnArray { key: "r", dtype: "F64", rows: 3, cols: 0, data: &[7000000.0, 0.0, 0.0], texts: &[], shape: &[3] }, FnArray { key: "v", dtype: "F64", rows: 3, cols: 0, data: &[0.0, 8300.658619, 0.0], texts: &[], shape: &[3] }], expect: &[FnExpect { name: "a", values: &[8860759.49], tolerance: 200.0, text: None, dtype: None, shape: Some(&[1]) }, FnExpect { name: "ecc", values: &[0.21], tolerance: 0.0001, text: None, dtype: None, shape: Some(&[1]) }, FnExpect { name: "inc", values: &[0.0], tolerance: 1e-05, text: None, dtype: None, shape: Some(&[1]) }], refusal: None },
         ],
     },
     FunctionCase {
@@ -3553,7 +4104,8 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "newton_iterations", value: CaseValue::Str("12"), stage: "", text: "TypeError: mojolearn.astro.kepler_propagate: newton_iterations must be an int, got str" }),
         twice: true,
         cases: &[
-            FnCase { source: "astro/astro_run.mojo:258-261 astro_check_times_rank (bindings/astro_door.mojo:541-545 _times): the times have one axis", values: &[], arrays: &[FnArray { key: "r0", dtype: "F64", rows: 3, cols: 0, data: &[7000000.0, 0.0, 0.0] }, FnArray { key: "v0", dtype: "F64", rows: 3, cols: 0, data: &[0.0, 7546.05329, 0.0] }, FnArray { key: "t", dtype: "F64", rows: 2, cols: 1, data: &[0.0, 60.0] }], expect: &[], refusal: Some("ValueError: mojolearn.astro.kepler_propagate: t must be one-dimensional") },
+            FnCase { source: "definition: the state at t = 0 is the initial state (astro.py:35's docstring orbit); one body (1, 3), the times (1,): (bodies, T, 3) = (1, 1, 3)", values: &[], arrays: &[FnArray { key: "r0", dtype: "F64", rows: 1, cols: 3, data: &[7000000.0, 0.0, 0.0], texts: &[], shape: &[1, 3] }, FnArray { key: "v0", dtype: "F64", rows: 1, cols: 3, data: &[0.0, 7546.05329, 0.0], texts: &[], shape: &[1, 3] }, FnArray { key: "t", dtype: "F64", rows: 1, cols: 0, data: &[0.0], texts: &[], shape: &[1] }], expect: &[FnExpect { name: "r", values: &[7000000.0, 0.0, 0.0], tolerance: 1.0, text: None, dtype: None, shape: Some(&[1, 1, 3]) }, FnExpect { name: "v", values: &[0.0, 7546.05329, 0.0], tolerance: 0.01, text: None, dtype: None, shape: Some(&[1, 1, 3]) }], refusal: None },
+            FnCase { source: "astro/astro_run.mojo:258-261 astro_check_times_rank (bindings/astro_door.mojo:541-545 _times): the times have one axis", values: &[], arrays: &[FnArray { key: "r0", dtype: "F64", rows: 3, cols: 0, data: &[7000000.0, 0.0, 0.0], texts: &[], shape: &[3] }, FnArray { key: "v0", dtype: "F64", rows: 3, cols: 0, data: &[0.0, 7546.05329, 0.0], texts: &[], shape: &[3] }, FnArray { key: "t", dtype: "F64", rows: 2, cols: 1, data: &[0.0, 60.0], texts: &[], shape: &[2, 1] }], expect: &[], refusal: Some("ValueError: mojolearn.astro.kepler_propagate: t must be one-dimensional") },
         ],
     },
     FunctionCase {
@@ -3565,7 +4117,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "method", value: CaseValue::Int(4), stage: "", text: "TypeError: mojolearn.astro.propagate_orbits: method must be a string, got int" }),
         twice: true,
         cases: &[
-            FnCase { source: "bindings/astro_door.mojo:601-604 (a fixed-step method without dt: the dt union's None form, its given-word 0)", values: &[("method", CaseValue::Str("RK4"))], arrays: &[FnArray { key: "r0", dtype: "F64", rows: 1, cols: 3, data: &[7000000.0, 0.0, 0.0] }, FnArray { key: "v0", dtype: "F64", rows: 1, cols: 3, data: &[0.0, 7546.05329, 0.0] }, FnArray { key: "t_eval", dtype: "F64", rows: 2, cols: 0, data: &[0.0, 60.0] }], expect: &[], refusal: Some("ValueError: mojolearn.astro.propagate_orbits: method 'RK4' takes a fixed step: give dt") },
+            FnCase { source: "bindings/astro_door.mojo:601-604 (a fixed-step method without dt: the dt union's None form, its given-word 0)", values: &[("method", CaseValue::Str("RK4"))], arrays: &[FnArray { key: "r0", dtype: "F64", rows: 1, cols: 3, data: &[7000000.0, 0.0, 0.0], texts: &[], shape: &[1, 3] }, FnArray { key: "v0", dtype: "F64", rows: 1, cols: 3, data: &[0.0, 7546.05329, 0.0], texts: &[], shape: &[1, 3] }, FnArray { key: "t_eval", dtype: "F64", rows: 2, cols: 0, data: &[0.0, 60.0], texts: &[], shape: &[2] }], expect: &[], refusal: Some("ValueError: mojolearn.astro.propagate_orbits: method 'RK4' takes a fixed step: give dt") },
         ],
     },
     FunctionCase {
@@ -3577,7 +4129,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "dt", value: CaseValue::Str("1"), stage: "", text: "TypeError: mojolearn.astro.ballistic_trajectory: dt must be a real number, got str" }),
         twice: true,
         cases: &[
-            FnCase { source: "astro/astro_run.mojo:274-276 astro_method (SciPy's other solve_ivp methods)", values: &[("method", CaseValue::Str("DOP853"))], arrays: &[FnArray { key: "r0", dtype: "F64", rows: 1, cols: 3, data: &[0.0, 0.0, 0.0] }, FnArray { key: "v0", dtype: "F64", rows: 1, cols: 3, data: &[10.0, 0.0, 10.0] }, FnArray { key: "t_eval", dtype: "F64", rows: 2, cols: 0, data: &[0.0, 1.0] }], expect: &[], refusal: Some("NotImplementedError: mojolearn.astro.ballistic_trajectory: method 'DOP853' is not supported; use 'RK45', 'RK4', 'leapfrog' or 'yoshida4'") },
+            FnCase { source: "astro/astro_run.mojo:274-276 astro_method (SciPy's other solve_ivp methods)", values: &[("method", CaseValue::Str("DOP853"))], arrays: &[FnArray { key: "r0", dtype: "F64", rows: 1, cols: 3, data: &[0.0, 0.0, 0.0], texts: &[], shape: &[1, 3] }, FnArray { key: "v0", dtype: "F64", rows: 1, cols: 3, data: &[10.0, 0.0, 10.0], texts: &[], shape: &[1, 3] }, FnArray { key: "t_eval", dtype: "F64", rows: 2, cols: 0, data: &[0.0, 1.0], texts: &[], shape: &[2] }], expect: &[], refusal: Some("NotImplementedError: mojolearn.astro.ballistic_trajectory: method 'DOP853' is not supported; use 'RK45', 'RK4', 'leapfrog' or 'yoshida4'") },
         ],
     },
     FunctionCase {
@@ -3588,7 +4140,10 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         owes_case: false,
         refusal: Some(Refusal { param: "method", value: CaseValue::Str("bulk"), stage: "", text: "ValueError: mojolearn.bayes.rhat: method must be 'rank', 'split', 'folded', 'z_scale' or 'identity', not 'bulk'" }),
         twice: true,
-        cases: &[],
+        cases: &[
+            FnCase { source: "bayes/diagnostics.mojo:19 and :314-328 (rhat(x) = sqrt((B / W + n - 1) / n)): two chains (0, 1, 0, 1): W = 1/3, B = 0, R-hat = sqrt(3/4)", values: &[("method", CaseValue::Str("identity"))], arrays: &[FnArray { key: "data", dtype: "F64", rows: 2, cols: 4, data: &[0.0, 1.0, 0.0, 1.0, 0.0, 1.0, 0.0, 1.0], texts: &[], shape: &[2, 4, 1] }], expect: &[FnExpect { name: "rhat", values: &[0.8660254037844386], tolerance: 0.0, text: None, dtype: None, shape: None }], refusal: None },
+            FnCase { source: "bindings/bayes_diag_door.mojo:131-133 (_draws: fewer than 4 draws)", values: &[], arrays: &[FnArray { key: "data", dtype: "F64", rows: 2, cols: 3, data: &[0.0, 1.0, 0.0, 1.0, 0.0, 1.0], texts: &[], shape: &[2, 3, 1] }], expect: &[], refusal: Some("ValueError: mojolearn.bayes.rhat: data needs at least one chain and 4 draws, got shape (2, 3, ...)") },
+        ],
     },
     FunctionCase {
         path: "bayes.ess",
@@ -3598,7 +4153,12 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         owes_case: false,
         refusal: Some(Refusal { param: "prob", value: CaseValue::Str("0.9"), stage: "", text: "TypeError: mojolearn.bayes.ess: prob must be a number or a pair of numbers" }),
         twice: true,
-        cases: &[],
+        cases: &[
+            FnCase { source: "bayes/diagnostics.mojo:350-356 (ArviZ's constant series: ESS is the array's size m n)", values: &[("method", CaseValue::Str("identity"))], arrays: &[FnArray { key: "data", dtype: "F64", rows: 2, cols: 4, data: &[1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0], texts: &[], shape: &[2, 4, 1] }], expect: &[FnExpect { name: "ess", values: &[8.0], tolerance: 0.0, text: None, dtype: None, shape: None }], refusal: None },
+            FnCase { source: "bayes/diagnostics.mojo:356 (a constant series, relative=True: 1)", values: &[("method", CaseValue::Str("identity")), ("relative", CaseValue::Bool(true))], arrays: &[FnArray { key: "data", dtype: "F64", rows: 2, cols: 4, data: &[1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0], texts: &[], shape: &[2, 4, 1] }], expect: &[FnExpect { name: "ess", values: &[1.0], tolerance: 0.0, text: None, dtype: None, shape: None }], refusal: None },
+            FnCase { source: "bayes/diagnostics.mojo:526-527 (ess_prob_words: a prob given to a method that reads none)", values: &[("prob", CaseValue::Float(0.5))], arrays: &[FnArray { key: "data", dtype: "F64", rows: 2, cols: 4, data: &[0.0, 1.0, 0.0, 1.0, 0.0, 1.0, 0.0, 1.0], texts: &[], shape: &[2, 4, 1] }], expect: &[], refusal: Some("TypeError: mojolearn.bayes.ess: prob is read only by method='tail', 'quantile' or 'local'") },
+            FnCase { source: "bayes/diagnostics.mojo:512-514 (ess_prob_words: method='quantile' takes one number, not a pair); the pair travels by the union's array form at address 9 with its count in int 6 (bayes.json prob): fails if the pair is not lent", values: &[("method", CaseValue::Str("quantile")), ("prob", CaseValue::Numbers(&[0.1, 0.9]))], arrays: &[FnArray { key: "data", dtype: "F64", rows: 2, cols: 4, data: &[0.0, 1.0, 0.0, 1.0, 0.0, 1.0, 0.0, 1.0], texts: &[], shape: &[2, 4, 1] }], expect: &[], refusal: Some("TypeError: mojolearn.bayes.ess: method='quantile' takes prob as one number, not a pair") },
+        ],
     },
     FunctionCase {
         path: "bayes.mcse",
@@ -3608,7 +4168,10 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         owes_case: false,
         refusal: Some(Refusal { param: "method", value: CaseValue::Str("median"), stage: "", text: "ValueError: mojolearn.bayes.mcse: method must be 'mean' or 'sd' ('median' and 'quantile' are not available), not 'median'" }),
         twice: true,
-        cases: &[],
+        cases: &[
+            FnCase { source: "bayes/diagnostics.mojo:599-600 (mcse mean = sd(x) / sqrt(ess mean)): a constant series has sd 0, so 0", values: &[], arrays: &[FnArray { key: "data", dtype: "F64", rows: 2, cols: 4, data: &[1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0], texts: &[], shape: &[2, 4, 1] }], expect: &[FnExpect { name: "mcse", values: &[0.0], tolerance: 0.0, text: None, dtype: None, shape: None }], refusal: None },
+            FnCase { source: "bindings/bayes_diag_door.mojo:131-133 (_draws: fewer than 4 draws, named 'data' for one array, :253); audit-p3-f6b: the summary case above fails if the entry names every array 'data', this one if it names every array 'x'", values: &[], arrays: &[FnArray { key: "data", dtype: "F64", rows: 1, cols: 3, data: &[0.0, 1.0, 2.0], texts: &[], shape: &[1, 3, 1] }], expect: &[], refusal: Some("ValueError: mojolearn.bayes.mcse: data needs at least one chain and 4 draws, got shape (1, 3, ...)") },
+        ],
     },
     FunctionCase {
         path: "bayes.summary",
@@ -3618,7 +4181,10 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         owes_case: false,
         refusal: Some(Refusal { param: "var_names", value: CaseValue::Str("x"), stage: "", text: "ValueError: mojolearn.bayes.summary: var_names selects keys of a dict of arrays; leave it None for one array" }),
         twice: true,
-        cases: &[],
+        cases: &[
+            FnCase { source: "bayes/diagnostics.mojo:626-640 (summary_one) on a constant series 2.0: mean 2, sd 0, mcse_mean 0, ess_bulk and ess_tail the split array's size 8 (:350-356)", values: &[], arrays: &[FnArray { key: "data", dtype: "F64", rows: 2, cols: 4, data: &[2.0, 2.0, 2.0, 2.0, 2.0, 2.0, 2.0, 2.0], texts: &[], shape: &[2, 4, 1] }], expect: &[FnExpect { name: "mean", values: &[2.0], tolerance: 0.0, text: None, dtype: None, shape: None }, FnExpect { name: "sd", values: &[0.0], tolerance: 0.0, text: None, dtype: None, shape: None }, FnExpect { name: "mcse_mean", values: &[0.0], tolerance: 0.0, text: None, dtype: None, shape: None }, FnExpect { name: "ess_bulk", values: &[8.0], tolerance: 0.0, text: None, dtype: None, shape: None }, FnExpect { name: "ess_tail", values: &[8.0], tolerance: 0.0, text: None, dtype: None, shape: None }], refusal: None },
+            FnCase { source: "bindings/bayes_diag_door.mojo:136-137 (_draws: a non-finite draw), named 'x' as summary names one array (:297-299, :305; audit-p3-f6b: was 'data')", values: &[], arrays: &[FnArray { key: "data", dtype: "F64", rows: 2, cols: 4, data: &[1.0, f64::NAN, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0], texts: &[], shape: &[2, 4, 1] }], expect: &[], refusal: Some("ValueError: mojolearn.bayes.summary: x must be finite (NaN or infinity found)") },
+        ],
     },
     FunctionCase {
         path: "ecg.pan_tompkins_detect",
@@ -3629,7 +4195,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "fs", value: CaseValue::Str("bogus"), stage: "construct", text: "TypeError: fs must be a number, got 'bogus'" }),
         twice: true,
         cases: &[
-            FnCase { source: "core/schema/functions/biomed_ecg.json fs min text (the C form's words; wfdb's detectors take fs as given)", values: &[("fs", CaseValue::Float(-360.0))], arrays: &[FnArray { key: "sig", dtype: "F32", rows: 1, cols: 4, data: &[0.0, 1.0, 0.0, 1.0] }], expect: &[], refusal: Some("ValueError: fs must be a positive sampling frequency in Hz") },
+            FnCase { source: "core/schema/functions/biomed_ecg.json fs min text (the C form's words; wfdb's detectors take fs as given)", values: &[("fs", CaseValue::Float(-360.0))], arrays: &[FnArray { key: "sig", dtype: "F32", rows: 1, cols: 4, data: &[0.0, 1.0, 0.0, 1.0], texts: &[], shape: &[] }], expect: &[], refusal: Some("ValueError: fs must be a positive sampling frequency in Hz") },
         ],
     },
     FunctionCase {
@@ -3651,9 +4217,9 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "window_width", value: CaseValue::Str("bogus"), stage: "construct", text: "TypeError: window_width must be an int number of samples, got 'bogus'" }),
         twice: true,
         cases: &[
-            FnCase { source: "checks/native_tests/biomed_check_suite.mojo check_ecg_compare_and_hrv (wfdb Comparitor's walk traced by hand)", values: &[("window_width", CaseValue::Int(10))], arrays: &[FnArray { key: "ref_sample", dtype: "I32", rows: 1, cols: 3, data: &[100.0, 200.0, 300.0] }, FnArray { key: "test_sample", dtype: "I32", rows: 1, cols: 3, data: &[102.0, 205.0, 400.0] }], expect: &[FnExpect { name: "matching_sample_nums", values: &[0.0, 1.0, -1.0], tolerance: 0.0 }, FnExpect { name: "tp", values: &[2.0], tolerance: 0.0 }, FnExpect { name: "fp", values: &[1.0], tolerance: 0.0 }, FnExpect { name: "fn", values: &[1.0], tolerance: 0.0 }, FnExpect { name: "mean_abs_error", values: &[3.5], tolerance: 0.0 }, FnExpect { name: "mean_error", values: &[-3.5], tolerance: 0.0 }], refusal: None },
-            FnCase { source: "wfdb evaluate.py Comparator.compare: a match needs smallest_samp_diff < window_width (strict): |100 - 110| = 10 with window_width 10 is no match", values: &[("window_width", CaseValue::Int(10))], arrays: &[FnArray { key: "ref_sample", dtype: "I32", rows: 1, cols: 1, data: &[100.0] }, FnArray { key: "test_sample", dtype: "I32", rows: 1, cols: 1, data: &[110.0] }], expect: &[FnExpect { name: "matching_sample_nums", values: &[-1.0], tolerance: 0.0 }, FnExpect { name: "tp", values: &[0.0], tolerance: 0.0 }, FnExpect { name: "fp", values: &[1.0], tolerance: 0.0 }, FnExpect { name: "fn", values: &[1.0], tolerance: 0.0 }, FnExpect { name: "sensitivity", values: &[0.0], tolerance: 0.0 }, FnExpect { name: "positive_predictivity", values: &[0.0], tolerance: 0.0 }], refusal: None },
-            FnCase { source: "wfdb evaluate.py Comparator.__init__: a decreasing reference location is refused", values: &[("window_width", CaseValue::Int(10))], arrays: &[FnArray { key: "ref_sample", dtype: "I32", rows: 1, cols: 2, data: &[200.0, 100.0] }, FnArray { key: "test_sample", dtype: "I32", rows: 1, cols: 2, data: &[100.0, 200.0] }], expect: &[], refusal: Some("ValueError: The sample locations must be monotonically increasing") },
+            FnCase { source: "checks/native_tests/biomed_check_suite.mojo check_ecg_compare_and_hrv (wfdb Comparitor's walk traced by hand)", values: &[("window_width", CaseValue::Int(10))], arrays: &[FnArray { key: "ref_sample", dtype: "I32", rows: 1, cols: 3, data: &[100.0, 200.0, 300.0], texts: &[], shape: &[] }, FnArray { key: "test_sample", dtype: "I32", rows: 1, cols: 3, data: &[102.0, 205.0, 400.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "matching_sample_nums", values: &[0.0, 1.0, -1.0], tolerance: 0.0, text: None, dtype: None, shape: None }, FnExpect { name: "tp", values: &[2.0], tolerance: 0.0, text: None, dtype: None, shape: None }, FnExpect { name: "fp", values: &[1.0], tolerance: 0.0, text: None, dtype: None, shape: None }, FnExpect { name: "fn", values: &[1.0], tolerance: 0.0, text: None, dtype: None, shape: None }, FnExpect { name: "mean_abs_error", values: &[3.5], tolerance: 0.0, text: None, dtype: None, shape: None }, FnExpect { name: "mean_error", values: &[-3.5], tolerance: 0.0, text: None, dtype: None, shape: None }], refusal: None },
+            FnCase { source: "wfdb evaluate.py Comparator.compare: a match needs smallest_samp_diff < window_width (strict): |100 - 110| = 10 with window_width 10 is no match", values: &[("window_width", CaseValue::Int(10))], arrays: &[FnArray { key: "ref_sample", dtype: "I32", rows: 1, cols: 1, data: &[100.0], texts: &[], shape: &[] }, FnArray { key: "test_sample", dtype: "I32", rows: 1, cols: 1, data: &[110.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "matching_sample_nums", values: &[-1.0], tolerance: 0.0, text: None, dtype: None, shape: None }, FnExpect { name: "tp", values: &[0.0], tolerance: 0.0, text: None, dtype: None, shape: None }, FnExpect { name: "fp", values: &[1.0], tolerance: 0.0, text: None, dtype: None, shape: None }, FnExpect { name: "fn", values: &[1.0], tolerance: 0.0, text: None, dtype: None, shape: None }, FnExpect { name: "sensitivity", values: &[0.0], tolerance: 0.0, text: None, dtype: None, shape: None }, FnExpect { name: "positive_predictivity", values: &[0.0], tolerance: 0.0, text: None, dtype: None, shape: None }], refusal: None },
+            FnCase { source: "wfdb evaluate.py Comparator.__init__: a decreasing reference location is refused", values: &[("window_width", CaseValue::Int(10))], arrays: &[FnArray { key: "ref_sample", dtype: "I32", rows: 1, cols: 2, data: &[200.0, 100.0], texts: &[], shape: &[] }, FnArray { key: "test_sample", dtype: "I32", rows: 1, cols: 2, data: &[100.0, 200.0], texts: &[], shape: &[] }], expect: &[], refusal: Some("ValueError: The sample locations must be monotonically increasing") },
         ],
     },
     FunctionCase {
@@ -3665,8 +4231,8 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "fs", value: CaseValue::Str("bogus"), stage: "construct", text: "TypeError: fs must be a number or None, got 'bogus'" }),
         twice: true,
         cases: &[
-            FnCase { source: "checks/native_tests/biomed_check_suite.mojo check_ecg_compare_and_hrv (wfdb calc_rr keeps rr > min_rr and rr < max_rr: RR 1.0, 1.0, 1.1, 0.9 s)", values: &[("fs", CaseValue::Float(100.0)), ("min_rr", CaseValue::Float(0.95)), ("max_rr", CaseValue::Float(1.05)), ("rr_units", CaseValue::Str("seconds"))], arrays: &[FnArray { key: "qrs_locs", dtype: "I32", rows: 1, cols: 5, data: &[0.0, 100.0, 200.0, 310.0, 400.0] }], expect: &[FnExpect { name: "counts", values: &[2.0], tolerance: 0.0 }], refusal: None },
-            FnCase { source: "wfdb hr.py calc_rr `rr = rr[rr > min_rr]` (exclusive): RR 1.0, 1.0, 1.1, 0.9 s with min_rr 1.0 keeps only 1.1 (the two intervals equal to the bound are dropped)", values: &[("fs", CaseValue::Float(100.0)), ("min_rr", CaseValue::Float(1.0)), ("rr_units", CaseValue::Str("seconds"))], arrays: &[FnArray { key: "qrs_locs", dtype: "I32", rows: 1, cols: 5, data: &[0.0, 100.0, 200.0, 310.0, 400.0] }], expect: &[FnExpect { name: "counts", values: &[1.0], tolerance: 0.0 }], refusal: None },
+            FnCase { source: "checks/native_tests/biomed_check_suite.mojo check_ecg_compare_and_hrv (wfdb calc_rr keeps rr > min_rr and rr < max_rr: RR 1.0, 1.0, 1.1, 0.9 s)", values: &[("fs", CaseValue::Float(100.0)), ("min_rr", CaseValue::Float(0.95)), ("max_rr", CaseValue::Float(1.05)), ("rr_units", CaseValue::Str("seconds"))], arrays: &[FnArray { key: "qrs_locs", dtype: "I32", rows: 1, cols: 5, data: &[0.0, 100.0, 200.0, 310.0, 400.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "counts", values: &[2.0], tolerance: 0.0, text: None, dtype: None, shape: None }], refusal: None },
+            FnCase { source: "wfdb hr.py calc_rr `rr = rr[rr > min_rr]` (exclusive): RR 1.0, 1.0, 1.1, 0.9 s with min_rr 1.0 keeps only 1.1 (the two intervals equal to the bound are dropped)", values: &[("fs", CaseValue::Float(100.0)), ("min_rr", CaseValue::Float(1.0)), ("rr_units", CaseValue::Str("seconds"))], arrays: &[FnArray { key: "qrs_locs", dtype: "I32", rows: 1, cols: 5, data: &[0.0, 100.0, 200.0, 310.0, 400.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "counts", values: &[1.0], tolerance: 0.0, text: None, dtype: None, shape: None }], refusal: None },
         ],
     },
     FunctionCase {
@@ -3678,7 +4244,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "fs", value: CaseValue::Str("bogus"), stage: "construct", text: "TypeError: fs must be a number or None, got 'bogus'" }),
         twice: true,
         cases: &[
-            FnCase { source: "wfdb hr.py calc_mean_hr: `if not len(rr): return 0` after the bounds (rr 1.0 s, max_rr 0.5 drops it)", values: &[("max_rr", CaseValue::Float(0.5)), ("rr_units", CaseValue::Str("seconds"))], arrays: &[FnArray { key: "rr", dtype: "F64", rows: 1, cols: 1, data: &[1.0] }], expect: &[FnExpect { name: "mean_hr", values: &[0.0], tolerance: 0.0 }], refusal: None },
+            FnCase { source: "wfdb hr.py calc_mean_hr: `if not len(rr): return 0` after the bounds (rr 1.0 s, max_rr 0.5 drops it)", values: &[("max_rr", CaseValue::Float(0.5)), ("rr_units", CaseValue::Str("seconds"))], arrays: &[FnArray { key: "rr", dtype: "F64", rows: 1, cols: 1, data: &[1.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "mean_hr", values: &[0.0], tolerance: 0.0, text: None, dtype: None, shape: None }], refusal: None },
         ],
     },
     FunctionCase {
@@ -3690,7 +4256,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "fs", value: CaseValue::Str("bogus"), stage: "construct", text: "TypeError: fs must be a number, got 'bogus'" }),
         twice: true,
         cases: &[
-            FnCase { source: "checks/native_tests/biomed_check_suite.mojo check_ecg_compare_and_hrv (RR 1000, 1000, 1100, 900 ms)", values: &[("fs", CaseValue::Float(100.0))], arrays: &[FnArray { key: "qrs_locs", dtype: "I32", rows: 1, cols: 5, data: &[0.0, 100.0, 200.0, 310.0, 400.0] }], expect: &[FnExpect { name: "mean_nn", values: &[1000.0], tolerance: 1e-12 }, FnExpect { name: "sdnn", values: &[81.64965809277261], tolerance: 1e-12 }, FnExpect { name: "rmssd", values: &[129.09944487358058], tolerance: 1e-12 }, FnExpect { name: "pnn50", values: &[66.66666666666667], tolerance: 1e-12 }, FnExpect { name: "mean_hr", values: &[60.0], tolerance: 1e-12 }], refusal: None },
+            FnCase { source: "checks/native_tests/biomed_check_suite.mojo check_ecg_compare_and_hrv (RR 1000, 1000, 1100, 900 ms)", values: &[("fs", CaseValue::Float(100.0))], arrays: &[FnArray { key: "qrs_locs", dtype: "I32", rows: 1, cols: 5, data: &[0.0, 100.0, 200.0, 310.0, 400.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "mean_nn", values: &[1000.0], tolerance: 1e-12, text: None, dtype: None, shape: None }, FnExpect { name: "sdnn", values: &[81.64965809277261], tolerance: 1e-12, text: None, dtype: None, shape: None }, FnExpect { name: "rmssd", values: &[129.09944487358058], tolerance: 1e-12, text: None, dtype: None, shape: None }, FnExpect { name: "pnn50", values: &[66.66666666666667], tolerance: 1e-12, text: None, dtype: None, shape: None }, FnExpect { name: "mean_hr", values: &[60.0], tolerance: 1e-12, text: None, dtype: None, shape: None }], refusal: None },
         ],
     },
     FunctionCase {
@@ -3702,7 +4268,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: None,
         twice: true,
         cases: &[
-            FnCase { source: "lifelines utils.to_long_format: start 0, stop the duration (lifelines/utils/__init__.py to_long_format)", values: &[], arrays: &[FnArray { key: "durations", dtype: "F64", rows: 3, cols: 0, data: &[5.0, 2.5, 9.0] }], expect: &[FnExpect { name: "start", values: &[0.0, 0.0, 0.0], tolerance: 0.0 }, FnExpect { name: "stop", values: &[5.0, 2.5, 9.0], tolerance: 0.0 }], refusal: None },
+            FnCase { source: "lifelines utils.to_long_format: start 0, stop the duration (lifelines/utils/__init__.py to_long_format)", values: &[], arrays: &[FnArray { key: "durations", dtype: "F64", rows: 3, cols: 0, data: &[5.0, 2.5, 9.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "start", values: &[0.0, 0.0, 0.0], tolerance: 0.0, text: None, dtype: None, shape: None }, FnExpect { name: "stop", values: &[5.0, 2.5, 9.0], tolerance: 0.0, text: None, dtype: None, shape: None }], refusal: None },
         ],
     },
     FunctionCase {
@@ -3754,7 +4320,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: None,
         twice: true,
         cases: &[
-            FnCase { source: "checks/native_tests/biomed_check_suite.mojo check_tv_concordance (2 concordant of 5 comparable pairs)", values: &[], arrays: &[FnArray { key: "start", dtype: "F64", rows: 4, cols: 0, data: &[0.0, 0.0, 0.0, 4.0] }, FnArray { key: "stop", dtype: "F64", rows: 4, cols: 0, data: &[5.0, 8.0, 3.0, 8.0] }, FnArray { key: "event", dtype: "F64", rows: 4, cols: 0, data: &[1.0, 0.0, 1.0, 1.0] }, FnArray { key: "predicted_scores", dtype: "F64", rows: 4, cols: 0, data: &[2.0, 1.0, 0.0, 3.0] }], expect: &[FnExpect { name: "concordance_index", values: &[0.4], tolerance: 0.0 }], refusal: None },
+            FnCase { source: "checks/native_tests/biomed_check_suite.mojo check_tv_concordance (2 concordant of 5 comparable pairs)", values: &[], arrays: &[FnArray { key: "start", dtype: "F64", rows: 4, cols: 0, data: &[0.0, 0.0, 0.0, 4.0], texts: &[], shape: &[] }, FnArray { key: "stop", dtype: "F64", rows: 4, cols: 0, data: &[5.0, 8.0, 3.0, 8.0], texts: &[], shape: &[] }, FnArray { key: "event", dtype: "F64", rows: 4, cols: 0, data: &[1.0, 0.0, 1.0, 1.0], texts: &[], shape: &[] }, FnArray { key: "predicted_scores", dtype: "F64", rows: 4, cols: 0, data: &[2.0, 1.0, 0.0, 3.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "concordance_index", values: &[0.4], tolerance: 0.0, text: None, dtype: None, shape: None }], refusal: None },
         ],
     },
     FunctionCase {
@@ -3776,7 +4342,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "p_model", value: CaseValue::Int(3), stage: "", text: "TypeError: compute_propensity_score: p_model must be None or a mojolearn LogisticRegressionPropensityModel (got int)" }),
         twice: true,
         cases: &[
-            FnCase { source: "bindings/causal_ipw_door.mojo:169-171 (calibrate_p=True refused after the class check, before the arrays are admitted)", values: &[("calibrate_p", CaseValue::Bool(true))], arrays: &[FnArray { key: "X", dtype: "F64", rows: 4, cols: 1, data: &[0.0, 1.0, 2.0, 3.0] }, FnArray { key: "treatment", dtype: "I64", rows: 4, cols: 0, data: &[0.0, 1.0, 0.0, 1.0] }], expect: &[], refusal: Some("NotImplementedError: compute_propensity_score: calibrate_p=True (an isotonic calibration of the scores) is not available; pass calibrate_p=False") },
+            FnCase { source: "bindings/causal_ipw_door.mojo:169-171 (calibrate_p=True refused after the class check, before the arrays are admitted)", values: &[("calibrate_p", CaseValue::Bool(true))], arrays: &[FnArray { key: "X", dtype: "F64", rows: 4, cols: 1, data: &[0.0, 1.0, 2.0, 3.0], texts: &[], shape: &[] }, FnArray { key: "treatment", dtype: "I64", rows: 4, cols: 0, data: &[0.0, 1.0, 0.0, 1.0], texts: &[], shape: &[] }], expect: &[], refusal: Some("NotImplementedError: compute_propensity_score: calibrate_p=True (an isotonic calibration of the scores) is not available; pass calibrate_p=False") },
         ],
     },
     FunctionCase {
@@ -3788,7 +4354,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "method", value: CaseValue::Str("bogus"), stage: "", text: "ValueError: trim_propensity: method must be 'crump' or 'bounds'" }),
         twice: true,
         cases: &[
-            FnCase { source: "bindings/mojolearn/causal.py:250-253 docstring; the band edges are inclusive (:230): 0.02 and 0.97 outside [0.1, 0.9]", values: &[("method", CaseValue::Str("bounds")), ("bounds", CaseValue::Numbers(&[0.1, 0.9]))], arrays: &[FnArray { key: "propensity", dtype: "F64", rows: 5, cols: 0, data: &[0.02, 0.4, 0.5, 0.6, 0.97] }], expect: &[FnExpect { name: "keep", values: &[0.0, 1.0, 1.0, 1.0, 0.0], tolerance: 0.0 }, FnExpect { name: "band", values: &[0.1, 0.9], tolerance: 0.0 }], refusal: None },
+            FnCase { source: "bindings/mojolearn/causal.py:250-253 docstring; the band edges are inclusive (:230): 0.02 and 0.97 outside [0.1, 0.9]", values: &[("method", CaseValue::Str("bounds")), ("bounds", CaseValue::Numbers(&[0.1, 0.9]))], arrays: &[FnArray { key: "propensity", dtype: "F64", rows: 5, cols: 0, data: &[0.02, 0.4, 0.5, 0.6, 0.97], texts: &[], shape: &[] }], expect: &[FnExpect { name: "keep", values: &[0.0, 1.0, 1.0, 1.0, 0.0], tolerance: 0.0, text: None, dtype: None, shape: None }, FnExpect { name: "band", values: &[0.1, 0.9], tolerance: 0.0, text: None, dtype: None, shape: None }], refusal: None },
         ],
     },
     FunctionCase {
@@ -3800,7 +4366,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "device", value: CaseValue::Str("tpu"), stage: "", text: "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'" }),
         twice: true,
         cases: &[
-            FnCase { source: "bindings/mojolearn/causal.py:298-303 docstring (n_outside_support 2) and the definitions of :262-275 by hand: control scores [0.2, 0.6], treated [0.3, 0.7]; support [0.3, 0.6]; ESS (sum w)^2 / sum w^2 with w = 1 / (1 - e) (control) = [1.25, 2.5] -> 1.8 and w = 1 / e (treated) = [10/3, 10/7] -> 10000 / 5800", values: &[], arrays: &[FnArray { key: "treatment", dtype: "I64", rows: 4, cols: 0, data: &[0.0, 1.0, 0.0, 1.0] }, FnArray { key: "propensity", dtype: "F64", rows: 4, cols: 0, data: &[0.2, 0.3, 0.6, 0.7] }], expect: &[FnExpect { name: "n_outside_support", values: &[2.0], tolerance: 0.0 }, FnExpect { name: "propensity_min", values: &[0.2, 0.3], tolerance: 0.0 }, FnExpect { name: "propensity_max", values: &[0.6, 0.7], tolerance: 0.0 }, FnExpect { name: "common_support", values: &[0.3, 0.6], tolerance: 0.0 }, FnExpect { name: "propensity_mean", values: &[0.4, 0.5], tolerance: 1e-12 }, FnExpect { name: "effective_sample_size", values: &[1.8, 1.7241379310344827], tolerance: 1e-12 }], refusal: None },
+            FnCase { source: "bindings/mojolearn/causal.py:298-303 docstring (n_outside_support 2) and the definitions of :262-275 by hand: control scores [0.2, 0.6], treated [0.3, 0.7]; support [0.3, 0.6]; ESS (sum w)^2 / sum w^2 with w = 1 / (1 - e) (control) = [1.25, 2.5] -> 1.8 and w = 1 / e (treated) = [10/3, 10/7] -> 10000 / 5800", values: &[], arrays: &[FnArray { key: "treatment", dtype: "I64", rows: 4, cols: 0, data: &[0.0, 1.0, 0.0, 1.0], texts: &[], shape: &[] }, FnArray { key: "propensity", dtype: "F64", rows: 4, cols: 0, data: &[0.2, 0.3, 0.6, 0.7], texts: &[], shape: &[] }], expect: &[FnExpect { name: "n_outside_support", values: &[2.0], tolerance: 0.0, text: None, dtype: None, shape: None }, FnExpect { name: "propensity_min", values: &[0.2, 0.3], tolerance: 0.0, text: None, dtype: None, shape: None }, FnExpect { name: "propensity_max", values: &[0.6, 0.7], tolerance: 0.0, text: None, dtype: None, shape: None }, FnExpect { name: "common_support", values: &[0.3, 0.6], tolerance: 0.0, text: None, dtype: None, shape: None }, FnExpect { name: "propensity_mean", values: &[0.4, 0.5], tolerance: 1e-12, text: None, dtype: None, shape: None }, FnExpect { name: "effective_sample_size", values: &[1.8, 1.7241379310344827], tolerance: 1e-12, text: None, dtype: None, shape: None }], refusal: None },
         ],
     },
     FunctionCase {
@@ -3812,7 +4378,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "device", value: CaseValue::Str("tpu"), stage: "", text: "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'" }),
         twice: true,
         cases: &[
-            FnCase { source: "causal/uplift.mojo:7-16 (scikit-uplift's uplift_curve) by hand: rows ordered by uplift [0.9, 0.8, 0.7, 0.6]; (y_t / n_t - y_c / n_c) k at k = 1..4: 1, (1/2) 2, (1/2 - 1) 3, (1/2 - 1/2) 4; the curve starts at (0, 0)", values: &[], arrays: &[FnArray { key: "y_true", dtype: "F64", rows: 4, cols: 0, data: &[1.0, 0.0, 1.0, 0.0] }, FnArray { key: "uplift", dtype: "F64", rows: 4, cols: 0, data: &[0.9, 0.8, 0.7, 0.6] }, FnArray { key: "treatment", dtype: "I64", rows: 4, cols: 0, data: &[1.0, 1.0, 0.0, 0.0] }], expect: &[FnExpect { name: "x", values: &[0.0, 1.0, 2.0, 3.0, 4.0], tolerance: 0.0 }, FnExpect { name: "y", values: &[0.0, 1.0, 1.0, -1.5, 0.0], tolerance: 0.0 }], refusal: None },
+            FnCase { source: "causal/uplift.mojo:7-16 (scikit-uplift's uplift_curve) by hand: rows ordered by uplift [0.9, 0.8, 0.7, 0.6]; (y_t / n_t - y_c / n_c) k at k = 1..4: 1, (1/2) 2, (1/2 - 1) 3, (1/2 - 1/2) 4; the curve starts at (0, 0)", values: &[], arrays: &[FnArray { key: "y_true", dtype: "F64", rows: 4, cols: 0, data: &[1.0, 0.0, 1.0, 0.0], texts: &[], shape: &[] }, FnArray { key: "uplift", dtype: "F64", rows: 4, cols: 0, data: &[0.9, 0.8, 0.7, 0.6], texts: &[], shape: &[] }, FnArray { key: "treatment", dtype: "I64", rows: 4, cols: 0, data: &[1.0, 1.0, 0.0, 0.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "x", values: &[0.0, 1.0, 2.0, 3.0, 4.0], tolerance: 0.0, text: None, dtype: None, shape: None }, FnExpect { name: "y", values: &[0.0, 1.0, 1.0, -1.5, 0.0], tolerance: 0.0, text: None, dtype: None, shape: None }], refusal: None },
         ],
     },
     FunctionCase {
@@ -3824,7 +4390,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "device", value: CaseValue::Str("tpu"), stage: "", text: "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'" }),
         twice: true,
         cases: &[
-            FnCase { source: "causal/uplift.mojo:15 (scikit-uplift's qini_curve) by hand: y_t - y_c n_t / n_c at k = 1..4: 1, 1, 1 - 1 (2 / 1), 1 - 1 (2 / 2)", values: &[], arrays: &[FnArray { key: "y_true", dtype: "F64", rows: 4, cols: 0, data: &[1.0, 0.0, 1.0, 0.0] }, FnArray { key: "uplift", dtype: "F64", rows: 4, cols: 0, data: &[0.9, 0.8, 0.7, 0.6] }, FnArray { key: "treatment", dtype: "I64", rows: 4, cols: 0, data: &[1.0, 1.0, 0.0, 0.0] }], expect: &[FnExpect { name: "x", values: &[0.0, 1.0, 2.0, 3.0, 4.0], tolerance: 0.0 }, FnExpect { name: "y", values: &[0.0, 1.0, 1.0, -1.0, 0.0], tolerance: 0.0 }], refusal: None },
+            FnCase { source: "causal/uplift.mojo:15 (scikit-uplift's qini_curve) by hand: y_t - y_c n_t / n_c at k = 1..4: 1, 1, 1 - 1 (2 / 1), 1 - 1 (2 / 2)", values: &[], arrays: &[FnArray { key: "y_true", dtype: "F64", rows: 4, cols: 0, data: &[1.0, 0.0, 1.0, 0.0], texts: &[], shape: &[] }, FnArray { key: "uplift", dtype: "F64", rows: 4, cols: 0, data: &[0.9, 0.8, 0.7, 0.6], texts: &[], shape: &[] }, FnArray { key: "treatment", dtype: "I64", rows: 4, cols: 0, data: &[1.0, 1.0, 0.0, 0.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "x", values: &[0.0, 1.0, 2.0, 3.0, 4.0], tolerance: 0.0, text: None, dtype: None, shape: None }, FnExpect { name: "y", values: &[0.0, 1.0, 1.0, -1.0, 0.0], tolerance: 0.0, text: None, dtype: None, shape: None }], refusal: None },
         ],
     },
     FunctionCase {
@@ -3836,7 +4402,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "device", value: CaseValue::Str("tpu"), stage: "", text: "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'" }),
         twice: true,
         cases: &[
-            FnCase { source: "causal/uplift.mojo:18-19 by hand: control responders 1, treated non-responders 1, so the ranking is 2 (y == t) + t = [3, 1, 0, 2]; the uplift curve of that order: 1, 2, 1.5, 0", values: &[], arrays: &[FnArray { key: "y_true", dtype: "F64", rows: 4, cols: 0, data: &[1.0, 0.0, 1.0, 0.0] }, FnArray { key: "treatment", dtype: "I64", rows: 4, cols: 0, data: &[1.0, 1.0, 0.0, 0.0] }], expect: &[FnExpect { name: "x", values: &[0.0, 1.0, 2.0, 3.0, 4.0], tolerance: 0.0 }, FnExpect { name: "y", values: &[0.0, 1.0, 2.0, 1.5, 0.0], tolerance: 0.0 }], refusal: None },
+            FnCase { source: "causal/uplift.mojo:18-19 by hand: control responders 1, treated non-responders 1, so the ranking is 2 (y == t) + t = [3, 1, 0, 2]; the uplift curve of that order: 1, 2, 1.5, 0", values: &[], arrays: &[FnArray { key: "y_true", dtype: "F64", rows: 4, cols: 0, data: &[1.0, 0.0, 1.0, 0.0], texts: &[], shape: &[] }, FnArray { key: "treatment", dtype: "I64", rows: 4, cols: 0, data: &[1.0, 1.0, 0.0, 0.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "x", values: &[0.0, 1.0, 2.0, 3.0, 4.0], tolerance: 0.0, text: None, dtype: None, shape: None }, FnExpect { name: "y", values: &[0.0, 1.0, 2.0, 1.5, 0.0], tolerance: 0.0, text: None, dtype: None, shape: None }], refusal: None },
         ],
     },
     FunctionCase {
@@ -3848,7 +4414,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "device", value: CaseValue::Str("tpu"), stage: "", text: "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'" }),
         twice: true,
         cases: &[
-            FnCase { source: "causal/uplift.mojo:19-20 by hand (negative_effect True): (0, 0), (sum_t y, sum_t y) = (1, 1), (n, r) with r = 1 - 2 (1 / 2) = 0", values: &[], arrays: &[FnArray { key: "y_true", dtype: "F64", rows: 4, cols: 0, data: &[1.0, 0.0, 1.0, 0.0] }, FnArray { key: "treatment", dtype: "I64", rows: 4, cols: 0, data: &[1.0, 1.0, 0.0, 0.0] }], expect: &[FnExpect { name: "x", values: &[0.0, 1.0, 4.0], tolerance: 0.0 }, FnExpect { name: "y", values: &[0.0, 1.0, 0.0], tolerance: 0.0 }], refusal: None },
+            FnCase { source: "causal/uplift.mojo:19-20 by hand (negative_effect True): (0, 0), (sum_t y, sum_t y) = (1, 1), (n, r) with r = 1 - 2 (1 / 2) = 0", values: &[], arrays: &[FnArray { key: "y_true", dtype: "F64", rows: 4, cols: 0, data: &[1.0, 0.0, 1.0, 0.0], texts: &[], shape: &[] }, FnArray { key: "treatment", dtype: "I64", rows: 4, cols: 0, data: &[1.0, 1.0, 0.0, 0.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "x", values: &[0.0, 1.0, 4.0], tolerance: 0.0, text: None, dtype: None, shape: None }, FnExpect { name: "y", values: &[0.0, 1.0, 0.0], tolerance: 0.0, text: None, dtype: None, shape: None }], refusal: None },
         ],
     },
     FunctionCase {
@@ -3860,7 +4426,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "device", value: CaseValue::Str("tpu"), stage: "", text: "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'" }),
         twice: true,
         cases: &[
-            FnCase { source: "causal/uplift.mojo:22-24 by hand: trapezoid areas 0.5 (the uplift curve of this file's uplift_curve case) and 4.5 (its perfect curve), baseline 0 (the perfect curve ends at (4, 0)): 0.5 / 4.5", values: &[], arrays: &[FnArray { key: "y_true", dtype: "F64", rows: 4, cols: 0, data: &[1.0, 0.0, 1.0, 0.0] }, FnArray { key: "uplift", dtype: "F64", rows: 4, cols: 0, data: &[0.9, 0.8, 0.7, 0.6] }, FnArray { key: "treatment", dtype: "I64", rows: 4, cols: 0, data: &[1.0, 1.0, 0.0, 0.0] }], expect: &[FnExpect { name: "score", values: &[0.1111111111111111], tolerance: 1e-12 }], refusal: None },
+            FnCase { source: "causal/uplift.mojo:22-24 by hand: trapezoid areas 0.5 (the uplift curve of this file's uplift_curve case) and 4.5 (its perfect curve), baseline 0 (the perfect curve ends at (4, 0)): 0.5 / 4.5", values: &[], arrays: &[FnArray { key: "y_true", dtype: "F64", rows: 4, cols: 0, data: &[1.0, 0.0, 1.0, 0.0], texts: &[], shape: &[] }, FnArray { key: "uplift", dtype: "F64", rows: 4, cols: 0, data: &[0.9, 0.8, 0.7, 0.6], texts: &[], shape: &[] }, FnArray { key: "treatment", dtype: "I64", rows: 4, cols: 0, data: &[1.0, 1.0, 0.0, 0.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "score", values: &[0.1111111111111111], tolerance: 1e-12, text: None, dtype: None, shape: None }], refusal: None },
         ],
     },
     FunctionCase {
@@ -3872,7 +4438,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "device", value: CaseValue::Str("tpu"), stage: "", text: "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'" }),
         twice: true,
         cases: &[
-            FnCase { source: "causal/uplift.mojo:22-24 by hand: areas 1.0 (the Qini curve of the qini_curve case) and 2.0 (the perfect Qini curve, negative_effect True), baseline 0: 1 / 2", values: &[], arrays: &[FnArray { key: "y_true", dtype: "F64", rows: 4, cols: 0, data: &[1.0, 0.0, 1.0, 0.0] }, FnArray { key: "uplift", dtype: "F64", rows: 4, cols: 0, data: &[0.9, 0.8, 0.7, 0.6] }, FnArray { key: "treatment", dtype: "I64", rows: 4, cols: 0, data: &[1.0, 1.0, 0.0, 0.0] }], expect: &[FnExpect { name: "score", values: &[0.5], tolerance: 1e-12 }], refusal: None },
+            FnCase { source: "causal/uplift.mojo:22-24 by hand: areas 1.0 (the Qini curve of the qini_curve case) and 2.0 (the perfect Qini curve, negative_effect True), baseline 0: 1 / 2", values: &[], arrays: &[FnArray { key: "y_true", dtype: "F64", rows: 4, cols: 0, data: &[1.0, 0.0, 1.0, 0.0], texts: &[], shape: &[] }, FnArray { key: "uplift", dtype: "F64", rows: 4, cols: 0, data: &[0.9, 0.8, 0.7, 0.6], texts: &[], shape: &[] }, FnArray { key: "treatment", dtype: "I64", rows: 4, cols: 0, data: &[1.0, 1.0, 0.0, 0.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "score", values: &[0.5], tolerance: 1e-12, text: None, dtype: None, shape: None }], refusal: None },
         ],
     },
     FunctionCase {
@@ -3883,7 +4449,9 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         owes_case: false,
         refusal: None,
         twice: true,
-        cases: &[],
+        cases: &[
+            FnCase { source: "bindings/mojolearn/chem.py:63-66 (the docstring's example: read_smiles(['CCO', 'c1ccccc1']) has n_molecules 2 and atom_ptr [0, 3, 9]); bond_ptr [0, 2, 8] (ethanol's two bonds, benzene's six ring bonds) by the same definition (chem.py:47-50)", values: &[], arrays: &[FnArray { key: "smiles", dtype: "TEXT", rows: 2, cols: 13, data: &[], texts: &["CCO", "c1ccccc1"], shape: &[] }], expect: &[FnExpect { name: "n_molecules", values: &[2.0], tolerance: 0.0, text: None, dtype: None, shape: None }, FnExpect { name: "atom_ptr", values: &[0.0, 3.0, 9.0], tolerance: 0.0, text: None, dtype: None, shape: None }, FnExpect { name: "bond_ptr", values: &[0.0, 2.0, 8.0], tolerance: 0.0, text: None, dtype: None, shape: None }, FnExpect { name: "atomic_num", values: &[6.0, 6.0, 8.0, 6.0, 6.0, 6.0, 6.0, 6.0, 6.0], tolerance: 0.0, text: None, dtype: None, shape: None }], refusal: None },
+        ],
     },
     FunctionCase {
         path: "chem.morgan_fingerprint",
@@ -3893,7 +4461,9 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         owes_case: false,
         refusal: Some(Refusal { param: "radius", value: CaseValue::Bool(true), stage: "", text: "TypeError: morgan_fingerprint: radius must be an integer, got a bool" }),
         twice: true,
-        cases: &[],
+        cases: &[
+            FnCase { source: "chem/door_run.mojo:24-26 (chem_check_radius: 0 .. 16)", values: &[("radius", CaseValue::Int(17))], arrays: &[FnArray { key: "molecules", dtype: "TEXT", rows: 1, cols: 4, data: &[], texts: &["CCO"], shape: &[] }], expect: &[], refusal: Some("ValueError: morgan_fingerprint: radius must be between 0 and 16, got 17") },
+        ],
     },
     FunctionCase {
         path: "chem.path_fingerprint",
@@ -3903,7 +4473,9 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         owes_case: false,
         refusal: Some(Refusal { param: "max_path", value: CaseValue::Float(5.0), stage: "", text: "TypeError: 'float' object cannot be interpreted as an integer" }),
         twice: true,
-        cases: &[],
+        cases: &[
+            FnCase { source: "bindings/chem_door.mojo:345-346 (branched_paths=True refused in the door's words)", values: &[("branched_paths", CaseValue::Bool(true))], arrays: &[FnArray { key: "molecules", dtype: "TEXT", rows: 1, cols: 4, data: &[], texts: &["CCO"], shape: &[] }], expect: &[], refusal: Some("ValueError: path_fingerprint: branched_paths=True is not supported; use branched_paths=False (linear paths)") },
+        ],
     },
     FunctionCase {
         path: "chem.molecular_descriptors",
@@ -3913,7 +4485,10 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         owes_case: false,
         refusal: Some(Refusal { param: "device", value: CaseValue::Str("tpu"), stage: "", text: "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'" }),
         twice: true,
-        cases: &[],
+        cases: &[
+            FnCase { source: "bindings/mojolearn/chem.py:184-187 (the docstring's call) with RDKit's definitions (chem.py:162-167): aspirin C9H8O4 has 13 heavy atoms and one H donor (the carboxylic OH)", values: &[], arrays: &[FnArray { key: "molecules", dtype: "TEXT", rows: 1, cols: 22, data: &[], texts: &["CC(=O)Oc1ccccc1C(=O)O"], shape: &[] }, FnArray { key: "names", dtype: "TEXT", rows: 2, cols: 26, data: &[], texts: &["HeavyAtomCount", "NumHDonors"], shape: &[] }], expect: &[FnExpect { name: "values", values: &[13.0, 1.0], tolerance: 0.0, text: None, dtype: None, shape: None }], refusal: None },
+            FnCase { source: "chem/door_run.mojo:83-92 (chem_descriptor_column: an unknown name)", values: &[], arrays: &[FnArray { key: "molecules", dtype: "TEXT", rows: 1, cols: 4, data: &[], texts: &["CCO"], shape: &[] }, FnArray { key: "names", dtype: "TEXT", rows: 1, cols: 6, data: &[], texts: &["LogP2"], shape: &[] }], expect: &[], refusal: Some("ValueError: molecular_descriptors: unknown descriptor 'LogP2'; the names are those of DESCRIPTOR_NAMES") },
+        ],
     },
     FunctionCase {
         path: "chem.butina_clustering",
@@ -3923,7 +4498,9 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         owes_case: false,
         refusal: Some(Refusal { param: "metric", value: CaseValue::Int(1), stage: "", text: "TypeError: butina_clustering: metric must be a string" }),
         twice: true,
-        cases: &[],
+        cases: &[
+            FnCase { source: "bindings/mojolearn/chem.py:195-198 (Butina's rule) on packed bytes 0xF0, 0xF0, 0x0F: rows 0 and 1 are at Tanimoto distance 0, row 2 at distance 1 from both; at dist_thresh 0.5 rows 0 and 1 have one neighbour each, the higher index first opens (1, 0), then (2)", values: &[("dist_thresh", CaseValue::Float(0.5))], arrays: &[FnArray { key: "fingerprints", dtype: "U8", rows: 3, cols: 1, data: &[240.0, 240.0, 15.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "members", values: &[1.0, 0.0, 2.0], tolerance: 0.0, text: None, dtype: None, shape: None }, FnExpect { name: "offsets", values: &[0.0, 2.0, 3.0], tolerance: 0.0, text: None, dtype: None, shape: None }], refusal: None },
+        ],
     },
     FunctionCase {
         path: "chem.maxmin_pick",
@@ -3933,7 +4510,10 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         owes_case: false,
         refusal: Some(Refusal { param: "seed", value: CaseValue::Bool(true), stage: "", text: "TypeError: maxmin_pick: seed must be an integer, got a bool" }),
         twice: true,
-        cases: &[],
+        cases: &[
+            FnCase { source: "bindings/mojolearn/chem.py:231-233 (MaxMin's rule) on packed bytes 0xF0, 0xF0, 0x0F with first_picks (0,): row 2 is at distance 1 from row 0, row 1 at distance 0, so the second pick is 2", values: &[("pick_size", CaseValue::Int(2)), ("first_picks", CaseValue::Integers(&[0]))], arrays: &[FnArray { key: "fingerprints", dtype: "U8", rows: 3, cols: 1, data: &[240.0, 240.0, 15.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "picks", values: &[0.0, 2.0], tolerance: 0.0, text: None, dtype: None, shape: None }], refusal: None },
+            FnCase { source: "chem/door_run.mojo:51-54 (chem_check_pick_size)", values: &[("pick_size", CaseValue::Int(4))], arrays: &[FnArray { key: "fingerprints", dtype: "U8", rows: 3, cols: 1, data: &[240.0, 240.0, 15.0], texts: &[], shape: &[] }], expect: &[], refusal: Some("ValueError: maxmin_pick: pick_size must be between 0 and the number of fingerprints (3), got 4") },
+        ],
     },
     FunctionCase {
         path: "conformal.split_conformal_interval",
@@ -3944,7 +4524,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "conformity_score", value: CaseValue::Str("bogus"), stage: "", text: "ValueError: split_conformal_interval: conformity_score must be one of 'absolute', 'residual_normalized', got 'bogus'" }),
         twice: true,
         cases: &[
-            FnCase { source: "bindings/mojolearn/conformal.py:80-85 docstring: scores |y - y_pred| = [0.5, 0, 1, 1], k = ceil(5 * 0.5) = 3, q = 1.0, [10 - 1, 10 + 1] (MAPIE 1.6.0 fixture: checks/oracle_fixtures/conformal/split_conformal_interval.oracle)", values: &[("confidence_level", CaseValue::Float(0.5))], arrays: &[FnArray { key: "y_pred", dtype: "F64", rows: 1, cols: 0, data: &[10.0] }, FnArray { key: "y_conformalize", dtype: "F64", rows: 4, cols: 0, data: &[1.0, 2.0, 3.0, 4.0] }, FnArray { key: "y_pred_conformalize", dtype: "F64", rows: 4, cols: 0, data: &[1.5, 2.0, 2.0, 5.0] }], expect: &[FnExpect { name: "intervals", values: &[9.0, 11.0], tolerance: 0.0 }], refusal: None },
+            FnCase { source: "bindings/mojolearn/conformal.py:80-85 docstring: scores |y - y_pred| = [0.5, 0, 1, 1], k = ceil(5 * 0.5) = 3, q = 1.0, [10 - 1, 10 + 1] (MAPIE 1.6.0 fixture: checks/oracle_fixtures/conformal/split_conformal_interval.oracle)", values: &[("confidence_level", CaseValue::Float(0.5))], arrays: &[FnArray { key: "y_pred", dtype: "F64", rows: 1, cols: 0, data: &[10.0], texts: &[], shape: &[] }, FnArray { key: "y_conformalize", dtype: "F64", rows: 4, cols: 0, data: &[1.0, 2.0, 3.0, 4.0], texts: &[], shape: &[] }, FnArray { key: "y_pred_conformalize", dtype: "F64", rows: 4, cols: 0, data: &[1.5, 2.0, 2.0, 5.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "intervals", values: &[9.0, 11.0], tolerance: 0.0, text: None, dtype: None, shape: None }], refusal: None },
         ],
     },
     FunctionCase {
@@ -3956,7 +4536,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "conformity_score", value: CaseValue::Str("bogus"), stage: "", text: "ValueError: split_conformal_set: conformity_score must be one of 'lac', 'aps', 'raps', got 'bogus'" }),
         twice: true,
         cases: &[
-            FnCase { source: "bindings/mojolearn/conformal.py:133-140 docstring: LAC scores 1 - p_true = [0.3, 0.4, 0.8], k = ceil(4 * 0.5) = 2, q = 0.4; class 0: 0.35 <= 0.4 in, class 1: 0.65 out", values: &[("confidence_level", CaseValue::Float(0.5))], arrays: &[FnArray { key: "y_pred_proba", dtype: "F64", rows: 1, cols: 2, data: &[0.65, 0.35] }, FnArray { key: "y_conformalize", dtype: "I64", rows: 3, cols: 0, data: &[0.0, 1.0, 1.0] }, FnArray { key: "y_pred_proba_conformalize", dtype: "F64", rows: 3, cols: 2, data: &[0.7, 0.3, 0.4, 0.6, 0.8, 0.2] }], expect: &[FnExpect { name: "sets", values: &[1.0, 0.0], tolerance: 0.0 }], refusal: None },
+            FnCase { source: "bindings/mojolearn/conformal.py:133-140 docstring: LAC scores 1 - p_true = [0.3, 0.4, 0.8], k = ceil(4 * 0.5) = 2, q = 0.4; class 0: 0.35 <= 0.4 in, class 1: 0.65 out", values: &[("confidence_level", CaseValue::Float(0.5))], arrays: &[FnArray { key: "y_pred_proba", dtype: "F64", rows: 1, cols: 2, data: &[0.65, 0.35], texts: &[], shape: &[] }, FnArray { key: "y_conformalize", dtype: "I64", rows: 3, cols: 0, data: &[0.0, 1.0, 1.0], texts: &[], shape: &[] }, FnArray { key: "y_pred_proba_conformalize", dtype: "F64", rows: 3, cols: 2, data: &[0.7, 0.3, 0.4, 0.6, 0.8, 0.2], texts: &[], shape: &[] }], expect: &[FnExpect { name: "sets", values: &[1.0, 0.0], tolerance: 0.0, text: None, dtype: None, shape: None }], refusal: None },
         ],
     },
     FunctionCase {
@@ -3968,7 +4548,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "device", value: CaseValue::Str("tpu"), stage: "", text: "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'" }),
         twice: true,
         cases: &[
-            FnCase { source: "bindings/mojolearn/conformal.py:163-168 docstring: 1.0 in [0, 2], 5.0 not: 1 / 2", values: &[], arrays: &[FnArray { key: "y_true", dtype: "F64", rows: 2, cols: 0, data: &[1.0, 5.0] }, FnArray { key: "y_intervals", dtype: "F64", rows: 2, cols: 2, data: &[0.0, 2.0, 0.0, 2.0] }], expect: &[FnExpect { name: "coverage", values: &[0.5], tolerance: 0.0 }], refusal: None },
+            FnCase { source: "bindings/mojolearn/conformal.py:163-168 docstring: 1.0 in [0, 2], 5.0 not: 1 / 2", values: &[], arrays: &[FnArray { key: "y_true", dtype: "F64", rows: 2, cols: 0, data: &[1.0, 5.0], texts: &[], shape: &[] }, FnArray { key: "y_intervals", dtype: "F64", rows: 2, cols: 2, data: &[0.0, 2.0, 0.0, 2.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "coverage", values: &[0.5], tolerance: 0.0, text: None, dtype: None, shape: None }], refusal: None },
         ],
     },
     FunctionCase {
@@ -3980,7 +4560,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "device", value: CaseValue::Str("tpu"), stage: "", text: "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'" }),
         twice: true,
         cases: &[
-            FnCase { source: "bindings/mojolearn/conformal.py:188-193 docstring: widths 2 and 1, mean 1.5", values: &[], arrays: &[FnArray { key: "y_intervals", dtype: "F64", rows: 2, cols: 2, data: &[0.0, 2.0, 1.0, 2.0] }], expect: &[FnExpect { name: "width", values: &[1.5], tolerance: 0.0 }], refusal: None },
+            FnCase { source: "bindings/mojolearn/conformal.py:188-193 docstring: widths 2 and 1, mean 1.5", values: &[], arrays: &[FnArray { key: "y_intervals", dtype: "F64", rows: 2, cols: 2, data: &[0.0, 2.0, 1.0, 2.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "width", values: &[1.5], tolerance: 0.0, text: None, dtype: None, shape: None }], refusal: None },
         ],
     },
     FunctionCase {
@@ -3991,7 +4571,9 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         owes_case: false,
         refusal: Some(Refusal { param: "device", value: CaseValue::Str("tpu"), stage: "", text: "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'" }),
         twice: true,
-        cases: &[],
+        cases: &[
+            FnCase { source: "bindings/mojolearn/conformal.py:216-222 docstring: class 0 of row 0 in its set, class 1 of row 1 not: 1 / 2", values: &[], arrays: &[FnArray { key: "y_true", dtype: "I64", rows: 2, cols: 0, data: &[0.0, 1.0], texts: &[], shape: &[] }, FnArray { key: "y_pred_set", dtype: "U8", rows: 2, cols: 2, data: &[1.0, 0.0, 1.0, 0.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "coverage", values: &[0.5], tolerance: 0.0, text: None, dtype: None, shape: None }], refusal: None },
+        ],
     },
     FunctionCase {
         path: "conformal.classification_mean_width_score",
@@ -4001,7 +4583,9 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         owes_case: false,
         refusal: Some(Refusal { param: "device", value: CaseValue::Str("tpu"), stage: "", text: "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'" }),
         twice: true,
-        cases: &[],
+        cases: &[
+            FnCase { source: "bindings/mojolearn/conformal.py:242-248 docstring: set sizes 2 and 1, mean 1.5", values: &[], arrays: &[FnArray { key: "y_pred_set", dtype: "U8", rows: 2, cols: 2, data: &[1.0, 1.0, 1.0, 0.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "width", values: &[1.5], tolerance: 0.0, text: None, dtype: None, shape: None }], refusal: None },
+        ],
     },
     FunctionCase {
         path: "conformal.conformal_folds",
@@ -4012,7 +4596,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "n_samples", value: CaseValue::Int(0), stage: "", text: "ValueError: conformal_folds: n_samples must be between 1 and 2**31 - 1" }),
         twice: true,
         cases: &[
-            FnCase { source: "bindings/mojolearn/conformal.py:264 docstring: n_splits -1 is leave-one-out, row i is fold i (no shuffle read: conformal_array_door.mojo:310)", values: &[("n_samples", CaseValue::Int(4)), ("n_splits", CaseValue::Int(-1))], arrays: &[], expect: &[FnExpect { name: "folds", values: &[0.0, 1.0, 2.0, 3.0], tolerance: 0.0 }], refusal: None },
+            FnCase { source: "bindings/mojolearn/conformal.py:264 docstring: n_splits -1 is leave-one-out, row i is fold i (no shuffle read: conformal_array_door.mojo:310)", values: &[("n_samples", CaseValue::Int(4)), ("n_splits", CaseValue::Int(-1))], arrays: &[], expect: &[FnExpect { name: "folds", values: &[0.0, 1.0, 2.0, 3.0], tolerance: 0.0, text: None, dtype: None, shape: None }], refusal: None },
         ],
     },
     FunctionCase {
@@ -4024,7 +4608,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "method", value: CaseValue::Str("bogus"), stage: "", text: "ValueError: cross_conformal_interval: method must be one of 'plus', 'minmax', 'base', got 'bogus'" }),
         twice: true,
         cases: &[
-            FnCase { source: "bindings/mojolearn/conformal.py:322-329 docstring: residuals R = [0.5, 0, 1, 1], mu_-f of the rows [10, 10, 12, 12], k = ceil(5 * 0.5) = 3; CV+ lower the (5 - 3) = 2nd smallest of mu - R = [9.5, 10, 11, 11] = 10, upper the 3rd smallest of mu + R = [10, 10.5, 13, 13] = 13 (MAPIE 1.6.0 fixture: checks/oracle_fixtures/conformal/cross_conformal_interval.oracle)", values: &[("confidence_level", CaseValue::Float(0.5))], arrays: &[FnArray { key: "y_true", dtype: "F64", rows: 4, cols: 0, data: &[1.0, 2.0, 3.0, 4.0] }, FnArray { key: "y_pred_oof", dtype: "F64", rows: 4, cols: 0, data: &[1.5, 2.0, 2.0, 5.0] }, FnArray { key: "folds", dtype: "I64", rows: 4, cols: 0, data: &[0.0, 0.0, 1.0, 1.0] }, FnArray { key: "y_pred_folds", dtype: "F64", rows: 2, cols: 1, data: &[10.0, 12.0] }], expect: &[FnExpect { name: "intervals", values: &[10.0, 13.0], tolerance: 0.0 }], refusal: None },
+            FnCase { source: "bindings/mojolearn/conformal.py:322-329 docstring: residuals R = [0.5, 0, 1, 1], mu_-f of the rows [10, 10, 12, 12], k = ceil(5 * 0.5) = 3; CV+ lower the (5 - 3) = 2nd smallest of mu - R = [9.5, 10, 11, 11] = 10, upper the 3rd smallest of mu + R = [10, 10.5, 13, 13] = 13 (MAPIE 1.6.0 fixture: checks/oracle_fixtures/conformal/cross_conformal_interval.oracle)", values: &[("confidence_level", CaseValue::Float(0.5))], arrays: &[FnArray { key: "y_true", dtype: "F64", rows: 4, cols: 0, data: &[1.0, 2.0, 3.0, 4.0], texts: &[], shape: &[] }, FnArray { key: "y_pred_oof", dtype: "F64", rows: 4, cols: 0, data: &[1.5, 2.0, 2.0, 5.0], texts: &[], shape: &[] }, FnArray { key: "folds", dtype: "I64", rows: 4, cols: 0, data: &[0.0, 0.0, 1.0, 1.0], texts: &[], shape: &[] }, FnArray { key: "y_pred_folds", dtype: "F64", rows: 2, cols: 1, data: &[10.0, 12.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "intervals", values: &[10.0, 13.0], tolerance: 0.0, text: None, dtype: None, shape: None }], refusal: None },
         ],
     },
     FunctionCase {
@@ -4036,7 +4620,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "symmetric_correction", value: CaseValue::Int(1), stage: "", text: "TypeError: conformalized_quantile_interval: symmetric_correction must be True or False" }),
         twice: true,
         cases: &[
-            FnCase { source: "bindings/mojolearn/conformal.py:366-373 docstring: symmetric scores max(lo - y, y - hi) = [-1, 1, 1, -1], k = ceil(5 * 0.5) = 3, Q = 1: [0 - 1, 2 + 1]", values: &[("confidence_level", CaseValue::Float(0.5)), ("symmetric_correction", CaseValue::Bool(true))], arrays: &[FnArray { key: "y_pred_low", dtype: "F64", rows: 1, cols: 0, data: &[0.0] }, FnArray { key: "y_pred_high", dtype: "F64", rows: 1, cols: 0, data: &[2.0] }, FnArray { key: "y_conformalize", dtype: "F64", rows: 4, cols: 0, data: &[1.0, 3.0, -1.0, 1.0] }, FnArray { key: "y_pred_low_conformalize", dtype: "F64", rows: 4, cols: 0, data: &[0.0, 0.0, 0.0, 0.0] }, FnArray { key: "y_pred_high_conformalize", dtype: "F64", rows: 4, cols: 0, data: &[2.0, 2.0, 2.0, 2.0] }], expect: &[FnExpect { name: "intervals", values: &[-1.0, 3.0], tolerance: 0.0 }], refusal: None },
+            FnCase { source: "bindings/mojolearn/conformal.py:366-373 docstring: symmetric scores max(lo - y, y - hi) = [-1, 1, 1, -1], k = ceil(5 * 0.5) = 3, Q = 1: [0 - 1, 2 + 1]", values: &[("confidence_level", CaseValue::Float(0.5)), ("symmetric_correction", CaseValue::Bool(true))], arrays: &[FnArray { key: "y_pred_low", dtype: "F64", rows: 1, cols: 0, data: &[0.0], texts: &[], shape: &[] }, FnArray { key: "y_pred_high", dtype: "F64", rows: 1, cols: 0, data: &[2.0], texts: &[], shape: &[] }, FnArray { key: "y_conformalize", dtype: "F64", rows: 4, cols: 0, data: &[1.0, 3.0, -1.0, 1.0], texts: &[], shape: &[] }, FnArray { key: "y_pred_low_conformalize", dtype: "F64", rows: 4, cols: 0, data: &[0.0, 0.0, 0.0, 0.0], texts: &[], shape: &[] }, FnArray { key: "y_pred_high_conformalize", dtype: "F64", rows: 4, cols: 0, data: &[2.0, 2.0, 2.0, 2.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "intervals", values: &[-1.0, 3.0], tolerance: 0.0, text: None, dtype: None, shape: None }], refusal: None },
         ],
     },
     FunctionCase {
@@ -4048,7 +4632,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "window", value: CaseValue::Int(0), stage: "", text: "ValueError: adaptive_conformal_interval: window must be None or a positive int" }),
         twice: true,
         cases: &[
-            FnCase { source: "bindings/mojolearn/conformal.py:407-421 docstring: steps 1..3 [[-1, 1], [-2, 2], [-1, 1]]; the first step has no history: infinite bounds (:408)", values: &[("confidence_level", CaseValue::Float(0.5)), ("gamma", CaseValue::Float(0.1))], arrays: &[FnArray { key: "y_true", dtype: "F64", rows: 4, cols: 0, data: &[1.0, 2.0, 0.5, 3.0] }, FnArray { key: "y_pred", dtype: "F64", rows: 4, cols: 0, data: &[0.0, 0.0, 0.0, 0.0] }], expect: &[FnExpect { name: "y_pred_intervals", values: &[f64::NEG_INFINITY, f64::INFINITY, -1.0, 1.0, -2.0, 2.0, -1.0, 1.0], tolerance: 0.0 }], refusal: None },
+            FnCase { source: "bindings/mojolearn/conformal.py:407-421 docstring: steps 1..3 [[-1, 1], [-2, 2], [-1, 1]]; the first step has no history: infinite bounds (:408)", values: &[("confidence_level", CaseValue::Float(0.5)), ("gamma", CaseValue::Float(0.1))], arrays: &[FnArray { key: "y_true", dtype: "F64", rows: 4, cols: 0, data: &[1.0, 2.0, 0.5, 3.0], texts: &[], shape: &[] }, FnArray { key: "y_pred", dtype: "F64", rows: 4, cols: 0, data: &[0.0, 0.0, 0.0, 0.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "y_pred_intervals", values: &[f64::NEG_INFINITY, f64::INFINITY, -1.0, 1.0, -2.0, 2.0, -1.0, 1.0], tolerance: 0.0, text: None, dtype: None, shape: None }], refusal: None },
         ],
     },
     FunctionCase {
@@ -4060,7 +4644,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "assume_centered", value: CaseValue::Str("bogus"), stage: "fit", text: "ValueError: The 'assume_centered' parameter of empirical_covariance must be an instance of 'bool' or an instance of 'numpy.bool_'. Got 'bogus' instead." }),
         twice: true,
         cases: &[
-            FnCase { source: "closed form: sum of squares per column / n", values: &[], arrays: &[FnArray { key: "X", dtype: "F32", rows: 4, cols: 2, data: &[2.0, 0.0, -2.0, 0.0, 0.0, 1.0, 0.0, -1.0] }], expect: &[FnExpect { name: "covariance", values: &[2.0, 0.0, 0.0, 0.5], tolerance: 0.0 }], refusal: None },
+            FnCase { source: "closed form: sum of squares per column / n", values: &[], arrays: &[FnArray { key: "X", dtype: "F32", rows: 4, cols: 2, data: &[2.0, 0.0, -2.0, 0.0, 0.0, 1.0, 0.0, -1.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "covariance", values: &[2.0, 0.0, 0.0, 0.5], tolerance: 0.0, text: None, dtype: None, shape: None }], refusal: None },
         ],
     },
     FunctionCase {
@@ -4072,8 +4656,8 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "shrinkage", value: CaseValue::Str("bogus"), stage: "fit", text: "ValueError: The 'shrinkage' parameter of shrunk_covariance must be a float in the range [0.0, 1.0]. Got 'bogus' instead." }),
         twice: true,
         cases: &[
-            FnCase { source: "closed form: (1 - s) C + s trace(C) / d I", values: &[("shrinkage", CaseValue::Float(0.1))], arrays: &[FnArray { key: "emp_cov", dtype: "F32", rows: 2, cols: 2, data: &[2.0, 1.0, 1.0, 0.5] }], expect: &[FnExpect { name: "shrunk_cov", values: &[1.925, 0.9, 0.9, 0.575], tolerance: 1e-06 }], refusal: None },
-            FnCase { source: "sklearn/covariance/_shrunk_covariance.py validate_params of shrunk_covariance: shrinkage Interval(Real, 0, 1, closed='both')", values: &[("shrinkage", CaseValue::Float(1.5))], arrays: &[FnArray { key: "emp_cov", dtype: "F32", rows: 2, cols: 2, data: &[2.0, 1.0, 1.0, 0.5] }], expect: &[], refusal: Some("ValueError: The 'shrinkage' parameter of shrunk_covariance must be a float in the range [0.0, 1.0]. Got 1.5 instead.") },
+            FnCase { source: "closed form: (1 - s) C + s trace(C) / d I", values: &[("shrinkage", CaseValue::Float(0.1))], arrays: &[FnArray { key: "emp_cov", dtype: "F32", rows: 2, cols: 2, data: &[2.0, 1.0, 1.0, 0.5], texts: &[], shape: &[] }], expect: &[FnExpect { name: "shrunk_cov", values: &[1.925, 0.9, 0.9, 0.575], tolerance: 1e-06, text: None, dtype: None, shape: None }], refusal: None },
+            FnCase { source: "sklearn/covariance/_shrunk_covariance.py validate_params of shrunk_covariance: shrinkage Interval(Real, 0, 1, closed='both')", values: &[("shrinkage", CaseValue::Float(1.5))], arrays: &[FnArray { key: "emp_cov", dtype: "F32", rows: 2, cols: 2, data: &[2.0, 1.0, 1.0, 0.5], texts: &[], shape: &[] }], expect: &[], refusal: Some("ValueError: The 'shrinkage' parameter of shrunk_covariance must be a float in the range [0.0, 1.0]. Got 1.5 instead.") },
         ],
     },
     FunctionCase {
@@ -4085,8 +4669,8 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "assume_centered", value: CaseValue::Str("bogus"), stage: "fit", text: "ValueError: The 'assume_centered' parameter of ledoit_wolf must be an instance of 'bool' or an instance of 'numpy.bool_'. Got 'bogus' instead." }),
         twice: true,
         cases: &[
-            FnCase { source: "closed form: sklearn ledoit_wolf_shrinkage on data B", values: &[], arrays: &[FnArray { key: "X", dtype: "F32", rows: 16, cols: 2, data: &[2.0, 0.0, -2.0, 0.0, 0.0, 1.0, 0.0, -1.0, 2.0, 0.0, -2.0, 0.0, 0.0, 1.0, 0.0, -1.0, 2.0, 0.0, -2.0, 0.0, 0.0, 1.0, 0.0, -1.0, 2.0, 0.0, -2.0, 0.0, 0.0, 1.0, 0.0, -1.0] }], expect: &[FnExpect { name: "shrunk_cov", values: &[1.8229166666666667, 0.0, 0.0, 0.6770833333333334], tolerance: 1e-05 }, FnExpect { name: "shrinkage", values: &[0.2361111111111111], tolerance: 1e-06 }], refusal: None },
-            FnCase { source: "sklearn/covariance/_shrunk_covariance.py validate_params of ledoit_wolf: block_size Interval(Integral, 1, None, closed='left')", values: &[("block_size", CaseValue::Int(0))], arrays: &[FnArray { key: "X", dtype: "F32", rows: 4, cols: 2, data: &[2.0, 0.0, -2.0, 0.0, 0.0, 1.0, 0.0, -1.0] }], expect: &[], refusal: Some("ValueError: The 'block_size' parameter of ledoit_wolf must be an int in the range [1, inf). Got 0 instead.") },
+            FnCase { source: "closed form: sklearn ledoit_wolf_shrinkage on data B", values: &[], arrays: &[FnArray { key: "X", dtype: "F32", rows: 16, cols: 2, data: &[2.0, 0.0, -2.0, 0.0, 0.0, 1.0, 0.0, -1.0, 2.0, 0.0, -2.0, 0.0, 0.0, 1.0, 0.0, -1.0, 2.0, 0.0, -2.0, 0.0, 0.0, 1.0, 0.0, -1.0, 2.0, 0.0, -2.0, 0.0, 0.0, 1.0, 0.0, -1.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "shrunk_cov", values: &[1.8229166666666667, 0.0, 0.0, 0.6770833333333334], tolerance: 1e-05, text: None, dtype: None, shape: None }, FnExpect { name: "shrinkage", values: &[0.2361111111111111], tolerance: 1e-06, text: None, dtype: None, shape: None }], refusal: None },
+            FnCase { source: "sklearn/covariance/_shrunk_covariance.py validate_params of ledoit_wolf: block_size Interval(Integral, 1, None, closed='left')", values: &[("block_size", CaseValue::Int(0))], arrays: &[FnArray { key: "X", dtype: "F32", rows: 4, cols: 2, data: &[2.0, 0.0, -2.0, 0.0, 0.0, 1.0, 0.0, -1.0], texts: &[], shape: &[] }], expect: &[], refusal: Some("ValueError: The 'block_size' parameter of ledoit_wolf must be an int in the range [1, inf). Got 0 instead.") },
         ],
     },
     FunctionCase {
@@ -4098,7 +4682,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "assume_centered", value: CaseValue::Str("bogus"), stage: "fit", text: "ValueError: The 'assume_centered' parameter of ledoit_wolf_shrinkage must be an instance of 'bool' or an instance of 'numpy.bool_'. Got 'bogus' instead." }),
         twice: true,
         cases: &[
-            FnCase { source: "closed form: as the ledoit_wolf case", values: &[("assume_centered", CaseValue::Bool(true))], arrays: &[FnArray { key: "X", dtype: "F32", rows: 16, cols: 2, data: &[2.0, 0.0, -2.0, 0.0, 0.0, 1.0, 0.0, -1.0, 2.0, 0.0, -2.0, 0.0, 0.0, 1.0, 0.0, -1.0, 2.0, 0.0, -2.0, 0.0, 0.0, 1.0, 0.0, -1.0, 2.0, 0.0, -2.0, 0.0, 0.0, 1.0, 0.0, -1.0] }], expect: &[FnExpect { name: "shrinkage", values: &[0.2361111111111111], tolerance: 1e-06 }], refusal: None },
+            FnCase { source: "closed form: as the ledoit_wolf case", values: &[("assume_centered", CaseValue::Bool(true))], arrays: &[FnArray { key: "X", dtype: "F32", rows: 16, cols: 2, data: &[2.0, 0.0, -2.0, 0.0, 0.0, 1.0, 0.0, -1.0, 2.0, 0.0, -2.0, 0.0, 0.0, 1.0, 0.0, -1.0, 2.0, 0.0, -2.0, 0.0, 0.0, 1.0, 0.0, -1.0, 2.0, 0.0, -2.0, 0.0, 0.0, 1.0, 0.0, -1.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "shrinkage", values: &[0.2361111111111111], tolerance: 1e-06, text: None, dtype: None, shape: None }], refusal: None },
         ],
     },
     FunctionCase {
@@ -4110,8 +4694,8 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "assume_centered", value: CaseValue::Str("bogus"), stage: "fit", text: "ValueError: The 'assume_centered' parameter of oas must be an instance of 'bool' or an instance of 'numpy.bool_'. Got 'bogus' instead." }),
         twice: true,
         cases: &[
-            FnCase { source: "closed form: sklearn _oas on data B", values: &[], arrays: &[FnArray { key: "X", dtype: "F32", rows: 16, cols: 2, data: &[2.0, 0.0, -2.0, 0.0, 0.0, 1.0, 0.0, -1.0, 2.0, 0.0, -2.0, 0.0, 0.0, 1.0, 0.0, -1.0, 2.0, 0.0, -2.0, 0.0, 0.0, 1.0, 0.0, -1.0, 2.0, 0.0, -2.0, 0.0, 0.0, 1.0, 0.0, -1.0] }], expect: &[FnExpect { name: "shrunk_cov", values: &[1.588235294117647, 0.0, 0.0, 0.9117647058823529], tolerance: 1e-05 }, FnExpect { name: "shrinkage", values: &[0.5490196078431373], tolerance: 1e-06 }], refusal: None },
-            FnCase { source: "closed form: sklearn _oas on data A (den > num: the shrinkage is capped at 1)", values: &[], arrays: &[FnArray { key: "X", dtype: "F32", rows: 4, cols: 2, data: &[2.0, 0.0, -2.0, 0.0, 0.0, 1.0, 0.0, -1.0] }], expect: &[FnExpect { name: "shrunk_cov", values: &[1.25, 0.0, 0.0, 1.25], tolerance: 1e-06 }, FnExpect { name: "shrinkage", values: &[1.0], tolerance: 0.0 }], refusal: None },
+            FnCase { source: "closed form: sklearn _oas on data B", values: &[], arrays: &[FnArray { key: "X", dtype: "F32", rows: 16, cols: 2, data: &[2.0, 0.0, -2.0, 0.0, 0.0, 1.0, 0.0, -1.0, 2.0, 0.0, -2.0, 0.0, 0.0, 1.0, 0.0, -1.0, 2.0, 0.0, -2.0, 0.0, 0.0, 1.0, 0.0, -1.0, 2.0, 0.0, -2.0, 0.0, 0.0, 1.0, 0.0, -1.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "shrunk_cov", values: &[1.588235294117647, 0.0, 0.0, 0.9117647058823529], tolerance: 1e-05, text: None, dtype: None, shape: None }, FnExpect { name: "shrinkage", values: &[0.5490196078431373], tolerance: 1e-06, text: None, dtype: None, shape: None }], refusal: None },
+            FnCase { source: "closed form: sklearn _oas on data A (den > num: the shrinkage is capped at 1)", values: &[], arrays: &[FnArray { key: "X", dtype: "F32", rows: 4, cols: 2, data: &[2.0, 0.0, -2.0, 0.0, 0.0, 1.0, 0.0, -1.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "shrunk_cov", values: &[1.25, 0.0, 0.0, 1.25], tolerance: 1e-06, text: None, dtype: None, shape: None }, FnExpect { name: "shrinkage", values: &[1.0], tolerance: 0.0, text: None, dtype: None, shape: None }], refusal: None },
         ],
     },
     FunctionCase {
@@ -4123,7 +4707,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: None,
         twice: true,
         cases: &[
-            FnCase { source: "closed form: sklearn log_likelihood", values: &[], arrays: &[FnArray { key: "emp_cov", dtype: "F32", rows: 2, cols: 2, data: &[1.0, 0.0, 0.0, 1.0] }, FnArray { key: "precision", dtype: "F32", rows: 2, cols: 2, data: &[2.0, 0.0, 0.0, 2.0] }], expect: &[FnExpect { name: "log_likelihood", values: &[-3.1447298858494], tolerance: 1e-05 }], refusal: None },
+            FnCase { source: "closed form: sklearn log_likelihood", values: &[], arrays: &[FnArray { key: "emp_cov", dtype: "F32", rows: 2, cols: 2, data: &[1.0, 0.0, 0.0, 1.0], texts: &[], shape: &[] }, FnArray { key: "precision", dtype: "F32", rows: 2, cols: 2, data: &[2.0, 0.0, 0.0, 2.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "log_likelihood", values: &[-3.1447298858494], tolerance: 1e-05, text: None, dtype: None, shape: None }], refusal: None },
         ],
     },
     FunctionCase {
@@ -4135,8 +4719,8 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "numeric_mode", value: CaseValue::Int(1), stage: "", text: "ValueError: numeric_mode must be fast, identical or None" }),
         twice: true,
         cases: &[
-            FnCase { source: "scipy.linalg.lu_factor definition with partial pivoting on [[2, 1], [4, 3]]: rows swapped (piv [1, 1]), L21 = 0.5, U = [[4, 3], [0, -0.5]]", values: &[], arrays: &[FnArray { key: "a", dtype: "F32", rows: 2, cols: 2, data: &[2.0, 1.0, 4.0, 3.0] }], expect: &[FnExpect { name: "lu", values: &[4.0, 3.0, 0.5, -0.5], tolerance: 1e-06 }, FnExpect { name: "piv", values: &[1.0, 1.0], tolerance: 0.0 }, FnExpect { name: "singular", values: &[0.0], tolerance: 0.0 }], refusal: None },
-            FnCase { source: "bindings/linalg_decomp_native_pack.mojo:466-468 (the square refusal)", values: &[], arrays: &[FnArray { key: "a", dtype: "F32", rows: 2, cols: 3, data: &[1.0, 2.0, 3.0, 4.0, 5.0, 6.0] }], expect: &[], refusal: Some("expected a square matrix, got 2 x 3") },
+            FnCase { source: "scipy.linalg.lu_factor definition with partial pivoting on [[2, 1], [4, 3]]: rows swapped (piv [1, 1]), L21 = 0.5, U = [[4, 3], [0, -0.5]]", values: &[], arrays: &[FnArray { key: "a", dtype: "F32", rows: 2, cols: 2, data: &[2.0, 1.0, 4.0, 3.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "lu", values: &[4.0, 3.0, 0.5, -0.5], tolerance: 1e-06, text: None, dtype: None, shape: None }, FnExpect { name: "piv", values: &[1.0, 1.0], tolerance: 0.0, text: None, dtype: None, shape: None }, FnExpect { name: "singular", values: &[0.0], tolerance: 0.0, text: None, dtype: None, shape: None }], refusal: None },
+            FnCase { source: "bindings/linalg_decomp_native_pack.mojo:466-468 (the square refusal)", values: &[], arrays: &[FnArray { key: "a", dtype: "F32", rows: 2, cols: 3, data: &[1.0, 2.0, 3.0, 4.0, 5.0, 6.0], texts: &[], shape: &[] }], expect: &[], refusal: Some("expected a square matrix, got 2 x 3") },
         ],
     },
     FunctionCase {
@@ -4148,9 +4732,9 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "trans", value: CaseValue::Str("0"), stage: "", text: "trans must be 0, 1 or 2" }),
         twice: true,
         cases: &[
-            FnCase { source: "scipy.linalg.lu_solve definition: lu_factor([[2, 1], [4, 3]]) and b = [1, 1] solve to x = [1, -1] (2x + y = 1, 4x + 3y = 1)", values: &[], arrays: &[FnArray { key: "lu", dtype: "F32", rows: 2, cols: 2, data: &[4.0, 3.0, 0.5, -0.5] }, FnArray { key: "piv", dtype: "I32", rows: 2, cols: 0, data: &[1.0, 1.0] }, FnArray { key: "b", dtype: "F32", rows: 2, cols: 0, data: &[1.0, 1.0] }], expect: &[FnExpect { name: "x", values: &[1.0, -1.0], tolerance: 1e-05 }], refusal: None },
-            FnCase { source: "bindings/linalg_decomp_native_pack.mojo:505-506 (trans must be 0, 1 or 2)", values: &[("trans", CaseValue::Int(3))], arrays: &[FnArray { key: "lu", dtype: "F32", rows: 2, cols: 2, data: &[4.0, 3.0, 0.5, -0.5] }, FnArray { key: "piv", dtype: "I32", rows: 2, cols: 0, data: &[1.0, 1.0] }, FnArray { key: "b", dtype: "F32", rows: 2, cols: 0, data: &[1.0, 1.0] }], expect: &[], refusal: Some("trans must be 0, 1 or 2") },
-            FnCase { source: "audit: Python's lu_solve(b=...) without its pair: TypeError lu_solve() missing 1 required positional argument: 'lu_and_piv' (neither lu_factor's RESULT nor the arrays lu and piv given)", values: &[], arrays: &[FnArray { key: "b", dtype: "F32", rows: 2, cols: 0, data: &[1.0, 1.0] }], expect: &[], refusal: Some("TypeError: lu_solve() missing 1 required positional argument: 'lu_and_piv'") },
+            FnCase { source: "scipy.linalg.lu_solve definition: lu_factor([[2, 1], [4, 3]]) and b = [1, 1] solve to x = [1, -1] (2x + y = 1, 4x + 3y = 1)", values: &[], arrays: &[FnArray { key: "lu", dtype: "F32", rows: 2, cols: 2, data: &[4.0, 3.0, 0.5, -0.5], texts: &[], shape: &[] }, FnArray { key: "piv", dtype: "I32", rows: 2, cols: 0, data: &[1.0, 1.0], texts: &[], shape: &[] }, FnArray { key: "b", dtype: "F32", rows: 2, cols: 0, data: &[1.0, 1.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "x", values: &[1.0, -1.0], tolerance: 1e-05, text: None, dtype: None, shape: None }], refusal: None },
+            FnCase { source: "bindings/linalg_decomp_native_pack.mojo:505-506 (trans must be 0, 1 or 2)", values: &[("trans", CaseValue::Int(3))], arrays: &[FnArray { key: "lu", dtype: "F32", rows: 2, cols: 2, data: &[4.0, 3.0, 0.5, -0.5], texts: &[], shape: &[] }, FnArray { key: "piv", dtype: "I32", rows: 2, cols: 0, data: &[1.0, 1.0], texts: &[], shape: &[] }, FnArray { key: "b", dtype: "F32", rows: 2, cols: 0, data: &[1.0, 1.0], texts: &[], shape: &[] }], expect: &[], refusal: Some("trans must be 0, 1 or 2") },
+            FnCase { source: "audit: Python's lu_solve(b=...) without its pair: TypeError lu_solve() missing 1 required positional argument: 'lu_and_piv' (neither lu_factor's RESULT nor the arrays lu and piv given)", values: &[], arrays: &[FnArray { key: "b", dtype: "F32", rows: 2, cols: 0, data: &[1.0, 1.0], texts: &[], shape: &[] }], expect: &[], refusal: Some("TypeError: lu_solve() missing 1 required positional argument: 'lu_and_piv'") },
         ],
     },
     FunctionCase {
@@ -4162,8 +4746,8 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "device", value: CaseValue::Str("tpu"), stage: "", text: "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'" }),
         twice: true,
         cases: &[
-            FnCase { source: "numpy.linalg.solve definition: [[2, 1], [4, 3]] x = [1, 1] gives x = [1, -1], regular (singular 0)", values: &[], arrays: &[FnArray { key: "a", dtype: "F32", rows: 2, cols: 2, data: &[2.0, 1.0, 4.0, 3.0] }, FnArray { key: "b", dtype: "F32", rows: 2, cols: 0, data: &[1.0, 1.0] }], expect: &[FnExpect { name: "x", values: &[1.0, -1.0], tolerance: 1e-05 }, FnExpect { name: "singular", values: &[0.0], tolerance: 0.0 }], refusal: None },
-            FnCase { source: "bindings/linalg_decomp_native_pack.mojo:215-216 (b's rows against the factorization)", values: &[], arrays: &[FnArray { key: "a", dtype: "F32", rows: 2, cols: 2, data: &[2.0, 1.0, 4.0, 3.0] }, FnArray { key: "b", dtype: "F32", rows: 3, cols: 0, data: &[1.0, 1.0, 1.0] }], expect: &[], refusal: Some("b has 3 rows, the factorization has 2") },
+            FnCase { source: "numpy.linalg.solve definition: [[2, 1], [4, 3]] x = [1, 1] gives x = [1, -1], regular (singular 0)", values: &[], arrays: &[FnArray { key: "a", dtype: "F32", rows: 2, cols: 2, data: &[2.0, 1.0, 4.0, 3.0], texts: &[], shape: &[] }, FnArray { key: "b", dtype: "F32", rows: 2, cols: 0, data: &[1.0, 1.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "x", values: &[1.0, -1.0], tolerance: 1e-05, text: None, dtype: None, shape: None }, FnExpect { name: "singular", values: &[0.0], tolerance: 0.0, text: None, dtype: None, shape: None }], refusal: None },
+            FnCase { source: "bindings/linalg_decomp_native_pack.mojo:215-216 (b's rows against the factorization)", values: &[], arrays: &[FnArray { key: "a", dtype: "F32", rows: 2, cols: 2, data: &[2.0, 1.0, 4.0, 3.0], texts: &[], shape: &[] }, FnArray { key: "b", dtype: "F32", rows: 3, cols: 0, data: &[1.0, 1.0, 1.0], texts: &[], shape: &[] }], expect: &[], refusal: Some("b has 3 rows, the factorization has 2") },
         ],
     },
     FunctionCase {
@@ -4175,8 +4759,8 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "rcond", value: CaseValue::Str("tiny"), stage: "", text: "ValueError: could not convert string to float: 'tiny'" }),
         twice: true,
         cases: &[
-            FnCase { source: "numpy.linalg.lstsq definition: a = [[1, 0], [0, 1], [0, 0]], b = [1, 2, 3]: x = [1, 2], residuals [9] (rank 2 = N < M), rank 2, s [1, 1]", values: &[], arrays: &[FnArray { key: "a", dtype: "F32", rows: 3, cols: 2, data: &[1.0, 0.0, 0.0, 1.0, 0.0, 0.0] }, FnArray { key: "b", dtype: "F32", rows: 3, cols: 0, data: &[1.0, 2.0, 3.0] }], expect: &[FnExpect { name: "x", values: &[1.0, 2.0], tolerance: 1e-05 }, FnExpect { name: "residuals", values: &[9.0], tolerance: 0.0001 }, FnExpect { name: "rank", values: &[2.0], tolerance: 0.0 }, FnExpect { name: "s", values: &[1.0, 1.0], tolerance: 1e-05 }], refusal: None },
-            FnCase { source: "bindings/linalg_decomp_native_pack.mojo:360-361 ('Incompatible dimensions')", values: &[], arrays: &[FnArray { key: "a", dtype: "F32", rows: 3, cols: 2, data: &[1.0, 0.0, 0.0, 1.0, 0.0, 0.0] }, FnArray { key: "b", dtype: "F32", rows: 2, cols: 0, data: &[1.0, 2.0] }], expect: &[], refusal: Some("Incompatible dimensions") },
+            FnCase { source: "numpy.linalg.lstsq definition: a = [[1, 0], [0, 1], [0, 0]], b = [1, 2, 3]: x = [1, 2], residuals [9] (rank 2 = N < M), rank 2, s [1, 1]", values: &[], arrays: &[FnArray { key: "a", dtype: "F32", rows: 3, cols: 2, data: &[1.0, 0.0, 0.0, 1.0, 0.0, 0.0], texts: &[], shape: &[] }, FnArray { key: "b", dtype: "F32", rows: 3, cols: 0, data: &[1.0, 2.0, 3.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "x", values: &[1.0, 2.0], tolerance: 1e-05, text: None, dtype: None, shape: None }, FnExpect { name: "residuals", values: &[9.0], tolerance: 0.0001, text: None, dtype: None, shape: None }, FnExpect { name: "rank", values: &[2.0], tolerance: 0.0, text: None, dtype: None, shape: None }, FnExpect { name: "s", values: &[1.0, 1.0], tolerance: 1e-05, text: None, dtype: None, shape: None }], refusal: None },
+            FnCase { source: "bindings/linalg_decomp_native_pack.mojo:360-361 ('Incompatible dimensions')", values: &[], arrays: &[FnArray { key: "a", dtype: "F32", rows: 3, cols: 2, data: &[1.0, 0.0, 0.0, 1.0, 0.0, 0.0], texts: &[], shape: &[] }, FnArray { key: "b", dtype: "F32", rows: 2, cols: 0, data: &[1.0, 2.0], texts: &[], shape: &[] }], expect: &[], refusal: Some("Incompatible dimensions") },
         ],
     },
     FunctionCase {
@@ -4188,8 +4772,8 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "power_iteration_normalizer", value: CaseValue::Str("qr"), stage: "", text: "power_iteration_normalizer must be 'auto', 'QR', 'LU' or 'none'" }),
         twice: true,
         cases: &[
-            FnCase { source: "the SVD definition: M = [[3, 0], [0, 1], [0, 0]] has leading singular value 3 with u = [1, 0, 0] and vt = [1, 0] (flip_sign makes the largest entry of u positive)", values: &[("n_components", CaseValue::Int(1)), ("random_state", CaseValue::Int(0))], arrays: &[FnArray { key: "M", dtype: "F32", rows: 3, cols: 2, data: &[3.0, 0.0, 0.0, 1.0, 0.0, 0.0] }], expect: &[FnExpect { name: "s", values: &[3.0], tolerance: 0.0001 }, FnExpect { name: "u", values: &[1.0, 0.0, 0.0], tolerance: 0.0001 }, FnExpect { name: "vt", values: &[1.0, 0.0], tolerance: 0.0001 }], refusal: None },
-            FnCase { source: "bindings/linalg_decomp_dev_door.mojo:207-208 (n_components' range)", values: &[("n_components", CaseValue::Int(5))], arrays: &[FnArray { key: "M", dtype: "F32", rows: 3, cols: 2, data: &[3.0, 0.0, 0.0, 1.0, 0.0, 0.0] }], expect: &[], refusal: Some("n_components must be in [1, min(n_samples, n_features)]") },
+            FnCase { source: "the SVD definition: M = [[3, 0], [0, 1], [0, 0]] has leading singular value 3 with u = [1, 0, 0] and vt = [1, 0] (flip_sign makes the largest entry of u positive)", values: &[("n_components", CaseValue::Int(1)), ("random_state", CaseValue::Int(0))], arrays: &[FnArray { key: "M", dtype: "F32", rows: 3, cols: 2, data: &[3.0, 0.0, 0.0, 1.0, 0.0, 0.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "s", values: &[3.0], tolerance: 0.0001, text: None, dtype: None, shape: None }, FnExpect { name: "u", values: &[1.0, 0.0, 0.0], tolerance: 0.0001, text: None, dtype: None, shape: None }, FnExpect { name: "vt", values: &[1.0, 0.0], tolerance: 0.0001, text: None, dtype: None, shape: None }], refusal: None },
+            FnCase { source: "bindings/linalg_decomp_dev_door.mojo:207-208 (n_components' range)", values: &[("n_components", CaseValue::Int(5))], arrays: &[FnArray { key: "M", dtype: "F32", rows: 3, cols: 2, data: &[3.0, 0.0, 0.0, 1.0, 0.0, 0.0], texts: &[], shape: &[] }], expect: &[], refusal: Some("n_components must be in [1, min(n_samples, n_features)]") },
         ],
     },
     FunctionCase {
@@ -4201,8 +4785,8 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "algorithm", value: CaseValue::Str("lasso"), stage: "", text: "algorithm='lasso' is not carried; one of ('lasso_lars', 'lasso_cd', 'lars', 'omp', 'threshold')" }),
         twice: true,
         cases: &[
-            FnCase { source: "scikit-learn sparse_encode algorithm='threshold' definition: sign(X D^T) max(|X D^T| - alpha, 0) with D the identity: [1, -2], alpha 0.5 -> [0.5, -1.5]", values: &[("algorithm", CaseValue::Str("threshold")), ("alpha", CaseValue::Float(0.5))], arrays: &[FnArray { key: "X", dtype: "F32", rows: 1, cols: 2, data: &[1.0, -2.0] }, FnArray { key: "dictionary", dtype: "F32", rows: 2, cols: 2, data: &[1.0, 0.0, 0.0, 1.0] }], expect: &[FnExpect { name: "code", values: &[0.5, -1.5], tolerance: 1e-06 }], refusal: None },
-            FnCase { source: "audit: scikit-learn sparse_encode algorithm='threshold' with positive (the door's bool(positive): 0.5 is True): the threshold code clipped at 0: [1, -2], alpha 0.5 -> [0.5, 0]", values: &[("algorithm", CaseValue::Str("threshold")), ("alpha", CaseValue::Float(0.5)), ("positive", CaseValue::Float(0.5))], arrays: &[FnArray { key: "X", dtype: "F32", rows: 1, cols: 2, data: &[1.0, -2.0] }, FnArray { key: "dictionary", dtype: "F32", rows: 2, cols: 2, data: &[1.0, 0.0, 0.0, 1.0] }], expect: &[FnExpect { name: "code", values: &[0.5, 0.0], tolerance: 1e-06 }], refusal: None },
+            FnCase { source: "scikit-learn sparse_encode algorithm='threshold' definition: sign(X D^T) max(|X D^T| - alpha, 0) with D the identity: [1, -2], alpha 0.5 -> [0.5, -1.5]", values: &[("algorithm", CaseValue::Str("threshold")), ("alpha", CaseValue::Float(0.5))], arrays: &[FnArray { key: "X", dtype: "F32", rows: 1, cols: 2, data: &[1.0, -2.0], texts: &[], shape: &[] }, FnArray { key: "dictionary", dtype: "F32", rows: 2, cols: 2, data: &[1.0, 0.0, 0.0, 1.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "code", values: &[0.5, -1.5], tolerance: 1e-06, text: None, dtype: None, shape: None }], refusal: None },
+            FnCase { source: "audit: scikit-learn sparse_encode algorithm='threshold' with positive (the door's bool(positive): 0.5 is True): the threshold code clipped at 0: [1, -2], alpha 0.5 -> [0.5, 0]", values: &[("algorithm", CaseValue::Str("threshold")), ("alpha", CaseValue::Float(0.5)), ("positive", CaseValue::Float(0.5))], arrays: &[FnArray { key: "X", dtype: "F32", rows: 1, cols: 2, data: &[1.0, -2.0], texts: &[], shape: &[] }, FnArray { key: "dictionary", dtype: "F32", rows: 2, cols: 2, data: &[1.0, 0.0, 0.0, 1.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "code", values: &[0.5, 0.0], tolerance: 1e-06, text: None, dtype: None, shape: None }], refusal: None },
         ],
     },
     FunctionCase {
@@ -4214,8 +4798,8 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "n_samples", value: CaseValue::None, stage: "", text: "TypeError: johnson_lindenstrauss_min_dim requires native real scalars without Python hooks" }),
         twice: true,
         cases: &[
-            FnCase { source: "scikit-learn johnson_lindenstrauss_min_dim docstring: johnson_lindenstrauss_min_dim(1e6, eps=0.5) == 663", values: &[("n_samples", CaseValue::Int(1000000)), ("eps", CaseValue::Float(0.5))], arrays: &[], expect: &[FnExpect { name: "n_components", values: &[663.0], tolerance: 0.0 }], refusal: None },
-            FnCase { source: "scikit-learn johnson_lindenstrauss_min_dim docstring: johnson_lindenstrauss_min_dim(1e6, eps=0.1) == 11841", values: &[("n_samples", CaseValue::Int(1000000)), ("eps", CaseValue::Float(0.1))], arrays: &[], expect: &[FnExpect { name: "n_components", values: &[11841.0], tolerance: 0.0 }], refusal: None },
+            FnCase { source: "scikit-learn johnson_lindenstrauss_min_dim docstring: johnson_lindenstrauss_min_dim(1e6, eps=0.5) == 663", values: &[("n_samples", CaseValue::Int(1000000)), ("eps", CaseValue::Float(0.5))], arrays: &[], expect: &[FnExpect { name: "n_components", values: &[663.0], tolerance: 0.0, text: None, dtype: None, shape: None }], refusal: None },
+            FnCase { source: "scikit-learn johnson_lindenstrauss_min_dim docstring: johnson_lindenstrauss_min_dim(1e6, eps=0.1) == 11841", values: &[("n_samples", CaseValue::Int(1000000)), ("eps", CaseValue::Float(0.1))], arrays: &[], expect: &[FnExpect { name: "n_components", values: &[11841.0], tolerance: 0.0, text: None, dtype: None, shape: None }], refusal: None },
             FnCase { source: "bindings/jl_scalar_pyapi_unpack.mojo:27, :108-110 (eps outside ]0, 1[)", values: &[("n_samples", CaseValue::Int(100)), ("eps", CaseValue::Float(1.5))], arrays: &[], expect: &[], refusal: Some("The JL bound is defined for eps in ]0, 1[") },
         ],
     },
@@ -4228,8 +4812,8 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "n_rows", value: CaseValue::Str("bogus"), stage: "construct", text: "ValueError: could not convert string to float: 'bogus'" }),
         twice: true,
         cases: &[
-            FnCase { source: "bindings/mojolearn/ensemble.py:282 (the docstring example: 0.029701)", values: &[("loss", CaseValue::Str("Logloss")), ("n_rows", CaseValue::Int(10000)), ("iterations", CaseValue::Int(1000)), ("use_best_model", CaseValue::Bool(false)), ("boost_from_average", CaseValue::Bool(false))], arrays: &[], expect: &[FnExpect { name: "learning_rate", values: &[0.029701], tolerance: 0.0 }, FnExpect { name: "has_rate", values: &[1.0], tolerance: 0.0 }], refusal: None },
-            FnCase { source: "bindings/trees_public_gbdt_fit_door.mojo:143-146 (a loss without table rows answers None)", values: &[("loss", CaseValue::Str("MAE")), ("n_rows", CaseValue::Int(10000)), ("iterations", CaseValue::Int(1000)), ("use_best_model", CaseValue::Bool(false)), ("boost_from_average", CaseValue::Bool(false))], arrays: &[], expect: &[FnExpect { name: "has_rate", values: &[0.0], tolerance: 0.0 }], refusal: None },
+            FnCase { source: "bindings/mojolearn/ensemble.py:282 (the docstring example: 0.029701)", values: &[("loss", CaseValue::Str("Logloss")), ("n_rows", CaseValue::Int(10000)), ("iterations", CaseValue::Int(1000)), ("use_best_model", CaseValue::Bool(false)), ("boost_from_average", CaseValue::Bool(false))], arrays: &[], expect: &[FnExpect { name: "learning_rate", values: &[0.029701], tolerance: 0.0, text: None, dtype: None, shape: None }, FnExpect { name: "has_rate", values: &[1.0], tolerance: 0.0, text: None, dtype: None, shape: None }], refusal: None },
+            FnCase { source: "bindings/trees_public_gbdt_fit_door.mojo:143-146 (a loss without table rows answers None)", values: &[("loss", CaseValue::Str("MAE")), ("n_rows", CaseValue::Int(10000)), ("iterations", CaseValue::Int(1000)), ("use_best_model", CaseValue::Bool(false)), ("boost_from_average", CaseValue::Bool(false))], arrays: &[], expect: &[FnExpect { name: "has_rate", values: &[0.0], tolerance: 0.0, text: None, dtype: None, shape: None }], refusal: None },
             FnCase { source: "bindings/trees_public_gbdt_fit_door.mojo:168 (float(n_rows) of a str that is no number)", values: &[("loss", CaseValue::Str("Logloss")), ("n_rows", CaseValue::Str("many")), ("iterations", CaseValue::Int(1000)), ("use_best_model", CaseValue::Bool(false)), ("boost_from_average", CaseValue::Bool(false))], arrays: &[], expect: &[], refusal: Some("ValueError: could not convert string to float: 'many'") },
         ],
     },
@@ -4242,13 +4826,13 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "norm", value: CaseValue::Str("bogus"), stage: "", text: "ValueError: Invalid norm value bogus; should be \"backward\", \"ortho\" or \"forward\"." }),
         twice: true,
         cases: &[
-            FnCase { source: "numpy.fft.fft definition: the transform of a unit impulse is all ones", values: &[], arrays: &[FnArray { key: "a", dtype: "F32", rows: 4, cols: 0, data: &[1.0, 0.0, 0.0, 0.0] }], expect: &[FnExpect { name: "result", values: &[1.0, 0.0, 1.0, 0.0, 1.0, 0.0, 1.0, 0.0], tolerance: 1e-06 }], refusal: None },
-            FnCase { source: "numpy.fft.fft definition on [1, 2, 3, 4]: [10, -2+2j, -2, -2-2j]", values: &[], arrays: &[FnArray { key: "a", dtype: "F64", rows: 4, cols: 0, data: &[1.0, 2.0, 3.0, 4.0] }], expect: &[FnExpect { name: "result", values: &[10.0, 0.0, -2.0, 2.0, -2.0, 0.0, -2.0, -2.0], tolerance: 1e-05 }], refusal: None },
-            FnCase { source: "numpy.fft.fft definition: [1, 1] zero-padded to n=4 is [2, 1-1j, 0, 1+1j]", values: &[("n", CaseValue::Int(4))], arrays: &[FnArray { key: "a", dtype: "F32", rows: 2, cols: 0, data: &[1.0, 1.0] }], expect: &[FnExpect { name: "result", values: &[2.0, 0.0, 1.0, -1.0, 0.0, 0.0, 1.0, 1.0], tolerance: 1e-06 }], refusal: None },
-            FnCase { source: "numpy.fft.fft norm='ortho': the unit impulse scaled by 1/sqrt(4)", values: &[("norm", CaseValue::Str("ortho"))], arrays: &[FnArray { key: "a", dtype: "F32", rows: 4, cols: 0, data: &[1.0, 0.0, 0.0, 0.0] }], expect: &[FnExpect { name: "result", values: &[0.5, 0.0, 0.5, 0.0, 0.5, 0.0, 0.5, 0.0], tolerance: 1e-06 }], refusal: None },
-            FnCase { source: "x_fft/fft_door_plan.mojo:106-108 `fft_points` (numpy's words)", values: &[("n", CaseValue::Int(0))], arrays: &[FnArray { key: "a", dtype: "F32", rows: 4, cols: 0, data: &[1.0, 2.0, 3.0, 4.0] }], expect: &[], refusal: Some("ValueError: Invalid number of FFT data points (0) specified.") },
-            FnCase { source: "x_fft/fft_door_plan.mojo:114-119 `fft_axis` (numpy's words)", values: &[("axis", CaseValue::Int(1))], arrays: &[FnArray { key: "a", dtype: "F32", rows: 4, cols: 0, data: &[1.0, 2.0, 3.0, 4.0] }], expect: &[], refusal: Some("ValueError: axis 1 is out of bounds for array of dimension 1") },
-            FnCase { source: "audit: x_fft/fft_door_plan.mojo:106-108 `fft_points`: n = -2**62 is a given n (Python refuses it), never None (the lane's in-band None sentinel read it as None)", values: &[("n", CaseValue::Int(-4611686018427387904))], arrays: &[FnArray { key: "a", dtype: "F32", rows: 4, cols: 0, data: &[1.0, 2.0, 3.0, 4.0] }], expect: &[], refusal: Some("ValueError: Invalid number of FFT data points (-4611686018427387904) specified.") },
+            FnCase { source: "numpy.fft.fft definition: the transform of a unit impulse is all ones", values: &[], arrays: &[FnArray { key: "a", dtype: "F32", rows: 4, cols: 0, data: &[1.0, 0.0, 0.0, 0.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "result", values: &[1.0, 0.0, 1.0, 0.0, 1.0, 0.0, 1.0, 0.0], tolerance: 1e-06, text: None, dtype: None, shape: None }], refusal: None },
+            FnCase { source: "numpy.fft.fft definition on [1, 2, 3, 4]: [10, -2+2j, -2, -2-2j]", values: &[], arrays: &[FnArray { key: "a", dtype: "F64", rows: 4, cols: 0, data: &[1.0, 2.0, 3.0, 4.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "result", values: &[10.0, 0.0, -2.0, 2.0, -2.0, 0.0, -2.0, -2.0], tolerance: 1e-05, text: None, dtype: None, shape: None }], refusal: None },
+            FnCase { source: "numpy.fft.fft definition: [1, 1] zero-padded to n=4 is [2, 1-1j, 0, 1+1j]", values: &[("n", CaseValue::Int(4))], arrays: &[FnArray { key: "a", dtype: "F32", rows: 2, cols: 0, data: &[1.0, 1.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "result", values: &[2.0, 0.0, 1.0, -1.0, 0.0, 0.0, 1.0, 1.0], tolerance: 1e-06, text: None, dtype: None, shape: None }], refusal: None },
+            FnCase { source: "numpy.fft.fft norm='ortho': the unit impulse scaled by 1/sqrt(4)", values: &[("norm", CaseValue::Str("ortho"))], arrays: &[FnArray { key: "a", dtype: "F32", rows: 4, cols: 0, data: &[1.0, 0.0, 0.0, 0.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "result", values: &[0.5, 0.0, 0.5, 0.0, 0.5, 0.0, 0.5, 0.0], tolerance: 1e-06, text: None, dtype: None, shape: None }], refusal: None },
+            FnCase { source: "x_fft/fft_door_plan.mojo:106-108 `fft_points` (numpy's words)", values: &[("n", CaseValue::Int(0))], arrays: &[FnArray { key: "a", dtype: "F32", rows: 4, cols: 0, data: &[1.0, 2.0, 3.0, 4.0], texts: &[], shape: &[] }], expect: &[], refusal: Some("ValueError: Invalid number of FFT data points (0) specified.") },
+            FnCase { source: "x_fft/fft_door_plan.mojo:114-119 `fft_axis` (numpy's words)", values: &[("axis", CaseValue::Int(1))], arrays: &[FnArray { key: "a", dtype: "F32", rows: 4, cols: 0, data: &[1.0, 2.0, 3.0, 4.0], texts: &[], shape: &[] }], expect: &[], refusal: Some("ValueError: axis 1 is out of bounds for array of dimension 1") },
+            FnCase { source: "audit: x_fft/fft_door_plan.mojo:106-108 `fft_points`: n = -2**62 is a given n (Python refuses it), never None (the lane's in-band None sentinel read it as None)", values: &[("n", CaseValue::Int(-4611686018427387904))], arrays: &[FnArray { key: "a", dtype: "F32", rows: 4, cols: 0, data: &[1.0, 2.0, 3.0, 4.0], texts: &[], shape: &[] }], expect: &[], refusal: Some("ValueError: Invalid number of FFT data points (-4611686018427387904) specified.") },
         ],
     },
     FunctionCase {
@@ -4260,8 +4844,9 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "axis", value: CaseValue::Float(1.5), stage: "", text: "TypeError: mojolearn.fft: axis must be an integer, got 1.5" }),
         twice: true,
         cases: &[
-            FnCase { source: "numpy.fft.ifft definition: the inverse of [10, -2+2j, -2, -2-2j] given as (re, im) pairs with pairs=True is [1, 2, 3, 4]", values: &[("pairs", CaseValue::Bool(true))], arrays: &[FnArray { key: "a", dtype: "F32", rows: 4, cols: 2, data: &[10.0, 0.0, -2.0, 2.0, -2.0, 0.0, -2.0, -2.0] }], expect: &[FnExpect { name: "result", values: &[1.0, 0.0, 2.0, 0.0, 3.0, 0.0, 4.0, 0.0], tolerance: 1e-05 }], refusal: None },
-            FnCase { source: "bindings/x_fft_door.mojo:217-221 `_admit_input` (pairs=True needs a last axis of 2)", values: &[("pairs", CaseValue::Bool(true))], arrays: &[FnArray { key: "a", dtype: "F32", rows: 4, cols: 0, data: &[1.0, 2.0, 3.0, 4.0] }], expect: &[], refusal: Some("ValueError: mojolearn.fft.ifft: with pairs=True a complex input is a real array whose last axis holds the (real, imaginary) pair, shape (..., 2); got shape (4,)") },
+            FnCase { source: "numpy.fft.ifft definition: the inverse of [10, -2+2j, -2, -2-2j] given as (re, im) pairs with pairs=True is [1, 2, 3, 4]", values: &[("pairs", CaseValue::Bool(true))], arrays: &[FnArray { key: "a", dtype: "F32", rows: 4, cols: 2, data: &[10.0, 0.0, -2.0, 2.0, -2.0, 0.0, -2.0, -2.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "result", values: &[1.0, 0.0, 2.0, 0.0, 3.0, 0.0, 4.0, 0.0], tolerance: 1e-05, text: None, dtype: None, shape: None }], refusal: None },
+            FnCase { source: "bindings/x_fft_door.mojo:217-221 `_admit_input` (pairs=True needs a last axis of 2)", values: &[("pairs", CaseValue::Bool(true))], arrays: &[FnArray { key: "a", dtype: "F32", rows: 4, cols: 0, data: &[1.0, 2.0, 3.0, 4.0], texts: &[], shape: &[] }], expect: &[], refusal: Some("ValueError: mojolearn.fft.ifft: with pairs=True a complex input is a real array whose last axis holds the (real, imaginary) pair, shape (..., 2); got shape (4,)") },
+            FnCase { source: "audit: numpy.fft.ifft definition on a complex64 input (Python takes complex64 as given, pairs=False): [10, -2+2j, -2, -2-2j] -> [1, 2, 3, 4], a complex64 result", values: &[], arrays: &[FnArray { key: "a", dtype: "C64", rows: 4, cols: 0, data: &[10.0, 0.0, -2.0, 2.0, -2.0, 0.0, -2.0, -2.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "result", values: &[1.0, 0.0, 2.0, 0.0, 3.0, 0.0, 4.0, 0.0], tolerance: 1e-05, text: None, dtype: None, shape: None }], refusal: None },
         ],
     },
     FunctionCase {
@@ -4273,7 +4858,8 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "n", value: CaseValue::Bool(true), stage: "", text: "TypeError: mojolearn.fft: n must be an integer, not bool" }),
         twice: true,
         cases: &[
-            FnCase { source: "numpy.fft.rfft definition on [1, 2, 3, 4]: the n // 2 + 1 = 3 terms [10, -2+2j, -2]", values: &[], arrays: &[FnArray { key: "a", dtype: "F32", rows: 4, cols: 0, data: &[1.0, 2.0, 3.0, 4.0] }], expect: &[FnExpect { name: "result", values: &[10.0, 0.0, -2.0, 2.0, -2.0, 0.0], tolerance: 1e-05 }], refusal: None },
+            FnCase { source: "numpy.fft.rfft definition on [1, 2, 3, 4]: the n // 2 + 1 = 3 terms [10, -2+2j, -2]", values: &[], arrays: &[FnArray { key: "a", dtype: "F32", rows: 4, cols: 0, data: &[1.0, 2.0, 3.0, 4.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "result", values: &[10.0, 0.0, -2.0, 2.0, -2.0, 0.0], tolerance: 1e-05, text: None, dtype: None, shape: None }], refusal: None },
+            FnCase { source: "audit: bindings/x_fft_door.mojo:206-209 `_admit_input` (a real-input transform refuses a complex input, as numpy)", values: &[], arrays: &[FnArray { key: "a", dtype: "C64", rows: 2, cols: 0, data: &[1.0, 0.0, 2.0, 0.0], texts: &[], shape: &[] }], expect: &[], refusal: Some("TypeError: mojolearn.fft.rfft: a is complex ('<c8'); this transform takes real input (numpy refuses it too); pass the real part") },
         ],
     },
     FunctionCase {
@@ -4285,7 +4871,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "norm", value: CaseValue::Int(1), stage: "", text: "ValueError: Invalid norm value 1; should be \"backward\", \"ortho\" or \"forward\"." }),
         twice: true,
         cases: &[
-            FnCase { source: "numpy.fft.irfft definition: [10, -2+2j, -2] (pairs) back to the 2 (3 - 1) = 4 real points [1, 2, 3, 4]", values: &[("pairs", CaseValue::Bool(true))], arrays: &[FnArray { key: "a", dtype: "F32", rows: 3, cols: 2, data: &[10.0, 0.0, -2.0, 2.0, -2.0, 0.0] }], expect: &[FnExpect { name: "result", values: &[1.0, 2.0, 3.0, 4.0], tolerance: 1e-05 }], refusal: None },
+            FnCase { source: "numpy.fft.irfft definition: [10, -2+2j, -2] (pairs) back to the 2 (3 - 1) = 4 real points [1, 2, 3, 4]", values: &[("pairs", CaseValue::Bool(true))], arrays: &[FnArray { key: "a", dtype: "F32", rows: 3, cols: 2, data: &[10.0, 0.0, -2.0, 2.0, -2.0, 0.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "result", values: &[1.0, 2.0, 3.0, 4.0], tolerance: 1e-05, text: None, dtype: None, shape: None }], refusal: None },
         ],
     },
     FunctionCase {
@@ -4297,7 +4883,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "pairs", value: CaseValue::Int(1), stage: "", text: "TypeError: mojolearn.fft: pairs must be True or False" }),
         twice: true,
         cases: &[
-            FnCase { source: "bindings/mojolearn/fft.py:177-191 and numpy.fft.hfft definition: hfft([1, 0, 0]) = 4 irfft([1, 0, 0], 4) = [1, 1, 1, 1] (the docstring's half[0] = 1 example)", values: &[], arrays: &[FnArray { key: "a", dtype: "F32", rows: 3, cols: 0, data: &[1.0, 0.0, 0.0] }], expect: &[FnExpect { name: "result", values: &[1.0, 1.0, 1.0, 1.0], tolerance: 1e-06 }], refusal: None },
+            FnCase { source: "bindings/mojolearn/fft.py:177-191 and numpy.fft.hfft definition: hfft([1, 0, 0]) = 4 irfft([1, 0, 0], 4) = [1, 1, 1, 1] (the docstring's half[0] = 1 example)", values: &[], arrays: &[FnArray { key: "a", dtype: "F32", rows: 3, cols: 0, data: &[1.0, 0.0, 0.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "result", values: &[1.0, 1.0, 1.0, 1.0], tolerance: 1e-06, text: None, dtype: None, shape: None }], refusal: None },
         ],
     },
     FunctionCase {
@@ -4309,7 +4895,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "n", value: CaseValue::Str("8"), stage: "", text: "TypeError: mojolearn.fft: n must be an integer, got '8'" }),
         twice: true,
         cases: &[
-            FnCase { source: "numpy.fft.ihfft definition: conj(rfft([1, 1, 1, 1])) / 4 = [1, 0, 0]", values: &[], arrays: &[FnArray { key: "a", dtype: "F32", rows: 4, cols: 0, data: &[1.0, 1.0, 1.0, 1.0] }], expect: &[FnExpect { name: "result", values: &[1.0, 0.0, 0.0, 0.0, 0.0, 0.0], tolerance: 1e-06 }], refusal: None },
+            FnCase { source: "numpy.fft.ihfft definition: conj(rfft([1, 1, 1, 1])) / 4 = [1, 0, 0]", values: &[], arrays: &[FnArray { key: "a", dtype: "F32", rows: 4, cols: 0, data: &[1.0, 1.0, 1.0, 1.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "result", values: &[1.0, 0.0, 0.0, 0.0, 0.0, 0.0], tolerance: 1e-06, text: None, dtype: None, shape: None }], refusal: None },
         ],
     },
     FunctionCase {
@@ -4321,7 +4907,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "s", value: CaseValue::Int(4), stage: "", text: "TypeError: mojolearn.fft: s must be a sequence of integers, got 4" }),
         twice: true,
         cases: &[
-            FnCase { source: "numpy.fft.fftn definition on [[1, 2], [3, 4]]: [[10, -2], [-4, 0]]", values: &[], arrays: &[FnArray { key: "a", dtype: "F32", rows: 2, cols: 2, data: &[1.0, 2.0, 3.0, 4.0] }], expect: &[FnExpect { name: "result", values: &[10.0, 0.0, -2.0, 0.0, -4.0, 0.0, 0.0, 0.0], tolerance: 1e-05 }], refusal: None },
+            FnCase { source: "numpy.fft.fftn definition on [[1, 2], [3, 4]]: [[10, -2], [-4, 0]]", values: &[], arrays: &[FnArray { key: "a", dtype: "F32", rows: 2, cols: 2, data: &[1.0, 2.0, 3.0, 4.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "result", values: &[10.0, 0.0, -2.0, 0.0, -4.0, 0.0, 0.0, 0.0], tolerance: 1e-05, text: None, dtype: None, shape: None }], refusal: None },
         ],
     },
     FunctionCase {
@@ -4333,7 +4919,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "axes", value: CaseValue::Str("x"), stage: "", text: "TypeError: mojolearn.fft: axes must be a sequence of integers, got 'x'" }),
         twice: true,
         cases: &[
-            FnCase { source: "numpy.fft.ifftn definition: the real array [[10, -2], [-4, 0]] back to [[1, 2], [3, 4]]", values: &[], arrays: &[FnArray { key: "a", dtype: "F32", rows: 2, cols: 2, data: &[10.0, -2.0, -4.0, 0.0] }], expect: &[FnExpect { name: "result", values: &[1.0, 0.0, 2.0, 0.0, 3.0, 0.0, 4.0, 0.0], tolerance: 1e-05 }], refusal: None },
+            FnCase { source: "numpy.fft.ifftn definition: the real array [[10, -2], [-4, 0]] back to [[1, 2], [3, 4]]", values: &[], arrays: &[FnArray { key: "a", dtype: "F32", rows: 2, cols: 2, data: &[10.0, -2.0, -4.0, 0.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "result", values: &[1.0, 0.0, 2.0, 0.0, 3.0, 0.0, 4.0, 0.0], tolerance: 1e-05, text: None, dtype: None, shape: None }], refusal: None },
         ],
     },
     FunctionCase {
@@ -4345,7 +4931,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "norm", value: CaseValue::Str("Ortho"), stage: "", text: "ValueError: Invalid norm value Ortho; should be \"backward\", \"ortho\" or \"forward\"." }),
         twice: true,
         cases: &[
-            FnCase { source: "numpy.fft.rfftn definition on [[1, 2], [3, 4]]: the last axis keeps 2 // 2 + 1 = 2 terms: [[10, -2], [-4, 0]]", values: &[], arrays: &[FnArray { key: "a", dtype: "F32", rows: 2, cols: 2, data: &[1.0, 2.0, 3.0, 4.0] }], expect: &[FnExpect { name: "result", values: &[10.0, 0.0, -2.0, 0.0, -4.0, 0.0, 0.0, 0.0], tolerance: 1e-05 }], refusal: None },
+            FnCase { source: "numpy.fft.rfftn definition on [[1, 2], [3, 4]]: the last axis keeps 2 // 2 + 1 = 2 terms: [[10, -2], [-4, 0]]", values: &[], arrays: &[FnArray { key: "a", dtype: "F32", rows: 2, cols: 2, data: &[1.0, 2.0, 3.0, 4.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "result", values: &[10.0, 0.0, -2.0, 0.0, -4.0, 0.0, 0.0, 0.0], tolerance: 1e-05, text: None, dtype: None, shape: None }], refusal: None },
         ],
     },
     FunctionCase {
@@ -4357,7 +4943,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "norm", value: CaseValue::Int(2), stage: "", text: "ValueError: Invalid norm value 2; should be \"backward\", \"ortho\" or \"forward\"." }),
         twice: true,
         cases: &[
-            FnCase { source: "numpy.fft.irfftn definition: the real spectrum [[10, -2], [-4, 0]] with s=(2, 2) back to [[1, 2], [3, 4]]", values: &[("s", CaseValue::Numbers(&[2.0, 2.0]))], arrays: &[FnArray { key: "a", dtype: "F32", rows: 2, cols: 2, data: &[10.0, -2.0, -4.0, 0.0] }], expect: &[FnExpect { name: "result", values: &[1.0, 2.0, 3.0, 4.0], tolerance: 1e-05 }], refusal: None },
+            FnCase { source: "numpy.fft.irfftn definition: the real spectrum [[10, -2], [-4, 0]] with s=(2, 2) back to [[1, 2], [3, 4]]", values: &[("s", CaseValue::Numbers(&[2.0, 2.0]))], arrays: &[FnArray { key: "a", dtype: "F32", rows: 2, cols: 2, data: &[10.0, -2.0, -4.0, 0.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "result", values: &[1.0, 2.0, 3.0, 4.0], tolerance: 1e-05, text: None, dtype: None, shape: None }], refusal: None },
         ],
     },
     FunctionCase {
@@ -4369,7 +4955,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "axes", value: CaseValue::Float(1.0), stage: "", text: "TypeError: mojolearn.fft: axes must be a sequence of integers, got 1.0" }),
         twice: true,
         cases: &[
-            FnCase { source: "numpy.fft.fft2 definition on [[1, 2], [3, 4]] over the default axes (-2, -1): [[10, -2], [-4, 0]]", values: &[], arrays: &[FnArray { key: "a", dtype: "F32", rows: 2, cols: 2, data: &[1.0, 2.0, 3.0, 4.0] }], expect: &[FnExpect { name: "result", values: &[10.0, 0.0, -2.0, 0.0, -4.0, 0.0, 0.0, 0.0], tolerance: 1e-05 }], refusal: None },
+            FnCase { source: "numpy.fft.fft2 definition on [[1, 2], [3, 4]] over the default axes (-2, -1): [[10, -2], [-4, 0]]", values: &[], arrays: &[FnArray { key: "a", dtype: "F32", rows: 2, cols: 2, data: &[1.0, 2.0, 3.0, 4.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "result", values: &[10.0, 0.0, -2.0, 0.0, -4.0, 0.0, 0.0, 0.0], tolerance: 1e-05, text: None, dtype: None, shape: None }], refusal: None },
         ],
     },
     FunctionCase {
@@ -4381,7 +4967,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "pairs", value: CaseValue::None, stage: "", text: "TypeError: mojolearn.fft: pairs must be True or False" }),
         twice: true,
         cases: &[
-            FnCase { source: "numpy.fft.ifft2 definition: the real array [[10, -2], [-4, 0]] back to [[1, 2], [3, 4]]", values: &[], arrays: &[FnArray { key: "a", dtype: "F32", rows: 2, cols: 2, data: &[10.0, -2.0, -4.0, 0.0] }], expect: &[FnExpect { name: "result", values: &[1.0, 0.0, 2.0, 0.0, 3.0, 0.0, 4.0, 0.0], tolerance: 1e-05 }], refusal: None },
+            FnCase { source: "numpy.fft.ifft2 definition: the real array [[10, -2], [-4, 0]] back to [[1, 2], [3, 4]]", values: &[], arrays: &[FnArray { key: "a", dtype: "F32", rows: 2, cols: 2, data: &[10.0, -2.0, -4.0, 0.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "result", values: &[1.0, 0.0, 2.0, 0.0, 3.0, 0.0, 4.0, 0.0], tolerance: 1e-05, text: None, dtype: None, shape: None }], refusal: None },
         ],
     },
     FunctionCase {
@@ -4393,7 +4979,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "norm", value: CaseValue::Float(1.0), stage: "", text: "ValueError: Invalid norm value 1.0; should be \"backward\", \"ortho\" or \"forward\"." }),
         twice: true,
         cases: &[
-            FnCase { source: "numpy.fft.rfft2 definition on [[1, 2], [3, 4]]: [[10, -2], [-4, 0]]", values: &[], arrays: &[FnArray { key: "a", dtype: "F32", rows: 2, cols: 2, data: &[1.0, 2.0, 3.0, 4.0] }], expect: &[FnExpect { name: "result", values: &[10.0, 0.0, -2.0, 0.0, -4.0, 0.0, 0.0, 0.0], tolerance: 1e-05 }], refusal: None },
+            FnCase { source: "numpy.fft.rfft2 definition on [[1, 2], [3, 4]]: [[10, -2], [-4, 0]]", values: &[], arrays: &[FnArray { key: "a", dtype: "F32", rows: 2, cols: 2, data: &[1.0, 2.0, 3.0, 4.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "result", values: &[10.0, 0.0, -2.0, 0.0, -4.0, 0.0, 0.0, 0.0], tolerance: 1e-05, text: None, dtype: None, shape: None }], refusal: None },
         ],
     },
     FunctionCase {
@@ -4405,7 +4991,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "s", value: CaseValue::Str("4"), stage: "", text: "TypeError: mojolearn.fft: s must be a sequence of integers, got '4'" }),
         twice: true,
         cases: &[
-            FnCase { source: "numpy.fft.irfft2 definition: the real spectrum [[10, -2], [-4, 0]] with s=(2, 2) back to [[1, 2], [3, 4]]", values: &[("s", CaseValue::Numbers(&[2.0, 2.0]))], arrays: &[FnArray { key: "a", dtype: "F32", rows: 2, cols: 2, data: &[10.0, -2.0, -4.0, 0.0] }], expect: &[FnExpect { name: "result", values: &[1.0, 2.0, 3.0, 4.0], tolerance: 1e-05 }], refusal: None },
+            FnCase { source: "numpy.fft.irfft2 definition: the real spectrum [[10, -2], [-4, 0]] with s=(2, 2) back to [[1, 2], [3, 4]]", values: &[("s", CaseValue::Numbers(&[2.0, 2.0]))], arrays: &[FnArray { key: "a", dtype: "F32", rows: 2, cols: 2, data: &[10.0, -2.0, -4.0, 0.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "result", values: &[1.0, 2.0, 3.0, 4.0], tolerance: 1e-05, text: None, dtype: None, shape: None }], refusal: None },
         ],
     },
     FunctionCase {
@@ -4417,7 +5003,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "n", value: CaseValue::None, stage: "", text: "TypeError: mojolearn.fft: n must be an integer, got None" }),
         twice: true,
         cases: &[
-            FnCase { source: "numpy.fft.fftfreq docstring form [0, 1, ..., (n - 1) // 2, -(n // 2), ..., -1] / (d n) with n=8, d=0.1 (bindings/mojolearn/fft.py:358)", values: &[("n", CaseValue::Int(8)), ("d", CaseValue::Float(0.1))], arrays: &[], expect: &[FnExpect { name: "result", values: &[0.0, 1.25, 2.5, 3.75, -5.0, -3.75, -2.5, -1.25], tolerance: 1e-05 }], refusal: None },
+            FnCase { source: "numpy.fft.fftfreq docstring form [0, 1, ..., (n - 1) // 2, -(n // 2), ..., -1] / (d n) with n=8, d=0.1 (bindings/mojolearn/fft.py:358)", values: &[("n", CaseValue::Int(8)), ("d", CaseValue::Float(0.1))], arrays: &[], expect: &[FnExpect { name: "result", values: &[0.0, 1.25, 2.5, 3.75, -5.0, -3.75, -2.5, -1.25], tolerance: 1e-05, text: None, dtype: None, shape: None }], refusal: None },
             FnCase { source: "x_fft/fft_door_plan.mojo:248-249 `fft_freq_words`", values: &[("n", CaseValue::Int(4)), ("d", CaseValue::Float(0.0))], arrays: &[], expect: &[], refusal: Some("ZeroDivisionError: mojolearn.fft.fftfreq: d must not be zero") },
         ],
     },
@@ -4430,7 +5016,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "d", value: CaseValue::Str("x"), stage: "", text: "ValueError: could not convert string to float: 'x'" }),
         twice: true,
         cases: &[
-            FnCase { source: "numpy.fft.rfftfreq definition [0, 1, ..., n // 2] / (d n) with n=8 (bindings/mojolearn/fft.py:371)", values: &[("n", CaseValue::Int(8))], arrays: &[], expect: &[FnExpect { name: "result", values: &[0.0, 0.125, 0.25, 0.375, 0.5], tolerance: 1e-07 }], refusal: None },
+            FnCase { source: "numpy.fft.rfftfreq definition [0, 1, ..., n // 2] / (d n) with n=8 (bindings/mojolearn/fft.py:371)", values: &[("n", CaseValue::Int(8))], arrays: &[], expect: &[FnExpect { name: "result", values: &[0.0, 0.125, 0.25, 0.375, 0.5], tolerance: 1e-07, text: None, dtype: None, shape: None }], refusal: None },
         ],
     },
     FunctionCase {
@@ -4442,7 +5028,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "axes", value: CaseValue::Str("x"), stage: "", text: "TypeError: mojolearn.fft: axes must be an integer, got 'x'" }),
         twice: true,
         cases: &[
-            FnCase { source: "numpy.fft.fftshift definition: [0, 1, 2, 3, 4] rolled by 5 // 2 = 2 is [3, 4, 0, 1, 2]", values: &[], arrays: &[FnArray { key: "x", dtype: "F32", rows: 5, cols: 0, data: &[0.0, 1.0, 2.0, 3.0, 4.0] }], expect: &[FnExpect { name: "result", values: &[3.0, 4.0, 0.0, 1.0, 2.0], tolerance: 0.0 }], refusal: None },
+            FnCase { source: "numpy.fft.fftshift definition: [0, 1, 2, 3, 4] rolled by 5 // 2 = 2 is [3, 4, 0, 1, 2]", values: &[], arrays: &[FnArray { key: "x", dtype: "F32", rows: 5, cols: 0, data: &[0.0, 1.0, 2.0, 3.0, 4.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "result", values: &[3.0, 4.0, 0.0, 1.0, 2.0], tolerance: 0.0, text: None, dtype: None, shape: None }], refusal: None },
         ],
     },
     FunctionCase {
@@ -4454,7 +5040,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "axes", value: CaseValue::Bool(true), stage: "", text: "TypeError: mojolearn.fft: axes must be an integer, not bool" }),
         twice: true,
         cases: &[
-            FnCase { source: "numpy.fft.ifftshift definition: [3, 4, 0, 1, 2] rolled by 5 - 5 // 2 = 3 is [0, 1, 2, 3, 4]", values: &[("axes", CaseValue::Int(0))], arrays: &[FnArray { key: "x", dtype: "F32", rows: 5, cols: 0, data: &[3.0, 4.0, 0.0, 1.0, 2.0] }], expect: &[FnExpect { name: "result", values: &[0.0, 1.0, 2.0, 3.0, 4.0], tolerance: 0.0 }], refusal: None },
+            FnCase { source: "numpy.fft.ifftshift definition: [3, 4, 0, 1, 2] rolled by 5 - 5 // 2 = 3 is [0, 1, 2, 3, 4]", values: &[("axes", CaseValue::Int(0))], arrays: &[FnArray { key: "x", dtype: "F32", rows: 5, cols: 0, data: &[3.0, 4.0, 0.0, 1.0, 2.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "result", values: &[0.0, 1.0, 2.0, 3.0, 4.0], tolerance: 0.0, text: None, dtype: None, shape: None }], refusal: None },
         ],
     },
     FunctionCase {
@@ -4466,8 +5052,8 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "estimator", value: CaseValue::Str("dowd"), stage: "", text: "ValueError: vario_estimate: estimator must be 'matheron' or 'cressie'" }),
         twice: true,
         cases: &[
-            FnCase { source: "bindings/mojolearn/geostat.py:88-92 (the docstring's example, gamma[0] = 0.5) and the Matheron definition on the pairs i < j: distance 1 (three pairs, each squared difference 1): 0.5; distance 2 (two pairs, differences 0): 0; centres (0.5 + 1.5) / 2 = 1 and (1.5 + 2.5) / 2 = 2; counts 3 and 2", values: &[("return_counts", CaseValue::Bool(true))], arrays: &[FnArray { key: "pos", dtype: "F64", rows: 1, cols: 4, data: &[0.0, 1.0, 2.0, 3.0] }, FnArray { key: "field", dtype: "F64", rows: 4, cols: 0, data: &[0.0, 1.0, 0.0, 1.0] }, FnArray { key: "bin_edges", dtype: "F64", rows: 3, cols: 0, data: &[0.5, 1.5, 2.5] }], expect: &[FnExpect { name: "bin_center", values: &[1.0, 2.0], tolerance: 0.0 }, FnExpect { name: "gamma", values: &[0.5, 0.0], tolerance: 0.0 }, FnExpect { name: "counts", values: &[3.0, 2.0], tolerance: 0.0 }], refusal: None },
-            FnCase { source: "bindings/geostat_door.mojo:270-271 (sampling_size refused by name before any work)", values: &[("sampling_size", CaseValue::Int(2))], arrays: &[FnArray { key: "pos", dtype: "F64", rows: 1, cols: 4, data: &[0.0, 1.0, 2.0, 3.0] }, FnArray { key: "field", dtype: "F64", rows: 4, cols: 0, data: &[0.0, 1.0, 0.0, 1.0] }], expect: &[], refusal: Some("ValueError: vario_estimate: sampling_size (a random subset of the points) is not available; pass the points to use") },
+            FnCase { source: "bindings/mojolearn/geostat.py:88-92 (the docstring's example, gamma[0] = 0.5) and the Matheron definition on the pairs i < j: distance 1 (three pairs, each squared difference 1): 0.5; distance 2 (two pairs, differences 0): 0; centres (0.5 + 1.5) / 2 = 1 and (1.5 + 2.5) / 2 = 2; counts 3 and 2", values: &[("return_counts", CaseValue::Bool(true))], arrays: &[FnArray { key: "pos", dtype: "F64", rows: 1, cols: 4, data: &[0.0, 1.0, 2.0, 3.0], texts: &[], shape: &[] }, FnArray { key: "field", dtype: "F64", rows: 4, cols: 0, data: &[0.0, 1.0, 0.0, 1.0], texts: &[], shape: &[] }, FnArray { key: "bin_edges", dtype: "F64", rows: 3, cols: 0, data: &[0.5, 1.5, 2.5], texts: &[], shape: &[] }], expect: &[FnExpect { name: "bin_center", values: &[1.0, 2.0], tolerance: 0.0, text: None, dtype: None, shape: None }, FnExpect { name: "gamma", values: &[0.5, 0.0], tolerance: 0.0, text: None, dtype: None, shape: None }, FnExpect { name: "counts", values: &[3.0, 2.0], tolerance: 0.0, text: None, dtype: None, shape: None }], refusal: None },
+            FnCase { source: "bindings/geostat_door.mojo:270-271 (sampling_size refused by name before any work)", values: &[("sampling_size", CaseValue::Int(2))], arrays: &[FnArray { key: "pos", dtype: "F64", rows: 1, cols: 4, data: &[0.0, 1.0, 2.0, 3.0], texts: &[], shape: &[] }, FnArray { key: "field", dtype: "F64", rows: 4, cols: 0, data: &[0.0, 1.0, 0.0, 1.0], texts: &[], shape: &[] }], expect: &[], refusal: Some("ValueError: vario_estimate: sampling_size (a random subset of the points) is not available; pass the points to use") },
         ],
     },
     FunctionCase {
@@ -4479,7 +5065,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "latlon", value: CaseValue::Bool(true), stage: "", text: "ValueError: standard_bins: latlon=True (great-circle distances) is not available; pass projected coordinates" }),
         twice: true,
         cases: &[
-            FnCase { source: "bindings/mojolearn/geostat.py:129-131 (the docstring's example: standard_bins(max_dist=2.0, bin_no=2) is [0.0, 1.0, 2.0])", values: &[("max_dist", CaseValue::Float(2.0)), ("bin_no", CaseValue::Int(2))], arrays: &[], expect: &[FnExpect { name: "edges", values: &[0.0, 1.0, 2.0], tolerance: 0.0 }], refusal: None },
+            FnCase { source: "bindings/mojolearn/geostat.py:129-131 (the docstring's example: standard_bins(max_dist=2.0, bin_no=2) is [0.0, 1.0, 2.0])", values: &[("max_dist", CaseValue::Float(2.0)), ("bin_no", CaseValue::Int(2))], arrays: &[], expect: &[FnExpect { name: "edges", values: &[0.0, 1.0, 2.0], tolerance: 0.0, text: None, dtype: None, shape: None }], refusal: None },
             FnCase { source: "bindings/geostat_door.mojo:255 (pos needed when max_dist or bin_no comes from the points)", values: &[("bin_no", CaseValue::Int(2))], arrays: &[], expect: &[], refusal: Some("ValueError: standard_bins: pos is needed unless max_dist and bin_no are both given") },
         ],
     },
@@ -4492,7 +5078,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "connection", value: CaseValue::Str("medium"), stage: "", text: "connection must be 'weak' or 'strong'" }),
         twice: true,
         cases: &[
-            FnCase { source: "the definition (scipy.sparse.csgraph.connected_components numbering: component 0 holds node 0; bindings/mojolearn/_neighbors_components.py docstring): edges 0-1 and 2-3, undirected", values: &[("directed", CaseValue::Bool(false))], arrays: &[FnArray { key: "A", dtype: "F32", rows: 4, cols: 4, data: &[0.0, 1.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 1.0, 0.0] }], expect: &[FnExpect { name: "n_components", values: &[2.0], tolerance: 0.0 }, FnExpect { name: "labels", values: &[0.0, 0.0, 1.0, 1.0], tolerance: 0.0 }], refusal: None },
+            FnCase { source: "the definition (scipy.sparse.csgraph.connected_components numbering: component 0 holds node 0; bindings/mojolearn/_neighbors_components.py docstring): edges 0-1 and 2-3, undirected", values: &[("directed", CaseValue::Bool(false))], arrays: &[FnArray { key: "A", dtype: "F32", rows: 4, cols: 4, data: &[0.0, 1.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 1.0, 0.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "n_components", values: &[2.0], tolerance: 0.0, text: None, dtype: None, shape: None }, FnExpect { name: "labels", values: &[0.0, 0.0, 1.0, 1.0], tolerance: 0.0, text: None, dtype: None, shape: None }], refusal: None },
         ],
     },
     FunctionCase {
@@ -4504,7 +5090,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "prune_snn", value: CaseValue::Str("half"), stage: "", text: "ValueError: could not convert string to float: 'half'" }),
         twice: true,
         cases: &[
-            FnCase { source: "the definition (Seurat ComputeSNN, bindings/mojolearn/_neighbors_snn.py docstring): both nodes list {0, 1}, so every pair (self included) has Jaccard index 2 / 2 = 1", values: &[], arrays: &[FnArray { key: "knn", dtype: "I32", rows: 2, cols: 2, data: &[0.0, 1.0, 1.0, 0.0] }], expect: &[FnExpect { name: "graph.indptr", values: &[0.0, 2.0, 4.0], tolerance: 0.0 }, FnExpect { name: "graph.indices", values: &[0.0, 1.0, 0.0, 1.0], tolerance: 0.0 }, FnExpect { name: "graph.data", values: &[1.0, 1.0, 1.0, 1.0], tolerance: 0.0 }], refusal: None },
+            FnCase { source: "the definition (Seurat ComputeSNN, bindings/mojolearn/_neighbors_snn.py docstring): both nodes list {0, 1}, so every pair (self included) has Jaccard index 2 / 2 = 1", values: &[], arrays: &[FnArray { key: "knn", dtype: "I32", rows: 2, cols: 2, data: &[0.0, 1.0, 1.0, 0.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "graph.indptr", values: &[0.0, 2.0, 4.0], tolerance: 0.0, text: None, dtype: None, shape: None }, FnExpect { name: "graph.indices", values: &[0.0, 1.0, 0.0, 1.0], tolerance: 0.0, text: None, dtype: None, shape: None }, FnExpect { name: "graph.data", values: &[1.0, 1.0, 1.0, 1.0], tolerance: 0.0, text: None, dtype: None, shape: None }], refusal: None },
         ],
     },
     FunctionCase {
@@ -4516,7 +5102,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "device", value: CaseValue::Str("tpu"), stage: "", text: "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'" }),
         twice: true,
         cases: &[
-            FnCase { source: "the definition (bindings/mojolearn/_neighbors_fingerprint.py:21 docstring: bits in both / bits in either): rows of one int32 word, 3 (bits 0, 1) and 1 (bit 0): 1 / 2", values: &[], arrays: &[FnArray { key: "X", dtype: "I32", rows: 2, cols: 1, data: &[3.0, 1.0] }], expect: &[FnExpect { name: "similarity", values: &[1.0, 0.5, 0.5, 1.0], tolerance: 0.0 }], refusal: None },
+            FnCase { source: "the definition (bindings/mojolearn/_neighbors_fingerprint.py:21 docstring: bits in both / bits in either): rows of one int32 word, 3 (bits 0, 1) and 1 (bit 0): 1 / 2", values: &[], arrays: &[FnArray { key: "X", dtype: "I32", rows: 2, cols: 1, data: &[3.0, 1.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "similarity", values: &[1.0, 0.5, 0.5, 1.0], tolerance: 0.0, text: None, dtype: None, shape: None }], refusal: None },
         ],
     },
     FunctionCase {
@@ -4528,7 +5114,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "device", value: CaseValue::Str("tpu"), stage: "", text: "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'" }),
         twice: true,
         cases: &[
-            FnCase { source: "the definition (bindings/mojolearn/_neighbors_fingerprint.py:72 docstring: sum(min) / sum(max)): [1, 2] and [2, 1]: (1 + 1) / (2 + 2)", values: &[], arrays: &[FnArray { key: "X", dtype: "F32", rows: 2, cols: 2, data: &[1.0, 2.0, 2.0, 1.0] }], expect: &[FnExpect { name: "similarity", values: &[1.0, 0.5, 0.5, 1.0], tolerance: 0.0 }], refusal: None },
+            FnCase { source: "the definition (bindings/mojolearn/_neighbors_fingerprint.py:72 docstring: sum(min) / sum(max)): [1, 2] and [2, 1]: (1 + 1) / (2 + 2)", values: &[], arrays: &[FnArray { key: "X", dtype: "F32", rows: 2, cols: 2, data: &[1.0, 2.0, 2.0, 1.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "similarity", values: &[1.0, 0.5, 0.5, 1.0], tolerance: 0.0, text: None, dtype: None, shape: None }], refusal: None },
         ],
     },
     FunctionCase {
@@ -4540,7 +5126,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "metric", value: CaseValue::Str("dice"), stage: "", text: "ValueError: fingerprint_distances: metric must be one of 'tanimoto', 'minmax', got 'dice'" }),
         twice: true,
         cases: &[
-            FnCase { source: "the definition (bindings/mojolearn/_neighbors_fingerprint.py:115 docstring: bits set in exactly one / bits set in either): 3 and 1: 1 / 2", values: &[], arrays: &[FnArray { key: "X", dtype: "I32", rows: 2, cols: 1, data: &[3.0, 1.0] }], expect: &[FnExpect { name: "distances", values: &[0.0, 0.5, 0.5, 0.0], tolerance: 0.0 }], refusal: None },
+            FnCase { source: "the definition (bindings/mojolearn/_neighbors_fingerprint.py:115 docstring: bits set in exactly one / bits set in either): 3 and 1: 1 / 2", values: &[], arrays: &[FnArray { key: "X", dtype: "I32", rows: 2, cols: 1, data: &[3.0, 1.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "distances", values: &[0.0, 0.5, 0.5, 0.0], tolerance: 0.0, text: None, dtype: None, shape: None }], refusal: None },
         ],
     },
     FunctionCase {
@@ -4552,7 +5138,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "n_neighbors", value: CaseValue::Bool(true), stage: "", text: "TypeError: fingerprint_kneighbors: n_neighbors does not take bool value, enter integer value" }),
         twice: true,
         cases: &[
-            FnCase { source: "the definition (bindings/mojolearn/_neighbors_fingerprint.py:154 docstring: nearest first, a tie to the lower row, Y=None leaves each row out): rows 3, 1, 0; d(3,1) = 0.5, d(3,0) = d(1,0) = 1", values: &[("n_neighbors", CaseValue::Int(1))], arrays: &[FnArray { key: "X", dtype: "I32", rows: 3, cols: 1, data: &[3.0, 1.0, 0.0] }], expect: &[FnExpect { name: "distances", values: &[0.5, 0.5, 1.0], tolerance: 0.0 }, FnExpect { name: "indices", values: &[1.0, 0.0, 0.0], tolerance: 0.0 }], refusal: None },
+            FnCase { source: "the definition (bindings/mojolearn/_neighbors_fingerprint.py:154 docstring: nearest first, a tie to the lower row, Y=None leaves each row out): rows 3, 1, 0; d(3,1) = 0.5, d(3,0) = d(1,0) = 1", values: &[("n_neighbors", CaseValue::Int(1))], arrays: &[FnArray { key: "X", dtype: "I32", rows: 3, cols: 1, data: &[3.0, 1.0, 0.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "distances", values: &[0.5, 0.5, 1.0], tolerance: 0.0, text: None, dtype: None, shape: None }, FnExpect { name: "indices", values: &[1.0, 0.0, 0.0], tolerance: 0.0, text: None, dtype: None, shape: None }], refusal: None },
         ],
     },
     FunctionCase {
@@ -4564,7 +5150,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "metric", value: CaseValue::Int(3), stage: "", text: "TypeError: fingerprint_radius_neighbors_graph: metric must be a string, got int" }),
         twice: true,
         cases: &[
-            FnCase { source: "the definition (bindings/mojolearn/_neighbors_fingerprint.py:205 docstring: distance <= radius, each row left out of its own row): rows 3, 1, 0 at radius 0.6 keep only the pair (0, 1) at 0.5", values: &[("radius", CaseValue::Float(0.6))], arrays: &[FnArray { key: "X", dtype: "I32", rows: 3, cols: 1, data: &[3.0, 1.0, 0.0] }], expect: &[FnExpect { name: "graph.indptr", values: &[0.0, 1.0, 2.0, 2.0], tolerance: 0.0 }, FnExpect { name: "graph.indices", values: &[1.0, 0.0], tolerance: 0.0 }, FnExpect { name: "graph.data", values: &[0.5, 0.5], tolerance: 0.0 }], refusal: None },
+            FnCase { source: "the definition (bindings/mojolearn/_neighbors_fingerprint.py:205 docstring: distance <= radius, each row left out of its own row): rows 3, 1, 0 at radius 0.6 keep only the pair (0, 1) at 0.5", values: &[("radius", CaseValue::Float(0.6))], arrays: &[FnArray { key: "X", dtype: "I32", rows: 3, cols: 1, data: &[3.0, 1.0, 0.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "graph.indptr", values: &[0.0, 1.0, 2.0, 2.0], tolerance: 0.0, text: None, dtype: None, shape: None }, FnExpect { name: "graph.indices", values: &[1.0, 0.0], tolerance: 0.0, text: None, dtype: None, shape: None }, FnExpect { name: "graph.data", values: &[0.5, 0.5], tolerance: 0.0, text: None, dtype: None, shape: None }], refusal: None },
         ],
     },
     FunctionCase {
@@ -4576,7 +5162,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "n_neighs", value: CaseValue::Float(6.0), stage: "", text: "TypeError: spatial_neighbors: n_neighs must be an int, got float" }),
         twice: true,
         cases: &[
-            FnCase { source: "the definition (bindings/mojolearn/_neighbors_spatial.py docstring: the n_neighs nearest other points, ties to the lower index, connectivity 1, euclidean distances): points (0,0), (1,0), (3,0), n_neighs 1", values: &[("n_neighs", CaseValue::Int(1))], arrays: &[FnArray { key: "coords", dtype: "F32", rows: 3, cols: 2, data: &[0.0, 0.0, 1.0, 0.0, 3.0, 0.0] }], expect: &[FnExpect { name: "connectivities.indptr", values: &[0.0, 1.0, 2.0, 3.0], tolerance: 0.0 }, FnExpect { name: "connectivities.indices", values: &[1.0, 0.0, 1.0], tolerance: 0.0 }, FnExpect { name: "connectivities.data", values: &[1.0, 1.0, 1.0], tolerance: 0.0 }, FnExpect { name: "distances.data", values: &[1.0, 1.0, 2.0], tolerance: 0.0 }], refusal: None },
+            FnCase { source: "the definition (bindings/mojolearn/_neighbors_spatial.py docstring: the n_neighs nearest other points, ties to the lower index, connectivity 1, euclidean distances): points (0,0), (1,0), (3,0), n_neighs 1", values: &[("n_neighs", CaseValue::Int(1))], arrays: &[FnArray { key: "coords", dtype: "F32", rows: 3, cols: 2, data: &[0.0, 0.0, 1.0, 0.0, 3.0, 0.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "connectivities.indptr", values: &[0.0, 1.0, 2.0, 3.0], tolerance: 0.0, text: None, dtype: None, shape: None }, FnExpect { name: "connectivities.indices", values: &[1.0, 0.0, 1.0], tolerance: 0.0, text: None, dtype: None, shape: None }, FnExpect { name: "connectivities.data", values: &[1.0, 1.0, 1.0], tolerance: 0.0, text: None, dtype: None, shape: None }, FnExpect { name: "distances.data", values: &[1.0, 1.0, 2.0], tolerance: 0.0, text: None, dtype: None, shape: None }], refusal: None },
         ],
     },
     FunctionCase {
@@ -4588,7 +5174,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "mode", value: CaseValue::Str("getis"), stage: "", text: "ValueError: spatial_autocorr: mode must be 'moran' or 'geary', got 'getis'" }),
         twice: true,
         cases: &[
-            FnCase { source: "Moran's I by its definition (bindings/mojolearn/_neighbors_spatial_stats.py:27 docstring; transformation=True row-standardizes): path 0-1-2-3, X = [1, 2, 3, 4], z = [-1.5, -0.5, 0.5, 1.5], sum z^2 = 5, S0 = 4, sum w z z = 2.0, I = 4 / 4 * 2 / 5 = 0.4", values: &[], arrays: &[FnArray { key: "X", dtype: "F32", rows: 4, cols: 1, data: &[1.0, 2.0, 3.0, 4.0] }, FnArray { key: "connectivities", dtype: "F32", rows: 4, cols: 4, data: &[0.0, 1.0, 0.0, 0.0, 1.0, 0.0, 1.0, 0.0, 0.0, 1.0, 0.0, 1.0, 0.0, 0.0, 1.0, 0.0] }], expect: &[FnExpect { name: "genes", values: &[0.0], tolerance: 0.0 }, FnExpect { name: "I", values: &[0.4], tolerance: 1e-06 }], refusal: None },
+            FnCase { source: "Moran's I by its definition (bindings/mojolearn/_neighbors_spatial_stats.py:27 docstring; transformation=True row-standardizes): path 0-1-2-3, X = [1, 2, 3, 4], z = [-1.5, -0.5, 0.5, 1.5], sum z^2 = 5, S0 = 4, sum w z z = 2.0, I = 4 / 4 * 2 / 5 = 0.4", values: &[], arrays: &[FnArray { key: "X", dtype: "F32", rows: 4, cols: 1, data: &[1.0, 2.0, 3.0, 4.0], texts: &[], shape: &[] }, FnArray { key: "connectivities", dtype: "F32", rows: 4, cols: 4, data: &[0.0, 1.0, 0.0, 0.0, 1.0, 0.0, 1.0, 0.0, 0.0, 1.0, 0.0, 1.0, 0.0, 0.0, 1.0, 0.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "genes", values: &[0.0], tolerance: 0.0, text: None, dtype: None, shape: None }, FnExpect { name: "I", values: &[0.4], tolerance: 1e-06, text: None, dtype: None, shape: None }], refusal: None },
         ],
     },
     FunctionCase {
@@ -4600,7 +5186,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "mode", value: CaseValue::Str("H"), stage: "", text: "ValueError: ripley: mode must be 'F', 'G', 'L' or 'K', got 'H'" }),
         twice: true,
         cases: &[
-            FnCase { source: "the definitions (bindings/mojolearn/_neighbors_spatial_stats.py:204-212 docstring: bins are the support, clusters the sorted labels, area the window's): the unit square's corners, window 'bbox' (area 1), support [0, 1], labels [2, 1, 2, 1]", values: &[("mode", CaseValue::Str("K")), ("n_simulations", CaseValue::Int(0)), ("n_observations", CaseValue::Int(1)), ("window", CaseValue::Str("bbox"))], arrays: &[FnArray { key: "coords", dtype: "F32", rows: 4, cols: 2, data: &[0.0, 0.0, 1.0, 0.0, 0.0, 1.0, 1.0, 1.0] }, FnArray { key: "clusters", dtype: "I64", rows: 4, cols: 0, data: &[2.0, 1.0, 2.0, 1.0] }, FnArray { key: "support", dtype: "F32", rows: 2, cols: 0, data: &[0.0, 1.0] }], expect: &[FnExpect { name: "bins", values: &[0.0, 1.0], tolerance: 0.0 }, FnExpect { name: "clusters", values: &[1.0, 2.0], tolerance: 0.0 }, FnExpect { name: "area", values: &[1.0], tolerance: 1e-06 }], refusal: None },
+            FnCase { source: "the definitions (bindings/mojolearn/_neighbors_spatial_stats.py:204-212 docstring: bins are the support, clusters the sorted labels, area the window's): the unit square's corners, window 'bbox' (area 1), support [0, 1], labels [2, 1, 2, 1]", values: &[("mode", CaseValue::Str("K")), ("n_simulations", CaseValue::Int(0)), ("n_observations", CaseValue::Int(1)), ("window", CaseValue::Str("bbox"))], arrays: &[FnArray { key: "coords", dtype: "F32", rows: 4, cols: 2, data: &[0.0, 0.0, 1.0, 0.0, 0.0, 1.0, 1.0, 1.0], texts: &[], shape: &[] }, FnArray { key: "clusters", dtype: "I64", rows: 4, cols: 0, data: &[2.0, 1.0, 2.0, 1.0], texts: &[], shape: &[] }, FnArray { key: "support", dtype: "F32", rows: 2, cols: 0, data: &[0.0, 1.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "bins", values: &[0.0, 1.0], tolerance: 0.0, text: None, dtype: None, shape: None }, FnExpect { name: "clusters", values: &[1.0, 2.0], tolerance: 0.0, text: None, dtype: None, shape: None }, FnExpect { name: "area", values: &[1.0], tolerance: 1e-06, text: None, dtype: None, shape: None }], refusal: None },
         ],
     },
     FunctionCase {
@@ -4612,7 +5198,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "handle_nan", value: CaseValue::Str("drop"), stage: "", text: "ValueError: nhood_enrichment: handle_nan must be 'keep' or 'zero', got 'drop'" }),
         twice: true,
         cases: &[
-            FnCase { source: "the count's definition (bindings/mojolearn/_neighbors_spatial_stats.py:244 docstring: every stored entry counts once): path 0-1-2-3 stored both ways, clusters [0, 0, 1, 1]: (0,1) (1,0) are 0->0, (1,2) 0->1, (2,1) 1->0, (2,3) (3,2) 1->1", values: &[("n_perms", CaseValue::Int(10)), ("seed", CaseValue::Int(0))], arrays: &[FnArray { key: "clusters", dtype: "I32", rows: 4, cols: 0, data: &[0.0, 0.0, 1.0, 1.0] }, FnArray { key: "connectivities", dtype: "F32", rows: 4, cols: 4, data: &[0.0, 1.0, 0.0, 0.0, 1.0, 0.0, 1.0, 0.0, 0.0, 1.0, 0.0, 1.0, 0.0, 0.0, 1.0, 0.0] }], expect: &[FnExpect { name: "count", values: &[2.0, 1.0, 1.0, 2.0], tolerance: 0.0 }], refusal: None },
+            FnCase { source: "the count's definition (bindings/mojolearn/_neighbors_spatial_stats.py:244 docstring: every stored entry counts once): path 0-1-2-3 stored both ways, clusters [0, 0, 1, 1]: (0,1) (1,0) are 0->0, (1,2) 0->1, (2,1) 1->0, (2,3) (3,2) 1->1", values: &[("n_perms", CaseValue::Int(10)), ("seed", CaseValue::Int(0))], arrays: &[FnArray { key: "clusters", dtype: "I32", rows: 4, cols: 0, data: &[0.0, 0.0, 1.0, 1.0], texts: &[], shape: &[] }, FnArray { key: "connectivities", dtype: "F32", rows: 4, cols: 4, data: &[0.0, 1.0, 0.0, 0.0, 1.0, 0.0, 1.0, 0.0, 0.0, 1.0, 0.0, 1.0, 0.0, 0.0, 1.0, 0.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "count", values: &[2.0, 1.0, 1.0, 2.0], tolerance: 0.0, text: None, dtype: None, shape: None }], refusal: None },
         ],
     },
     FunctionCase {
@@ -4624,7 +5210,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "n_splits", value: CaseValue::Float(2.0), stage: "", text: "TypeError: co_occurrence: n_splits must be an int, got float" }),
         twice: true,
         cases: &[
-            FnCase { source: "the definition (bindings/mojolearn/_neighbors_spatial_stats.py:324 docstring: p(i, j) / (p(i) p(j)) over the pairs within each threshold after the first): one cluster, one pair at distance 1 within the threshold 2: 1 / (1 * 1); the thresholds as given", values: &[("interval", CaseValue::Numbers(&[1.0, 2.0]))], arrays: &[FnArray { key: "coords", dtype: "F32", rows: 2, cols: 2, data: &[0.0, 0.0, 1.0, 0.0] }, FnArray { key: "clusters", dtype: "I32", rows: 2, cols: 0, data: &[5.0, 5.0] }], expect: &[FnExpect { name: "occ", values: &[1.0], tolerance: 0.0 }, FnExpect { name: "interval", values: &[1.0, 2.0], tolerance: 0.0 }], refusal: None },
+            FnCase { source: "the definition (bindings/mojolearn/_neighbors_spatial_stats.py:324 docstring: p(i, j) / (p(i) p(j)) over the pairs within each threshold after the first): one cluster, one pair at distance 1 within the threshold 2: 1 / (1 * 1); the thresholds as given", values: &[("interval", CaseValue::Numbers(&[1.0, 2.0]))], arrays: &[FnArray { key: "coords", dtype: "F32", rows: 2, cols: 2, data: &[0.0, 0.0, 1.0, 0.0], texts: &[], shape: &[] }, FnArray { key: "clusters", dtype: "I32", rows: 2, cols: 0, data: &[5.0, 5.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "occ", values: &[1.0], tolerance: 0.0, text: None, dtype: None, shape: None }, FnExpect { name: "interval", values: &[1.0, 2.0], tolerance: 0.0, text: None, dtype: None, shape: None }], refusal: None },
         ],
     },
     FunctionCase {
@@ -4666,13 +5252,13 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "convention", value: CaseValue::Str("lanczos"), stage: "", text: "ValueError: mojolearn.image.resize: convention must be 'skimage', 'pil' or 'area', got 'lanczos'" }),
         twice: true,
         cases: &[
-            FnCase { source: "the definition of convention='area' (torch interpolate mode='area', bindings/mojolearn/image.py:18-19): each output sample is the mean of its 2x2 window of arange(16).reshape(4, 4), by hand", values: &[("output_shape", CaseValue::Numbers(&[2.0, 2.0])), ("convention", CaseValue::Str("area"))], arrays: &[FnArray { key: "image", dtype: "F32", rows: 4, cols: 4, data: &[0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0, 12.0, 13.0, 14.0, 15.0] }], expect: &[FnExpect { name: "out", values: &[2.5, 4.5, 10.5, 12.5], tolerance: 1e-06 }], refusal: None },
-            FnCase { source: "bindings/x_image_door.mojo:429-436 (a skimage option under convention='pil')", values: &[("output_shape", CaseValue::Numbers(&[2.0, 2.0])), ("convention", CaseValue::Str("pil")), ("order", CaseValue::Int(1))], arrays: &[FnArray { key: "image", dtype: "F32", rows: 4, cols: 4, data: &[0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0, 12.0, 13.0, 14.0, 15.0] }], expect: &[], refusal: Some("ValueError: mojolearn.image.resize: order, mode, cval, clip, preserve_range, anti_aliasing and anti_aliasing_sigma apply to convention='skimage' only") },
-            FnCase { source: "audit P3-F4: :200-205 `_pil_filter` of an INT 106 is Pillow's unknown filter (the lane read 106 as the name 'mks2013')", values: &[("output_shape", CaseValue::Numbers(&[2.0, 2.0])), ("convention", CaseValue::Str("pil")), ("resample", CaseValue::Int(106))], arrays: &[FnArray { key: "image", dtype: "F32", rows: 4, cols: 4, data: &[0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0, 12.0, 13.0, 14.0, 15.0] }], expect: &[], refusal: Some("ValueError: mojolearn.image.resize: Unknown resampling filter (106)") },
-            FnCase { source: "audit P3-F4: :204-205: an INT -1 is Pillow's unknown filter (the lane read -1 as None, bicubic)", values: &[("output_shape", CaseValue::Numbers(&[2.0, 2.0])), ("convention", CaseValue::Str("pil")), ("resample", CaseValue::Int(-1))], arrays: &[FnArray { key: "image", dtype: "F32", rows: 4, cols: 4, data: &[0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0, 12.0, 13.0, 14.0, 15.0] }], expect: &[], refusal: Some("ValueError: mojolearn.image.resize: Unknown resampling filter (-1)") },
-            FnCase { source: "audit P3-F4: :429-436: under convention='pil' any mode but 'reflect' is a skimage option, an unknown name too (the lane refused 'mirror' with skimage's unknown-mode words)", values: &[("output_shape", CaseValue::Numbers(&[2.0, 2.0])), ("convention", CaseValue::Str("pil")), ("mode", CaseValue::Str("mirror"))], arrays: &[FnArray { key: "image", dtype: "F32", rows: 4, cols: 4, data: &[0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0, 12.0, 13.0, 14.0, 15.0] }], expect: &[], refusal: Some("ValueError: mojolearn.image.resize: order, mode, cval, clip, preserve_range, anti_aliasing and anti_aliasing_sigma apply to convention='skimage' only") },
-            FnCase { source: "audit P3-F4: :463-477: an EMPTY box sequence has no rule (Python refuses it; the lane read an empty list as None)", values: &[("output_shape", CaseValue::Numbers(&[2.0, 2.0])), ("convention", CaseValue::Str("pil")), ("box", CaseValue::Numbers(&[]))], arrays: &[FnArray { key: "image", dtype: "F32", rows: 4, cols: 4, data: &[0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0, 12.0, 13.0, 14.0, 15.0] }], expect: &[], refusal: Some("ValueError: mojolearn.image.resize: box must be (left, upper, right, lower) for a 2-D image or one (start, stop) pair per resized axis, flattened") },
-            FnCase { source: "audit P3-F4: :309-316: anti_aliasing_sigma is read only when anti-aliasing applies: a str sigma with anti_aliasing=False is accepted (the lane refused it at the schema); the same shape at order 1 is the identity (img_identity_ok), clipped to the input's range: the input", values: &[("output_shape", CaseValue::Numbers(&[2.0, 2.0])), ("anti_aliasing", CaseValue::Bool(false)), ("anti_aliasing_sigma", CaseValue::Str("x"))], arrays: &[FnArray { key: "image", dtype: "F32", rows: 2, cols: 2, data: &[1.0, 2.0, 3.0, 4.0] }], expect: &[FnExpect { name: "out", values: &[1.0, 2.0, 3.0, 4.0], tolerance: 0.0 }], refusal: None },
+            FnCase { source: "the definition of convention='area' (torch interpolate mode='area', bindings/mojolearn/image.py:18-19): each output sample is the mean of its 2x2 window of arange(16).reshape(4, 4), by hand", values: &[("output_shape", CaseValue::Numbers(&[2.0, 2.0])), ("convention", CaseValue::Str("area"))], arrays: &[FnArray { key: "image", dtype: "F32", rows: 4, cols: 4, data: &[0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0, 12.0, 13.0, 14.0, 15.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "out", values: &[2.5, 4.5, 10.5, 12.5], tolerance: 1e-06, text: None, dtype: None, shape: None }], refusal: None },
+            FnCase { source: "bindings/x_image_door.mojo:429-436 (a skimage option under convention='pil')", values: &[("output_shape", CaseValue::Numbers(&[2.0, 2.0])), ("convention", CaseValue::Str("pil")), ("order", CaseValue::Int(1))], arrays: &[FnArray { key: "image", dtype: "F32", rows: 4, cols: 4, data: &[0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0, 12.0, 13.0, 14.0, 15.0], texts: &[], shape: &[] }], expect: &[], refusal: Some("ValueError: mojolearn.image.resize: order, mode, cval, clip, preserve_range, anti_aliasing and anti_aliasing_sigma apply to convention='skimage' only") },
+            FnCase { source: "audit P3-F4: :200-205 `_pil_filter` of an INT 106 is Pillow's unknown filter (the lane read 106 as the name 'mks2013')", values: &[("output_shape", CaseValue::Numbers(&[2.0, 2.0])), ("convention", CaseValue::Str("pil")), ("resample", CaseValue::Int(106))], arrays: &[FnArray { key: "image", dtype: "F32", rows: 4, cols: 4, data: &[0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0, 12.0, 13.0, 14.0, 15.0], texts: &[], shape: &[] }], expect: &[], refusal: Some("ValueError: mojolearn.image.resize: Unknown resampling filter (106)") },
+            FnCase { source: "audit P3-F4: :204-205: an INT -1 is Pillow's unknown filter (the lane read -1 as None, bicubic)", values: &[("output_shape", CaseValue::Numbers(&[2.0, 2.0])), ("convention", CaseValue::Str("pil")), ("resample", CaseValue::Int(-1))], arrays: &[FnArray { key: "image", dtype: "F32", rows: 4, cols: 4, data: &[0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0, 12.0, 13.0, 14.0, 15.0], texts: &[], shape: &[] }], expect: &[], refusal: Some("ValueError: mojolearn.image.resize: Unknown resampling filter (-1)") },
+            FnCase { source: "audit P3-F4: :429-436: under convention='pil' any mode but 'reflect' is a skimage option, an unknown name too (the lane refused 'mirror' with skimage's unknown-mode words)", values: &[("output_shape", CaseValue::Numbers(&[2.0, 2.0])), ("convention", CaseValue::Str("pil")), ("mode", CaseValue::Str("mirror"))], arrays: &[FnArray { key: "image", dtype: "F32", rows: 4, cols: 4, data: &[0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0, 12.0, 13.0, 14.0, 15.0], texts: &[], shape: &[] }], expect: &[], refusal: Some("ValueError: mojolearn.image.resize: order, mode, cval, clip, preserve_range, anti_aliasing and anti_aliasing_sigma apply to convention='skimage' only") },
+            FnCase { source: "audit P3-F4: :463-477: an EMPTY box sequence has no rule (Python refuses it; the lane read an empty list as None)", values: &[("output_shape", CaseValue::Numbers(&[2.0, 2.0])), ("convention", CaseValue::Str("pil")), ("box", CaseValue::Numbers(&[]))], arrays: &[FnArray { key: "image", dtype: "F32", rows: 4, cols: 4, data: &[0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0, 12.0, 13.0, 14.0, 15.0], texts: &[], shape: &[] }], expect: &[], refusal: Some("ValueError: mojolearn.image.resize: box must be (left, upper, right, lower) for a 2-D image or one (start, stop) pair per resized axis, flattened") },
+            FnCase { source: "audit P3-F4: :309-316: anti_aliasing_sigma is read only when anti-aliasing applies: a str sigma with anti_aliasing=False is accepted (the lane refused it at the schema); the same shape at order 1 is the identity (img_identity_ok), clipped to the input's range: the input", values: &[("output_shape", CaseValue::Numbers(&[2.0, 2.0])), ("anti_aliasing", CaseValue::Bool(false)), ("anti_aliasing_sigma", CaseValue::Str("x"))], arrays: &[FnArray { key: "image", dtype: "F32", rows: 2, cols: 2, data: &[1.0, 2.0, 3.0, 4.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "out", values: &[1.0, 2.0, 3.0, 4.0], tolerance: 0.0, text: None, dtype: None, shape: None }], refusal: None },
         ],
     },
     FunctionCase {
@@ -4684,8 +5270,8 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "mode", value: CaseValue::Int(3), stage: "", text: "TypeError: mojolearn.image.rescale: mode must be a string, got int" }),
         twice: true,
         cases: &[
-            FnCase { source: "bindings/x_image_door.mojo:585-586 (a scale that is not positive)", values: &[("scale", CaseValue::Float(-1.0))], arrays: &[FnArray { key: "image", dtype: "F32", rows: 2, cols: 2, data: &[1.0, 2.0, 3.0, 4.0] }], expect: &[], refusal: Some("ValueError: mojolearn.image.rescale: scale must be positive, got -1.0") },
-            FnCase { source: "audit P3-F4: :569 `_img_real` refuses a bool scale (the lane's scalar_as_list 'all' turned True into [1.0])", values: &[("scale", CaseValue::Bool(true))], arrays: &[FnArray { key: "image", dtype: "F32", rows: 2, cols: 2, data: &[1.0, 2.0, 3.0, 4.0] }], expect: &[], refusal: Some("TypeError: mojolearn.image.rescale: scale must be a real number, got bool") },
+            FnCase { source: "bindings/x_image_door.mojo:585-586 (a scale that is not positive)", values: &[("scale", CaseValue::Float(-1.0))], arrays: &[FnArray { key: "image", dtype: "F32", rows: 2, cols: 2, data: &[1.0, 2.0, 3.0, 4.0], texts: &[], shape: &[] }], expect: &[], refusal: Some("ValueError: mojolearn.image.rescale: scale must be positive, got -1.0") },
+            FnCase { source: "audit P3-F4: :569 `_img_real` refuses a bool scale (the lane's scalar_as_list 'all' turned True into [1.0])", values: &[("scale", CaseValue::Bool(true))], arrays: &[FnArray { key: "image", dtype: "F32", rows: 2, cols: 2, data: &[1.0, 2.0, 3.0, 4.0], texts: &[], shape: &[] }], expect: &[], refusal: Some("TypeError: mojolearn.image.rescale: scale must be a real number, got bool") },
         ],
     },
     FunctionCase {
@@ -4697,9 +5283,9 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "mode", value: CaseValue::Str("edge"), stage: "", text: "RuntimeError: mojolearn.image.zoom: boundary mode not supported: 'edge' (reflect, grid-mirror, mirror, nearest, constant, grid-constant, wrap, grid-wrap)" }),
         twice: true,
         cases: &[
-            FnCase { source: "the definition: a zoom of 1 at order 1 keeps every sample (scipy.ndimage.zoom; an unchanged axis is the identity, image/image_plan.mojo:416-418)", values: &[("zoom", CaseValue::Float(1.0)), ("order", CaseValue::Int(1))], arrays: &[FnArray { key: "input", dtype: "F32", rows: 4, cols: 0, data: &[1.0, 2.0, 3.0, 4.0] }], expect: &[FnExpect { name: "out", values: &[1.0, 2.0, 3.0, 4.0], tolerance: 0.0 }], refusal: None },
-            FnCase { source: "audit P3-F4: bindings/x_image_door.mojo:150-164 `_img_reals` (scipy _normalize_sequence): a one-element SEQUENCE for a 2-D input is refused (the lane broadcast it as a scalar)", values: &[("zoom", CaseValue::Numbers(&[1.0])), ("order", CaseValue::Int(1))], arrays: &[FnArray { key: "input", dtype: "F32", rows: 2, cols: 2, data: &[1.0, 2.0, 3.0, 4.0] }], expect: &[], refusal: Some("RuntimeError: mojolearn.image.zoom: zoom must have length equal to the input rank 2, got 1") },
-            FnCase { source: "audit P3-F4: a NUMBER zoom broadcasts to every axis (:154-158); zoom 1 at order 1 is the identity (image/image_plan.mojo img_identity_ok)", values: &[("zoom", CaseValue::Int(1)), ("order", CaseValue::Int(1))], arrays: &[FnArray { key: "input", dtype: "F32", rows: 2, cols: 2, data: &[1.0, 2.0, 3.0, 4.0] }], expect: &[FnExpect { name: "out", values: &[1.0, 2.0, 3.0, 4.0], tolerance: 0.0 }], refusal: None },
+            FnCase { source: "the definition: a zoom of 1 at order 1 keeps every sample (scipy.ndimage.zoom; an unchanged axis is the identity, image/image_plan.mojo:416-418)", values: &[("zoom", CaseValue::Float(1.0)), ("order", CaseValue::Int(1))], arrays: &[FnArray { key: "input", dtype: "F32", rows: 4, cols: 0, data: &[1.0, 2.0, 3.0, 4.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "out", values: &[1.0, 2.0, 3.0, 4.0], tolerance: 0.0, text: None, dtype: None, shape: None }], refusal: None },
+            FnCase { source: "audit P3-F4: bindings/x_image_door.mojo:150-164 `_img_reals` (scipy _normalize_sequence): a one-element SEQUENCE for a 2-D input is refused (the lane broadcast it as a scalar)", values: &[("zoom", CaseValue::Numbers(&[1.0])), ("order", CaseValue::Int(1))], arrays: &[FnArray { key: "input", dtype: "F32", rows: 2, cols: 2, data: &[1.0, 2.0, 3.0, 4.0], texts: &[], shape: &[] }], expect: &[], refusal: Some("RuntimeError: mojolearn.image.zoom: zoom must have length equal to the input rank 2, got 1") },
+            FnCase { source: "audit P3-F4: a NUMBER zoom broadcasts to every axis (:154-158); zoom 1 at order 1 is the identity (image/image_plan.mojo img_identity_ok)", values: &[("zoom", CaseValue::Int(1)), ("order", CaseValue::Int(1))], arrays: &[FnArray { key: "input", dtype: "F32", rows: 2, cols: 2, data: &[1.0, 2.0, 3.0, 4.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "out", values: &[1.0, 2.0, 3.0, 4.0], tolerance: 0.0, text: None, dtype: None, shape: None }], refusal: None },
         ],
     },
     FunctionCase {
@@ -4711,7 +5297,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "order", value: CaseValue::Float(1.5), stage: "", text: "TypeError: mojolearn.image.map_coordinates: order must be an int, got float" }),
         twice: true,
         cases: &[
-            FnCase { source: "scipy.ndimage.map_coordinates docstring example: a = arange(12.).reshape(4, 3), coordinates [[0.5, 2], [0.5, 1]], order=1 -> array([2., 7.])", values: &[("order", CaseValue::Int(1))], arrays: &[FnArray { key: "input", dtype: "F32", rows: 4, cols: 3, data: &[0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0] }, FnArray { key: "coordinates", dtype: "F64", rows: 2, cols: 2, data: &[0.5, 2.0, 0.5, 1.0] }], expect: &[FnExpect { name: "out", values: &[2.0, 7.0], tolerance: 1e-06 }], refusal: None },
+            FnCase { source: "scipy.ndimage.map_coordinates docstring example: a = arange(12.).reshape(4, 3), coordinates [[0.5, 2], [0.5, 1]], order=1 -> array([2., 7.])", values: &[("order", CaseValue::Int(1))], arrays: &[FnArray { key: "input", dtype: "F32", rows: 4, cols: 3, data: &[0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0], texts: &[], shape: &[] }, FnArray { key: "coordinates", dtype: "F64", rows: 2, cols: 2, data: &[0.5, 2.0, 0.5, 1.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "out", values: &[2.0, 7.0], tolerance: 1e-06, text: None, dtype: None, shape: None }], refusal: None },
         ],
     },
     FunctionCase {
@@ -4723,7 +5309,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "mode", value: CaseValue::Str("edge"), stage: "", text: "RuntimeError: mojolearn.image.spline_filter: boundary mode not supported: 'edge' (reflect, grid-mirror, mirror, nearest, constant, grid-constant, wrap, grid-wrap)" }),
         twice: true,
         cases: &[
-            FnCase { source: "bindings/x_image_door.mojo:596-601 `_scipy_order` (an order outside 0..5)", values: &[("order", CaseValue::Int(6))], arrays: &[FnArray { key: "input", dtype: "F32", rows: 4, cols: 0, data: &[1.0, 2.0, 3.0, 4.0] }], expect: &[], refusal: Some("RuntimeError: mojolearn.image.spline_filter: spline order not supported (0..5), got 6") },
+            FnCase { source: "bindings/x_image_door.mojo:596-601 `_scipy_order` (an order outside 0..5)", values: &[("order", CaseValue::Int(6))], arrays: &[FnArray { key: "input", dtype: "F32", rows: 4, cols: 0, data: &[1.0, 2.0, 3.0, 4.0], texts: &[], shape: &[] }], expect: &[], refusal: Some("RuntimeError: mojolearn.image.spline_filter: spline order not supported (0..5), got 6") },
         ],
     },
     FunctionCase {
@@ -4735,7 +5321,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "axis", value: CaseValue::Str("0"), stage: "", text: "TypeError: mojolearn.image.spline_filter1d: axis must be an int, got str" }),
         twice: true,
         cases: &[
-            FnCase { source: "bindings/mojolearn/image.py:298-299: orders 0 and 1 return the input's values", values: &[("order", CaseValue::Int(1))], arrays: &[FnArray { key: "input", dtype: "F32", rows: 4, cols: 0, data: &[1.0, 2.0, 3.0, 4.0] }], expect: &[FnExpect { name: "out", values: &[1.0, 2.0, 3.0, 4.0], tolerance: 0.0 }], refusal: None },
+            FnCase { source: "bindings/mojolearn/image.py:298-299: orders 0 and 1 return the input's values", values: &[("order", CaseValue::Int(1))], arrays: &[FnArray { key: "input", dtype: "F32", rows: 4, cols: 0, data: &[1.0, 2.0, 3.0, 4.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "out", values: &[1.0, 2.0, 3.0, 4.0], tolerance: 0.0, text: None, dtype: None, shape: None }], refusal: None },
         ],
     },
     FunctionCase {
@@ -4747,10 +5333,10 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "is_seg", value: CaseValue::None, stage: "", text: "TypeError: mojolearn.image.resample_to_spacing: is_seg must be True or False, got NoneType" }),
         twice: true,
         cases: &[
-            FnCase { source: "the definition (nnU-Net compute_new_shape): equal spacings keep every length and every axis is the identity (bindings/x_image_door.mojo:755-774), so the clipped output is the input", values: &[("current_spacing", CaseValue::Numbers(&[1.0, 1.0])), ("new_spacing", CaseValue::Numbers(&[1.0, 1.0]))], arrays: &[FnArray { key: "data", dtype: "F32", rows: 2, cols: 2, data: &[1.0, 2.0, 3.0, 4.0] }], expect: &[FnExpect { name: "out", values: &[1.0, 2.0, 3.0, 4.0], tolerance: 0.0 }], refusal: None },
-            FnCase { source: "bindings/x_image_door.mojo:726-728 (a spacing that is not positive)", values: &[("current_spacing", CaseValue::Numbers(&[1.0, -1.0])), ("new_spacing", CaseValue::Numbers(&[1.0, 1.0]))], arrays: &[FnArray { key: "data", dtype: "F32", rows: 2, cols: 2, data: &[1.0, 2.0, 3.0, 4.0] }], expect: &[], refusal: Some("ValueError: mojolearn.image.resample_to_spacing: spacings must be positive") },
-            FnCase { source: "audit P3-F4: :724 `_img_reals(current_spacing, spatial)`: a one-element sequence for two spatial axes is refused", values: &[("current_spacing", CaseValue::Numbers(&[1.0])), ("new_spacing", CaseValue::Numbers(&[1.0, 1.0]))], arrays: &[FnArray { key: "data", dtype: "F32", rows: 2, cols: 2, data: &[1.0, 2.0, 3.0, 4.0] }], expect: &[], refusal: Some("RuntimeError: mojolearn.image.resample_to_spacing: current_spacing must have length equal to the input rank 2, got 1") },
-            FnCase { source: "audit P3-F4: NUMBER spacings broadcast (:154-158); equal spacings keep every length and the clipped output is the input", values: &[("current_spacing", CaseValue::Float(1.0)), ("new_spacing", CaseValue::Float(1.0))], arrays: &[FnArray { key: "data", dtype: "F32", rows: 2, cols: 2, data: &[1.0, 2.0, 3.0, 4.0] }], expect: &[FnExpect { name: "out", values: &[1.0, 2.0, 3.0, 4.0], tolerance: 0.0 }], refusal: None },
+            FnCase { source: "the definition (nnU-Net compute_new_shape): equal spacings keep every length and every axis is the identity (bindings/x_image_door.mojo:755-774), so the clipped output is the input", values: &[("current_spacing", CaseValue::Numbers(&[1.0, 1.0])), ("new_spacing", CaseValue::Numbers(&[1.0, 1.0]))], arrays: &[FnArray { key: "data", dtype: "F32", rows: 2, cols: 2, data: &[1.0, 2.0, 3.0, 4.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "out", values: &[1.0, 2.0, 3.0, 4.0], tolerance: 0.0, text: None, dtype: None, shape: None }], refusal: None },
+            FnCase { source: "bindings/x_image_door.mojo:726-728 (a spacing that is not positive)", values: &[("current_spacing", CaseValue::Numbers(&[1.0, -1.0])), ("new_spacing", CaseValue::Numbers(&[1.0, 1.0]))], arrays: &[FnArray { key: "data", dtype: "F32", rows: 2, cols: 2, data: &[1.0, 2.0, 3.0, 4.0], texts: &[], shape: &[] }], expect: &[], refusal: Some("ValueError: mojolearn.image.resample_to_spacing: spacings must be positive") },
+            FnCase { source: "audit P3-F4: :724 `_img_reals(current_spacing, spatial)`: a one-element sequence for two spatial axes is refused", values: &[("current_spacing", CaseValue::Numbers(&[1.0])), ("new_spacing", CaseValue::Numbers(&[1.0, 1.0]))], arrays: &[FnArray { key: "data", dtype: "F32", rows: 2, cols: 2, data: &[1.0, 2.0, 3.0, 4.0], texts: &[], shape: &[] }], expect: &[], refusal: Some("RuntimeError: mojolearn.image.resample_to_spacing: current_spacing must have length equal to the input rank 2, got 1") },
+            FnCase { source: "audit P3-F4: NUMBER spacings broadcast (:154-158); equal spacings keep every length and the clipped output is the input", values: &[("current_spacing", CaseValue::Float(1.0)), ("new_spacing", CaseValue::Float(1.0))], arrays: &[FnArray { key: "data", dtype: "F32", rows: 2, cols: 2, data: &[1.0, 2.0, 3.0, 4.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "out", values: &[1.0, 2.0, 3.0, 4.0], tolerance: 0.0, text: None, dtype: None, shape: None }], refusal: None },
         ],
     },
     FunctionCase {
@@ -4762,8 +5348,8 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "out", value: CaseValue::Int(1), stage: "", text: "TypeError: mojolearn core C API: matmul(): out is the dst of the output 'product' (pass it among the dsts of mojolearn_function_call), not a value" }),
         twice: true,
         cases: &[
-            FnCase { source: "the definition with transpose_b (OP_NT, _linalg_impl.py:247-253): [[1, 2]] @ [[3, 4]].T = [[11]]", values: &[("transpose_b", CaseValue::Bool(true))], arrays: &[FnArray { key: "a", dtype: "F32", rows: 1, cols: 2, data: &[1.0, 2.0] }, FnArray { key: "b", dtype: "F32", rows: 1, cols: 2, data: &[3.0, 4.0] }], expect: &[FnExpect { name: "product", values: &[11.0], tolerance: 0.0 }], refusal: None },
-            FnCase { source: "bindings/linalg_ops_lowbit_door.mojo:406-414 lin_matmul_op (both transposes refused)", values: &[("transpose_a", CaseValue::Bool(true)), ("transpose_b", CaseValue::Bool(true))], arrays: &[FnArray { key: "a", dtype: "F32", rows: 2, cols: 2, data: &[1.0, 2.0, 3.0, 4.0] }, FnArray { key: "b", dtype: "F32", rows: 2, cols: 2, data: &[5.0, 6.0, 7.0, 8.0] }], expect: &[], refusal: Some("mojolearn.linalg.matmul: transpose_a=True with transpose_b=True is refused. mojolearn.identical.gemm.fp32.v1 has exactly three operations (contract section 0.1: OP_NN, OP_NT, OP_TN) and a.T @ b.T is not one of them. This function will not materialize a transpose to fake a fourth. If you want it, write the identity yourself:\n    np.ascontiguousarray(np.asarray(matmul(b, a)).T)\nwhich is (b @ a).T == a.T @ b.T, runs as OP_NN, and leaves the extra step visible in your source where you can price it.") },
+            FnCase { source: "the definition with transpose_b (OP_NT, _linalg_impl.py:247-253): [[1, 2]] @ [[3, 4]].T = [[11]]", values: &[("transpose_b", CaseValue::Bool(true))], arrays: &[FnArray { key: "a", dtype: "F32", rows: 1, cols: 2, data: &[1.0, 2.0], texts: &[], shape: &[] }, FnArray { key: "b", dtype: "F32", rows: 1, cols: 2, data: &[3.0, 4.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "product", values: &[11.0], tolerance: 0.0, text: None, dtype: None, shape: None }], refusal: None },
+            FnCase { source: "bindings/linalg_ops_lowbit_door.mojo:406-414 lin_matmul_op (both transposes refused)", values: &[("transpose_a", CaseValue::Bool(true)), ("transpose_b", CaseValue::Bool(true))], arrays: &[FnArray { key: "a", dtype: "F32", rows: 2, cols: 2, data: &[1.0, 2.0, 3.0, 4.0], texts: &[], shape: &[] }, FnArray { key: "b", dtype: "F32", rows: 2, cols: 2, data: &[5.0, 6.0, 7.0, 8.0], texts: &[], shape: &[] }], expect: &[], refusal: Some("mojolearn.linalg.matmul: transpose_a=True with transpose_b=True is refused. mojolearn.identical.gemm.fp32.v1 has exactly three operations (contract section 0.1: OP_NN, OP_NT, OP_TN) and a.T @ b.T is not one of them. This function will not materialize a transpose to fake a fourth. If you want it, write the identity yourself:\n    np.ascontiguousarray(np.asarray(matmul(b, a)).T)\nwhich is (b @ a).T == a.T @ b.T, runs as OP_NN, and leaves the extra step visible in your source where you can price it.") },
         ],
     },
     FunctionCase {
@@ -4774,7 +5360,9 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         owes_case: false,
         refusal: None,
         twice: true,
-        cases: &[],
+        cases: &[
+            FnCase { source: "bindings/linalg_ops_lowbit_door.mojo:217-259 lin_mode: the identical library's compiled mode", values: &[], arrays: &[], expect: &[FnExpect { name: "numeric_mode", values: &[], tolerance: 0.0, text: Some("identical"), dtype: None, shape: None }], refusal: None },
+        ],
     },
     FunctionCase {
         path: "linalg.profile",
@@ -4784,7 +5372,9 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         owes_case: false,
         refusal: None,
         twice: true,
-        cases: &[],
+        cases: &[
+            FnCase { source: "bindings/linalg_ops_lowbit_door.mojo:1460-1492 _lin_profile: profile_version 1 (_linalg_impl.py:92), certified_shapes 62, identity_claimed True on the identical build", values: &[], arrays: &[], expect: &[FnExpect { name: "profile_version", values: &[1.0], tolerance: 0.0, text: None, dtype: None, shape: None }, FnExpect { name: "certified_shapes", values: &[62.0], tolerance: 0.0, text: None, dtype: None, shape: None }, FnExpect { name: "identity_claimed", values: &[1.0], tolerance: 0.0, text: None, dtype: None, shape: None }, FnExpect { name: "profile", values: &[], tolerance: 0.0, text: Some("mojolearn.identical.gemm.fp32.v1"), dtype: None, shape: None }], refusal: None },
+        ],
     },
     FunctionCase {
         path: "linalg.require_identical",
@@ -4807,7 +5397,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "device", value: CaseValue::Str("tpu"), stage: "", text: "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'" }),
         twice: true,
         cases: &[
-            FnCase { source: "contract L-2 (gemm/IDENTICAL_LOWBIT_CONTRACT.md:38): the high 16 bits of exact float32 values: 1.0 0x3F80, 2.0 0x4000, -1.0 0xBF80, 0.5 0x3F00", values: &[], arrays: &[FnArray { key: "x", dtype: "F32", rows: 4, cols: 0, data: &[1.0, 2.0, -1.0, 0.5] }], expect: &[FnExpect { name: "bits", values: &[16256.0, 16384.0, 49024.0, 16128.0], tolerance: 0.0 }], refusal: None },
+            FnCase { source: "contract L-2 (gemm/IDENTICAL_LOWBIT_CONTRACT.md:38): the high 16 bits of exact float32 values: 1.0 0x3F80, 2.0 0x4000, -1.0 0xBF80, 0.5 0x3F00", values: &[], arrays: &[FnArray { key: "x", dtype: "F32", rows: 4, cols: 0, data: &[1.0, 2.0, -1.0, 0.5], texts: &[], shape: &[] }], expect: &[FnExpect { name: "bits", values: &[16256.0, 16384.0, 49024.0, 16128.0], tolerance: 0.0, text: None, dtype: None, shape: None }], refusal: None },
         ],
     },
     FunctionCase {
@@ -4829,7 +5419,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "device", value: CaseValue::Str("tpu"), stage: "", text: "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'" }),
         twice: true,
         cases: &[
-            FnCase { source: "contract L-3 / L-4: e = floor(log2 absmax) - 6 (row [1, 2]: -5; row [0, -4]: -4), code = rne(x * 2^-e)", values: &[], arrays: &[FnArray { key: "x", dtype: "F32", rows: 2, cols: 2, data: &[1.0, 2.0, 0.0, -4.0] }], expect: &[FnExpect { name: "codes", values: &[32.0, 64.0, 0.0, -64.0], tolerance: 0.0 }, FnExpect { name: "exponents", values: &[-5.0, -4.0], tolerance: 0.0 }], refusal: None },
+            FnCase { source: "contract L-3 / L-4: e = floor(log2 absmax) - 6 (row [1, 2]: -5; row [0, -4]: -4), code = rne(x * 2^-e)", values: &[], arrays: &[FnArray { key: "x", dtype: "F32", rows: 2, cols: 2, data: &[1.0, 2.0, 0.0, -4.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "codes", values: &[32.0, 64.0, 0.0, -64.0], tolerance: 0.0, text: None, dtype: None, shape: None }, FnExpect { name: "exponents", values: &[-5.0, -4.0], tolerance: 0.0, text: None, dtype: None, shape: None }], refusal: None },
         ],
     },
     FunctionCase {
@@ -4840,7 +5430,9 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         owes_case: false,
         refusal: Some(Refusal { param: "device", value: CaseValue::Str("tpu"), stage: "", text: "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'" }),
         twice: true,
-        cases: &[],
+        cases: &[
+            FnCase { source: "contract L-6 (the docstring's codes * 2**exponents[row]): [64, -32] * 2^-6 = [1.0, -0.5]", values: &[], arrays: &[FnArray { key: "codes", dtype: "I8", rows: 1, cols: 2, data: &[64.0, -32.0], texts: &[], shape: &[] }, FnArray { key: "exponents", dtype: "I32", rows: 1, cols: 0, data: &[-6.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "values", values: &[1.0, -0.5], tolerance: 0.0, text: None, dtype: None, shape: None }], refusal: None },
+        ],
     },
     FunctionCase {
         path: "linalg.matmul_bf16",
@@ -4861,7 +5453,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "out", value: CaseValue::Int(1), stage: "", text: "TypeError: mojolearn core C API: matmul_int8(): out is the dst of the output 'product' (pass it among the dsts of mojolearn_function_call), not a value" }),
         twice: true,
         cases: &[
-            FnCase { source: "contract L-3 to L-6: a [1, 2] codes [32, 64] e -5, b [3, 4] codes [48, 64] e -4; (32*48 + 64*64) * 2^-9 = 5632 / 512 = 11", values: &[], arrays: &[FnArray { key: "a", dtype: "F32", rows: 1, cols: 2, data: &[1.0, 2.0] }, FnArray { key: "b", dtype: "F32", rows: 1, cols: 2, data: &[3.0, 4.0] }], expect: &[FnExpect { name: "product", values: &[11.0], tolerance: 0.0 }], refusal: None },
+            FnCase { source: "contract L-3 to L-6: a [1, 2] codes [32, 64] e -5, b [3, 4] codes [48, 64] e -4; (32*48 + 64*64) * 2^-9 = 5632 / 512 = 11", values: &[], arrays: &[FnArray { key: "a", dtype: "F32", rows: 1, cols: 2, data: &[1.0, 2.0], texts: &[], shape: &[] }, FnArray { key: "b", dtype: "F32", rows: 1, cols: 2, data: &[3.0, 4.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "product", values: &[11.0], tolerance: 0.0, text: None, dtype: None, shape: None }], refusal: None },
         ],
     },
     FunctionCase {
@@ -4873,7 +5465,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "device", value: CaseValue::Str("tpu"), stage: "", text: "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'" }),
         twice: true,
         cases: &[
-            FnCase { source: "contract W-1 and the docstring (_linalg_impl.py:433-455): e = floor(log2 1) - 13 = -13; codes 8192, -4096; hi = code >> 7, lo = code & 127", values: &[], arrays: &[FnArray { key: "x", dtype: "F32", rows: 1, cols: 2, data: &[1.0, -0.5] }], expect: &[FnExpect { name: "hi", values: &[64.0, -32.0], tolerance: 0.0 }, FnExpect { name: "lo", values: &[0.0, 0.0], tolerance: 0.0 }, FnExpect { name: "exponents", values: &[-13.0], tolerance: 0.0 }], refusal: None },
+            FnCase { source: "contract W-1 and the docstring (_linalg_impl.py:433-455): e = floor(log2 1) - 13 = -13; codes 8192, -4096; hi = code >> 7, lo = code & 127", values: &[], arrays: &[FnArray { key: "x", dtype: "F32", rows: 1, cols: 2, data: &[1.0, -0.5], texts: &[], shape: &[] }], expect: &[FnExpect { name: "hi", values: &[64.0, -32.0], tolerance: 0.0, text: None, dtype: None, shape: None }, FnExpect { name: "lo", values: &[0.0, 0.0], tolerance: 0.0, text: None, dtype: None, shape: None }, FnExpect { name: "exponents", values: &[-13.0], tolerance: 0.0, text: None, dtype: None, shape: None }], refusal: None },
         ],
     },
     FunctionCase {
@@ -4884,7 +5476,9 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         owes_case: false,
         refusal: Some(Refusal { param: "device", value: CaseValue::Str("tpu"), stage: "", text: "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'" }),
         twice: true,
-        cases: &[],
+        cases: &[
+            FnCase { source: "the docstring (_linalg_impl.py:458-468): (hi * 128 + lo) * 2**e: (64*128) 2^-13 = 1.0, (-32*128) 2^-13 = -0.5", values: &[], arrays: &[FnArray { key: "hi", dtype: "I8", rows: 1, cols: 2, data: &[64.0, -32.0], texts: &[], shape: &[] }, FnArray { key: "lo", dtype: "I8", rows: 1, cols: 2, data: &[0.0, 0.0], texts: &[], shape: &[] }, FnArray { key: "exponents", dtype: "I32", rows: 1, cols: 0, data: &[-13.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "values", values: &[1.0, -0.5], tolerance: 0.0, text: None, dtype: None, shape: None }], refusal: None },
+        ],
     },
     FunctionCase {
         path: "linalg.matmul_int15",
@@ -4895,7 +5489,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "out", value: CaseValue::Int(1), stage: "", text: "TypeError: mojolearn core C API: matmul_int15(): out is the dst of the output 'product' (pass it among the dsts of mojolearn_function_call), not a value" }),
         twice: true,
         cases: &[
-            FnCase { source: "contract W-1 to W-7: a [1, 2] codes [4096, 8192] e -12, b [3, 4] codes [6144, 8192] e -11; (4096*6144 + 8192*8192) * 2^-23 = 11", values: &[], arrays: &[FnArray { key: "a", dtype: "F32", rows: 1, cols: 2, data: &[1.0, 2.0] }, FnArray { key: "b", dtype: "F32", rows: 1, cols: 2, data: &[3.0, 4.0] }], expect: &[FnExpect { name: "product", values: &[11.0], tolerance: 0.0 }], refusal: None },
+            FnCase { source: "contract W-1 to W-7: a [1, 2] codes [4096, 8192] e -12, b [3, 4] codes [6144, 8192] e -11; (4096*6144 + 8192*8192) * 2^-23 = 11", values: &[], arrays: &[FnArray { key: "a", dtype: "F32", rows: 1, cols: 2, data: &[1.0, 2.0], texts: &[], shape: &[] }, FnArray { key: "b", dtype: "F32", rows: 1, cols: 2, data: &[3.0, 4.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "product", values: &[11.0], tolerance: 0.0, text: None, dtype: None, shape: None }], refusal: None },
         ],
     },
     FunctionCase {
@@ -4907,8 +5501,8 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "mode", value: CaseValue::Str("economic"), stage: "", text: "mojolearn.linalg.qr: unrecognized mode 'economic'; numpy's modes are 'reduced', 'complete', 'r' and 'raw'" }),
         twice: true,
         cases: &[
-            FnCase { source: "numpy.linalg.qr's definition with R's diagonal non-negative (_linalg_impl.py:612-617): diag(2, 3) = I diag(2, 3)", values: &[("mode", CaseValue::Str("reduced"))], arrays: &[FnArray { key: "a", dtype: "F32", rows: 2, cols: 2, data: &[2.0, 0.0, 0.0, 3.0] }], expect: &[FnExpect { name: "Q", values: &[1.0, 0.0, 0.0, 1.0], tolerance: 1e-06 }, FnExpect { name: "R", values: &[2.0, 0.0, 0.0, 3.0], tolerance: 1e-06 }], refusal: None },
-            FnCase { source: "numpy.linalg.qr mode='complete' (geqrf + orgqr, dlarfg's convention: a column whose part below the diagonal is zero takes tau = 0, H = I, beta = alpha; _linalg_impl.py:637; audit P3-F3a): diag(2, 3) = I diag(2, 3)", values: &[("mode", CaseValue::Str("complete"))], arrays: &[FnArray { key: "a", dtype: "F32", rows: 2, cols: 2, data: &[2.0, 0.0, 0.0, 3.0] }], expect: &[FnExpect { name: "Q", values: &[1.0, 0.0, 0.0, 1.0], tolerance: 1e-06 }, FnExpect { name: "R", values: &[2.0, 0.0, 0.0, 3.0], tolerance: 1e-06 }], refusal: None },
+            FnCase { source: "numpy.linalg.qr's definition with R's diagonal non-negative (_linalg_impl.py:612-617): diag(2, 3) = I diag(2, 3)", values: &[("mode", CaseValue::Str("reduced"))], arrays: &[FnArray { key: "a", dtype: "F32", rows: 2, cols: 2, data: &[2.0, 0.0, 0.0, 3.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "Q", values: &[1.0, 0.0, 0.0, 1.0], tolerance: 1e-06, text: None, dtype: None, shape: None }, FnExpect { name: "R", values: &[2.0, 0.0, 0.0, 3.0], tolerance: 1e-06, text: None, dtype: None, shape: None }], refusal: None },
+            FnCase { source: "numpy.linalg.qr mode='complete' (geqrf + orgqr, dlarfg's convention: a column whose part below the diagonal is zero takes tau = 0, H = I, beta = alpha; _linalg_impl.py:637; audit P3-F3a): diag(2, 3) = I diag(2, 3)", values: &[("mode", CaseValue::Str("complete"))], arrays: &[FnArray { key: "a", dtype: "F32", rows: 2, cols: 2, data: &[2.0, 0.0, 0.0, 3.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "Q", values: &[1.0, 0.0, 0.0, 1.0], tolerance: 1e-06, text: None, dtype: None, shape: None }, FnExpect { name: "R", values: &[2.0, 0.0, 0.0, 3.0], tolerance: 1e-06, text: None, dtype: None, shape: None }], refusal: None },
         ],
     },
     FunctionCase {
@@ -4920,8 +5514,8 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "UPLO", value: CaseValue::Str("X"), stage: "", text: "mojolearn.linalg.eigh: UPLO argument must be 'L' or 'U'" }),
         twice: true,
         cases: &[
-            FnCase { source: "numpy.linalg.eigh's definition (_linalg_impl.py:680-712): diag(1, 2) has w = [1, 2] ascending and unit eigenvectors e1, e2", values: &[], arrays: &[FnArray { key: "a", dtype: "F32", rows: 2, cols: 2, data: &[1.0, 0.0, 0.0, 2.0] }], expect: &[FnExpect { name: "w", values: &[1.0, 2.0], tolerance: 1e-06 }], refusal: None },
-            FnCase { source: "numpy.linalg.eigh UPLO='U' reads the upper triangle only (audit P3-F3a): [[2, 1], [99, 2]] is read as [[2, 1], [1, 2]], eigenvalues 2 - 1 and 2 + 1 = [1, 3] ascending (UPLO='L' would read [[2, 99], [99, 2]]: [-97, 101])", values: &[("UPLO", CaseValue::Str("U"))], arrays: &[FnArray { key: "a", dtype: "F32", rows: 2, cols: 2, data: &[2.0, 1.0, 99.0, 2.0] }], expect: &[FnExpect { name: "w", values: &[1.0, 3.0], tolerance: 1e-05 }], refusal: None },
+            FnCase { source: "numpy.linalg.eigh's definition (_linalg_impl.py:680-712): diag(1, 2) has w = [1, 2] ascending and unit eigenvectors e1, e2", values: &[], arrays: &[FnArray { key: "a", dtype: "F32", rows: 2, cols: 2, data: &[1.0, 0.0, 0.0, 2.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "w", values: &[1.0, 2.0], tolerance: 1e-06, text: None, dtype: None, shape: None }], refusal: None },
+            FnCase { source: "numpy.linalg.eigh UPLO='U' reads the upper triangle only (audit P3-F3a): [[2, 1], [99, 2]] is read as [[2, 1], [1, 2]], eigenvalues 2 - 1 and 2 + 1 = [1, 3] ascending (UPLO='L' would read [[2, 99], [99, 2]]: [-97, 101])", values: &[("UPLO", CaseValue::Str("U"))], arrays: &[FnArray { key: "a", dtype: "F32", rows: 2, cols: 2, data: &[2.0, 1.0, 99.0, 2.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "w", values: &[1.0, 3.0], tolerance: 1e-05, text: None, dtype: None, shape: None }], refusal: None },
         ],
     },
     FunctionCase {
@@ -4933,7 +5527,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "device", value: CaseValue::Str("tpu"), stage: "", text: "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'" }),
         twice: true,
         cases: &[
-            FnCase { source: "numpy.linalg.svdvals' definition: diag(3, 4) has singular values [4, 3], descending", values: &[], arrays: &[FnArray { key: "a", dtype: "F32", rows: 2, cols: 2, data: &[3.0, 0.0, 0.0, 4.0] }], expect: &[FnExpect { name: "values", values: &[4.0, 3.0], tolerance: 1e-05 }], refusal: None },
+            FnCase { source: "numpy.linalg.svdvals' definition: diag(3, 4) has singular values [4, 3], descending", values: &[], arrays: &[FnArray { key: "a", dtype: "F32", rows: 2, cols: 2, data: &[3.0, 0.0, 0.0, 4.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "values", values: &[4.0, 3.0], tolerance: 1e-05, text: None, dtype: None, shape: None }], refusal: None },
         ],
     },
     FunctionCase {
@@ -4945,9 +5539,9 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "device", value: CaseValue::Str("tpu"), stage: "", text: "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'" }),
         twice: true,
         cases: &[
-            FnCase { source: "numpy.linalg.svd's definition: S of diag(3, 4) is [4, 3] (U and Vh's signs are the deterministic rule's: not compared)", values: &[], arrays: &[FnArray { key: "a", dtype: "F32", rows: 2, cols: 2, data: &[3.0, 0.0, 0.0, 4.0] }], expect: &[FnExpect { name: "S", values: &[4.0, 3.0], tolerance: 1e-05 }], refusal: None },
-            FnCase { source: "numpy.linalg.svd's definition, full_matrices=False on a tall matrix (the TSQR route, bindings/linalg_ops_decomp_door.mojo:635; audit P3-F3a): [[3, 0], [0, 4], [0, 0]] has A^T A = diag(9, 16), so S = [4, 3]", values: &[("full_matrices", CaseValue::Bool(false))], arrays: &[FnArray { key: "a", dtype: "F32", rows: 3, cols: 2, data: &[3.0, 0.0, 0.0, 4.0, 0.0, 0.0] }], expect: &[FnExpect { name: "S", values: &[4.0, 3.0], tolerance: 1e-05 }], refusal: None },
-            FnCase { source: "compute_uv=False returns svdvals' array (bindings/linalg_ops_decomp_door.mojo:626-629; audit P3-F3a): the same tall matrix, S = [4, 3]", values: &[("compute_uv", CaseValue::Bool(false))], arrays: &[FnArray { key: "a", dtype: "F32", rows: 3, cols: 2, data: &[3.0, 0.0, 0.0, 4.0, 0.0, 0.0] }], expect: &[FnExpect { name: "S", values: &[4.0, 3.0], tolerance: 1e-05 }], refusal: None },
+            FnCase { source: "numpy.linalg.svd's definition: S of diag(3, 4) is [4, 3] (U and Vh's signs are the deterministic rule's: not compared)", values: &[], arrays: &[FnArray { key: "a", dtype: "F32", rows: 2, cols: 2, data: &[3.0, 0.0, 0.0, 4.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "S", values: &[4.0, 3.0], tolerance: 1e-05, text: None, dtype: None, shape: None }], refusal: None },
+            FnCase { source: "numpy.linalg.svd's definition, full_matrices=False on a tall matrix (the TSQR route, bindings/linalg_ops_decomp_door.mojo:635; audit P3-F3a): [[3, 0], [0, 4], [0, 0]] has A^T A = diag(9, 16), so S = [4, 3]", values: &[("full_matrices", CaseValue::Bool(false))], arrays: &[FnArray { key: "a", dtype: "F32", rows: 3, cols: 2, data: &[3.0, 0.0, 0.0, 4.0, 0.0, 0.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "S", values: &[4.0, 3.0], tolerance: 1e-05, text: None, dtype: None, shape: None }], refusal: None },
+            FnCase { source: "compute_uv=False returns svdvals' array (bindings/linalg_ops_decomp_door.mojo:626-629; audit P3-F3a): the same tall matrix, S = [4, 3]", values: &[("compute_uv", CaseValue::Bool(false))], arrays: &[FnArray { key: "a", dtype: "F32", rows: 3, cols: 2, data: &[3.0, 0.0, 0.0, 4.0, 0.0, 0.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "S", values: &[4.0, 3.0], tolerance: 1e-05, text: None, dtype: None, shape: None }], refusal: None },
         ],
     },
     FunctionCase {
@@ -4959,7 +5553,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "device", value: CaseValue::Str("tpu"), stage: "", text: "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'" }),
         twice: true,
         cases: &[
-            FnCase { source: "scipy.linalg.expm's definition: exp(0) = I", values: &[], arrays: &[FnArray { key: "A", dtype: "F32", rows: 2, cols: 2, data: &[0.0, 0.0, 0.0, 0.0] }], expect: &[FnExpect { name: "expm", values: &[1.0, 0.0, 0.0, 1.0], tolerance: 1e-07 }], refusal: None },
+            FnCase { source: "scipy.linalg.expm's definition: exp(0) = I", values: &[], arrays: &[FnArray { key: "A", dtype: "F32", rows: 2, cols: 2, data: &[0.0, 0.0, 0.0, 0.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "expm", values: &[1.0, 0.0, 0.0, 1.0], tolerance: 1e-07, text: None, dtype: None, shape: None }], refusal: None },
         ],
     },
     FunctionCase {
@@ -4971,7 +5565,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "num", value: CaseValue::Str("x"), stage: "", text: "TypeError: mojolearn core C API: expm_multiply(): num takes an int or None, got 'x'" }),
         twice: true,
         cases: &[
-            FnCase { source: "the definition (_pmx_numerics.py:75-115): exp(1 * 0) @ [1, 2] = [1, 2]", values: &[], arrays: &[FnArray { key: "A", dtype: "F32", rows: 2, cols: 2, data: &[0.0, 0.0, 0.0, 0.0] }, FnArray { key: "B", dtype: "F32", rows: 2, cols: 0, data: &[1.0, 2.0] }], expect: &[FnExpect { name: "values", values: &[1.0, 2.0], tolerance: 1e-07 }], refusal: None },
+            FnCase { source: "the definition (_pmx_numerics.py:75-115): exp(1 * 0) @ [1, 2] = [1, 2]", values: &[], arrays: &[FnArray { key: "A", dtype: "F32", rows: 2, cols: 2, data: &[0.0, 0.0, 0.0, 0.0], texts: &[], shape: &[] }, FnArray { key: "B", dtype: "F32", rows: 2, cols: 0, data: &[1.0, 2.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "values", values: &[1.0, 2.0], tolerance: 1e-07, text: None, dtype: None, shape: None }], refusal: None },
         ],
     },
     FunctionCase {
@@ -4983,7 +5577,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "activation", value: CaseValue::Str("relu"), stage: "", text: "mojolearn.linalg_fast.matmul_fused: activation must be None, 'silu' or 'gelu', got 'relu'" }),
         twice: true,
         cases: &[
-            FnCase { source: "bindings/linalg_ops_lowbit_door.mojo:507-512 (the CPU library carries no gemm_fused arm)", values: &[], arrays: &[FnArray { key: "a", dtype: "F32", rows: 1, cols: 2, data: &[1.0, 2.0] }, FnArray { key: "b", dtype: "F32", rows: 2, cols: 1, data: &[3.0, 4.0] }], expect: &[], refusal: Some("NotImplementedError: mojolearn.linalg_fast.matmul_fused: the loaded linalg binding has no gemm_fused entry; it is a FAST, Apple-GPU build with -D MOJOLEARN_AFN_GEMM_EPILOGUE (gemm/afn_apple_fast.mojo). Use mojolearn.linalg.matmul(..., identical=False) and apply the epilogue yourself.") },
+            FnCase { source: "bindings/linalg_ops_lowbit_door.mojo:507-512 (the CPU library carries no gemm_fused arm)", values: &[], arrays: &[FnArray { key: "a", dtype: "F32", rows: 1, cols: 2, data: &[1.0, 2.0], texts: &[], shape: &[] }, FnArray { key: "b", dtype: "F32", rows: 2, cols: 1, data: &[3.0, 4.0], texts: &[], shape: &[] }], expect: &[], refusal: Some("NotImplementedError: mojolearn.linalg_fast.matmul_fused: the loaded linalg binding has no gemm_fused entry; it is a FAST, Apple-GPU build with -D MOJOLEARN_AFN_GEMM_EPILOGUE (gemm/afn_apple_fast.mojo). Use mojolearn.linalg.matmul(..., identical=False) and apply the epilogue yourself.") },
         ],
     },
     FunctionCase {
@@ -4995,7 +5589,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: None,
         twice: true,
         cases: &[
-            FnCase { source: "bindings/mojolearn/linalg_fast.py:19-21 (no gemm_fused on the CPU column: False)", values: &[], arrays: &[], expect: &[FnExpect { name: "available", values: &[0.0], tolerance: 0.0 }], refusal: None },
+            FnCase { source: "bindings/mojolearn/linalg_fast.py:19-21 (no gemm_fused on the CPU column: False)", values: &[], arrays: &[], expect: &[FnExpect { name: "available", values: &[0.0], tolerance: 0.0, text: None, dtype: None, shape: None }], refusal: None },
         ],
     },
     FunctionCase {
@@ -5007,7 +5601,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: None,
         twice: true,
         cases: &[
-            FnCase { source: "bindings/_mojolearn_linalg_host.mojo:138 fast_bf16_available (the CPU has no BF16 GEMM: False)", values: &[], arrays: &[], expect: &[FnExpect { name: "available", values: &[0.0], tolerance: 0.0 }], refusal: None },
+            FnCase { source: "bindings/_mojolearn_linalg_host.mojo:138 fast_bf16_available (the CPU has no BF16 GEMM: False)", values: &[], arrays: &[], expect: &[FnExpect { name: "available", values: &[0.0], tolerance: 0.0, text: None, dtype: None, shape: None }], refusal: None },
         ],
     },
     FunctionCase {
@@ -5019,7 +5613,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: None,
         twice: true,
         cases: &[
-            FnCase { source: "core/function_route.mojo _column_refusal (the Apple fast BF16 RUN has no CPU kernel; Python's CPU-only binding has no fast_to_bf16 export, bindings/mojolearn/linalg_fast.py:53-60)", values: &[], arrays: &[FnArray { key: "x", dtype: "F32", rows: 2, cols: 0, data: &[1.0, 2.0] }], expect: &[], refusal: Some("NotImplementedError: mojolearn core: linalg_fast.to_bf16 has no kernel on this library's column (cpu identical); it runs on a GPU column: load libmojolearn_core_<target>_identical (or _fast) beside this library") },
+            FnCase { source: "core/function_route.mojo _column_refusal (the Apple fast BF16 RUN has no CPU kernel; Python's CPU-only binding has no fast_to_bf16 export, bindings/mojolearn/linalg_fast.py:53-60)", values: &[], arrays: &[FnArray { key: "x", dtype: "F32", rows: 2, cols: 0, data: &[1.0, 2.0], texts: &[], shape: &[] }], expect: &[], refusal: Some("NotImplementedError: mojolearn core: linalg_fast.to_bf16 has no kernel on this library's column (cpu identical); it runs on a GPU column: load libmojolearn_core_<target>_identical (or _fast) beside this library") },
         ],
     },
     FunctionCase {
@@ -5051,10 +5645,10 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "device", value: CaseValue::Str("tpu"), stage: "", text: "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'" }),
         twice: true,
         cases: &[
-            FnCase { source: "the definition (bindings/mojolearn/_linalg_impl.py:226-295): [[1, 2], [3, 4]] @ [[5, 6], [7, 8]] = [[19, 22], [43, 50]], exact in float32", values: &[], arrays: &[FnArray { key: "a", dtype: "F32", rows: 2, cols: 2, data: &[1.0, 2.0, 3.0, 4.0] }, FnArray { key: "b", dtype: "F32", rows: 2, cols: 2, data: &[5.0, 6.0, 7.0, 8.0] }], expect: &[FnExpect { name: "product", values: &[19.0, 22.0, 43.0, 50.0], tolerance: 0.0 }], refusal: None },
-            FnCase { source: "the definition with transpose_a (OP_TN, _linalg_impl.py:247-253; audit P3-F3a): a stored (2, 1) [[1], [2]], b (2, 1) [[3], [4]]: a.T @ b = [[11]]", values: &[("transpose_a", CaseValue::Bool(true))], arrays: &[FnArray { key: "a", dtype: "F32", rows: 2, cols: 1, data: &[1.0, 2.0] }, FnArray { key: "b", dtype: "F32", rows: 2, cols: 1, data: &[3.0, 4.0] }], expect: &[FnExpect { name: "product", values: &[11.0], tolerance: 0.0 }], refusal: None },
-            FnCase { source: "bindings/linalg_ops_lowbit_door.mojo:434-439 (the contracted extents; audit P3-F3a)", values: &[], arrays: &[FnArray { key: "a", dtype: "F32", rows: 1, cols: 2, data: &[1.0, 2.0] }, FnArray { key: "b", dtype: "F32", rows: 3, cols: 1, data: &[3.0, 4.0, 5.0] }], expect: &[], refusal: Some("mojolearn.linalg.matmul: contracted extents disagree, a gives k=2 and b gives k=3 (a.shape=(1, 2), b.shape=(3, 1), transpose_a=False, transpose_b=False). The row-major shapes for each op are in this function's table and in contract section 0.1.") },
-            FnCase { source: "bindings/linalg_ops_lowbit_door.mojo:328-335 lin_operand (a float64 operand is refused, never cast; audit P3-F3a)", values: &[], arrays: &[FnArray { key: "a", dtype: "F64", rows: 1, cols: 1, data: &[1.0] }, FnArray { key: "b", dtype: "F32", rows: 1, cols: 1, data: &[1.0] }], expect: &[], refusal: Some("TypeError: mojolearn.linalg: a has dtype float64, and only float32 is in this profile (mojolearn.identical.gemm.fp32.v1; contract section 1 makes FP32 a hard requirement, and section 0.5 excludes FP16, BF16, TF32 and float64). Refused rather than cast, because a cast from float64 drops mantissa bits you may care about. Convert it yourself with np.asarray(a, dtype=np.float32) if that is what you want.") },
+            FnCase { source: "the definition (bindings/mojolearn/_linalg_impl.py:226-295): [[1, 2], [3, 4]] @ [[5, 6], [7, 8]] = [[19, 22], [43, 50]], exact in float32", values: &[], arrays: &[FnArray { key: "a", dtype: "F32", rows: 2, cols: 2, data: &[1.0, 2.0, 3.0, 4.0], texts: &[], shape: &[] }, FnArray { key: "b", dtype: "F32", rows: 2, cols: 2, data: &[5.0, 6.0, 7.0, 8.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "product", values: &[19.0, 22.0, 43.0, 50.0], tolerance: 0.0, text: None, dtype: None, shape: None }], refusal: None },
+            FnCase { source: "the definition with transpose_a (OP_TN, _linalg_impl.py:247-253; audit P3-F3a): a stored (2, 1) [[1], [2]], b (2, 1) [[3], [4]]: a.T @ b = [[11]]", values: &[("transpose_a", CaseValue::Bool(true))], arrays: &[FnArray { key: "a", dtype: "F32", rows: 2, cols: 1, data: &[1.0, 2.0], texts: &[], shape: &[] }, FnArray { key: "b", dtype: "F32", rows: 2, cols: 1, data: &[3.0, 4.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "product", values: &[11.0], tolerance: 0.0, text: None, dtype: None, shape: None }], refusal: None },
+            FnCase { source: "bindings/linalg_ops_lowbit_door.mojo:434-439 (the contracted extents; audit P3-F3a)", values: &[], arrays: &[FnArray { key: "a", dtype: "F32", rows: 1, cols: 2, data: &[1.0, 2.0], texts: &[], shape: &[] }, FnArray { key: "b", dtype: "F32", rows: 3, cols: 1, data: &[3.0, 4.0, 5.0], texts: &[], shape: &[] }], expect: &[], refusal: Some("mojolearn.linalg.matmul: contracted extents disagree, a gives k=2 and b gives k=3 (a.shape=(1, 2), b.shape=(3, 1), transpose_a=False, transpose_b=False). The row-major shapes for each op are in this function's table and in contract section 0.1.") },
+            FnCase { source: "bindings/linalg_ops_lowbit_door.mojo:328-335 lin_operand (a float64 operand is refused, never cast; audit P3-F3a)", values: &[], arrays: &[FnArray { key: "a", dtype: "F64", rows: 1, cols: 1, data: &[1.0], texts: &[], shape: &[] }, FnArray { key: "b", dtype: "F32", rows: 1, cols: 1, data: &[1.0], texts: &[], shape: &[] }], expect: &[], refusal: Some("TypeError: mojolearn.linalg: a has dtype float64, and only float32 is in this profile (mojolearn.identical.gemm.fp32.v1; contract section 1 makes FP32 a hard requirement, and section 0.5 excludes FP16, BF16, TF32 and float64). Refused rather than cast, because a cast from float64 drops mantissa bits you may care about. Convert it yourself with np.asarray(a, dtype=np.float32) if that is what you want.") },
         ],
     },
     FunctionCase {
@@ -5066,8 +5660,8 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "fmt", value: CaseValue::None, stage: "construct", text: "TypeError: mojolearn.lowbit: format must be an exact string" }),
         twice: true,
         cases: &[
-            FnCase { source: "bindings/lowbit_weight_pyapi_door.mojo:356-420 with contract L-2 (audit P3-F3a, the ARRAY LIST form): {'w': [[1, 2]], 'b': [0.5]} to 'bfloat16': w's bits 0x3F80 0x4000; b is 1-D and passes through unchanged", values: &[("fmt", CaseValue::Str("bfloat16"))], arrays: &[FnArray { key: "weights.w", dtype: "F32", rows: 1, cols: 2, data: &[1.0, 2.0] }, FnArray { key: "weights.b", dtype: "F32", rows: 1, cols: 0, data: &[0.5] }], expect: &[FnExpect { name: "w", values: &[16256.0, 16384.0], tolerance: 0.0 }, FnExpect { name: "b", values: &[0.5], tolerance: 0.0 }], refusal: None },
-            FnCase { source: "bindings/lowbit_weight_pyapi_door.mojo:358-359 (a list is not a dict keyed by name; audit P3-F3a: the unnamed key 'weights' is Python's list)", values: &[("fmt", CaseValue::Str("int8"))], arrays: &[FnArray { key: "weights", dtype: "F32", rows: 1, cols: 2, data: &[1.0, 2.0] }], expect: &[], refusal: Some("TypeError: mojolearn.lowbit.pack: weights must be a dict keyed by name; Python mapping hooks are not supported") },
+            FnCase { source: "bindings/lowbit_weight_pyapi_door.mojo:356-420 with contract L-2 (audit P3-F3a, the ARRAY LIST form): {'w': [[1, 2]], 'b': [0.5]} to 'bfloat16': w's bits 0x3F80 0x4000; b is 1-D and passes through unchanged", values: &[("fmt", CaseValue::Str("bfloat16"))], arrays: &[FnArray { key: "weights.w", dtype: "F32", rows: 1, cols: 2, data: &[1.0, 2.0], texts: &[], shape: &[] }, FnArray { key: "weights.b", dtype: "F32", rows: 1, cols: 0, data: &[0.5], texts: &[], shape: &[] }], expect: &[FnExpect { name: "w", values: &[16256.0, 16384.0], tolerance: 0.0, text: None, dtype: None, shape: None }, FnExpect { name: "b", values: &[0.5], tolerance: 0.0, text: None, dtype: None, shape: None }], refusal: None },
+            FnCase { source: "bindings/lowbit_weight_pyapi_door.mojo:358-359 (a list is not a dict keyed by name; audit P3-F3a: the unnamed key 'weights' is Python's list)", values: &[("fmt", CaseValue::Str("int8"))], arrays: &[FnArray { key: "weights", dtype: "F32", rows: 1, cols: 2, data: &[1.0, 2.0], texts: &[], shape: &[] }], expect: &[], refusal: Some("TypeError: mojolearn.lowbit.pack: weights must be a dict keyed by name; Python mapping hooks are not supported") },
         ],
     },
     FunctionCase {
@@ -5078,7 +5672,9 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         owes_case: false,
         refusal: Some(Refusal { param: "device", value: CaseValue::Bool(true), stage: "construct", text: "ValueError: device must be 'gpu', 'cpu' or None, got True" }),
         twice: true,
-        cases: &[],
+        cases: &[
+            FnCase { source: "bindings/lowbit_weight_pyapi_door.mojo:344-355 with contract L-6 (audit P3-F3a): {'w': Int8Weight(codes [[64, -32]], exponents [-6])} is int8: w = [64, -32] * 2^-6 = [1.0, -0.5]", values: &[], arrays: &[FnArray { key: "weights.w", dtype: "I8", rows: 1, cols: 2, data: &[64.0, -32.0], texts: &[], shape: &[] }, FnArray { key: "weights.w.exponents", dtype: "I32", rows: 1, cols: 0, data: &[-6.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "w", values: &[1.0, -0.5], tolerance: 0.0, text: None, dtype: None, shape: None }, FnExpect { name: "format", values: &[], tolerance: 0.0, text: Some("int8"), dtype: None, shape: None }], refusal: None },
+        ],
     },
     FunctionCase {
         path: "lowbit.materialize",
@@ -5119,8 +5715,8 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "fmt", value: CaseValue::Str("float16"), stage: "", text: "mojolearn.lowbit: unknown format 'float16'; one of ('float32', 'bfloat16', 'int8')" }),
         twice: true,
         cases: &[
-            FnCase { source: "contract L-3 / L-4 (as linalg.quantize_int8): rows [1, 2] and [0, -4] to codes [32, 64], [0, -64], exponents -5, -4", values: &[("fmt", CaseValue::Str("int8"))], arrays: &[FnArray { key: "value", dtype: "F32", rows: 2, cols: 2, data: &[1.0, 2.0, 0.0, -4.0] }], expect: &[FnExpect { name: "codes", values: &[32.0, 64.0, 0.0, -64.0], tolerance: 0.0 }, FnExpect { name: "exponents", values: &[-5.0, -4.0], tolerance: 0.0 }], refusal: None },
-            FnCase { source: "bindings/lowbit_weight_pyapi_door.mojo:59-65 low_format", values: &[("fmt", CaseValue::Str("float16"))], arrays: &[FnArray { key: "value", dtype: "F32", rows: 1, cols: 1, data: &[1.0] }], expect: &[], refusal: Some("mojolearn.lowbit: unknown format 'float16'; one of ('float32', 'bfloat16', 'int8')") },
+            FnCase { source: "contract L-3 / L-4 (as linalg.quantize_int8): rows [1, 2] and [0, -4] to codes [32, 64], [0, -64], exponents -5, -4", values: &[("fmt", CaseValue::Str("int8"))], arrays: &[FnArray { key: "value", dtype: "F32", rows: 2, cols: 2, data: &[1.0, 2.0, 0.0, -4.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "codes", values: &[32.0, 64.0, 0.0, -64.0], tolerance: 0.0, text: None, dtype: None, shape: None }, FnExpect { name: "exponents", values: &[-5.0, -4.0], tolerance: 0.0, text: None, dtype: None, shape: None }], refusal: None },
+            FnCase { source: "bindings/lowbit_weight_pyapi_door.mojo:59-65 low_format", values: &[("fmt", CaseValue::Str("float16"))], arrays: &[FnArray { key: "value", dtype: "F32", rows: 1, cols: 1, data: &[1.0], texts: &[], shape: &[] }], expect: &[], refusal: Some("mojolearn.lowbit: unknown format 'float16'; one of ('float32', 'bfloat16', 'int8')") },
         ],
     },
     FunctionCase {
@@ -5161,7 +5757,9 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         owes_case: false,
         refusal: None,
         twice: true,
-        cases: &[],
+        cases: &[
+            FnCase { source: "bindings/lowbit_weight_pyapi_door.mojo:110-115 low_exponents (exponents of another length than the rows)", values: &[], arrays: &[FnArray { key: "codes", dtype: "I8", rows: 1, cols: 2, data: &[1.0, 2.0], texts: &[], shape: &[] }, FnArray { key: "exponents", dtype: "I32", rows: 2, cols: 0, data: &[0.0, 0.0], texts: &[], shape: &[] }], expect: &[], refusal: Some("TypeError: mojolearn.lowbit.Int8Weight: exponents must be int32 of shape (rows,)") },
+        ],
     },
     FunctionCase {
         path: "manifold.spectral_embedding",
@@ -5172,7 +5770,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "drop_first", value: CaseValue::Int(1), stage: "", text: "TypeError: mojolearn spectral_embedding: drop_first must be a bool, got int" }),
         twice: true,
         cases: &[
-            FnCase { source: "bindings/cfb_spectral_door.mojo:268-273 (`_spectral_embedding`: norm_laplacian, drop_first must be bools, the type's __name__)", values: &[("drop_first", CaseValue::Int(1))], arrays: &[FnArray { key: "A", dtype: "F32", rows: 3, cols: 2, data: &[0.0, 0.0, 1.0, 0.0, 0.0, 1.0] }], expect: &[], refusal: Some("TypeError: mojolearn spectral_embedding: drop_first must be a bool, got int") },
+            FnCase { source: "bindings/cfb_spectral_door.mojo:268-273 (`_spectral_embedding`: norm_laplacian, drop_first must be bools, the type's __name__)", values: &[("drop_first", CaseValue::Int(1))], arrays: &[FnArray { key: "A", dtype: "F32", rows: 3, cols: 2, data: &[0.0, 0.0, 1.0, 0.0, 0.0, 1.0], texts: &[], shape: &[] }], expect: &[], refusal: Some("TypeError: mojolearn spectral_embedding: drop_first must be a bool, got int") },
         ],
     },
     FunctionCase {
@@ -5196,10 +5794,10 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "flag", value: CaseValue::Int(1), stage: "", text: "TypeError: object of type 'int' has no len()" }),
         twice: true,
         cases: &[
-            FnCase { source: "Black-Scholes call S N(d1) - K e^{-rt} N(d2) = 63.68307 - 53.23248 = 10.4505836 (mcrisk.py:35 docstring call); one-element arrays answer a (1,) array (McBroadcast: shape (1,))", values: &[("flag", CaseValue::Str("c"))], arrays: &[FnArray { key: "S", dtype: "F64", rows: 1, cols: 0, data: &[100.0] }, FnArray { key: "K", dtype: "F64", rows: 1, cols: 0, data: &[100.0] }, FnArray { key: "t", dtype: "F64", rows: 1, cols: 0, data: &[1.0] }, FnArray { key: "r", dtype: "F64", rows: 1, cols: 0, data: &[0.05] }, FnArray { key: "sigma", dtype: "F64", rows: 1, cols: 0, data: &[0.2] }], expect: &[FnExpect { name: "price", values: &[10.4505836], tolerance: 0.001 }], refusal: None },
-            FnCase { source: "the same call with Python floats (rank-0 arrays): an all-scalar call answers Python's float (bindings/mcrisk_native_door.mojo:182-187), a rank-0 float64 field (the old C form answered a (1,) array)", values: &[("flag", CaseValue::Str("c"))], arrays: &[FnArray { key: "S", dtype: "F64", rows: 1, cols: 0, data: &[100.0] }, FnArray { key: "K", dtype: "F64", rows: 1, cols: 0, data: &[100.0] }, FnArray { key: "t", dtype: "F64", rows: 1, cols: 0, data: &[1.0] }, FnArray { key: "r", dtype: "F64", rows: 1, cols: 0, data: &[0.05] }, FnArray { key: "sigma", dtype: "F64", rows: 1, cols: 0, data: &[0.2] }], expect: &[FnExpect { name: "price", values: &[10.4505836], tolerance: 0.001 }], refusal: None },
-            FnCase { source: "a (2, 2) grid of spots with scalar others: Python's McBroadcast answers the grid's shape (2, 2), every price 10.4505836 (the old C form took vectors only)", values: &[("flag", CaseValue::Str("c"))], arrays: &[FnArray { key: "S", dtype: "F64", rows: 2, cols: 2, data: &[100.0, 100.0, 100.0, 100.0] }, FnArray { key: "K", dtype: "F64", rows: 1, cols: 0, data: &[100.0] }, FnArray { key: "t", dtype: "F64", rows: 1, cols: 0, data: &[1.0] }, FnArray { key: "r", dtype: "F64", rows: 1, cols: 0, data: &[0.05] }, FnArray { key: "sigma", dtype: "F64", rows: 1, cols: 0, data: &[0.2] }], expect: &[FnExpect { name: "price", values: &[10.4505836, 10.4505836, 10.4505836, 10.4505836], tolerance: 0.001 }], refusal: None },
-            FnCase { source: "bindings/mcrisk_native_door.mojo:76-79 _flags -> mcrisk/mcrisk_run.mojo:101-106 mcrisk_flag_word", values: &[("flag", CaseValue::Str("x"))], arrays: &[FnArray { key: "S", dtype: "F64", rows: 1, cols: 0, data: &[100.0] }, FnArray { key: "K", dtype: "F64", rows: 1, cols: 0, data: &[100.0] }, FnArray { key: "t", dtype: "F64", rows: 1, cols: 0, data: &[1.0] }, FnArray { key: "r", dtype: "F64", rows: 1, cols: 0, data: &[0.05] }, FnArray { key: "sigma", dtype: "F64", rows: 1, cols: 0, data: &[0.2] }], expect: &[], refusal: Some("ValueError: black_scholes: flag must be 'c' (call) or 'p' (put), got 'x'") },
+            FnCase { source: "Black-Scholes call S N(d1) - K e^{-rt} N(d2) = 63.68307 - 53.23248 = 10.4505836 (mcrisk.py:35 docstring call); one-element arrays answer a (1,) array (McBroadcast: shape (1,))", values: &[("flag", CaseValue::Str("c"))], arrays: &[FnArray { key: "S", dtype: "F64", rows: 1, cols: 0, data: &[100.0], texts: &[], shape: &[1] }, FnArray { key: "K", dtype: "F64", rows: 1, cols: 0, data: &[100.0], texts: &[], shape: &[1] }, FnArray { key: "t", dtype: "F64", rows: 1, cols: 0, data: &[1.0], texts: &[], shape: &[1] }, FnArray { key: "r", dtype: "F64", rows: 1, cols: 0, data: &[0.05], texts: &[], shape: &[1] }, FnArray { key: "sigma", dtype: "F64", rows: 1, cols: 0, data: &[0.2], texts: &[], shape: &[1] }], expect: &[FnExpect { name: "price", values: &[10.4505836], tolerance: 0.001, text: None, dtype: None, shape: Some(&[1]) }], refusal: None },
+            FnCase { source: "the same call with Python floats (rank-0 arrays): an all-scalar call answers Python's float (bindings/mcrisk_native_door.mojo:182-187), a rank-0 float64 field (the old C form answered a (1,) array)", values: &[("flag", CaseValue::Str("c"))], arrays: &[FnArray { key: "S", dtype: "F64", rows: 1, cols: 0, data: &[100.0], texts: &[], shape: &[] }, FnArray { key: "K", dtype: "F64", rows: 1, cols: 0, data: &[100.0], texts: &[], shape: &[] }, FnArray { key: "t", dtype: "F64", rows: 1, cols: 0, data: &[1.0], texts: &[], shape: &[] }, FnArray { key: "r", dtype: "F64", rows: 1, cols: 0, data: &[0.05], texts: &[], shape: &[] }, FnArray { key: "sigma", dtype: "F64", rows: 1, cols: 0, data: &[0.2], texts: &[], shape: &[] }], expect: &[FnExpect { name: "price", values: &[10.4505836], tolerance: 0.001, text: None, dtype: None, shape: Some(&[]) }], refusal: None },
+            FnCase { source: "a (2, 2) grid of spots with scalar others: Python's McBroadcast answers the grid's shape (2, 2), every price 10.4505836 (the old C form took vectors only)", values: &[("flag", CaseValue::Str("c"))], arrays: &[FnArray { key: "S", dtype: "F64", rows: 2, cols: 2, data: &[100.0, 100.0, 100.0, 100.0], texts: &[], shape: &[2, 2] }, FnArray { key: "K", dtype: "F64", rows: 1, cols: 0, data: &[100.0], texts: &[], shape: &[] }, FnArray { key: "t", dtype: "F64", rows: 1, cols: 0, data: &[1.0], texts: &[], shape: &[] }, FnArray { key: "r", dtype: "F64", rows: 1, cols: 0, data: &[0.05], texts: &[], shape: &[] }, FnArray { key: "sigma", dtype: "F64", rows: 1, cols: 0, data: &[0.2], texts: &[], shape: &[] }], expect: &[FnExpect { name: "price", values: &[10.4505836, 10.4505836, 10.4505836, 10.4505836], tolerance: 0.001, text: None, dtype: None, shape: Some(&[2, 2]) }], refusal: None },
+            FnCase { source: "bindings/mcrisk_native_door.mojo:76-79 _flags -> mcrisk/mcrisk_run.mojo:101-106 mcrisk_flag_word", values: &[("flag", CaseValue::Str("x"))], arrays: &[FnArray { key: "S", dtype: "F64", rows: 1, cols: 0, data: &[100.0], texts: &[], shape: &[] }, FnArray { key: "K", dtype: "F64", rows: 1, cols: 0, data: &[100.0], texts: &[], shape: &[] }, FnArray { key: "t", dtype: "F64", rows: 1, cols: 0, data: &[1.0], texts: &[], shape: &[] }, FnArray { key: "r", dtype: "F64", rows: 1, cols: 0, data: &[0.05], texts: &[], shape: &[] }, FnArray { key: "sigma", dtype: "F64", rows: 1, cols: 0, data: &[0.2], texts: &[], shape: &[] }], expect: &[], refusal: Some("ValueError: black_scholes: flag must be 'c' (call) or 'p' (put), got 'x'") },
         ],
     },
     FunctionCase {
@@ -5211,9 +5809,9 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "flag", value: CaseValue::None, stage: "construct", text: "TypeError: object of type 'NoneType' has no len()" }),
         twice: true,
         cases: &[
-            FnCase { source: "with q = 0 the Black-Scholes price: 10.4505836", values: &[("flag", CaseValue::Str("c"))], arrays: &[FnArray { key: "S", dtype: "F64", rows: 1, cols: 0, data: &[100.0] }, FnArray { key: "K", dtype: "F64", rows: 1, cols: 0, data: &[100.0] }, FnArray { key: "t", dtype: "F64", rows: 1, cols: 0, data: &[1.0] }, FnArray { key: "r", dtype: "F64", rows: 1, cols: 0, data: &[0.05] }, FnArray { key: "sigma", dtype: "F64", rows: 1, cols: 0, data: &[0.2] }, FnArray { key: "q", dtype: "F64", rows: 1, cols: 0, data: &[0.0] }], expect: &[FnExpect { name: "price", values: &[10.4505836], tolerance: 0.001 }], refusal: None },
-            FnCase { source: "derivation, q = 0.02: d1 = (0 + (0.05 - 0.02 + 0.02)) / 0.2 = 0.25, d2 = 0.05, N(d1) = 0.5987063, N(d2) = 0.5199388; S e^{-qt} N(d1) - K e^{-rt} N(d2) = 98.0198673 * 0.5987063 - 95.1229425 * 0.5199388 = 58.685109 - 49.458110 = 9.227000 (all-scalar: Python's float)", values: &[("flag", CaseValue::Str("c"))], arrays: &[FnArray { key: "S", dtype: "F64", rows: 1, cols: 0, data: &[100.0] }, FnArray { key: "K", dtype: "F64", rows: 1, cols: 0, data: &[100.0] }, FnArray { key: "t", dtype: "F64", rows: 1, cols: 0, data: &[1.0] }, FnArray { key: "r", dtype: "F64", rows: 1, cols: 0, data: &[0.05] }, FnArray { key: "sigma", dtype: "F64", rows: 1, cols: 0, data: &[0.2] }, FnArray { key: "q", dtype: "F64", rows: 1, cols: 0, data: &[0.02] }], expect: &[FnExpect { name: "price", values: &[9.227], tolerance: 0.002 }], refusal: None },
-            FnCase { source: "derivation, the put by parity: C - S e^{-qt} + K e^{-rt} with q = 0: 10.4505836 - 100 + 95.1229425 = 5.5735261", values: &[("flag", CaseValue::Str("p"))], arrays: &[FnArray { key: "S", dtype: "F64", rows: 1, cols: 0, data: &[100.0] }, FnArray { key: "K", dtype: "F64", rows: 1, cols: 0, data: &[100.0] }, FnArray { key: "t", dtype: "F64", rows: 1, cols: 0, data: &[1.0] }, FnArray { key: "r", dtype: "F64", rows: 1, cols: 0, data: &[0.05] }, FnArray { key: "sigma", dtype: "F64", rows: 1, cols: 0, data: &[0.2] }, FnArray { key: "q", dtype: "F64", rows: 1, cols: 0, data: &[0.0] }], expect: &[FnExpect { name: "price", values: &[5.5735261], tolerance: 0.001 }], refusal: None },
+            FnCase { source: "with q = 0 the Black-Scholes price: 10.4505836", values: &[("flag", CaseValue::Str("c"))], arrays: &[FnArray { key: "S", dtype: "F64", rows: 1, cols: 0, data: &[100.0], texts: &[], shape: &[1] }, FnArray { key: "K", dtype: "F64", rows: 1, cols: 0, data: &[100.0], texts: &[], shape: &[1] }, FnArray { key: "t", dtype: "F64", rows: 1, cols: 0, data: &[1.0], texts: &[], shape: &[1] }, FnArray { key: "r", dtype: "F64", rows: 1, cols: 0, data: &[0.05], texts: &[], shape: &[1] }, FnArray { key: "sigma", dtype: "F64", rows: 1, cols: 0, data: &[0.2], texts: &[], shape: &[1] }, FnArray { key: "q", dtype: "F64", rows: 1, cols: 0, data: &[0.0], texts: &[], shape: &[1] }], expect: &[FnExpect { name: "price", values: &[10.4505836], tolerance: 0.001, text: None, dtype: None, shape: Some(&[1]) }], refusal: None },
+            FnCase { source: "derivation, q = 0.02: d1 = (0 + (0.05 - 0.02 + 0.02)) / 0.2 = 0.25, d2 = 0.05, N(d1) = 0.5987063, N(d2) = 0.5199388; S e^{-qt} N(d1) - K e^{-rt} N(d2) = 98.0198673 * 0.5987063 - 95.1229425 * 0.5199388 = 58.685109 - 49.458110 = 9.227000 (all-scalar: Python's float)", values: &[("flag", CaseValue::Str("c"))], arrays: &[FnArray { key: "S", dtype: "F64", rows: 1, cols: 0, data: &[100.0], texts: &[], shape: &[] }, FnArray { key: "K", dtype: "F64", rows: 1, cols: 0, data: &[100.0], texts: &[], shape: &[] }, FnArray { key: "t", dtype: "F64", rows: 1, cols: 0, data: &[1.0], texts: &[], shape: &[] }, FnArray { key: "r", dtype: "F64", rows: 1, cols: 0, data: &[0.05], texts: &[], shape: &[] }, FnArray { key: "sigma", dtype: "F64", rows: 1, cols: 0, data: &[0.2], texts: &[], shape: &[] }, FnArray { key: "q", dtype: "F64", rows: 1, cols: 0, data: &[0.02], texts: &[], shape: &[] }], expect: &[FnExpect { name: "price", values: &[9.227], tolerance: 0.002, text: None, dtype: None, shape: Some(&[]) }], refusal: None },
+            FnCase { source: "derivation, the put by parity: C - S e^{-qt} + K e^{-rt} with q = 0: 10.4505836 - 100 + 95.1229425 = 5.5735261", values: &[("flag", CaseValue::Str("p"))], arrays: &[FnArray { key: "S", dtype: "F64", rows: 1, cols: 0, data: &[100.0], texts: &[], shape: &[] }, FnArray { key: "K", dtype: "F64", rows: 1, cols: 0, data: &[100.0], texts: &[], shape: &[] }, FnArray { key: "t", dtype: "F64", rows: 1, cols: 0, data: &[1.0], texts: &[], shape: &[] }, FnArray { key: "r", dtype: "F64", rows: 1, cols: 0, data: &[0.05], texts: &[], shape: &[] }, FnArray { key: "sigma", dtype: "F64", rows: 1, cols: 0, data: &[0.2], texts: &[], shape: &[] }, FnArray { key: "q", dtype: "F64", rows: 1, cols: 0, data: &[0.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "price", values: &[5.5735261], tolerance: 0.001, text: None, dtype: None, shape: Some(&[]) }], refusal: None },
         ],
     },
     FunctionCase {
@@ -5225,8 +5823,8 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "flag", value: CaseValue::None, stage: "construct", text: "TypeError: object of type 'NoneType' has no len()" }),
         twice: true,
         cases: &[
-            FnCase { source: "definition (mcrisk.py:171): call delta e^{-qt} N(d1) = N(0.35) = 0.6368307", values: &[("flag", CaseValue::Str("c"))], arrays: &[FnArray { key: "S", dtype: "F64", rows: 1, cols: 0, data: &[100.0] }, FnArray { key: "K", dtype: "F64", rows: 1, cols: 0, data: &[100.0] }, FnArray { key: "t", dtype: "F64", rows: 1, cols: 0, data: &[1.0] }, FnArray { key: "r", dtype: "F64", rows: 1, cols: 0, data: &[0.05] }, FnArray { key: "sigma", dtype: "F64", rows: 1, cols: 0, data: &[0.2] }], expect: &[FnExpect { name: "delta", values: &[0.6368307], tolerance: 0.0001 }], refusal: None },
-            FnCase { source: "definition: put delta -e^{-qt} N(-d1) = N(0.35) - 1 = -0.3631693", values: &[("flag", CaseValue::Str("p"))], arrays: &[FnArray { key: "S", dtype: "F64", rows: 1, cols: 0, data: &[100.0] }, FnArray { key: "K", dtype: "F64", rows: 1, cols: 0, data: &[100.0] }, FnArray { key: "t", dtype: "F64", rows: 1, cols: 0, data: &[1.0] }, FnArray { key: "r", dtype: "F64", rows: 1, cols: 0, data: &[0.05] }, FnArray { key: "sigma", dtype: "F64", rows: 1, cols: 0, data: &[0.2] }], expect: &[FnExpect { name: "delta", values: &[-0.3631693], tolerance: 0.0001 }], refusal: None },
+            FnCase { source: "definition (mcrisk.py:171): call delta e^{-qt} N(d1) = N(0.35) = 0.6368307", values: &[("flag", CaseValue::Str("c"))], arrays: &[FnArray { key: "S", dtype: "F64", rows: 1, cols: 0, data: &[100.0], texts: &[], shape: &[1] }, FnArray { key: "K", dtype: "F64", rows: 1, cols: 0, data: &[100.0], texts: &[], shape: &[1] }, FnArray { key: "t", dtype: "F64", rows: 1, cols: 0, data: &[1.0], texts: &[], shape: &[1] }, FnArray { key: "r", dtype: "F64", rows: 1, cols: 0, data: &[0.05], texts: &[], shape: &[1] }, FnArray { key: "sigma", dtype: "F64", rows: 1, cols: 0, data: &[0.2], texts: &[], shape: &[1] }], expect: &[FnExpect { name: "delta", values: &[0.6368307], tolerance: 0.0001, text: None, dtype: None, shape: Some(&[1]) }], refusal: None },
+            FnCase { source: "definition: put delta -e^{-qt} N(-d1) = N(0.35) - 1 = -0.3631693", values: &[("flag", CaseValue::Str("p"))], arrays: &[FnArray { key: "S", dtype: "F64", rows: 1, cols: 0, data: &[100.0], texts: &[], shape: &[] }, FnArray { key: "K", dtype: "F64", rows: 1, cols: 0, data: &[100.0], texts: &[], shape: &[] }, FnArray { key: "t", dtype: "F64", rows: 1, cols: 0, data: &[1.0], texts: &[], shape: &[] }, FnArray { key: "r", dtype: "F64", rows: 1, cols: 0, data: &[0.05], texts: &[], shape: &[] }, FnArray { key: "sigma", dtype: "F64", rows: 1, cols: 0, data: &[0.2], texts: &[], shape: &[] }], expect: &[FnExpect { name: "delta", values: &[-0.3631693], tolerance: 0.0001, text: None, dtype: None, shape: Some(&[]) }], refusal: None },
         ],
     },
     FunctionCase {
@@ -5238,7 +5836,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "flag", value: CaseValue::None, stage: "construct", text: "TypeError: object of type 'NoneType' has no len()" }),
         twice: true,
         cases: &[
-            FnCase { source: "definition (mcrisk.py:202): n(d1) / (S sigma sqrt(t)) = 0.3752403 / 20 = 0.01876202", values: &[("flag", CaseValue::Str("c"))], arrays: &[FnArray { key: "S", dtype: "F64", rows: 1, cols: 0, data: &[100.0] }, FnArray { key: "K", dtype: "F64", rows: 1, cols: 0, data: &[100.0] }, FnArray { key: "t", dtype: "F64", rows: 1, cols: 0, data: &[1.0] }, FnArray { key: "r", dtype: "F64", rows: 1, cols: 0, data: &[0.05] }, FnArray { key: "sigma", dtype: "F64", rows: 1, cols: 0, data: &[0.2] }], expect: &[FnExpect { name: "gamma", values: &[0.01876202], tolerance: 1e-05 }], refusal: None },
+            FnCase { source: "definition (mcrisk.py:202): n(d1) / (S sigma sqrt(t)) = 0.3752403 / 20 = 0.01876202", values: &[("flag", CaseValue::Str("c"))], arrays: &[FnArray { key: "S", dtype: "F64", rows: 1, cols: 0, data: &[100.0], texts: &[], shape: &[1] }, FnArray { key: "K", dtype: "F64", rows: 1, cols: 0, data: &[100.0], texts: &[], shape: &[1] }, FnArray { key: "t", dtype: "F64", rows: 1, cols: 0, data: &[1.0], texts: &[], shape: &[1] }, FnArray { key: "r", dtype: "F64", rows: 1, cols: 0, data: &[0.05], texts: &[], shape: &[1] }, FnArray { key: "sigma", dtype: "F64", rows: 1, cols: 0, data: &[0.2], texts: &[], shape: &[1] }], expect: &[FnExpect { name: "gamma", values: &[0.01876202], tolerance: 1e-05, text: None, dtype: None, shape: Some(&[1]) }], refusal: None },
         ],
     },
     FunctionCase {
@@ -5250,7 +5848,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "flag", value: CaseValue::None, stage: "construct", text: "TypeError: object of type 'NoneType' has no len()" }),
         twice: true,
         cases: &[
-            FnCase { source: "definition (mcrisk.py:234): 0.01 S n(d1) sqrt(t) = 0.3752403 (per one percentage point, py_vollib's unit)", values: &[("flag", CaseValue::Str("c"))], arrays: &[FnArray { key: "S", dtype: "F64", rows: 1, cols: 0, data: &[100.0] }, FnArray { key: "K", dtype: "F64", rows: 1, cols: 0, data: &[100.0] }, FnArray { key: "t", dtype: "F64", rows: 1, cols: 0, data: &[1.0] }, FnArray { key: "r", dtype: "F64", rows: 1, cols: 0, data: &[0.05] }, FnArray { key: "sigma", dtype: "F64", rows: 1, cols: 0, data: &[0.2] }], expect: &[FnExpect { name: "vega", values: &[0.3752403], tolerance: 0.0001 }], refusal: None },
+            FnCase { source: "definition (mcrisk.py:234): 0.01 S n(d1) sqrt(t) = 0.3752403 (per one percentage point, py_vollib's unit)", values: &[("flag", CaseValue::Str("c"))], arrays: &[FnArray { key: "S", dtype: "F64", rows: 1, cols: 0, data: &[100.0], texts: &[], shape: &[1] }, FnArray { key: "K", dtype: "F64", rows: 1, cols: 0, data: &[100.0], texts: &[], shape: &[1] }, FnArray { key: "t", dtype: "F64", rows: 1, cols: 0, data: &[1.0], texts: &[], shape: &[1] }, FnArray { key: "r", dtype: "F64", rows: 1, cols: 0, data: &[0.05], texts: &[], shape: &[1] }, FnArray { key: "sigma", dtype: "F64", rows: 1, cols: 0, data: &[0.2], texts: &[], shape: &[1] }], expect: &[FnExpect { name: "vega", values: &[0.3752403], tolerance: 0.0001, text: None, dtype: None, shape: Some(&[1]) }], refusal: None },
         ],
     },
     FunctionCase {
@@ -5262,7 +5860,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "flag", value: CaseValue::None, stage: "construct", text: "TypeError: object of type 'NoneType' has no len()" }),
         twice: true,
         cases: &[
-            FnCase { source: "definition (py_vollib's analytical theta per calendar day): (-S n(d1) sigma / (2 sqrt(t)) - r K e^{-rt} N(d2)) / 365 = (-3.752403 - 2.661624) / 365 = -0.01757268", values: &[("flag", CaseValue::Str("c"))], arrays: &[FnArray { key: "S", dtype: "F64", rows: 1, cols: 0, data: &[100.0] }, FnArray { key: "K", dtype: "F64", rows: 1, cols: 0, data: &[100.0] }, FnArray { key: "t", dtype: "F64", rows: 1, cols: 0, data: &[1.0] }, FnArray { key: "r", dtype: "F64", rows: 1, cols: 0, data: &[0.05] }, FnArray { key: "sigma", dtype: "F64", rows: 1, cols: 0, data: &[0.2] }], expect: &[FnExpect { name: "theta", values: &[-0.01757268], tolerance: 2e-05 }], refusal: None },
+            FnCase { source: "definition (py_vollib's analytical theta per calendar day): (-S n(d1) sigma / (2 sqrt(t)) - r K e^{-rt} N(d2)) / 365 = (-3.752403 - 2.661624) / 365 = -0.01757268", values: &[("flag", CaseValue::Str("c"))], arrays: &[FnArray { key: "S", dtype: "F64", rows: 1, cols: 0, data: &[100.0], texts: &[], shape: &[1] }, FnArray { key: "K", dtype: "F64", rows: 1, cols: 0, data: &[100.0], texts: &[], shape: &[1] }, FnArray { key: "t", dtype: "F64", rows: 1, cols: 0, data: &[1.0], texts: &[], shape: &[1] }, FnArray { key: "r", dtype: "F64", rows: 1, cols: 0, data: &[0.05], texts: &[], shape: &[1] }, FnArray { key: "sigma", dtype: "F64", rows: 1, cols: 0, data: &[0.2], texts: &[], shape: &[1] }], expect: &[FnExpect { name: "theta", values: &[-0.01757268], tolerance: 2e-05, text: None, dtype: None, shape: Some(&[1]) }], refusal: None },
         ],
     },
     FunctionCase {
@@ -5274,7 +5872,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "flag", value: CaseValue::None, stage: "construct", text: "TypeError: object of type 'NoneType' has no len()" }),
         twice: true,
         cases: &[
-            FnCase { source: "definition (mcrisk.py:298): 0.01 K t e^{-rt} N(d2) = 0.01 * 100 * 0.9512294 * 0.5596177 = 0.5323248", values: &[("flag", CaseValue::Str("c"))], arrays: &[FnArray { key: "S", dtype: "F64", rows: 1, cols: 0, data: &[100.0] }, FnArray { key: "K", dtype: "F64", rows: 1, cols: 0, data: &[100.0] }, FnArray { key: "t", dtype: "F64", rows: 1, cols: 0, data: &[1.0] }, FnArray { key: "r", dtype: "F64", rows: 1, cols: 0, data: &[0.05] }, FnArray { key: "sigma", dtype: "F64", rows: 1, cols: 0, data: &[0.2] }], expect: &[FnExpect { name: "rho", values: &[0.5323248], tolerance: 0.0001 }], refusal: None },
+            FnCase { source: "definition (mcrisk.py:298): 0.01 K t e^{-rt} N(d2) = 0.01 * 100 * 0.9512294 * 0.5596177 = 0.5323248", values: &[("flag", CaseValue::Str("c"))], arrays: &[FnArray { key: "S", dtype: "F64", rows: 1, cols: 0, data: &[100.0], texts: &[], shape: &[1] }, FnArray { key: "K", dtype: "F64", rows: 1, cols: 0, data: &[100.0], texts: &[], shape: &[1] }, FnArray { key: "t", dtype: "F64", rows: 1, cols: 0, data: &[1.0], texts: &[], shape: &[1] }, FnArray { key: "r", dtype: "F64", rows: 1, cols: 0, data: &[0.05], texts: &[], shape: &[1] }, FnArray { key: "sigma", dtype: "F64", rows: 1, cols: 0, data: &[0.2], texts: &[], shape: &[1] }], expect: &[FnExpect { name: "rho", values: &[0.5323248], tolerance: 0.0001, text: None, dtype: None, shape: Some(&[1]) }], refusal: None },
         ],
     },
     FunctionCase {
@@ -5286,8 +5884,8 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "tol", value: CaseValue::Str("small"), stage: "", text: "ValueError: could not convert string to float: 'small'" }),
         twice: true,
         cases: &[
-            FnCase { source: "mcrisk.py:36 docstring call: the volatility of the Black-Scholes price 10.4505836 is 0.2 (the inverse of the first case)", values: &[("flag", CaseValue::Str("c"))], arrays: &[FnArray { key: "price", dtype: "F64", rows: 1, cols: 0, data: &[10.4505836] }, FnArray { key: "S", dtype: "F64", rows: 1, cols: 0, data: &[100.0] }, FnArray { key: "K", dtype: "F64", rows: 1, cols: 0, data: &[100.0] }, FnArray { key: "t", dtype: "F64", rows: 1, cols: 0, data: &[1.0] }, FnArray { key: "r", dtype: "F64", rows: 1, cols: 0, data: &[0.05] }], expect: &[FnExpect { name: "volatility", values: &[0.2], tolerance: 0.0001 }], refusal: None },
-            FnCase { source: "the round trip on the put of parity 5.5735261 (all-scalar: Python's float): 0.2", values: &[("flag", CaseValue::Str("p"))], arrays: &[FnArray { key: "price", dtype: "F64", rows: 1, cols: 0, data: &[5.5735261] }, FnArray { key: "S", dtype: "F64", rows: 1, cols: 0, data: &[100.0] }, FnArray { key: "K", dtype: "F64", rows: 1, cols: 0, data: &[100.0] }, FnArray { key: "t", dtype: "F64", rows: 1, cols: 0, data: &[1.0] }, FnArray { key: "r", dtype: "F64", rows: 1, cols: 0, data: &[0.05] }], expect: &[FnExpect { name: "volatility", values: &[0.2], tolerance: 0.0001 }], refusal: None },
+            FnCase { source: "mcrisk.py:36 docstring call: the volatility of the Black-Scholes price 10.4505836 is 0.2 (the inverse of the first case)", values: &[("flag", CaseValue::Str("c"))], arrays: &[FnArray { key: "price", dtype: "F64", rows: 1, cols: 0, data: &[10.4505836], texts: &[], shape: &[1] }, FnArray { key: "S", dtype: "F64", rows: 1, cols: 0, data: &[100.0], texts: &[], shape: &[1] }, FnArray { key: "K", dtype: "F64", rows: 1, cols: 0, data: &[100.0], texts: &[], shape: &[1] }, FnArray { key: "t", dtype: "F64", rows: 1, cols: 0, data: &[1.0], texts: &[], shape: &[1] }, FnArray { key: "r", dtype: "F64", rows: 1, cols: 0, data: &[0.05], texts: &[], shape: &[1] }], expect: &[FnExpect { name: "volatility", values: &[0.2], tolerance: 0.0001, text: None, dtype: None, shape: Some(&[1]) }], refusal: None },
+            FnCase { source: "the round trip on the put of parity 5.5735261 (all-scalar: Python's float): 0.2", values: &[("flag", CaseValue::Str("p"))], arrays: &[FnArray { key: "price", dtype: "F64", rows: 1, cols: 0, data: &[5.5735261], texts: &[], shape: &[] }, FnArray { key: "S", dtype: "F64", rows: 1, cols: 0, data: &[100.0], texts: &[], shape: &[] }, FnArray { key: "K", dtype: "F64", rows: 1, cols: 0, data: &[100.0], texts: &[], shape: &[] }, FnArray { key: "t", dtype: "F64", rows: 1, cols: 0, data: &[1.0], texts: &[], shape: &[] }, FnArray { key: "r", dtype: "F64", rows: 1, cols: 0, data: &[0.05], texts: &[], shape: &[] }], expect: &[FnExpect { name: "volatility", values: &[0.2], tolerance: 0.0001, text: None, dtype: None, shape: Some(&[]) }], refusal: None },
         ],
     },
     FunctionCase {
@@ -5299,7 +5897,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "random_state", value: CaseValue::Float(1.5), stage: "", text: "TypeError: simulate_gbm: random_state must be None or a non-negative int" }),
         twice: true,
         cases: &[
-            FnCase { source: "definition: with mu = 0 and sigma = 0 every step keeps S0 = 1 (n_paths 1, n_steps 2: shape (1, 3), mcrisk/mcrisk_run.mojo:209-217)", values: &[("S0", CaseValue::Float(1.0)), ("mu", CaseValue::Float(0.0)), ("sigma", CaseValue::Float(0.0)), ("T", CaseValue::Float(1.0)), ("n_steps", CaseValue::Int(2)), ("n_paths", CaseValue::Int(1))], arrays: &[], expect: &[FnExpect { name: "paths", values: &[1.0, 1.0, 1.0], tolerance: 0.0 }], refusal: None },
+            FnCase { source: "definition: with mu = 0 and sigma = 0 every step keeps S0 = 1 (n_paths 1, n_steps 2: shape (1, 3), mcrisk/mcrisk_run.mojo:209-217)", values: &[("S0", CaseValue::Float(1.0)), ("mu", CaseValue::Float(0.0)), ("sigma", CaseValue::Float(0.0)), ("T", CaseValue::Float(1.0)), ("n_steps", CaseValue::Int(2)), ("n_paths", CaseValue::Int(1))], arrays: &[], expect: &[FnExpect { name: "paths", values: &[1.0, 1.0, 1.0], tolerance: 0.0, text: None, dtype: None, shape: Some(&[1, 3]) }], refusal: None },
             FnCase { source: "bindings/mcrisk_native_door.mojo:97-121 _seed: a negative int is refused (the door's high-word test)", values: &[("S0", CaseValue::Float(1.0)), ("mu", CaseValue::Float(0.0)), ("sigma", CaseValue::Float(0.2)), ("T", CaseValue::Float(1.0)), ("n_steps", CaseValue::Int(2)), ("n_paths", CaseValue::Int(1)), ("random_state", CaseValue::Int(-1))], arrays: &[], expect: &[], refusal: Some("ValueError: simulate_gbm: random_state must be a non-negative int") },
         ],
     },
@@ -5312,7 +5910,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "x0", value: CaseValue::Str("bogus"), stage: "construct", text: "ValueError: could not convert string to float: 'bogus'" }),
         twice: true,
         cases: &[
-            FnCase { source: "definition: with kappa = 0 and sigma = 0 the Euler step keeps x0 = 1", values: &[("x0", CaseValue::Float(1.0)), ("kappa", CaseValue::Float(0.0)), ("theta", CaseValue::Float(0.0)), ("sigma", CaseValue::Float(0.0)), ("T", CaseValue::Float(1.0)), ("n_steps", CaseValue::Int(2)), ("n_paths", CaseValue::Int(1))], arrays: &[], expect: &[FnExpect { name: "paths", values: &[1.0, 1.0, 1.0], tolerance: 0.0 }], refusal: None },
+            FnCase { source: "definition: with kappa = 0 and sigma = 0 the Euler step keeps x0 = 1", values: &[("x0", CaseValue::Float(1.0)), ("kappa", CaseValue::Float(0.0)), ("theta", CaseValue::Float(0.0)), ("sigma", CaseValue::Float(0.0)), ("T", CaseValue::Float(1.0)), ("n_steps", CaseValue::Int(2)), ("n_paths", CaseValue::Int(1))], arrays: &[], expect: &[FnExpect { name: "paths", values: &[1.0, 1.0, 1.0], tolerance: 0.0, text: None, dtype: None, shape: Some(&[1, 3]) }], refusal: None },
         ],
     },
     FunctionCase {
@@ -5323,7 +5921,9 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         owes_case: false,
         refusal: Some(Refusal { param: "rho", value: CaseValue::None, stage: "", text: "TypeError: float() argument must be a string or a real number, not 'NoneType'" }),
         twice: true,
-        cases: &[],
+        cases: &[
+            FnCase { source: "definition: with v0 = 0, kappa = theta = xi = 0 and mu = 0 the price stays 1 and the variance 0 ((S, v) per step: shape (1, 3, 2))", values: &[("S0", CaseValue::Float(1.0)), ("v0", CaseValue::Float(0.0)), ("mu", CaseValue::Float(0.0)), ("kappa", CaseValue::Float(0.0)), ("theta", CaseValue::Float(0.0)), ("xi", CaseValue::Float(0.0)), ("rho", CaseValue::Float(0.0)), ("T", CaseValue::Float(1.0)), ("n_steps", CaseValue::Int(2)), ("n_paths", CaseValue::Int(1))], arrays: &[], expect: &[FnExpect { name: "paths", values: &[1.0, 0.0, 1.0, 0.0, 1.0, 0.0], tolerance: 0.0, text: None, dtype: None, shape: Some(&[1, 3, 2]) }], refusal: None },
+        ],
     },
     FunctionCase {
         path: "mcrisk.mc_european",
@@ -5334,7 +5934,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "flag", value: CaseValue::Int(1), stage: "", text: "TypeError: mc_european: flag must be 'c' or 'p'" }),
         twice: true,
         cases: &[
-            FnCase { source: "definition: with sigma = 0 and r = q = 0 every path ends at S = 100, the call pays 100 - 90 = 10 on each, so the price is 10 and its standard error 0 (Python's floats and int)", values: &[("flag", CaseValue::Str("c")), ("S", CaseValue::Float(100.0)), ("K", CaseValue::Float(90.0)), ("T", CaseValue::Float(1.0)), ("r", CaseValue::Float(0.0)), ("sigma", CaseValue::Float(0.0)), ("n_paths", CaseValue::Int(2))], arrays: &[], expect: &[FnExpect { name: "price", values: &[10.0], tolerance: 1e-05 }, FnExpect { name: "stderr", values: &[0.0], tolerance: 1e-06 }, FnExpect { name: "n_paths", values: &[2.0], tolerance: 0.0 }], refusal: None },
+            FnCase { source: "definition: with sigma = 0 and r = q = 0 every path ends at S = 100, the call pays 100 - 90 = 10 on each, so the price is 10 and its standard error 0 (Python's floats and int)", values: &[("flag", CaseValue::Str("c")), ("S", CaseValue::Float(100.0)), ("K", CaseValue::Float(90.0)), ("T", CaseValue::Float(1.0)), ("r", CaseValue::Float(0.0)), ("sigma", CaseValue::Float(0.0)), ("n_paths", CaseValue::Int(2))], arrays: &[], expect: &[FnExpect { name: "price", values: &[10.0], tolerance: 1e-05, text: None, dtype: None, shape: Some(&[]) }, FnExpect { name: "stderr", values: &[0.0], tolerance: 1e-06, text: None, dtype: None, shape: Some(&[]) }, FnExpect { name: "n_paths", values: &[2.0], tolerance: 0.0, text: None, dtype: None, shape: Some(&[]) }], refusal: None },
         ],
     },
     FunctionCase {
@@ -5346,7 +5946,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "flag", value: CaseValue::None, stage: "construct", text: "TypeError: mc_asian: flag must be 'c' or 'p'" }),
         twice: true,
         cases: &[
-            FnCase { source: "definition: with sigma = 0 and r = q = 0 every average is 100, the call pays 10", values: &[("flag", CaseValue::Str("c")), ("S", CaseValue::Float(100.0)), ("K", CaseValue::Float(90.0)), ("T", CaseValue::Float(1.0)), ("r", CaseValue::Float(0.0)), ("sigma", CaseValue::Float(0.0)), ("n_steps", CaseValue::Int(4)), ("n_paths", CaseValue::Int(2))], arrays: &[], expect: &[FnExpect { name: "price", values: &[10.0], tolerance: 1e-05 }, FnExpect { name: "n_paths", values: &[2.0], tolerance: 0.0 }], refusal: None },
+            FnCase { source: "definition: with sigma = 0 and r = q = 0 every average is 100, the call pays 10", values: &[("flag", CaseValue::Str("c")), ("S", CaseValue::Float(100.0)), ("K", CaseValue::Float(90.0)), ("T", CaseValue::Float(1.0)), ("r", CaseValue::Float(0.0)), ("sigma", CaseValue::Float(0.0)), ("n_steps", CaseValue::Int(4)), ("n_paths", CaseValue::Int(2))], arrays: &[], expect: &[FnExpect { name: "price", values: &[10.0], tolerance: 1e-05, text: None, dtype: None, shape: Some(&[]) }, FnExpect { name: "n_paths", values: &[2.0], tolerance: 0.0, text: None, dtype: None, shape: Some(&[]) }], refusal: None },
         ],
     },
     FunctionCase {
@@ -5382,8 +5982,9 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "confidence", value: CaseValue::None, stage: "", text: "TypeError: float() argument must be a string or a real number, not 'NoneType'" }),
         twice: true,
         cases: &[
-            FnCase { source: "definition (mcrisk.py:679-683, mcrisk/risk.mojo:36-55): n = 10, confidence 0.8, k = floor(10 * 0.19999999999999996 + 1e-9) = 2; VaR = -(the 2nd smallest, -4) = 4, ES = -(-5 - 4) / 2 = 4.5; a 1-D pnl answers Python's floats (rank 0)", values: &[("confidence", CaseValue::Float(0.8))], arrays: &[FnArray { key: "pnl", dtype: "F64", rows: 10, cols: 0, data: &[-5.0, -4.0, -3.0, -2.0, -1.0, 1.0, 2.0, 3.0, 4.0, 5.0] }], expect: &[FnExpect { name: "value_at_risk", values: &[4.0], tolerance: 0.0 }, FnExpect { name: "expected_shortfall", values: &[4.5], tolerance: 1e-06 }, FnExpect { name: "k", values: &[2.0], tolerance: 0.0 }], refusal: None },
-            FnCase { source: "the same sample as a 2-D (10, 1) pnl: one portfolio, answered as (1,) float32 arrays (bindings/mcrisk_native_door.mojo:481-490: only a 1-D pnl answers floats)", values: &[("confidence", CaseValue::Float(0.8))], arrays: &[FnArray { key: "pnl", dtype: "F64", rows: 10, cols: 1, data: &[-5.0, -4.0, -3.0, -2.0, -1.0, 1.0, 2.0, 3.0, 4.0, 5.0] }], expect: &[FnExpect { name: "value_at_risk", values: &[4.0], tolerance: 0.0 }, FnExpect { name: "expected_shortfall", values: &[4.5], tolerance: 1e-06 }, FnExpect { name: "k", values: &[2.0], tolerance: 0.0 }], refusal: None },
+            FnCase { source: "definition (mcrisk.py:679-683, mcrisk/risk.mojo:36-55): n = 10, confidence 0.8, k = floor(10 * 0.19999999999999996 + 1e-9) = 2; VaR = -(the 2nd smallest, -4) = 4, ES = -(-5 - 4) / 2 = 4.5; a 1-D pnl answers Python's floats (rank 0)", values: &[("confidence", CaseValue::Float(0.8))], arrays: &[FnArray { key: "pnl", dtype: "F64", rows: 10, cols: 0, data: &[-5.0, -4.0, -3.0, -2.0, -1.0, 1.0, 2.0, 3.0, 4.0, 5.0], texts: &[], shape: &[10] }], expect: &[FnExpect { name: "value_at_risk", values: &[4.0], tolerance: 0.0, text: None, dtype: None, shape: Some(&[]) }, FnExpect { name: "expected_shortfall", values: &[4.5], tolerance: 1e-06, text: None, dtype: None, shape: Some(&[]) }, FnExpect { name: "k", values: &[2.0], tolerance: 0.0, text: None, dtype: None, shape: Some(&[]) }], refusal: None },
+            FnCase { source: "the same sample as a 2-D (10, 1) pnl: one portfolio, answered as (1,) float32 arrays (bindings/mcrisk_native_door.mojo:481-490: only a 1-D pnl answers floats)", values: &[("confidence", CaseValue::Float(0.8))], arrays: &[FnArray { key: "pnl", dtype: "F64", rows: 10, cols: 1, data: &[-5.0, -4.0, -3.0, -2.0, -1.0, 1.0, 2.0, 3.0, 4.0, 5.0], texts: &[], shape: &[10, 1] }], expect: &[FnExpect { name: "value_at_risk", values: &[4.0], tolerance: 0.0, text: None, dtype: None, shape: Some(&[1]) }, FnExpect { name: "expected_shortfall", values: &[4.5], tolerance: 1e-06, text: None, dtype: None, shape: Some(&[1]) }, FnExpect { name: "k", values: &[2.0], tolerance: 0.0, text: None, dtype: None, shape: Some(&[]) }], refusal: None },
+            FnCase { source: "mcrisk/mcrisk_run.mojo:276-278 mcrisk_var_check_rank (bindings/mcrisk_native_door.mojo:452): a rank-3 pnl is refused in the door's words", values: &[("confidence", CaseValue::Float(0.8))], arrays: &[FnArray { key: "pnl", dtype: "F64", rows: 2, cols: 1, data: &[-1.0, 1.0], texts: &[], shape: &[2, 1, 1] }], expect: &[], refusal: Some("ValueError: var_es: pnl must be 1-D (scenarios) or 2-D (scenarios, portfolios)") },
         ],
     },
     FunctionCase {
@@ -5395,7 +5996,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "confidence", value: CaseValue::Str("bogus"), stage: "construct", text: "ValueError: could not convert string to float: 'bogus'" }),
         twice: true,
         cases: &[
-            FnCase { source: "the var_es definition on the same sample: 4 (Python's float)", values: &[("confidence", CaseValue::Float(0.8))], arrays: &[FnArray { key: "pnl", dtype: "F64", rows: 10, cols: 0, data: &[-5.0, -4.0, -3.0, -2.0, -1.0, 1.0, 2.0, 3.0, 4.0, 5.0] }], expect: &[FnExpect { name: "value_at_risk", values: &[4.0], tolerance: 0.0 }], refusal: None },
+            FnCase { source: "the var_es definition on the same sample: 4 (Python's float)", values: &[("confidence", CaseValue::Float(0.8))], arrays: &[FnArray { key: "pnl", dtype: "F64", rows: 10, cols: 0, data: &[-5.0, -4.0, -3.0, -2.0, -1.0, 1.0, 2.0, 3.0, 4.0, 5.0], texts: &[], shape: &[10] }], expect: &[FnExpect { name: "value_at_risk", values: &[4.0], tolerance: 0.0, text: None, dtype: None, shape: Some(&[]) }], refusal: None },
         ],
     },
     FunctionCase {
@@ -5407,7 +6008,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "confidence", value: CaseValue::Str("bogus"), stage: "construct", text: "ValueError: could not convert string to float: 'bogus'" }),
         twice: true,
         cases: &[
-            FnCase { source: "the var_es definition on two portfolios (10, 2), the second the first negated: k = 2; column 0 ES = 4.5; column 1 holds (5, 4, ..., -5): its two worst are -5, -4, ES = 4.5, VaR = 4", values: &[("confidence", CaseValue::Float(0.8))], arrays: &[FnArray { key: "pnl", dtype: "F64", rows: 10, cols: 2, data: &[-5.0, 5.0, -4.0, 4.0, -3.0, 3.0, -2.0, 2.0, -1.0, 1.0, 1.0, -1.0, 2.0, -2.0, 3.0, -3.0, 4.0, -4.0, 5.0, -5.0] }], expect: &[FnExpect { name: "expected_shortfall", values: &[4.5, 4.5], tolerance: 1e-06 }], refusal: None },
+            FnCase { source: "the var_es definition on two portfolios (10, 2), the second the first negated: k = 2; column 0 ES = 4.5; column 1 holds (5, 4, ..., -5): its two worst are -5, -4, ES = 4.5, VaR = 4", values: &[("confidence", CaseValue::Float(0.8))], arrays: &[FnArray { key: "pnl", dtype: "F64", rows: 10, cols: 2, data: &[-5.0, 5.0, -4.0, 4.0, -3.0, 3.0, -2.0, 2.0, -1.0, 1.0, 1.0, -1.0, 2.0, -2.0, 3.0, -3.0, 4.0, -4.0, 5.0, -5.0], texts: &[], shape: &[10, 2] }], expect: &[FnExpect { name: "expected_shortfall", values: &[4.5, 4.5], tolerance: 1e-06, text: None, dtype: None, shape: Some(&[2]) }], refusal: None },
         ],
     },
     FunctionCase {
@@ -5419,8 +6020,8 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "distribution", value: CaseValue::Float(2.0), stage: "", text: "TypeError: monte_carlo_var: distribution must be a string" }),
         twice: true,
         cases: &[
-            FnCase { source: "bindings/mcrisk_native_door.mojo:515-517 (distribution='t' without df: df None by the none_flag_word, never a value)", values: &[("distribution", CaseValue::Str("t"))], arrays: &[FnArray { key: "weights", dtype: "F64", rows: 1, cols: 0, data: &[1.0] }, FnArray { key: "mean", dtype: "F64", rows: 1, cols: 0, data: &[0.0] }, FnArray { key: "cov", dtype: "F64", rows: 1, cols: 1, data: &[1.0] }], expect: &[], refusal: Some("ValueError: monte_carlo_var: distribution='t' needs df") },
-            FnCase { source: "mcrisk/mcrisk_run.mojo:298-301 mcrisk_mcvar_check_weights: a 2-D weights is refused in the door's words (the caller's rank reaches the door's check)", values: &[], arrays: &[FnArray { key: "weights", dtype: "F64", rows: 1, cols: 1, data: &[1.0] }, FnArray { key: "mean", dtype: "F64", rows: 1, cols: 0, data: &[0.0] }, FnArray { key: "cov", dtype: "F64", rows: 1, cols: 1, data: &[1.0] }], expect: &[], refusal: Some("ValueError: monte_carlo_var: weights must be 1-D (risk factors)") },
+            FnCase { source: "bindings/mcrisk_native_door.mojo:515-517 (distribution='t' without df: df None by the none_flag_word, never a value)", values: &[("distribution", CaseValue::Str("t"))], arrays: &[FnArray { key: "weights", dtype: "F64", rows: 1, cols: 0, data: &[1.0], texts: &[], shape: &[1] }, FnArray { key: "mean", dtype: "F64", rows: 1, cols: 0, data: &[0.0], texts: &[], shape: &[1] }, FnArray { key: "cov", dtype: "F64", rows: 1, cols: 1, data: &[1.0], texts: &[], shape: &[1, 1] }], expect: &[], refusal: Some("ValueError: monte_carlo_var: distribution='t' needs df") },
+            FnCase { source: "mcrisk/mcrisk_run.mojo:298-301 mcrisk_mcvar_check_weights: a 2-D weights is refused in the door's words (the caller's rank reaches the door's check)", values: &[], arrays: &[FnArray { key: "weights", dtype: "F64", rows: 1, cols: 1, data: &[1.0], texts: &[], shape: &[1, 1] }, FnArray { key: "mean", dtype: "F64", rows: 1, cols: 0, data: &[0.0], texts: &[], shape: &[1] }, FnArray { key: "cov", dtype: "F64", rows: 1, cols: 1, data: &[1.0], texts: &[], shape: &[1, 1] }], expect: &[], refusal: Some("ValueError: monte_carlo_var: weights must be 1-D (risk factors)") },
         ],
     },
     FunctionCase {
@@ -5432,7 +6033,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "device", value: CaseValue::Bool(true), stage: "construct", text: "ValueError: device must be 'gpu', 'cpu' or None, got True" }),
         twice: true,
         cases: &[
-            FnCase { source: "definition (mcrisk.py:821-822): scenarios @ positions = [1, 2, 3]", values: &[], arrays: &[FnArray { key: "positions", dtype: "F64", rows: 2, cols: 0, data: &[1.0, 2.0] }, FnArray { key: "scenarios", dtype: "F64", rows: 3, cols: 2, data: &[1.0, 0.0, 0.0, 1.0, 1.0, 1.0] }], expect: &[FnExpect { name: "pnl", values: &[1.0, 2.0, 3.0], tolerance: 0.0 }], refusal: None },
+            FnCase { source: "definition (mcrisk.py:821-822): scenarios @ positions = [1, 2, 3]", values: &[], arrays: &[FnArray { key: "positions", dtype: "F64", rows: 2, cols: 0, data: &[1.0, 2.0], texts: &[], shape: &[2] }, FnArray { key: "scenarios", dtype: "F64", rows: 3, cols: 2, data: &[1.0, 0.0, 0.0, 1.0, 1.0, 1.0], texts: &[], shape: &[3, 2] }], expect: &[FnExpect { name: "pnl", values: &[1.0, 2.0, 3.0], tolerance: 0.0, text: None, dtype: None, shape: Some(&[3]) }], refusal: None },
         ],
     },
     FunctionCase {
@@ -5444,7 +6045,8 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "num_classes", value: CaseValue::Int(3), stage: "", text: "NotImplementedError: mojolearn.medimg.compute_dice: num_classes (a label-map y_pred) is not supported; pass one-hot arrays (mojolearn.adapters.medimage.one_hot makes them from label maps)" }),
         twice: true,
         cases: &[
-            FnCase { source: "bindings/medimg_door.mojo:184-186 `_mi_admit` (a 2-D y_pred)", values: &[], arrays: &[FnArray { key: "y_pred", dtype: "F32", rows: 1, cols: 4, data: &[1.0, 0.0, 1.0, 0.0] }, FnArray { key: "y", dtype: "F32", rows: 1, cols: 4, data: &[1.0, 0.0, 1.0, 0.0] }], expect: &[], refusal: Some("ValueError: mojolearn.medimg.compute_dice: y_pred must have shape (batch, channels, *spatial) with 1 to 3 spatial axes, got 2 dimensions") },
+            FnCase { source: "MONAI's Dice 2 tp / (|y| + |y_pred|) (medimg/finish.mojo:57-67) of two equal masks [1, 0, 1, 0]: 2 * 2 / 4 = 1", values: &[], arrays: &[FnArray { key: "y_pred", dtype: "F32", rows: 1, cols: 4, data: &[1.0, 0.0, 1.0, 0.0], texts: &[], shape: &[1, 1, 4] }, FnArray { key: "y", dtype: "F32", rows: 1, cols: 4, data: &[1.0, 0.0, 1.0, 0.0], texts: &[], shape: &[1, 1, 4] }], expect: &[FnExpect { name: "out", values: &[1.0], tolerance: 0.0, text: None, dtype: None, shape: None }], refusal: None },
+            FnCase { source: "bindings/medimg_door.mojo:184-186 `_mi_admit` (a 2-D y_pred)", values: &[], arrays: &[FnArray { key: "y_pred", dtype: "F32", rows: 1, cols: 4, data: &[1.0, 0.0, 1.0, 0.0], texts: &[], shape: &[] }, FnArray { key: "y", dtype: "F32", rows: 1, cols: 4, data: &[1.0, 0.0, 1.0, 0.0], texts: &[], shape: &[] }], expect: &[], refusal: Some("ValueError: mojolearn.medimg.compute_dice: y_pred must have shape (batch, channels, *spatial) with 1 to 3 spatial axes, got 2 dimensions") },
         ],
     },
     FunctionCase {
@@ -5455,7 +6057,9 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         owes_case: false,
         refusal: Some(Refusal { param: "ignore_empty", value: CaseValue::None, stage: "", text: "TypeError: mojolearn.medimg.compute_iou: ignore_empty must be True or False, got NoneType" }),
         twice: true,
-        cases: &[],
+        cases: &[
+            FnCase { source: "MONAI's IoU tp / (|y| + |y_pred| - tp) (medimg/finish.mojo:71-81): y_pred [1, 1, 0, 0], y [1, 0, 0, 0]: 1 / 2", values: &[], arrays: &[FnArray { key: "y_pred", dtype: "F32", rows: 1, cols: 4, data: &[1.0, 1.0, 0.0, 0.0], texts: &[], shape: &[1, 1, 4] }, FnArray { key: "y", dtype: "F32", rows: 1, cols: 4, data: &[1.0, 0.0, 0.0, 0.0], texts: &[], shape: &[1, 1, 4] }], expect: &[FnExpect { name: "out", values: &[0.5], tolerance: 0.0, text: None, dtype: None, shape: None }], refusal: None },
+        ],
     },
     FunctionCase {
         path: "medimg.get_confusion_matrix",
@@ -5465,7 +6069,9 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         owes_case: false,
         refusal: Some(Refusal { param: "include_background", value: CaseValue::Str("yes"), stage: "", text: "TypeError: mojolearn.medimg.get_confusion_matrix: include_background must be True or False, got str" }),
         twice: true,
-        cases: &[],
+        cases: &[
+            FnCase { source: "the definition (MONAI get_confusion_matrix [tp, fp, tn, fn]): y_pred [1, 1, 0, 0] against y [1, 0, 1, 0] has one of each", values: &[], arrays: &[FnArray { key: "y_pred", dtype: "F32", rows: 1, cols: 4, data: &[1.0, 1.0, 0.0, 0.0], texts: &[], shape: &[1, 1, 4] }, FnArray { key: "y", dtype: "F32", rows: 1, cols: 4, data: &[1.0, 0.0, 1.0, 0.0], texts: &[], shape: &[1, 1, 4] }], expect: &[FnExpect { name: "out", values: &[1.0, 1.0, 1.0, 1.0], tolerance: 0.0, text: None, dtype: None, shape: None }], refusal: None },
+        ],
     },
     FunctionCase {
         path: "medimg.compute_confusion_matrix_metric",
@@ -5476,7 +6082,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "metric_name", value: CaseValue::Int(1), stage: "", text: "TypeError: mojolearn.medimg.compute_confusion_matrix_metric: metric_name must be a string, got int" }),
         twice: true,
         cases: &[
-            FnCase { source: "MONAI's sensitivity tp / (tp + fn) of [tp, fp, tn, fn] = [3, 1, 4, 1]: 3 / 4", values: &[("metric_name", CaseValue::Str("sensitivity"))], arrays: &[FnArray { key: "confusion_matrix", dtype: "F32", rows: 1, cols: 4, data: &[3.0, 1.0, 4.0, 1.0] }], expect: &[FnExpect { name: "out", values: &[0.75], tolerance: 0.0 }], refusal: None },
+            FnCase { source: "MONAI's sensitivity tp / (tp + fn) of [tp, fp, tn, fn] = [3, 1, 4, 1]: 3 / 4", values: &[("metric_name", CaseValue::Str("sensitivity"))], arrays: &[FnArray { key: "confusion_matrix", dtype: "F32", rows: 1, cols: 4, data: &[3.0, 1.0, 4.0, 1.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "out", values: &[0.75], tolerance: 0.0, text: None, dtype: None, shape: None }], refusal: None },
         ],
     },
     FunctionCase {
@@ -5487,7 +6093,9 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         owes_case: false,
         refusal: Some(Refusal { param: "device", value: CaseValue::Str("tpu"), stage: "", text: "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'" }),
         twice: true,
-        cases: &[],
+        cases: &[
+            FnCase { source: "SimpleITK VolumeSimilarity with y_pred the source, 2 (|P| - |Y|) / (|P| + |Y|) (medimg/finish.mojo:85-90): |P| 3, |Y| 1: 4 / 4 = 1", values: &[], arrays: &[FnArray { key: "y_pred", dtype: "F32", rows: 1, cols: 4, data: &[1.0, 1.0, 1.0, 0.0], texts: &[], shape: &[1, 1, 4] }, FnArray { key: "y", dtype: "F32", rows: 1, cols: 4, data: &[1.0, 0.0, 0.0, 0.0], texts: &[], shape: &[1, 1, 4] }], expect: &[FnExpect { name: "out", values: &[1.0], tolerance: 0.0, text: None, dtype: None, shape: None }], refusal: None },
+        ],
     },
     FunctionCase {
         path: "medimg.compute_hausdorff_distance",
@@ -5497,7 +6105,11 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         owes_case: false,
         refusal: Some(Refusal { param: "distance_metric", value: CaseValue::Str("manhattan"), stage: "", text: "ValueError: mojolearn.medimg.compute_hausdorff_distance: distance_metric must be 'euclidean', 'chessboard' or 'taxicab', got 'manhattan'" }),
         twice: true,
-        cases: &[],
+        cases: &[
+            FnCase { source: "the definition: two equal surfaces are 0 apart (monai.metrics.compute_hausdorff_distance)", values: &[("include_background", CaseValue::Bool(true))], arrays: &[FnArray { key: "y_pred", dtype: "F32", rows: 1, cols: 4, data: &[0.0, 1.0, 1.0, 0.0], texts: &[], shape: &[1, 1, 4] }, FnArray { key: "y", dtype: "F32", rows: 1, cols: 4, data: &[0.0, 1.0, 1.0, 0.0], texts: &[], shape: &[1, 1, 4] }], expect: &[FnExpect { name: "out", values: &[0.0], tolerance: 0.0, text: None, dtype: None, shape: None }], refusal: None },
+            FnCase { source: "the definition with ONE spacing number for every spatial axis (bindings/medimg_door.mojo:147-153): spatial (1, 2), y_pred's one voxel at (0, 0), y's at (0, 1); each is its own surface, one step along axis 1 apart, times spacing 2: both directions 2, the distance 2", values: &[("include_background", CaseValue::Bool(true)), ("spacing", CaseValue::Float(2.0))], arrays: &[FnArray { key: "y_pred", dtype: "F32", rows: 1, cols: 2, data: &[1.0, 0.0], texts: &[], shape: &[1, 1, 1, 2] }, FnArray { key: "y", dtype: "F32", rows: 1, cols: 2, data: &[0.0, 1.0], texts: &[], shape: &[1, 1, 1, 2] }], expect: &[FnExpect { name: "out", values: &[2.0], tolerance: 0.0, text: None, dtype: None, shape: None }], refusal: None },
+            FnCase { source: "bindings/medimg_door.mojo:154-157: a SEQUENCE of one spacing for two spatial axes is refused (the lane broadcast it as if one number had been given)", values: &[("include_background", CaseValue::Bool(true)), ("spacing", CaseValue::Numbers(&[2.0]))], arrays: &[FnArray { key: "y_pred", dtype: "F32", rows: 1, cols: 2, data: &[1.0, 0.0], texts: &[], shape: &[1, 1, 1, 2] }, FnArray { key: "y", dtype: "F32", rows: 1, cols: 2, data: &[0.0, 1.0], texts: &[], shape: &[1, 1, 1, 2] }], expect: &[], refusal: Some("ValueError: mojolearn.medimg.compute_hausdorff_distance: spacing must have one value per spatial axis (2), got 1 (one spacing for every batch item is supported)") },
+        ],
     },
     FunctionCase {
         path: "medimg.compute_average_surface_distance",
@@ -5507,7 +6119,9 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         owes_case: false,
         refusal: Some(Refusal { param: "symmetric", value: CaseValue::None, stage: "", text: "TypeError: mojolearn.medimg.compute_average_surface_distance: symmetric must be True or False, got NoneType" }),
         twice: true,
-        cases: &[],
+        cases: &[
+            FnCase { source: "the definition: two equal surfaces are 0 apart on average (monai.metrics.compute_average_surface_distance)", values: &[("include_background", CaseValue::Bool(true))], arrays: &[FnArray { key: "y_pred", dtype: "F32", rows: 1, cols: 4, data: &[0.0, 1.0, 1.0, 0.0], texts: &[], shape: &[1, 1, 4] }, FnArray { key: "y", dtype: "F32", rows: 1, cols: 4, data: &[0.0, 1.0, 1.0, 0.0], texts: &[], shape: &[1, 1, 4] }], expect: &[FnExpect { name: "out", values: &[0.0], tolerance: 0.0, text: None, dtype: None, shape: None }], refusal: None },
+        ],
     },
     FunctionCase {
         path: "medimg.label",
@@ -5518,8 +6132,8 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "connectivity", value: CaseValue::Float(1.0), stage: "", text: "TypeError: mojolearn.medimg.label: connectivity must be an int, got float" }),
         twice: true,
         cases: &[
-            FnCase { source: "skimage.measure.label's definition (raster order, background 0): [1, 1, 0, 1] has components {0, 1} and {3}", values: &[("return_num", CaseValue::Bool(true))], arrays: &[FnArray { key: "label_image", dtype: "F32", rows: 4, cols: 0, data: &[1.0, 1.0, 0.0, 1.0] }], expect: &[FnExpect { name: "labels", values: &[1.0, 1.0, 0.0, 2.0], tolerance: 0.0 }, FnExpect { name: "num", values: &[2.0], tolerance: 0.0 }], refusal: None },
-            FnCase { source: "skimage.measure.label on an int32 image (cast once, as the door casts it), return_num False: labels only, the RESULT holds no 'num'; [2, 0, 2, 2] -> [1, 0, 2, 2]", values: &[], arrays: &[FnArray { key: "label_image", dtype: "I32", rows: 4, cols: 0, data: &[2.0, 0.0, 2.0, 2.0] }], expect: &[FnExpect { name: "labels", values: &[1.0, 0.0, 2.0, 2.0], tolerance: 0.0 }], refusal: None },
+            FnCase { source: "skimage.measure.label's definition (raster order, background 0): [1, 1, 0, 1] has components {0, 1} and {3}", values: &[("return_num", CaseValue::Bool(true))], arrays: &[FnArray { key: "label_image", dtype: "F32", rows: 4, cols: 0, data: &[1.0, 1.0, 0.0, 1.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "labels", values: &[1.0, 1.0, 0.0, 2.0], tolerance: 0.0, text: None, dtype: None, shape: None }, FnExpect { name: "num", values: &[2.0], tolerance: 0.0, text: None, dtype: None, shape: None }], refusal: None },
+            FnCase { source: "skimage.measure.label on an int32 image (cast once, as the door casts it), return_num False: labels only, the RESULT holds no 'num'; [2, 0, 2, 2] -> [1, 0, 2, 2]", values: &[], arrays: &[FnArray { key: "label_image", dtype: "I32", rows: 4, cols: 0, data: &[2.0, 0.0, 2.0, 2.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "labels", values: &[1.0, 0.0, 2.0, 2.0], tolerance: 0.0, text: None, dtype: None, shape: None }], refusal: None },
         ],
     },
     FunctionCase {
@@ -5531,7 +6145,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "device", value: CaseValue::Int(0), stage: "", text: "ValueError: device must be 'gpu', 'cpu' or None, got 0" }),
         twice: true,
         cases: &[
-            FnCase { source: "the definition (numpy.bincount of the labels): [0, 1, 1, 2] -> [1, 2, 1]", values: &[], arrays: &[FnArray { key: "label_image", dtype: "F32", rows: 4, cols: 0, data: &[0.0, 1.0, 1.0, 2.0] }], expect: &[FnExpect { name: "out", values: &[1.0, 2.0, 1.0], tolerance: 0.0 }], refusal: None },
+            FnCase { source: "the definition (numpy.bincount of the labels): [0, 1, 1, 2] -> [1, 2, 1]", values: &[], arrays: &[FnArray { key: "label_image", dtype: "F32", rows: 4, cols: 0, data: &[0.0, 1.0, 1.0, 2.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "out", values: &[1.0, 2.0, 1.0], tolerance: 0.0, text: None, dtype: None, shape: None }], refusal: None },
         ],
     },
     FunctionCase {
@@ -5543,8 +6157,8 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "num_components", value: CaseValue::None, stage: "", text: "TypeError: mojolearn.medimg.get_largest_connected_component_mask: num_components must be an int, got NoneType" }),
         twice: true,
         cases: &[
-            FnCase { source: "the definition: of [1, 1, 0, 1]'s components {0, 1} and {3} the larger is kept", values: &[], arrays: &[FnArray { key: "img", dtype: "F32", rows: 4, cols: 0, data: &[1.0, 1.0, 0.0, 1.0] }], expect: &[FnExpect { name: "out", values: &[1.0, 1.0, 0.0, 0.0], tolerance: 0.0 }], refusal: None },
-            FnCase { source: "the door casts any numeric array to float32 (bindings/medimg_door.mojo:492-516); a float64 img gives the float32 case's mask (the lane's arrays had no cast_from and refused it)", values: &[], arrays: &[FnArray { key: "img", dtype: "F64", rows: 4, cols: 0, data: &[1.0, 1.0, 0.0, 1.0] }], expect: &[FnExpect { name: "out", values: &[1.0, 1.0, 0.0, 0.0], tolerance: 0.0 }], refusal: None },
+            FnCase { source: "the definition: of [1, 1, 0, 1]'s components {0, 1} and {3} the larger is kept", values: &[], arrays: &[FnArray { key: "img", dtype: "F32", rows: 4, cols: 0, data: &[1.0, 1.0, 0.0, 1.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "out", values: &[1.0, 1.0, 0.0, 0.0], tolerance: 0.0, text: None, dtype: None, shape: None }], refusal: None },
+            FnCase { source: "the door casts any numeric array to float32 (bindings/medimg_door.mojo:492-516); a float64 img gives the float32 case's mask (the lane's arrays had no cast_from and refused it)", values: &[], arrays: &[FnArray { key: "img", dtype: "F64", rows: 4, cols: 0, data: &[1.0, 1.0, 0.0, 1.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "out", values: &[1.0, 1.0, 0.0, 0.0], tolerance: 0.0, text: None, dtype: None, shape: None }], refusal: None },
         ],
     },
     FunctionCase {
@@ -5556,7 +6170,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "output", value: CaseValue::Int(1), stage: "", text: "NotImplementedError: mojolearn.medimg.binary_fill_holes: output is not supported (leave it at its default)" }),
         twice: true,
         cases: &[
-            FnCase { source: "scipy.ndimage.binary_fill_holes's definition: the 0 of [1, 0, 1] does not reach the border, so it is filled", values: &[], arrays: &[FnArray { key: "input", dtype: "F32", rows: 3, cols: 0, data: &[1.0, 0.0, 1.0] }], expect: &[FnExpect { name: "out", values: &[1.0, 1.0, 1.0], tolerance: 0.0 }], refusal: None },
+            FnCase { source: "scipy.ndimage.binary_fill_holes's definition: the 0 of [1, 0, 1] does not reach the border, so it is filled", values: &[], arrays: &[FnArray { key: "input", dtype: "F32", rows: 3, cols: 0, data: &[1.0, 0.0, 1.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "out", values: &[1.0, 1.0, 1.0], tolerance: 0.0, text: None, dtype: None, shape: None }], refusal: None },
         ],
     },
     FunctionCase {
@@ -5568,7 +6182,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "iterations", value: CaseValue::Float(1.0), stage: "", text: "TypeError: mojolearn.medimg.binary_erosion: iterations must be an int, got float" }),
         twice: true,
         cases: &[
-            FnCase { source: "scipy.ndimage.binary_erosion's definition with the 1-D cross [1, 1, 1]: only the middle of [0, 1, 1, 1, 0] keeps both neighbours", values: &[], arrays: &[FnArray { key: "input", dtype: "F32", rows: 5, cols: 0, data: &[0.0, 1.0, 1.0, 1.0, 0.0] }], expect: &[FnExpect { name: "out", values: &[0.0, 0.0, 1.0, 0.0, 0.0], tolerance: 0.0 }], refusal: None },
+            FnCase { source: "scipy.ndimage.binary_erosion's definition with the 1-D cross [1, 1, 1]: only the middle of [0, 1, 1, 1, 0] keeps both neighbours", values: &[], arrays: &[FnArray { key: "input", dtype: "F32", rows: 5, cols: 0, data: &[0.0, 1.0, 1.0, 1.0, 0.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "out", values: &[0.0, 0.0, 1.0, 0.0, 0.0], tolerance: 0.0, text: None, dtype: None, shape: None }], refusal: None },
         ],
     },
     FunctionCase {
@@ -5580,7 +6194,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "mask", value: CaseValue::Int(1), stage: "", text: "NotImplementedError: mojolearn.medimg.binary_dilation: mask is not supported (leave it at its default)" }),
         twice: true,
         cases: &[
-            FnCase { source: "scipy.ndimage.binary_dilation's definition with the 1-D cross: [0, 0, 1, 0, 0] grows to its neighbours", values: &[], arrays: &[FnArray { key: "input", dtype: "F32", rows: 5, cols: 0, data: &[0.0, 0.0, 1.0, 0.0, 0.0] }], expect: &[FnExpect { name: "out", values: &[0.0, 1.0, 1.0, 1.0, 0.0], tolerance: 0.0 }], refusal: None },
+            FnCase { source: "scipy.ndimage.binary_dilation's definition with the 1-D cross: [0, 0, 1, 0, 0] grows to its neighbours", values: &[], arrays: &[FnArray { key: "input", dtype: "F32", rows: 5, cols: 0, data: &[0.0, 0.0, 1.0, 0.0, 0.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "out", values: &[0.0, 1.0, 1.0, 1.0, 0.0], tolerance: 0.0, text: None, dtype: None, shape: None }], refusal: None },
         ],
     },
     FunctionCase {
@@ -5592,7 +6206,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "origin", value: CaseValue::Str("0"), stage: "", text: "TypeError: mojolearn.medimg.binary_opening: origin must be a real number, got str" }),
         twice: true,
         cases: &[
-            FnCase { source: "the definition: erosion of [0, 1, 1, 1, 0] gives [0, 0, 1, 0, 0], whose dilation gives [0, 1, 1, 1, 0]", values: &[], arrays: &[FnArray { key: "input", dtype: "F32", rows: 5, cols: 0, data: &[0.0, 1.0, 1.0, 1.0, 0.0] }], expect: &[FnExpect { name: "out", values: &[0.0, 1.0, 1.0, 1.0, 0.0], tolerance: 0.0 }], refusal: None },
+            FnCase { source: "the definition: erosion of [0, 1, 1, 1, 0] gives [0, 0, 1, 0, 0], whose dilation gives [0, 1, 1, 1, 0]", values: &[], arrays: &[FnArray { key: "input", dtype: "F32", rows: 5, cols: 0, data: &[0.0, 1.0, 1.0, 1.0, 0.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "out", values: &[0.0, 1.0, 1.0, 1.0, 0.0], tolerance: 0.0, text: None, dtype: None, shape: None }], refusal: None },
         ],
     },
     FunctionCase {
@@ -5604,7 +6218,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "border_value", value: CaseValue::None, stage: "", text: "TypeError: mojolearn.medimg.binary_closing: border_value must be True or False, got NoneType" }),
         twice: true,
         cases: &[
-            FnCase { source: "bindings/medimg_door.mojo:117-121 `_mi_flag` (border_value None)", values: &[("border_value", CaseValue::None)], arrays: &[FnArray { key: "input", dtype: "F32", rows: 5, cols: 0, data: &[0.0, 1.0, 0.0, 1.0, 0.0] }], expect: &[], refusal: Some("TypeError: mojolearn.medimg.binary_closing: border_value must be True or False, got NoneType") },
+            FnCase { source: "bindings/medimg_door.mojo:117-121 `_mi_flag` (border_value None)", values: &[("border_value", CaseValue::None)], arrays: &[FnArray { key: "input", dtype: "F32", rows: 5, cols: 0, data: &[0.0, 1.0, 0.0, 1.0, 0.0], texts: &[], shape: &[] }], expect: &[], refusal: Some("TypeError: mojolearn.medimg.binary_closing: border_value must be True or False, got NoneType") },
         ],
     },
     FunctionCase {
@@ -5616,8 +6230,8 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "metric", value: CaseValue::Str("mattes"), stage: "", text: "ValueError: mojolearn.medimg.register_rigid: metric must be 'mean_squares' or 'correlation', got 'mattes'" }),
         twice: true,
         cases: &[
-            FnCase { source: "bindings/medimg_door.mojo:795-796 (fixed and moving of different ranks)", values: &[], arrays: &[FnArray { key: "fixed", dtype: "F32", rows: 4, cols: 0, data: &[0.0, 1.0, 2.0, 3.0] }, FnArray { key: "moving", dtype: "F32", rows: 2, cols: 2, data: &[0.0, 1.0, 2.0, 3.0] }], expect: &[], refusal: Some("ValueError: mojolearn.medimg.register_rigid: fixed and moving must have the same number of dimensions") },
-            FnCase { source: "bindings/medimg_door.mojo:810-814: shrink_factors=() holds no level and is refused (the lane ran the defaults (4, 2, 1) in its place)", values: &[("shrink_factors", CaseValue::Numbers(&[]))], arrays: &[FnArray { key: "fixed", dtype: "F32", rows: 4, cols: 0, data: &[0.0, 1.0, 2.0, 3.0] }, FnArray { key: "moving", dtype: "F32", rows: 4, cols: 0, data: &[0.0, 1.0, 2.0, 3.0] }], expect: &[], refusal: Some("ValueError: mojolearn.medimg.register_rigid: shrink_factors must hold 1 to 8 levels") },
+            FnCase { source: "bindings/medimg_door.mojo:795-796 (fixed and moving of different ranks)", values: &[], arrays: &[FnArray { key: "fixed", dtype: "F32", rows: 4, cols: 0, data: &[0.0, 1.0, 2.0, 3.0], texts: &[], shape: &[] }, FnArray { key: "moving", dtype: "F32", rows: 2, cols: 2, data: &[0.0, 1.0, 2.0, 3.0], texts: &[], shape: &[] }], expect: &[], refusal: Some("ValueError: mojolearn.medimg.register_rigid: fixed and moving must have the same number of dimensions") },
+            FnCase { source: "bindings/medimg_door.mojo:810-814: shrink_factors=() holds no level and is refused (the lane ran the defaults (4, 2, 1) in its place)", values: &[("shrink_factors", CaseValue::Numbers(&[]))], arrays: &[FnArray { key: "fixed", dtype: "F32", rows: 4, cols: 0, data: &[0.0, 1.0, 2.0, 3.0], texts: &[], shape: &[] }, FnArray { key: "moving", dtype: "F32", rows: 4, cols: 0, data: &[0.0, 1.0, 2.0, 3.0], texts: &[], shape: &[] }], expect: &[], refusal: Some("ValueError: mojolearn.medimg.register_rigid: shrink_factors must hold 1 to 8 levels") },
         ],
     },
     FunctionCase {
@@ -5629,7 +6243,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "learning_rate", value: CaseValue::Str("fast"), stage: "", text: "TypeError: mojolearn.medimg.register_affine: learning_rate must be a real number, got str" }),
         twice: true,
         cases: &[
-            FnCase { source: "bindings/medimg_door.mojo:804-806 (a learning rate that is not positive)", values: &[("learning_rate", CaseValue::Float(0.0))], arrays: &[FnArray { key: "fixed", dtype: "F32", rows: 4, cols: 0, data: &[0.0, 1.0, 2.0, 3.0] }, FnArray { key: "moving", dtype: "F32", rows: 4, cols: 0, data: &[0.0, 1.0, 2.0, 3.0] }], expect: &[], refusal: Some("ValueError: mojolearn.medimg.register_affine: learning_rate must be positive") },
+            FnCase { source: "bindings/medimg_door.mojo:804-806 (a learning rate that is not positive)", values: &[("learning_rate", CaseValue::Float(0.0))], arrays: &[FnArray { key: "fixed", dtype: "F32", rows: 4, cols: 0, data: &[0.0, 1.0, 2.0, 3.0], texts: &[], shape: &[] }, FnArray { key: "moving", dtype: "F32", rows: 4, cols: 0, data: &[0.0, 1.0, 2.0, 3.0], texts: &[], shape: &[] }], expect: &[], refusal: Some("ValueError: mojolearn.medimg.register_affine: learning_rate must be positive") },
         ],
     },
     FunctionCase {
@@ -5641,7 +6255,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "number_of_iterations", value: CaseValue::Float(10.0), stage: "", text: "TypeError: mojolearn.medimg.demons_registration: number_of_iterations must be an int, got float" }),
         twice: true,
         cases: &[
-            FnCase { source: "bindings/medimg_door.mojo:879-885 (fixed and moving of different shapes)", values: &[], arrays: &[FnArray { key: "fixed", dtype: "F32", rows: 4, cols: 0, data: &[0.0, 1.0, 2.0, 3.0] }, FnArray { key: "moving", dtype: "F32", rows: 3, cols: 0, data: &[0.0, 1.0, 2.0] }], expect: &[], refusal: Some("ValueError: mojolearn.medimg.demons_registration: fixed and moving must have the same shape") },
+            FnCase { source: "bindings/medimg_door.mojo:879-885 (fixed and moving of different shapes)", values: &[], arrays: &[FnArray { key: "fixed", dtype: "F32", rows: 4, cols: 0, data: &[0.0, 1.0, 2.0, 3.0], texts: &[], shape: &[] }, FnArray { key: "moving", dtype: "F32", rows: 3, cols: 0, data: &[0.0, 1.0, 2.0], texts: &[], shape: &[] }], expect: &[], refusal: Some("ValueError: mojolearn.medimg.demons_registration: fixed and moving must have the same shape") },
         ],
     },
     FunctionCase {
@@ -5653,9 +6267,9 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "mode", value: CaseValue::Str("edge"), stage: "", text: "RuntimeError: mojolearn.medimg.affine_transform: boundary mode not supported: edge" }),
         twice: true,
         cases: &[
-            FnCase { source: "the definition (scipy.ndimage.affine_transform): the identity matrix (diagonal [1]) and offset 0 at order 1 read every sample at its own index", values: &[("order", CaseValue::Int(1))], arrays: &[FnArray { key: "input", dtype: "F32", rows: 4, cols: 0, data: &[1.0, 2.0, 3.0, 4.0] }, FnArray { key: "matrix", dtype: "F32", rows: 1, cols: 0, data: &[1.0] }], expect: &[FnExpect { name: "out", values: &[1.0, 2.0, 3.0, 4.0], tolerance: 0.0 }], refusal: None },
-            FnCase { source: "scipy.ndimage.affine_transform's definition with ONE offset number (bindings/medimg_door.mojo:992-995): output o reads input at o + 1, order 1, mode 'nearest' (index 4 clamps to 3): [1, 2, 3, 4] -> [2, 3, 4, 4]", values: &[("order", CaseValue::Int(1)), ("offset", CaseValue::Float(1.0)), ("mode", CaseValue::Str("nearest"))], arrays: &[FnArray { key: "input", dtype: "F32", rows: 4, cols: 0, data: &[1.0, 2.0, 3.0, 4.0] }, FnArray { key: "matrix", dtype: "F32", rows: 1, cols: 0, data: &[1.0] }], expect: &[FnExpect { name: "out", values: &[2.0, 3.0, 4.0, 4.0], tolerance: 0.0 }], refusal: None },
-            FnCase { source: "bindings/medimg_door.mojo:996-1000: a SEQUENCE of one offset for a 2-D input is refused (the lane broadcast it)", values: &[("offset", CaseValue::Numbers(&[1.0]))], arrays: &[FnArray { key: "input", dtype: "F32", rows: 2, cols: 2, data: &[1.0, 2.0, 3.0, 4.0] }, FnArray { key: "matrix", dtype: "F32", rows: 2, cols: 0, data: &[1.0, 1.0] }], expect: &[], refusal: Some("RuntimeError: mojolearn.medimg.affine_transform: offset must have one value per axis") },
+            FnCase { source: "the definition (scipy.ndimage.affine_transform): the identity matrix (diagonal [1]) and offset 0 at order 1 read every sample at its own index", values: &[("order", CaseValue::Int(1))], arrays: &[FnArray { key: "input", dtype: "F32", rows: 4, cols: 0, data: &[1.0, 2.0, 3.0, 4.0], texts: &[], shape: &[] }, FnArray { key: "matrix", dtype: "F32", rows: 1, cols: 0, data: &[1.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "out", values: &[1.0, 2.0, 3.0, 4.0], tolerance: 0.0, text: None, dtype: None, shape: None }], refusal: None },
+            FnCase { source: "scipy.ndimage.affine_transform's definition with ONE offset number (bindings/medimg_door.mojo:992-995): output o reads input at o + 1, order 1, mode 'nearest' (index 4 clamps to 3): [1, 2, 3, 4] -> [2, 3, 4, 4]", values: &[("order", CaseValue::Int(1)), ("offset", CaseValue::Float(1.0)), ("mode", CaseValue::Str("nearest"))], arrays: &[FnArray { key: "input", dtype: "F32", rows: 4, cols: 0, data: &[1.0, 2.0, 3.0, 4.0], texts: &[], shape: &[] }, FnArray { key: "matrix", dtype: "F32", rows: 1, cols: 0, data: &[1.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "out", values: &[2.0, 3.0, 4.0, 4.0], tolerance: 0.0, text: None, dtype: None, shape: None }], refusal: None },
+            FnCase { source: "bindings/medimg_door.mojo:996-1000: a SEQUENCE of one offset for a 2-D input is refused (the lane broadcast it)", values: &[("offset", CaseValue::Numbers(&[1.0]))], arrays: &[FnArray { key: "input", dtype: "F32", rows: 2, cols: 2, data: &[1.0, 2.0, 3.0, 4.0], texts: &[], shape: &[] }, FnArray { key: "matrix", dtype: "F32", rows: 2, cols: 0, data: &[1.0, 1.0], texts: &[], shape: &[] }], expect: &[], refusal: Some("RuntimeError: mojolearn.medimg.affine_transform: offset must have one value per axis") },
         ],
     },
     FunctionCase {
@@ -5667,7 +6281,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "prefilter", value: CaseValue::Str("no"), stage: "", text: "TypeError: mojolearn.medimg.warp: prefilter must be True or False, got str" }),
         twice: true,
         cases: &[
-            FnCase { source: "the definition: a zero displacement field reads every sample at its own index (order 1)", values: &[], arrays: &[FnArray { key: "image", dtype: "F32", rows: 4, cols: 0, data: &[1.0, 2.0, 3.0, 4.0] }, FnArray { key: "displacement_field", dtype: "F32", rows: 1, cols: 4, data: &[0.0, 0.0, 0.0, 0.0] }], expect: &[FnExpect { name: "out", values: &[1.0, 2.0, 3.0, 4.0], tolerance: 0.0 }], refusal: None },
+            FnCase { source: "the definition: a zero displacement field reads every sample at its own index (order 1)", values: &[], arrays: &[FnArray { key: "image", dtype: "F32", rows: 4, cols: 0, data: &[1.0, 2.0, 3.0, 4.0], texts: &[], shape: &[] }, FnArray { key: "displacement_field", dtype: "F32", rows: 1, cols: 4, data: &[0.0, 0.0, 0.0, 0.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "out", values: &[1.0, 2.0, 3.0, 4.0], tolerance: 0.0, text: None, dtype: None, shape: None }], refusal: None },
         ],
     },
     FunctionCase {
@@ -5679,7 +6293,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "numeric_mode", value: CaseValue::Str("exact"), stage: "", text: "ValueError: numeric_mode must be fast, identical or None" }),
         twice: true,
         cases: &[
-            FnCase { source: "the definition: two zero fields compose to the zero field", values: &[], arrays: &[FnArray { key: "first", dtype: "F32", rows: 1, cols: 4, data: &[0.0, 0.0, 0.0, 0.0] }, FnArray { key: "second", dtype: "F32", rows: 1, cols: 4, data: &[0.0, 0.0, 0.0, 0.0] }], expect: &[FnExpect { name: "out", values: &[0.0, 0.0, 0.0, 0.0], tolerance: 0.0 }], refusal: None },
+            FnCase { source: "the definition: two zero fields compose to the zero field", values: &[], arrays: &[FnArray { key: "first", dtype: "F32", rows: 1, cols: 4, data: &[0.0, 0.0, 0.0, 0.0], texts: &[], shape: &[] }, FnArray { key: "second", dtype: "F32", rows: 1, cols: 4, data: &[0.0, 0.0, 0.0, 0.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "out", values: &[0.0, 0.0, 0.0, 0.0], tolerance: 0.0, text: None, dtype: None, shape: None }], refusal: None },
         ],
     },
     FunctionCase {
@@ -5691,9 +6305,9 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "multioutput", value: CaseValue::Str("bogus"), stage: "", text: "Allowed 'multioutput' string values are ('raw_values', 'uniform_average', 'variance_weighted'). You provided multioutput='bogus'" }),
         twice: true,
         cases: &[
-            FnCase { source: "scikit-learn r2_score docstring data (sklearn/metrics/_regression.py): 1 - 1.5 / 29.1875", values: &[], arrays: &[FnArray { key: "y_true", dtype: "F64", rows: 4, cols: 0, data: &[3.0, -0.5, 2.0, 7.0] }, FnArray { key: "y_pred", dtype: "F64", rows: 4, cols: 0, data: &[2.5, 0.0, 2.0, 8.0] }], expect: &[FnExpect { name: "score", values: &[0.9486081370449679], tolerance: 1e-06 }], refusal: None },
-            FnCase { source: "core/metrics_reg_run.mojo:689 reg_check_target (the Python door's words, bindings/metrics_reg_door.mojo:173)", values: &[], arrays: &[FnArray { key: "y_true", dtype: "F64", rows: 4, cols: 0, data: &[3.0, f64::NAN, 2.0, 7.0] }, FnArray { key: "y_pred", dtype: "F64", rows: 4, cols: 0, data: &[2.5, 0.0, 2.0, 8.0] }], expect: &[], refusal: Some("mojolearn r2_score: y_true contains NaN or infinity") },
-            FnCase { source: "bindings/metrics_reg_door.mojo:219-222 (_reg_new's shape words; (n,) prints as (n, 1))", values: &[], arrays: &[FnArray { key: "y_true", dtype: "F64", rows: 4, cols: 0, data: &[3.0, -0.5, 2.0, 7.0] }, FnArray { key: "y_pred", dtype: "F64", rows: 3, cols: 0, data: &[2.5, 0.0, 2.0] }], expect: &[], refusal: Some("mojolearn r2_score: y_true and y_pred have different shapes (4, 1) and (3, 1)") },
+            FnCase { source: "scikit-learn r2_score docstring data (sklearn/metrics/_regression.py): 1 - 1.5 / 29.1875", values: &[], arrays: &[FnArray { key: "y_true", dtype: "F64", rows: 4, cols: 0, data: &[3.0, -0.5, 2.0, 7.0], texts: &[], shape: &[] }, FnArray { key: "y_pred", dtype: "F64", rows: 4, cols: 0, data: &[2.5, 0.0, 2.0, 8.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "score", values: &[0.9486081370449679], tolerance: 1e-06, text: None, dtype: None, shape: None }], refusal: None },
+            FnCase { source: "core/metrics_reg_run.mojo:689 reg_check_target (the Python door's words, bindings/metrics_reg_door.mojo:173)", values: &[], arrays: &[FnArray { key: "y_true", dtype: "F64", rows: 4, cols: 0, data: &[3.0, f64::NAN, 2.0, 7.0], texts: &[], shape: &[] }, FnArray { key: "y_pred", dtype: "F64", rows: 4, cols: 0, data: &[2.5, 0.0, 2.0, 8.0], texts: &[], shape: &[] }], expect: &[], refusal: Some("mojolearn r2_score: y_true contains NaN or infinity") },
+            FnCase { source: "bindings/metrics_reg_door.mojo:219-222 (_reg_new's shape words; (n,) prints as (n, 1))", values: &[], arrays: &[FnArray { key: "y_true", dtype: "F64", rows: 4, cols: 0, data: &[3.0, -0.5, 2.0, 7.0], texts: &[], shape: &[] }, FnArray { key: "y_pred", dtype: "F64", rows: 3, cols: 0, data: &[2.5, 0.0, 2.0], texts: &[], shape: &[] }], expect: &[], refusal: Some("mojolearn r2_score: y_true and y_pred have different shapes (4, 1) and (3, 1)") },
         ],
     },
     FunctionCase {
@@ -5705,9 +6319,9 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "multioutput", value: CaseValue::Str("bogus"), stage: "", text: "Allowed 'multioutput' string values are ('raw_values', 'uniform_average'). You provided multioutput='bogus'" }),
         twice: true,
         cases: &[
-            FnCase { source: "scikit-learn mean_squared_error docstring (sklearn/metrics/_regression.py): 0.375; bindings/mojolearn/_metrics_impl.py:692-697", values: &[], arrays: &[FnArray { key: "y_true", dtype: "F32", rows: 4, cols: 0, data: &[3.0, -0.5, 2.0, 7.0] }, FnArray { key: "y_pred", dtype: "F32", rows: 4, cols: 0, data: &[2.5, 0.0, 2.0, 8.0] }], expect: &[FnExpect { name: "loss", values: &[0.375], tolerance: 1e-07 }], refusal: None },
-            FnCase { source: "scikit-learn mean_squared_error docstring, multioutput='raw_values': [0.41666667, 1.0] (by the definition: 1.25 / 3, 3 / 3)", values: &[("multioutput", CaseValue::Str("raw_values"))], arrays: &[FnArray { key: "y_true", dtype: "F64", rows: 3, cols: 2, data: &[0.5, 1.0, -1.0, 1.0, 7.0, -6.0] }, FnArray { key: "y_pred", dtype: "F64", rows: 3, cols: 2, data: &[0.0, 2.0, -1.0, 2.0, 8.0, -5.0] }], expect: &[FnExpect { name: "loss", values: &[0.4166666666666667, 1.0], tolerance: 1e-06 }], refusal: None },
-            FnCase { source: "bindings/metrics_reg_door.mojo:230-232 (_reg_new's multioutput words)", values: &[("multioutput", CaseValue::Str("variance_weighted"))], arrays: &[FnArray { key: "y_true", dtype: "F32", rows: 4, cols: 0, data: &[3.0, -0.5, 2.0, 7.0] }, FnArray { key: "y_pred", dtype: "F32", rows: 4, cols: 0, data: &[2.5, 0.0, 2.0, 8.0] }], expect: &[], refusal: Some("Allowed 'multioutput' string values are ('raw_values', 'uniform_average'). You provided multioutput='variance_weighted'") },
+            FnCase { source: "scikit-learn mean_squared_error docstring (sklearn/metrics/_regression.py): 0.375; bindings/mojolearn/_metrics_impl.py:692-697", values: &[], arrays: &[FnArray { key: "y_true", dtype: "F32", rows: 4, cols: 0, data: &[3.0, -0.5, 2.0, 7.0], texts: &[], shape: &[] }, FnArray { key: "y_pred", dtype: "F32", rows: 4, cols: 0, data: &[2.5, 0.0, 2.0, 8.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "loss", values: &[0.375], tolerance: 1e-07, text: None, dtype: None, shape: None }], refusal: None },
+            FnCase { source: "scikit-learn mean_squared_error docstring, multioutput='raw_values': [0.41666667, 1.0] (by the definition: 1.25 / 3, 3 / 3)", values: &[("multioutput", CaseValue::Str("raw_values"))], arrays: &[FnArray { key: "y_true", dtype: "F64", rows: 3, cols: 2, data: &[0.5, 1.0, -1.0, 1.0, 7.0, -6.0], texts: &[], shape: &[] }, FnArray { key: "y_pred", dtype: "F64", rows: 3, cols: 2, data: &[0.0, 2.0, -1.0, 2.0, 8.0, -5.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "loss", values: &[0.4166666666666667, 1.0], tolerance: 1e-06, text: None, dtype: None, shape: None }], refusal: None },
+            FnCase { source: "bindings/metrics_reg_door.mojo:230-232 (_reg_new's multioutput words)", values: &[("multioutput", CaseValue::Str("variance_weighted"))], arrays: &[FnArray { key: "y_true", dtype: "F32", rows: 4, cols: 0, data: &[3.0, -0.5, 2.0, 7.0], texts: &[], shape: &[] }, FnArray { key: "y_pred", dtype: "F32", rows: 4, cols: 0, data: &[2.5, 0.0, 2.0, 8.0], texts: &[], shape: &[] }], expect: &[], refusal: Some("Allowed 'multioutput' string values are ('raw_values', 'uniform_average'). You provided multioutput='variance_weighted'") },
         ],
     },
     FunctionCase {
@@ -5719,9 +6333,9 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "multioutput", value: CaseValue::Str("bogus"), stage: "", text: "Allowed 'multioutput' string values are ('raw_values', 'uniform_average'). You provided multioutput='bogus'" }),
         twice: true,
         cases: &[
-            FnCase { source: "scikit-learn mean_absolute_error docstring (sklearn/metrics/_regression.py): 0.5; bindings/mojolearn/_metrics_impl.py:736-741", values: &[], arrays: &[FnArray { key: "y_true", dtype: "F32", rows: 4, cols: 0, data: &[3.0, -0.5, 2.0, 7.0] }, FnArray { key: "y_pred", dtype: "F32", rows: 4, cols: 0, data: &[2.5, 0.0, 2.0, 8.0] }], expect: &[FnExpect { name: "loss", values: &[0.5], tolerance: 1e-07 }], refusal: None },
-            FnCase { source: "scikit-learn mean_absolute_error docstring, multioutput='raw_values': [0.5, 1.0]", values: &[("multioutput", CaseValue::Str("raw_values"))], arrays: &[FnArray { key: "y_true", dtype: "F64", rows: 3, cols: 2, data: &[0.5, 1.0, -1.0, 1.0, 7.0, -6.0] }, FnArray { key: "y_pred", dtype: "F64", rows: 3, cols: 2, data: &[0.0, 2.0, -1.0, 2.0, 8.0, -5.0] }], expect: &[FnExpect { name: "loss", values: &[0.5, 1.0], tolerance: 1e-06 }], refusal: None },
-            FnCase { source: "core/metrics_reg_run.mojo:692-699 reg_check_weights (bindings/metrics_reg_door.mojo:203, the door's weights words)", values: &[], arrays: &[FnArray { key: "y_true", dtype: "F32", rows: 4, cols: 0, data: &[3.0, -0.5, 2.0, 7.0] }, FnArray { key: "y_pred", dtype: "F32", rows: 4, cols: 0, data: &[2.5, 0.0, 2.0, 8.0] }, FnArray { key: "sample_weight", dtype: "F32", rows: 4, cols: 0, data: &[1.0, -1.0, 1.0, 1.0] }], expect: &[], refusal: Some("mojolearn mean_absolute_error: sample_weight must have finite nonnegative entries") },
+            FnCase { source: "scikit-learn mean_absolute_error docstring (sklearn/metrics/_regression.py): 0.5; bindings/mojolearn/_metrics_impl.py:736-741", values: &[], arrays: &[FnArray { key: "y_true", dtype: "F32", rows: 4, cols: 0, data: &[3.0, -0.5, 2.0, 7.0], texts: &[], shape: &[] }, FnArray { key: "y_pred", dtype: "F32", rows: 4, cols: 0, data: &[2.5, 0.0, 2.0, 8.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "loss", values: &[0.5], tolerance: 1e-07, text: None, dtype: None, shape: None }], refusal: None },
+            FnCase { source: "scikit-learn mean_absolute_error docstring, multioutput='raw_values': [0.5, 1.0]", values: &[("multioutput", CaseValue::Str("raw_values"))], arrays: &[FnArray { key: "y_true", dtype: "F64", rows: 3, cols: 2, data: &[0.5, 1.0, -1.0, 1.0, 7.0, -6.0], texts: &[], shape: &[] }, FnArray { key: "y_pred", dtype: "F64", rows: 3, cols: 2, data: &[0.0, 2.0, -1.0, 2.0, 8.0, -5.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "loss", values: &[0.5, 1.0], tolerance: 1e-06, text: None, dtype: None, shape: None }], refusal: None },
+            FnCase { source: "core/metrics_reg_run.mojo:692-699 reg_check_weights (bindings/metrics_reg_door.mojo:203, the door's weights words)", values: &[], arrays: &[FnArray { key: "y_true", dtype: "F32", rows: 4, cols: 0, data: &[3.0, -0.5, 2.0, 7.0], texts: &[], shape: &[] }, FnArray { key: "y_pred", dtype: "F32", rows: 4, cols: 0, data: &[2.5, 0.0, 2.0, 8.0], texts: &[], shape: &[] }, FnArray { key: "sample_weight", dtype: "F32", rows: 4, cols: 0, data: &[1.0, -1.0, 1.0, 1.0], texts: &[], shape: &[] }], expect: &[], refusal: Some("mojolearn mean_absolute_error: sample_weight must have finite nonnegative entries") },
         ],
     },
     FunctionCase {
@@ -5733,7 +6347,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "multioutput", value: CaseValue::Str("bogus"), stage: "", text: "Allowed 'multioutput' string values are ('raw_values', 'uniform_average'). You provided multioutput='bogus'" }),
         twice: true,
         cases: &[
-            FnCase { source: "the definition on scikit-learn's docstring data: sqrt(1.5 / 4) = sqrt(0.375)", values: &[], arrays: &[FnArray { key: "y_true", dtype: "F32", rows: 4, cols: 0, data: &[3.0, -0.5, 2.0, 7.0] }, FnArray { key: "y_pred", dtype: "F32", rows: 4, cols: 0, data: &[2.5, 0.0, 2.0, 8.0] }], expect: &[FnExpect { name: "loss", values: &[0.6123724356957945], tolerance: 1e-06 }], refusal: None },
+            FnCase { source: "the definition on scikit-learn's docstring data: sqrt(1.5 / 4) = sqrt(0.375)", values: &[], arrays: &[FnArray { key: "y_true", dtype: "F32", rows: 4, cols: 0, data: &[3.0, -0.5, 2.0, 7.0], texts: &[], shape: &[] }, FnArray { key: "y_pred", dtype: "F32", rows: 4, cols: 0, data: &[2.5, 0.0, 2.0, 8.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "loss", values: &[0.6123724356957945], tolerance: 1e-06, text: None, dtype: None, shape: None }], refusal: None },
         ],
     },
     FunctionCase {
@@ -5745,7 +6359,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "multioutput", value: CaseValue::Str("bogus"), stage: "", text: "Allowed 'multioutput' string values are ('raw_values', 'uniform_average'). You provided multioutput='bogus'" }),
         twice: true,
         cases: &[
-            FnCase { source: "scikit-learn mean_squared_log_error docstring data ([3, 5, 2.5, 7] vs [2.5, 5, 4, 8]: 0.039...); the definition mean((log1p y - log1p p)^2) by hand: 0.15892049194 / 4", values: &[], arrays: &[FnArray { key: "y_true", dtype: "F64", rows: 4, cols: 0, data: &[3.0, 5.0, 2.5, 7.0] }, FnArray { key: "y_pred", dtype: "F64", rows: 4, cols: 0, data: &[2.5, 5.0, 4.0, 8.0] }], expect: &[FnExpect { name: "loss", values: &[0.0397301229843], tolerance: 1e-05 }], refusal: None },
+            FnCase { source: "scikit-learn mean_squared_log_error docstring data ([3, 5, 2.5, 7] vs [2.5, 5, 4, 8]: 0.039...); the definition mean((log1p y - log1p p)^2) by hand: 0.15892049194 / 4", values: &[], arrays: &[FnArray { key: "y_true", dtype: "F64", rows: 4, cols: 0, data: &[3.0, 5.0, 2.5, 7.0], texts: &[], shape: &[] }, FnArray { key: "y_pred", dtype: "F64", rows: 4, cols: 0, data: &[2.5, 5.0, 4.0, 8.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "loss", values: &[0.0397301229843], tolerance: 1e-05, text: None, dtype: None, shape: None }], refusal: None },
         ],
     },
     FunctionCase {
@@ -5757,7 +6371,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "multioutput", value: CaseValue::Str("bogus"), stage: "", text: "Allowed 'multioutput' string values are ('raw_values', 'uniform_average'). You provided multioutput='bogus'" }),
         twice: true,
         cases: &[
-            FnCase { source: "scikit-learn root_mean_squared_log_error docstring data (0.199...): sqrt of the mean_squared_log_error case", values: &[], arrays: &[FnArray { key: "y_true", dtype: "F64", rows: 4, cols: 0, data: &[3.0, 5.0, 2.5, 7.0] }, FnArray { key: "y_pred", dtype: "F64", rows: 4, cols: 0, data: &[2.5, 5.0, 4.0, 8.0] }], expect: &[FnExpect { name: "loss", values: &[0.1993241656], tolerance: 1e-05 }], refusal: None },
+            FnCase { source: "scikit-learn root_mean_squared_log_error docstring data (0.199...): sqrt of the mean_squared_log_error case", values: &[], arrays: &[FnArray { key: "y_true", dtype: "F64", rows: 4, cols: 0, data: &[3.0, 5.0, 2.5, 7.0], texts: &[], shape: &[] }, FnArray { key: "y_pred", dtype: "F64", rows: 4, cols: 0, data: &[2.5, 5.0, 4.0, 8.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "loss", values: &[0.1993241656], tolerance: 1e-05, text: None, dtype: None, shape: None }], refusal: None },
         ],
     },
     FunctionCase {
@@ -5769,7 +6383,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "multioutput", value: CaseValue::Str("bogus"), stage: "", text: "Allowed 'multioutput' string values are ('raw_values', 'uniform_average'). You provided multioutput='bogus'" }),
         twice: true,
         cases: &[
-            FnCase { source: "scikit-learn mean_absolute_percentage_error docstring data (0.3273...): (0.5/3 + 0.5/0.5 + 0 + 1/7) / 4", values: &[], arrays: &[FnArray { key: "y_true", dtype: "F32", rows: 4, cols: 0, data: &[3.0, -0.5, 2.0, 7.0] }, FnArray { key: "y_pred", dtype: "F32", rows: 4, cols: 0, data: &[2.5, 0.0, 2.0, 8.0] }], expect: &[FnExpect { name: "loss", values: &[0.3273809523809524], tolerance: 1e-06 }], refusal: None },
+            FnCase { source: "scikit-learn mean_absolute_percentage_error docstring data (0.3273...): (0.5/3 + 0.5/0.5 + 0 + 1/7) / 4", values: &[], arrays: &[FnArray { key: "y_true", dtype: "F32", rows: 4, cols: 0, data: &[3.0, -0.5, 2.0, 7.0], texts: &[], shape: &[] }, FnArray { key: "y_pred", dtype: "F32", rows: 4, cols: 0, data: &[2.5, 0.0, 2.0, 8.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "loss", values: &[0.3273809523809524], tolerance: 1e-06, text: None, dtype: None, shape: None }], refusal: None },
         ],
     },
     FunctionCase {
@@ -5781,7 +6395,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "multioutput", value: CaseValue::Str("bogus"), stage: "", text: "Allowed 'multioutput' string values are ('raw_values', 'uniform_average'). You provided multioutput='bogus'" }),
         twice: true,
         cases: &[
-            FnCase { source: "scikit-learn median_absolute_error docstring: 0.5", values: &[], arrays: &[FnArray { key: "y_true", dtype: "F32", rows: 4, cols: 0, data: &[3.0, -0.5, 2.0, 7.0] }, FnArray { key: "y_pred", dtype: "F32", rows: 4, cols: 0, data: &[2.5, 0.0, 2.0, 8.0] }], expect: &[FnExpect { name: "loss", values: &[0.5], tolerance: 1e-07 }], refusal: None },
+            FnCase { source: "scikit-learn median_absolute_error docstring: 0.5", values: &[], arrays: &[FnArray { key: "y_true", dtype: "F32", rows: 4, cols: 0, data: &[3.0, -0.5, 2.0, 7.0], texts: &[], shape: &[] }, FnArray { key: "y_pred", dtype: "F32", rows: 4, cols: 0, data: &[2.5, 0.0, 2.0, 8.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "loss", values: &[0.5], tolerance: 1e-07, text: None, dtype: None, shape: None }], refusal: None },
         ],
     },
     FunctionCase {
@@ -5793,7 +6407,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "multioutput", value: CaseValue::Str("bogus"), stage: "", text: "Allowed 'multioutput' string values are ('raw_values', 'uniform_average', 'variance_weighted'). You provided multioutput='bogus'" }),
         twice: true,
         cases: &[
-            FnCase { source: "scikit-learn explained_variance_score docstring (0.957...): 1 - 0.3125 / 7.296875", values: &[], arrays: &[FnArray { key: "y_true", dtype: "F32", rows: 4, cols: 0, data: &[3.0, -0.5, 2.0, 7.0] }, FnArray { key: "y_pred", dtype: "F32", rows: 4, cols: 0, data: &[2.5, 0.0, 2.0, 8.0] }], expect: &[FnExpect { name: "score", values: &[0.9571734475374732], tolerance: 1e-06 }], refusal: None },
+            FnCase { source: "scikit-learn explained_variance_score docstring (0.957...): 1 - 0.3125 / 7.296875", values: &[], arrays: &[FnArray { key: "y_true", dtype: "F32", rows: 4, cols: 0, data: &[3.0, -0.5, 2.0, 7.0], texts: &[], shape: &[] }, FnArray { key: "y_pred", dtype: "F32", rows: 4, cols: 0, data: &[2.5, 0.0, 2.0, 8.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "score", values: &[0.9571734475374732], tolerance: 1e-06, text: None, dtype: None, shape: None }], refusal: None },
         ],
     },
     FunctionCase {
@@ -5805,8 +6419,8 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "device", value: CaseValue::Str("tpu"), stage: "", text: "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'" }),
         twice: true,
         cases: &[
-            FnCase { source: "scikit-learn max_error docstring: 1.0", values: &[], arrays: &[FnArray { key: "y_true", dtype: "F32", rows: 4, cols: 0, data: &[3.0, 2.0, 7.0, 1.0] }, FnArray { key: "y_pred", dtype: "F32", rows: 4, cols: 0, data: &[4.0, 2.0, 7.0, 1.0] }], expect: &[FnExpect { name: "loss", values: &[1.0], tolerance: 1e-07 }], refusal: None },
-            FnCase { source: "core/metrics_reg_run.mojo:715 reg_metric_shape_check (the door's words)", values: &[], arrays: &[FnArray { key: "y_true", dtype: "F32", rows: 2, cols: 2, data: &[1.0, 2.0, 3.0, 4.0] }, FnArray { key: "y_pred", dtype: "F32", rows: 2, cols: 2, data: &[1.0, 2.0, 3.0, 4.0] }], expect: &[], refusal: Some("Multioutput not supported in max_error") },
+            FnCase { source: "scikit-learn max_error docstring: 1.0", values: &[], arrays: &[FnArray { key: "y_true", dtype: "F32", rows: 4, cols: 0, data: &[3.0, 2.0, 7.0, 1.0], texts: &[], shape: &[] }, FnArray { key: "y_pred", dtype: "F32", rows: 4, cols: 0, data: &[4.0, 2.0, 7.0, 1.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "loss", values: &[1.0], tolerance: 1e-07, text: None, dtype: None, shape: None }], refusal: None },
+            FnCase { source: "core/metrics_reg_run.mojo:715 reg_metric_shape_check (the door's words)", values: &[], arrays: &[FnArray { key: "y_true", dtype: "F32", rows: 2, cols: 2, data: &[1.0, 2.0, 3.0, 4.0], texts: &[], shape: &[] }, FnArray { key: "y_pred", dtype: "F32", rows: 2, cols: 2, data: &[1.0, 2.0, 3.0, 4.0], texts: &[], shape: &[] }], expect: &[], refusal: Some("Multioutput not supported in max_error") },
         ],
     },
     FunctionCase {
@@ -5818,8 +6432,8 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "device", value: CaseValue::Str("tpu"), stage: "", text: "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'" }),
         twice: true,
         cases: &[
-            FnCase { source: "scikit-learn mean_poisson_deviance docstring (1.4260...): the deviance 2 (y log(y/p) - y + p) by hand, 5.704060527839233 / 4", values: &[], arrays: &[FnArray { key: "y_true", dtype: "F32", rows: 4, cols: 0, data: &[2.0, 0.0, 1.0, 4.0] }, FnArray { key: "y_pred", dtype: "F32", rows: 4, cols: 0, data: &[0.5, 0.5, 2.0, 2.0] }], expect: &[FnExpect { name: "loss", values: &[1.4260151319598082], tolerance: 1e-05 }], refusal: None },
-            FnCase { source: "core/metrics_reg_run.mojo:185 tweedie_check (power 1's domain words; the shown power '1', :562)", values: &[], arrays: &[FnArray { key: "y_true", dtype: "F32", rows: 2, cols: 0, data: &[1.0, 2.0] }, FnArray { key: "y_pred", dtype: "F32", rows: 2, cols: 0, data: &[0.0, 1.0] }], expect: &[], refusal: Some("Mean Tweedie deviance error with power=1 can only be used on non-negative y and strictly positive y_pred.") },
+            FnCase { source: "scikit-learn mean_poisson_deviance docstring (1.4260...): the deviance 2 (y log(y/p) - y + p) by hand, 5.704060527839233 / 4", values: &[], arrays: &[FnArray { key: "y_true", dtype: "F32", rows: 4, cols: 0, data: &[2.0, 0.0, 1.0, 4.0], texts: &[], shape: &[] }, FnArray { key: "y_pred", dtype: "F32", rows: 4, cols: 0, data: &[0.5, 0.5, 2.0, 2.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "loss", values: &[1.4260151319598082], tolerance: 1e-05, text: None, dtype: None, shape: None }], refusal: None },
+            FnCase { source: "core/metrics_reg_run.mojo:185 tweedie_check (power 1's domain words; the shown power '1', :562)", values: &[], arrays: &[FnArray { key: "y_true", dtype: "F32", rows: 2, cols: 0, data: &[1.0, 2.0], texts: &[], shape: &[] }, FnArray { key: "y_pred", dtype: "F32", rows: 2, cols: 0, data: &[0.0, 1.0], texts: &[], shape: &[] }], expect: &[], refusal: Some("Mean Tweedie deviance error with power=1 can only be used on non-negative y and strictly positive y_pred.") },
         ],
     },
     FunctionCase {
@@ -5831,7 +6445,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "device", value: CaseValue::Str("tpu"), stage: "", text: "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'" }),
         twice: true,
         cases: &[
-            FnCase { source: "scikit-learn mean_gamma_deviance docstring (1.0568...): the deviance 2 (log(p/y) + y/p - 1) by hand, 4.227411277760219 / 4", values: &[], arrays: &[FnArray { key: "y_true", dtype: "F32", rows: 4, cols: 0, data: &[2.0, 0.5, 1.0, 4.0] }, FnArray { key: "y_pred", dtype: "F32", rows: 4, cols: 0, data: &[0.5, 0.5, 2.0, 2.0] }], expect: &[FnExpect { name: "loss", values: &[1.0568528194400546], tolerance: 1e-05 }], refusal: None },
+            FnCase { source: "scikit-learn mean_gamma_deviance docstring (1.0568...): the deviance 2 (log(p/y) + y/p - 1) by hand, 4.227411277760219 / 4", values: &[], arrays: &[FnArray { key: "y_true", dtype: "F32", rows: 4, cols: 0, data: &[2.0, 0.5, 1.0, 4.0], texts: &[], shape: &[] }, FnArray { key: "y_pred", dtype: "F32", rows: 4, cols: 0, data: &[0.5, 0.5, 2.0, 2.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "loss", values: &[1.0568528194400546], tolerance: 1e-05, text: None, dtype: None, shape: None }], refusal: None },
         ],
     },
     FunctionCase {
@@ -5843,7 +6457,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "multioutput", value: CaseValue::Str("bogus"), stage: "", text: "Allowed 'multioutput' string values are ('raw_values', 'uniform_average'). You provided multioutput='bogus'" }),
         twice: true,
         cases: &[
-            FnCase { source: "scikit-learn d2_pinball_score docstring data ([1, 2, 3] vs [1, 3, 3]: 0.5): 1 - 1 / 2 (median 2)", values: &[], arrays: &[FnArray { key: "y_true", dtype: "F32", rows: 3, cols: 0, data: &[1.0, 2.0, 3.0] }, FnArray { key: "y_pred", dtype: "F32", rows: 3, cols: 0, data: &[1.0, 3.0, 3.0] }], expect: &[FnExpect { name: "score", values: &[0.5], tolerance: 1e-06 }, FnExpect { name: "warning", values: &[0.0], tolerance: 0.0 }], refusal: None },
+            FnCase { source: "scikit-learn d2_pinball_score docstring data ([1, 2, 3] vs [1, 3, 3]: 0.5): 1 - 1 / 2 (median 2)", values: &[], arrays: &[FnArray { key: "y_true", dtype: "F32", rows: 3, cols: 0, data: &[1.0, 2.0, 3.0], texts: &[], shape: &[] }, FnArray { key: "y_pred", dtype: "F32", rows: 3, cols: 0, data: &[1.0, 3.0, 3.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "score", values: &[0.5], tolerance: 1e-06, text: None, dtype: None, shape: None }, FnExpect { name: "warning", values: &[0.0], tolerance: 0.0, text: None, dtype: None, shape: None }], refusal: None },
         ],
     },
     FunctionCase {
@@ -5855,8 +6469,8 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "alpha", value: CaseValue::Float(2.0), stage: "", text: "alpha must be a real number in [0, 1]" }),
         twice: true,
         cases: &[
-            FnCase { source: "scikit-learn mean_pinball_loss docstring: alpha=0.9 on [1, 2, 3] vs [0, 2, 3] is 0.3 (alpha rounded to float32)", values: &[("alpha", CaseValue::Float(0.9))], arrays: &[FnArray { key: "y_true", dtype: "F32", rows: 3, cols: 0, data: &[1.0, 2.0, 3.0] }, FnArray { key: "y_pred", dtype: "F32", rows: 3, cols: 0, data: &[0.0, 2.0, 3.0] }], expect: &[FnExpect { name: "loss", values: &[0.3], tolerance: 1e-06 }], refusal: None },
-            FnCase { source: "bindings/metrics_reg_door.mojo:257-263 _check_alpha (core/metrics_reg_run.mojo:680 reg_check_alpha)", values: &[("alpha", CaseValue::Float(1.5))], arrays: &[FnArray { key: "y_true", dtype: "F32", rows: 3, cols: 0, data: &[1.0, 2.0, 3.0] }, FnArray { key: "y_pred", dtype: "F32", rows: 3, cols: 0, data: &[0.0, 2.0, 3.0] }], expect: &[], refusal: Some("alpha must be a real number in [0, 1]") },
+            FnCase { source: "scikit-learn mean_pinball_loss docstring: alpha=0.9 on [1, 2, 3] vs [0, 2, 3] is 0.3 (alpha rounded to float32)", values: &[("alpha", CaseValue::Float(0.9))], arrays: &[FnArray { key: "y_true", dtype: "F32", rows: 3, cols: 0, data: &[1.0, 2.0, 3.0], texts: &[], shape: &[] }, FnArray { key: "y_pred", dtype: "F32", rows: 3, cols: 0, data: &[0.0, 2.0, 3.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "loss", values: &[0.3], tolerance: 1e-06, text: None, dtype: None, shape: None }], refusal: None },
+            FnCase { source: "bindings/metrics_reg_door.mojo:257-263 _check_alpha (core/metrics_reg_run.mojo:680 reg_check_alpha)", values: &[("alpha", CaseValue::Float(1.5))], arrays: &[FnArray { key: "y_true", dtype: "F32", rows: 3, cols: 0, data: &[1.0, 2.0, 3.0], texts: &[], shape: &[] }, FnArray { key: "y_pred", dtype: "F32", rows: 3, cols: 0, data: &[0.0, 2.0, 3.0], texts: &[], shape: &[] }], expect: &[], refusal: Some("alpha must be a real number in [0, 1]") },
         ],
     },
     FunctionCase {
@@ -5868,8 +6482,8 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "power", value: CaseValue::Str("one"), stage: "", text: "power must be a real number" }),
         twice: true,
         cases: &[
-            FnCase { source: "scikit-learn mean_tweedie_deviance docstring: power=1 on the Poisson data, 1.4260...", values: &[("power", CaseValue::Float(1.0))], arrays: &[FnArray { key: "y_true", dtype: "F32", rows: 4, cols: 0, data: &[2.0, 0.0, 1.0, 4.0] }, FnArray { key: "y_pred", dtype: "F32", rows: 4, cols: 0, data: &[0.5, 0.5, 2.0, 2.0] }], expect: &[FnExpect { name: "loss", values: &[1.4260151319598082], tolerance: 1e-05 }], refusal: None },
-            FnCase { source: "core/metrics_reg_run.mojo:273-279 reg_tweedie_power_refuse (after the targets, as the door)", values: &[("power", CaseValue::Float(0.5))], arrays: &[FnArray { key: "y_true", dtype: "F32", rows: 4, cols: 0, data: &[2.0, 0.0, 1.0, 4.0] }, FnArray { key: "y_pred", dtype: "F32", rows: 4, cols: 0, data: &[0.5, 0.5, 2.0, 2.0] }], expect: &[], refusal: Some("mojolearn mean_tweedie_deviance: power in (0, 1) is not a Tweedie distribution") },
+            FnCase { source: "scikit-learn mean_tweedie_deviance docstring: power=1 on the Poisson data, 1.4260...", values: &[("power", CaseValue::Float(1.0))], arrays: &[FnArray { key: "y_true", dtype: "F32", rows: 4, cols: 0, data: &[2.0, 0.0, 1.0, 4.0], texts: &[], shape: &[] }, FnArray { key: "y_pred", dtype: "F32", rows: 4, cols: 0, data: &[0.5, 0.5, 2.0, 2.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "loss", values: &[1.4260151319598082], tolerance: 1e-05, text: None, dtype: None, shape: None }], refusal: None },
+            FnCase { source: "core/metrics_reg_run.mojo:273-279 reg_tweedie_power_refuse (after the targets, as the door)", values: &[("power", CaseValue::Float(0.5))], arrays: &[FnArray { key: "y_true", dtype: "F32", rows: 4, cols: 0, data: &[2.0, 0.0, 1.0, 4.0], texts: &[], shape: &[] }, FnArray { key: "y_pred", dtype: "F32", rows: 4, cols: 0, data: &[0.5, 0.5, 2.0, 2.0], texts: &[], shape: &[] }], expect: &[], refusal: Some("mojolearn mean_tweedie_deviance: power in (0, 1) is not a Tweedie distribution") },
         ],
     },
     FunctionCase {
@@ -5881,7 +6495,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "power", value: CaseValue::Str("one"), stage: "", text: "power must be a real number" }),
         twice: true,
         cases: &[
-            FnCase { source: "scikit-learn d2_tweedie_score: power 0 is the R^2 of the squared error (the r2_score docstring data, 1 - 1.5 / 29.1875)", values: &[("power", CaseValue::Float(0.0))], arrays: &[FnArray { key: "y_true", dtype: "F32", rows: 4, cols: 0, data: &[3.0, -0.5, 2.0, 7.0] }, FnArray { key: "y_pred", dtype: "F32", rows: 4, cols: 0, data: &[2.5, 0.0, 2.0, 8.0] }], expect: &[FnExpect { name: "score", values: &[0.9486081370449679], tolerance: 1e-05 }], refusal: None },
+            FnCase { source: "scikit-learn d2_tweedie_score: power 0 is the R^2 of the squared error (the r2_score docstring data, 1 - 1.5 / 29.1875)", values: &[("power", CaseValue::Float(0.0))], arrays: &[FnArray { key: "y_true", dtype: "F32", rows: 4, cols: 0, data: &[3.0, -0.5, 2.0, 7.0], texts: &[], shape: &[] }, FnArray { key: "y_pred", dtype: "F32", rows: 4, cols: 0, data: &[2.5, 0.0, 2.0, 8.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "score", values: &[0.9486081370449679], tolerance: 1e-05, text: None, dtype: None, shape: None }], refusal: None },
         ],
     },
     FunctionCase {
@@ -5893,8 +6507,8 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "alpha", value: CaseValue::Float(-0.5), stage: "", text: "alpha must be a real number in [0, 1]" }),
         twice: true,
         cases: &[
-            FnCase { source: "scikit-learn d2_pinball_score docstring: [1, 2, 3] vs [1, 3, 3] is 0.5", values: &[], arrays: &[FnArray { key: "y_true", dtype: "F32", rows: 3, cols: 0, data: &[1.0, 2.0, 3.0] }, FnArray { key: "y_pred", dtype: "F32", rows: 3, cols: 0, data: &[1.0, 3.0, 3.0] }], expect: &[FnExpect { name: "score", values: &[0.5], tolerance: 1e-06 }], refusal: None },
-            FnCase { source: "core/metrics_reg_run.mojo:713 reg_metric_shape_check: fewer than two samples answers NaN and the warning word (bindings/metrics_reg_door.mojo:364-367)", values: &[], arrays: &[FnArray { key: "y_true", dtype: "F32", rows: 1, cols: 0, data: &[1.0] }, FnArray { key: "y_pred", dtype: "F32", rows: 1, cols: 0, data: &[2.0] }], expect: &[FnExpect { name: "warning", values: &[1.0], tolerance: 0.0 }], refusal: None },
+            FnCase { source: "scikit-learn d2_pinball_score docstring: [1, 2, 3] vs [1, 3, 3] is 0.5", values: &[], arrays: &[FnArray { key: "y_true", dtype: "F32", rows: 3, cols: 0, data: &[1.0, 2.0, 3.0], texts: &[], shape: &[] }, FnArray { key: "y_pred", dtype: "F32", rows: 3, cols: 0, data: &[1.0, 3.0, 3.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "score", values: &[0.5], tolerance: 1e-06, text: None, dtype: None, shape: None }], refusal: None },
+            FnCase { source: "core/metrics_reg_run.mojo:713 reg_metric_shape_check: fewer than two samples answers NaN and the warning word (bindings/metrics_reg_door.mojo:364-367)", values: &[], arrays: &[FnArray { key: "y_true", dtype: "F32", rows: 1, cols: 0, data: &[1.0], texts: &[], shape: &[] }, FnArray { key: "y_pred", dtype: "F32", rows: 1, cols: 0, data: &[2.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "warning", values: &[1.0], tolerance: 0.0, text: None, dtype: None, shape: None }], refusal: None },
         ],
     },
     FunctionCase {
@@ -5906,8 +6520,8 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "k", value: CaseValue::Str("two"), stage: "", text: "ValueError: invalid literal for int() with base 10: 'two'" }),
         twice: true,
         cases: &[
-            FnCase { source: "scikit-learn dcg_score docstring (9.49...): 5 / log2(2) + 1 / log2(3) + 10 / log2(6) by hand", values: &[], arrays: &[FnArray { key: "y_true", dtype: "F32", rows: 1, cols: 5, data: &[10.0, 0.0, 0.0, 1.0, 5.0] }, FnArray { key: "y_score", dtype: "F32", rows: 1, cols: 5, data: &[0.1, 0.2, 0.3, 4.0, 70.0] }], expect: &[FnExpect { name: "score", values: &[9.499457825916874], tolerance: 1e-05 }], refusal: None },
-            FnCase { source: "bindings/metrics_exp_rank_door.mojo:319-326 _dcg_base (a base of 1 divides by zero; core/metrics_rank_entry.mojo's outside-caller words)", values: &[("log_base", CaseValue::Float(1.0))], arrays: &[FnArray { key: "y_true", dtype: "F32", rows: 1, cols: 5, data: &[10.0, 0.0, 0.0, 1.0, 5.0] }, FnArray { key: "y_score", dtype: "F32", rows: 1, cols: 5, data: &[0.1, 0.2, 0.3, 4.0, 70.0] }], expect: &[], refusal: Some("ZeroDivisionError: float division by zero") },
+            FnCase { source: "scikit-learn dcg_score docstring (9.49...): 5 / log2(2) + 1 / log2(3) + 10 / log2(6) by hand", values: &[], arrays: &[FnArray { key: "y_true", dtype: "F32", rows: 1, cols: 5, data: &[10.0, 0.0, 0.0, 1.0, 5.0], texts: &[], shape: &[] }, FnArray { key: "y_score", dtype: "F32", rows: 1, cols: 5, data: &[0.1, 0.2, 0.3, 4.0, 70.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "score", values: &[9.499457825916874], tolerance: 1e-05, text: None, dtype: None, shape: None }], refusal: None },
+            FnCase { source: "bindings/metrics_exp_rank_door.mojo:319-326 _dcg_base (a base of 1 divides by zero; core/metrics_rank_entry.mojo's outside-caller words)", values: &[("log_base", CaseValue::Float(1.0))], arrays: &[FnArray { key: "y_true", dtype: "F32", rows: 1, cols: 5, data: &[10.0, 0.0, 0.0, 1.0, 5.0], texts: &[], shape: &[] }, FnArray { key: "y_score", dtype: "F32", rows: 1, cols: 5, data: &[0.1, 0.2, 0.3, 4.0, 70.0], texts: &[], shape: &[] }], expect: &[], refusal: Some("ZeroDivisionError: float division by zero") },
         ],
     },
     FunctionCase {
@@ -5919,8 +6533,8 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "k", value: CaseValue::Str("two"), stage: "", text: "ValueError: invalid literal for int() with base 10: 'two'" }),
         twice: true,
         cases: &[
-            FnCase { source: "scikit-learn ndcg_score docstring (0.69...): the dcg case over the ideal 10 + 5 / log2(3) + 1 / 2", values: &[], arrays: &[FnArray { key: "y_true", dtype: "F32", rows: 1, cols: 5, data: &[10.0, 0.0, 0.0, 1.0, 5.0] }, FnArray { key: "y_score", dtype: "F32", rows: 1, cols: 5, data: &[0.1, 0.2, 0.3, 4.0, 70.0] }], expect: &[FnExpect { name: "score", values: &[0.6956940443], tolerance: 1e-05 }], refusal: None },
-            FnCase { source: "bindings/metrics_exp_rank_door.mojo:356-358 _ndcg (one document)", values: &[], arrays: &[FnArray { key: "y_true", dtype: "F32", rows: 2, cols: 1, data: &[1.0, 0.0] }, FnArray { key: "y_score", dtype: "F32", rows: 2, cols: 1, data: &[0.5, 0.25] }], expect: &[], refusal: Some("Computing NDCG is only meaningful when there is more than 1 document. Got 1 instead.") },
+            FnCase { source: "scikit-learn ndcg_score docstring (0.69...): the dcg case over the ideal 10 + 5 / log2(3) + 1 / 2", values: &[], arrays: &[FnArray { key: "y_true", dtype: "F32", rows: 1, cols: 5, data: &[10.0, 0.0, 0.0, 1.0, 5.0], texts: &[], shape: &[] }, FnArray { key: "y_score", dtype: "F32", rows: 1, cols: 5, data: &[0.1, 0.2, 0.3, 4.0, 70.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "score", values: &[0.6956940443], tolerance: 1e-05, text: None, dtype: None, shape: None }], refusal: None },
+            FnCase { source: "bindings/metrics_exp_rank_door.mojo:356-358 _ndcg (one document)", values: &[], arrays: &[FnArray { key: "y_true", dtype: "F32", rows: 2, cols: 1, data: &[1.0, 0.0], texts: &[], shape: &[] }, FnArray { key: "y_score", dtype: "F32", rows: 2, cols: 1, data: &[0.5, 0.25], texts: &[], shape: &[] }], expect: &[], refusal: Some("Computing NDCG is only meaningful when there is more than 1 document. Got 1 instead.") },
         ],
     },
     FunctionCase {
@@ -5932,7 +6546,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "device", value: CaseValue::Str("tpu"), stage: "", text: "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'" }),
         twice: true,
         cases: &[
-            FnCase { source: "scikit-learn user guide coverage_error example: 2.5 ((2 + 3) / 2)", values: &[], arrays: &[FnArray { key: "y_true", dtype: "F32", rows: 2, cols: 3, data: &[1.0, 0.0, 0.0, 0.0, 0.0, 1.0] }, FnArray { key: "y_score", dtype: "F32", rows: 2, cols: 3, data: &[0.75, 0.5, 1.0, 1.0, 0.2, 0.1] }], expect: &[FnExpect { name: "score", values: &[2.5], tolerance: 1e-06 }], refusal: None },
+            FnCase { source: "scikit-learn user guide coverage_error example: 2.5 ((2 + 3) / 2)", values: &[], arrays: &[FnArray { key: "y_true", dtype: "F32", rows: 2, cols: 3, data: &[1.0, 0.0, 0.0, 0.0, 0.0, 1.0], texts: &[], shape: &[] }, FnArray { key: "y_score", dtype: "F32", rows: 2, cols: 3, data: &[0.75, 0.5, 1.0, 1.0, 0.2, 0.1], texts: &[], shape: &[] }], expect: &[FnExpect { name: "score", values: &[2.5], tolerance: 1e-06, text: None, dtype: None, shape: None }], refusal: None },
         ],
     },
     FunctionCase {
@@ -5944,7 +6558,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "device", value: CaseValue::Str("tpu"), stage: "", text: "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'" }),
         twice: true,
         cases: &[
-            FnCase { source: "scikit-learn label_ranking_average_precision_score docstring (0.416...): (1/2 + 1/3) / 2", values: &[], arrays: &[FnArray { key: "y_true", dtype: "F32", rows: 2, cols: 3, data: &[1.0, 0.0, 0.0, 0.0, 0.0, 1.0] }, FnArray { key: "y_score", dtype: "F32", rows: 2, cols: 3, data: &[0.75, 0.5, 1.0, 1.0, 0.2, 0.1] }], expect: &[FnExpect { name: "score", values: &[0.4166666666666667], tolerance: 1e-06 }], refusal: None },
+            FnCase { source: "scikit-learn label_ranking_average_precision_score docstring (0.416...): (1/2 + 1/3) / 2", values: &[], arrays: &[FnArray { key: "y_true", dtype: "F32", rows: 2, cols: 3, data: &[1.0, 0.0, 0.0, 0.0, 0.0, 1.0], texts: &[], shape: &[] }, FnArray { key: "y_score", dtype: "F32", rows: 2, cols: 3, data: &[0.75, 0.5, 1.0, 1.0, 0.2, 0.1], texts: &[], shape: &[] }], expect: &[FnExpect { name: "score", values: &[0.4166666666666667], tolerance: 1e-06, text: None, dtype: None, shape: None }], refusal: None },
         ],
     },
     FunctionCase {
@@ -5956,8 +6570,8 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "device", value: CaseValue::Str("tpu"), stage: "", text: "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'" }),
         twice: true,
         cases: &[
-            FnCase { source: "scikit-learn user guide label_ranking_loss example: 0.75 ((1/2 + 2/2) / 2)", values: &[], arrays: &[FnArray { key: "y_true", dtype: "F32", rows: 2, cols: 3, data: &[1.0, 0.0, 0.0, 0.0, 0.0, 1.0] }, FnArray { key: "y_score", dtype: "F32", rows: 2, cols: 3, data: &[0.75, 0.5, 1.0, 1.0, 0.2, 0.1] }], expect: &[FnExpect { name: "score", values: &[0.75], tolerance: 1e-06 }], refusal: None },
-            FnCase { source: "bindings/metrics_exp_rank_door.mojo:310-311 _relevance (core/metrics_rank_entry.mojo's outside-caller words, the door's)", values: &[], arrays: &[FnArray { key: "y_true", dtype: "F32", rows: 1, cols: 3, data: &[1.0, f64::NAN, 0.0] }, FnArray { key: "y_score", dtype: "F32", rows: 1, cols: 3, data: &[0.75, 0.5, 1.0] }], expect: &[], refusal: Some("mojolearn label_ranking_loss: y_true must be finite") },
+            FnCase { source: "scikit-learn user guide label_ranking_loss example: 0.75 ((1/2 + 2/2) / 2)", values: &[], arrays: &[FnArray { key: "y_true", dtype: "F32", rows: 2, cols: 3, data: &[1.0, 0.0, 0.0, 0.0, 0.0, 1.0], texts: &[], shape: &[] }, FnArray { key: "y_score", dtype: "F32", rows: 2, cols: 3, data: &[0.75, 0.5, 1.0, 1.0, 0.2, 0.1], texts: &[], shape: &[] }], expect: &[FnExpect { name: "score", values: &[0.75], tolerance: 1e-06, text: None, dtype: None, shape: None }], refusal: None },
+            FnCase { source: "bindings/metrics_exp_rank_door.mojo:310-311 _relevance (core/metrics_rank_entry.mojo's outside-caller words, the door's)", values: &[], arrays: &[FnArray { key: "y_true", dtype: "F32", rows: 1, cols: 3, data: &[1.0, f64::NAN, 0.0], texts: &[], shape: &[] }, FnArray { key: "y_score", dtype: "F32", rows: 1, cols: 3, data: &[0.75, 0.5, 1.0], texts: &[], shape: &[] }], expect: &[], refusal: Some("mojolearn label_ranking_loss: y_true must be finite") },
         ],
     },
     FunctionCase {
@@ -5969,8 +6583,8 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "device", value: CaseValue::Str("tpu"), stage: "", text: "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'" }),
         twice: true,
         cases: &[
-            FnCase { source: "scikit-learn roc_curve / auc docstring: the curve fpr [0, 0, 0.5, 0.5, 1], tpr [0, 0.5, 0.5, 1, 1] has area 0.75 (trapezoids 0.25 + 0.5)", values: &[], arrays: &[FnArray { key: "x", dtype: "F64", rows: 5, cols: 0, data: &[0.0, 0.0, 0.5, 0.5, 1.0] }, FnArray { key: "y", dtype: "F64", rows: 5, cols: 0, data: &[0.0, 0.5, 0.5, 1.0, 1.0] }], expect: &[FnExpect { name: "area", values: &[0.75], tolerance: 1e-09 }], refusal: None },
-            FnCase { source: "bindings/metrics_exp_curve_door.mojo:296-297 _auc (core/metrics_curve_entry.mojo's outside-caller words)", values: &[], arrays: &[FnArray { key: "x", dtype: "F64", rows: 1, cols: 0, data: &[1.0] }, FnArray { key: "y", dtype: "F64", rows: 1, cols: 0, data: &[1.0] }], expect: &[], refusal: Some("At least 2 points are needed to compute area under curve, but x.shape = (1,)") },
+            FnCase { source: "scikit-learn roc_curve / auc docstring: the curve fpr [0, 0, 0.5, 0.5, 1], tpr [0, 0.5, 0.5, 1, 1] has area 0.75 (trapezoids 0.25 + 0.5)", values: &[], arrays: &[FnArray { key: "x", dtype: "F64", rows: 5, cols: 0, data: &[0.0, 0.0, 0.5, 0.5, 1.0], texts: &[], shape: &[] }, FnArray { key: "y", dtype: "F64", rows: 5, cols: 0, data: &[0.0, 0.5, 0.5, 1.0, 1.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "area", values: &[0.75], tolerance: 1e-09, text: None, dtype: None, shape: None }], refusal: None },
+            FnCase { source: "bindings/metrics_exp_curve_door.mojo:296-297 _auc (core/metrics_curve_entry.mojo's outside-caller words)", values: &[], arrays: &[FnArray { key: "x", dtype: "F64", rows: 1, cols: 0, data: &[1.0], texts: &[], shape: &[] }, FnArray { key: "y", dtype: "F64", rows: 1, cols: 0, data: &[1.0], texts: &[], shape: &[] }], expect: &[], refusal: Some("At least 2 points are needed to compute area under curve, but x.shape = (1,)") },
         ],
     },
     FunctionCase {
@@ -5982,9 +6596,9 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "pos_label", value: CaseValue::Float(1.0), stage: "", text: "TypeError: pos_label must contain only strings or only integers; floating labels, missing labels and mixed types are unsupported" }),
         twice: true,
         cases: &[
-            FnCase { source: "scikit-learn roc_curve docstring with the positive class 1 of {0, 1}; thresholds the float32 scores widened, the first +inf (bindings/mojolearn/_metrics_curves.py:26-28)", values: &[], arrays: &[FnArray { key: "y_true", dtype: "I64", rows: 4, cols: 0, data: &[0.0, 0.0, 1.0, 1.0] }, FnArray { key: "y_score", dtype: "F32", rows: 4, cols: 0, data: &[0.1, 0.4, 0.35, 0.8] }], expect: &[FnExpect { name: "fpr", values: &[0.0, 0.0, 0.5, 0.5, 1.0], tolerance: 0.0 }, FnExpect { name: "tpr", values: &[0.0, 0.5, 0.5, 1.0, 1.0], tolerance: 0.0 }, FnExpect { name: "thresholds", values: &[f64::INFINITY, 0.800000011920929, 0.4000000059604645, 0.3499999940395355, 0.10000000149011612], tolerance: 0.0 }, FnExpect { name: "warning", values: &[0.0], tolerance: 0.0 }], refusal: None },
-            FnCase { source: "bindings/metrics_exp_common_unpack.mojo:253-254 mx_list_labels (Python refuses float labels)", values: &[], arrays: &[FnArray { key: "y_true", dtype: "F64", rows: 4, cols: 0, data: &[0.0, 0.0, 1.0, 1.0] }, FnArray { key: "y_score", dtype: "F32", rows: 4, cols: 0, data: &[0.1, 0.4, 0.35, 0.8] }], expect: &[], refusal: Some("TypeError: y_true must contain only strings or only integers; floating labels, missing labels and mixed types are unsupported") },
-            FnCase { source: "bindings/metrics_exp_common_unpack.mojo:473-479 mx_pos_label (classes {0, 2}, pos_label None)", values: &[], arrays: &[FnArray { key: "y_true", dtype: "I32", rows: 4, cols: 0, data: &[0.0, 0.0, 2.0, 2.0] }, FnArray { key: "y_score", dtype: "F32", rows: 4, cols: 0, data: &[0.1, 0.4, 0.35, 0.8] }], expect: &[], refusal: Some("y_true takes value in [0, 2] and pos_label is not specified: either make y_true take value in {0, 1} or {-1, 1} or pass pos_label explicitly.") },
+            FnCase { source: "scikit-learn roc_curve docstring with the positive class 1 of {0, 1}; thresholds the float32 scores widened, the first +inf (bindings/mojolearn/_metrics_curves.py:26-28)", values: &[], arrays: &[FnArray { key: "y_true", dtype: "I64", rows: 4, cols: 0, data: &[0.0, 0.0, 1.0, 1.0], texts: &[], shape: &[] }, FnArray { key: "y_score", dtype: "F32", rows: 4, cols: 0, data: &[0.1, 0.4, 0.35, 0.8], texts: &[], shape: &[] }], expect: &[FnExpect { name: "fpr", values: &[0.0, 0.0, 0.5, 0.5, 1.0], tolerance: 0.0, text: None, dtype: None, shape: None }, FnExpect { name: "tpr", values: &[0.0, 0.5, 0.5, 1.0, 1.0], tolerance: 0.0, text: None, dtype: None, shape: None }, FnExpect { name: "thresholds", values: &[f64::INFINITY, 0.800000011920929, 0.4000000059604645, 0.3499999940395355, 0.10000000149011612], tolerance: 0.0, text: None, dtype: None, shape: None }, FnExpect { name: "warning", values: &[0.0], tolerance: 0.0, text: None, dtype: None, shape: None }], refusal: None },
+            FnCase { source: "bindings/metrics_exp_common_unpack.mojo:253-254 mx_list_labels (Python refuses float labels)", values: &[], arrays: &[FnArray { key: "y_true", dtype: "F64", rows: 4, cols: 0, data: &[0.0, 0.0, 1.0, 1.0], texts: &[], shape: &[] }, FnArray { key: "y_score", dtype: "F32", rows: 4, cols: 0, data: &[0.1, 0.4, 0.35, 0.8], texts: &[], shape: &[] }], expect: &[], refusal: Some("TypeError: y_true must contain only strings or only integers; floating labels, missing labels and mixed types are unsupported") },
+            FnCase { source: "bindings/metrics_exp_common_unpack.mojo:473-479 mx_pos_label (classes {0, 2}, pos_label None)", values: &[], arrays: &[FnArray { key: "y_true", dtype: "I32", rows: 4, cols: 0, data: &[0.0, 0.0, 2.0, 2.0], texts: &[], shape: &[] }, FnArray { key: "y_score", dtype: "F32", rows: 4, cols: 0, data: &[0.1, 0.4, 0.35, 0.8], texts: &[], shape: &[] }], expect: &[], refusal: Some("y_true takes value in [0, 2] and pos_label is not specified: either make y_true take value in {0, 1} or {-1, 1} or pass pos_label explicitly.") },
         ],
     },
     FunctionCase {
@@ -5996,8 +6610,8 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "pos_label", value: CaseValue::Str("spam"), stage: "", text: "pos_label must use the same type as y_true" }),
         twice: true,
         cases: &[
-            FnCase { source: "bindings/metrics_exp_curve_door.mojo:167-169 _det_curve (one class)", values: &[], arrays: &[FnArray { key: "y_true", dtype: "I64", rows: 4, cols: 0, data: &[1.0, 1.0, 1.0, 1.0] }, FnArray { key: "y_score", dtype: "F32", rows: 4, cols: 0, data: &[0.1, 0.4, 0.35, 0.8] }], expect: &[], refusal: Some("Only one class is present in y_true. Detection error tradeoff curve is not defined in that case.") },
-            FnCase { source: "lane P3-F1B, F1's DOUBT 12 resolved by the definition (scikit-learn 1.9 det_curve on its docstring data, drop_intermediate=False): _binary_clf_curve sorts the scores down (0.8 y1, 0.4 y0, 0.35 y1, 0.1 y0): thresholds [0.8, 0.4, 0.35, 0.1], tps [1, 1, 2, 2], fps [0, 1, 1, 2]; first_ind = fps.searchsorted(0, 'right') - 1 = 0, last_ind = tps.searchsorted(2) + 1 = 3; the slice [0:3] reversed: fpr [1, 1, 0] / 2, fnr (2 - tps)[0:3] reversed [0, 1, 1] / 2, thresholds [0.35, 0.4, 0.8] (float32 scores widened). Three points, as scikit-learn's docstring shows", values: &[], arrays: &[FnArray { key: "y_true", dtype: "I64", rows: 4, cols: 0, data: &[0.0, 0.0, 1.0, 1.0] }, FnArray { key: "y_score", dtype: "F32", rows: 4, cols: 0, data: &[0.1, 0.4, 0.35, 0.8] }], expect: &[FnExpect { name: "fpr", values: &[0.5, 0.5, 0.0], tolerance: 0.0 }, FnExpect { name: "fnr", values: &[0.0, 0.5, 0.5], tolerance: 0.0 }, FnExpect { name: "thresholds", values: &[0.3499999940395355, 0.4000000059604645, 0.800000011920929], tolerance: 0.0 }], refusal: None },
+            FnCase { source: "bindings/metrics_exp_curve_door.mojo:167-169 _det_curve (one class)", values: &[], arrays: &[FnArray { key: "y_true", dtype: "I64", rows: 4, cols: 0, data: &[1.0, 1.0, 1.0, 1.0], texts: &[], shape: &[] }, FnArray { key: "y_score", dtype: "F32", rows: 4, cols: 0, data: &[0.1, 0.4, 0.35, 0.8], texts: &[], shape: &[] }], expect: &[], refusal: Some("Only one class is present in y_true. Detection error tradeoff curve is not defined in that case.") },
+            FnCase { source: "lane P3-F1B, F1's DOUBT 12 resolved by the definition (scikit-learn 1.9 det_curve on its docstring data, drop_intermediate=False): _binary_clf_curve sorts the scores down (0.8 y1, 0.4 y0, 0.35 y1, 0.1 y0): thresholds [0.8, 0.4, 0.35, 0.1], tps [1, 1, 2, 2], fps [0, 1, 1, 2]; first_ind = fps.searchsorted(0, 'right') - 1 = 0, last_ind = tps.searchsorted(2) + 1 = 3; the slice [0:3] reversed: fpr [1, 1, 0] / 2, fnr (2 - tps)[0:3] reversed [0, 1, 1] / 2, thresholds [0.35, 0.4, 0.8] (float32 scores widened). Three points, as scikit-learn's docstring shows", values: &[], arrays: &[FnArray { key: "y_true", dtype: "I64", rows: 4, cols: 0, data: &[0.0, 0.0, 1.0, 1.0], texts: &[], shape: &[] }, FnArray { key: "y_score", dtype: "F32", rows: 4, cols: 0, data: &[0.1, 0.4, 0.35, 0.8], texts: &[], shape: &[] }], expect: &[FnExpect { name: "fpr", values: &[0.5, 0.5, 0.0], tolerance: 0.0, text: None, dtype: None, shape: None }, FnExpect { name: "fnr", values: &[0.0, 0.5, 0.5], tolerance: 0.0, text: None, dtype: None, shape: None }, FnExpect { name: "thresholds", values: &[0.3499999940395355, 0.4000000059604645, 0.800000011920929], tolerance: 0.0, text: None, dtype: None, shape: None }], refusal: None },
         ],
     },
     FunctionCase {
@@ -6009,9 +6623,9 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "normalize", value: CaseValue::Int(1), stage: "", text: "normalize must be a bool" }),
         twice: true,
         cases: &[
-            FnCase { source: "the docstring example of bindings/mojolearn/_metrics_impl.py:1073-1076, by the definition: -(ln 0.9 + ln 0.9 + ln 0.8 + ln 0.65) / 4", values: &[], arrays: &[FnArray { key: "y_true", dtype: "I32", rows: 4, cols: 0, data: &[0.0, 1.0, 1.0, 0.0] }, FnArray { key: "y_pred", dtype: "F32", rows: 4, cols: 0, data: &[0.1, 0.9, 0.8, 0.35] }], expect: &[FnExpect { name: "loss", values: &[0.21616187468057912], tolerance: 1e-05 }], refusal: None },
-            FnCase { source: "bindings/mcls_classify_door.mojo:886-887 _log_loss (one observed class)", values: &[], arrays: &[FnArray { key: "y_true", dtype: "I32", rows: 4, cols: 0, data: &[1.0, 1.0, 1.0, 1.0] }, FnArray { key: "y_pred", dtype: "F32", rows: 4, cols: 0, data: &[0.1, 0.9, 0.8, 0.35] }], expect: &[], refusal: Some("log_loss requires at least two labels; pass labels for one observed class") },
-            FnCase { source: "bindings/mcls_classify_door.mojo:874-875 _log_loss (normalize must be a bool)", values: &[("normalize", CaseValue::Int(1))], arrays: &[FnArray { key: "y_true", dtype: "I32", rows: 4, cols: 0, data: &[0.0, 1.0, 1.0, 0.0] }, FnArray { key: "y_pred", dtype: "F32", rows: 4, cols: 0, data: &[0.1, 0.9, 0.8, 0.35] }], expect: &[], refusal: Some("normalize must be a bool") },
+            FnCase { source: "the docstring example of bindings/mojolearn/_metrics_impl.py:1073-1076, by the definition: -(ln 0.9 + ln 0.9 + ln 0.8 + ln 0.65) / 4", values: &[], arrays: &[FnArray { key: "y_true", dtype: "I32", rows: 4, cols: 0, data: &[0.0, 1.0, 1.0, 0.0], texts: &[], shape: &[] }, FnArray { key: "y_pred", dtype: "F32", rows: 4, cols: 0, data: &[0.1, 0.9, 0.8, 0.35], texts: &[], shape: &[] }], expect: &[FnExpect { name: "loss", values: &[0.21616187468057912], tolerance: 1e-05, text: None, dtype: None, shape: None }], refusal: None },
+            FnCase { source: "bindings/mcls_classify_door.mojo:886-887 _log_loss (one observed class)", values: &[], arrays: &[FnArray { key: "y_true", dtype: "I32", rows: 4, cols: 0, data: &[1.0, 1.0, 1.0, 1.0], texts: &[], shape: &[] }, FnArray { key: "y_pred", dtype: "F32", rows: 4, cols: 0, data: &[0.1, 0.9, 0.8, 0.35], texts: &[], shape: &[] }], expect: &[], refusal: Some("log_loss requires at least two labels; pass labels for one observed class") },
+            FnCase { source: "bindings/mcls_classify_door.mojo:874-875 _log_loss (normalize must be a bool)", values: &[("normalize", CaseValue::Int(1))], arrays: &[FnArray { key: "y_true", dtype: "I32", rows: 4, cols: 0, data: &[0.0, 1.0, 1.0, 0.0], texts: &[], shape: &[] }, FnArray { key: "y_pred", dtype: "F32", rows: 4, cols: 0, data: &[0.1, 0.9, 0.8, 0.35], texts: &[], shape: &[] }], expect: &[], refusal: Some("normalize must be a bool") },
         ],
     },
     FunctionCase {
@@ -6023,9 +6637,9 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "normalize", value: CaseValue::Int(1), stage: "", text: "normalize must be a bool" }),
         twice: true,
         cases: &[
-            FnCase { source: "the docstring example of bindings/mojolearn/_metrics_impl.py:233-237: 3 matches of 4", values: &[], arrays: &[FnArray { key: "y_true", dtype: "I32", rows: 4, cols: 0, data: &[0.0, 1.0, 1.0, 0.0] }, FnArray { key: "y_pred", dtype: "I32", rows: 4, cols: 0, data: &[0.0, 1.0, 0.0, 0.0] }], expect: &[FnExpect { name: "score", values: &[0.75], tolerance: 1e-07 }], refusal: None },
-            FnCase { source: "scikit-learn accuracy_score docstring (sklearn/metrics/_classification.py): accuracy_score([0, 2, 1, 3], [0, 1, 2, 3], normalize=False) == 2", values: &[("normalize", CaseValue::Bool(false))], arrays: &[FnArray { key: "y_true", dtype: "I64", rows: 4, cols: 0, data: &[0.0, 2.0, 1.0, 3.0] }, FnArray { key: "y_pred", dtype: "I64", rows: 4, cols: 0, data: &[0.0, 1.0, 2.0, 3.0] }], expect: &[FnExpect { name: "score", values: &[2.0], tolerance: 0.0 }], refusal: None },
-            FnCase { source: "bindings/mcls_classify_door.mojo:193-194 _accuracy (normalize must be a bool)", values: &[("normalize", CaseValue::Int(1))], arrays: &[FnArray { key: "y_true", dtype: "I32", rows: 4, cols: 0, data: &[0.0, 1.0, 1.0, 0.0] }, FnArray { key: "y_pred", dtype: "I32", rows: 4, cols: 0, data: &[0.0, 1.0, 0.0, 0.0] }], expect: &[], refusal: Some("normalize must be a bool") },
+            FnCase { source: "the docstring example of bindings/mojolearn/_metrics_impl.py:233-237: 3 matches of 4", values: &[], arrays: &[FnArray { key: "y_true", dtype: "I32", rows: 4, cols: 0, data: &[0.0, 1.0, 1.0, 0.0], texts: &[], shape: &[] }, FnArray { key: "y_pred", dtype: "I32", rows: 4, cols: 0, data: &[0.0, 1.0, 0.0, 0.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "score", values: &[0.75], tolerance: 1e-07, text: None, dtype: None, shape: None }], refusal: None },
+            FnCase { source: "scikit-learn accuracy_score docstring (sklearn/metrics/_classification.py): accuracy_score([0, 2, 1, 3], [0, 1, 2, 3], normalize=False) == 2", values: &[("normalize", CaseValue::Bool(false))], arrays: &[FnArray { key: "y_true", dtype: "I64", rows: 4, cols: 0, data: &[0.0, 2.0, 1.0, 3.0], texts: &[], shape: &[] }, FnArray { key: "y_pred", dtype: "I64", rows: 4, cols: 0, data: &[0.0, 1.0, 2.0, 3.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "score", values: &[2.0], tolerance: 0.0, text: None, dtype: None, shape: None }], refusal: None },
+            FnCase { source: "bindings/mcls_classify_door.mojo:193-194 _accuracy (normalize must be a bool)", values: &[("normalize", CaseValue::Int(1))], arrays: &[FnArray { key: "y_true", dtype: "I32", rows: 4, cols: 0, data: &[0.0, 1.0, 1.0, 0.0], texts: &[], shape: &[] }, FnArray { key: "y_pred", dtype: "I32", rows: 4, cols: 0, data: &[0.0, 1.0, 0.0, 0.0], texts: &[], shape: &[] }], expect: &[], refusal: Some("normalize must be a bool") },
         ],
     },
     FunctionCase {
@@ -6037,8 +6651,8 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "normalize", value: CaseValue::Str("rows"), stage: "", text: "normalize must be None, 'true', 'pred' or 'all'" }),
         twice: true,
         cases: &[
-            FnCase { source: "scikit-learn confusion_matrix docstring: [[2, 0, 0], [0, 0, 1], [1, 0, 2]] (row-major)", values: &[], arrays: &[FnArray { key: "y_true", dtype: "I64", rows: 6, cols: 0, data: &[2.0, 0.0, 2.0, 2.0, 0.0, 1.0] }, FnArray { key: "y_pred", dtype: "I64", rows: 6, cols: 0, data: &[0.0, 0.0, 2.0, 2.0, 0.0, 2.0] }], expect: &[FnExpect { name: "matrix", values: &[2.0, 0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 0.0, 2.0], tolerance: 0.0 }], refusal: None },
-            FnCase { source: "bindings/mcls_classify_door.mojo:435-436 (labels with no y_true class)", values: &[], arrays: &[FnArray { key: "y_true", dtype: "I64", rows: 6, cols: 0, data: &[2.0, 0.0, 2.0, 2.0, 0.0, 1.0] }, FnArray { key: "y_pred", dtype: "I64", rows: 6, cols: 0, data: &[0.0, 0.0, 2.0, 2.0, 0.0, 2.0] }, FnArray { key: "labels", dtype: "I64", rows: 1, cols: 0, data: &[7.0] }], expect: &[], refusal: Some("At least one label specified must be in y_true") },
+            FnCase { source: "scikit-learn confusion_matrix docstring: [[2, 0, 0], [0, 0, 1], [1, 0, 2]] (row-major)", values: &[], arrays: &[FnArray { key: "y_true", dtype: "I64", rows: 6, cols: 0, data: &[2.0, 0.0, 2.0, 2.0, 0.0, 1.0], texts: &[], shape: &[] }, FnArray { key: "y_pred", dtype: "I64", rows: 6, cols: 0, data: &[0.0, 0.0, 2.0, 2.0, 0.0, 2.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "matrix", values: &[2.0, 0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 0.0, 2.0], tolerance: 0.0, text: None, dtype: None, shape: None }], refusal: None },
+            FnCase { source: "bindings/mcls_classify_door.mojo:435-436 (labels with no y_true class)", values: &[], arrays: &[FnArray { key: "y_true", dtype: "I64", rows: 6, cols: 0, data: &[2.0, 0.0, 2.0, 2.0, 0.0, 1.0], texts: &[], shape: &[] }, FnArray { key: "y_pred", dtype: "I64", rows: 6, cols: 0, data: &[0.0, 0.0, 2.0, 2.0, 0.0, 2.0], texts: &[], shape: &[] }, FnArray { key: "labels", dtype: "I64", rows: 1, cols: 0, data: &[7.0], texts: &[], shape: &[] }], expect: &[], refusal: Some("At least one label specified must be in y_true") },
         ],
     },
     FunctionCase {
@@ -6050,9 +6664,9 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "average", value: CaseValue::Str("mean"), stage: "", text: "average must be 'binary', 'micro', 'macro', 'weighted' or None" }),
         twice: true,
         cases: &[
-            FnCase { source: "scikit-learn precision_score docstring, average='macro': 0.22... (by hand: class 0 precision 2/3, classes 1 and 2 zero, mean 2/9; the unweighted route answers float32)", values: &[("average", CaseValue::Str("macro"))], arrays: &[FnArray { key: "y_true", dtype: "I64", rows: 6, cols: 0, data: &[0.0, 1.0, 2.0, 0.0, 1.0, 2.0] }, FnArray { key: "y_pred", dtype: "I64", rows: 6, cols: 0, data: &[0.0, 2.0, 1.0, 0.0, 0.0, 1.0] }], expect: &[FnExpect { name: "score", values: &[0.2222222222222222], tolerance: 1e-06 }], refusal: None },
-            FnCase { source: "scikit-learn precision_score docstring, average=None: [0.66666667, 0, 0]", values: &[("average", CaseValue::None)], arrays: &[FnArray { key: "y_true", dtype: "I64", rows: 6, cols: 0, data: &[0.0, 1.0, 2.0, 0.0, 1.0, 2.0] }, FnArray { key: "y_pred", dtype: "I64", rows: 6, cols: 0, data: &[0.0, 2.0, 1.0, 0.0, 0.0, 1.0] }], expect: &[FnExpect { name: "precision", values: &[0.6666666666666666, 0.0, 0.0], tolerance: 1e-06 }], refusal: None },
-            FnCase { source: "bindings/mcls_classify_door.mojo:689-690 _prf_order, the unweighted route (three observed classes, average='binary')", values: &[], arrays: &[FnArray { key: "y_true", dtype: "I64", rows: 6, cols: 0, data: &[0.0, 1.0, 2.0, 0.0, 1.0, 2.0] }, FnArray { key: "y_pred", dtype: "I64", rows: 6, cols: 0, data: &[0.0, 2.0, 1.0, 0.0, 0.0, 1.0] }], expect: &[], refusal: Some("average='binary' requires at most two observed classes") },
+            FnCase { source: "scikit-learn precision_score docstring, average='macro': 0.22... (by hand: class 0 precision 2/3, classes 1 and 2 zero, mean 2/9; the unweighted route answers float32)", values: &[("average", CaseValue::Str("macro"))], arrays: &[FnArray { key: "y_true", dtype: "I64", rows: 6, cols: 0, data: &[0.0, 1.0, 2.0, 0.0, 1.0, 2.0], texts: &[], shape: &[] }, FnArray { key: "y_pred", dtype: "I64", rows: 6, cols: 0, data: &[0.0, 2.0, 1.0, 0.0, 0.0, 1.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "score", values: &[0.2222222222222222], tolerance: 1e-06, text: None, dtype: None, shape: None }], refusal: None },
+            FnCase { source: "scikit-learn precision_score docstring, average=None: [0.66666667, 0, 0]", values: &[("average", CaseValue::None)], arrays: &[FnArray { key: "y_true", dtype: "I64", rows: 6, cols: 0, data: &[0.0, 1.0, 2.0, 0.0, 1.0, 2.0], texts: &[], shape: &[] }, FnArray { key: "y_pred", dtype: "I64", rows: 6, cols: 0, data: &[0.0, 2.0, 1.0, 0.0, 0.0, 1.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "precision", values: &[0.6666666666666666, 0.0, 0.0], tolerance: 1e-06, text: None, dtype: None, shape: None }], refusal: None },
+            FnCase { source: "bindings/mcls_classify_door.mojo:689-690 _prf_order, the unweighted route (three observed classes, average='binary')", values: &[], arrays: &[FnArray { key: "y_true", dtype: "I64", rows: 6, cols: 0, data: &[0.0, 1.0, 2.0, 0.0, 1.0, 2.0], texts: &[], shape: &[] }, FnArray { key: "y_pred", dtype: "I64", rows: 6, cols: 0, data: &[0.0, 2.0, 1.0, 0.0, 0.0, 1.0], texts: &[], shape: &[] }], expect: &[], refusal: Some("average='binary' requires at most two observed classes") },
         ],
     },
     FunctionCase {
@@ -6064,7 +6678,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "zero_division", value: CaseValue::Str("never"), stage: "", text: "zero_division must be 'warn', 0 or 1" }),
         twice: true,
         cases: &[
-            FnCase { source: "scikit-learn recall_score docstring, average='macro': 0.33... (class 0 recall 1, the others 0)", values: &[("average", CaseValue::Str("macro"))], arrays: &[FnArray { key: "y_true", dtype: "I64", rows: 6, cols: 0, data: &[0.0, 1.0, 2.0, 0.0, 1.0, 2.0] }, FnArray { key: "y_pred", dtype: "I64", rows: 6, cols: 0, data: &[0.0, 2.0, 1.0, 0.0, 0.0, 1.0] }], expect: &[FnExpect { name: "score", values: &[0.3333333333333333], tolerance: 1e-06 }], refusal: None },
+            FnCase { source: "scikit-learn recall_score docstring, average='macro': 0.33... (class 0 recall 1, the others 0)", values: &[("average", CaseValue::Str("macro"))], arrays: &[FnArray { key: "y_true", dtype: "I64", rows: 6, cols: 0, data: &[0.0, 1.0, 2.0, 0.0, 1.0, 2.0], texts: &[], shape: &[] }, FnArray { key: "y_pred", dtype: "I64", rows: 6, cols: 0, data: &[0.0, 2.0, 1.0, 0.0, 0.0, 1.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "score", values: &[0.3333333333333333], tolerance: 1e-06, text: None, dtype: None, shape: None }], refusal: None },
         ],
     },
     FunctionCase {
@@ -6076,8 +6690,8 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "pos_label", value: CaseValue::Float(1.0), stage: "", text: "TypeError: pos_label must contain only strings or only integers; floating labels, missing labels and mixed types are unsupported" }),
         twice: true,
         cases: &[
-            FnCase { source: "scikit-learn f1_score docstring, average='macro': 0.26... (class 0: 2 (2/3)(1) / (5/3) = 0.8, the others 0; mean 0.8 / 3)", values: &[("average", CaseValue::Str("macro"))], arrays: &[FnArray { key: "y_true", dtype: "I64", rows: 6, cols: 0, data: &[0.0, 1.0, 2.0, 0.0, 1.0, 2.0] }, FnArray { key: "y_pred", dtype: "I64", rows: 6, cols: 0, data: &[0.0, 2.0, 1.0, 0.0, 0.0, 1.0] }], expect: &[FnExpect { name: "score", values: &[0.26666666666666666], tolerance: 1e-06 }], refusal: None },
-            FnCase { source: "scikit-learn f1_score docstring, average='micro': 0.33... (2 hits of 6)", values: &[("average", CaseValue::Str("micro"))], arrays: &[FnArray { key: "y_true", dtype: "I64", rows: 6, cols: 0, data: &[0.0, 1.0, 2.0, 0.0, 1.0, 2.0] }, FnArray { key: "y_pred", dtype: "I64", rows: 6, cols: 0, data: &[0.0, 2.0, 1.0, 0.0, 0.0, 1.0] }], expect: &[FnExpect { name: "score", values: &[0.3333333333333333], tolerance: 1e-06 }], refusal: None },
+            FnCase { source: "scikit-learn f1_score docstring, average='macro': 0.26... (class 0: 2 (2/3)(1) / (5/3) = 0.8, the others 0; mean 0.8 / 3)", values: &[("average", CaseValue::Str("macro"))], arrays: &[FnArray { key: "y_true", dtype: "I64", rows: 6, cols: 0, data: &[0.0, 1.0, 2.0, 0.0, 1.0, 2.0], texts: &[], shape: &[] }, FnArray { key: "y_pred", dtype: "I64", rows: 6, cols: 0, data: &[0.0, 2.0, 1.0, 0.0, 0.0, 1.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "score", values: &[0.26666666666666666], tolerance: 1e-06, text: None, dtype: None, shape: None }], refusal: None },
+            FnCase { source: "scikit-learn f1_score docstring, average='micro': 0.33... (2 hits of 6)", values: &[("average", CaseValue::Str("micro"))], arrays: &[FnArray { key: "y_true", dtype: "I64", rows: 6, cols: 0, data: &[0.0, 1.0, 2.0, 0.0, 1.0, 2.0], texts: &[], shape: &[] }, FnArray { key: "y_pred", dtype: "I64", rows: 6, cols: 0, data: &[0.0, 2.0, 1.0, 0.0, 0.0, 1.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "score", values: &[0.3333333333333333], tolerance: 1e-06, text: None, dtype: None, shape: None }], refusal: None },
         ],
     },
     FunctionCase {
@@ -6089,8 +6703,8 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "average", value: CaseValue::Str("binary"), stage: "", text: "average has to be one of (None, 'micro', 'macro', 'weighted', 'samples')" }),
         twice: true,
         cases: &[
-            FnCase { source: "scikit-learn roc_curve / auc docstring data: the area under fpr [0, 0, 0.5, 0.5, 1], tpr [0, 0.5, 0.5, 1, 1] is 0.75", values: &[], arrays: &[FnArray { key: "y_true", dtype: "I64", rows: 4, cols: 0, data: &[0.0, 0.0, 1.0, 1.0] }, FnArray { key: "y_score", dtype: "F32", rows: 4, cols: 0, data: &[0.1, 0.4, 0.35, 0.8] }], expect: &[FnExpect { name: "score", values: &[0.75], tolerance: 1e-07 }], refusal: None },
-            FnCase { source: "audit-p3-f1b (the lane packed max_fpr as 0 and refused it): the same curve cut at fpr 0.5 by interpolation (tpr 1 there) has area 0.25; McClish 0.5 * (1 + (0.25 - 0.125) / (0.5 - 0.125)) = 2/3", values: &[("max_fpr", CaseValue::Float(0.5))], arrays: &[FnArray { key: "y_true", dtype: "I64", rows: 4, cols: 0, data: &[0.0, 0.0, 1.0, 1.0] }, FnArray { key: "y_score", dtype: "F32", rows: 4, cols: 0, data: &[0.1, 0.4, 0.35, 0.8] }], expect: &[FnExpect { name: "score", values: &[0.6666666666666666], tolerance: 1e-06 }], refusal: None },
+            FnCase { source: "scikit-learn roc_curve / auc docstring data: the area under fpr [0, 0, 0.5, 0.5, 1], tpr [0, 0.5, 0.5, 1, 1] is 0.75", values: &[], arrays: &[FnArray { key: "y_true", dtype: "I64", rows: 4, cols: 0, data: &[0.0, 0.0, 1.0, 1.0], texts: &[], shape: &[] }, FnArray { key: "y_score", dtype: "F32", rows: 4, cols: 0, data: &[0.1, 0.4, 0.35, 0.8], texts: &[], shape: &[] }], expect: &[FnExpect { name: "score", values: &[0.75], tolerance: 1e-07, text: None, dtype: None, shape: None }], refusal: None },
+            FnCase { source: "audit-p3-f1b (the lane packed max_fpr as 0 and refused it): the same curve cut at fpr 0.5 by interpolation (tpr 1 there) has area 0.25; McClish 0.5 * (1 + (0.25 - 0.125) / (0.5 - 0.125)) = 2/3", values: &[("max_fpr", CaseValue::Float(0.5))], arrays: &[FnArray { key: "y_true", dtype: "I64", rows: 4, cols: 0, data: &[0.0, 0.0, 1.0, 1.0], texts: &[], shape: &[] }, FnArray { key: "y_score", dtype: "F32", rows: 4, cols: 0, data: &[0.1, 0.4, 0.35, 0.8], texts: &[], shape: &[] }], expect: &[FnExpect { name: "score", values: &[0.6666666666666666], tolerance: 1e-06, text: None, dtype: None, shape: None }], refusal: None },
         ],
     },
     FunctionCase {
@@ -6102,7 +6716,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "drop_intermediate", value: CaseValue::Int(1), stage: "", text: "drop_intermediate must be a bool" }),
         twice: true,
         cases: &[
-            FnCase { source: "scikit-learn precision_recall_curve docstring: precision [0.5, 0.66666667, 0.5, 1, 1], recall [1, 1, 0.5, 0.5, 0], thresholds [0.1, 0.35, 0.4, 0.8] (float32 on the default route)", values: &[], arrays: &[FnArray { key: "y_true", dtype: "I64", rows: 4, cols: 0, data: &[0.0, 0.0, 1.0, 1.0] }, FnArray { key: "y_score", dtype: "F32", rows: 4, cols: 0, data: &[0.1, 0.4, 0.35, 0.8] }], expect: &[FnExpect { name: "precision", values: &[0.5, 0.6666666666666666, 0.5, 1.0, 1.0], tolerance: 1e-06 }, FnExpect { name: "recall", values: &[1.0, 1.0, 0.5, 0.5, 0.0], tolerance: 0.0 }, FnExpect { name: "thresholds", values: &[0.10000000149011612, 0.3499999940395355, 0.4000000059604645, 0.800000011920929], tolerance: 0.0 }], refusal: None },
+            FnCase { source: "scikit-learn precision_recall_curve docstring: precision [0.5, 0.66666667, 0.5, 1, 1], recall [1, 1, 0.5, 0.5, 0], thresholds [0.1, 0.35, 0.4, 0.8] (float32 on the default route)", values: &[], arrays: &[FnArray { key: "y_true", dtype: "I64", rows: 4, cols: 0, data: &[0.0, 0.0, 1.0, 1.0], texts: &[], shape: &[] }, FnArray { key: "y_score", dtype: "F32", rows: 4, cols: 0, data: &[0.1, 0.4, 0.35, 0.8], texts: &[], shape: &[] }], expect: &[FnExpect { name: "precision", values: &[0.5, 0.6666666666666666, 0.5, 1.0, 1.0], tolerance: 1e-06, text: None, dtype: None, shape: None }, FnExpect { name: "recall", values: &[1.0, 1.0, 0.5, 0.5, 0.0], tolerance: 0.0, text: None, dtype: None, shape: None }, FnExpect { name: "thresholds", values: &[0.10000000149011612, 0.3499999940395355, 0.4000000059604645, 0.800000011920929], tolerance: 0.0, text: None, dtype: None, shape: None }], refusal: None },
         ],
     },
     FunctionCase {
@@ -6114,7 +6728,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "device", value: CaseValue::Str("tpu"), stage: "", text: "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'" }),
         twice: true,
         cases: &[
-            FnCase { source: "scikit-learn adjusted_rand_score docstring: adjusted_rand_score([0, 0, 1, 2], [0, 0, 1, 1]) == 0.57...", values: &[], arrays: &[FnArray { key: "labels_true", dtype: "I32", rows: 4, cols: 0, data: &[0.0, 0.0, 1.0, 2.0] }, FnArray { key: "labels_pred", dtype: "I32", rows: 4, cols: 0, data: &[0.0, 0.0, 1.0, 1.0] }], expect: &[FnExpect { name: "score", values: &[0.5714285714285714], tolerance: 1e-06 }], refusal: None },
+            FnCase { source: "scikit-learn adjusted_rand_score docstring: adjusted_rand_score([0, 0, 1, 2], [0, 0, 1, 1]) == 0.57...", values: &[], arrays: &[FnArray { key: "labels_true", dtype: "I32", rows: 4, cols: 0, data: &[0.0, 0.0, 1.0, 2.0], texts: &[], shape: &[] }, FnArray { key: "labels_pred", dtype: "I32", rows: 4, cols: 0, data: &[0.0, 0.0, 1.0, 1.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "score", values: &[0.5714285714285714], tolerance: 1e-06, text: None, dtype: None, shape: None }], refusal: None },
         ],
     },
     FunctionCase {
@@ -6126,7 +6740,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "device", value: CaseValue::Str("tpu"), stage: "", text: "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'" }),
         twice: true,
         cases: &[
-            FnCase { source: "scikit-learn completeness_score docstring: completeness_score([0, 0, 1, 1], [1, 1, 0, 0]) == 1.0", values: &[], arrays: &[FnArray { key: "labels_true", dtype: "I32", rows: 4, cols: 0, data: &[0.0, 0.0, 1.0, 1.0] }, FnArray { key: "labels_pred", dtype: "I32", rows: 4, cols: 0, data: &[1.0, 1.0, 0.0, 0.0] }], expect: &[FnExpect { name: "score", values: &[1.0], tolerance: 1e-06 }], refusal: None },
+            FnCase { source: "scikit-learn completeness_score docstring: completeness_score([0, 0, 1, 1], [1, 1, 0, 0]) == 1.0", values: &[], arrays: &[FnArray { key: "labels_true", dtype: "I32", rows: 4, cols: 0, data: &[0.0, 0.0, 1.0, 1.0], texts: &[], shape: &[] }, FnArray { key: "labels_pred", dtype: "I32", rows: 4, cols: 0, data: &[1.0, 1.0, 0.0, 0.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "score", values: &[1.0], tolerance: 1e-06, text: None, dtype: None, shape: None }], refusal: None },
         ],
     },
     FunctionCase {
@@ -6138,8 +6752,8 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "base", value: CaseValue::Str("e"), stage: "", text: "TypeError: metrics require a native real scalar without Python conversion hooks" }),
         twice: true,
         cases: &[
-            FnCase { source: "the definition: two equal classes have entropy ln 2 nats", values: &[], arrays: &[FnArray { key: "clustering", dtype: "I32", rows: 4, cols: 0, data: &[0.0, 0.0, 1.0, 1.0] }], expect: &[FnExpect { name: "score", values: &[0.6931471805599453], tolerance: 1e-06 }], refusal: None },
-            FnCase { source: "the definition: two equal classes have entropy 1 in base 2 (log(exp(ln 2), 2))", values: &[("base", CaseValue::Float(2.0))], arrays: &[FnArray { key: "clustering", dtype: "I32", rows: 4, cols: 0, data: &[0.0, 0.0, 1.0, 1.0] }], expect: &[FnExpect { name: "score", values: &[1.0], tolerance: 1e-06 }], refusal: None },
+            FnCase { source: "the definition: two equal classes have entropy ln 2 nats", values: &[], arrays: &[FnArray { key: "clustering", dtype: "I32", rows: 4, cols: 0, data: &[0.0, 0.0, 1.0, 1.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "score", values: &[0.6931471805599453], tolerance: 1e-06, text: None, dtype: None, shape: None }], refusal: None },
+            FnCase { source: "the definition: two equal classes have entropy 1 in base 2 (log(exp(ln 2), 2))", values: &[("base", CaseValue::Float(2.0))], arrays: &[FnArray { key: "clustering", dtype: "I32", rows: 4, cols: 0, data: &[0.0, 0.0, 1.0, 1.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "score", values: &[1.0], tolerance: 1e-06, text: None, dtype: None, shape: None }], refusal: None },
         ],
     },
     FunctionCase {
@@ -6151,7 +6765,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "sparse", value: CaseValue::Bool(true), stage: "", text: "NotImplementedError: mojolearn fowlkes_mallows_score: sparse= is refused; scikit-learn deprecated and ignores it, and this surface has no sparse arm" }),
         twice: true,
         cases: &[
-            FnCase { source: "scikit-learn fowlkes_mallows_score docstring: fowlkes_mallows_score([0, 0, 1, 1], [0, 0, 1, 1]) == 1.0", values: &[], arrays: &[FnArray { key: "labels_true", dtype: "I32", rows: 4, cols: 0, data: &[0.0, 0.0, 1.0, 1.0] }, FnArray { key: "labels_pred", dtype: "I32", rows: 4, cols: 0, data: &[0.0, 0.0, 1.0, 1.0] }], expect: &[FnExpect { name: "score", values: &[1.0], tolerance: 1e-06 }], refusal: None },
+            FnCase { source: "scikit-learn fowlkes_mallows_score docstring: fowlkes_mallows_score([0, 0, 1, 1], [0, 0, 1, 1]) == 1.0", values: &[], arrays: &[FnArray { key: "labels_true", dtype: "I32", rows: 4, cols: 0, data: &[0.0, 0.0, 1.0, 1.0], texts: &[], shape: &[] }, FnArray { key: "labels_pred", dtype: "I32", rows: 4, cols: 0, data: &[0.0, 0.0, 1.0, 1.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "score", values: &[1.0], tolerance: 1e-06, text: None, dtype: None, shape: None }], refusal: None },
         ],
     },
     FunctionCase {
@@ -6163,7 +6777,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "beta", value: CaseValue::None, stage: "", text: "TypeError: float() argument must be a string or a real number, not 'NoneType'" }),
         twice: true,
         cases: &[
-            FnCase { source: "the definitions: a constant prediction of two equal true classes has homogeneity 1 - H(C|K)/H(C) = 0, completeness 1 (H(K) = 0), v-measure 0", values: &[], arrays: &[FnArray { key: "labels_true", dtype: "I32", rows: 4, cols: 0, data: &[0.0, 0.0, 1.0, 1.0] }, FnArray { key: "labels_pred", dtype: "I32", rows: 4, cols: 0, data: &[0.0, 0.0, 0.0, 0.0] }], expect: &[FnExpect { name: "homogeneity", values: &[0.0], tolerance: 1e-06 }, FnExpect { name: "completeness", values: &[1.0], tolerance: 1e-06 }, FnExpect { name: "v_measure", values: &[0.0], tolerance: 1e-06 }], refusal: None },
+            FnCase { source: "the definitions: a constant prediction of two equal true classes has homogeneity 1 - H(C|K)/H(C) = 0, completeness 1 (H(K) = 0), v-measure 0", values: &[], arrays: &[FnArray { key: "labels_true", dtype: "I32", rows: 4, cols: 0, data: &[0.0, 0.0, 1.0, 1.0], texts: &[], shape: &[] }, FnArray { key: "labels_pred", dtype: "I32", rows: 4, cols: 0, data: &[0.0, 0.0, 0.0, 0.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "homogeneity", values: &[0.0], tolerance: 1e-06, text: None, dtype: None, shape: None }, FnExpect { name: "completeness", values: &[1.0], tolerance: 1e-06, text: None, dtype: None, shape: None }, FnExpect { name: "v_measure", values: &[0.0], tolerance: 1e-06, text: None, dtype: None, shape: None }], refusal: None },
         ],
     },
     FunctionCase {
@@ -6175,7 +6789,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "device", value: CaseValue::Str("tpu"), stage: "", text: "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'" }),
         twice: true,
         cases: &[
-            FnCase { source: "scikit-learn homogeneity_score docstring: homogeneity_score([0, 0, 1, 1], [0, 0, 1, 2]) == 1.0", values: &[], arrays: &[FnArray { key: "labels_true", dtype: "I32", rows: 4, cols: 0, data: &[0.0, 0.0, 1.0, 1.0] }, FnArray { key: "labels_pred", dtype: "I32", rows: 4, cols: 0, data: &[0.0, 0.0, 1.0, 2.0] }], expect: &[FnExpect { name: "score", values: &[1.0], tolerance: 1e-06 }], refusal: None },
+            FnCase { source: "scikit-learn homogeneity_score docstring: homogeneity_score([0, 0, 1, 1], [0, 0, 1, 2]) == 1.0", values: &[], arrays: &[FnArray { key: "labels_true", dtype: "I32", rows: 4, cols: 0, data: &[0.0, 0.0, 1.0, 1.0], texts: &[], shape: &[] }, FnArray { key: "labels_pred", dtype: "I32", rows: 4, cols: 0, data: &[0.0, 0.0, 1.0, 2.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "score", values: &[1.0], tolerance: 1e-06, text: None, dtype: None, shape: None }], refusal: None },
         ],
     },
     FunctionCase {
@@ -6187,8 +6801,8 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "device", value: CaseValue::Str("tpu"), stage: "", text: "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'" }),
         twice: true,
         cases: &[
-            FnCase { source: "the definition: 0.5 ln(0.5 / 0.25) + 0.5 ln(0.5 / 0.75) = (ln 2 + ln(2/3)) / 2 = 0.143841036...", values: &[], arrays: &[FnArray { key: "P", dtype: "F32", rows: 2, cols: 0, data: &[0.5, 0.5] }, FnArray { key: "Q", dtype: "F32", rows: 2, cols: 0, data: &[0.25, 0.75] }], expect: &[FnExpect { name: "score", values: &[0.14384103622589], tolerance: 1e-05 }], refusal: None },
-            FnCase { source: "bindings/mcls_cluster_door.mojo:485-487 (a negative P entry)", values: &[], arrays: &[FnArray { key: "P", dtype: "F32", rows: 2, cols: 0, data: &[-0.5, 0.5] }, FnArray { key: "Q", dtype: "F32", rows: 2, cols: 0, data: &[0.25, 0.75] }], expect: &[], refusal: Some("mojolearn kl_divergence: P has a negative entry; refused here (metrics/README.md HAND-OFF ask 3) rather than letting log of a negative reach the fold") },
+            FnCase { source: "the definition: 0.5 ln(0.5 / 0.25) + 0.5 ln(0.5 / 0.75) = (ln 2 + ln(2/3)) / 2 = 0.143841036...", values: &[], arrays: &[FnArray { key: "P", dtype: "F32", rows: 2, cols: 0, data: &[0.5, 0.5], texts: &[], shape: &[] }, FnArray { key: "Q", dtype: "F32", rows: 2, cols: 0, data: &[0.25, 0.75], texts: &[], shape: &[] }], expect: &[FnExpect { name: "score", values: &[0.14384103622589], tolerance: 1e-05, text: None, dtype: None, shape: None }], refusal: None },
+            FnCase { source: "bindings/mcls_cluster_door.mojo:485-487 (a negative P entry)", values: &[], arrays: &[FnArray { key: "P", dtype: "F32", rows: 2, cols: 0, data: &[-0.5, 0.5], texts: &[], shape: &[] }, FnArray { key: "Q", dtype: "F32", rows: 2, cols: 0, data: &[0.25, 0.75], texts: &[], shape: &[] }], expect: &[], refusal: Some("mojolearn kl_divergence: P has a negative entry; refused here (metrics/README.md HAND-OFF ask 3) rather than letting log of a negative reach the fold") },
         ],
     },
     FunctionCase {
@@ -6200,7 +6814,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "device", value: CaseValue::Str("tpu"), stage: "", text: "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'" }),
         twice: true,
         cases: &[
-            FnCase { source: "the definition: two identical labelings of two equal classes share ln 2 nats", values: &[], arrays: &[FnArray { key: "labels_true", dtype: "I32", rows: 4, cols: 0, data: &[0.0, 0.0, 1.0, 1.0] }, FnArray { key: "labels_pred", dtype: "I32", rows: 4, cols: 0, data: &[0.0, 0.0, 1.0, 1.0] }], expect: &[FnExpect { name: "score", values: &[0.6931471805599453], tolerance: 1e-06 }], refusal: None },
+            FnCase { source: "the definition: two identical labelings of two equal classes share ln 2 nats", values: &[], arrays: &[FnArray { key: "labels_true", dtype: "I32", rows: 4, cols: 0, data: &[0.0, 0.0, 1.0, 1.0], texts: &[], shape: &[] }, FnArray { key: "labels_pred", dtype: "I32", rows: 4, cols: 0, data: &[0.0, 0.0, 1.0, 1.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "score", values: &[0.6931471805599453], tolerance: 1e-06, text: None, dtype: None, shape: None }], refusal: None },
         ],
     },
     FunctionCase {
@@ -6212,7 +6826,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "device", value: CaseValue::Str("tpu"), stage: "", text: "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'" }),
         twice: true,
         cases: &[
-            FnCase { source: "scikit-learn rand_score docstring: rand_score([0, 0, 1, 2], [0, 0, 1, 1]) == 0.83... (5 of 6 pairs agree)", values: &[], arrays: &[FnArray { key: "labels_true", dtype: "I32", rows: 4, cols: 0, data: &[0.0, 0.0, 1.0, 2.0] }, FnArray { key: "labels_pred", dtype: "I32", rows: 4, cols: 0, data: &[0.0, 0.0, 1.0, 1.0] }], expect: &[FnExpect { name: "score", values: &[0.8333333333333334], tolerance: 1e-06 }], refusal: None },
+            FnCase { source: "scikit-learn rand_score docstring: rand_score([0, 0, 1, 2], [0, 0, 1, 1]) == 0.83... (5 of 6 pairs agree)", values: &[], arrays: &[FnArray { key: "labels_true", dtype: "I32", rows: 4, cols: 0, data: &[0.0, 0.0, 1.0, 2.0], texts: &[], shape: &[] }, FnArray { key: "labels_pred", dtype: "I32", rows: 4, cols: 0, data: &[0.0, 0.0, 1.0, 1.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "score", values: &[0.8333333333333334], tolerance: 1e-06, text: None, dtype: None, shape: None }], refusal: None },
         ],
     },
     FunctionCase {
@@ -6224,7 +6838,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "metric", value: CaseValue::Str("cosine"), stage: "", text: "NotImplementedError: mojolearn silhouette_samples: metric='cosine' is refused; only 'euclidean' and 'l2' are implemented (they are the same DistanceType::L2SqrtUnexpanded, which is the arm cuML's silhouette_score.pyx dispatches by default). 'cityblock', 'cosine', 'l1', 'manhattan' and 'sqeuclidean' are other distance kernels and are not in metrics/ (NOT_IMPLEMENTED.tsv)" }),
         twice: true,
         cases: &[
-            FnCase { source: "the definition on X = [0, 1, 10, 11] (one column), labels [0, 0, 1, 1]: s = 1 - a / b with a = 1 and b = 10.5, 9.5, 9.5, 10.5", values: &[], arrays: &[FnArray { key: "X", dtype: "F32", rows: 4, cols: 1, data: &[0.0, 1.0, 10.0, 11.0] }, FnArray { key: "labels", dtype: "I32", rows: 4, cols: 0, data: &[0.0, 0.0, 1.0, 1.0] }], expect: &[FnExpect { name: "samples", values: &[0.9047619047619048, 0.8947368421052632, 0.8947368421052632, 0.9047619047619048], tolerance: 1e-05 }], refusal: None },
+            FnCase { source: "the definition on X = [0, 1, 10, 11] (one column), labels [0, 0, 1, 1]: s = 1 - a / b with a = 1 and b = 10.5, 9.5, 9.5, 10.5", values: &[], arrays: &[FnArray { key: "X", dtype: "F32", rows: 4, cols: 1, data: &[0.0, 1.0, 10.0, 11.0], texts: &[], shape: &[] }, FnArray { key: "labels", dtype: "I32", rows: 4, cols: 0, data: &[0.0, 0.0, 1.0, 1.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "samples", values: &[0.9047619047619048, 0.8947368421052632, 0.8947368421052632, 0.9047619047619048], tolerance: 1e-05, text: None, dtype: None, shape: None }], refusal: None },
         ],
     },
     FunctionCase {
@@ -6236,7 +6850,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "sample_size", value: CaseValue::Int(10), stage: "", text: "NotImplementedError: mojolearn silhouette_score: sample_size / random_state are refused; subsample X yourself so the rows that were scored are the rows you chose (cuML's surface has no subsampling either)" }),
         twice: true,
         cases: &[
-            FnCase { source: "the mean of the silhouette_samples case: (2 x 0.904761905 + 2 x 0.894736842) / 4", values: &[], arrays: &[FnArray { key: "X", dtype: "F32", rows: 4, cols: 1, data: &[0.0, 1.0, 10.0, 11.0] }, FnArray { key: "labels", dtype: "I32", rows: 4, cols: 0, data: &[0.0, 0.0, 1.0, 1.0] }], expect: &[FnExpect { name: "score", values: &[0.899749373433584], tolerance: 1e-05 }], refusal: None },
+            FnCase { source: "the mean of the silhouette_samples case: (2 x 0.904761905 + 2 x 0.894736842) / 4", values: &[], arrays: &[FnArray { key: "X", dtype: "F32", rows: 4, cols: 1, data: &[0.0, 1.0, 10.0, 11.0], texts: &[], shape: &[] }, FnArray { key: "labels", dtype: "I32", rows: 4, cols: 0, data: &[0.0, 0.0, 1.0, 1.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "score", values: &[0.899749373433584], tolerance: 1e-05, text: None, dtype: None, shape: None }], refusal: None },
         ],
     },
     FunctionCase {
@@ -6248,7 +6862,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "metric", value: CaseValue::Str("cosine"), stage: "", text: "NotImplementedError: mojolearn trustworthiness: metric='cosine' is refused; only 'euclidean' is implemented, and cuML's trustworthiness.pyx:86 refuses every other name too" }),
         twice: true,
         cases: &[
-            FnCase { source: "the definition: an embedding equal to X keeps every neighbourhood, trustworthiness 1", values: &[("n_neighbors", CaseValue::Int(1))], arrays: &[FnArray { key: "X", dtype: "F32", rows: 4, cols: 1, data: &[0.0, 1.0, 10.0, 11.0] }, FnArray { key: "X_embedded", dtype: "F32", rows: 4, cols: 1, data: &[0.0, 1.0, 10.0, 11.0] }], expect: &[FnExpect { name: "score", values: &[1.0], tolerance: 1e-06 }], refusal: None },
+            FnCase { source: "the definition: an embedding equal to X keeps every neighbourhood, trustworthiness 1", values: &[("n_neighbors", CaseValue::Int(1))], arrays: &[FnArray { key: "X", dtype: "F32", rows: 4, cols: 1, data: &[0.0, 1.0, 10.0, 11.0], texts: &[], shape: &[] }, FnArray { key: "X_embedded", dtype: "F32", rows: 4, cols: 1, data: &[0.0, 1.0, 10.0, 11.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "score", values: &[1.0], tolerance: 1e-06, text: None, dtype: None, shape: None }], refusal: None },
         ],
     },
     FunctionCase {
@@ -6260,7 +6874,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "beta", value: CaseValue::None, stage: "", text: "TypeError: float() argument must be a string or a real number, not 'NoneType'" }),
         twice: true,
         cases: &[
-            FnCase { source: "scikit-learn v_measure_score docstring: v_measure_score([0, 0, 1, 1], [0, 0, 1, 2]) == 0.8 (h = 1, c = 2/3)", values: &[], arrays: &[FnArray { key: "labels_true", dtype: "I32", rows: 4, cols: 0, data: &[0.0, 0.0, 1.0, 1.0] }, FnArray { key: "labels_pred", dtype: "I32", rows: 4, cols: 0, data: &[0.0, 0.0, 1.0, 2.0] }], expect: &[FnExpect { name: "score", values: &[0.8], tolerance: 1e-06 }], refusal: None },
+            FnCase { source: "scikit-learn v_measure_score docstring: v_measure_score([0, 0, 1, 1], [0, 0, 1, 2]) == 0.8 (h = 1, c = 2/3)", values: &[], arrays: &[FnArray { key: "labels_true", dtype: "I32", rows: 4, cols: 0, data: &[0.0, 0.0, 1.0, 1.0], texts: &[], shape: &[] }, FnArray { key: "labels_pred", dtype: "I32", rows: 4, cols: 0, data: &[0.0, 0.0, 1.0, 2.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "score", values: &[0.8], tolerance: 1e-06, text: None, dtype: None, shape: None }], refusal: None },
         ],
     },
     FunctionCase {
@@ -6272,7 +6886,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "numeric_mode", value: CaseValue::Str("exact"), stage: "", text: "ValueError: numeric_mode must be fast, identical or None" }),
         twice: true,
         cases: &[
-            FnCase { source: "scikit-learn balanced_accuracy_score docstring: 0.625 (recalls 3/4 and 1/2)", values: &[], arrays: &[FnArray { key: "y_true", dtype: "I64", rows: 6, cols: 0, data: &[0.0, 1.0, 0.0, 0.0, 1.0, 0.0] }, FnArray { key: "y_pred", dtype: "I64", rows: 6, cols: 0, data: &[0.0, 1.0, 0.0, 0.0, 0.0, 1.0] }], expect: &[FnExpect { name: "score", values: &[0.625], tolerance: 1e-09 }], refusal: None },
+            FnCase { source: "scikit-learn balanced_accuracy_score docstring: 0.625 (recalls 3/4 and 1/2)", values: &[], arrays: &[FnArray { key: "y_true", dtype: "I64", rows: 6, cols: 0, data: &[0.0, 1.0, 0.0, 0.0, 1.0, 0.0], texts: &[], shape: &[] }, FnArray { key: "y_pred", dtype: "I64", rows: 6, cols: 0, data: &[0.0, 1.0, 0.0, 0.0, 0.0, 1.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "score", values: &[0.625], tolerance: 1e-09, text: None, dtype: None, shape: None }], refusal: None },
         ],
     },
     FunctionCase {
@@ -6284,7 +6898,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "replace_undefined_by", value: CaseValue::Str("nan"), stage: "", text: "replace_undefined_by must be np.nan, 1.0 or a dict" }),
         twice: true,
         cases: &[
-            FnCase { source: "scikit-learn class_likelihood_ratios docstring: (1.5, 0.75)", values: &[], arrays: &[FnArray { key: "y_true", dtype: "I64", rows: 5, cols: 0, data: &[0.0, 1.0, 0.0, 1.0, 0.0] }, FnArray { key: "y_pred", dtype: "I64", rows: 5, cols: 0, data: &[1.0, 1.0, 0.0, 0.0, 0.0] }], expect: &[FnExpect { name: "positive_likelihood_ratio", values: &[1.5], tolerance: 1e-09 }, FnExpect { name: "negative_likelihood_ratio", values: &[0.75], tolerance: 1e-09 }], refusal: None },
+            FnCase { source: "scikit-learn class_likelihood_ratios docstring: (1.5, 0.75)", values: &[], arrays: &[FnArray { key: "y_true", dtype: "I64", rows: 5, cols: 0, data: &[0.0, 1.0, 0.0, 1.0, 0.0], texts: &[], shape: &[] }, FnArray { key: "y_pred", dtype: "I64", rows: 5, cols: 0, data: &[1.0, 1.0, 0.0, 0.0, 0.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "positive_likelihood_ratio", values: &[1.5], tolerance: 1e-09, text: None, dtype: None, shape: None }, FnExpect { name: "negative_likelihood_ratio", values: &[0.75], tolerance: 1e-09, text: None, dtype: None, shape: None }], refusal: None },
         ],
     },
     FunctionCase {
@@ -6296,7 +6910,8 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "zero_division", value: CaseValue::Str("never"), stage: "", text: "zero_division must be 'warn', 0.0, 1.0 or np.nan" }),
         twice: true,
         cases: &[
-            FnCase { source: "scikit-learn classification_report docstring data (y_true [0, 1, 2, 2, 2], y_pred [0, 0, 2, 2, 1]) with output_dict=True, by the definitions: class 0 precision 1/2 recall 1, class 1 zero, class 2 precision 1 recall 2/3 (f1 0.8); accuracy 3/5; macro and weighted averages over supports [1, 1, 3]", values: &[("output_dict", CaseValue::Bool(true))], arrays: &[FnArray { key: "y_true", dtype: "I64", rows: 5, cols: 0, data: &[0.0, 1.0, 2.0, 2.0, 2.0] }, FnArray { key: "y_pred", dtype: "I64", rows: 5, cols: 0, data: &[0.0, 0.0, 2.0, 2.0, 1.0] }], expect: &[FnExpect { name: "precision", values: &[0.5, 0.0, 1.0], tolerance: 1e-09 }, FnExpect { name: "recall", values: &[1.0, 0.0, 0.6666666666666666], tolerance: 1e-09 }, FnExpect { name: "f1_score", values: &[0.6666666666666666, 0.0, 0.8], tolerance: 1e-09 }, FnExpect { name: "support", values: &[1.0, 1.0, 3.0], tolerance: 0.0 }, FnExpect { name: "accuracy", values: &[0.6], tolerance: 1e-09 }, FnExpect { name: "macro_avg", values: &[0.5, 0.5555555555555555, 0.48888888888888893], tolerance: 1e-09 }, FnExpect { name: "weighted_avg", values: &[0.7, 0.6, 0.6133333333333334], tolerance: 1e-09 }, FnExpect { name: "support_total", values: &[5.0], tolerance: 0.0 }], refusal: None },
+            FnCase { source: "scikit-learn classification_report docstring data (y_true [0, 1, 2, 2, 2], y_pred [0, 0, 2, 2, 1]) with output_dict=True, by the definitions: class 0 precision 1/2 recall 1, class 1 zero, class 2 precision 1 recall 2/3 (f1 0.8); accuracy 3/5; macro and weighted averages over supports [1, 1, 3]", values: &[("output_dict", CaseValue::Bool(true))], arrays: &[FnArray { key: "y_true", dtype: "I64", rows: 5, cols: 0, data: &[0.0, 1.0, 2.0, 2.0, 2.0], texts: &[], shape: &[] }, FnArray { key: "y_pred", dtype: "I64", rows: 5, cols: 0, data: &[0.0, 0.0, 2.0, 2.0, 1.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "precision", values: &[0.5, 0.0, 1.0], tolerance: 1e-09, text: None, dtype: None, shape: None }, FnExpect { name: "recall", values: &[1.0, 0.0, 0.6666666666666666], tolerance: 1e-09, text: None, dtype: None, shape: None }, FnExpect { name: "f1_score", values: &[0.6666666666666666, 0.0, 0.8], tolerance: 1e-09, text: None, dtype: None, shape: None }, FnExpect { name: "support", values: &[1.0, 1.0, 3.0], tolerance: 0.0, text: None, dtype: None, shape: None }, FnExpect { name: "accuracy", values: &[0.6], tolerance: 1e-09, text: None, dtype: None, shape: None }, FnExpect { name: "macro_avg", values: &[0.5, 0.5555555555555555, 0.48888888888888893], tolerance: 1e-09, text: None, dtype: None, shape: None }, FnExpect { name: "weighted_avg", values: &[0.7, 0.6, 0.6133333333333334], tolerance: 1e-09, text: None, dtype: None, shape: None }, FnExpect { name: "support_total", values: &[5.0], tolerance: 0.0, text: None, dtype: None, shape: None }], refusal: None },
+            FnCase { source: "audit-p3-f1b: output_dict=False, the text the door formats (bindings/metrics_exp_cls_door.mojo:615-633: width max(1, 12, 2) = 12, digits 2), from the same values as the output_dict=True case; built in core (core/metrics_fn_cls.mojo `_report`); the `text` expectation is THE ONE LIST 'case text expectations'", values: &[], arrays: &[FnArray { key: "y_true", dtype: "I64", rows: 5, cols: 0, data: &[0.0, 1.0, 2.0, 2.0, 2.0], texts: &[], shape: &[] }, FnArray { key: "y_pred", dtype: "I64", rows: 5, cols: 0, data: &[0.0, 0.0, 2.0, 2.0, 1.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "report", values: &[], tolerance: 0.0, text: Some("              precision    recall  f1-score   support\n\n           0       0.50      1.00      0.67         1\n           1       0.00      0.00      0.00         1\n           2       1.00      0.67      0.80         3\n\n    accuracy                           0.60         5\n   macro avg       0.50      0.56      0.49         5\nweighted avg       0.70      0.60      0.61         5\n"), dtype: None, shape: None }], refusal: None },
         ],
     },
     FunctionCase {
@@ -6308,8 +6923,8 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "weights", value: CaseValue::Str("cubic"), stage: "", text: "weights must be None, 'linear' or 'quadratic'" }),
         twice: true,
         cases: &[
-            FnCase { source: "the definition: observed agreement 4/5, chance (2 x 3 + 2 x 1 + 1 x 1) / 25 = 9/25, kappa (0.8 - 0.36) / 0.64 = 0.6875", values: &[], arrays: &[FnArray { key: "y1", dtype: "I64", rows: 5, cols: 0, data: &[0.0, 1.0, 0.0, 2.0, 1.0] }, FnArray { key: "y2", dtype: "I64", rows: 5, cols: 0, data: &[0.0, 1.0, 0.0, 2.0, 0.0] }], expect: &[FnExpect { name: "score", values: &[0.6875], tolerance: 1e-09 }], refusal: None },
-            FnCase { source: "bindings/metrics_exp_cls_door.mojo:413-414 _kappa (weights' words)", values: &[("weights", CaseValue::Str("cubic"))], arrays: &[FnArray { key: "y1", dtype: "I64", rows: 5, cols: 0, data: &[0.0, 1.0, 0.0, 2.0, 1.0] }, FnArray { key: "y2", dtype: "I64", rows: 5, cols: 0, data: &[0.0, 1.0, 0.0, 2.0, 0.0] }], expect: &[], refusal: Some("weights must be None, 'linear' or 'quadratic'") },
+            FnCase { source: "the definition: observed agreement 4/5, chance (2 x 3 + 2 x 1 + 1 x 1) / 25 = 9/25, kappa (0.8 - 0.36) / 0.64 = 0.6875", values: &[], arrays: &[FnArray { key: "y1", dtype: "I64", rows: 5, cols: 0, data: &[0.0, 1.0, 0.0, 2.0, 1.0], texts: &[], shape: &[] }, FnArray { key: "y2", dtype: "I64", rows: 5, cols: 0, data: &[0.0, 1.0, 0.0, 2.0, 0.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "score", values: &[0.6875], tolerance: 1e-09, text: None, dtype: None, shape: None }], refusal: None },
+            FnCase { source: "bindings/metrics_exp_cls_door.mojo:413-414 _kappa (weights' words)", values: &[("weights", CaseValue::Str("cubic"))], arrays: &[FnArray { key: "y1", dtype: "I64", rows: 5, cols: 0, data: &[0.0, 1.0, 0.0, 2.0, 1.0], texts: &[], shape: &[] }, FnArray { key: "y2", dtype: "I64", rows: 5, cols: 0, data: &[0.0, 1.0, 0.0, 2.0, 0.0], texts: &[], shape: &[] }], expect: &[], refusal: Some("weights must be None, 'linear' or 'quadratic'") },
         ],
     },
     FunctionCase {
@@ -6321,7 +6936,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "beta", value: CaseValue::Bool(true), stage: "", text: "beta should be >=0 in the F-beta score" }),
         twice: true,
         cases: &[
-            FnCase { source: "scikit-learn fbeta_score docstring, beta=0.5, average='macro': 0.238... (class 0: 1.25 (2/3) / (1/6 + 1) = 0.714285714, the others 0)", values: &[("beta", CaseValue::Float(0.5)), ("average", CaseValue::Str("macro"))], arrays: &[FnArray { key: "y_true", dtype: "I64", rows: 6, cols: 0, data: &[0.0, 1.0, 2.0, 0.0, 1.0, 2.0] }, FnArray { key: "y_pred", dtype: "I64", rows: 6, cols: 0, data: &[0.0, 2.0, 1.0, 0.0, 0.0, 1.0] }], expect: &[FnExpect { name: "score", values: &[0.23809523809523808], tolerance: 1e-09 }], refusal: None },
+            FnCase { source: "scikit-learn fbeta_score docstring, beta=0.5, average='macro': 0.238... (class 0: 1.25 (2/3) / (1/6 + 1) = 0.714285714, the others 0)", values: &[("beta", CaseValue::Float(0.5)), ("average", CaseValue::Str("macro"))], arrays: &[FnArray { key: "y_true", dtype: "I64", rows: 6, cols: 0, data: &[0.0, 1.0, 2.0, 0.0, 1.0, 2.0], texts: &[], shape: &[] }, FnArray { key: "y_pred", dtype: "I64", rows: 6, cols: 0, data: &[0.0, 2.0, 1.0, 0.0, 0.0, 1.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "score", values: &[0.23809523809523808], tolerance: 1e-09, text: None, dtype: None, shape: None }], refusal: None },
         ],
     },
     FunctionCase {
@@ -6333,7 +6948,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "device", value: CaseValue::Str("tpu"), stage: "", text: "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'" }),
         twice: true,
         cases: &[
-            FnCase { source: "scikit-learn hamming_loss docstring: hamming_loss([1, 2, 3, 4], [2, 2, 3, 4]) == 0.25", values: &[], arrays: &[FnArray { key: "y_true", dtype: "I64", rows: 4, cols: 0, data: &[1.0, 2.0, 3.0, 4.0] }, FnArray { key: "y_pred", dtype: "I64", rows: 4, cols: 0, data: &[2.0, 2.0, 3.0, 4.0] }], expect: &[FnExpect { name: "loss", values: &[0.25], tolerance: 1e-09 }], refusal: None },
+            FnCase { source: "scikit-learn hamming_loss docstring: hamming_loss([1, 2, 3, 4], [2, 2, 3, 4]) == 0.25", values: &[], arrays: &[FnArray { key: "y_true", dtype: "I64", rows: 4, cols: 0, data: &[1.0, 2.0, 3.0, 4.0], texts: &[], shape: &[] }, FnArray { key: "y_pred", dtype: "I64", rows: 4, cols: 0, data: &[2.0, 2.0, 3.0, 4.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "loss", values: &[0.25], tolerance: 1e-09, text: None, dtype: None, shape: None }], refusal: None },
         ],
     },
     FunctionCase {
@@ -6345,7 +6960,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "average", value: CaseValue::Str("mean"), stage: "", text: "average has to be one of (None, 'micro', 'macro', 'weighted', 'samples', 'binary')" }),
         twice: true,
         cases: &[
-            FnCase { source: "the definition, average='binary' with pos_label 1: tp 2, fp 1, fn 0, tp / (tp + fp + fn) = 2/3", values: &[], arrays: &[FnArray { key: "y_true", dtype: "I64", rows: 3, cols: 0, data: &[0.0, 1.0, 1.0] }, FnArray { key: "y_pred", dtype: "I64", rows: 3, cols: 0, data: &[1.0, 1.0, 1.0] }], expect: &[FnExpect { name: "score", values: &[0.6666666666666666], tolerance: 1e-09 }], refusal: None },
+            FnCase { source: "the definition, average='binary' with pos_label 1: tp 2, fp 1, fn 0, tp / (tp + fp + fn) = 2/3", values: &[], arrays: &[FnArray { key: "y_true", dtype: "I64", rows: 3, cols: 0, data: &[0.0, 1.0, 1.0], texts: &[], shape: &[] }, FnArray { key: "y_pred", dtype: "I64", rows: 3, cols: 0, data: &[1.0, 1.0, 1.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "score", values: &[0.6666666666666666], tolerance: 1e-09, text: None, dtype: None, shape: None }], refusal: None },
         ],
     },
     FunctionCase {
@@ -6357,7 +6972,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "device", value: CaseValue::Str("tpu"), stage: "", text: "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'" }),
         twice: true,
         cases: &[
-            FnCase { source: "scikit-learn matthews_corrcoef docstring: -0.33...", values: &[], arrays: &[FnArray { key: "y_true", dtype: "I64", rows: 4, cols: 0, data: &[1.0, 1.0, 1.0, -1.0] }, FnArray { key: "y_pred", dtype: "I64", rows: 4, cols: 0, data: &[1.0, -1.0, 1.0, 1.0] }], expect: &[FnExpect { name: "score", values: &[-0.3333333333333333], tolerance: 1e-09 }], refusal: None },
+            FnCase { source: "scikit-learn matthews_corrcoef docstring: -0.33...", values: &[], arrays: &[FnArray { key: "y_true", dtype: "I64", rows: 4, cols: 0, data: &[1.0, 1.0, 1.0, -1.0], texts: &[], shape: &[] }, FnArray { key: "y_pred", dtype: "I64", rows: 4, cols: 0, data: &[1.0, -1.0, 1.0, 1.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "score", values: &[-0.3333333333333333], tolerance: 1e-09, text: None, dtype: None, shape: None }], refusal: None },
         ],
     },
     FunctionCase {
@@ -6369,7 +6984,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "device", value: CaseValue::Str("tpu"), stage: "", text: "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'" }),
         twice: true,
         cases: &[
-            FnCase { source: "scikit-learn multilabel_confusion_matrix docstring (the multiclass case; 'ant', 'bird', 'cat' coded 0, 1, 2 in their sorted order): [[[3, 1], [0, 2]], [[5, 0], [1, 0]], [[2, 1], [1, 2]]]", values: &[], arrays: &[FnArray { key: "y_true", dtype: "I64", rows: 6, cols: 0, data: &[2.0, 0.0, 2.0, 2.0, 0.0, 1.0] }, FnArray { key: "y_pred", dtype: "I64", rows: 6, cols: 0, data: &[0.0, 0.0, 2.0, 2.0, 0.0, 2.0] }], expect: &[FnExpect { name: "matrix", values: &[3.0, 1.0, 0.0, 2.0, 5.0, 0.0, 1.0, 0.0, 2.0, 1.0, 1.0, 2.0], tolerance: 0.0 }], refusal: None },
+            FnCase { source: "scikit-learn multilabel_confusion_matrix docstring (the multiclass case; 'ant', 'bird', 'cat' coded 0, 1, 2 in their sorted order): [[[3, 1], [0, 2]], [[5, 0], [1, 0]], [[2, 1], [1, 2]]]", values: &[], arrays: &[FnArray { key: "y_true", dtype: "I64", rows: 6, cols: 0, data: &[2.0, 0.0, 2.0, 2.0, 0.0, 1.0], texts: &[], shape: &[] }, FnArray { key: "y_pred", dtype: "I64", rows: 6, cols: 0, data: &[0.0, 0.0, 2.0, 2.0, 0.0, 2.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "matrix", values: &[3.0, 1.0, 0.0, 2.0, 5.0, 0.0, 1.0, 0.0, 2.0, 1.0, 1.0, 2.0], tolerance: 0.0, text: None, dtype: None, shape: None }], refusal: None },
         ],
     },
     FunctionCase {
@@ -6381,7 +6996,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "beta", value: CaseValue::Str("1"), stage: "", text: "beta should be >=0 in the F-beta score" }),
         twice: true,
         cases: &[
-            FnCase { source: "scikit-learn precision_recall_fscore_support docstring, average='macro' (cat, dog, pig coded 0, 1, 2): (0.222..., 0.333..., 0.266..., None)", values: &[("average", CaseValue::Str("macro"))], arrays: &[FnArray { key: "y_true", dtype: "I64", rows: 6, cols: 0, data: &[0.0, 1.0, 2.0, 0.0, 1.0, 2.0] }, FnArray { key: "y_pred", dtype: "I64", rows: 6, cols: 0, data: &[0.0, 2.0, 1.0, 0.0, 0.0, 1.0] }], expect: &[FnExpect { name: "precision", values: &[0.2222222222222222], tolerance: 1e-09 }, FnExpect { name: "recall", values: &[0.3333333333333333], tolerance: 1e-09 }, FnExpect { name: "fbeta_score", values: &[0.26666666666666666], tolerance: 1e-09 }], refusal: None },
+            FnCase { source: "scikit-learn precision_recall_fscore_support docstring, average='macro' (cat, dog, pig coded 0, 1, 2): (0.222..., 0.333..., 0.266..., None)", values: &[("average", CaseValue::Str("macro"))], arrays: &[FnArray { key: "y_true", dtype: "I64", rows: 6, cols: 0, data: &[0.0, 1.0, 2.0, 0.0, 1.0, 2.0], texts: &[], shape: &[] }, FnArray { key: "y_pred", dtype: "I64", rows: 6, cols: 0, data: &[0.0, 2.0, 1.0, 0.0, 0.0, 1.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "precision", values: &[0.2222222222222222], tolerance: 1e-09, text: None, dtype: None, shape: None }, FnExpect { name: "recall", values: &[0.3333333333333333], tolerance: 1e-09, text: None, dtype: None, shape: None }, FnExpect { name: "fbeta_score", values: &[0.26666666666666666], tolerance: 1e-09, text: None, dtype: None, shape: None }], refusal: None },
         ],
     },
     FunctionCase {
@@ -6393,8 +7008,8 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "normalize", value: CaseValue::Str("yes"), stage: "", text: "normalize must be a bool" }),
         twice: true,
         cases: &[
-            FnCase { source: "scikit-learn zero_one_loss docstring: zero_one_loss([1, 2, 3, 4], [2, 2, 3, 4]) == 0.25", values: &[], arrays: &[FnArray { key: "y_true", dtype: "I64", rows: 4, cols: 0, data: &[1.0, 2.0, 3.0, 4.0] }, FnArray { key: "y_pred", dtype: "I64", rows: 4, cols: 0, data: &[2.0, 2.0, 3.0, 4.0] }], expect: &[FnExpect { name: "loss", values: &[0.25], tolerance: 1e-09 }], refusal: None },
-            FnCase { source: "scikit-learn zero_one_loss docstring: normalize=False answers 1", values: &[("normalize", CaseValue::Bool(false))], arrays: &[FnArray { key: "y_true", dtype: "I64", rows: 4, cols: 0, data: &[1.0, 2.0, 3.0, 4.0] }, FnArray { key: "y_pred", dtype: "I64", rows: 4, cols: 0, data: &[2.0, 2.0, 3.0, 4.0] }], expect: &[FnExpect { name: "loss", values: &[1.0], tolerance: 0.0 }], refusal: None },
+            FnCase { source: "scikit-learn zero_one_loss docstring: zero_one_loss([1, 2, 3, 4], [2, 2, 3, 4]) == 0.25", values: &[], arrays: &[FnArray { key: "y_true", dtype: "I64", rows: 4, cols: 0, data: &[1.0, 2.0, 3.0, 4.0], texts: &[], shape: &[] }, FnArray { key: "y_pred", dtype: "I64", rows: 4, cols: 0, data: &[2.0, 2.0, 3.0, 4.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "loss", values: &[0.25], tolerance: 1e-09, text: None, dtype: None, shape: None }], refusal: None },
+            FnCase { source: "scikit-learn zero_one_loss docstring: normalize=False answers 1", values: &[("normalize", CaseValue::Bool(false))], arrays: &[FnArray { key: "y_true", dtype: "I64", rows: 4, cols: 0, data: &[1.0, 2.0, 3.0, 4.0], texts: &[], shape: &[] }, FnArray { key: "y_pred", dtype: "I64", rows: 4, cols: 0, data: &[2.0, 2.0, 3.0, 4.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "loss", values: &[1.0], tolerance: 0.0, text: None, dtype: None, shape: None }], refusal: None },
         ],
     },
     FunctionCase {
@@ -6406,8 +7021,8 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "average", value: CaseValue::Str("binary"), stage: "", text: "average has to be one of (None, 'micro', 'macro', 'weighted', 'samples')" }),
         twice: true,
         cases: &[
-            FnCase { source: "audit-p3-f1b (the lane refused a float pos_label; the door compares it with ==): scikit-learn's docstring data, scores down 0.8 (1), 0.4 (0), 0.35 (1): 0.5 * 1 + 0.5 * 2/3 = 5/6", values: &[("pos_label", CaseValue::Float(1.0))], arrays: &[FnArray { key: "y_true", dtype: "I64", rows: 4, cols: 0, data: &[0.0, 0.0, 1.0, 1.0] }, FnArray { key: "y_score", dtype: "F32", rows: 4, cols: 0, data: &[0.1, 0.4, 0.35, 0.8] }], expect: &[FnExpect { name: "score", values: &[0.8333333333333334], tolerance: 1e-06 }], refusal: None },
-            FnCase { source: "scikit-learn average_precision_score docstring: 0.83...", values: &[], arrays: &[FnArray { key: "y_true", dtype: "I64", rows: 4, cols: 0, data: &[0.0, 0.0, 1.0, 1.0] }, FnArray { key: "y_score", dtype: "F32", rows: 4, cols: 0, data: &[0.1, 0.4, 0.35, 0.8] }], expect: &[FnExpect { name: "score", values: &[0.8333333333333333], tolerance: 1e-06 }], refusal: None },
+            FnCase { source: "audit-p3-f1b (the lane refused a float pos_label; the door compares it with ==): scikit-learn's docstring data, scores down 0.8 (1), 0.4 (0), 0.35 (1): 0.5 * 1 + 0.5 * 2/3 = 5/6", values: &[("pos_label", CaseValue::Float(1.0))], arrays: &[FnArray { key: "y_true", dtype: "I64", rows: 4, cols: 0, data: &[0.0, 0.0, 1.0, 1.0], texts: &[], shape: &[] }, FnArray { key: "y_score", dtype: "F32", rows: 4, cols: 0, data: &[0.1, 0.4, 0.35, 0.8], texts: &[], shape: &[] }], expect: &[FnExpect { name: "score", values: &[0.8333333333333334], tolerance: 1e-06, text: None, dtype: None, shape: None }], refusal: None },
+            FnCase { source: "scikit-learn average_precision_score docstring: 0.83...", values: &[], arrays: &[FnArray { key: "y_true", dtype: "I64", rows: 4, cols: 0, data: &[0.0, 0.0, 1.0, 1.0], texts: &[], shape: &[] }, FnArray { key: "y_score", dtype: "F32", rows: 4, cols: 0, data: &[0.1, 0.4, 0.35, 0.8], texts: &[], shape: &[] }], expect: &[FnExpect { name: "score", values: &[0.8333333333333333], tolerance: 1e-06, text: None, dtype: None, shape: None }], refusal: None },
         ],
     },
     FunctionCase {
@@ -6419,7 +7034,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "k", value: CaseValue::Float(1.5), stage: "", text: "k must be a positive integer" }),
         twice: true,
         cases: &[
-            FnCase { source: "scikit-learn top_k_accuracy_score docstring, k=2: 0.75", values: &[], arrays: &[FnArray { key: "y_true", dtype: "I64", rows: 4, cols: 0, data: &[0.0, 1.0, 2.0, 2.0] }, FnArray { key: "y_score", dtype: "F32", rows: 4, cols: 3, data: &[0.5, 0.2, 0.2, 0.3, 0.4, 0.2, 0.2, 0.4, 0.3, 0.7, 0.2, 0.1] }], expect: &[FnExpect { name: "score", values: &[0.75], tolerance: 1e-09 }], refusal: None },
+            FnCase { source: "scikit-learn top_k_accuracy_score docstring, k=2: 0.75", values: &[], arrays: &[FnArray { key: "y_true", dtype: "I64", rows: 4, cols: 0, data: &[0.0, 1.0, 2.0, 2.0], texts: &[], shape: &[] }, FnArray { key: "y_score", dtype: "F32", rows: 4, cols: 3, data: &[0.5, 0.2, 0.2, 0.3, 0.4, 0.2, 0.2, 0.4, 0.3, 0.7, 0.2, 0.1], texts: &[], shape: &[] }], expect: &[FnExpect { name: "score", values: &[0.75], tolerance: 1e-09, text: None, dtype: None, shape: None }], refusal: None },
         ],
     },
     FunctionCase {
@@ -6431,7 +7046,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "pos_label", value: CaseValue::Float(1.0), stage: "", text: "TypeError: pos_label must contain only strings or only integers; floating labels, missing labels and mixed types are unsupported" }),
         twice: true,
         cases: &[
-            FnCase { source: "scikit-learn brier_score_loss docstring: 0.0375 (the mean of 0.01, 0.01, 0.04, 0.09)", values: &[], arrays: &[FnArray { key: "y_true", dtype: "I64", rows: 4, cols: 0, data: &[0.0, 1.0, 1.0, 0.0] }, FnArray { key: "y_proba", dtype: "F32", rows: 4, cols: 0, data: &[0.1, 0.9, 0.8, 0.3] }], expect: &[FnExpect { name: "loss", values: &[0.0375], tolerance: 1e-06 }], refusal: None },
+            FnCase { source: "scikit-learn brier_score_loss docstring: 0.0375 (the mean of 0.01, 0.01, 0.04, 0.09)", values: &[], arrays: &[FnArray { key: "y_true", dtype: "I64", rows: 4, cols: 0, data: &[0.0, 1.0, 1.0, 0.0], texts: &[], shape: &[] }, FnArray { key: "y_proba", dtype: "F32", rows: 4, cols: 0, data: &[0.1, 0.9, 0.8, 0.3], texts: &[], shape: &[] }], expect: &[FnExpect { name: "loss", values: &[0.0375], tolerance: 1e-06, text: None, dtype: None, shape: None }], refusal: None },
         ],
     },
     FunctionCase {
@@ -6443,7 +7058,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "device", value: CaseValue::Str("tpu"), stage: "", text: "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'" }),
         twice: true,
         cases: &[
-            FnCase { source: "the definition on the brier case: 1 - 0.0375 / 0.25 (the prevalence 0.5 scores 0.25)", values: &[], arrays: &[FnArray { key: "y_true", dtype: "I64", rows: 4, cols: 0, data: &[0.0, 1.0, 1.0, 0.0] }, FnArray { key: "y_proba", dtype: "F32", rows: 4, cols: 0, data: &[0.1, 0.9, 0.8, 0.3] }], expect: &[FnExpect { name: "score", values: &[0.85], tolerance: 1e-05 }], refusal: None },
+            FnCase { source: "the definition on the brier case: 1 - 0.0375 / 0.25 (the prevalence 0.5 scores 0.25)", values: &[], arrays: &[FnArray { key: "y_true", dtype: "I64", rows: 4, cols: 0, data: &[0.0, 1.0, 1.0, 0.0], texts: &[], shape: &[] }, FnArray { key: "y_proba", dtype: "F32", rows: 4, cols: 0, data: &[0.1, 0.9, 0.8, 0.3], texts: &[], shape: &[] }], expect: &[FnExpect { name: "score", values: &[0.85], tolerance: 1e-05, text: None, dtype: None, shape: None }], refusal: None },
         ],
     },
     FunctionCase {
@@ -6455,7 +7070,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "device", value: CaseValue::Str("tpu"), stage: "", text: "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'" }),
         twice: true,
         cases: &[
-            FnCase { source: "the definition on the brier case: 1 - (-(ln 0.9 + ln 0.9 + ln 0.8 + ln 0.7) / 4) / ln 2 = 1 - 0.197634882 / 0.693147181", values: &[], arrays: &[FnArray { key: "y_true", dtype: "I64", rows: 4, cols: 0, data: &[0.0, 1.0, 1.0, 0.0] }, FnArray { key: "y_proba", dtype: "F32", rows: 4, cols: 0, data: &[0.1, 0.9, 0.8, 0.3] }], expect: &[FnExpect { name: "score", values: &[0.714873205], tolerance: 1e-05 }], refusal: None },
+            FnCase { source: "the definition on the brier case: 1 - (-(ln 0.9 + ln 0.9 + ln 0.8 + ln 0.7) / 4) / ln 2 = 1 - 0.197634882 / 0.693147181", values: &[], arrays: &[FnArray { key: "y_true", dtype: "I64", rows: 4, cols: 0, data: &[0.0, 1.0, 1.0, 0.0], texts: &[], shape: &[] }, FnArray { key: "y_proba", dtype: "F32", rows: 4, cols: 0, data: &[0.1, 0.9, 0.8, 0.3], texts: &[], shape: &[] }], expect: &[FnExpect { name: "score", values: &[0.714873205], tolerance: 1e-05, text: None, dtype: None, shape: None }], refusal: None },
         ],
     },
     FunctionCase {
@@ -6467,7 +7082,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "device", value: CaseValue::Str("tpu"), stage: "", text: "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'" }),
         twice: true,
         cases: &[
-            FnCase { source: "scikit-learn hinge_loss docstring data: margins 2.18, 2.36, 0.09; losses 0, 0, 0.91; mean 0.30333", values: &[], arrays: &[FnArray { key: "y_true", dtype: "I64", rows: 3, cols: 0, data: &[-1.0, 1.0, 1.0] }, FnArray { key: "pred_decision", dtype: "F32", rows: 3, cols: 0, data: &[-2.18, 2.36, 0.09] }], expect: &[FnExpect { name: "loss", values: &[0.30333333333333334], tolerance: 1e-06 }], refusal: None },
+            FnCase { source: "scikit-learn hinge_loss docstring data: margins 2.18, 2.36, 0.09; losses 0, 0, 0.91; mean 0.30333", values: &[], arrays: &[FnArray { key: "y_true", dtype: "I64", rows: 3, cols: 0, data: &[-1.0, 1.0, 1.0], texts: &[], shape: &[] }, FnArray { key: "pred_decision", dtype: "F32", rows: 3, cols: 0, data: &[-2.18, 2.36, 0.09], texts: &[], shape: &[] }], expect: &[FnExpect { name: "loss", values: &[0.30333333333333334], tolerance: 1e-06, text: None, dtype: None, shape: None }], refusal: None },
         ],
     },
     FunctionCase {
@@ -6479,7 +7094,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "average_method", value: CaseValue::Str("mean"), stage: "", text: "'average_method' must be 'min', 'geometric', 'arithmetic', or 'max'" }),
         twice: true,
         cases: &[
-            FnCase { source: "scikit-learn adjusted_mutual_info_score docstring: adjusted_mutual_info_score([0, 0, 1, 1], [0, 0, 1, 1]) == 1.0", values: &[], arrays: &[FnArray { key: "labels_true", dtype: "I64", rows: 4, cols: 0, data: &[0.0, 0.0, 1.0, 1.0] }, FnArray { key: "labels_pred", dtype: "I64", rows: 4, cols: 0, data: &[0.0, 0.0, 1.0, 1.0] }], expect: &[FnExpect { name: "score", values: &[1.0], tolerance: 1e-06 }], refusal: None },
+            FnCase { source: "scikit-learn adjusted_mutual_info_score docstring: adjusted_mutual_info_score([0, 0, 1, 1], [0, 0, 1, 1]) == 1.0", values: &[], arrays: &[FnArray { key: "labels_true", dtype: "I64", rows: 4, cols: 0, data: &[0.0, 0.0, 1.0, 1.0], texts: &[], shape: &[] }, FnArray { key: "labels_pred", dtype: "I64", rows: 4, cols: 0, data: &[0.0, 0.0, 1.0, 1.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "score", values: &[1.0], tolerance: 1e-06, text: None, dtype: None, shape: None }], refusal: None },
         ],
     },
     FunctionCase {
@@ -6491,7 +7106,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "device", value: CaseValue::Str("tpu"), stage: "", text: "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'" }),
         twice: true,
         cases: &[
-            FnCase { source: "the definition on X = [0, 1, 10, 11], labels [0, 0, 1, 1]: between dispersion 2 x 25 + 2 x 25 = 100 over k - 1 = 1, within 4 x 0.25 = 1 over n - k = 2: 200", values: &[], arrays: &[FnArray { key: "X", dtype: "F32", rows: 4, cols: 1, data: &[0.0, 1.0, 10.0, 11.0] }, FnArray { key: "labels", dtype: "I64", rows: 4, cols: 0, data: &[0.0, 0.0, 1.0, 1.0] }], expect: &[FnExpect { name: "score", values: &[200.0], tolerance: 0.001 }], refusal: None },
+            FnCase { source: "the definition on X = [0, 1, 10, 11], labels [0, 0, 1, 1]: between dispersion 2 x 25 + 2 x 25 = 100 over k - 1 = 1, within 4 x 0.25 = 1 over n - k = 2: 200", values: &[], arrays: &[FnArray { key: "X", dtype: "F32", rows: 4, cols: 1, data: &[0.0, 1.0, 10.0, 11.0], texts: &[], shape: &[] }, FnArray { key: "labels", dtype: "I64", rows: 4, cols: 0, data: &[0.0, 0.0, 1.0, 1.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "score", values: &[200.0], tolerance: 0.001, text: None, dtype: None, shape: None }], refusal: None },
         ],
     },
     FunctionCase {
@@ -6503,7 +7118,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "sparse", value: CaseValue::Bool(true), stage: "", text: "NotImplementedError: mojolearn contingency_matrix: sparse=True is NOT IMPLEMENTED; this package has no sparse matrix type (metrics/NOT_IMPLEMENTED.tsv)" }),
         twice: true,
         cases: &[
-            FnCase { source: "the definition: labels_true [0, 0, 1, 1], labels_pred [0, 1, 1, 1] count [[1, 1], [0, 2]]", values: &[], arrays: &[FnArray { key: "labels_true", dtype: "I64", rows: 4, cols: 0, data: &[0.0, 0.0, 1.0, 1.0] }, FnArray { key: "labels_pred", dtype: "I64", rows: 4, cols: 0, data: &[0.0, 1.0, 1.0, 1.0] }], expect: &[FnExpect { name: "matrix", values: &[1.0, 1.0, 0.0, 2.0], tolerance: 0.0 }], refusal: None },
+            FnCase { source: "the definition: labels_true [0, 0, 1, 1], labels_pred [0, 1, 1, 1] count [[1, 1], [0, 2]]", values: &[], arrays: &[FnArray { key: "labels_true", dtype: "I64", rows: 4, cols: 0, data: &[0.0, 0.0, 1.0, 1.0], texts: &[], shape: &[] }, FnArray { key: "labels_pred", dtype: "I64", rows: 4, cols: 0, data: &[0.0, 1.0, 1.0, 1.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "matrix", values: &[1.0, 1.0, 0.0, 2.0], tolerance: 0.0, text: None, dtype: None, shape: None }], refusal: None },
         ],
     },
     FunctionCase {
@@ -6515,7 +7130,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "device", value: CaseValue::Str("tpu"), stage: "", text: "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'" }),
         twice: true,
         cases: &[
-            FnCase { source: "the definition on X = [0, 1, 10, 11], labels [0, 0, 1, 1]: scatters 0.5 and 0.5, centroid distance 10: (0.5 + 0.5) / 10 = 0.1", values: &[], arrays: &[FnArray { key: "X", dtype: "F32", rows: 4, cols: 1, data: &[0.0, 1.0, 10.0, 11.0] }, FnArray { key: "labels", dtype: "I64", rows: 4, cols: 0, data: &[0.0, 0.0, 1.0, 1.0] }], expect: &[FnExpect { name: "score", values: &[0.1], tolerance: 1e-06 }], refusal: None },
+            FnCase { source: "the definition on X = [0, 1, 10, 11], labels [0, 0, 1, 1]: scatters 0.5 and 0.5, centroid distance 10: (0.5 + 0.5) / 10 = 0.1", values: &[], arrays: &[FnArray { key: "X", dtype: "F32", rows: 4, cols: 1, data: &[0.0, 1.0, 10.0, 11.0], texts: &[], shape: &[] }, FnArray { key: "labels", dtype: "I64", rows: 4, cols: 0, data: &[0.0, 0.0, 1.0, 1.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "score", values: &[0.1], tolerance: 1e-06, text: None, dtype: None, shape: None }], refusal: None },
         ],
     },
     FunctionCase {
@@ -6527,7 +7142,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "average_method", value: CaseValue::Str("mean"), stage: "", text: "'average_method' must be 'min', 'geometric', 'arithmetic', or 'max'" }),
         twice: true,
         cases: &[
-            FnCase { source: "scikit-learn normalized_mutual_info_score docstring: normalized_mutual_info_score([0, 0, 1, 1], [0, 0, 1, 1]) == 1.0", values: &[], arrays: &[FnArray { key: "labels_true", dtype: "I64", rows: 4, cols: 0, data: &[0.0, 0.0, 1.0, 1.0] }, FnArray { key: "labels_pred", dtype: "I64", rows: 4, cols: 0, data: &[0.0, 0.0, 1.0, 1.0] }], expect: &[FnExpect { name: "score", values: &[1.0], tolerance: 1e-06 }], refusal: None },
+            FnCase { source: "scikit-learn normalized_mutual_info_score docstring: normalized_mutual_info_score([0, 0, 1, 1], [0, 0, 1, 1]) == 1.0", values: &[], arrays: &[FnArray { key: "labels_true", dtype: "I64", rows: 4, cols: 0, data: &[0.0, 0.0, 1.0, 1.0], texts: &[], shape: &[] }, FnArray { key: "labels_pred", dtype: "I64", rows: 4, cols: 0, data: &[0.0, 0.0, 1.0, 1.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "score", values: &[1.0], tolerance: 1e-06, text: None, dtype: None, shape: None }], refusal: None },
         ],
     },
     FunctionCase {
@@ -6539,7 +7154,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "device", value: CaseValue::Str("tpu"), stage: "", text: "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'" }),
         twice: true,
         cases: &[
-            FnCase { source: "scikit-learn pair_confusion_matrix docstring: pair_confusion_matrix([0, 0, 1, 2], [0, 0, 1, 1]) == [[8, 2], [0, 2]]", values: &[], arrays: &[FnArray { key: "labels_true", dtype: "I64", rows: 4, cols: 0, data: &[0.0, 0.0, 1.0, 2.0] }, FnArray { key: "labels_pred", dtype: "I64", rows: 4, cols: 0, data: &[0.0, 0.0, 1.0, 1.0] }], expect: &[FnExpect { name: "matrix", values: &[8.0, 2.0, 0.0, 2.0], tolerance: 0.0 }], refusal: None },
+            FnCase { source: "scikit-learn pair_confusion_matrix docstring: pair_confusion_matrix([0, 0, 1, 2], [0, 0, 1, 1]) == [[8, 2], [0, 2]]", values: &[], arrays: &[FnArray { key: "labels_true", dtype: "I64", rows: 4, cols: 0, data: &[0.0, 0.0, 1.0, 2.0], texts: &[], shape: &[] }, FnArray { key: "labels_pred", dtype: "I64", rows: 4, cols: 0, data: &[0.0, 0.0, 1.0, 1.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "matrix", values: &[8.0, 2.0, 0.0, 2.0], tolerance: 0.0, text: None, dtype: None, shape: None }], refusal: None },
         ],
     },
     FunctionCase {
@@ -6551,8 +7166,8 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "device", value: CaseValue::Str("tpu"), stage: "", text: "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'" }),
         twice: true,
         cases: &[
-            FnCase { source: "bindings/msel_cv_door.mojo:1032-1035 (no estimator with cv None)", values: &[], arrays: &[FnArray { key: "X", dtype: "F32", rows: 4, cols: 2, data: &[0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0] }, FnArray { key: "y", dtype: "F32", rows: 4, cols: 0, data: &[0.0, 1.0, 0.0, 1.0] }], expect: &[], refusal: Some("split_descriptor: the default folds are stratified for a classifier and plain KFold otherwise, so estimator is required when cv is None or an integer (pass the estimator cross_val_score was given)") },
-            FnCase { source: "bindings/msel_cv_door.mojo:175-187 (audit p3-f8: a float cv is no int and no splitter: msel_fold_source's words, not check_cv's)", values: &[("cv", CaseValue::Float(2.5))], arrays: &[FnArray { key: "X", dtype: "F32", rows: 4, cols: 2, data: &[0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0] }, FnArray { key: "y", dtype: "F32", rows: 4, cols: 0, data: &[0.0, 1.0, 0.0, 1.0] }], expect: &[], refusal: Some("TypeError: Python fold iterator callbacks are not accepted; provide native splitters or explicit list/tuple index pairs") },
+            FnCase { source: "bindings/msel_cv_door.mojo:1032-1035 (no estimator with cv None)", values: &[], arrays: &[FnArray { key: "X", dtype: "F32", rows: 4, cols: 2, data: &[0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0], texts: &[], shape: &[] }, FnArray { key: "y", dtype: "F32", rows: 4, cols: 0, data: &[0.0, 1.0, 0.0, 1.0], texts: &[], shape: &[] }], expect: &[], refusal: Some("split_descriptor: the default folds are stratified for a classifier and plain KFold otherwise, so estimator is required when cv is None or an integer (pass the estimator cross_val_score was given)") },
+            FnCase { source: "bindings/msel_cv_door.mojo:175-187 (audit p3-f8: a float cv is no int and no splitter: msel_fold_source's words, not check_cv's)", values: &[("cv", CaseValue::Float(2.5))], arrays: &[FnArray { key: "X", dtype: "F32", rows: 4, cols: 2, data: &[0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0], texts: &[], shape: &[] }, FnArray { key: "y", dtype: "F32", rows: 4, cols: 0, data: &[0.0, 1.0, 0.0, 1.0], texts: &[], shape: &[] }], expect: &[], refusal: Some("TypeError: Python fold iterator callbacks are not accepted; provide native splitters or explicit list/tuple index pairs") },
         ],
     },
     FunctionCase {
@@ -6564,9 +7179,9 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "n_splits", value: CaseValue::Int(1), stage: "", text: "cv must specify at least two folds" }),
         twice: true,
         cases: &[
-            FnCase { source: "checks/oracle_fixtures/model_selection/KFold.oracle case n10_k3 (the default folds of a non-classifier are KFold's unshuffled blocks: model_selection.py:216-218)", values: &[("n_splits", CaseValue::Int(3))], arrays: &[FnArray { key: "y", dtype: "F64", rows: 10, cols: 0, data: &[0.5, 1.5, 2.5, 3.5, 4.5, 5.5, 6.5, 7.5, 8.5, 9.5] }], expect: &[FnExpect { name: "train", values: &[4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 0.0, 1.0, 2.0, 3.0, 7.0, 8.0, 9.0, 0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0], tolerance: 0.0 }, FnExpect { name: "train_ends", values: &[6.0, 13.0, 20.0], tolerance: 0.0 }, FnExpect { name: "test", values: &[0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0], tolerance: 0.0 }, FnExpect { name: "test_ends", values: &[4.0, 7.0, 10.0], tolerance: 0.0 }], refusal: None },
-            FnCase { source: "bindings/msel_split_door.mojo:535-536 (msel_default_folds: more folds than samples)", values: &[("n_splits", CaseValue::Int(11))], arrays: &[FnArray { key: "y", dtype: "I64", rows: 10, cols: 0, data: &[0.0, 1.0, 0.0, 1.0, 0.0, 1.0, 0.0, 1.0, 0.0, 1.0] }], expect: &[], refusal: Some("cv cannot exceed the number of samples") },
-            FnCase { source: "bindings/msel_split_door.mojo:533-534 (audit p3-f8: a bool n_splits)", values: &[("n_splits", CaseValue::Bool(true))], arrays: &[FnArray { key: "y", dtype: "I64", rows: 4, cols: 0, data: &[0.0, 1.0, 0.0, 1.0] }], expect: &[], refusal: Some("cv must specify at least two folds") },
+            FnCase { source: "checks/oracle_fixtures/model_selection/KFold.oracle case n10_k3 (the default folds of a non-classifier are KFold's unshuffled blocks: model_selection.py:216-218)", values: &[("n_splits", CaseValue::Int(3))], arrays: &[FnArray { key: "y", dtype: "F64", rows: 10, cols: 0, data: &[0.5, 1.5, 2.5, 3.5, 4.5, 5.5, 6.5, 7.5, 8.5, 9.5], texts: &[], shape: &[] }], expect: &[FnExpect { name: "train", values: &[4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 0.0, 1.0, 2.0, 3.0, 7.0, 8.0, 9.0, 0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0], tolerance: 0.0, text: None, dtype: None, shape: None }, FnExpect { name: "train_ends", values: &[6.0, 13.0, 20.0], tolerance: 0.0, text: None, dtype: None, shape: None }, FnExpect { name: "test", values: &[0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0], tolerance: 0.0, text: None, dtype: None, shape: None }, FnExpect { name: "test_ends", values: &[4.0, 7.0, 10.0], tolerance: 0.0, text: None, dtype: None, shape: None }], refusal: None },
+            FnCase { source: "bindings/msel_split_door.mojo:535-536 (msel_default_folds: more folds than samples)", values: &[("n_splits", CaseValue::Int(11))], arrays: &[FnArray { key: "y", dtype: "I64", rows: 10, cols: 0, data: &[0.0, 1.0, 0.0, 1.0, 0.0, 1.0, 0.0, 1.0, 0.0, 1.0], texts: &[], shape: &[] }], expect: &[], refusal: Some("cv cannot exceed the number of samples") },
+            FnCase { source: "bindings/msel_split_door.mojo:533-534 (audit p3-f8: a bool n_splits)", values: &[("n_splits", CaseValue::Bool(true))], arrays: &[FnArray { key: "y", dtype: "I64", rows: 4, cols: 0, data: &[0.0, 1.0, 0.0, 1.0], texts: &[], shape: &[] }], expect: &[], refusal: Some("cv must specify at least two folds") },
         ],
     },
     FunctionCase {
@@ -6593,10 +7208,12 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "device", value: CaseValue::Str("tpu"), stage: "", text: "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'" }),
         twice: true,
         cases: &[
-            FnCase { source: "bindings/msel_split_door.mojo:1490-1491 (stratify with shuffle=False)", values: &[("shuffle", CaseValue::Bool(false))], arrays: &[FnArray { key: "arrays", dtype: "F64", rows: 4, cols: 0, data: &[0.0, 1.0, 2.0, 3.0] }, FnArray { key: "stratify", dtype: "I64", rows: 4, cols: 0, data: &[0.0, 1.0, 0.0, 1.0] }], expect: &[], refusal: Some("Stratified train/test split is not implemented for shuffle=False") },
-            FnCase { source: "core/msel_split_plan_run.mojo:1246-1249 (`msel_shuffle_sizes_run`, the door's body through `msel_sizes_of`, bindings/msel_split_door.mojo:1484; audit p3-f8)", values: &[("test_size", CaseValue::Float(1.5))], arrays: &[FnArray { key: "arrays", dtype: "F64", rows: 4, cols: 0, data: &[0.0, 1.0, 2.0, 3.0] }], expect: &[], refusal: Some("test_size=1.5 should be either positive and smaller than the number of samples 4 or a float in the (0, 1) range") },
+            FnCase { source: "checks/oracle_fixtures/model_selection/train_test_split.oracle case real_test (N 37, test_size 0.3: n_train 25, n_test 12) and bindings/msel_split_door.mojo:1489-1493 (shuffle=False: the leading rows train, the next rows test)", values: &[("test_size", CaseValue::Float(0.3)), ("shuffle", CaseValue::Bool(false))], arrays: &[FnArray { key: "arrays", dtype: "F64", rows: 37, cols: 0, data: &[0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0, 12.0, 13.0, 14.0, 15.0, 16.0, 17.0, 18.0, 19.0, 20.0, 21.0, 22.0, 23.0, 24.0, 25.0, 26.0, 27.0, 28.0, 29.0, 30.0, 31.0, 32.0, 33.0, 34.0, 35.0, 36.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "arrays_train_0", values: &[0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0, 12.0, 13.0, 14.0, 15.0, 16.0, 17.0, 18.0, 19.0, 20.0, 21.0, 22.0, 23.0, 24.0], tolerance: 0.0, text: None, dtype: Some("F64"), shape: None }, FnExpect { name: "arrays_test_0", values: &[25.0, 26.0, 27.0, 28.0, 29.0, 30.0, 31.0, 32.0, 33.0, 34.0, 35.0, 36.0], tolerance: 0.0, text: None, dtype: Some("F64"), shape: None }], refusal: None },
+            FnCase { source: "bindings/msel_split_door.mojo:1490-1491 (stratify with shuffle=False)", values: &[("shuffle", CaseValue::Bool(false))], arrays: &[FnArray { key: "arrays", dtype: "F64", rows: 4, cols: 0, data: &[0.0, 1.0, 2.0, 3.0], texts: &[], shape: &[] }, FnArray { key: "stratify", dtype: "I64", rows: 4, cols: 0, data: &[0.0, 1.0, 0.0, 1.0], texts: &[], shape: &[] }], expect: &[], refusal: Some("Stratified train/test split is not implemented for shuffle=False") },
+            FnCase { source: "core/msel_split_plan_run.mojo:1246-1249 (`msel_shuffle_sizes_run`, the door's body through `msel_sizes_of`, bindings/msel_split_door.mojo:1484; audit p3-f8)", values: &[("test_size", CaseValue::Float(1.5))], arrays: &[FnArray { key: "arrays", dtype: "F64", rows: 4, cols: 0, data: &[0.0, 1.0, 2.0, 3.0], texts: &[], shape: &[] }], expect: &[], refusal: Some("test_size=1.5 should be either positive and smaller than the number of samples 4 or a float in the (0, 1) range") },
+            FnCase { source: "bindings/msel_split_door.mojo:1489-1493 (shuffle=False: the leading n_train rows, then n_test; an int test_size is the row count, core/msel_split_plan_run.mojo:1265-1272; audit p3-f8: y's pieces with X's rows)", values: &[("test_size", CaseValue::Int(2)), ("shuffle", CaseValue::Bool(false))], arrays: &[FnArray { key: "arrays", dtype: "F64", rows: 6, cols: 2, data: &[0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0], texts: &[], shape: &[] }, FnArray { key: "arrays", dtype: "I64", rows: 6, cols: 0, data: &[10.0, 11.0, 12.0, 13.0, 14.0, 15.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "arrays_train_0", values: &[0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0], tolerance: 0.0, text: None, dtype: Some("F64"), shape: Some(&[4, 2]) }, FnExpect { name: "arrays_test_0", values: &[8.0, 9.0, 10.0, 11.0], tolerance: 0.0, text: None, dtype: Some("F64"), shape: Some(&[2, 2]) }, FnExpect { name: "arrays_train_1", values: &[10.0, 11.0, 12.0, 13.0], tolerance: 0.0, text: None, dtype: Some("I64"), shape: Some(&[4]) }, FnExpect { name: "arrays_test_1", values: &[14.0, 15.0], tolerance: 0.0, text: None, dtype: Some("I64"), shape: Some(&[2]) }], refusal: None },
             FnCase { source: "bindings/msel_split_door.mojo:1464-1465 (no array given; audit-p3-f8 R2-F8e' min_text)", values: &[("test_size", CaseValue::Float(0.3))], arrays: &[], expect: &[], refusal: Some("At least one array required as input") },
-            FnCase { source: "bindings/msel_split_door.mojo:1474-1483 (the arrays' rows differ: Python's list of every array's rows; audit-p3-f8 R2-F8e' {lengths})", values: &[], arrays: &[FnArray { key: "arrays", dtype: "F64", rows: 3, cols: 0, data: &[0.0, 1.0, 2.0] }, FnArray { key: "arrays", dtype: "F64", rows: 2, cols: 0, data: &[0.0, 1.0] }, FnArray { key: "arrays", dtype: "F64", rows: 3, cols: 0, data: &[0.0, 1.0, 2.0] }], expect: &[], refusal: Some("Found input variables with inconsistent numbers of samples: [3, 2, 3]") },
+            FnCase { source: "bindings/msel_split_door.mojo:1474-1483 (the arrays' rows differ: Python's list of every array's rows; audit-p3-f8 R2-F8e' {lengths})", values: &[], arrays: &[FnArray { key: "arrays", dtype: "F64", rows: 3, cols: 0, data: &[0.0, 1.0, 2.0], texts: &[], shape: &[] }, FnArray { key: "arrays", dtype: "F64", rows: 2, cols: 0, data: &[0.0, 1.0], texts: &[], shape: &[] }, FnArray { key: "arrays", dtype: "F64", rows: 3, cols: 0, data: &[0.0, 1.0, 2.0], texts: &[], shape: &[] }], expect: &[], refusal: Some("Found input variables with inconsistent numbers of samples: [3, 2, 3]") },
         ],
     },
     FunctionCase {
@@ -6630,7 +7247,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "device", value: CaseValue::Str("tpu"), stage: "", text: "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'" }),
         twice: true,
         cases: &[
-            FnCase { source: "GCNConv's definition with normalize=False (no self loops, unit edge weights, sum aggregation): one edge 0 -> 1, x [1, 1], W [[1]]: y [0, 1]", values: &[("normalize", CaseValue::Bool(false))], arrays: &[FnArray { key: "x", dtype: "F32", rows: 2, cols: 1, data: &[1.0, 1.0] }, FnArray { key: "edge_index", dtype: "I32", rows: 2, cols: 1, data: &[0.0, 1.0] }, FnArray { key: "weight", dtype: "F32", rows: 1, cols: 1, data: &[1.0] }], expect: &[FnExpect { name: "y", values: &[0.0, 1.0], tolerance: 0.0 }], refusal: None },
+            FnCase { source: "GCNConv's definition with normalize=False (no self loops, unit edge weights, sum aggregation): one edge 0 -> 1, x [1, 1], W [[1]]: y [0, 1]", values: &[("normalize", CaseValue::Bool(false))], arrays: &[FnArray { key: "x", dtype: "F32", rows: 2, cols: 1, data: &[1.0, 1.0], texts: &[], shape: &[] }, FnArray { key: "edge_index", dtype: "I32", rows: 2, cols: 1, data: &[0.0, 1.0], texts: &[], shape: &[] }, FnArray { key: "weight", dtype: "F32", rows: 1, cols: 1, data: &[1.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "y", values: &[0.0, 1.0], tolerance: 0.0, text: None, dtype: None, shape: None }], refusal: None },
         ],
     },
     FunctionCase {
@@ -6642,8 +7259,8 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "device", value: CaseValue::Str("tpu"), stage: "", text: "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'" }),
         twice: true,
         cases: &[
-            FnCase { source: "the chain rule on the gcn_conv case (y = A x W^T, A the one edge 0 -> 1, normalize=False) with grad_out [[1], [1]]: grad_x = A^T g W = [1, 0]; grad_weight = sum_i g_i (A x)_i = 1; grad_bias = sum_i g_i = 2 (audit P3-F4: fields named as Python's docstring returns them)", values: &[("normalize", CaseValue::Bool(false))], arrays: &[FnArray { key: "grad_out", dtype: "F32", rows: 2, cols: 1, data: &[1.0, 1.0] }, FnArray { key: "x", dtype: "F32", rows: 2, cols: 1, data: &[1.0, 1.0] }, FnArray { key: "edge_index", dtype: "I32", rows: 2, cols: 1, data: &[0.0, 1.0] }, FnArray { key: "weight", dtype: "F32", rows: 1, cols: 1, data: &[1.0] }], expect: &[FnExpect { name: "grad_x", values: &[1.0, 0.0], tolerance: 0.0 }, FnExpect { name: "grad_weight", values: &[1.0], tolerance: 0.0 }, FnExpect { name: "grad_bias", values: &[2.0], tolerance: 0.0 }], refusal: None },
-            FnCase { source: "bindings/neuralops_door.mojo:526-528 (grad_out of another shape)", values: &[], arrays: &[FnArray { key: "grad_out", dtype: "F32", rows: 2, cols: 2, data: &[1.0, 1.0, 1.0, 1.0] }, FnArray { key: "x", dtype: "F32", rows: 2, cols: 1, data: &[1.0, 1.0] }, FnArray { key: "edge_index", dtype: "I32", rows: 2, cols: 1, data: &[0.0, 1.0] }, FnArray { key: "weight", dtype: "F32", rows: 1, cols: 1, data: &[1.0] }], expect: &[], refusal: Some("ValueError: mojolearn.neuralops.gcn_conv_backward: grad_out must have shape (2, 1), got (2, 2)") },
+            FnCase { source: "the chain rule on the gcn_conv case (y = A x W^T, A the one edge 0 -> 1, normalize=False) with grad_out [[1], [1]]: grad_x = A^T g W = [1, 0]; grad_weight = sum_i g_i (A x)_i = 1; grad_bias = sum_i g_i = 2 (audit P3-F4: fields named as Python's docstring returns them)", values: &[("normalize", CaseValue::Bool(false))], arrays: &[FnArray { key: "grad_out", dtype: "F32", rows: 2, cols: 1, data: &[1.0, 1.0], texts: &[], shape: &[] }, FnArray { key: "x", dtype: "F32", rows: 2, cols: 1, data: &[1.0, 1.0], texts: &[], shape: &[] }, FnArray { key: "edge_index", dtype: "I32", rows: 2, cols: 1, data: &[0.0, 1.0], texts: &[], shape: &[] }, FnArray { key: "weight", dtype: "F32", rows: 1, cols: 1, data: &[1.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "grad_x", values: &[1.0, 0.0], tolerance: 0.0, text: None, dtype: None, shape: None }, FnExpect { name: "grad_weight", values: &[1.0], tolerance: 0.0, text: None, dtype: None, shape: None }, FnExpect { name: "grad_bias", values: &[2.0], tolerance: 0.0, text: None, dtype: None, shape: None }], refusal: None },
+            FnCase { source: "bindings/neuralops_door.mojo:526-528 (grad_out of another shape)", values: &[], arrays: &[FnArray { key: "grad_out", dtype: "F32", rows: 2, cols: 2, data: &[1.0, 1.0, 1.0, 1.0], texts: &[], shape: &[] }, FnArray { key: "x", dtype: "F32", rows: 2, cols: 1, data: &[1.0, 1.0], texts: &[], shape: &[] }, FnArray { key: "edge_index", dtype: "I32", rows: 2, cols: 1, data: &[0.0, 1.0], texts: &[], shape: &[] }, FnArray { key: "weight", dtype: "F32", rows: 1, cols: 1, data: &[1.0], texts: &[], shape: &[] }], expect: &[], refusal: Some("ValueError: mojolearn.neuralops.gcn_conv_backward: grad_out must have shape (2, 1), got (2, 2)") },
         ],
     },
     FunctionCase {
@@ -6655,7 +7272,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "device", value: CaseValue::Int(0), stage: "", text: "ValueError: device must be 'gpu', 'cpu' or None, got 0" }),
         twice: true,
         cases: &[
-            FnCase { source: "SAGEConv's definition (mean of the incoming neighbours times lin_l, plus the root times lin_r; no neighbour: 0): edge 0 -> 1, x [1, 2], W_l = W_r = [[1]], lin_l_bias None (not given): y [1, 3]", values: &[], arrays: &[FnArray { key: "x", dtype: "F32", rows: 2, cols: 1, data: &[1.0, 2.0] }, FnArray { key: "edge_index", dtype: "I32", rows: 2, cols: 1, data: &[0.0, 1.0] }, FnArray { key: "lin_l_weight", dtype: "F32", rows: 1, cols: 1, data: &[1.0] }, FnArray { key: "lin_r_weight", dtype: "F32", rows: 1, cols: 1, data: &[1.0] }], expect: &[FnExpect { name: "y", values: &[1.0, 3.0], tolerance: 0.0 }], refusal: None },
+            FnCase { source: "SAGEConv's definition (mean of the incoming neighbours times lin_l, plus the root times lin_r; no neighbour: 0): edge 0 -> 1, x [1, 2], W_l = W_r = [[1]], lin_l_bias None (not given): y [1, 3]", values: &[], arrays: &[FnArray { key: "x", dtype: "F32", rows: 2, cols: 1, data: &[1.0, 2.0], texts: &[], shape: &[] }, FnArray { key: "edge_index", dtype: "I32", rows: 2, cols: 1, data: &[0.0, 1.0], texts: &[], shape: &[] }, FnArray { key: "lin_l_weight", dtype: "F32", rows: 1, cols: 1, data: &[1.0], texts: &[], shape: &[] }, FnArray { key: "lin_r_weight", dtype: "F32", rows: 1, cols: 1, data: &[1.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "y", values: &[1.0, 3.0], tolerance: 0.0, text: None, dtype: None, shape: None }], refusal: None },
         ],
     },
     FunctionCase {
@@ -6667,7 +7284,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "device", value: CaseValue::Str("tpu"), stage: "", text: "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'" }),
         twice: true,
         cases: &[
-            FnCase { source: "bindings/neuralops_door.mojo:473-478 `_weight` (lin_r_weight of another shape)", values: &[], arrays: &[FnArray { key: "grad_out", dtype: "F32", rows: 2, cols: 1, data: &[1.0, 1.0] }, FnArray { key: "x", dtype: "F32", rows: 2, cols: 1, data: &[1.0, 2.0] }, FnArray { key: "edge_index", dtype: "I32", rows: 2, cols: 1, data: &[0.0, 1.0] }, FnArray { key: "lin_l_weight", dtype: "F32", rows: 1, cols: 1, data: &[1.0] }, FnArray { key: "lin_r_weight", dtype: "F32", rows: 1, cols: 2, data: &[1.0, 1.0] }], expect: &[], refusal: Some("ValueError: mojolearn.neuralops.sage_conv_backward: lin_r_weight must have shape (1, 1), got (1, 2)") },
+            FnCase { source: "bindings/neuralops_door.mojo:473-478 `_weight` (lin_r_weight of another shape)", values: &[], arrays: &[FnArray { key: "grad_out", dtype: "F32", rows: 2, cols: 1, data: &[1.0, 1.0], texts: &[], shape: &[] }, FnArray { key: "x", dtype: "F32", rows: 2, cols: 1, data: &[1.0, 2.0], texts: &[], shape: &[] }, FnArray { key: "edge_index", dtype: "I32", rows: 2, cols: 1, data: &[0.0, 1.0], texts: &[], shape: &[] }, FnArray { key: "lin_l_weight", dtype: "F32", rows: 1, cols: 1, data: &[1.0], texts: &[], shape: &[] }, FnArray { key: "lin_r_weight", dtype: "F32", rows: 1, cols: 2, data: &[1.0, 1.0], texts: &[], shape: &[] }], expect: &[], refusal: Some("ValueError: mojolearn.neuralops.sage_conv_backward: lin_r_weight must have shape (1, 1), got (1, 2)") },
         ],
     },
     FunctionCase {
@@ -6679,7 +7296,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "heads", value: CaseValue::Bool(true), stage: "", text: "TypeError: mojolearn.neuralops.gat_conv: heads must be an integer, not bool" }),
         twice: true,
         cases: &[
-            FnCase { source: "bindings/neuralops_door.mojo:269-282 `_count` (heads below 1)", values: &[("heads", CaseValue::Int(0))], arrays: &[FnArray { key: "x", dtype: "F32", rows: 2, cols: 1, data: &[1.0, 2.0] }, FnArray { key: "edge_index", dtype: "I32", rows: 2, cols: 1, data: &[0.0, 1.0] }, FnArray { key: "weight", dtype: "F32", rows: 1, cols: 1, data: &[1.0] }, FnArray { key: "att_src", dtype: "F32", rows: 1, cols: 0, data: &[1.0] }, FnArray { key: "att_dst", dtype: "F32", rows: 1, cols: 0, data: &[1.0] }], expect: &[], refusal: Some("ValueError: mojolearn.neuralops.gat_conv: heads must be >= 1, got 0") },
+            FnCase { source: "bindings/neuralops_door.mojo:269-282 `_count` (heads below 1)", values: &[("heads", CaseValue::Int(0))], arrays: &[FnArray { key: "x", dtype: "F32", rows: 2, cols: 1, data: &[1.0, 2.0], texts: &[], shape: &[] }, FnArray { key: "edge_index", dtype: "I32", rows: 2, cols: 1, data: &[0.0, 1.0], texts: &[], shape: &[] }, FnArray { key: "weight", dtype: "F32", rows: 1, cols: 1, data: &[1.0], texts: &[], shape: &[] }, FnArray { key: "att_src", dtype: "F32", rows: 1, cols: 0, data: &[1.0], texts: &[], shape: &[] }, FnArray { key: "att_dst", dtype: "F32", rows: 1, cols: 0, data: &[1.0], texts: &[], shape: &[] }], expect: &[], refusal: Some("ValueError: mojolearn.neuralops.gat_conv: heads must be >= 1, got 0") },
         ],
     },
     FunctionCase {
@@ -6691,7 +7308,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "negative_slope", value: CaseValue::Bool(true), stage: "", text: "TypeError: mojolearn.neuralops.gat_conv_backward: negative_slope must be a number, not bool" }),
         twice: true,
         cases: &[
-            FnCase { source: "bindings/neuralops_door.mojo:617-618 (a negative slope)", values: &[("negative_slope", CaseValue::Float(-1.0))], arrays: &[FnArray { key: "grad_out", dtype: "F32", rows: 2, cols: 1, data: &[1.0, 1.0] }, FnArray { key: "x", dtype: "F32", rows: 2, cols: 1, data: &[1.0, 2.0] }, FnArray { key: "edge_index", dtype: "I32", rows: 2, cols: 1, data: &[0.0, 1.0] }, FnArray { key: "weight", dtype: "F32", rows: 1, cols: 1, data: &[1.0] }, FnArray { key: "att_src", dtype: "F32", rows: 1, cols: 0, data: &[1.0] }, FnArray { key: "att_dst", dtype: "F32", rows: 1, cols: 0, data: &[1.0] }], expect: &[], refusal: Some("ValueError: mojolearn.neuralops.gat_conv_backward: negative_slope must be >= 0, got -1.0") },
+            FnCase { source: "bindings/neuralops_door.mojo:617-618 (a negative slope)", values: &[("negative_slope", CaseValue::Float(-1.0))], arrays: &[FnArray { key: "grad_out", dtype: "F32", rows: 2, cols: 1, data: &[1.0, 1.0], texts: &[], shape: &[] }, FnArray { key: "x", dtype: "F32", rows: 2, cols: 1, data: &[1.0, 2.0], texts: &[], shape: &[] }, FnArray { key: "edge_index", dtype: "I32", rows: 2, cols: 1, data: &[0.0, 1.0], texts: &[], shape: &[] }, FnArray { key: "weight", dtype: "F32", rows: 1, cols: 1, data: &[1.0], texts: &[], shape: &[] }, FnArray { key: "att_src", dtype: "F32", rows: 1, cols: 0, data: &[1.0], texts: &[], shape: &[] }, FnArray { key: "att_dst", dtype: "F32", rows: 1, cols: 0, data: &[1.0], texts: &[], shape: &[] }], expect: &[], refusal: Some("ValueError: mojolearn.neuralops.gat_conv_backward: negative_slope must be >= 0, got -1.0") },
         ],
     },
     FunctionCase {
@@ -6703,7 +7320,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "eps", value: CaseValue::Str("small"), stage: "", text: "TypeError: mojolearn.neuralops.gin_conv: eps must be a number, got 'small'" }),
         twice: true,
         cases: &[
-            FnCase { source: "GINConv's definition h_i = MLP((1 + eps) x_i + sum_{j -> i} x_j) with the identity perceptron W1 = W2 = [[1]], b = 0 (positive values pass the ReLU): edge 0 -> 1, x [1, 2]: y [1, 3]", values: &[], arrays: &[FnArray { key: "x", dtype: "F32", rows: 2, cols: 1, data: &[1.0, 2.0] }, FnArray { key: "edge_index", dtype: "I32", rows: 2, cols: 1, data: &[0.0, 1.0] }, FnArray { key: "weight1", dtype: "F32", rows: 1, cols: 1, data: &[1.0] }, FnArray { key: "bias1", dtype: "F32", rows: 1, cols: 0, data: &[0.0] }, FnArray { key: "weight2", dtype: "F32", rows: 1, cols: 1, data: &[1.0] }, FnArray { key: "bias2", dtype: "F32", rows: 1, cols: 0, data: &[0.0] }], expect: &[FnExpect { name: "y", values: &[1.0, 3.0], tolerance: 0.0 }], refusal: None },
+            FnCase { source: "GINConv's definition h_i = MLP((1 + eps) x_i + sum_{j -> i} x_j) with the identity perceptron W1 = W2 = [[1]], b = 0 (positive values pass the ReLU): edge 0 -> 1, x [1, 2]: y [1, 3]", values: &[], arrays: &[FnArray { key: "x", dtype: "F32", rows: 2, cols: 1, data: &[1.0, 2.0], texts: &[], shape: &[] }, FnArray { key: "edge_index", dtype: "I32", rows: 2, cols: 1, data: &[0.0, 1.0], texts: &[], shape: &[] }, FnArray { key: "weight1", dtype: "F32", rows: 1, cols: 1, data: &[1.0], texts: &[], shape: &[] }, FnArray { key: "bias1", dtype: "F32", rows: 1, cols: 0, data: &[0.0], texts: &[], shape: &[] }, FnArray { key: "weight2", dtype: "F32", rows: 1, cols: 1, data: &[1.0], texts: &[], shape: &[] }, FnArray { key: "bias2", dtype: "F32", rows: 1, cols: 0, data: &[0.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "y", values: &[1.0, 3.0], tolerance: 0.0, text: None, dtype: None, shape: None }], refusal: None },
         ],
     },
     FunctionCase {
@@ -6715,7 +7332,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "eps", value: CaseValue::None, stage: "", text: "TypeError: mojolearn.neuralops.gin_conv_backward: eps must be a number, got None" }),
         twice: true,
         cases: &[
-            FnCase { source: "bindings/neuralops_door.mojo:481-485 `_vector` (bias1 of another length)", values: &[], arrays: &[FnArray { key: "grad_out", dtype: "F32", rows: 2, cols: 1, data: &[1.0, 1.0] }, FnArray { key: "x", dtype: "F32", rows: 2, cols: 1, data: &[1.0, 2.0] }, FnArray { key: "edge_index", dtype: "I32", rows: 2, cols: 1, data: &[0.0, 1.0] }, FnArray { key: "weight1", dtype: "F32", rows: 1, cols: 1, data: &[1.0] }, FnArray { key: "bias1", dtype: "F32", rows: 2, cols: 0, data: &[0.0, 0.0] }, FnArray { key: "weight2", dtype: "F32", rows: 1, cols: 1, data: &[1.0] }], expect: &[], refusal: Some("ValueError: mojolearn.neuralops.gin_conv_backward: bias1 must have 1 entries, got (2,)") },
+            FnCase { source: "bindings/neuralops_door.mojo:481-485 `_vector` (bias1 of another length)", values: &[], arrays: &[FnArray { key: "grad_out", dtype: "F32", rows: 2, cols: 1, data: &[1.0, 1.0], texts: &[], shape: &[] }, FnArray { key: "x", dtype: "F32", rows: 2, cols: 1, data: &[1.0, 2.0], texts: &[], shape: &[] }, FnArray { key: "edge_index", dtype: "I32", rows: 2, cols: 1, data: &[0.0, 1.0], texts: &[], shape: &[] }, FnArray { key: "weight1", dtype: "F32", rows: 1, cols: 1, data: &[1.0], texts: &[], shape: &[] }, FnArray { key: "bias1", dtype: "F32", rows: 2, cols: 0, data: &[0.0, 0.0], texts: &[], shape: &[] }, FnArray { key: "weight2", dtype: "F32", rows: 1, cols: 1, data: &[1.0], texts: &[], shape: &[] }], expect: &[], refusal: Some("ValueError: mojolearn.neuralops.gin_conv_backward: bias1 must have 1 entries, got (2,)") },
         ],
     },
     FunctionCase {
@@ -6727,9 +7344,9 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "aggr", value: CaseValue::Str("max"), stage: "", text: "ValueError: mojolearn.neuralops.mpnn: aggr must be 'add' or 'mean', got 'max'" }),
         twice: true,
         cases: &[
-            FnCase { source: "bindings/neuralops_door.mojo:771-773 (a graph record with no molecule), the record as the named list graph.<column>", values: &[], arrays: &[FnArray { key: "graph.atom_ptr", dtype: "I32", rows: 1, cols: 0, data: &[0.0] }, FnArray { key: "graph.atomic_num", dtype: "I32", rows: 1, cols: 0, data: &[6.0] }, FnArray { key: "graph.formal_charge", dtype: "I32", rows: 1, cols: 0, data: &[0.0] }, FnArray { key: "graph.is_aromatic", dtype: "I32", rows: 1, cols: 0, data: &[0.0] }, FnArray { key: "graph.num_hs", dtype: "I32", rows: 1, cols: 0, data: &[4.0] }, FnArray { key: "graph.bond_begin", dtype: "I32", rows: 1, cols: 0, data: &[0.0] }, FnArray { key: "graph.bond_end", dtype: "I32", rows: 1, cols: 0, data: &[0.0] }, FnArray { key: "graph.bond_type", dtype: "I32", rows: 1, cols: 0, data: &[1.0] }, FnArray { key: "params.lin0.weight", dtype: "F32", rows: 1, cols: 0, data: &[0.0] }], expect: &[], refusal: Some("ValueError: mojolearn.neuralops.mpnn: the graph has no molecules") },
-            FnCase { source: "bindings/neuralops_door.mojo:808-812 (params without 'lin0.bias'); one molecule of two carbons and one bond, valid: the refusal comes from the name index of the named list (audit P3-F4: the lane's 18 stand-in arrays could not express a missing key)", values: &[], arrays: &[FnArray { key: "graph.atom_ptr", dtype: "I32", rows: 2, cols: 0, data: &[0.0, 2.0] }, FnArray { key: "graph.atomic_num", dtype: "I32", rows: 2, cols: 0, data: &[6.0, 6.0] }, FnArray { key: "graph.formal_charge", dtype: "I32", rows: 2, cols: 0, data: &[0.0, 0.0] }, FnArray { key: "graph.is_aromatic", dtype: "I32", rows: 2, cols: 0, data: &[0.0, 0.0] }, FnArray { key: "graph.num_hs", dtype: "I32", rows: 2, cols: 0, data: &[3.0, 3.0] }, FnArray { key: "graph.bond_begin", dtype: "I32", rows: 1, cols: 0, data: &[0.0] }, FnArray { key: "graph.bond_end", dtype: "I32", rows: 1, cols: 0, data: &[1.0] }, FnArray { key: "graph.bond_type", dtype: "I32", rows: 1, cols: 0, data: &[1.0] }, FnArray { key: "params.lin0.weight", dtype: "F32", rows: 1, cols: 16, data: &[0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0] }], expect: &[], refusal: Some("ValueError: mojolearn.neuralops.mpnn: params has no 'lin0.bias'") },
-            FnCase { source: "bindings/neuralops_door.mojo:802-804 (params that is not a dict: here an item under the plain key 'params', a list's form)", values: &[], arrays: &[FnArray { key: "graph.atom_ptr", dtype: "I32", rows: 2, cols: 0, data: &[0.0, 2.0] }, FnArray { key: "graph.atomic_num", dtype: "I32", rows: 2, cols: 0, data: &[6.0, 6.0] }, FnArray { key: "graph.formal_charge", dtype: "I32", rows: 2, cols: 0, data: &[0.0, 0.0] }, FnArray { key: "graph.is_aromatic", dtype: "I32", rows: 2, cols: 0, data: &[0.0, 0.0] }, FnArray { key: "graph.num_hs", dtype: "I32", rows: 2, cols: 0, data: &[3.0, 3.0] }, FnArray { key: "graph.bond_begin", dtype: "I32", rows: 1, cols: 0, data: &[0.0] }, FnArray { key: "graph.bond_end", dtype: "I32", rows: 1, cols: 0, data: &[1.0] }, FnArray { key: "graph.bond_type", dtype: "I32", rows: 1, cols: 0, data: &[1.0] }, FnArray { key: "params", dtype: "F32", rows: 1, cols: 0, data: &[0.0] }], expect: &[], refusal: Some("TypeError: mojolearn.neuralops.mpnn: params must be a dict of the network's arrays (its state_dict names: lin0.weight, ...)") },
+            FnCase { source: "bindings/neuralops_door.mojo:771-773 (a graph record with no molecule), the record as the named list graph.<column>", values: &[], arrays: &[FnArray { key: "graph.atom_ptr", dtype: "I32", rows: 1, cols: 0, data: &[0.0], texts: &[], shape: &[] }, FnArray { key: "graph.atomic_num", dtype: "I32", rows: 1, cols: 0, data: &[6.0], texts: &[], shape: &[] }, FnArray { key: "graph.formal_charge", dtype: "I32", rows: 1, cols: 0, data: &[0.0], texts: &[], shape: &[] }, FnArray { key: "graph.is_aromatic", dtype: "I32", rows: 1, cols: 0, data: &[0.0], texts: &[], shape: &[] }, FnArray { key: "graph.num_hs", dtype: "I32", rows: 1, cols: 0, data: &[4.0], texts: &[], shape: &[] }, FnArray { key: "graph.bond_begin", dtype: "I32", rows: 1, cols: 0, data: &[0.0], texts: &[], shape: &[] }, FnArray { key: "graph.bond_end", dtype: "I32", rows: 1, cols: 0, data: &[0.0], texts: &[], shape: &[] }, FnArray { key: "graph.bond_type", dtype: "I32", rows: 1, cols: 0, data: &[1.0], texts: &[], shape: &[] }, FnArray { key: "params.lin0.weight", dtype: "F32", rows: 1, cols: 0, data: &[0.0], texts: &[], shape: &[] }], expect: &[], refusal: Some("ValueError: mojolearn.neuralops.mpnn: the graph has no molecules") },
+            FnCase { source: "bindings/neuralops_door.mojo:808-812 (params without 'lin0.bias'); one molecule of two carbons and one bond, valid: the refusal comes from the name index of the named list (audit P3-F4: the lane's 18 stand-in arrays could not express a missing key)", values: &[], arrays: &[FnArray { key: "graph.atom_ptr", dtype: "I32", rows: 2, cols: 0, data: &[0.0, 2.0], texts: &[], shape: &[] }, FnArray { key: "graph.atomic_num", dtype: "I32", rows: 2, cols: 0, data: &[6.0, 6.0], texts: &[], shape: &[] }, FnArray { key: "graph.formal_charge", dtype: "I32", rows: 2, cols: 0, data: &[0.0, 0.0], texts: &[], shape: &[] }, FnArray { key: "graph.is_aromatic", dtype: "I32", rows: 2, cols: 0, data: &[0.0, 0.0], texts: &[], shape: &[] }, FnArray { key: "graph.num_hs", dtype: "I32", rows: 2, cols: 0, data: &[3.0, 3.0], texts: &[], shape: &[] }, FnArray { key: "graph.bond_begin", dtype: "I32", rows: 1, cols: 0, data: &[0.0], texts: &[], shape: &[] }, FnArray { key: "graph.bond_end", dtype: "I32", rows: 1, cols: 0, data: &[1.0], texts: &[], shape: &[] }, FnArray { key: "graph.bond_type", dtype: "I32", rows: 1, cols: 0, data: &[1.0], texts: &[], shape: &[] }, FnArray { key: "params.lin0.weight", dtype: "F32", rows: 1, cols: 16, data: &[0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], texts: &[], shape: &[] }], expect: &[], refusal: Some("ValueError: mojolearn.neuralops.mpnn: params has no 'lin0.bias'") },
+            FnCase { source: "bindings/neuralops_door.mojo:802-804 (params that is not a dict: here an item under the plain key 'params', a list's form)", values: &[], arrays: &[FnArray { key: "graph.atom_ptr", dtype: "I32", rows: 2, cols: 0, data: &[0.0, 2.0], texts: &[], shape: &[] }, FnArray { key: "graph.atomic_num", dtype: "I32", rows: 2, cols: 0, data: &[6.0, 6.0], texts: &[], shape: &[] }, FnArray { key: "graph.formal_charge", dtype: "I32", rows: 2, cols: 0, data: &[0.0, 0.0], texts: &[], shape: &[] }, FnArray { key: "graph.is_aromatic", dtype: "I32", rows: 2, cols: 0, data: &[0.0, 0.0], texts: &[], shape: &[] }, FnArray { key: "graph.num_hs", dtype: "I32", rows: 2, cols: 0, data: &[3.0, 3.0], texts: &[], shape: &[] }, FnArray { key: "graph.bond_begin", dtype: "I32", rows: 1, cols: 0, data: &[0.0], texts: &[], shape: &[] }, FnArray { key: "graph.bond_end", dtype: "I32", rows: 1, cols: 0, data: &[1.0], texts: &[], shape: &[] }, FnArray { key: "graph.bond_type", dtype: "I32", rows: 1, cols: 0, data: &[1.0], texts: &[], shape: &[] }, FnArray { key: "params", dtype: "F32", rows: 1, cols: 0, data: &[0.0], texts: &[], shape: &[] }], expect: &[], refusal: Some("TypeError: mojolearn.neuralops.mpnn: params must be a dict of the network's arrays (its state_dict names: lin0.weight, ...)") },
         ],
     },
     FunctionCase {
@@ -6741,7 +7358,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "steps", value: CaseValue::Float(1.5), stage: "", text: "TypeError: mojolearn.neuralops.mpnn_backward: steps must be an integer, got 1.5" }),
         twice: true,
         cases: &[
-            FnCase { source: "bindings/neuralops_door.mojo:734-737 (a graph record without its atomic_num column)", values: &[], arrays: &[FnArray { key: "grad_out", dtype: "F32", rows: 1, cols: 1, data: &[1.0] }, FnArray { key: "graph.atom_ptr", dtype: "I32", rows: 2, cols: 0, data: &[0.0, 1.0] }, FnArray { key: "params.lin0.weight", dtype: "F32", rows: 1, cols: 0, data: &[0.0] }], expect: &[], refusal: Some("TypeError: mojolearn.neuralops.mpnn_backward: graph must be a molecular graph record (mojolearn.chem.read_smiles); it has no atomic_num") },
+            FnCase { source: "bindings/neuralops_door.mojo:734-737 (a graph record without its atomic_num column)", values: &[], arrays: &[FnArray { key: "grad_out", dtype: "F32", rows: 1, cols: 1, data: &[1.0], texts: &[], shape: &[] }, FnArray { key: "graph.atom_ptr", dtype: "I32", rows: 2, cols: 0, data: &[0.0, 1.0], texts: &[], shape: &[] }, FnArray { key: "params.lin0.weight", dtype: "F32", rows: 1, cols: 0, data: &[0.0], texts: &[], shape: &[] }], expect: &[], refusal: Some("TypeError: mojolearn.neuralops.mpnn_backward: graph must be a molecular graph record (mojolearn.chem.read_smiles); it has no atomic_num") },
         ],
     },
     FunctionCase {
@@ -6752,7 +7369,9 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         owes_case: false,
         refusal: Some(Refusal { param: "device", value: CaseValue::Str("tpu"), stage: "", text: "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'" }),
         twice: true,
-        cases: &[],
+        cases: &[
+            FnCase { source: "SpectralConv's definition with one mode: the weight [1 + 0i] keeps the mean of x [1, 3]: rfft = [4, -2], kept [4, 0], irfft([4, 0], 2) = [2, 2]", values: &[], arrays: &[FnArray { key: "x", dtype: "F32", rows: 1, cols: 2, data: &[1.0, 3.0], texts: &[], shape: &[1, 1, 2] }, FnArray { key: "weight", dtype: "F32", rows: 1, cols: 2, data: &[1.0, 0.0], texts: &[], shape: &[1, 1, 1, 2] }], expect: &[FnExpect { name: "y", values: &[2.0, 2.0], tolerance: 1e-06, text: None, dtype: None, shape: None }], refusal: None },
+        ],
     },
     FunctionCase {
         path: "neuralops.spectral_conv1d_backward",
@@ -6762,7 +7381,9 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         owes_case: false,
         refusal: Some(Refusal { param: "device", value: CaseValue::Str("tpu"), stage: "", text: "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'" }),
         twice: true,
-        cases: &[],
+        cases: &[
+            FnCase { source: "bindings/neuralops_door.mojo:885-888 (grad_out of another shape)", values: &[], arrays: &[FnArray { key: "grad_out", dtype: "F32", rows: 1, cols: 3, data: &[1.0, 1.0, 1.0], texts: &[], shape: &[1, 1, 3] }, FnArray { key: "x", dtype: "F32", rows: 1, cols: 2, data: &[1.0, 3.0], texts: &[], shape: &[1, 1, 2] }, FnArray { key: "weight", dtype: "F32", rows: 1, cols: 2, data: &[1.0, 0.0], texts: &[], shape: &[1, 1, 1, 2] }], expect: &[], refusal: Some("ValueError: mojolearn.neuralops.spectral_conv1d_backward: grad_out must have shape (1, 1, 2), got (1, 1, 3)") },
+        ],
     },
     FunctionCase {
         path: "neuralops.spectral_conv2d",
@@ -6773,7 +7394,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "device", value: CaseValue::Str("tpu"), stage: "", text: "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'" }),
         twice: true,
         cases: &[
-            FnCase { source: "bindings/neuralops_door.mojo:306-316 `_admit` (x of rank 2, not 4)", values: &[], arrays: &[FnArray { key: "x", dtype: "F32", rows: 2, cols: 2, data: &[1.0, 2.0, 3.0, 4.0] }, FnArray { key: "weight", dtype: "F32", rows: 1, cols: 2, data: &[1.0, 0.0] }], expect: &[], refusal: Some("ValueError: mojolearn.neuralops.spectral_conv2d: x must have 4 axes, got shape (2, 2)") },
+            FnCase { source: "bindings/neuralops_door.mojo:306-316 `_admit` (x of rank 2, not 4)", values: &[], arrays: &[FnArray { key: "x", dtype: "F32", rows: 2, cols: 2, data: &[1.0, 2.0, 3.0, 4.0], texts: &[], shape: &[] }, FnArray { key: "weight", dtype: "F32", rows: 1, cols: 2, data: &[1.0, 0.0], texts: &[], shape: &[] }], expect: &[], refusal: Some("ValueError: mojolearn.neuralops.spectral_conv2d: x must have 4 axes, got shape (2, 2)") },
         ],
     },
     FunctionCase {
@@ -6785,7 +7406,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "device", value: CaseValue::Str("tpu"), stage: "", text: "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'" }),
         twice: true,
         cases: &[
-            FnCase { source: "bindings/neuralops_door.mojo:306-316 `_admit` (x of rank 2, not 4)", values: &[], arrays: &[FnArray { key: "grad_out", dtype: "F32", rows: 2, cols: 2, data: &[1.0, 1.0, 1.0, 1.0] }, FnArray { key: "x", dtype: "F32", rows: 2, cols: 2, data: &[1.0, 2.0, 3.0, 4.0] }, FnArray { key: "weight", dtype: "F32", rows: 1, cols: 2, data: &[1.0, 0.0] }], expect: &[], refusal: Some("ValueError: mojolearn.neuralops.spectral_conv2d_backward: x must have 4 axes, got shape (2, 2)") },
+            FnCase { source: "bindings/neuralops_door.mojo:306-316 `_admit` (x of rank 2, not 4)", values: &[], arrays: &[FnArray { key: "grad_out", dtype: "F32", rows: 2, cols: 2, data: &[1.0, 1.0, 1.0, 1.0], texts: &[], shape: &[] }, FnArray { key: "x", dtype: "F32", rows: 2, cols: 2, data: &[1.0, 2.0, 3.0, 4.0], texts: &[], shape: &[] }, FnArray { key: "weight", dtype: "F32", rows: 1, cols: 2, data: &[1.0, 0.0], texts: &[], shape: &[] }], expect: &[], refusal: Some("ValueError: mojolearn.neuralops.spectral_conv2d_backward: x must have 4 axes, got shape (2, 2)") },
         ],
     },
     FunctionCase {
@@ -6797,9 +7418,9 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "activation", value: CaseValue::Str("gelu"), stage: "", text: "ValueError: mojolearn.neuralops.deeponet: activation must be 'relu' or 'tanh', got 'gelu'" }),
         twice: true,
         cases: &[
-            FnCase { source: "DeepONet's definition (the branch's last layer linear, every trunk layer activated, the dot product plus the bias): one-unit nets of weight [[1]], bias [0], u = y = [[1]]: 1 * relu(1) + 0 = 1; the four lists as unnamed ARRAY LISTs", values: &[], arrays: &[FnArray { key: "u", dtype: "F32", rows: 1, cols: 1, data: &[1.0] }, FnArray { key: "y", dtype: "F32", rows: 1, cols: 1, data: &[1.0] }, FnArray { key: "branch_weights", dtype: "F32", rows: 1, cols: 1, data: &[1.0] }, FnArray { key: "branch_biases", dtype: "F32", rows: 1, cols: 0, data: &[0.0] }, FnArray { key: "trunk_weights", dtype: "F32", rows: 1, cols: 1, data: &[1.0] }, FnArray { key: "trunk_biases", dtype: "F32", rows: 1, cols: 0, data: &[0.0] }], expect: &[FnExpect { name: "out", values: &[1.0], tolerance: 0.0 }], refusal: None },
-            FnCase { source: "bindings/neuralops_door.mojo:969-971 (the chain: branch_weights[1] takes 2 inputs; layer 0 gives 1), two items under the one key", values: &[], arrays: &[FnArray { key: "u", dtype: "F32", rows: 1, cols: 1, data: &[1.0] }, FnArray { key: "y", dtype: "F32", rows: 1, cols: 1, data: &[1.0] }, FnArray { key: "branch_weights", dtype: "F32", rows: 1, cols: 1, data: &[1.0] }, FnArray { key: "branch_weights", dtype: "F32", rows: 1, cols: 2, data: &[1.0, 1.0] }, FnArray { key: "branch_biases", dtype: "F32", rows: 1, cols: 0, data: &[0.0] }, FnArray { key: "trunk_weights", dtype: "F32", rows: 1, cols: 1, data: &[1.0] }, FnArray { key: "trunk_biases", dtype: "F32", rows: 1, cols: 0, data: &[0.0] }], expect: &[], refusal: Some("ValueError: mojolearn.neuralops.deeponet: branch_weights[1] takes 2 inputs; layer 0 gives 1") },
-            FnCase { source: "bindings/neuralops_door.mojo:1007 (each net needs one bias per weight): two biases for one weight. The door indexes its widths past their end at :974 before reaching :1007 (audit P3-F4: a door defect, owed in the Python pass); the C entry refuses in :1007's words", values: &[], arrays: &[FnArray { key: "u", dtype: "F32", rows: 1, cols: 1, data: &[1.0] }, FnArray { key: "y", dtype: "F32", rows: 1, cols: 1, data: &[1.0] }, FnArray { key: "branch_weights", dtype: "F32", rows: 1, cols: 1, data: &[1.0] }, FnArray { key: "branch_biases", dtype: "F32", rows: 1, cols: 0, data: &[0.0] }, FnArray { key: "branch_biases", dtype: "F32", rows: 1, cols: 0, data: &[0.0] }, FnArray { key: "trunk_weights", dtype: "F32", rows: 1, cols: 1, data: &[1.0] }, FnArray { key: "trunk_biases", dtype: "F32", rows: 1, cols: 0, data: &[0.0] }], expect: &[], refusal: Some("ValueError: mojolearn.neuralops.deeponet: each net needs one bias per weight") },
+            FnCase { source: "DeepONet's definition (the branch's last layer linear, every trunk layer activated, the dot product plus the bias): one-unit nets of weight [[1]], bias [0], u = y = [[1]]: 1 * relu(1) + 0 = 1; the four lists as unnamed ARRAY LISTs", values: &[], arrays: &[FnArray { key: "u", dtype: "F32", rows: 1, cols: 1, data: &[1.0], texts: &[], shape: &[] }, FnArray { key: "y", dtype: "F32", rows: 1, cols: 1, data: &[1.0], texts: &[], shape: &[] }, FnArray { key: "branch_weights", dtype: "F32", rows: 1, cols: 1, data: &[1.0], texts: &[], shape: &[] }, FnArray { key: "branch_biases", dtype: "F32", rows: 1, cols: 0, data: &[0.0], texts: &[], shape: &[] }, FnArray { key: "trunk_weights", dtype: "F32", rows: 1, cols: 1, data: &[1.0], texts: &[], shape: &[] }, FnArray { key: "trunk_biases", dtype: "F32", rows: 1, cols: 0, data: &[0.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "out", values: &[1.0], tolerance: 0.0, text: None, dtype: None, shape: None }], refusal: None },
+            FnCase { source: "bindings/neuralops_door.mojo:969-971 (the chain: branch_weights[1] takes 2 inputs; layer 0 gives 1), two items under the one key", values: &[], arrays: &[FnArray { key: "u", dtype: "F32", rows: 1, cols: 1, data: &[1.0], texts: &[], shape: &[] }, FnArray { key: "y", dtype: "F32", rows: 1, cols: 1, data: &[1.0], texts: &[], shape: &[] }, FnArray { key: "branch_weights", dtype: "F32", rows: 1, cols: 1, data: &[1.0], texts: &[], shape: &[] }, FnArray { key: "branch_weights", dtype: "F32", rows: 1, cols: 2, data: &[1.0, 1.0], texts: &[], shape: &[] }, FnArray { key: "branch_biases", dtype: "F32", rows: 1, cols: 0, data: &[0.0], texts: &[], shape: &[] }, FnArray { key: "trunk_weights", dtype: "F32", rows: 1, cols: 1, data: &[1.0], texts: &[], shape: &[] }, FnArray { key: "trunk_biases", dtype: "F32", rows: 1, cols: 0, data: &[0.0], texts: &[], shape: &[] }], expect: &[], refusal: Some("ValueError: mojolearn.neuralops.deeponet: branch_weights[1] takes 2 inputs; layer 0 gives 1") },
+            FnCase { source: "bindings/neuralops_door.mojo:1007 (each net needs one bias per weight): two biases for one weight. The door indexes its widths past their end at :974 before reaching :1007 (audit P3-F4: a door defect, owed in the Python pass); the C entry refuses in :1007's words", values: &[], arrays: &[FnArray { key: "u", dtype: "F32", rows: 1, cols: 1, data: &[1.0], texts: &[], shape: &[] }, FnArray { key: "y", dtype: "F32", rows: 1, cols: 1, data: &[1.0], texts: &[], shape: &[] }, FnArray { key: "branch_weights", dtype: "F32", rows: 1, cols: 1, data: &[1.0], texts: &[], shape: &[] }, FnArray { key: "branch_biases", dtype: "F32", rows: 1, cols: 0, data: &[0.0], texts: &[], shape: &[] }, FnArray { key: "branch_biases", dtype: "F32", rows: 1, cols: 0, data: &[0.0], texts: &[], shape: &[] }, FnArray { key: "trunk_weights", dtype: "F32", rows: 1, cols: 1, data: &[1.0], texts: &[], shape: &[] }, FnArray { key: "trunk_biases", dtype: "F32", rows: 1, cols: 0, data: &[0.0], texts: &[], shape: &[] }], expect: &[], refusal: Some("ValueError: mojolearn.neuralops.deeponet: each net needs one bias per weight") },
         ],
     },
     FunctionCase {
@@ -6811,7 +7432,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "bias", value: CaseValue::Bool(true), stage: "", text: "TypeError: mojolearn.neuralops.deeponet_backward: bias must be a number, not bool" }),
         twice: true,
         cases: &[
-            FnCase { source: "the chain rule on the deeponet case with grad_out [[1]]: grad_bias = 1; d branch = g * trunk = 1 so dW_b = u = 1, db_b = 1; d trunk = g * branch = 1 through the active ReLU so dW_t = y = 1, db_t = 1; one field per layer (Python's lists)", values: &[], arrays: &[FnArray { key: "grad_out", dtype: "F32", rows: 1, cols: 1, data: &[1.0] }, FnArray { key: "u", dtype: "F32", rows: 1, cols: 1, data: &[1.0] }, FnArray { key: "y", dtype: "F32", rows: 1, cols: 1, data: &[1.0] }, FnArray { key: "branch_weights", dtype: "F32", rows: 1, cols: 1, data: &[1.0] }, FnArray { key: "branch_biases", dtype: "F32", rows: 1, cols: 0, data: &[0.0] }, FnArray { key: "trunk_weights", dtype: "F32", rows: 1, cols: 1, data: &[1.0] }, FnArray { key: "trunk_biases", dtype: "F32", rows: 1, cols: 0, data: &[0.0] }], expect: &[FnExpect { name: "branch_weights_0", values: &[1.0], tolerance: 0.0 }, FnExpect { name: "branch_biases_0", values: &[1.0], tolerance: 0.0 }, FnExpect { name: "trunk_weights_0", values: &[1.0], tolerance: 0.0 }, FnExpect { name: "trunk_biases_0", values: &[1.0], tolerance: 0.0 }, FnExpect { name: "grad_bias", values: &[1.0], tolerance: 0.0 }], refusal: None },
+            FnCase { source: "the chain rule on the deeponet case with grad_out [[1]]: grad_bias = 1; d branch = g * trunk = 1 so dW_b = u = 1, db_b = 1; d trunk = g * branch = 1 through the active ReLU so dW_t = y = 1, db_t = 1; one field per layer (Python's lists)", values: &[], arrays: &[FnArray { key: "grad_out", dtype: "F32", rows: 1, cols: 1, data: &[1.0], texts: &[], shape: &[] }, FnArray { key: "u", dtype: "F32", rows: 1, cols: 1, data: &[1.0], texts: &[], shape: &[] }, FnArray { key: "y", dtype: "F32", rows: 1, cols: 1, data: &[1.0], texts: &[], shape: &[] }, FnArray { key: "branch_weights", dtype: "F32", rows: 1, cols: 1, data: &[1.0], texts: &[], shape: &[] }, FnArray { key: "branch_biases", dtype: "F32", rows: 1, cols: 0, data: &[0.0], texts: &[], shape: &[] }, FnArray { key: "trunk_weights", dtype: "F32", rows: 1, cols: 1, data: &[1.0], texts: &[], shape: &[] }, FnArray { key: "trunk_biases", dtype: "F32", rows: 1, cols: 0, data: &[0.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "branch_weights_0", values: &[1.0], tolerance: 0.0, text: None, dtype: None, shape: None }, FnExpect { name: "branch_biases_0", values: &[1.0], tolerance: 0.0, text: None, dtype: None, shape: None }, FnExpect { name: "trunk_weights_0", values: &[1.0], tolerance: 0.0, text: None, dtype: None, shape: None }, FnExpect { name: "trunk_biases_0", values: &[1.0], tolerance: 0.0, text: None, dtype: None, shape: None }, FnExpect { name: "grad_bias", values: &[1.0], tolerance: 0.0, text: None, dtype: None, shape: None }], refusal: None },
         ],
     },
     FunctionCase {
@@ -6823,8 +7444,9 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "rho", value: CaseValue::Str("0.1"), stage: "", text: "TypeError: mojolearn.optimize.solve_qp: rho must be a real number, got str" }),
         twice: true,
         cases: &[
-            FnCase { source: "bindings/optimize_door.mojo:107-112 _opt_real (a str is not a real number)", values: &[("rho", CaseValue::Str("0.1"))], arrays: &[FnArray { key: "P", dtype: "F64", rows: 2, cols: 2, data: &[1.0, 0.0, 0.0, 1.0] }, FnArray { key: "q", dtype: "F64", rows: 2, cols: 0, data: &[1.0, 1.0] }], expect: &[], refusal: Some("TypeError: mojolearn.optimize.solve_qp: rho must be a real number, got str") },
-            FnCase { source: "derived (osqp's convention: min 1/2 x'Px + q'x, l <= Ax <= u, KKT Px + q + A'y = 0): P = I, q = (-1, -1), A = [[1, 1]], l = u = 1 (an equality row): x_i = 1 - y, 2 - 2y = 1, y = 0.5, x = (0.5, 0.5), obj_val = 0.25 - 1 = -0.75; unbatched: x (2,), y (1,), obj_val a scalar", values: &[], arrays: &[FnArray { key: "P", dtype: "F64", rows: 2, cols: 2, data: &[1.0, 0.0, 0.0, 1.0] }, FnArray { key: "q", dtype: "F64", rows: 2, cols: 0, data: &[-1.0, -1.0] }, FnArray { key: "A", dtype: "F64", rows: 1, cols: 2, data: &[1.0, 1.0] }, FnArray { key: "l", dtype: "F64", rows: 1, cols: 0, data: &[1.0] }, FnArray { key: "u", dtype: "F64", rows: 1, cols: 0, data: &[1.0] }], expect: &[FnExpect { name: "x", values: &[0.5, 0.5], tolerance: 0.01 }, FnExpect { name: "y", values: &[0.5], tolerance: 0.01 }, FnExpect { name: "obj_val", values: &[-0.75], tolerance: 0.01 }, FnExpect { name: "status_val", values: &[1.0], tolerance: 0.0 }], refusal: None },
+            FnCase { source: "bindings/optimize_door.mojo:107-112 _opt_real (a str is not a real number)", values: &[("rho", CaseValue::Str("0.1"))], arrays: &[FnArray { key: "P", dtype: "F64", rows: 2, cols: 2, data: &[1.0, 0.0, 0.0, 1.0], texts: &[], shape: &[] }, FnArray { key: "q", dtype: "F64", rows: 2, cols: 0, data: &[1.0, 1.0], texts: &[], shape: &[] }], expect: &[], refusal: Some("TypeError: mojolearn.optimize.solve_qp: rho must be a real number, got str") },
+            FnCase { source: "derived (osqp's convention: min 1/2 x'Px + q'x, l <= Ax <= u, KKT Px + q + A'y = 0): P = I, q = (-1, -1), A = [[1, 1]], l = u = 1 (an equality row): x_i = 1 - y, 2 - 2y = 1, y = 0.5, x = (0.5, 0.5), obj_val = 0.25 - 1 = -0.75; unbatched: x (2,), y (1,), obj_val a scalar", values: &[], arrays: &[FnArray { key: "P", dtype: "F64", rows: 2, cols: 2, data: &[1.0, 0.0, 0.0, 1.0], texts: &[], shape: &[] }, FnArray { key: "q", dtype: "F64", rows: 2, cols: 0, data: &[-1.0, -1.0], texts: &[], shape: &[] }, FnArray { key: "A", dtype: "F64", rows: 1, cols: 2, data: &[1.0, 1.0], texts: &[], shape: &[] }, FnArray { key: "l", dtype: "F64", rows: 1, cols: 0, data: &[1.0], texts: &[], shape: &[] }, FnArray { key: "u", dtype: "F64", rows: 1, cols: 0, data: &[1.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "x", values: &[0.5, 0.5], tolerance: 0.01, text: None, dtype: None, shape: Some(&[2]) }, FnExpect { name: "y", values: &[0.5], tolerance: 0.01, text: None, dtype: None, shape: Some(&[1]) }, FnExpect { name: "obj_val", values: &[-0.75], tolerance: 0.01, text: None, dtype: None, shape: Some(&[]) }, FnExpect { name: "status_val", values: &[1.0], tolerance: 0.0, text: None, dtype: None, shape: Some(&[]) }], refusal: None },
+            FnCase { source: "the door's batch rule (bindings/optimize_door.mojo:194-207): P (1, 2, 2) is a batch of one: x (1, 2); P = I, q = (-1, -2), no A: x = -q = (1, 2)", values: &[], arrays: &[FnArray { key: "P", dtype: "F64", rows: 1, cols: 4, data: &[1.0, 0.0, 0.0, 1.0], texts: &[], shape: &[1, 2, 2] }, FnArray { key: "q", dtype: "F64", rows: 2, cols: 0, data: &[-1.0, -2.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "x", values: &[1.0, 2.0], tolerance: 0.01, text: None, dtype: None, shape: Some(&[1, 2]) }, FnExpect { name: "status_val", values: &[1.0], tolerance: 0.0, text: None, dtype: None, shape: Some(&[1]) }], refusal: None },
         ],
     },
     FunctionCase {
@@ -6836,11 +7458,11 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "method", value: CaseValue::Str("highs"), stage: "", text: "ValueError: mojolearn.optimize.linprog: method 'highs' is not available: use 'simplex' (Bland's rule, exact vertices, batched on the GPU) or 'pdlp' (first-order, batched on the GPU)" }),
         twice: true,
         cases: &[
-            FnCase { source: "definition: minimize x1 + x2 over x >= 1 (bounds one pair (1, None) for every variable: a vector of two, +inf the None side, the door's _bound_value) is x = (1, 1), fun 2; the simplex method's vertex is exact", values: &[], arrays: &[FnArray { key: "c", dtype: "F64", rows: 2, cols: 0, data: &[1.0, 1.0] }, FnArray { key: "bounds", dtype: "F64", rows: 2, cols: 0, data: &[1.0, f64::INFINITY] }], expect: &[FnExpect { name: "x", values: &[1.0, 1.0], tolerance: 1e-09 }, FnExpect { name: "fun", values: &[2.0], tolerance: 1e-09 }, FnExpect { name: "status", values: &[0.0], tolerance: 0.0 }, FnExpect { name: "success", values: &[1.0], tolerance: 0.0 }], refusal: None },
-            FnCase { source: "derived: min -x1 - 2 x2 s.t. x1 + x2 <= 4, x1 + 3 x2 <= 6, x >= 0: vertices (0, 2) -4, (3, 1) -5, (4, 0) -4: x = (3, 1), fun -5; both rows tight: slack (0, 0); duals mu from c + A'mu = 0: mu1 + mu2 = 1, mu1 + 3 mu2 = 2, mu = (0.5, 0.5), scipy's marginals d fun / d b_ub = -mu = (-0.5, -0.5)", values: &[], arrays: &[FnArray { key: "c", dtype: "F64", rows: 2, cols: 0, data: &[-1.0, -2.0] }, FnArray { key: "A_ub", dtype: "F64", rows: 2, cols: 2, data: &[1.0, 1.0, 1.0, 3.0] }, FnArray { key: "b_ub", dtype: "F64", rows: 2, cols: 0, data: &[4.0, 6.0] }], expect: &[FnExpect { name: "x", values: &[3.0, 1.0], tolerance: 1e-09 }, FnExpect { name: "fun", values: &[-5.0], tolerance: 1e-09 }, FnExpect { name: "slack", values: &[0.0, 0.0], tolerance: 1e-09 }, FnExpect { name: "ineqlin_marginals", values: &[-0.5, -0.5], tolerance: 1e-09 }], refusal: None },
-            FnCase { source: "bindings/optimize_door.mojo:525-528: a NaN bound fails lb <= ub and is refused (the C form reads no NaN as None); String(nan) is 'nan' in the door's Mojo text", values: &[], arrays: &[FnArray { key: "c", dtype: "F64", rows: 1, cols: 0, data: &[1.0] }, FnArray { key: "bounds", dtype: "F64", rows: 2, cols: 0, data: &[f64::NAN, 1.0] }], expect: &[], refusal: Some("ValueError: mojolearn.optimize.linprog: invalid bounds for variable 0: (nan, 1.0)") },
-            FnCase { source: "bindings/optimize_door.mojo:654-658 (scipy's HiGHS refused by name)", values: &[("method", CaseValue::Str("highs"))], arrays: &[FnArray { key: "c", dtype: "F64", rows: 2, cols: 0, data: &[1.0, 1.0] }], expect: &[], refusal: Some("ValueError: mojolearn.optimize.linprog: method 'highs' is not available: use 'simplex' (Bland's rule, exact vertices, batched on the GPU) or 'pdlp' (first-order, batched on the GPU)") },
-            FnCase { source: "bindings/optimize_door.mojo:665-669: integrality 1 is refused (None and 0 are taken; None is the absent-value flag, not a sentinel)", values: &[("integrality", CaseValue::Int(1))], arrays: &[FnArray { key: "c", dtype: "F64", rows: 2, cols: 0, data: &[1.0, 1.0] }], expect: &[], refusal: Some("NotImplementedError: mojolearn.optimize.linprog: integrality must be None or 0: integer programming is not available") },
+            FnCase { source: "definition: minimize x1 + x2 over x >= 1 (bounds one pair (1, None) for every variable: a vector of two, +inf the None side, the door's _bound_value) is x = (1, 1), fun 2; the simplex method's vertex is exact", values: &[], arrays: &[FnArray { key: "c", dtype: "F64", rows: 2, cols: 0, data: &[1.0, 1.0], texts: &[], shape: &[] }, FnArray { key: "bounds", dtype: "F64", rows: 2, cols: 0, data: &[1.0, f64::INFINITY], texts: &[], shape: &[] }], expect: &[FnExpect { name: "x", values: &[1.0, 1.0], tolerance: 1e-09, text: None, dtype: None, shape: Some(&[2]) }, FnExpect { name: "fun", values: &[2.0], tolerance: 1e-09, text: None, dtype: None, shape: Some(&[]) }, FnExpect { name: "status", values: &[0.0], tolerance: 0.0, text: None, dtype: None, shape: Some(&[]) }, FnExpect { name: "success", values: &[1.0], tolerance: 0.0, text: None, dtype: None, shape: Some(&[]) }], refusal: None },
+            FnCase { source: "derived: min -x1 - 2 x2 s.t. x1 + x2 <= 4, x1 + 3 x2 <= 6, x >= 0: vertices (0, 2) -4, (3, 1) -5, (4, 0) -4: x = (3, 1), fun -5; both rows tight: slack (0, 0); duals mu from c + A'mu = 0: mu1 + mu2 = 1, mu1 + 3 mu2 = 2, mu = (0.5, 0.5), scipy's marginals d fun / d b_ub = -mu = (-0.5, -0.5)", values: &[], arrays: &[FnArray { key: "c", dtype: "F64", rows: 2, cols: 0, data: &[-1.0, -2.0], texts: &[], shape: &[] }, FnArray { key: "A_ub", dtype: "F64", rows: 2, cols: 2, data: &[1.0, 1.0, 1.0, 3.0], texts: &[], shape: &[] }, FnArray { key: "b_ub", dtype: "F64", rows: 2, cols: 0, data: &[4.0, 6.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "x", values: &[3.0, 1.0], tolerance: 1e-09, text: None, dtype: None, shape: Some(&[2]) }, FnExpect { name: "fun", values: &[-5.0], tolerance: 1e-09, text: None, dtype: None, shape: Some(&[]) }, FnExpect { name: "slack", values: &[0.0, 0.0], tolerance: 1e-09, text: None, dtype: None, shape: Some(&[2]) }, FnExpect { name: "ineqlin_marginals", values: &[-0.5, -0.5], tolerance: 1e-09, text: None, dtype: None, shape: Some(&[2]) }], refusal: None },
+            FnCase { source: "bindings/optimize_door.mojo:525-528: a NaN bound fails lb <= ub and is refused (the C form reads no NaN as None); String(nan) is 'nan' in the door's Mojo text", values: &[], arrays: &[FnArray { key: "c", dtype: "F64", rows: 1, cols: 0, data: &[1.0], texts: &[], shape: &[] }, FnArray { key: "bounds", dtype: "F64", rows: 2, cols: 0, data: &[f64::NAN, 1.0], texts: &[], shape: &[] }], expect: &[], refusal: Some("ValueError: mojolearn.optimize.linprog: invalid bounds for variable 0: (nan, 1.0)") },
+            FnCase { source: "bindings/optimize_door.mojo:654-658 (scipy's HiGHS refused by name)", values: &[("method", CaseValue::Str("highs"))], arrays: &[FnArray { key: "c", dtype: "F64", rows: 2, cols: 0, data: &[1.0, 1.0], texts: &[], shape: &[] }], expect: &[], refusal: Some("ValueError: mojolearn.optimize.linprog: method 'highs' is not available: use 'simplex' (Bland's rule, exact vertices, batched on the GPU) or 'pdlp' (first-order, batched on the GPU)") },
+            FnCase { source: "bindings/optimize_door.mojo:665-669: integrality 1 is refused (None and 0 are taken; None is the absent-value flag, not a sentinel)", values: &[("integrality", CaseValue::Int(1))], arrays: &[FnArray { key: "c", dtype: "F64", rows: 2, cols: 0, data: &[1.0, 1.0], texts: &[], shape: &[] }], expect: &[], refusal: Some("NotImplementedError: mojolearn.optimize.linprog: integrality must be None or 0: integer programming is not available") },
         ],
     },
     FunctionCase {
@@ -6852,10 +7474,10 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "fun", value: CaseValue::Int(1), stage: "", text: "TypeError: mojolearn.optimize.minimize: fun must name a built-in objective ('rosenbrock', 'quadratic', 'least_squares', 'logistic') or be a mojolearn.optimize.UserObjective over a saved mojolearn.ops program, got int: a Python function is never called during the solve" }),
         twice: true,
         cases: &[
-            FnCase { source: "definition (scipy.optimize.rosen): Rosenbrock's minimum is x = (1, 1) with value 0 and gradient 0; L-BFGS-B started there stops there, successfully; unbatched: x (2,), fun a scalar", values: &[("fun", CaseValue::Str("rosenbrock"))], arrays: &[FnArray { key: "x0", dtype: "F64", rows: 2, cols: 0, data: &[1.0, 1.0] }], expect: &[FnExpect { name: "x", values: &[1.0, 1.0], tolerance: 0.0 }, FnExpect { name: "fun", values: &[0.0], tolerance: 0.0 }, FnExpect { name: "success", values: &[1.0], tolerance: 0.0 }], refusal: None },
-            FnCase { source: "derived: 'quadratic' is 1/2 x'Ax - b'x (optimize.py:309); A = 2 I, b = (2, 4): x = A^-1 b = (1, 2), fun = 1/2 (2 + 8) - (2 + 8) = -5", values: &[("fun", CaseValue::Str("quadratic"))], arrays: &[FnArray { key: "x0", dtype: "F64", rows: 2, cols: 0, data: &[0.0, 0.0] }, FnArray { key: "args_0", dtype: "F64", rows: 2, cols: 2, data: &[2.0, 0.0, 0.0, 2.0] }, FnArray { key: "args_1", dtype: "F64", rows: 2, cols: 0, data: &[2.0, 4.0] }], expect: &[FnExpect { name: "x", values: &[1.0, 2.0], tolerance: 0.001 }, FnExpect { name: "fun", values: &[-5.0], tolerance: 0.001 }], refusal: None },
-            FnCase { source: "bindings/optimize_door.mojo:858-859: a str fun names a built-in objective; any other text is Python's unknown objective (a saved program is user_objective, never fun)", values: &[("fun", CaseValue::Str("rosenbrok"))], arrays: &[FnArray { key: "x0", dtype: "F64", rows: 2, cols: 0, data: &[0.0, 0.0] }], expect: &[], refusal: Some("ValueError: mojolearn.optimize.minimize: unknown objective 'rosenbrok' ('rosenbrock', 'quadratic', 'least_squares', 'logistic')") },
-            FnCase { source: "bindings/optimize_door.mojo:1060-1062 (an unknown method)", values: &[("fun", CaseValue::Str("rosenbrock")), ("method", CaseValue::Str("BFGS"))], arrays: &[FnArray { key: "x0", dtype: "F64", rows: 2, cols: 0, data: &[0.0, 0.0] }], expect: &[], refusal: Some("ValueError: mojolearn.optimize.minimize: method 'BFGS' is not available: use 'L-BFGS-B', 'Nelder-Mead' or 'SLSQP'") },
+            FnCase { source: "definition (scipy.optimize.rosen): Rosenbrock's minimum is x = (1, 1) with value 0 and gradient 0; L-BFGS-B started there stops there, successfully; unbatched: x (2,), fun a scalar", values: &[("fun", CaseValue::Str("rosenbrock"))], arrays: &[FnArray { key: "x0", dtype: "F64", rows: 2, cols: 0, data: &[1.0, 1.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "x", values: &[1.0, 1.0], tolerance: 0.0, text: None, dtype: None, shape: Some(&[2]) }, FnExpect { name: "fun", values: &[0.0], tolerance: 0.0, text: None, dtype: None, shape: Some(&[]) }, FnExpect { name: "success", values: &[1.0], tolerance: 0.0, text: None, dtype: None, shape: Some(&[]) }], refusal: None },
+            FnCase { source: "derived: 'quadratic' is 1/2 x'Ax - b'x (optimize.py:309); A = 2 I, b = (2, 4): x = A^-1 b = (1, 2), fun = 1/2 (2 + 8) - (2 + 8) = -5", values: &[("fun", CaseValue::Str("quadratic"))], arrays: &[FnArray { key: "x0", dtype: "F64", rows: 2, cols: 0, data: &[0.0, 0.0], texts: &[], shape: &[] }, FnArray { key: "args_0", dtype: "F64", rows: 2, cols: 2, data: &[2.0, 0.0, 0.0, 2.0], texts: &[], shape: &[] }, FnArray { key: "args_1", dtype: "F64", rows: 2, cols: 0, data: &[2.0, 4.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "x", values: &[1.0, 2.0], tolerance: 0.001, text: None, dtype: None, shape: Some(&[2]) }, FnExpect { name: "fun", values: &[-5.0], tolerance: 0.001, text: None, dtype: None, shape: Some(&[]) }], refusal: None },
+            FnCase { source: "bindings/optimize_door.mojo:858-859: a str fun names a built-in objective; any other text is Python's unknown objective (a saved program is user_objective, never fun)", values: &[("fun", CaseValue::Str("rosenbrok"))], arrays: &[FnArray { key: "x0", dtype: "F64", rows: 2, cols: 0, data: &[0.0, 0.0], texts: &[], shape: &[] }], expect: &[], refusal: Some("ValueError: mojolearn.optimize.minimize: unknown objective 'rosenbrok' ('rosenbrock', 'quadratic', 'least_squares', 'logistic')") },
+            FnCase { source: "bindings/optimize_door.mojo:1060-1062 (an unknown method)", values: &[("fun", CaseValue::Str("rosenbrock")), ("method", CaseValue::Str("BFGS"))], arrays: &[FnArray { key: "x0", dtype: "F64", rows: 2, cols: 0, data: &[0.0, 0.0], texts: &[], shape: &[] }], expect: &[], refusal: Some("ValueError: mojolearn.optimize.minimize: method 'BFGS' is not available: use 'L-BFGS-B', 'Nelder-Mead' or 'SLSQP'") },
         ],
     },
     FunctionCase {
@@ -6867,9 +7489,10 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "steps", value: CaseValue::Float(2.5), stage: "", text: "TypeError: mojolearn.pde.heat: steps must be an integer, got 2.5" }),
         twice: true,
         cases: &[
-            FnCase { source: "bindings/pde_door.mojo:93-103 _count (operator.index of a float fails: 'must be an integer, got 2.5')", values: &[("diffusivity", CaseValue::Float(1.0)), ("dt", CaseValue::Float(0.1)), ("steps", CaseValue::Float(2.5))], arrays: &[FnArray { key: "u0", dtype: "F64", rows: 3, cols: 0, data: &[1.0, 2.0, 3.0] }], expect: &[], refusal: Some("TypeError: mojolearn.pde.heat: steps must be an integer, got 2.5") },
-            FnCase { source: "derivation (pde/pde_body.mojo:172-184, periodic neighbours :13): u0 = (0, 1, 0), D = 1, dt = 0.1, dx = 1, one FTCS step, r = 0.1: u_0 = 0 + 0.1 ((0 + 1) - 0) = 0.1; u_1 = 1 + 0.1 ((0 + 0) - 2) = 0.8; u_2 = 0.1 (float32 words: tolerance 1e-6); Python returns the input's shape (3,)", values: &[("diffusivity", CaseValue::Float(1.0)), ("dt", CaseValue::Float(0.1)), ("steps", CaseValue::Int(1))], arrays: &[FnArray { key: "u0", dtype: "F64", rows: 3, cols: 0, data: &[0.0, 1.0, 0.0] }], expect: &[FnExpect { name: "u", values: &[0.1, 0.8, 0.1], tolerance: 1e-06 }], refusal: None },
-            FnCase { source: "derivation (pde/pde_body.mojo:14-15, :176-178): Dirichlet, g = 0: the edge nodes are set to g; the middle node 1 + 0.25 ((5 + 5) - 2) = 3 (exact in float32)", values: &[("diffusivity", CaseValue::Float(1.0)), ("dt", CaseValue::Float(0.25)), ("steps", CaseValue::Int(1)), ("bc", CaseValue::Str("dirichlet")), ("bc_value", CaseValue::Float(0.0))], arrays: &[FnArray { key: "u0", dtype: "F64", rows: 3, cols: 0, data: &[5.0, 1.0, 5.0] }], expect: &[FnExpect { name: "u", values: &[0.0, 3.0, 0.0], tolerance: 0.0 }], refusal: None },
+            FnCase { source: "bindings/pde_door.mojo:93-103 _count (operator.index of a float fails: 'must be an integer, got 2.5')", values: &[("diffusivity", CaseValue::Float(1.0)), ("dt", CaseValue::Float(0.1)), ("steps", CaseValue::Float(2.5))], arrays: &[FnArray { key: "u0", dtype: "F64", rows: 3, cols: 0, data: &[1.0, 2.0, 3.0], texts: &[], shape: &[3] }], expect: &[], refusal: Some("TypeError: mojolearn.pde.heat: steps must be an integer, got 2.5") },
+            FnCase { source: "derivation (pde/pde_body.mojo:172-184, periodic neighbours :13): u0 = (0, 1, 0), D = 1, dt = 0.1, dx = 1, one FTCS step, r = 0.1: u_0 = 0 + 0.1 ((0 + 1) - 0) = 0.1; u_1 = 1 + 0.1 ((0 + 0) - 2) = 0.8; u_2 = 0.1 (float32 words: tolerance 1e-6); Python returns the input's shape (3,)", values: &[("diffusivity", CaseValue::Float(1.0)), ("dt", CaseValue::Float(0.1)), ("steps", CaseValue::Int(1))], arrays: &[FnArray { key: "u0", dtype: "F64", rows: 3, cols: 0, data: &[0.0, 1.0, 0.0], texts: &[], shape: &[3] }], expect: &[FnExpect { name: "u", values: &[0.1, 0.8, 0.1], tolerance: 1e-06, text: None, dtype: None, shape: Some(&[3]) }], refusal: None },
+            FnCase { source: "derivation (pde/pde_body.mojo:14-15, :176-178): Dirichlet, g = 0: the edge nodes are set to g; the middle node 1 + 0.25 ((5 + 5) - 2) = 3 (exact in float32)", values: &[("diffusivity", CaseValue::Float(1.0)), ("dt", CaseValue::Float(0.25)), ("steps", CaseValue::Int(1)), ("bc", CaseValue::Str("dirichlet")), ("bc_value", CaseValue::Float(0.0))], arrays: &[FnArray { key: "u0", dtype: "F64", rows: 3, cols: 0, data: &[5.0, 1.0, 5.0], texts: &[], shape: &[3] }], expect: &[FnExpect { name: "u", values: &[0.0, 3.0, 0.0], tolerance: 0.0, text: None, dtype: None, shape: Some(&[3]) }], refusal: None },
+            FnCase { source: "pde/pde_run.mojo:128-138 pde_check_shape (bindings/pde_door.mojo:234 _field, min 3 points): a 3-D field with an axis of 1 point is refused in Python's words (the old C form read it as 2-D)", values: &[("diffusivity", CaseValue::Float(1.0)), ("dt", CaseValue::Float(0.1)), ("steps", CaseValue::Int(1))], arrays: &[FnArray { key: "u0", dtype: "F64", rows: 1, cols: 9, data: &[0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0], texts: &[], shape: &[1, 3, 3] }], expect: &[], refusal: Some("ValueError: mojolearn.pde.heat: u0 needs at least 3 points on every axis, got shape (1, 3, 3)") },
         ],
     },
     FunctionCase {
@@ -6881,9 +7504,9 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "velocity", value: CaseValue::Bool(true), stage: "", text: "TypeError: mojolearn.pde.advection: velocity must be a number, not bool" }),
         twice: true,
         cases: &[
-            FnCase { source: "bindings/pde_door.mojo:69-73 _number (a bool is not a number)", values: &[("velocity", CaseValue::Bool(true)), ("dt", CaseValue::Float(0.1)), ("steps", CaseValue::Int(1))], arrays: &[FnArray { key: "u0", dtype: "F64", rows: 3, cols: 0, data: &[1.0, 2.0, 3.0] }], expect: &[], refusal: Some("TypeError: mojolearn.pde.advection: velocity must be a number, not bool") },
-            FnCase { source: "derivation (pde/pde_body.mojo:315-317, upwind u - nu (u - left) for nu >= 0, periodic): u0 = (0, 1, 0, 0), velocity 1, dt 0.5, dx 1, nu = 0.5: (0 - 0.5 (0 - 0), 1 - 0.5 (1 - 0), 0 - 0.5 (0 - 1), 0) = (0, 0.5, 0.5, 0) (exact in float32)", values: &[("velocity", CaseValue::Float(1.0)), ("dt", CaseValue::Float(0.5)), ("steps", CaseValue::Int(1))], arrays: &[FnArray { key: "u0", dtype: "F64", rows: 4, cols: 0, data: &[0.0, 1.0, 0.0, 0.0] }], expect: &[FnExpect { name: "u", values: &[0.0, 0.5, 0.5, 0.0], tolerance: 0.0 }], refusal: None },
-            FnCase { source: "bindings/pde_door.mojo:106-117 _per_axis: a tuple whose length is not the field's rank (an empty tuple included) is refused, never read as the number form", values: &[("velocity", CaseValue::Numbers(&[1.0, 1.0])), ("dt", CaseValue::Float(0.5)), ("steps", CaseValue::Int(1))], arrays: &[FnArray { key: "u0", dtype: "F64", rows: 4, cols: 0, data: &[0.0, 1.0, 0.0, 0.0] }], expect: &[], refusal: Some("ValueError: mojolearn.pde.advection: velocity has 2 entries; the field has 1 axes") },
+            FnCase { source: "bindings/pde_door.mojo:69-73 _number (a bool is not a number)", values: &[("velocity", CaseValue::Bool(true)), ("dt", CaseValue::Float(0.1)), ("steps", CaseValue::Int(1))], arrays: &[FnArray { key: "u0", dtype: "F64", rows: 3, cols: 0, data: &[1.0, 2.0, 3.0], texts: &[], shape: &[3] }], expect: &[], refusal: Some("TypeError: mojolearn.pde.advection: velocity must be a number, not bool") },
+            FnCase { source: "derivation (pde/pde_body.mojo:315-317, upwind u - nu (u - left) for nu >= 0, periodic): u0 = (0, 1, 0, 0), velocity 1, dt 0.5, dx 1, nu = 0.5: (0 - 0.5 (0 - 0), 1 - 0.5 (1 - 0), 0 - 0.5 (0 - 1), 0) = (0, 0.5, 0.5, 0) (exact in float32)", values: &[("velocity", CaseValue::Float(1.0)), ("dt", CaseValue::Float(0.5)), ("steps", CaseValue::Int(1))], arrays: &[FnArray { key: "u0", dtype: "F64", rows: 4, cols: 0, data: &[0.0, 1.0, 0.0, 0.0], texts: &[], shape: &[4] }], expect: &[FnExpect { name: "u", values: &[0.0, 0.5, 0.5, 0.0], tolerance: 0.0, text: None, dtype: None, shape: Some(&[4]) }], refusal: None },
+            FnCase { source: "bindings/pde_door.mojo:106-117 _per_axis: a tuple whose length is not the field's rank (an empty tuple included) is refused, never read as the number form", values: &[("velocity", CaseValue::Numbers(&[1.0, 1.0])), ("dt", CaseValue::Float(0.5)), ("steps", CaseValue::Int(1))], arrays: &[FnArray { key: "u0", dtype: "F64", rows: 4, cols: 0, data: &[0.0, 1.0, 0.0, 0.0], texts: &[], shape: &[4] }], expect: &[], refusal: Some("ValueError: mojolearn.pde.advection: velocity has 2 entries; the field has 1 axes") },
         ],
     },
     FunctionCase {
@@ -6895,8 +7518,8 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "speed", value: CaseValue::Str("fast"), stage: "", text: "TypeError: mojolearn.pde.wave: speed must be a number, got 'fast'" }),
         twice: true,
         cases: &[
-            FnCase { source: "bindings/pde_door.mojo:74-78 _number (float('fast') fails: the repr of the value)", values: &[("speed", CaseValue::Str("fast")), ("dt", CaseValue::Float(0.1)), ("steps", CaseValue::Int(1))], arrays: &[FnArray { key: "u0", dtype: "F64", rows: 3, cols: 0, data: &[1.0, 2.0, 3.0] }], expect: &[], refusal: Some("TypeError: mojolearn.pde.wave: speed must be a number, got 'fast'") },
-            FnCase { source: "property: steps = 0 returns the initial field unchanged, in the input's 2-D shape (3, 3)", values: &[("speed", CaseValue::Float(1.0)), ("dt", CaseValue::Float(0.1)), ("steps", CaseValue::Int(0))], arrays: &[FnArray { key: "u0", dtype: "F64", rows: 3, cols: 3, data: &[0.0, 1.0, 0.0, 1.0, 2.0, 1.0, 0.0, 1.0, 0.0] }], expect: &[FnExpect { name: "u", values: &[0.0, 1.0, 0.0, 1.0, 2.0, 1.0, 0.0, 1.0, 0.0], tolerance: 0.0 }], refusal: None },
+            FnCase { source: "bindings/pde_door.mojo:74-78 _number (float('fast') fails: the repr of the value)", values: &[("speed", CaseValue::Str("fast")), ("dt", CaseValue::Float(0.1)), ("steps", CaseValue::Int(1))], arrays: &[FnArray { key: "u0", dtype: "F64", rows: 3, cols: 0, data: &[1.0, 2.0, 3.0], texts: &[], shape: &[3] }], expect: &[], refusal: Some("TypeError: mojolearn.pde.wave: speed must be a number, got 'fast'") },
+            FnCase { source: "property: steps = 0 returns the initial field unchanged, in the input's 2-D shape (3, 3)", values: &[("speed", CaseValue::Float(1.0)), ("dt", CaseValue::Float(0.1)), ("steps", CaseValue::Int(0))], arrays: &[FnArray { key: "u0", dtype: "F64", rows: 3, cols: 3, data: &[0.0, 1.0, 0.0, 1.0, 2.0, 1.0, 0.0, 1.0, 0.0], texts: &[], shape: &[3, 3] }], expect: &[FnExpect { name: "u", values: &[0.0, 1.0, 0.0, 1.0, 2.0, 1.0, 0.0, 1.0, 0.0], tolerance: 0.0, text: None, dtype: None, shape: Some(&[3, 3]) }], refusal: None },
         ],
     },
     FunctionCase {
@@ -6908,9 +7531,9 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "grav", value: CaseValue::None, stage: "", text: "TypeError: mojolearn.pde.shallow_water: grav must be a number, got None" }),
         twice: true,
         cases: &[
-            FnCase { source: "property: a lake at rest (constant depth, zero momentum) is a steady state of the shallow-water equations with periodic boundaries (Rusanov's flux of equal states is zero); t = 2 dt, Python's float (rank 0)", values: &[("steps", CaseValue::Int(2)), ("dt", CaseValue::Float(0.01))], arrays: &[FnArray { key: "h", dtype: "F64", rows: 3, cols: 3, data: &[1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0] }, FnArray { key: "hu", dtype: "F64", rows: 3, cols: 3, data: &[0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0] }, FnArray { key: "hv", dtype: "F64", rows: 3, cols: 3, data: &[0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0] }], expect: &[FnExpect { name: "h", values: &[1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0], tolerance: 1e-06 }, FnExpect { name: "hu", values: &[0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], tolerance: 1e-06 }, FnExpect { name: "hv", values: &[0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], tolerance: 1e-06 }, FnExpect { name: "t", values: &[0.02], tolerance: 1e-06 }], refusal: None },
-            FnCase { source: "bindings/pde_door.mojo:315-318: a 1-D h is refused 'must be a 2-D field' (pde_check_shape passes rank 1 with max_rank 2)", values: &[("steps", CaseValue::Int(1))], arrays: &[FnArray { key: "h", dtype: "F64", rows: 3, cols: 0, data: &[1.0, 1.0, 1.0] }, FnArray { key: "hu", dtype: "F64", rows: 3, cols: 0, data: &[0.0, 0.0, 0.0] }, FnArray { key: "hv", dtype: "F64", rows: 3, cols: 0, data: &[0.0, 0.0, 0.0] }], expect: &[], refusal: Some("ValueError: mojolearn.pde.shallow_water: h must be a 2-D field (ny, nx), got shape (3,)") },
-            FnCase { source: "pde/pde_run.mojo:97-104 pde_sw_bc_code (bindings/pde_door.mojo:331)", values: &[("steps", CaseValue::Int(1)), ("bc", CaseValue::Str("open"))], arrays: &[FnArray { key: "h", dtype: "F64", rows: 2, cols: 2, data: &[1.0, 1.0, 1.0, 1.0] }, FnArray { key: "hu", dtype: "F64", rows: 2, cols: 2, data: &[0.0, 0.0, 0.0, 0.0] }, FnArray { key: "hv", dtype: "F64", rows: 2, cols: 2, data: &[0.0, 0.0, 0.0, 0.0] }], expect: &[], refusal: Some("ValueError: mojolearn.pde.shallow_water: bc must be 'periodic', 'wall' or 'extrap', got 'open'") },
+            FnCase { source: "property: a lake at rest (constant depth, zero momentum) is a steady state of the shallow-water equations with periodic boundaries (Rusanov's flux of equal states is zero); t = 2 dt, Python's float (rank 0)", values: &[("steps", CaseValue::Int(2)), ("dt", CaseValue::Float(0.01))], arrays: &[FnArray { key: "h", dtype: "F64", rows: 3, cols: 3, data: &[1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0], texts: &[], shape: &[3, 3] }, FnArray { key: "hu", dtype: "F64", rows: 3, cols: 3, data: &[0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], texts: &[], shape: &[3, 3] }, FnArray { key: "hv", dtype: "F64", rows: 3, cols: 3, data: &[0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], texts: &[], shape: &[3, 3] }], expect: &[FnExpect { name: "h", values: &[1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0], tolerance: 1e-06, text: None, dtype: None, shape: Some(&[3, 3]) }, FnExpect { name: "hu", values: &[0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], tolerance: 1e-06, text: None, dtype: None, shape: Some(&[3, 3]) }, FnExpect { name: "hv", values: &[0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], tolerance: 1e-06, text: None, dtype: None, shape: Some(&[3, 3]) }, FnExpect { name: "t", values: &[0.02], tolerance: 1e-06, text: None, dtype: None, shape: Some(&[]) }], refusal: None },
+            FnCase { source: "bindings/pde_door.mojo:315-318: a 1-D h is refused 'must be a 2-D field' (pde_check_shape passes rank 1 with max_rank 2)", values: &[("steps", CaseValue::Int(1))], arrays: &[FnArray { key: "h", dtype: "F64", rows: 3, cols: 0, data: &[1.0, 1.0, 1.0], texts: &[], shape: &[3] }, FnArray { key: "hu", dtype: "F64", rows: 3, cols: 0, data: &[0.0, 0.0, 0.0], texts: &[], shape: &[3] }, FnArray { key: "hv", dtype: "F64", rows: 3, cols: 0, data: &[0.0, 0.0, 0.0], texts: &[], shape: &[3] }], expect: &[], refusal: Some("ValueError: mojolearn.pde.shallow_water: h must be a 2-D field (ny, nx), got shape (3,)") },
+            FnCase { source: "pde/pde_run.mojo:97-104 pde_sw_bc_code (bindings/pde_door.mojo:331)", values: &[("steps", CaseValue::Int(1)), ("bc", CaseValue::Str("open"))], arrays: &[FnArray { key: "h", dtype: "F64", rows: 2, cols: 2, data: &[1.0, 1.0, 1.0, 1.0], texts: &[], shape: &[2, 2] }, FnArray { key: "hu", dtype: "F64", rows: 2, cols: 2, data: &[0.0, 0.0, 0.0, 0.0], texts: &[], shape: &[2, 2] }, FnArray { key: "hv", dtype: "F64", rows: 2, cols: 2, data: &[0.0, 0.0, 0.0, 0.0], texts: &[], shape: &[2, 2] }], expect: &[], refusal: Some("ValueError: mojolearn.pde.shallow_water: bc must be 'periodic', 'wall' or 'extrap', got 'open'") },
         ],
     },
     FunctionCase {
@@ -6922,9 +7545,9 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "length", value: CaseValue::Bool(false), stage: "", text: "TypeError: mojolearn.pde.spectral_poisson: length must be a number, not bool" }),
         twice: true,
         cases: &[
-            FnCase { source: "bindings/pde_door.mojo:69-73 _number of length (the door's _per_axis reads a number)", values: &[("length", CaseValue::Bool(false))], arrays: &[FnArray { key: "f", dtype: "F64", rows: 4, cols: 0, data: &[0.0, 1.0, 0.0, -1.0] }], expect: &[], refusal: Some("TypeError: mojolearn.pde.spectral_poisson: length must be a number, not bool") },
-            FnCase { source: "derivation (pde/pde_body.mojo:597-598): on the box of length 2 pi the 4 points x = 0, pi/2, pi, 3pi/2 sample f = sin x, the k = 1 mode; u = -f / k^2 = -sin x = (0, -1, 0, 1) (float32 transforms: tolerance 1e-5)", values: &[], arrays: &[FnArray { key: "f", dtype: "F64", rows: 4, cols: 0, data: &[0.0, 1.0, 0.0, -1.0] }], expect: &[FnExpect { name: "u", values: &[0.0, -1.0, 0.0, 1.0], tolerance: 1e-05 }], refusal: None },
-            FnCase { source: "derivation: the same sine as a 2-D (1, 4) field: axis 0 has only the mode m = 0, so |k|^2 = k_1^2 and u = (0, -1, 0, 1), returned in the caller's rank-2 shape (1, 4) (the old C form dropped the axis of extent 1)", values: &[], arrays: &[FnArray { key: "f", dtype: "F64", rows: 1, cols: 4, data: &[0.0, 1.0, 0.0, -1.0] }], expect: &[FnExpect { name: "u", values: &[0.0, -1.0, 0.0, 1.0], tolerance: 1e-05 }], refusal: None },
+            FnCase { source: "bindings/pde_door.mojo:69-73 _number of length (the door's _per_axis reads a number)", values: &[("length", CaseValue::Bool(false))], arrays: &[FnArray { key: "f", dtype: "F64", rows: 4, cols: 0, data: &[0.0, 1.0, 0.0, -1.0], texts: &[], shape: &[4] }], expect: &[], refusal: Some("TypeError: mojolearn.pde.spectral_poisson: length must be a number, not bool") },
+            FnCase { source: "derivation (pde/pde_body.mojo:597-598): on the box of length 2 pi the 4 points x = 0, pi/2, pi, 3pi/2 sample f = sin x, the k = 1 mode; u = -f / k^2 = -sin x = (0, -1, 0, 1) (float32 transforms: tolerance 1e-5)", values: &[], arrays: &[FnArray { key: "f", dtype: "F64", rows: 4, cols: 0, data: &[0.0, 1.0, 0.0, -1.0], texts: &[], shape: &[4] }], expect: &[FnExpect { name: "u", values: &[0.0, -1.0, 0.0, 1.0], tolerance: 1e-05, text: None, dtype: None, shape: Some(&[4]) }], refusal: None },
+            FnCase { source: "derivation: the same sine as a 2-D (1, 4) field: axis 0 has only the mode m = 0, so |k|^2 = k_1^2 and u = (0, -1, 0, 1), returned in the caller's rank-2 shape (1, 4) (the old C form dropped the axis of extent 1)", values: &[], arrays: &[FnArray { key: "f", dtype: "F64", rows: 1, cols: 4, data: &[0.0, 1.0, 0.0, -1.0], texts: &[], shape: &[1, 4] }], expect: &[FnExpect { name: "u", values: &[0.0, -1.0, 0.0, 1.0], tolerance: 1e-05, text: None, dtype: None, shape: Some(&[1, 4]) }], refusal: None },
         ],
     },
     FunctionCase {
@@ -6936,8 +7559,8 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "t", value: CaseValue::Str("x"), stage: "", text: "TypeError: mojolearn.pde.spectral_heat: t must be a number, got 'x'" }),
         twice: true,
         cases: &[
-            FnCase { source: "bindings/pde_door.mojo:74-78 _number (float('x') fails)", values: &[("diffusivity", CaseValue::Float(1.0)), ("t", CaseValue::Str("x"))], arrays: &[FnArray { key: "u0", dtype: "F64", rows: 4, cols: 0, data: &[0.0, 1.0, 0.0, -1.0] }], expect: &[], refusal: Some("TypeError: mojolearn.pde.spectral_heat: t must be a number, got 'x'") },
-            FnCase { source: "derivation (pde/pde_body.mojo:611-615): u0 = sin x on 4 points of 2 pi, D = 1, t = 1: the k = 1 mode decays by exp(-1) = 0.36787944: (0, 0.36787944, 0, -0.36787944) (tolerance 1e-5)", values: &[("diffusivity", CaseValue::Float(1.0)), ("t", CaseValue::Float(1.0))], arrays: &[FnArray { key: "u0", dtype: "F64", rows: 4, cols: 0, data: &[0.0, 1.0, 0.0, -1.0] }], expect: &[FnExpect { name: "u", values: &[0.0, 0.36787944, 0.0, -0.36787944], tolerance: 1e-05 }], refusal: None },
+            FnCase { source: "bindings/pde_door.mojo:74-78 _number (float('x') fails)", values: &[("diffusivity", CaseValue::Float(1.0)), ("t", CaseValue::Str("x"))], arrays: &[FnArray { key: "u0", dtype: "F64", rows: 4, cols: 0, data: &[0.0, 1.0, 0.0, -1.0], texts: &[], shape: &[4] }], expect: &[], refusal: Some("TypeError: mojolearn.pde.spectral_heat: t must be a number, got 'x'") },
+            FnCase { source: "derivation (pde/pde_body.mojo:611-615): u0 = sin x on 4 points of 2 pi, D = 1, t = 1: the k = 1 mode decays by exp(-1) = 0.36787944: (0, 0.36787944, 0, -0.36787944) (tolerance 1e-5)", values: &[("diffusivity", CaseValue::Float(1.0)), ("t", CaseValue::Float(1.0))], arrays: &[FnArray { key: "u0", dtype: "F64", rows: 4, cols: 0, data: &[0.0, 1.0, 0.0, -1.0], texts: &[], shape: &[4] }], expect: &[FnExpect { name: "u", values: &[0.0, 0.36787944, 0.0, -0.36787944], tolerance: 1e-05, text: None, dtype: None, shape: Some(&[4]) }], refusal: None },
         ],
     },
     FunctionCase {
@@ -6949,9 +7572,9 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "dt", value: CaseValue::Bool(true), stage: "", text: "TypeError: mojolearn.pde.spectral_burgers: dt must be a number, not bool" }),
         twice: true,
         cases: &[
-            FnCase { source: "property: u = 0 is a fixed point of the viscous Burgers equation (every term vanishes), exactly in the spectral scheme", values: &[("viscosity", CaseValue::Float(0.1)), ("dt", CaseValue::Float(0.01)), ("steps", CaseValue::Int(3))], arrays: &[FnArray { key: "u0", dtype: "F64", rows: 8, cols: 0, data: &[0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0] }], expect: &[FnExpect { name: "u", values: &[0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], tolerance: 0.0 }], refusal: None },
-            FnCase { source: "pde/pde_run.mojo:71-75 pde_nonnegative (bindings/pde_door.mojo:386); Mojo prints -1.0", values: &[("viscosity", CaseValue::Float(-1.0)), ("dt", CaseValue::Float(0.01)), ("steps", CaseValue::Int(1))], arrays: &[FnArray { key: "u0", dtype: "F64", rows: 4, cols: 0, data: &[0.0, 1.0, 0.0, -1.0] }], expect: &[], refusal: Some("ValueError: mojolearn.pde.spectral_burgers: viscosity must be >= 0, got -1.0") },
-            FnCase { source: "pde/pde_run.mojo:128-133 pde_check_shape (bindings/pde_door.mojo:382, max_rank 1): a 2-D u0 is refused in Python's words", values: &[("viscosity", CaseValue::Float(0.1)), ("dt", CaseValue::Float(0.01)), ("steps", CaseValue::Int(1))], arrays: &[FnArray { key: "u0", dtype: "F64", rows: 2, cols: 2, data: &[0.0, 1.0, 0.0, -1.0] }], expect: &[], refusal: Some("ValueError: mojolearn.pde.spectral_burgers: u0 must have 1 to 1 axes, got shape (2, 2)") },
+            FnCase { source: "property: u = 0 is a fixed point of the viscous Burgers equation (every term vanishes), exactly in the spectral scheme", values: &[("viscosity", CaseValue::Float(0.1)), ("dt", CaseValue::Float(0.01)), ("steps", CaseValue::Int(3))], arrays: &[FnArray { key: "u0", dtype: "F64", rows: 8, cols: 0, data: &[0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], texts: &[], shape: &[8] }], expect: &[FnExpect { name: "u", values: &[0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], tolerance: 0.0, text: None, dtype: None, shape: Some(&[8]) }], refusal: None },
+            FnCase { source: "pde/pde_run.mojo:71-75 pde_nonnegative (bindings/pde_door.mojo:386); Mojo prints -1.0", values: &[("viscosity", CaseValue::Float(-1.0)), ("dt", CaseValue::Float(0.01)), ("steps", CaseValue::Int(1))], arrays: &[FnArray { key: "u0", dtype: "F64", rows: 4, cols: 0, data: &[0.0, 1.0, 0.0, -1.0], texts: &[], shape: &[4] }], expect: &[], refusal: Some("ValueError: mojolearn.pde.spectral_burgers: viscosity must be >= 0, got -1.0") },
+            FnCase { source: "pde/pde_run.mojo:128-133 pde_check_shape (bindings/pde_door.mojo:382, max_rank 1): a 2-D u0 is refused in Python's words", values: &[("viscosity", CaseValue::Float(0.1)), ("dt", CaseValue::Float(0.01)), ("steps", CaseValue::Int(1))], arrays: &[FnArray { key: "u0", dtype: "F64", rows: 2, cols: 2, data: &[0.0, 1.0, 0.0, -1.0], texts: &[], shape: &[2, 2] }], expect: &[], refusal: Some("ValueError: mojolearn.pde.spectral_burgers: u0 must have 1 to 1 axes, got shape (2, 2)") },
         ],
     },
     FunctionCase {
@@ -6963,10 +7586,11 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "model", value: CaseValue::Int(1), stage: "", text: "TypeError: simulate: model must be a string" }),
         twice: true,
         cases: &[
-            FnCase { source: "bindings/pkpd_native_door.mojo:416-500 (an unknown model)", values: &[("model", CaseValue::Str("four_compartment"))], arrays: &[FnArray { key: "time", dtype: "F32", rows: 2, cols: 0, data: &[0.0, 1.0] }], expect: &[], refusal: Some("ValueError: simulate: model must be 'three_compartment', 'linear', 'one_compartment', 'one_compartment_oral', 'two_compartment', 'two_compartment_oral' or 'three_compartment_oral'") },
-            FnCase { source: "bindings/pkpd_native_door.mojo:436-445 (model='linear' without rate_matrix)", values: &[], arrays: &[FnArray { key: "time", dtype: "F32", rows: 2, cols: 0, data: &[0.0, 1.0] }], expect: &[], refusal: Some("ValueError: simulate: model='linear' requires rate_matrix") },
-            FnCase { source: "derived: model='linear', one state, rate_matrix (1, 1) = [[-0.5]] (dx/dt = K x, K[i, j] = d x_i / d x_j: bindings/pkpd_native_door.mojo:623), initial (1,) = [10] (shared, the door's (width,)), no doses: x(t) = 10 exp(-0.5 t) at t = 0, 1, 2: 10, 6.0653066, 3.6787944; amounts (3, 1), one subject", values: &[], arrays: &[FnArray { key: "time", dtype: "F32", rows: 3, cols: 0, data: &[0.0, 1.0, 2.0] }, FnArray { key: "rate_matrix", dtype: "F32", rows: 1, cols: 1, data: &[-0.5] }, FnArray { key: "initial", dtype: "F32", rows: 1, cols: 0, data: &[10.0] }], expect: &[FnExpect { name: "amounts", values: &[10.0, 6.0653066, 3.6787944], tolerance: 0.0001 }, FnExpect { name: "subject_starts", values: &[0.0], tolerance: 0.0 }], refusal: None },
-            FnCase { source: "bindings/pkpd_native_door.mojo:328-336 (_per_subject by RANK: two subjects and bioavailability (1, 1) is 2-D and not (2, 1): Python refuses; the lane read a one-row matrix as the shared (width,) row)", values: &[], arrays: &[FnArray { key: "time", dtype: "F32", rows: 4, cols: 0, data: &[0.0, 1.0, 0.0, 1.0] }, FnArray { key: "id", dtype: "I64", rows: 4, cols: 0, data: &[1.0, 1.0, 2.0, 2.0] }, FnArray { key: "rate_matrix", dtype: "F32", rows: 1, cols: 1, data: &[-0.5] }, FnArray { key: "bioavailability", dtype: "F32", rows: 1, cols: 1, data: &[1.0] }], expect: &[], refusal: Some("ValueError: simulate: bioavailability must have shape (1,) or (2, 1)") },
+            FnCase { source: "bindings/pkpd_native_door.mojo:416-500 (an unknown model)", values: &[("model", CaseValue::Str("four_compartment"))], arrays: &[FnArray { key: "time", dtype: "F32", rows: 2, cols: 0, data: &[0.0, 1.0], texts: &[], shape: &[] }], expect: &[], refusal: Some("ValueError: simulate: model must be 'three_compartment', 'linear', 'one_compartment', 'one_compartment_oral', 'two_compartment', 'two_compartment_oral' or 'three_compartment_oral'") },
+            FnCase { source: "bindings/pkpd_native_door.mojo:436-445 (model='linear' without rate_matrix)", values: &[], arrays: &[FnArray { key: "time", dtype: "F32", rows: 2, cols: 0, data: &[0.0, 1.0], texts: &[], shape: &[] }], expect: &[], refusal: Some("ValueError: simulate: model='linear' requires rate_matrix") },
+            FnCase { source: "derived: model='linear', one state, rate_matrix (1, 1) = [[-0.5]] (dx/dt = K x, K[i, j] = d x_i / d x_j: bindings/pkpd_native_door.mojo:623), initial (1,) = [10] (shared, the door's (width,)), no doses: x(t) = 10 exp(-0.5 t) at t = 0, 1, 2: 10, 6.0653066, 3.6787944; amounts (3, 1), one subject", values: &[], arrays: &[FnArray { key: "time", dtype: "F32", rows: 3, cols: 0, data: &[0.0, 1.0, 2.0], texts: &[], shape: &[] }, FnArray { key: "rate_matrix", dtype: "F32", rows: 1, cols: 1, data: &[-0.5], texts: &[], shape: &[1, 1] }, FnArray { key: "initial", dtype: "F32", rows: 1, cols: 0, data: &[10.0], texts: &[], shape: &[1] }], expect: &[FnExpect { name: "amounts", values: &[10.0, 6.0653066, 3.6787944], tolerance: 0.0001, text: None, dtype: None, shape: Some(&[3, 1]) }, FnExpect { name: "subject_starts", values: &[0.0], tolerance: 0.0, text: None, dtype: None, shape: Some(&[1]) }], refusal: None },
+            FnCase { source: "bindings/pkpd_native_door.mojo:328-336 (_per_subject by RANK: two subjects and bioavailability (1, 1) is 2-D and not (2, 1): Python refuses; the lane read a one-row matrix as the shared (width,) row)", values: &[], arrays: &[FnArray { key: "time", dtype: "F32", rows: 4, cols: 0, data: &[0.0, 1.0, 0.0, 1.0], texts: &[], shape: &[] }, FnArray { key: "id", dtype: "I64", rows: 4, cols: 0, data: &[1.0, 1.0, 2.0, 2.0], texts: &[], shape: &[] }, FnArray { key: "rate_matrix", dtype: "F32", rows: 1, cols: 1, data: &[-0.5], texts: &[], shape: &[1, 1] }, FnArray { key: "bioavailability", dtype: "F32", rows: 1, cols: 1, data: &[1.0], texts: &[], shape: &[1, 1] }], expect: &[], refusal: Some("ValueError: simulate: bioavailability must have shape (1,) or (2, 1)") },
+            FnCase { source: "bindings/pkpd_native_door.mojo:611-614 (a term's index count, from the caller's stated term shape: michaelis_menten takes 1 index, 2 given)", values: &[("terms", CaseValue::Texts(&["michaelis_menten"]))], arrays: &[FnArray { key: "time", dtype: "F32", rows: 2, cols: 0, data: &[0.0, 1.0], texts: &[], shape: &[] }, FnArray { key: "rate_matrix", dtype: "F32", rows: 1, cols: 1, data: &[-0.5], texts: &[], shape: &[1, 1] }, FnArray { key: "term_shapes", dtype: "I64", rows: 1, cols: 4, data: &[2.0, 1.0, 2.0, 0.0], texts: &[], shape: &[] }, FnArray { key: "term_indices", dtype: "I32", rows: 2, cols: 0, data: &[0.0, 0.0], texts: &[], shape: &[] }, FnArray { key: "term_values", dtype: "F32", rows: 2, cols: 0, data: &[1.0, 1.0], texts: &[], shape: &[] }], expect: &[], refusal: Some("ValueError: simulate: a michaelis_menten term takes 1 indices") },
         ],
     },
     FunctionCase {
@@ -6978,10 +7602,10 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "bin_mid", value: CaseValue::Int(1), stage: "", text: "TypeError: mojolearn vpc: bin_mid must be a str, got int" }),
         twice: true,
         cases: &[
-            FnCase { source: "bindings/linalg_ops_pmx_door.mojo:229-230, :122-133 (_pm_word: an unknown bin_mid)", values: &[("bin_mid", CaseValue::Str("median"))], arrays: &[FnArray { key: "time", dtype: "F32", rows: 2, cols: 0, data: &[0.0, 1.0] }, FnArray { key: "observed", dtype: "F32", rows: 2, cols: 0, data: &[1.0, 2.0] }, FnArray { key: "simulated", dtype: "F32", rows: 2, cols: 2, data: &[1.0, 2.0, 1.5, 2.5] }], expect: &[], refusal: Some("ValueError: mojolearn vpc: bin_mid must be one of 'mean', 'middle', got 'median'") },
-            FnCase { source: "bindings/linalg_ops_pmx_door.mojo:199-202 (bins below 1)", values: &[("bins", CaseValue::Int(0))], arrays: &[FnArray { key: "time", dtype: "F32", rows: 2, cols: 0, data: &[0.0, 1.0] }, FnArray { key: "observed", dtype: "F32", rows: 2, cols: 0, data: &[1.0, 2.0] }, FnArray { key: "simulated", dtype: "F32", rows: 2, cols: 2, data: &[1.0, 2.0, 1.5, 2.5] }], expect: &[], refusal: Some("ValueError: mojolearn vpc: bins must be at least 1") },
-            FnCase { source: "bindings/linalg_ops_pmx_door.mojo:203-208 (bins given as EMPTY edges: Python's array branch, n_bins -1; the lane read a count of 0 as 'an int' and said 'bins must be at least 1')", values: &[("bins", CaseValue::Numbers(&[]))], arrays: &[FnArray { key: "time", dtype: "F32", rows: 2, cols: 0, data: &[0.0, 1.0] }, FnArray { key: "observed", dtype: "F32", rows: 2, cols: 0, data: &[1.0, 2.0] }, FnArray { key: "simulated", dtype: "F32", rows: 2, cols: 2, data: &[1.0, 2.0, 1.5, 2.5] }], expect: &[], refusal: Some("ValueError: mojolearn vpc: bins as edges needs at least two values") },
-            FnCase { source: "derived (_pmx_diagnostics.py:21 defaults; bindings/linalg_ops_pmx_door.mojo:216-217, :282-283): pi and ci absent are (0.05, 0.5, 0.95) as float32 and come back as the pi / ci fields (3,); bins=1 over two observations: one stratum, one bin holding both, bin_count (1, 1) = [[2]]; bin_edges (2,)", values: &[("bins", CaseValue::Int(1))], arrays: &[FnArray { key: "time", dtype: "F32", rows: 2, cols: 0, data: &[0.0, 1.0] }, FnArray { key: "observed", dtype: "F32", rows: 2, cols: 0, data: &[1.0, 2.0] }, FnArray { key: "simulated", dtype: "F32", rows: 2, cols: 2, data: &[1.0, 2.0, 1.5, 2.5] }], expect: &[FnExpect { name: "pi", values: &[0.05, 0.5, 0.95], tolerance: 1e-07 }, FnExpect { name: "ci", values: &[0.05, 0.5, 0.95], tolerance: 1e-07 }, FnExpect { name: "bin_count", values: &[2.0], tolerance: 0.0 }], refusal: None },
+            FnCase { source: "bindings/linalg_ops_pmx_door.mojo:229-230, :122-133 (_pm_word: an unknown bin_mid)", values: &[("bin_mid", CaseValue::Str("median"))], arrays: &[FnArray { key: "time", dtype: "F32", rows: 2, cols: 0, data: &[0.0, 1.0], texts: &[], shape: &[] }, FnArray { key: "observed", dtype: "F32", rows: 2, cols: 0, data: &[1.0, 2.0], texts: &[], shape: &[] }, FnArray { key: "simulated", dtype: "F32", rows: 2, cols: 2, data: &[1.0, 2.0, 1.5, 2.5], texts: &[], shape: &[] }], expect: &[], refusal: Some("ValueError: mojolearn vpc: bin_mid must be one of 'mean', 'middle', got 'median'") },
+            FnCase { source: "bindings/linalg_ops_pmx_door.mojo:199-202 (bins below 1)", values: &[("bins", CaseValue::Int(0))], arrays: &[FnArray { key: "time", dtype: "F32", rows: 2, cols: 0, data: &[0.0, 1.0], texts: &[], shape: &[] }, FnArray { key: "observed", dtype: "F32", rows: 2, cols: 0, data: &[1.0, 2.0], texts: &[], shape: &[] }, FnArray { key: "simulated", dtype: "F32", rows: 2, cols: 2, data: &[1.0, 2.0, 1.5, 2.5], texts: &[], shape: &[] }], expect: &[], refusal: Some("ValueError: mojolearn vpc: bins must be at least 1") },
+            FnCase { source: "bindings/linalg_ops_pmx_door.mojo:203-208 (bins given as EMPTY edges: Python's array branch, n_bins -1; the lane read a count of 0 as 'an int' and said 'bins must be at least 1')", values: &[("bins", CaseValue::Numbers(&[]))], arrays: &[FnArray { key: "time", dtype: "F32", rows: 2, cols: 0, data: &[0.0, 1.0], texts: &[], shape: &[] }, FnArray { key: "observed", dtype: "F32", rows: 2, cols: 0, data: &[1.0, 2.0], texts: &[], shape: &[] }, FnArray { key: "simulated", dtype: "F32", rows: 2, cols: 2, data: &[1.0, 2.0, 1.5, 2.5], texts: &[], shape: &[] }], expect: &[], refusal: Some("ValueError: mojolearn vpc: bins as edges needs at least two values") },
+            FnCase { source: "derived (_pmx_diagnostics.py:21 defaults; bindings/linalg_ops_pmx_door.mojo:216-217, :282-283): pi and ci absent are (0.05, 0.5, 0.95) as float32 and come back as the pi / ci fields (3,); bins=1 over two observations: one stratum, one bin holding both, bin_count (1, 1) = [[2]]; bin_edges (2,)", values: &[("bins", CaseValue::Int(1))], arrays: &[FnArray { key: "time", dtype: "F32", rows: 2, cols: 0, data: &[0.0, 1.0], texts: &[], shape: &[] }, FnArray { key: "observed", dtype: "F32", rows: 2, cols: 0, data: &[1.0, 2.0], texts: &[], shape: &[] }, FnArray { key: "simulated", dtype: "F32", rows: 2, cols: 2, data: &[1.0, 2.0, 1.5, 2.5], texts: &[], shape: &[] }], expect: &[FnExpect { name: "pi", values: &[0.05, 0.5, 0.95], tolerance: 1e-07, text: None, dtype: None, shape: Some(&[3]) }, FnExpect { name: "ci", values: &[0.05, 0.5, 0.95], tolerance: 1e-07, text: None, dtype: None, shape: Some(&[3]) }, FnExpect { name: "bin_count", values: &[2.0], tolerance: 0.0, text: None, dtype: None, shape: Some(&[1, 1]) }], refusal: None },
         ],
     },
     FunctionCase {
@@ -6993,9 +7617,9 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "decorr_method", value: CaseValue::Int(1), stage: "", text: "TypeError: mojolearn npde: decorr_method must be a str, got int" }),
         twice: true,
         cases: &[
-            FnCase { source: "bindings/linalg_ops_pmx_door.mojo:307-308 (decorr_method='polar' is refused)", values: &[("decorr_method", CaseValue::Str("polar"))], arrays: &[FnArray { key: "observed", dtype: "F32", rows: 2, cols: 0, data: &[1.0, 2.0] }, FnArray { key: "simulated", dtype: "F32", rows: 3, cols: 2, data: &[1.0, 2.0, 1.5, 2.5, 0.5, 1.5] }, FnArray { key: "ids", dtype: "I32", rows: 2, cols: 0, data: &[1.0, 1.0] }], expect: &[], refusal: Some("ValueError: mojolearn npde: decorr_method='polar' is not supported; use 'cholesky' or 'inverse'") },
-            FnCase { source: "bindings/linalg_ops_pmx_door.mojo:315-316 (ties=False is refused)", values: &[("ties", CaseValue::Bool(false))], arrays: &[FnArray { key: "observed", dtype: "F32", rows: 2, cols: 0, data: &[1.0, 2.0] }, FnArray { key: "simulated", dtype: "F32", rows: 3, cols: 2, data: &[1.0, 2.0, 1.5, 2.5, 0.5, 1.5] }, FnArray { key: "ids", dtype: "I32", rows: 2, cols: 0, data: &[1.0, 1.0] }], expect: &[], refusal: Some("ValueError: mojolearn npde: ties=False (smoothing of tied prediction discrepancies) is not supported") },
-            FnCase { source: "bindings/linalg_ops_pmx_door.mojo:300-301 (one replicate)", values: &[], arrays: &[FnArray { key: "observed", dtype: "F32", rows: 2, cols: 0, data: &[1.0, 2.0] }, FnArray { key: "simulated", dtype: "F32", rows: 1, cols: 2, data: &[1.0, 2.0] }, FnArray { key: "ids", dtype: "I32", rows: 2, cols: 0, data: &[1.0, 1.0] }], expect: &[], refusal: Some("ValueError: mojolearn npde: simulated needs at least two replicates") },
+            FnCase { source: "bindings/linalg_ops_pmx_door.mojo:307-308 (decorr_method='polar' is refused)", values: &[("decorr_method", CaseValue::Str("polar"))], arrays: &[FnArray { key: "observed", dtype: "F32", rows: 2, cols: 0, data: &[1.0, 2.0], texts: &[], shape: &[] }, FnArray { key: "simulated", dtype: "F32", rows: 3, cols: 2, data: &[1.0, 2.0, 1.5, 2.5, 0.5, 1.5], texts: &[], shape: &[] }, FnArray { key: "ids", dtype: "I32", rows: 2, cols: 0, data: &[1.0, 1.0], texts: &[], shape: &[] }], expect: &[], refusal: Some("ValueError: mojolearn npde: decorr_method='polar' is not supported; use 'cholesky' or 'inverse'") },
+            FnCase { source: "bindings/linalg_ops_pmx_door.mojo:315-316 (ties=False is refused)", values: &[("ties", CaseValue::Bool(false))], arrays: &[FnArray { key: "observed", dtype: "F32", rows: 2, cols: 0, data: &[1.0, 2.0], texts: &[], shape: &[] }, FnArray { key: "simulated", dtype: "F32", rows: 3, cols: 2, data: &[1.0, 2.0, 1.5, 2.5, 0.5, 1.5], texts: &[], shape: &[] }, FnArray { key: "ids", dtype: "I32", rows: 2, cols: 0, data: &[1.0, 1.0], texts: &[], shape: &[] }], expect: &[], refusal: Some("ValueError: mojolearn npde: ties=False (smoothing of tied prediction discrepancies) is not supported") },
+            FnCase { source: "bindings/linalg_ops_pmx_door.mojo:300-301 (one replicate)", values: &[], arrays: &[FnArray { key: "observed", dtype: "F32", rows: 2, cols: 0, data: &[1.0, 2.0], texts: &[], shape: &[] }, FnArray { key: "simulated", dtype: "F32", rows: 1, cols: 2, data: &[1.0, 2.0], texts: &[], shape: &[] }, FnArray { key: "ids", dtype: "I32", rows: 2, cols: 0, data: &[1.0, 1.0], texts: &[], shape: &[] }], expect: &[], refusal: Some("ValueError: mojolearn npde: simulated needs at least two replicates") },
         ],
     },
     FunctionCase {
@@ -7007,7 +7631,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "device", value: CaseValue::Str("tpu"), stage: "", text: "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'" }),
         twice: true,
         cases: &[
-            FnCase { source: "derived: exp(0) = I; Python returns A's shape (2, 2) (bindings/pkpd_native_door.mojo:128; the lane's C form answered (1, 2, 2))", values: &[], arrays: &[FnArray { key: "A", dtype: "F32", rows: 2, cols: 2, data: &[0.0, 0.0, 0.0, 0.0] }], expect: &[FnExpect { name: "expm", values: &[1.0, 0.0, 0.0, 1.0], tolerance: 1e-06 }], refusal: None },
+            FnCase { source: "derived: exp(0) = I; Python returns A's shape (2, 2) (bindings/pkpd_native_door.mojo:128; the lane's C form answered (1, 2, 2))", values: &[], arrays: &[FnArray { key: "A", dtype: "F32", rows: 2, cols: 2, data: &[0.0, 0.0, 0.0, 0.0], texts: &[], shape: &[2, 2] }], expect: &[FnExpect { name: "expm", values: &[1.0, 0.0, 0.0, 1.0], tolerance: 1e-06, text: None, dtype: None, shape: Some(&[2, 2]) }], refusal: None },
         ],
     },
     FunctionCase {
@@ -7019,7 +7643,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "num", value: CaseValue::Str("x"), stage: "", text: "TypeError: mojolearn core C API: expm_multiply(): num takes an int or None, got 'x'" }),
         twice: true,
         cases: &[
-            FnCase { source: "derived: exp(t 0) B = B at the default t = 1; one matrix and one time: Python returns (n,) (bindings/pkpd_native_door.mojo:225-231; the lane's C result was always (b, m, n))", values: &[], arrays: &[FnArray { key: "A", dtype: "F32", rows: 2, cols: 2, data: &[0.0, 0.0, 0.0, 0.0] }, FnArray { key: "B", dtype: "F32", rows: 2, cols: 0, data: &[1.0, 2.0] }], expect: &[FnExpect { name: "values", values: &[1.0, 2.0], tolerance: 1e-06 }], refusal: None },
+            FnCase { source: "derived: exp(t 0) B = B at the default t = 1; one matrix and one time: Python returns (n,) (bindings/pkpd_native_door.mojo:225-231; the lane's C result was always (b, m, n))", values: &[], arrays: &[FnArray { key: "A", dtype: "F32", rows: 2, cols: 2, data: &[0.0, 0.0, 0.0, 0.0], texts: &[], shape: &[2, 2] }, FnArray { key: "B", dtype: "F32", rows: 2, cols: 0, data: &[1.0, 2.0], texts: &[], shape: &[2] }], expect: &[FnExpect { name: "values", values: &[1.0, 2.0], tolerance: 1e-06, text: None, dtype: None, shape: Some(&[2]) }], refusal: None },
         ],
     },
     FunctionCase {
@@ -7045,11 +7669,11 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "route", value: CaseValue::Int(1), stage: "", text: "TypeError: nca: route must be a string" }),
         twice: true,
         cases: &[
-            FnCase { source: "pharmadev.py:117-121 docstring data; by the definitions: Cmax is each subject's largest concentration (5, 3.5) at Tmax (1, 2), Tlast the time of the last positive one (12, 12); subject the IDs (1, 2); dose a number (rank 0)", values: &[], arrays: &[FnArray { key: "conc", dtype: "F32", rows: 12, cols: 0, data: &[0.0, 5.0, 4.0, 2.5, 1.0, 0.4, 0.0, 3.0, 3.5, 2.0, 0.8, 0.3] }, FnArray { key: "time", dtype: "F32", rows: 12, cols: 0, data: &[0.0, 1.0, 2.0, 4.0, 8.0, 12.0, 0.0, 1.0, 2.0, 4.0, 8.0, 12.0] }, FnArray { key: "subject", dtype: "I64", rows: 12, cols: 0, data: &[1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 2.0, 2.0, 2.0, 2.0, 2.0, 2.0] }, FnArray { key: "dose", dtype: "F64", rows: 1, cols: 0, data: &[50.0] }], expect: &[FnExpect { name: "subject", values: &[1.0, 2.0], tolerance: 0.0 }, FnExpect { name: "cmax", values: &[5.0, 3.5], tolerance: 0.0 }, FnExpect { name: "tmax", values: &[1.0, 2.0], tolerance: 0.0 }, FnExpect { name: "tlast", values: &[12.0, 12.0], tolerance: 0.0 }], refusal: None },
-            FnCase { source: "derived (nca_bodies.mojo:16-34, auc_method='linear'): subject 1 of the docstring data. AUClast = 1(0+5)/2 + 1(5+4)/2 + 2(4+2.5)/2 + 4(2.5+1)/2 + 4(1+0.4)/2 = 2.5+4.5+6.5+7+2.8 = 23.3; AUMClast = 1(0+5)/2 + 1(5+8)/2 + 2(8+10)/2 + 4(10+8)/2 + 4(8+4.8)/2 = 2.5+6.5+18+36+25.6 = 88.6. Terminal phase: candidates after Tmax=1: t 2,4,8,12; n=3 (4,8,12; ln 0.9163,0,-0.9163) is an exact line: adj R^2 1; n=4: Sxx=59, Sxy=-13.5686505, slope -0.2299771, R^2 0.9999816, adj 0.9999724 >= 1 - 1e-4: the MOST points win (PKNCA), so 4 points, lambda_z 0.2299771, half_life ln2/lambda_z = 3.013965. AUCinf_obs = 23.3 + 0.4/lambda_z = 25.039304; CL = 50/25.039304 = 1.996861; Vz = CL/lambda_z = 8.682880; AUMCinf_obs = 88.6 + 0.4*12/lambda_z + 0.4/lambda_z^2 = 88.6 + 20.871646 + 7.562943 = 117.034589; MRT = 117.034589/25.039304 = 4.674035", values: &[("auc_method", CaseValue::Str("linear"))], arrays: &[FnArray { key: "conc", dtype: "F32", rows: 6, cols: 0, data: &[0.0, 5.0, 4.0, 2.5, 1.0, 0.4] }, FnArray { key: "time", dtype: "F32", rows: 6, cols: 0, data: &[0.0, 1.0, 2.0, 4.0, 8.0, 12.0] }, FnArray { key: "dose", dtype: "F64", rows: 1, cols: 0, data: &[50.0] }], expect: &[FnExpect { name: "auclast", values: &[23.3], tolerance: 1e-05 }, FnExpect { name: "aumclast", values: &[88.6], tolerance: 1e-05 }, FnExpect { name: "lambda_z_n_points", values: &[4.0], tolerance: 0.0 }, FnExpect { name: "lambda_z", values: &[0.2299771], tolerance: 1e-05 }, FnExpect { name: "half_life", values: &[3.013965], tolerance: 0.0001 }, FnExpect { name: "aucinf_obs", values: &[25.039304], tolerance: 0.0001 }, FnExpect { name: "cl_obs", values: &[1.996861], tolerance: 0.0001 }, FnExpect { name: "vz_obs", values: &[8.68288], tolerance: 0.001 }, FnExpect { name: "aumcinf_obs", values: &[117.034589], tolerance: 0.001 }, FnExpect { name: "mrt_obs", values: &[4.674035], tolerance: 0.0001 }], refusal: None },
-            FnCase { source: "derived (nca_bodies.mojo:20-22, the default 'lin up/log down'): subject 1 of the docstring data; the rising interval linear 2.5, every falling one dt (c1 - c2) / ln(c1 / c2): 1/ln1.25 = 4.4814201, 3/ln1.6 = 6.3829294, 6/ln2.5 = 6.5481368, 2.4/ln2.5 = 2.6192547: AUClast = 22.531741", values: &[], arrays: &[FnArray { key: "conc", dtype: "F32", rows: 6, cols: 0, data: &[0.0, 5.0, 4.0, 2.5, 1.0, 0.4] }, FnArray { key: "time", dtype: "F32", rows: 6, cols: 0, data: &[0.0, 1.0, 2.0, 4.0, 8.0, 12.0] }], expect: &[FnExpect { name: "auclast", values: &[22.531741], tolerance: 0.0001 }], refusal: None },
-            FnCase { source: "bindings/pharmadev_native_door.mojo:160-162 (pd_per_unit: a 2-D dose is refused by its RANK; the lane's lent numbers read its 2 values as one per subject)", values: &[], arrays: &[FnArray { key: "conc", dtype: "F32", rows: 4, cols: 0, data: &[0.0, 5.0, 0.0, 4.0] }, FnArray { key: "time", dtype: "F32", rows: 4, cols: 0, data: &[0.0, 1.0, 0.0, 1.0] }, FnArray { key: "subject", dtype: "I64", rows: 4, cols: 0, data: &[1.0, 1.0, 2.0, 2.0] }, FnArray { key: "dose", dtype: "F64", rows: 2, cols: 1, data: &[50.0, 60.0] }], expect: &[], refusal: Some("ValueError: nca: dose must be a number or a 1-D array with one value per subject (2)") },
-            FnCase { source: "bindings/pharmadev_native_door.mojo:216-223 (route)", values: &[("route", CaseValue::Str("oral"))], arrays: &[FnArray { key: "conc", dtype: "F32", rows: 3, cols: 0, data: &[0.0, 5.0, 4.0] }, FnArray { key: "time", dtype: "F32", rows: 3, cols: 0, data: &[0.0, 1.0, 2.0] }], expect: &[], refusal: Some("ValueError: nca: route must be 'extravascular' or 'intravascular'") },
+            FnCase { source: "pharmadev.py:117-121 docstring data; by the definitions: Cmax is each subject's largest concentration (5, 3.5) at Tmax (1, 2), Tlast the time of the last positive one (12, 12); subject the IDs (1, 2); dose a number (rank 0)", values: &[], arrays: &[FnArray { key: "conc", dtype: "F32", rows: 12, cols: 0, data: &[0.0, 5.0, 4.0, 2.5, 1.0, 0.4, 0.0, 3.0, 3.5, 2.0, 0.8, 0.3], texts: &[], shape: &[] }, FnArray { key: "time", dtype: "F32", rows: 12, cols: 0, data: &[0.0, 1.0, 2.0, 4.0, 8.0, 12.0, 0.0, 1.0, 2.0, 4.0, 8.0, 12.0], texts: &[], shape: &[] }, FnArray { key: "subject", dtype: "I64", rows: 12, cols: 0, data: &[1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 2.0, 2.0, 2.0, 2.0, 2.0, 2.0], texts: &[], shape: &[] }, FnArray { key: "dose", dtype: "F64", rows: 1, cols: 0, data: &[50.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "subject", values: &[1.0, 2.0], tolerance: 0.0, text: None, dtype: None, shape: Some(&[2]) }, FnExpect { name: "cmax", values: &[5.0, 3.5], tolerance: 0.0, text: None, dtype: None, shape: Some(&[2]) }, FnExpect { name: "tmax", values: &[1.0, 2.0], tolerance: 0.0, text: None, dtype: None, shape: Some(&[2]) }, FnExpect { name: "tlast", values: &[12.0, 12.0], tolerance: 0.0, text: None, dtype: None, shape: Some(&[2]) }], refusal: None },
+            FnCase { source: "derived (nca_bodies.mojo:16-34, auc_method='linear'): subject 1 of the docstring data. AUClast = 1(0+5)/2 + 1(5+4)/2 + 2(4+2.5)/2 + 4(2.5+1)/2 + 4(1+0.4)/2 = 2.5+4.5+6.5+7+2.8 = 23.3; AUMClast = 1(0+5)/2 + 1(5+8)/2 + 2(8+10)/2 + 4(10+8)/2 + 4(8+4.8)/2 = 2.5+6.5+18+36+25.6 = 88.6. Terminal phase: candidates after Tmax=1: t 2,4,8,12; n=3 (4,8,12; ln 0.9163,0,-0.9163) is an exact line: adj R^2 1; n=4: Sxx=59, Sxy=-13.5686505, slope -0.2299771, R^2 0.9999816, adj 0.9999724 >= 1 - 1e-4: the MOST points win (PKNCA), so 4 points, lambda_z 0.2299771, half_life ln2/lambda_z = 3.013965. AUCinf_obs = 23.3 + 0.4/lambda_z = 25.039304; CL = 50/25.039304 = 1.996861; Vz = CL/lambda_z = 8.682880; AUMCinf_obs = 88.6 + 0.4*12/lambda_z + 0.4/lambda_z^2 = 88.6 + 20.871646 + 7.562943 = 117.034589; MRT = 117.034589/25.039304 = 4.674035", values: &[("auc_method", CaseValue::Str("linear"))], arrays: &[FnArray { key: "conc", dtype: "F32", rows: 6, cols: 0, data: &[0.0, 5.0, 4.0, 2.5, 1.0, 0.4], texts: &[], shape: &[] }, FnArray { key: "time", dtype: "F32", rows: 6, cols: 0, data: &[0.0, 1.0, 2.0, 4.0, 8.0, 12.0], texts: &[], shape: &[] }, FnArray { key: "dose", dtype: "F64", rows: 1, cols: 0, data: &[50.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "auclast", values: &[23.3], tolerance: 1e-05, text: None, dtype: None, shape: Some(&[1]) }, FnExpect { name: "aumclast", values: &[88.6], tolerance: 1e-05, text: None, dtype: None, shape: Some(&[1]) }, FnExpect { name: "lambda_z_n_points", values: &[4.0], tolerance: 0.0, text: None, dtype: None, shape: Some(&[1]) }, FnExpect { name: "lambda_z", values: &[0.2299771], tolerance: 1e-05, text: None, dtype: None, shape: Some(&[1]) }, FnExpect { name: "half_life", values: &[3.013965], tolerance: 0.0001, text: None, dtype: None, shape: Some(&[1]) }, FnExpect { name: "aucinf_obs", values: &[25.039304], tolerance: 0.0001, text: None, dtype: None, shape: Some(&[1]) }, FnExpect { name: "cl_obs", values: &[1.996861], tolerance: 0.0001, text: None, dtype: None, shape: Some(&[1]) }, FnExpect { name: "vz_obs", values: &[8.68288], tolerance: 0.001, text: None, dtype: None, shape: Some(&[1]) }, FnExpect { name: "aumcinf_obs", values: &[117.034589], tolerance: 0.001, text: None, dtype: None, shape: Some(&[1]) }, FnExpect { name: "mrt_obs", values: &[4.674035], tolerance: 0.0001, text: None, dtype: None, shape: Some(&[1]) }], refusal: None },
+            FnCase { source: "derived (nca_bodies.mojo:20-22, the default 'lin up/log down'): subject 1 of the docstring data; the rising interval linear 2.5, every falling one dt (c1 - c2) / ln(c1 / c2): 1/ln1.25 = 4.4814201, 3/ln1.6 = 6.3829294, 6/ln2.5 = 6.5481368, 2.4/ln2.5 = 2.6192547: AUClast = 22.531741", values: &[], arrays: &[FnArray { key: "conc", dtype: "F32", rows: 6, cols: 0, data: &[0.0, 5.0, 4.0, 2.5, 1.0, 0.4], texts: &[], shape: &[] }, FnArray { key: "time", dtype: "F32", rows: 6, cols: 0, data: &[0.0, 1.0, 2.0, 4.0, 8.0, 12.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "auclast", values: &[22.531741], tolerance: 0.0001, text: None, dtype: None, shape: Some(&[1]) }], refusal: None },
+            FnCase { source: "bindings/pharmadev_native_door.mojo:160-162 (pd_per_unit: a 2-D dose is refused by its RANK; the lane's lent numbers read its 2 values as one per subject)", values: &[], arrays: &[FnArray { key: "conc", dtype: "F32", rows: 4, cols: 0, data: &[0.0, 5.0, 0.0, 4.0], texts: &[], shape: &[] }, FnArray { key: "time", dtype: "F32", rows: 4, cols: 0, data: &[0.0, 1.0, 0.0, 1.0], texts: &[], shape: &[] }, FnArray { key: "subject", dtype: "I64", rows: 4, cols: 0, data: &[1.0, 1.0, 2.0, 2.0], texts: &[], shape: &[] }, FnArray { key: "dose", dtype: "F64", rows: 2, cols: 1, data: &[50.0, 60.0], texts: &[], shape: &[2, 1] }], expect: &[], refusal: Some("ValueError: nca: dose must be a number or a 1-D array with one value per subject (2)") },
+            FnCase { source: "bindings/pharmadev_native_door.mojo:216-223 (route)", values: &[("route", CaseValue::Str("oral"))], arrays: &[FnArray { key: "conc", dtype: "F32", rows: 3, cols: 0, data: &[0.0, 5.0, 4.0], texts: &[], shape: &[] }, FnArray { key: "time", dtype: "F32", rows: 3, cols: 0, data: &[0.0, 1.0, 2.0], texts: &[], shape: &[] }], expect: &[], refusal: Some("ValueError: nca: route must be 'extravascular' or 'intravascular'") },
         ],
     },
     FunctionCase {
@@ -7061,9 +7685,9 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "design", value: CaseValue::None, stage: "", text: "TypeError: bioequivalence: design must be a string" }),
         twice: true,
         cases: &[
-            FnCase { source: "pharmadev.py:181-185 docstring example: bool(r['bioequivalent'][0]) is True (uint8, (1,))", values: &[], arrays: &[FnArray { key: "test", dtype: "F64", rows: 6, cols: 0, data: &[95.0, 110.0, 102.0, 88.0, 120.0, 99.0] }, FnArray { key: "reference", dtype: "F64", rows: 6, cols: 0, data: &[100.0, 105.0, 98.0, 92.0, 115.0, 104.0] }, FnArray { key: "sequence", dtype: "I32", rows: 6, cols: 0, data: &[0.0, 0.0, 0.0, 1.0, 1.0, 1.0] }], expect: &[FnExpect { name: "bioequivalent", values: &[1.0], tolerance: 0.0 }], refusal: None },
-            FnCase { source: "derived (be_bodies.mojo:19, design 'paired': estimate = mean(ln T - ln R), se = sqrt(s^2 / n), df n - 1): d = ln(95/100), ln(110/105), ln(102/98), ln(88/92), ln(120/115), ln(99/104) = -0.051293294, 0.046520016, 0.040005334, -0.044451763, 0.042559614, -0.049271049; mean -0.002655190, point_estimate exp(mean) = 0.997348332; s^2 = 0.012568158 / 5, se = sqrt(s^2 / 6) = 0.0204680; df 5", values: &[("design", CaseValue::Str("paired"))], arrays: &[FnArray { key: "test", dtype: "F64", rows: 6, cols: 0, data: &[95.0, 110.0, 102.0, 88.0, 120.0, 99.0] }, FnArray { key: "reference", dtype: "F64", rows: 6, cols: 0, data: &[100.0, 105.0, 98.0, 92.0, 115.0, 104.0] }], expect: &[FnExpect { name: "point_estimate", values: &[0.997348332], tolerance: 1e-07 }, FnExpect { name: "df", values: &[5.0], tolerance: 0.0 }, FnExpect { name: "se", values: &[0.020468], tolerance: 1e-05 }], refusal: None },
-            FnCase { source: "bindings/pharmadev_native_door.mojo:317-320 (a 1-D test with a (n, 1) reference: Python refuses by rank; '[n] or [n,k]' alone read both as one metric)", values: &[("design", CaseValue::Str("paired"))], arrays: &[FnArray { key: "test", dtype: "F64", rows: 3, cols: 0, data: &[95.0, 110.0, 102.0] }, FnArray { key: "reference", dtype: "F64", rows: 3, cols: 1, data: &[100.0, 105.0, 98.0] }], expect: &[], refusal: Some("ValueError: bioequivalence: test and reference must both be 1-D (one metric) or both 2-D (subjects, metrics)") },
+            FnCase { source: "pharmadev.py:181-185 docstring example: bool(r['bioequivalent'][0]) is True (uint8, (1,))", values: &[], arrays: &[FnArray { key: "test", dtype: "F64", rows: 6, cols: 0, data: &[95.0, 110.0, 102.0, 88.0, 120.0, 99.0], texts: &[], shape: &[] }, FnArray { key: "reference", dtype: "F64", rows: 6, cols: 0, data: &[100.0, 105.0, 98.0, 92.0, 115.0, 104.0], texts: &[], shape: &[] }, FnArray { key: "sequence", dtype: "I32", rows: 6, cols: 0, data: &[0.0, 0.0, 0.0, 1.0, 1.0, 1.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "bioequivalent", values: &[1.0], tolerance: 0.0, text: None, dtype: None, shape: Some(&[1]) }], refusal: None },
+            FnCase { source: "derived (be_bodies.mojo:19, design 'paired': estimate = mean(ln T - ln R), se = sqrt(s^2 / n), df n - 1): d = ln(95/100), ln(110/105), ln(102/98), ln(88/92), ln(120/115), ln(99/104) = -0.051293294, 0.046520016, 0.040005334, -0.044451763, 0.042559614, -0.049271049; mean -0.002655190, point_estimate exp(mean) = 0.997348332; s^2 = 0.012568158 / 5, se = sqrt(s^2 / 6) = 0.0204680; df 5", values: &[("design", CaseValue::Str("paired"))], arrays: &[FnArray { key: "test", dtype: "F64", rows: 6, cols: 0, data: &[95.0, 110.0, 102.0, 88.0, 120.0, 99.0], texts: &[], shape: &[] }, FnArray { key: "reference", dtype: "F64", rows: 6, cols: 0, data: &[100.0, 105.0, 98.0, 92.0, 115.0, 104.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "point_estimate", values: &[0.997348332], tolerance: 1e-07, text: None, dtype: None, shape: Some(&[1]) }, FnExpect { name: "df", values: &[5.0], tolerance: 0.0, text: None, dtype: None, shape: Some(&[1]) }, FnExpect { name: "se", values: &[0.020468], tolerance: 1e-05, text: None, dtype: None, shape: Some(&[1]) }], refusal: None },
+            FnCase { source: "bindings/pharmadev_native_door.mojo:317-320 (a 1-D test with a (n, 1) reference: Python refuses by rank; '[n] or [n,k]' alone read both as one metric)", values: &[("design", CaseValue::Str("paired"))], arrays: &[FnArray { key: "test", dtype: "F64", rows: 3, cols: 0, data: &[95.0, 110.0, 102.0], texts: &[], shape: &[] }, FnArray { key: "reference", dtype: "F64", rows: 3, cols: 1, data: &[100.0, 105.0, 98.0], texts: &[], shape: &[] }], expect: &[], refusal: Some("ValueError: bioequivalence: test and reference must both be 1-D (one metric) or both 2-D (subjects, metrics)") },
         ],
     },
     FunctionCase {
@@ -7075,8 +7699,8 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "fct", value: CaseValue::Int(4), stage: "", text: "TypeError: drm: fct must be a string" }),
         twice: true,
         cases: &[
-            FnCase { source: "pharmadev.py:228-234 docstring data (one LL.4 curve: coefficients (1, 4)); by the definitions: one curve with ID 1 (no curveid), residual degrees of freedom 7 - 4 = 3", values: &[], arrays: &[FnArray { key: "dose", dtype: "F32", rows: 7, cols: 0, data: &[0.1, 0.3, 1.0, 3.0, 10.0, 30.0, 100.0] }, FnArray { key: "response", dtype: "F32", rows: 7, cols: 0, data: &[98.0, 95.0, 85.0, 60.0, 30.0, 12.0, 5.0] }], expect: &[FnExpect { name: "curveid", values: &[1.0], tolerance: 0.0 }, FnExpect { name: "df", values: &[3.0], tolerance: 0.0 }], refusal: None },
-            FnCase { source: "bindings/pharmadev_native_door.mojo:407-415 (pd_unit_rows: a (4, 1) start is 2-D and not (1, 4): Python refuses; the lane read '[n] or [n,k]' with k 1 as the shared (4,) row)", values: &[], arrays: &[FnArray { key: "dose", dtype: "F32", rows: 7, cols: 0, data: &[0.1, 0.3, 1.0, 3.0, 10.0, 30.0, 100.0] }, FnArray { key: "response", dtype: "F32", rows: 7, cols: 0, data: &[98.0, 95.0, 85.0, 60.0, 30.0, 12.0, 5.0] }, FnArray { key: "start", dtype: "F32", rows: 4, cols: 1, data: &[1.0, 5.0, 100.0, 3.0] }], expect: &[], refusal: Some("ValueError: drm: start must have shape (4,) or (1, 4)") },
+            FnCase { source: "pharmadev.py:228-234 docstring data (one LL.4 curve: coefficients (1, 4)); by the definitions: one curve with ID 1 (no curveid), residual degrees of freedom 7 - 4 = 3", values: &[], arrays: &[FnArray { key: "dose", dtype: "F32", rows: 7, cols: 0, data: &[0.1, 0.3, 1.0, 3.0, 10.0, 30.0, 100.0], texts: &[], shape: &[] }, FnArray { key: "response", dtype: "F32", rows: 7, cols: 0, data: &[98.0, 95.0, 85.0, 60.0, 30.0, 12.0, 5.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "curveid", values: &[1.0], tolerance: 0.0, text: None, dtype: None, shape: Some(&[1]) }, FnExpect { name: "df", values: &[3.0], tolerance: 0.0, text: None, dtype: None, shape: Some(&[1]) }], refusal: None },
+            FnCase { source: "bindings/pharmadev_native_door.mojo:407-415 (pd_unit_rows: a (4, 1) start is 2-D and not (1, 4): Python refuses; the lane read '[n] or [n,k]' with k 1 as the shared (4,) row)", values: &[], arrays: &[FnArray { key: "dose", dtype: "F32", rows: 7, cols: 0, data: &[0.1, 0.3, 1.0, 3.0, 10.0, 30.0, 100.0], texts: &[], shape: &[] }, FnArray { key: "response", dtype: "F32", rows: 7, cols: 0, data: &[98.0, 95.0, 85.0, 60.0, 30.0, 12.0, 5.0], texts: &[], shape: &[] }, FnArray { key: "start", dtype: "F32", rows: 4, cols: 1, data: &[1.0, 5.0, 100.0, 3.0], texts: &[], shape: &[] }], expect: &[], refusal: Some("ValueError: drm: start must have shape (4,) or (1, 4)") },
         ],
     },
     FunctionCase {
@@ -7088,9 +7712,9 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "rtol", value: CaseValue::Str("tight"), stage: "", text: "ValueError: could not convert string to float: 'tight'" }),
         twice: true,
         cases: &[
-            FnCase { source: "pharmadev.py:341-347 docstring call (one subject: ID 1, no id column); the three physiology values numbers (rank 0); amounts (7, 15), concentrations (7, 16)", values: &[], arrays: &[FnArray { key: "time", dtype: "F32", rows: 7, cols: 0, data: &[0.0, 0.5, 1.0, 2.0, 4.0, 8.0, 24.0] }, FnArray { key: "amt", dtype: "F32", rows: 7, cols: 0, data: &[100.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0] }, FnArray { key: "cmt", dtype: "I32", rows: 7, cols: 0, data: &[2.0, 2.0, 2.0, 2.0, 2.0, 2.0, 2.0] }, FnArray { key: "hepatic_clint", dtype: "F64", rows: 1, cols: 0, data: &[20.0] }, FnArray { key: "fraction_unbound", dtype: "F64", rows: 1, cols: 0, data: &[0.3] }, FnArray { key: "partition_coefficients", dtype: "F64", rows: 1, cols: 0, data: &[2.0] }], expect: &[FnExpect { name: "subject", values: &[1.0], tolerance: 0.0 }], refusal: None },
-            FnCase { source: "bindings/pharmadev_native_door.mojo:564-571 (_pd_fill_rows: two subjects and a 1-D volumes of 28 = 2 x 14 values: Python refuses by rank; the lane's count rule took it as one row per subject)", values: &[], arrays: &[FnArray { key: "time", dtype: "F32", rows: 4, cols: 0, data: &[0.0, 1.0, 0.0, 1.0] }, FnArray { key: "id", dtype: "I64", rows: 4, cols: 0, data: &[1.0, 1.0, 2.0, 2.0] }, FnArray { key: "volumes", dtype: "F32", rows: 28, cols: 0, data: &[1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0] }], expect: &[], refusal: Some("ValueError: pbpk_simulate: volumes must be a number, or have shape (14,) or (2, 14)") },
-            FnCase { source: "bindings/pharmadev_native_door.mojo:672-681 (method)", values: &[("method", CaseValue::Str("LSODA"))], arrays: &[FnArray { key: "time", dtype: "F32", rows: 2, cols: 0, data: &[0.0, 1.0] }], expect: &[], refusal: Some("ValueError: pbpk_simulate: method must be 'BDF', 'RK45' or 'expm'") },
+            FnCase { source: "pharmadev.py:341-347 docstring call (one subject: ID 1, no id column); the three physiology values numbers (rank 0); amounts (7, 15), concentrations (7, 16)", values: &[], arrays: &[FnArray { key: "time", dtype: "F32", rows: 7, cols: 0, data: &[0.0, 0.5, 1.0, 2.0, 4.0, 8.0, 24.0], texts: &[], shape: &[] }, FnArray { key: "amt", dtype: "F32", rows: 7, cols: 0, data: &[100.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], texts: &[], shape: &[] }, FnArray { key: "cmt", dtype: "I32", rows: 7, cols: 0, data: &[2.0, 2.0, 2.0, 2.0, 2.0, 2.0, 2.0], texts: &[], shape: &[] }, FnArray { key: "hepatic_clint", dtype: "F64", rows: 1, cols: 0, data: &[20.0], texts: &[], shape: &[] }, FnArray { key: "fraction_unbound", dtype: "F64", rows: 1, cols: 0, data: &[0.3], texts: &[], shape: &[] }, FnArray { key: "partition_coefficients", dtype: "F64", rows: 1, cols: 0, data: &[2.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "subject", values: &[1.0], tolerance: 0.0, text: None, dtype: None, shape: Some(&[1]) }], refusal: None },
+            FnCase { source: "bindings/pharmadev_native_door.mojo:564-571 (_pd_fill_rows: two subjects and a 1-D volumes of 28 = 2 x 14 values: Python refuses by rank; the lane's count rule took it as one row per subject)", values: &[], arrays: &[FnArray { key: "time", dtype: "F32", rows: 4, cols: 0, data: &[0.0, 1.0, 0.0, 1.0], texts: &[], shape: &[] }, FnArray { key: "id", dtype: "I64", rows: 4, cols: 0, data: &[1.0, 1.0, 2.0, 2.0], texts: &[], shape: &[] }, FnArray { key: "volumes", dtype: "F32", rows: 28, cols: 0, data: &[1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0], texts: &[], shape: &[] }], expect: &[], refusal: Some("ValueError: pbpk_simulate: volumes must be a number, or have shape (14,) or (2, 14)") },
+            FnCase { source: "bindings/pharmadev_native_door.mojo:672-681 (method)", values: &[("method", CaseValue::Str("LSODA"))], arrays: &[FnArray { key: "time", dtype: "F32", rows: 2, cols: 0, data: &[0.0, 1.0], texts: &[], shape: &[] }], expect: &[], refusal: Some("ValueError: pbpk_simulate: method must be 'BDF', 'RK45' or 'expm'") },
         ],
     },
     FunctionCase {
@@ -7102,8 +7726,9 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "max_iter", value: CaseValue::Float(10.5), stage: "", text: "TypeError: mojolearn.portfolio.min_variance: max_iter must be an int, got float" }),
         twice: true,
         cases: &[
-            FnCase { source: "bindings/optimize_door.mojo:99-104 _opt_int (a float is not an int)", values: &[("max_iter", CaseValue::Float(10.5))], arrays: &[FnArray { key: "cov", dtype: "F64", rows: 2, cols: 2, data: &[1.0, 0.0, 0.0, 4.0] }], expect: &[], refusal: Some("TypeError: mojolearn.portfolio.min_variance: max_iter must be an int, got float") },
-            FnCase { source: "portfolio.py:127-129, derived: two uncorrelated assets, variances 1 and 4, budget 1, bounds (0, 1) not binding: w1 = (s2^2 - s12) / (s1^2 + s2^2 - 2 s12) = 4 / 5 = 0.8, w2 = 0.2; variance = 0.64 + 0.04 * 4 = 0.8; status 'solved' (1); unbatched: weights (n,), the info fields scalars", values: &[], arrays: &[FnArray { key: "cov", dtype: "F64", rows: 2, cols: 2, data: &[1.0, 0.0, 0.0, 4.0] }], expect: &[FnExpect { name: "weights", values: &[0.8, 0.2], tolerance: 0.001 }, FnExpect { name: "variance", values: &[0.8], tolerance: 0.001 }, FnExpect { name: "status_val", values: &[1.0], tolerance: 0.0 }], refusal: None },
+            FnCase { source: "bindings/optimize_door.mojo:99-104 _opt_int (a float is not an int)", values: &[("max_iter", CaseValue::Float(10.5))], arrays: &[FnArray { key: "cov", dtype: "F64", rows: 2, cols: 2, data: &[1.0, 0.0, 0.0, 4.0], texts: &[], shape: &[] }], expect: &[], refusal: Some("TypeError: mojolearn.portfolio.min_variance: max_iter must be an int, got float") },
+            FnCase { source: "portfolio.py:127-129, derived: two uncorrelated assets, variances 1 and 4, budget 1, bounds (0, 1) not binding: w1 = (s2^2 - s12) / (s1^2 + s2^2 - 2 s12) = 4 / 5 = 0.8, w2 = 0.2; variance = 0.64 + 0.04 * 4 = 0.8; status 'solved' (1); unbatched: weights (n,), the info fields scalars", values: &[], arrays: &[FnArray { key: "cov", dtype: "F64", rows: 2, cols: 2, data: &[1.0, 0.0, 0.0, 4.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "weights", values: &[0.8, 0.2], tolerance: 0.001, text: None, dtype: None, shape: Some(&[2]) }, FnExpect { name: "variance", values: &[0.8], tolerance: 0.001, text: None, dtype: None, shape: Some(&[]) }, FnExpect { name: "status_val", values: &[1.0], tolerance: 0.0, text: None, dtype: None, shape: Some(&[]) }], refusal: None },
+            FnCase { source: "the door's batch rule (bindings/optimize_door.mojo:194-207 _batched): cov (1, 2, 2) is a batch of ONE, answered with the batch axis: weights (1, 2) [[0.8, 0.2]], status_val (1,)", values: &[], arrays: &[FnArray { key: "cov", dtype: "F64", rows: 1, cols: 4, data: &[1.0, 0.0, 0.0, 4.0], texts: &[], shape: &[1, 2, 2] }], expect: &[FnExpect { name: "weights", values: &[0.8, 0.2], tolerance: 0.001, text: None, dtype: None, shape: Some(&[1, 2]) }, FnExpect { name: "status_val", values: &[1.0], tolerance: 0.0, text: None, dtype: None, shape: Some(&[1]) }], refusal: None },
         ],
     },
     FunctionCase {
@@ -7115,9 +7740,9 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "risk_aversion", value: CaseValue::Bool(true), stage: "", text: "TypeError: mojolearn.portfolio.mean_variance: risk_aversion must be a real number, got bool" }),
         twice: true,
         cases: &[
-            FnCase { source: "bindings/optimize_door.mojo:107-112 _opt_real (a bool is not a real number)", values: &[("risk_aversion", CaseValue::Bool(true))], arrays: &[FnArray { key: "mu", dtype: "F64", rows: 2, cols: 0, data: &[0.3, 0.1] }, FnArray { key: "cov", dtype: "F64", rows: 2, cols: 2, data: &[1.0, 0.0, 0.0, 1.0] }], expect: &[], refusal: Some("TypeError: mojolearn.portfolio.mean_variance: risk_aversion must be a real number, got bool") },
-            FnCase { source: "portfolio.py:176-178, derived: max mu.w - (1/2) w'Iw s.t. sum w = 1, weight_bounds (None, None) (-inf, +inf: the door's fill): w = mu - lambda, sum = 0.4 - 2 lambda = 1, lambda = -0.3: w = (0.6, 0.4); expected_return 0.22, variance 0.52", values: &[], arrays: &[FnArray { key: "mu", dtype: "F64", rows: 2, cols: 0, data: &[0.3, 0.1] }, FnArray { key: "cov", dtype: "F64", rows: 2, cols: 2, data: &[1.0, 0.0, 0.0, 1.0] }, FnArray { key: "weight_bounds_lower", dtype: "F64", rows: 1, cols: 0, data: &[f64::NEG_INFINITY] }, FnArray { key: "weight_bounds_upper", dtype: "F64", rows: 1, cols: 0, data: &[f64::INFINITY] }], expect: &[FnExpect { name: "weights", values: &[0.6, 0.4], tolerance: 0.001 }, FnExpect { name: "expected_return", values: &[0.22], tolerance: 0.001 }, FnExpect { name: "variance", values: &[0.52], tolerance: 0.001 }], refusal: None },
-            FnCase { source: "portfolio.py:180-182: target_return an array of B targets makes a batch (pf_target_batch): two targets 0.2 and 0.3 over mu (0.3, 0.1), I, bounds (0, 1): the minimum-variance weights at mu.w = t, sum w = 1 are w1 = (t - 0.1) / 0.2: (0.5, 0.5) and (1, 0); weights (2, 2), status a list of two", values: &[], arrays: &[FnArray { key: "mu", dtype: "F64", rows: 2, cols: 0, data: &[0.3, 0.1] }, FnArray { key: "cov", dtype: "F64", rows: 2, cols: 2, data: &[1.0, 0.0, 0.0, 1.0] }, FnArray { key: "target_return", dtype: "F64", rows: 2, cols: 0, data: &[0.2, 0.3] }], expect: &[FnExpect { name: "weights", values: &[0.5, 0.5, 1.0, 0.0], tolerance: 0.001 }, FnExpect { name: "status_val", values: &[1.0, 1.0], tolerance: 0.0 }], refusal: None },
+            FnCase { source: "bindings/optimize_door.mojo:107-112 _opt_real (a bool is not a real number)", values: &[("risk_aversion", CaseValue::Bool(true))], arrays: &[FnArray { key: "mu", dtype: "F64", rows: 2, cols: 0, data: &[0.3, 0.1], texts: &[], shape: &[] }, FnArray { key: "cov", dtype: "F64", rows: 2, cols: 2, data: &[1.0, 0.0, 0.0, 1.0], texts: &[], shape: &[] }], expect: &[], refusal: Some("TypeError: mojolearn.portfolio.mean_variance: risk_aversion must be a real number, got bool") },
+            FnCase { source: "portfolio.py:176-178, derived: max mu.w - (1/2) w'Iw s.t. sum w = 1, weight_bounds (None, None) (-inf, +inf: the door's fill): w = mu - lambda, sum = 0.4 - 2 lambda = 1, lambda = -0.3: w = (0.6, 0.4); expected_return 0.22, variance 0.52", values: &[], arrays: &[FnArray { key: "mu", dtype: "F64", rows: 2, cols: 0, data: &[0.3, 0.1], texts: &[], shape: &[] }, FnArray { key: "cov", dtype: "F64", rows: 2, cols: 2, data: &[1.0, 0.0, 0.0, 1.0], texts: &[], shape: &[] }, FnArray { key: "weight_bounds_lower", dtype: "F64", rows: 1, cols: 0, data: &[f64::NEG_INFINITY], texts: &[], shape: &[] }, FnArray { key: "weight_bounds_upper", dtype: "F64", rows: 1, cols: 0, data: &[f64::INFINITY], texts: &[], shape: &[] }], expect: &[FnExpect { name: "weights", values: &[0.6, 0.4], tolerance: 0.001, text: None, dtype: None, shape: Some(&[2]) }, FnExpect { name: "expected_return", values: &[0.22], tolerance: 0.001, text: None, dtype: None, shape: Some(&[]) }, FnExpect { name: "variance", values: &[0.52], tolerance: 0.001, text: None, dtype: None, shape: Some(&[]) }], refusal: None },
+            FnCase { source: "portfolio.py:180-182: target_return an array of B targets makes a batch (pf_target_batch): two targets 0.2 and 0.3 over mu (0.3, 0.1), I, bounds (0, 1): the minimum-variance weights at mu.w = t, sum w = 1 are w1 = (t - 0.1) / 0.2: (0.5, 0.5) and (1, 0); weights (2, 2), status a list of two", values: &[], arrays: &[FnArray { key: "mu", dtype: "F64", rows: 2, cols: 0, data: &[0.3, 0.1], texts: &[], shape: &[] }, FnArray { key: "cov", dtype: "F64", rows: 2, cols: 2, data: &[1.0, 0.0, 0.0, 1.0], texts: &[], shape: &[] }, FnArray { key: "target_return", dtype: "F64", rows: 2, cols: 0, data: &[0.2, 0.3], texts: &[], shape: &[] }], expect: &[FnExpect { name: "weights", values: &[0.5, 0.5, 1.0, 0.0], tolerance: 0.001, text: None, dtype: None, shape: Some(&[2, 2]) }, FnExpect { name: "status_val", values: &[1.0, 1.0], tolerance: 0.0, text: None, dtype: None, shape: Some(&[2]) }], refusal: None },
         ],
     },
     FunctionCase {
@@ -7129,8 +7754,8 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "budget", value: CaseValue::Str("1"), stage: "", text: "TypeError: mojolearn.portfolio.max_sharpe: budget must be a real number, got str" }),
         twice: true,
         cases: &[
-            FnCase { source: "bindings/optimize_door.mojo:107-112 _opt_real (a str is not a real number)", values: &[("budget", CaseValue::Str("1"))], arrays: &[FnArray { key: "mu", dtype: "F64", rows: 2, cols: 0, data: &[0.2, 0.1] }, FnArray { key: "cov", dtype: "F64", rows: 2, cols: 2, data: &[1.0, 0.0, 0.0, 1.0] }], expect: &[], refusal: Some("TypeError: mojolearn.portfolio.max_sharpe: budget must be a real number, got str") },
-            FnCase { source: "portfolio.py:225-227, derived: the tangency portfolio w ~ inv(cov) (mu - rf) = (0.2, 0.1), normalized to budget 1: (2/3, 1/3); bounds (0, 1) not binding", values: &[], arrays: &[FnArray { key: "mu", dtype: "F64", rows: 2, cols: 0, data: &[0.2, 0.1] }, FnArray { key: "cov", dtype: "F64", rows: 2, cols: 2, data: &[1.0, 0.0, 0.0, 1.0] }], expect: &[FnExpect { name: "weights", values: &[0.6666667, 0.3333333], tolerance: 0.001 }], refusal: None },
+            FnCase { source: "bindings/optimize_door.mojo:107-112 _opt_real (a str is not a real number)", values: &[("budget", CaseValue::Str("1"))], arrays: &[FnArray { key: "mu", dtype: "F64", rows: 2, cols: 0, data: &[0.2, 0.1], texts: &[], shape: &[] }, FnArray { key: "cov", dtype: "F64", rows: 2, cols: 2, data: &[1.0, 0.0, 0.0, 1.0], texts: &[], shape: &[] }], expect: &[], refusal: Some("TypeError: mojolearn.portfolio.max_sharpe: budget must be a real number, got str") },
+            FnCase { source: "portfolio.py:225-227, derived: the tangency portfolio w ~ inv(cov) (mu - rf) = (0.2, 0.1), normalized to budget 1: (2/3, 1/3); bounds (0, 1) not binding", values: &[], arrays: &[FnArray { key: "mu", dtype: "F64", rows: 2, cols: 0, data: &[0.2, 0.1], texts: &[], shape: &[] }, FnArray { key: "cov", dtype: "F64", rows: 2, cols: 2, data: &[1.0, 0.0, 0.0, 1.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "weights", values: &[0.6666667, 0.3333333], tolerance: 0.001, text: None, dtype: None, shape: Some(&[2]) }], refusal: None },
         ],
     },
     FunctionCase {
@@ -7142,7 +7767,8 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "tol", value: CaseValue::None, stage: "", text: "TypeError: mojolearn.portfolio.risk_parity: tol must be a real number, got NoneType" }),
         twice: true,
         cases: &[
-            FnCase { source: "portfolio.py:267-269, derived: uncorrelated assets: equal risk contributions w_i^2 s_i^2 give w_i ~ 1 / s_i = (1, 1/2), normalized: (2/3, 1/3); risk_contributions (0.5, 0.5)", values: &[], arrays: &[FnArray { key: "cov", dtype: "F64", rows: 2, cols: 2, data: &[1.0, 0.0, 0.0, 4.0] }], expect: &[FnExpect { name: "weights", values: &[0.6666667, 0.3333333], tolerance: 0.001 }, FnExpect { name: "risk_contributions", values: &[0.5, 0.5], tolerance: 0.001 }], refusal: None },
+            FnCase { source: "portfolio.py:267-269, derived: uncorrelated assets: equal risk contributions w_i^2 s_i^2 give w_i ~ 1 / s_i = (1, 1/2), normalized: (2/3, 1/3); risk_contributions (0.5, 0.5)", values: &[], arrays: &[FnArray { key: "cov", dtype: "F64", rows: 2, cols: 2, data: &[1.0, 0.0, 0.0, 4.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "weights", values: &[0.6666667, 0.3333333], tolerance: 0.001, text: None, dtype: None, shape: Some(&[2]) }, FnExpect { name: "risk_contributions", values: &[0.5, 0.5], tolerance: 0.001, text: None, dtype: None, shape: Some(&[2]) }], refusal: None },
+            FnCase { source: "core/opt_batch_run.mojo opt_admit_shape (the door's _opt_admit, bindings/optimize_door.mojo:162-164): a rank-4 cov is refused in its words", values: &[], arrays: &[FnArray { key: "cov", dtype: "F64", rows: 1, cols: 4, data: &[1.0, 0.0, 0.0, 4.0], texts: &[], shape: &[1, 1, 2, 2] }], expect: &[], refusal: Some("ValueError: mojolearn.portfolio.risk_parity: cov must have 1 to 3 dimensions, got 4") },
         ],
     },
     FunctionCase {
@@ -7154,8 +7780,8 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "beta", value: CaseValue::Str("bogus"), stage: "fit", text: "TypeError: min_cvar: beta must be a number, got str" }),
         twice: true,
         cases: &[
-            FnCase { source: "closed form: two perfectly negatively correlated assets (scenario returns (0.1, -0.1), (-0.1, 0.1) twice)", values: &[("beta", CaseValue::Float(0.5)), ("eps_abs", CaseValue::Float(1e-06)), ("eps_rel", CaseValue::Float(1e-06)), ("max_iter", CaseValue::Int(200000))], arrays: &[FnArray { key: "returns", dtype: "F32", rows: 4, cols: 2, data: &[0.1, -0.1, -0.1, 0.1, 0.1, -0.1, -0.1, 0.1] }], expect: &[FnExpect { name: "cvar", values: &[0.0], tolerance: 0.002 }, FnExpect { name: "weights", values: &[0.5, 0.5], tolerance: 0.01 }, FnExpect { name: "budget_residual", values: &[0.0], tolerance: 0.001 }, FnExpect { name: "bound_residual", values: &[0.0], tolerance: 0.001 }], refusal: None },
-            FnCase { source: "portfolio/cvar_fn_entry.mojo: weight_bounds holds one pair or one pair per asset", values: &[("weight_bounds", CaseValue::Numbers(&[0.0, 1.0, 0.0]))], arrays: &[FnArray { key: "returns", dtype: "F32", rows: 4, cols: 2, data: &[0.1, -0.1, -0.1, 0.1, 0.1, -0.1, -0.1, 0.1] }], expect: &[], refusal: Some("ValueError: min_cvar: weight_bounds must be one (lower, upper) pair or one pair per asset, got 3 numbers for 2 assets") },
+            FnCase { source: "closed form: two perfectly negatively correlated assets (scenario returns (0.1, -0.1), (-0.1, 0.1) twice)", values: &[("beta", CaseValue::Float(0.5)), ("eps_abs", CaseValue::Float(1e-06)), ("eps_rel", CaseValue::Float(1e-06)), ("max_iter", CaseValue::Int(200000))], arrays: &[FnArray { key: "returns", dtype: "F32", rows: 4, cols: 2, data: &[0.1, -0.1, -0.1, 0.1, 0.1, -0.1, -0.1, 0.1], texts: &[], shape: &[] }], expect: &[FnExpect { name: "cvar", values: &[0.0], tolerance: 0.002, text: None, dtype: None, shape: None }, FnExpect { name: "weights", values: &[0.5, 0.5], tolerance: 0.01, text: None, dtype: None, shape: None }, FnExpect { name: "budget_residual", values: &[0.0], tolerance: 0.001, text: None, dtype: None, shape: None }, FnExpect { name: "bound_residual", values: &[0.0], tolerance: 0.001, text: None, dtype: None, shape: None }], refusal: None },
+            FnCase { source: "portfolio/cvar_fn_entry.mojo: weight_bounds holds one pair or one pair per asset", values: &[("weight_bounds", CaseValue::Numbers(&[0.0, 1.0, 0.0]))], arrays: &[FnArray { key: "returns", dtype: "F32", rows: 4, cols: 2, data: &[0.1, -0.1, -0.1, 0.1, 0.1, -0.1, -0.1, 0.1], texts: &[], shape: &[] }], expect: &[], refusal: Some("ValueError: min_cvar: weight_bounds must be one (lower, upper) pair or one pair per asset, got 3 numbers for 2 assets") },
         ],
     },
     FunctionCase {
@@ -7167,7 +7793,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "target_return", value: CaseValue::Str("bogus"), stage: "fit", text: "TypeError: cvar_efficient_return: target_return must be a number, got str" }),
         twice: true,
         cases: &[
-            FnCase { source: "closed form: as the min_cvar case, mu = (0.02, 0.01), target_return 0.017", values: &[("target_return", CaseValue::Float(0.017)), ("beta", CaseValue::Float(0.5)), ("eps_abs", CaseValue::Float(1e-06)), ("eps_rel", CaseValue::Float(1e-06)), ("max_iter", CaseValue::Int(200000))], arrays: &[FnArray { key: "returns", dtype: "F32", rows: 4, cols: 2, data: &[0.1, -0.1, -0.1, 0.1, 0.1, -0.1, -0.1, 0.1] }, FnArray { key: "mu", dtype: "F32", rows: 2, cols: 0, data: &[0.02, 0.01] }], expect: &[FnExpect { name: "cvar", values: &[0.04], tolerance: 0.002 }, FnExpect { name: "var", values: &[-0.04], tolerance: 0.002 }, FnExpect { name: "expected_return", values: &[0.017], tolerance: 0.0005 }, FnExpect { name: "target_residual", values: &[0.0], tolerance: 0.0005 }], refusal: None },
+            FnCase { source: "closed form: as the min_cvar case, mu = (0.02, 0.01), target_return 0.017", values: &[("target_return", CaseValue::Float(0.017)), ("beta", CaseValue::Float(0.5)), ("eps_abs", CaseValue::Float(1e-06)), ("eps_rel", CaseValue::Float(1e-06)), ("max_iter", CaseValue::Int(200000))], arrays: &[FnArray { key: "returns", dtype: "F32", rows: 4, cols: 2, data: &[0.1, -0.1, -0.1, 0.1, 0.1, -0.1, -0.1, 0.1], texts: &[], shape: &[] }, FnArray { key: "mu", dtype: "F32", rows: 2, cols: 0, data: &[0.02, 0.01], texts: &[], shape: &[] }], expect: &[FnExpect { name: "cvar", values: &[0.04], tolerance: 0.002, text: None, dtype: None, shape: None }, FnExpect { name: "var", values: &[-0.04], tolerance: 0.002, text: None, dtype: None, shape: None }, FnExpect { name: "expected_return", values: &[0.017], tolerance: 0.0005, text: None, dtype: None, shape: None }, FnExpect { name: "target_residual", values: &[0.0], tolerance: 0.0005, text: None, dtype: None, shape: None }], refusal: None },
         ],
     },
     FunctionCase {
@@ -7179,7 +7805,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "target_cvar", value: CaseValue::Str("bogus"), stage: "fit", text: "TypeError: cvar_efficient_risk: target_cvar must be a number, got str" }),
         twice: true,
         cases: &[
-            FnCase { source: "closed form: as the min_cvar case, mu = (0.02, 0.01), target_cvar 0.02", values: &[("target_cvar", CaseValue::Float(0.02)), ("beta", CaseValue::Float(0.5)), ("eps_abs", CaseValue::Float(1e-06)), ("eps_rel", CaseValue::Float(1e-06)), ("max_iter", CaseValue::Int(200000))], arrays: &[FnArray { key: "returns", dtype: "F32", rows: 4, cols: 2, data: &[0.1, -0.1, -0.1, 0.1, 0.1, -0.1, -0.1, 0.1] }, FnArray { key: "mu", dtype: "F32", rows: 2, cols: 0, data: &[0.02, 0.01] }], expect: &[FnExpect { name: "expected_return", values: &[0.016], tolerance: 0.0005 }, FnExpect { name: "cvar", values: &[0.02], tolerance: 0.002 }, FnExpect { name: "target_residual", values: &[0.0], tolerance: 0.002 }, FnExpect { name: "budget_residual", values: &[0.0], tolerance: 0.001 }], refusal: None },
+            FnCase { source: "closed form: as the min_cvar case, mu = (0.02, 0.01), target_cvar 0.02", values: &[("target_cvar", CaseValue::Float(0.02)), ("beta", CaseValue::Float(0.5)), ("eps_abs", CaseValue::Float(1e-06)), ("eps_rel", CaseValue::Float(1e-06)), ("max_iter", CaseValue::Int(200000))], arrays: &[FnArray { key: "returns", dtype: "F32", rows: 4, cols: 2, data: &[0.1, -0.1, -0.1, 0.1, 0.1, -0.1, -0.1, 0.1], texts: &[], shape: &[] }, FnArray { key: "mu", dtype: "F32", rows: 2, cols: 0, data: &[0.02, 0.01], texts: &[], shape: &[] }], expect: &[FnExpect { name: "expected_return", values: &[0.016], tolerance: 0.0005, text: None, dtype: None, shape: None }, FnExpect { name: "cvar", values: &[0.02], tolerance: 0.002, text: None, dtype: None, shape: None }, FnExpect { name: "target_residual", values: &[0.0], tolerance: 0.002, text: None, dtype: None, shape: None }, FnExpect { name: "budget_residual", values: &[0.0], tolerance: 0.001, text: None, dtype: None, shape: None }], refusal: None },
         ],
     },
     FunctionCase {
@@ -7191,7 +7817,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "beta", value: CaseValue::Str("bogus"), stage: "fit", text: "TypeError: cvar_efficient_frontier: beta must be a number, got str" }),
         twice: true,
         cases: &[
-            FnCase { source: "closed form: as the min_cvar case, mu = (0.02, 0.01), target_returns (0.015, 0.017) in one batch (audit-new-finance)", values: &[("beta", CaseValue::Float(0.5)), ("eps_abs", CaseValue::Float(1e-06)), ("eps_rel", CaseValue::Float(1e-06)), ("max_iter", CaseValue::Int(200000))], arrays: &[FnArray { key: "returns", dtype: "F32", rows: 4, cols: 2, data: &[0.1, -0.1, -0.1, 0.1, 0.1, -0.1, -0.1, 0.1] }, FnArray { key: "mu", dtype: "F32", rows: 2, cols: 0, data: &[0.02, 0.01] }, FnArray { key: "target_returns", dtype: "F32", rows: 2, cols: 0, data: &[0.015, 0.017] }], expect: &[FnExpect { name: "cvar", values: &[0.0, 0.04], tolerance: 0.002 }, FnExpect { name: "expected_return", values: &[0.015, 0.017], tolerance: 0.0005 }, FnExpect { name: "target_residual", values: &[0.0, 0.0], tolerance: 0.0005 }], refusal: None },
+            FnCase { source: "closed form: as the min_cvar case, mu = (0.02, 0.01), target_returns (0.015, 0.017) in one batch (audit-new-finance)", values: &[("beta", CaseValue::Float(0.5)), ("eps_abs", CaseValue::Float(1e-06)), ("eps_rel", CaseValue::Float(1e-06)), ("max_iter", CaseValue::Int(200000))], arrays: &[FnArray { key: "returns", dtype: "F32", rows: 4, cols: 2, data: &[0.1, -0.1, -0.1, 0.1, 0.1, -0.1, -0.1, 0.1], texts: &[], shape: &[] }, FnArray { key: "mu", dtype: "F32", rows: 2, cols: 0, data: &[0.02, 0.01], texts: &[], shape: &[] }, FnArray { key: "target_returns", dtype: "F32", rows: 2, cols: 0, data: &[0.015, 0.017], texts: &[], shape: &[] }], expect: &[FnExpect { name: "cvar", values: &[0.0, 0.04], tolerance: 0.002, text: None, dtype: None, shape: None }, FnExpect { name: "expected_return", values: &[0.015, 0.017], tolerance: 0.0005, text: None, dtype: None, shape: None }, FnExpect { name: "target_residual", values: &[0.0, 0.0], tolerance: 0.0005, text: None, dtype: None, shape: None }], refusal: None },
         ],
     },
     FunctionCase {
@@ -7203,7 +7829,8 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "device", value: CaseValue::Str("tpu"), stage: "", text: "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'" }),
         twice: true,
         cases: &[
-            FnCase { source: "the definition (scikit-learn's f_classif, one-way ANOVA): group means 1.5 and 3.5, SSB 4 (df 1), SSW 1 (df 2), F = 8; p = P(F(1, 2) > 8) = 1 - sqrt(8 / 10)", values: &[], arrays: &[FnArray { key: "X", dtype: "F64", rows: 4, cols: 1, data: &[1.0, 2.0, 3.0, 4.0] }, FnArray { key: "y", dtype: "I64", rows: 4, cols: 0, data: &[0.0, 0.0, 1.0, 1.0] }], expect: &[FnExpect { name: "f_statistic", values: &[8.0], tolerance: 1e-05 }, FnExpect { name: "p_values", values: &[0.10557280900008414], tolerance: 1e-05 }], refusal: None },
+            FnCase { source: "audit-p3-f2a: the f_classif case above with TEXT labels (F6b S-TEXT array: 4 values 'a', 'a', 'b', 'b', 8 bytes with their NULs): the classes in code-point order give the same groups, so F = 8 and p = 1 - sqrt(8 / 10)", values: &[], arrays: &[FnArray { key: "X", dtype: "F64", rows: 4, cols: 1, data: &[1.0, 2.0, 3.0, 4.0], texts: &[], shape: &[] }, FnArray { key: "y", dtype: "TEXT", rows: 4, cols: 8, data: &[], texts: &["a", "a", "b", "b"], shape: &[] }], expect: &[FnExpect { name: "f_statistic", values: &[8.0], tolerance: 1e-05, text: None, dtype: None, shape: None }, FnExpect { name: "p_values", values: &[0.10557280900008414], tolerance: 1e-05, text: None, dtype: None, shape: None }], refusal: None },
+            FnCase { source: "the definition (scikit-learn's f_classif, one-way ANOVA): group means 1.5 and 3.5, SSB 4 (df 1), SSW 1 (df 2), F = 8; p = P(F(1, 2) > 8) = 1 - sqrt(8 / 10)", values: &[], arrays: &[FnArray { key: "X", dtype: "F64", rows: 4, cols: 1, data: &[1.0, 2.0, 3.0, 4.0], texts: &[], shape: &[] }, FnArray { key: "y", dtype: "I64", rows: 4, cols: 0, data: &[0.0, 0.0, 1.0, 1.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "f_statistic", values: &[8.0], tolerance: 1e-05, text: None, dtype: None, shape: None }, FnExpect { name: "p_values", values: &[0.10557280900008414], tolerance: 1e-05, text: None, dtype: None, shape: None }], refusal: None },
         ],
     },
     FunctionCase {
@@ -7215,7 +7842,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "device", value: CaseValue::Int(1), stage: "", text: "ValueError: device must be 'gpu', 'cpu' or None, got 1" }),
         twice: true,
         cases: &[
-            FnCase { source: "the definition (scikit-learn's chi2): observed class sums [3, 0], expected [2, 1] (class frequencies 2/3, 1/3 times the feature total 3), chi2 = 1 / 2 + 1 / 1; p = P(chi2(1) > 1.5) = erfc(sqrt(0.75))", values: &[], arrays: &[FnArray { key: "X", dtype: "F64", rows: 3, cols: 1, data: &[1.0, 0.0, 2.0] }, FnArray { key: "y", dtype: "I64", rows: 3, cols: 0, data: &[0.0, 1.0, 0.0] }], expect: &[FnExpect { name: "chi2", values: &[1.5], tolerance: 1e-05 }, FnExpect { name: "p_values", values: &[0.22067136191984324], tolerance: 1e-05 }], refusal: None },
+            FnCase { source: "the definition (scikit-learn's chi2): observed class sums [3, 0], expected [2, 1] (class frequencies 2/3, 1/3 times the feature total 3), chi2 = 1 / 2 + 1 / 1; p = P(chi2(1) > 1.5) = erfc(sqrt(0.75))", values: &[], arrays: &[FnArray { key: "X", dtype: "F64", rows: 3, cols: 1, data: &[1.0, 0.0, 2.0], texts: &[], shape: &[] }, FnArray { key: "y", dtype: "I64", rows: 3, cols: 0, data: &[0.0, 1.0, 0.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "chi2", values: &[1.5], tolerance: 1e-05, text: None, dtype: None, shape: None }, FnExpect { name: "p_values", values: &[0.22067136191984324], tolerance: 1e-05, text: None, dtype: None, shape: None }], refusal: None },
         ],
     },
     FunctionCase {
@@ -7227,7 +7854,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "device", value: CaseValue::Str("tpu"), stage: "", text: "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'" }),
         twice: true,
         cases: &[
-            FnCase { source: "bindings/mojolearn/_prep_encode.py:1424-1426 (force_finite: a constant feature gives F 0 and p-value 1)", values: &[], arrays: &[FnArray { key: "X", dtype: "F64", rows: 4, cols: 1, data: &[1.0, 1.0, 1.0, 1.0] }, FnArray { key: "y", dtype: "F64", rows: 4, cols: 0, data: &[1.0, 2.0, 3.0, 4.0] }], expect: &[FnExpect { name: "f_statistic", values: &[0.0], tolerance: 0.0 }, FnExpect { name: "p_values", values: &[1.0], tolerance: 0.0 }], refusal: None },
+            FnCase { source: "bindings/mojolearn/_prep_encode.py:1424-1426 (force_finite: a constant feature gives F 0 and p-value 1)", values: &[], arrays: &[FnArray { key: "X", dtype: "F64", rows: 4, cols: 1, data: &[1.0, 1.0, 1.0, 1.0], texts: &[], shape: &[] }, FnArray { key: "y", dtype: "F64", rows: 4, cols: 0, data: &[1.0, 2.0, 3.0, 4.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "f_statistic", values: &[0.0], tolerance: 0.0, text: None, dtype: None, shape: None }, FnExpect { name: "p_values", values: &[1.0], tolerance: 0.0, text: None, dtype: None, shape: None }], refusal: None },
         ],
     },
     FunctionCase {
@@ -7239,7 +7866,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "device", value: CaseValue::Str("tpu"), stage: "", text: "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'" }),
         twice: true,
         cases: &[
-            FnCase { source: "bindings/mojolearn/_prep_encode.py:1462-1463 (force_finite: a constant feature gives a correlation of 0)", values: &[], arrays: &[FnArray { key: "X", dtype: "F64", rows: 3, cols: 1, data: &[2.0, 2.0, 2.0] }, FnArray { key: "y", dtype: "F64", rows: 3, cols: 0, data: &[1.0, 2.0, 3.0] }], expect: &[FnExpect { name: "correlation", values: &[0.0], tolerance: 0.0 }], refusal: None },
+            FnCase { source: "bindings/mojolearn/_prep_encode.py:1462-1463 (force_finite: a constant feature gives a correlation of 0)", values: &[], arrays: &[FnArray { key: "X", dtype: "F64", rows: 3, cols: 1, data: &[2.0, 2.0, 2.0], texts: &[], shape: &[] }, FnArray { key: "y", dtype: "F64", rows: 3, cols: 0, data: &[1.0, 2.0, 3.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "correlation", values: &[0.0], tolerance: 0.0, text: None, dtype: None, shape: None }], refusal: None },
         ],
     },
     FunctionCase {
@@ -7251,7 +7878,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "n_neighbors", value: CaseValue::Int(0), stage: "", text: "NotImplementedError: mojolearn: mutual_info supports 1 <= n_neighbors <= 32" }),
         twice: true,
         cases: &[
-            FnCase { source: "core/prep_select_run.mojo:99-101 `mi_check_neighbors` (the door's refusal, bindings/prep_mutual_info_native_door.mojo:139-140), checked before X", values: &[("n_neighbors", CaseValue::Int(0))], arrays: &[FnArray { key: "X", dtype: "F64", rows: 3, cols: 1, data: &[0.1, 0.5, 0.9] }, FnArray { key: "y", dtype: "I64", rows: 3, cols: 0, data: &[0.0, 1.0, 0.0] }], expect: &[], refusal: Some("NotImplementedError: mojolearn: mutual_info supports 1 <= n_neighbors <= 32") },
+            FnCase { source: "core/prep_select_run.mojo:99-101 `mi_check_neighbors` (the door's refusal, bindings/prep_mutual_info_native_door.mojo:139-140), checked before X", values: &[("n_neighbors", CaseValue::Int(0))], arrays: &[FnArray { key: "X", dtype: "F64", rows: 3, cols: 1, data: &[0.1, 0.5, 0.9], texts: &[], shape: &[] }, FnArray { key: "y", dtype: "I64", rows: 3, cols: 0, data: &[0.0, 1.0, 0.0], texts: &[], shape: &[] }], expect: &[], refusal: Some("NotImplementedError: mojolearn: mutual_info supports 1 <= n_neighbors <= 32") },
         ],
     },
     FunctionCase {
@@ -7263,7 +7890,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "discrete_features", value: CaseValue::Str("some"), stage: "", text: "mojolearn: Invalid string value for discrete_features." }),
         twice: true,
         cases: &[
-            FnCase { source: "bindings/prep_mutual_info_native_door.mojo:82-84 (`_discrete_mask`: a str other than 'auto')", values: &[("discrete_features", CaseValue::Str("some"))], arrays: &[FnArray { key: "X", dtype: "F64", rows: 3, cols: 1, data: &[0.1, 0.5, 0.9] }, FnArray { key: "y", dtype: "F64", rows: 3, cols: 0, data: &[1.0, 2.0, 3.0] }], expect: &[], refusal: Some("mojolearn: Invalid string value for discrete_features.") },
+            FnCase { source: "bindings/prep_mutual_info_native_door.mojo:82-84 (`_discrete_mask`: a str other than 'auto')", values: &[("discrete_features", CaseValue::Str("some"))], arrays: &[FnArray { key: "X", dtype: "F64", rows: 3, cols: 1, data: &[0.1, 0.5, 0.9], texts: &[], shape: &[] }, FnArray { key: "y", dtype: "F64", rows: 3, cols: 0, data: &[1.0, 2.0, 3.0], texts: &[], shape: &[] }], expect: &[], refusal: Some("mojolearn: Invalid string value for discrete_features.") },
         ],
     },
     FunctionCase {
@@ -7275,7 +7902,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "method", value: CaseValue::Str("mean"), stage: "", text: "ValueError: rankdata: unknown method 'mean'; use 'average', 'min', 'max', 'dense' or 'ordinal'" }),
         twice: true,
         cases: &[
-            FnCase { source: "bindings/mojolearn/_prep_encode.py:1400-1402 (SciPy's rankdata docstring: [0, 2, 3, 2] -> [1, 2.5, 4, 2.5]); the C output is a's C order, 4 x 1", values: &[], arrays: &[FnArray { key: "a", dtype: "F64", rows: 4, cols: 0, data: &[0.0, 2.0, 3.0, 2.0] }], expect: &[FnExpect { name: "ranks", values: &[1.0, 2.5, 4.0, 2.5], tolerance: 0.0 }], refusal: None },
+            FnCase { source: "bindings/mojolearn/_prep_encode.py:1400-1402 (SciPy's rankdata docstring: [0, 2, 3, 2] -> [1, 2.5, 4, 2.5]); the C output is a's C order, 4 x 1", values: &[], arrays: &[FnArray { key: "a", dtype: "F64", rows: 4, cols: 0, data: &[0.0, 2.0, 3.0, 2.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "ranks", values: &[1.0, 2.5, 4.0, 2.5], tolerance: 0.0, text: None, dtype: None, shape: None }], refusal: None },
         ],
     },
     FunctionCase {
@@ -7287,7 +7914,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "corr_method", value: CaseValue::Str("holm"), stage: "", text: "ValueError: rank_genes_groups: corr_method must be 'benjamini-hochberg' or 'bonferroni', got 'holm'" }),
         twice: true,
         cases: &[
-            FnCase { source: "bindings/prep_markers_native_door.mojo:104-105 (fewer than two labels)", values: &[], arrays: &[FnArray { key: "X", dtype: "F64", rows: 3, cols: 2, data: &[0.0, 1.0, 1.0, 0.0, 2.0, 1.0] }, FnArray { key: "groupby", dtype: "I64", rows: 3, cols: 0, data: &[1.0, 1.0, 1.0] }], expect: &[], refusal: Some("ValueError: rank_genes_groups: groupby must hold at least two different labels") },
+            FnCase { source: "bindings/prep_markers_native_door.mojo:104-105 (fewer than two labels)", values: &[], arrays: &[FnArray { key: "X", dtype: "F64", rows: 3, cols: 2, data: &[0.0, 1.0, 1.0, 0.0, 2.0, 1.0], texts: &[], shape: &[] }, FnArray { key: "groupby", dtype: "I64", rows: 3, cols: 0, data: &[1.0, 1.0, 1.0], texts: &[], shape: &[] }], expect: &[], refusal: Some("ValueError: rank_genes_groups: groupby must hold at least two different labels") },
         ],
     },
     FunctionCase {
@@ -7299,8 +7926,8 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "statistic", value: CaseValue::Str("median"), stage: "", text: "mojolearn bootstrap: statistic must be one of ['diff_means', 'mean', 'pearson', 'quantile', 'std', 'trimmed_mean'], got 'median'" }),
         twice: true,
         cases: &[
-            FnCase { source: "bindings/mojolearn/resample.py:74 (point_estimate: the statistic on the original sample): mean of [1, 2, 3, 4] = 2.5", values: &[("n_resamples", CaseValue::Int(9))], arrays: &[FnArray { key: "data", dtype: "F64", rows: 4, cols: 0, data: &[1.0, 2.0, 3.0, 4.0] }], expect: &[FnExpect { name: "point_estimate", values: &[2.5], tolerance: 1e-06 }], refusal: None },
-            FnCase { source: "bindings/linalg_ops_resample_door.mojo:248-250 (the unpaired arm's statistic by name; data=(x, y), paired=False)", values: &[("statistic", CaseValue::Str("mean")), ("paired", CaseValue::Bool(false))], arrays: &[FnArray { key: "data", dtype: "F64", rows: 3, cols: 0, data: &[1.0, 2.0, 3.0] }, FnArray { key: "data", dtype: "F64", rows: 2, cols: 0, data: &[4.0, 5.0] }], expect: &[], refusal: Some("mojolearn bootstrap(paired=False): statistic 'mean' is refused by name: the unpaired bootstrap's two-sample statistic is 'diff_means' (a one-sample statistic has no pairing; pearson needs pairs)") },
+            FnCase { source: "bindings/mojolearn/resample.py:74 (point_estimate: the statistic on the original sample): mean of [1, 2, 3, 4] = 2.5", values: &[("n_resamples", CaseValue::Int(9))], arrays: &[FnArray { key: "data", dtype: "F64", rows: 4, cols: 0, data: &[1.0, 2.0, 3.0, 4.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "point_estimate", values: &[2.5], tolerance: 1e-06, text: None, dtype: None, shape: None }], refusal: None },
+            FnCase { source: "bindings/linalg_ops_resample_door.mojo:248-250 (the unpaired arm's statistic by name; data=(x, y), paired=False)", values: &[("statistic", CaseValue::Str("mean")), ("paired", CaseValue::Bool(false))], arrays: &[FnArray { key: "data", dtype: "F64", rows: 3, cols: 0, data: &[1.0, 2.0, 3.0], texts: &[], shape: &[] }, FnArray { key: "data", dtype: "F64", rows: 2, cols: 0, data: &[4.0, 5.0], texts: &[], shape: &[] }], expect: &[], refusal: Some("mojolearn bootstrap(paired=False): statistic 'mean' is refused by name: the unpaired bootstrap's two-sample statistic is 'diff_means' (a one-sample statistic has no pairing; pearson needs pairs)") },
         ],
     },
     FunctionCase {
@@ -7312,7 +7939,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "permutation_type", value: CaseValue::Str("pairings"), stage: "", text: "mojolearn permutation_test: permutation_type='pairings' is refused by name: its null permutes every sample's observation order, which for the implemented statistics (mean, std, diff_means) leaves the statistic unchanged -- the null is the observed value R times; pearson, the statistic it exists for, has no permutation arm (resample/NOT_IMPLEMENTED.tsv)" }),
         twice: true,
         cases: &[
-            FnCase { source: "bindings/mojolearn/resample.py:98-99 (statistic: on the observed samples) and core/resample_statistics.mojo:547-553 (diff_means = mean of sample 0 - mean of sample 1): 2 - 5", values: &[("n_resamples", CaseValue::Int(9))], arrays: &[FnArray { key: "x", dtype: "F64", rows: 3, cols: 0, data: &[1.0, 2.0, 3.0] }, FnArray { key: "y", dtype: "F64", rows: 3, cols: 0, data: &[4.0, 5.0, 6.0] }], expect: &[FnExpect { name: "statistic", values: &[-3.0], tolerance: 1e-06 }], refusal: None },
+            FnCase { source: "bindings/mojolearn/resample.py:98-99 (statistic: on the observed samples) and core/resample_statistics.mojo:547-553 (diff_means = mean of sample 0 - mean of sample 1): 2 - 5", values: &[("n_resamples", CaseValue::Int(9))], arrays: &[FnArray { key: "x", dtype: "F64", rows: 3, cols: 0, data: &[1.0, 2.0, 3.0], texts: &[], shape: &[] }, FnArray { key: "y", dtype: "F64", rows: 3, cols: 0, data: &[4.0, 5.0, 6.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "statistic", values: &[-3.0], tolerance: 1e-06, text: None, dtype: None, shape: None }], refusal: None },
         ],
     },
     FunctionCase {
@@ -7324,7 +7951,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "integrand", value: CaseValue::Str("cube"), stage: "", text: "mojolearn monte_carlo_integrate: integrand must be one of ['const', 'product', 'sum'], got 'cube'" }),
         twice: true,
         cases: &[
-            FnCase { source: "bindings/mojolearn/resample.py:338-340 docstring (closed_form 1.0) and the box [0, 1) x [0, 2): volume 2", values: &[("integrand", CaseValue::Str("product")), ("lower", CaseValue::Numbers(&[0.0, 0.0])), ("upper", CaseValue::Numbers(&[1.0, 2.0])), ("n_samples", CaseValue::Int(1000))], arrays: &[], expect: &[FnExpect { name: "closed_form", values: &[1.0], tolerance: 1e-06 }, FnExpect { name: "volume", values: &[2.0], tolerance: 1e-06 }], refusal: None },
+            FnCase { source: "bindings/mojolearn/resample.py:338-340 docstring (closed_form 1.0) and the box [0, 1) x [0, 2): volume 2", values: &[("integrand", CaseValue::Str("product")), ("lower", CaseValue::Numbers(&[0.0, 0.0])), ("upper", CaseValue::Numbers(&[1.0, 2.0])), ("n_samples", CaseValue::Int(1000))], arrays: &[], expect: &[FnExpect { name: "closed_form", values: &[1.0], tolerance: 1e-06, text: None, dtype: None, shape: None }, FnExpect { name: "volume", values: &[2.0], tolerance: 1e-06, text: None, dtype: None, shape: None }], refusal: None },
         ],
     },
     FunctionCase {
@@ -7348,9 +7975,9 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "random_state", value: CaseValue::Float(1.5), stage: "", text: "TypeError: mojolearn resample: random_state must be an int" }),
         twice: true,
         cases: &[
-            FnCase { source: "bindings/resample_rows_operation_pyapi_pack.mojo:28-30 (stratify refused by name)", values: &[("stratify", CaseValue::Numbers(&[0.0, 1.0, 0.0]))], arrays: &[FnArray { key: "arrays", dtype: "F64", rows: 3, cols: 0, data: &[1.0, 2.0, 3.0] }], expect: &[], refusal: Some("mojolearn resample: stratify= is refused by name (resample/NOT_IMPLEMENTED.tsv): scikit-learn's per-class allocation (_approximate_mode) breaks ties with its RNG stream") },
-            FnCase { source: "audit p3-f6a (the array list, N6'): bindings/resample_rows_operation_pyapi_pack.mojo:58-77 with n = 1, replace=False, n_samples None: the one row drawn is row 0 of every array, its bytes as given in its own dtype (an int32 array comes back int32, a float64 one float64; the lane cast every array to float64)", values: &[("replace", CaseValue::Bool(false))], arrays: &[FnArray { key: "arrays", dtype: "I32", rows: 1, cols: 0, data: &[7.0] }, FnArray { key: "arrays", dtype: "F64", rows: 1, cols: 0, data: &[2.5] }], expect: &[FnExpect { name: "arrays_resampled_0", values: &[7.0], tolerance: 0.0 }, FnExpect { name: "arrays_resampled_1", values: &[2.5], tolerance: 0.0 }], refusal: None },
-            FnCase { source: "bindings/resample_rows_operation_pyapi_pack.mojo:51-53 (every array's rows compared, Python's list of lengths printed)", values: &[], arrays: &[FnArray { key: "arrays", dtype: "F64", rows: 3, cols: 0, data: &[1.0, 2.0, 3.0] }, FnArray { key: "arrays", dtype: "F64", rows: 2, cols: 0, data: &[1.0, 2.0] }], expect: &[], refusal: Some("mojolearn resample: Found input variables with inconsistent numbers of samples: [3, 2]") },
+            FnCase { source: "bindings/resample_rows_operation_pyapi_pack.mojo:28-30 (stratify refused by name)", values: &[("stratify", CaseValue::Numbers(&[0.0, 1.0, 0.0]))], arrays: &[FnArray { key: "arrays", dtype: "F64", rows: 3, cols: 0, data: &[1.0, 2.0, 3.0], texts: &[], shape: &[] }], expect: &[], refusal: Some("mojolearn resample: stratify= is refused by name (resample/NOT_IMPLEMENTED.tsv): scikit-learn's per-class allocation (_approximate_mode) breaks ties with its RNG stream") },
+            FnCase { source: "audit p3-f6a (the array list, N6'): bindings/resample_rows_operation_pyapi_pack.mojo:58-77 with n = 1, replace=False, n_samples None: the one row drawn is row 0 of every array, its bytes as given in its own dtype (an int32 array comes back int32, a float64 one float64; the lane cast every array to float64)", values: &[("replace", CaseValue::Bool(false))], arrays: &[FnArray { key: "arrays", dtype: "I32", rows: 1, cols: 0, data: &[7.0], texts: &[], shape: &[] }, FnArray { key: "arrays", dtype: "F64", rows: 1, cols: 0, data: &[2.5], texts: &[], shape: &[] }], expect: &[FnExpect { name: "arrays_resampled_0", values: &[7.0], tolerance: 0.0, text: None, dtype: None, shape: None }, FnExpect { name: "arrays_resampled_1", values: &[2.5], tolerance: 0.0, text: None, dtype: None, shape: None }], refusal: None },
+            FnCase { source: "bindings/resample_rows_operation_pyapi_pack.mojo:51-53 (every array's rows compared, Python's list of lengths printed)", values: &[], arrays: &[FnArray { key: "arrays", dtype: "F64", rows: 3, cols: 0, data: &[1.0, 2.0, 3.0], texts: &[], shape: &[] }, FnArray { key: "arrays", dtype: "F64", rows: 2, cols: 0, data: &[1.0, 2.0], texts: &[], shape: &[] }], expect: &[], refusal: Some("mojolearn resample: Found input variables with inconsistent numbers of samples: [3, 2]") },
         ],
     },
     FunctionCase {
@@ -7362,7 +7989,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: None,
         twice: true,
         cases: &[
-            FnCase { source: "bindings/mojolearn/_backend.py numeric_mode docstring ('identical'); CPU column", values: &[], arrays: &[], expect: &[FnExpect { name: "value", values: &[34.0, 105.0, 100.0, 101.0, 110.0, 116.0, 105.0, 99.0, 97.0, 108.0, 34.0], tolerance: 0.0 }], refusal: None },
+            FnCase { source: "bindings/mojolearn/_backend.py numeric_mode docstring ('identical'); CPU column", values: &[], arrays: &[], expect: &[FnExpect { name: "value", values: &[34.0, 105.0, 100.0, 101.0, 110.0, 116.0, 105.0, 99.0, 97.0, 108.0, 34.0], tolerance: 0.0, text: None, dtype: None, shape: None }], refusal: None },
         ],
     },
     FunctionCase {
@@ -7374,7 +8001,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: None,
         twice: true,
         cases: &[
-            FnCase { source: "bindings/mojolearn/_backend.py vendor docstring ('cpu' on a CPU-only install); CPU column", values: &[], arrays: &[], expect: &[FnExpect { name: "value", values: &[34.0, 99.0, 112.0, 117.0, 34.0], tolerance: 0.0 }], refusal: None },
+            FnCase { source: "bindings/mojolearn/_backend.py vendor docstring ('cpu' on a CPU-only install); CPU column", values: &[], arrays: &[], expect: &[FnExpect { name: "value", values: &[34.0, 99.0, 112.0, 117.0, 34.0], tolerance: 0.0, text: None, dtype: None, shape: None }], refusal: None },
         ],
     },
     FunctionCase {
@@ -7386,7 +8013,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: None,
         twice: true,
         cases: &[
-            FnCase { source: "bindings/mojolearn/_backend.py gpu_arch (None on a CPU-only install); CPU column", values: &[], arrays: &[], expect: &[FnExpect { name: "value", values: &[110.0, 117.0, 108.0, 108.0], tolerance: 0.0 }], refusal: None },
+            FnCase { source: "bindings/mojolearn/_backend.py gpu_arch (None on a CPU-only install); CPU column", values: &[], arrays: &[], expect: &[FnExpect { name: "value", values: &[110.0, 117.0, 108.0, 108.0], tolerance: 0.0, text: None, dtype: None, shape: None }], refusal: None },
         ],
     },
     FunctionCase {
@@ -7422,8 +8049,8 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "use", value: CaseValue::Str("both"), stage: "", text: "ValueError: mojolearn: use must be one of ('inference', 'training'), got 'both'" }),
         twice: true,
         cases: &[
-            FnCase { source: "bindings/mojolearn/_numeric_profile.py default_profile docstring ('fixed15_v1')", values: &[], arrays: &[], expect: &[FnExpect { name: "value", values: &[34.0, 102.0, 105.0, 120.0, 101.0, 100.0, 49.0, 53.0, 95.0, 118.0, 49.0, 34.0], tolerance: 0.0 }], refusal: None },
-            FnCase { source: "bindings/mojolearn/_numeric_profile.py default_profile docstring (training: 'fp32_v1')", values: &[("use", CaseValue::Str("training"))], arrays: &[], expect: &[FnExpect { name: "value", values: &[34.0, 102.0, 112.0, 51.0, 50.0, 95.0, 118.0, 49.0, 34.0], tolerance: 0.0 }], refusal: None },
+            FnCase { source: "bindings/mojolearn/_numeric_profile.py default_profile docstring ('fixed15_v1')", values: &[], arrays: &[], expect: &[FnExpect { name: "value", values: &[34.0, 102.0, 105.0, 120.0, 101.0, 100.0, 49.0, 53.0, 95.0, 118.0, 49.0, 34.0], tolerance: 0.0, text: None, dtype: None, shape: None }], refusal: None },
+            FnCase { source: "bindings/mojolearn/_numeric_profile.py default_profile docstring (training: 'fp32_v1')", values: &[("use", CaseValue::Str("training"))], arrays: &[], expect: &[FnExpect { name: "value", values: &[34.0, 102.0, 112.0, 51.0, 50.0, 95.0, 118.0, 49.0, 34.0], tolerance: 0.0, text: None, dtype: None, shape: None }], refusal: None },
             FnCase { source: "bindings/numeric_profile_native_door.mojo:188 `_use`", values: &[("use", CaseValue::Str("both"))], arrays: &[], expect: &[], refusal: Some("ValueError: mojolearn: use must be one of ('inference', 'training'), got 'both'") },
         ],
     },
@@ -7438,8 +8065,8 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         cases: &[
             FnCase { source: "bindings/numeric_profile_native_door.mojo:178-180 `_canonical` (REJECTED, bindings/mojolearn/_numeric_profile.py:220-224)", values: &[("name", CaseValue::Str("int8_v1"))], arrays: &[], expect: &[], refusal: Some("ValueError: mojolearn: set_numeric_profile='int8_v1' is not offered: MEASURED: int8 codes on both operands of every product (`int8i32.v1`) raised held-out perplexity by 32.2 percent on enwik8 and 28.9 percent on pile_github (SmolLM2-360M, 2026-09-29), against a bar of 1 percent; the int8 activation codes cause nearly all of it. Registered: fp32_v1, fixed15_v1") },
             FnCase { source: "bindings/numeric_profile_native_door.mojo:197-205 `_available` (fixed15_v1 training False, bindings/mojolearn/_numeric_profile.py:202)", values: &[("name", CaseValue::Str("fixed15_v1")), ("use", CaseValue::Str("training"))], arrays: &[], expect: &[], refusal: Some("NotImplementedError: mojolearn: set_numeric_profile='fixed15_v1' is registered (15-bit integer codes with one power-of-two scale per row, exact integer sums (the projections, the head and Q.K^T; P.V stays on fp32.v1); the default inference profile of the transformer models; the same bits on NVIDIA, AMD, Apple and the CPU) and is refused for training; it is never replaced by 'fp32_v1' silently. It is available for inference. Use numeric_profile='fp32_v1'.") },
-            FnCase { source: "bindings/numeric_profile_native_door.mojo:619-623 (returns the previous default, 'fixed15_v1')", values: &[("name", CaseValue::Str("fp32_v1"))], arrays: &[], expect: &[FnExpect { name: "value", values: &[34.0, 102.0, 105.0, 120.0, 101.0, 100.0, 49.0, 53.0, 95.0, 118.0, 49.0, 34.0], tolerance: 0.0 }], refusal: None },
-            FnCase { source: "bindings/numeric_profile_native_door.mojo:619-623 (restores; the previous default is 'fp32_v1')", values: &[("name", CaseValue::Str("fixed15_v1"))], arrays: &[], expect: &[FnExpect { name: "value", values: &[34.0, 102.0, 112.0, 51.0, 50.0, 95.0, 118.0, 49.0, 34.0], tolerance: 0.0 }], refusal: None },
+            FnCase { source: "bindings/numeric_profile_native_door.mojo:619-623 (returns the previous default, 'fixed15_v1')", values: &[("name", CaseValue::Str("fp32_v1"))], arrays: &[], expect: &[FnExpect { name: "value", values: &[34.0, 102.0, 105.0, 120.0, 101.0, 100.0, 49.0, 53.0, 95.0, 118.0, 49.0, 34.0], tolerance: 0.0, text: None, dtype: None, shape: None }], refusal: None },
+            FnCase { source: "bindings/numeric_profile_native_door.mojo:619-623 (restores; the previous default is 'fp32_v1')", values: &[("name", CaseValue::Str("fixed15_v1"))], arrays: &[], expect: &[FnExpect { name: "value", values: &[34.0, 102.0, 112.0, 51.0, 50.0, 95.0, 118.0, 49.0, 34.0], tolerance: 0.0, text: None, dtype: None, shape: None }], refusal: None },
         ],
     },
     FunctionCase {
@@ -7461,10 +8088,10 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "profile", value: CaseValue::None, stage: "", text: "TypeError: mojolearn: numeric_profile must be a profile name (an ordinary str)" }),
         twice: true,
         cases: &[
-            FnCase { source: "bindings/mojolearn/_numeric_profile.py:238-255 MEASURED (no 'cpu' row: None)", values: &[("profile", CaseValue::Str("fixed15_v1")), ("vendor", CaseValue::Str("cpu"))], arrays: &[], expect: &[FnExpect { name: "value", values: &[110.0, 117.0, 108.0, 108.0], tolerance: 0.0 }], refusal: None },
-            FnCase { source: "bindings/mojolearn/_numeric_profile.py:238-255 MEASURED (fp32_v1 has no rows: {})", values: &[("profile", CaseValue::Str("fp32_v1"))], arrays: &[], expect: &[FnExpect { name: "value", values: &[123.0, 125.0], tolerance: 0.0 }], refusal: None },
+            FnCase { source: "bindings/mojolearn/_numeric_profile.py:238-255 MEASURED (no 'cpu' row: None)", values: &[("profile", CaseValue::Str("fixed15_v1")), ("vendor", CaseValue::Str("cpu"))], arrays: &[], expect: &[FnExpect { name: "value", values: &[110.0, 117.0, 108.0, 108.0], tolerance: 0.0, text: None, dtype: None, shape: None }], refusal: None },
+            FnCase { source: "bindings/mojolearn/_numeric_profile.py:238-255 MEASURED (fp32_v1 has no rows: {})", values: &[("profile", CaseValue::Str("fp32_v1"))], arrays: &[], expect: &[FnExpect { name: "value", values: &[123.0, 125.0], tolerance: 0.0, text: None, dtype: None, shape: None }], refusal: None },
             FnCase { source: "bindings/numeric_profile_native_door.mojo:181-182 `_canonical`", values: &[("profile", CaseValue::Str("nope"))], arrays: &[], expect: &[], refusal: Some("ValueError: mojolearn: numeric_profile='nope' is not a registered numeric profile; registered: fp32_v1, fixed15_v1") },
-            FnCase { source: "audit P3-F9: bindings/numeric_profile_native_door.mojo:173 `_canonical` strips with Python's str.strip(), which removes U+00A0 and U+3000 too; fp32_v1 has no measured rows: {}", values: &[("profile", CaseValue::Str(" fp32_v1　"))], arrays: &[], expect: &[FnExpect { name: "value", values: &[123.0, 125.0], tolerance: 0.0 }], refusal: None },
+            FnCase { source: "audit P3-F9: bindings/numeric_profile_native_door.mojo:173 `_canonical` strips with Python's str.strip(), which removes U+00A0 and U+3000 too; fp32_v1 has no measured rows: {}", values: &[("profile", CaseValue::Str(" fp32_v1　"))], arrays: &[], expect: &[FnExpect { name: "value", values: &[123.0, 125.0], tolerance: 0.0, text: None, dtype: None, shape: None }], refusal: None },
         ],
     },
     FunctionCase {
@@ -7486,7 +8113,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "max_pvalue", value: CaseValue::Float(0.05), stage: "", text: "NotImplementedError: woe_binning: max_pvalue is not supported (the bin p-value constraint needs a statistical test between bins)" }),
         twice: true,
         cases: &[
-            FnCase { source: "the door's refusal, bindings/prep_scorecard_native_door.mojo:198-200 (gamma must be 0)", values: &[("gamma", CaseValue::Float(1.0))], arrays: &[FnArray { key: "X", dtype: "F32", rows: 4, cols: 1, data: &[0.0, 1.0, 2.0, 3.0] }, FnArray { key: "y", dtype: "I64", rows: 4, cols: 0, data: &[0.0, 0.0, 1.0, 1.0] }], expect: &[], refusal: Some("NotImplementedError: woe_binning: gamma (the IV regularization) must be 0") },
+            FnCase { source: "the door's refusal, bindings/prep_scorecard_native_door.mojo:198-200 (gamma must be 0)", values: &[("gamma", CaseValue::Float(1.0))], arrays: &[FnArray { key: "X", dtype: "F32", rows: 4, cols: 1, data: &[0.0, 1.0, 2.0, 3.0], texts: &[], shape: &[] }, FnArray { key: "y", dtype: "I64", rows: 4, cols: 0, data: &[0.0, 0.0, 1.0, 1.0], texts: &[], shape: &[] }], expect: &[], refusal: Some("NotImplementedError: woe_binning: gamma (the IV regularization) must be 0") },
         ],
     },
     FunctionCase {
@@ -7498,7 +8125,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "metric", value: CaseValue::Str("bins"), stage: "", text: "NotImplementedError: woe_transform: metric 'bins' (the bins' text labels) is not supported; use 'indices'" }),
         twice: true,
         cases: &[
-            FnCase { source: "x_prep/scorecard.mojo sc_bin_row / sc_apply_unit on the hand-made binning (source note): -1 below the split is bin 0 (WoE -1), 0.5 bin 1 (WoE 1), 9 the special code and NaN missing take metric_special / metric_missing, default 0 (bindings/mojolearn/_prep_scorecard.py:119)", values: &[], arrays: &[FnArray { key: "X", dtype: "F32", rows: 4, cols: 1, data: &[-1.0, 0.5, 9.0, f64::NAN] }, FnArray { key: "binning", dtype: "F64", rows: 57, cols: 1, data: &[20261206.0, 2.0, 1.0, 0.0, 0.0, 9.0, 2.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.5, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, -1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.25, 0.0, 0.0, 0.0, 0.75, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0] }], expect: &[FnExpect { name: "transformed", values: &[-1.0, 1.0, 0.0, 0.0], tolerance: 0.0 }], refusal: None },
+            FnCase { source: "x_prep/scorecard.mojo sc_bin_row / sc_apply_unit on the hand-made binning (source note): -1 below the split is bin 0 (WoE -1), 0.5 bin 1 (WoE 1), 9 the special code and NaN missing take metric_special / metric_missing, default 0 (bindings/mojolearn/_prep_scorecard.py:119)", values: &[], arrays: &[FnArray { key: "X", dtype: "F32", rows: 4, cols: 1, data: &[-1.0, 0.5, 9.0, f64::NAN], texts: &[], shape: &[] }, FnArray { key: "binning", dtype: "F64", rows: 57, cols: 1, data: &[20261206.0, 2.0, 1.0, 0.0, 0.0, 9.0, 2.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.5, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, -1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.25, 0.0, 0.0, 0.0, 0.75, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "transformed", values: &[-1.0, 1.0, 0.0, 0.0], tolerance: 0.0, text: None, dtype: None, shape: None }], refusal: None },
         ],
     },
     FunctionCase {
@@ -7510,7 +8137,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "top", value: CaseValue::Float(2.5), stage: "", text: "TypeError: select_features_by_iv: top must be an integer, got 2.5" }),
         twice: true,
         cases: &[
-            FnCase { source: "x_prep/scorecard.mojo sc_iv_rank_unit on two hand-made features (the source note's binning, IV 0.5 and 0.8): both above min_iv 0.02, highest first (bindings/mojolearn/_prep_scorecard.py:183-184)", values: &[], arrays: &[FnArray { key: "binning", dtype: "F64", rows: 57, cols: 2, data: &[20261206.0, 20261206.0, 2.0, 2.0, 1.0, 1.0, 0.0, 0.0, 0.0, 0.0, 9.0, 9.0, 2.0, 2.0, 1.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.5, 0.8, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, -1.0, -1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.25, 0.25, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.75, 0.75, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0] }], expect: &[FnExpect { name: "indices", values: &[1.0, 0.0], tolerance: 0.0 }], refusal: None },
+            FnCase { source: "x_prep/scorecard.mojo sc_iv_rank_unit on two hand-made features (the source note's binning, IV 0.5 and 0.8): both above min_iv 0.02, highest first (bindings/mojolearn/_prep_scorecard.py:183-184)", values: &[], arrays: &[FnArray { key: "binning", dtype: "F64", rows: 57, cols: 2, data: &[20261206.0, 20261206.0, 2.0, 2.0, 1.0, 1.0, 0.0, 0.0, 0.0, 0.0, 9.0, 9.0, 2.0, 2.0, 1.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.5, 0.8, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, -1.0, -1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.25, 0.25, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.75, 0.75, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "indices", values: &[1.0, 0.0], tolerance: 0.0, text: None, dtype: None, shape: None }], refusal: None },
         ],
     },
     FunctionCase {
@@ -7522,8 +8149,8 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "scaling_method", value: CaseValue::Str("linear"), stage: "", text: "ValueError: scorecard_points: scaling_method must be 'pdo_odds', 'min_max' or None" }),
         twice: true,
         cases: &[
-            FnCase { source: "x_prep/scorecard.mojo sc_points_scale_unit / _sc_scaled with scaling_method None (optbinning scorecard.py:706, the unscaled coef * WoE): coef 2 times the WoE -1, 1, 0.25, 0.75 of the present rows, the absent others row 0; factor 1, offset 0, the log-odds range [-2, 2]", values: &[("intercept", CaseValue::Float(0.0))], arrays: &[FnArray { key: "binning", dtype: "F64", rows: 57, cols: 1, data: &[20261206.0, 2.0, 1.0, 0.0, 0.0, 9.0, 2.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.5, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, -1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.25, 0.0, 0.0, 0.0, 0.75, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0] }, FnArray { key: "coef", dtype: "F32", rows: 1, cols: 0, data: &[2.0] }], expect: &[FnExpect { name: "points", values: &[-2.0, 2.0, 0.5, 1.5, 0.0], tolerance: 0.0 }, FnExpect { name: "factor", values: &[1.0], tolerance: 0.0 }, FnExpect { name: "offset", values: &[0.0], tolerance: 0.0 }, FnExpect { name: "min_log_odds", values: &[-2.0], tolerance: 0.0 }, FnExpect { name: "max_log_odds", values: &[2.0], tolerance: 0.0 }, FnExpect { name: "intercept_points", values: &[0.0], tolerance: 0.0 }], refusal: None },
-            FnCase { source: "audit-p3-f2b: a (2, 1) coef for a two-feature binning (the select_features_by_iv case's) is refused by its rank, as the door's `coef.ndim == 2 and coef.rows != 1`, bindings/prep_scorecard_native_door.mojo:626-628", values: &[("intercept", CaseValue::Float(0.0))], arrays: &[FnArray { key: "binning", dtype: "F64", rows: 57, cols: 2, data: &[20261206.0, 20261206.0, 2.0, 2.0, 1.0, 1.0, 0.0, 0.0, 0.0, 0.0, 9.0, 9.0, 2.0, 2.0, 1.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.5, 0.8, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, -1.0, -1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.25, 0.25, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.75, 0.75, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0] }, FnArray { key: "coef", dtype: "F32", rows: 2, cols: 1, data: &[1.0, 1.0] }], expect: &[], refusal: Some("ValueError: scorecard_points: coef must hold one coefficient per binned feature (2), as an (n_features,) or (1, n_features) array") },
+            FnCase { source: "x_prep/scorecard.mojo sc_points_scale_unit / _sc_scaled with scaling_method None (optbinning scorecard.py:706, the unscaled coef * WoE): coef 2 times the WoE -1, 1, 0.25, 0.75 of the present rows, the absent others row 0; factor 1, offset 0, the log-odds range [-2, 2]", values: &[("intercept", CaseValue::Float(0.0))], arrays: &[FnArray { key: "binning", dtype: "F64", rows: 57, cols: 1, data: &[20261206.0, 2.0, 1.0, 0.0, 0.0, 9.0, 2.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.5, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, -1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.25, 0.0, 0.0, 0.0, 0.75, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], texts: &[], shape: &[] }, FnArray { key: "coef", dtype: "F32", rows: 1, cols: 0, data: &[2.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "points", values: &[-2.0, 2.0, 0.5, 1.5, 0.0], tolerance: 0.0, text: None, dtype: None, shape: None }, FnExpect { name: "factor", values: &[1.0], tolerance: 0.0, text: None, dtype: None, shape: None }, FnExpect { name: "offset", values: &[0.0], tolerance: 0.0, text: None, dtype: None, shape: None }, FnExpect { name: "min_log_odds", values: &[-2.0], tolerance: 0.0, text: None, dtype: None, shape: None }, FnExpect { name: "max_log_odds", values: &[2.0], tolerance: 0.0, text: None, dtype: None, shape: None }, FnExpect { name: "intercept_points", values: &[0.0], tolerance: 0.0, text: None, dtype: None, shape: None }], refusal: None },
+            FnCase { source: "audit-p3-f2b: a (2, 1) coef for a two-feature binning (the select_features_by_iv case's) is refused by its rank, as the door's `coef.ndim == 2 and coef.rows != 1`, bindings/prep_scorecard_native_door.mojo:626-628", values: &[("intercept", CaseValue::Float(0.0))], arrays: &[FnArray { key: "binning", dtype: "F64", rows: 57, cols: 2, data: &[20261206.0, 20261206.0, 2.0, 2.0, 1.0, 1.0, 0.0, 0.0, 0.0, 0.0, 9.0, 9.0, 2.0, 2.0, 1.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.5, 0.8, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, -1.0, -1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.25, 0.25, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.75, 0.75, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], texts: &[], shape: &[] }, FnArray { key: "coef", dtype: "F32", rows: 2, cols: 1, data: &[1.0, 1.0], texts: &[], shape: &[] }], expect: &[], refusal: Some("ValueError: scorecard_points: coef must hold one coefficient per binned feature (2), as an (n_features,) or (1, n_features) array") },
         ],
     },
     FunctionCase {
@@ -7535,7 +8162,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "device", value: CaseValue::Str("tpu"), stage: "", text: "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'" }),
         twice: true,
         cases: &[
-            FnCase { source: "x_prep/scorecard.mojo sc_score_unit on the hand-made binning and points (row 5 of the points matrix the intercept points 100, the table's rows 10, 20, 30, 40, 0): each row's points plus 100 (bindings/mojolearn/_prep_scorecard.py:259)", values: &[], arrays: &[FnArray { key: "X", dtype: "F32", rows: 4, cols: 1, data: &[-1.0, 0.5, 9.0, f64::NAN] }, FnArray { key: "binning", dtype: "F64", rows: 57, cols: 1, data: &[20261206.0, 2.0, 1.0, 0.0, 0.0, 9.0, 2.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.5, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, -1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.25, 0.0, 0.0, 0.0, 0.75, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0] }, FnArray { key: "points", dtype: "F64", rows: 11, cols: 1, data: &[20261207.0, 1.0, 0.0, -2.0, 2.0, 100.0, 10.0, 20.0, 30.0, 40.0, 0.0] }], expect: &[FnExpect { name: "score", values: &[110.0, 120.0, 130.0, 140.0], tolerance: 0.0 }], refusal: None },
+            FnCase { source: "x_prep/scorecard.mojo sc_score_unit on the hand-made binning and points (row 5 of the points matrix the intercept points 100, the table's rows 10, 20, 30, 40, 0): each row's points plus 100 (bindings/mojolearn/_prep_scorecard.py:259)", values: &[], arrays: &[FnArray { key: "X", dtype: "F32", rows: 4, cols: 1, data: &[-1.0, 0.5, 9.0, f64::NAN], texts: &[], shape: &[] }, FnArray { key: "binning", dtype: "F64", rows: 57, cols: 1, data: &[20261206.0, 2.0, 1.0, 0.0, 0.0, 9.0, 2.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.5, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, -1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.25, 0.0, 0.0, 0.0, 0.75, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], texts: &[], shape: &[] }, FnArray { key: "points", dtype: "F64", rows: 11, cols: 1, data: &[20261207.0, 1.0, 0.0, -2.0, 2.0, 100.0, 10.0, 20.0, 30.0, 40.0, 0.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "score", values: &[110.0, 120.0, 130.0, 140.0], tolerance: 0.0, text: None, dtype: None, shape: None }], refusal: None },
         ],
     },
     FunctionCase {
@@ -7547,9 +8174,9 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "strategy", value: CaseValue::Str("kmeans"), stage: "", text: "ValueError: population_stability_index: strategy must be 'quantile' or 'uniform'" }),
         twice: true,
         cases: &[
-            FnCase { source: "checks/oracle_fixtures/prep/population_stability_index.oracle's invariant (tools/oracle/endpoint_map.tsv:297): PSI(x, x) = 0", values: &[("bins", CaseValue::Int(2))], arrays: &[FnArray { key: "expected", dtype: "F32", rows: 4, cols: 0, data: &[0.0, 1.0, 2.0, 3.0] }, FnArray { key: "actual", dtype: "F32", rows: 4, cols: 0, data: &[0.0, 1.0, 2.0, 3.0] }], expect: &[FnExpect { name: "psi", values: &[0.0], tolerance: 1e-06 }], refusal: None },
-            FnCase { source: "audit-p3-f2b: bins as interior edges (the union's array form; bindings/prep_scorecard_native_door.mojo:768-775 SC_PSI_GIVEN): edge 1.5, a value equal to an edge goes above it (bindings/mojolearn/_prep_scorecard.py:294), so 0, 1 fall in bin 0 and 2, 3 in bin 1, no missing; the same sample on both sides: PSI 0", values: &[("bins", CaseValue::Numbers(&[1.5]))], arrays: &[FnArray { key: "expected", dtype: "F32", rows: 4, cols: 0, data: &[0.0, 1.0, 2.0, 3.0] }, FnArray { key: "actual", dtype: "F32", rows: 4, cols: 0, data: &[0.0, 1.0, 2.0, 3.0] }], expect: &[FnExpect { name: "psi", values: &[0.0], tolerance: 1e-06 }, FnExpect { name: "edges", values: &[1.5], tolerance: 0.0 }, FnExpect { name: "expected_count", values: &[2.0, 2.0, 0.0], tolerance: 0.0 }, FnExpect { name: "actual_count", values: &[2.0, 2.0, 0.0], tolerance: 0.0 }], refusal: None },
-            FnCase { source: "audit-p3-f2b: the rank the caller gave decides (rank_pack): a (4, 1) matrix is 2-D, refused in the door's words, bindings/prep_scorecard_native_door.mojo:750-752", values: &[], arrays: &[FnArray { key: "expected", dtype: "F32", rows: 4, cols: 1, data: &[0.0, 1.0, 2.0, 3.0] }, FnArray { key: "actual", dtype: "F32", rows: 4, cols: 0, data: &[0.0, 1.0, 2.0, 3.0] }], expect: &[], refusal: Some("ValueError: population_stability_index: expected and actual must be 1-D; use characteristic_stability_index for columns") },
+            FnCase { source: "checks/oracle_fixtures/prep/population_stability_index.oracle's invariant (tools/oracle/endpoint_map.tsv:297): PSI(x, x) = 0", values: &[("bins", CaseValue::Int(2))], arrays: &[FnArray { key: "expected", dtype: "F32", rows: 4, cols: 0, data: &[0.0, 1.0, 2.0, 3.0], texts: &[], shape: &[] }, FnArray { key: "actual", dtype: "F32", rows: 4, cols: 0, data: &[0.0, 1.0, 2.0, 3.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "psi", values: &[0.0], tolerance: 1e-06, text: None, dtype: None, shape: None }], refusal: None },
+            FnCase { source: "audit-p3-f2b: bins as interior edges (the union's array form; bindings/prep_scorecard_native_door.mojo:768-775 SC_PSI_GIVEN): edge 1.5, a value equal to an edge goes above it (bindings/mojolearn/_prep_scorecard.py:294), so 0, 1 fall in bin 0 and 2, 3 in bin 1, no missing; the same sample on both sides: PSI 0", values: &[("bins", CaseValue::Numbers(&[1.5]))], arrays: &[FnArray { key: "expected", dtype: "F32", rows: 4, cols: 0, data: &[0.0, 1.0, 2.0, 3.0], texts: &[], shape: &[] }, FnArray { key: "actual", dtype: "F32", rows: 4, cols: 0, data: &[0.0, 1.0, 2.0, 3.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "psi", values: &[0.0], tolerance: 1e-06, text: None, dtype: None, shape: None }, FnExpect { name: "edges", values: &[1.5], tolerance: 0.0, text: None, dtype: None, shape: None }, FnExpect { name: "expected_count", values: &[2.0, 2.0, 0.0], tolerance: 0.0, text: None, dtype: None, shape: None }, FnExpect { name: "actual_count", values: &[2.0, 2.0, 0.0], tolerance: 0.0, text: None, dtype: None, shape: None }], refusal: None },
+            FnCase { source: "audit-p3-f2b: the rank the caller gave decides (rank_pack): a (4, 1) matrix is 2-D, refused in the door's words, bindings/prep_scorecard_native_door.mojo:750-752", values: &[], arrays: &[FnArray { key: "expected", dtype: "F32", rows: 4, cols: 1, data: &[0.0, 1.0, 2.0, 3.0], texts: &[], shape: &[] }, FnArray { key: "actual", dtype: "F32", rows: 4, cols: 0, data: &[0.0, 1.0, 2.0, 3.0], texts: &[], shape: &[] }], expect: &[], refusal: Some("ValueError: population_stability_index: expected and actual must be 1-D; use characteristic_stability_index for columns") },
         ],
     },
     FunctionCase {
@@ -7561,7 +8188,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "strategy", value: CaseValue::Str("kmeans"), stage: "", text: "ValueError: characteristic_stability_index: strategy must be 'quantile' or 'uniform'" }),
         twice: true,
         cases: &[
-            FnCase { source: "checks/oracle_fixtures/prep/characteristic_stability_index.oracle's invariant (tools/oracle/endpoint_map.tsv:298): CSI(X, X) = 0 for every column", values: &[("bins", CaseValue::Int(2))], arrays: &[FnArray { key: "expected", dtype: "F32", rows: 4, cols: 2, data: &[0.0, 10.0, 1.0, 11.0, 2.0, 12.0, 3.0, 13.0] }, FnArray { key: "actual", dtype: "F32", rows: 4, cols: 2, data: &[0.0, 10.0, 1.0, 11.0, 2.0, 12.0, 3.0, 13.0] }], expect: &[FnExpect { name: "csi", values: &[0.0, 0.0], tolerance: 1e-06 }], refusal: None },
+            FnCase { source: "checks/oracle_fixtures/prep/characteristic_stability_index.oracle's invariant (tools/oracle/endpoint_map.tsv:298): CSI(X, X) = 0 for every column", values: &[("bins", CaseValue::Int(2))], arrays: &[FnArray { key: "expected", dtype: "F32", rows: 4, cols: 2, data: &[0.0, 10.0, 1.0, 11.0, 2.0, 12.0, 3.0, 13.0], texts: &[], shape: &[] }, FnArray { key: "actual", dtype: "F32", rows: 4, cols: 2, data: &[0.0, 10.0, 1.0, 11.0, 2.0, 12.0, 3.0, 13.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "csi", values: &[0.0, 0.0], tolerance: 1e-06, text: None, dtype: None, shape: None }], refusal: None },
         ],
     },
     FunctionCase {
@@ -7573,8 +8200,8 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "method", value: CaseValue::Str("permutation"), stage: "", text: "ValueError: ks_2samp: method must be 'auto', 'exact' or 'asymp'" }),
         twice: true,
         cases: &[
-            FnCase { source: "scipy 1.18.1 stats.ks_2samp by its definition on disjoint samples (tools/oracle/endpoint_map.tsv:299): D = 1 at 3 (data1's distribution function above), the exact two-sided p 2 / C(6, 3) = 0.1", values: &[], arrays: &[FnArray { key: "data1", dtype: "F32", rows: 3, cols: 0, data: &[1.0, 2.0, 3.0] }, FnArray { key: "data2", dtype: "F32", rows: 3, cols: 0, data: &[4.0, 5.0, 6.0] }], expect: &[FnExpect { name: "statistic", values: &[1.0], tolerance: 0.0 }, FnExpect { name: "pvalue", values: &[0.1], tolerance: 1e-06 }, FnExpect { name: "statistic_location", values: &[3.0], tolerance: 0.0 }, FnExpect { name: "statistic_sign", values: &[1.0], tolerance: 0.0 }], refusal: None },
-            FnCase { source: "audit-p3-f2b: a 1-D data1 and a (3, 1) data2 differ in rank: the door's words, bindings/prep_scorecard_native_door.mojo:948-949", values: &[], arrays: &[FnArray { key: "data1", dtype: "F32", rows: 3, cols: 0, data: &[1.0, 2.0, 3.0] }, FnArray { key: "data2", dtype: "F32", rows: 3, cols: 1, data: &[4.0, 5.0, 6.0] }], expect: &[], refusal: Some("ValueError: ks_2samp: data1 and data2 must both be 1-D, or 2-D with the same columns") },
+            FnCase { source: "scipy 1.18.1 stats.ks_2samp by its definition on disjoint samples (tools/oracle/endpoint_map.tsv:299): D = 1 at 3 (data1's distribution function above), the exact two-sided p 2 / C(6, 3) = 0.1", values: &[], arrays: &[FnArray { key: "data1", dtype: "F32", rows: 3, cols: 0, data: &[1.0, 2.0, 3.0], texts: &[], shape: &[] }, FnArray { key: "data2", dtype: "F32", rows: 3, cols: 0, data: &[4.0, 5.0, 6.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "statistic", values: &[1.0], tolerance: 0.0, text: None, dtype: None, shape: None }, FnExpect { name: "pvalue", values: &[0.1], tolerance: 1e-06, text: None, dtype: None, shape: None }, FnExpect { name: "statistic_location", values: &[3.0], tolerance: 0.0, text: None, dtype: None, shape: None }, FnExpect { name: "statistic_sign", values: &[1.0], tolerance: 0.0, text: None, dtype: None, shape: None }], refusal: None },
+            FnCase { source: "audit-p3-f2b: a 1-D data1 and a (3, 1) data2 differ in rank: the door's words, bindings/prep_scorecard_native_door.mojo:948-949", values: &[], arrays: &[FnArray { key: "data1", dtype: "F32", rows: 3, cols: 0, data: &[1.0, 2.0, 3.0], texts: &[], shape: &[] }, FnArray { key: "data2", dtype: "F32", rows: 3, cols: 1, data: &[4.0, 5.0, 6.0], texts: &[], shape: &[] }], expect: &[], refusal: Some("ValueError: ks_2samp: data1 and data2 must both be 1-D, or 2-D with the same columns") },
         ],
     },
     FunctionCase {
@@ -7586,7 +8213,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "device", value: CaseValue::Str("tpu"), stage: "", text: "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'" }),
         twice: true,
         cases: &[
-            FnCase { source: "the definition (bindings/mojolearn/_prep_scorecard.py:404-408) on separated scores: D = 1 between the two events and the two non-events, ks_2samp's exact two-sided p 2 / C(4, 2) = 1/3", values: &[], arrays: &[FnArray { key: "y_true", dtype: "I64", rows: 4, cols: 0, data: &[0.0, 0.0, 1.0, 1.0] }, FnArray { key: "y_score", dtype: "F32", rows: 4, cols: 0, data: &[0.1, 0.2, 0.8, 0.9] }], expect: &[FnExpect { name: "statistic", values: &[1.0], tolerance: 0.0 }, FnExpect { name: "pvalue", values: &[0.3333333333333333], tolerance: 1e-06 }, FnExpect { name: "n_event", values: &[2.0], tolerance: 0.0 }, FnExpect { name: "n_non_event", values: &[2.0], tolerance: 0.0 }], refusal: None },
+            FnCase { source: "the definition (bindings/mojolearn/_prep_scorecard.py:404-408) on separated scores: D = 1 between the two events and the two non-events, ks_2samp's exact two-sided p 2 / C(4, 2) = 1/3", values: &[], arrays: &[FnArray { key: "y_true", dtype: "I64", rows: 4, cols: 0, data: &[0.0, 0.0, 1.0, 1.0], texts: &[], shape: &[] }, FnArray { key: "y_score", dtype: "F32", rows: 4, cols: 0, data: &[0.1, 0.2, 0.8, 0.9], texts: &[], shape: &[] }], expect: &[FnExpect { name: "statistic", values: &[1.0], tolerance: 0.0, text: None, dtype: None, shape: None }, FnExpect { name: "pvalue", values: &[0.3333333333333333], tolerance: 1e-06, text: None, dtype: None, shape: None }, FnExpect { name: "n_event", values: &[2.0], tolerance: 0.0, text: None, dtype: None, shape: None }, FnExpect { name: "n_non_event", values: &[2.0], tolerance: 0.0, text: None, dtype: None, shape: None }], refusal: None },
         ],
     },
     FunctionCase {
@@ -7598,7 +8225,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "cov_type", value: CaseValue::Str("HC3"), stage: "", text: "NotImplementedError: logistic_inference: cov_type 'HC3' is not supported" }),
         twice: true,
         cases: &[
-            FnCase { source: "Python's own TypeError for an unknown keyword (bindings/mojolearn/_prep_scorecard.py:436: the def takes no 'penalty'; core/function_call.mojo function_admit_keys words)", values: &[("penalty", CaseValue::Str("l2"))], arrays: &[FnArray { key: "X", dtype: "F32", rows: 4, cols: 1, data: &[0.0, 1.0, 2.0, 3.0] }, FnArray { key: "y", dtype: "I64", rows: 4, cols: 0, data: &[0.0, 1.0, 0.0, 1.0] }], expect: &[], refusal: Some("TypeError: logistic_inference() got an unexpected keyword argument 'penalty'") },
+            FnCase { source: "Python's own TypeError for an unknown keyword (bindings/mojolearn/_prep_scorecard.py:436: the def takes no 'penalty'; core/function_call.mojo function_admit_keys words)", values: &[("penalty", CaseValue::Str("l2"))], arrays: &[FnArray { key: "X", dtype: "F32", rows: 4, cols: 1, data: &[0.0, 1.0, 2.0, 3.0], texts: &[], shape: &[] }, FnArray { key: "y", dtype: "I64", rows: 4, cols: 0, data: &[0.0, 1.0, 0.0, 1.0], texts: &[], shape: &[] }], expect: &[], refusal: Some("TypeError: logistic_inference() got an unexpected keyword argument 'penalty'") },
         ],
     },
     FunctionCase {
@@ -7610,7 +8237,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "axis", value: CaseValue::Bool(true), stage: "", text: "TypeError: mojolearn.signal.lfilter: axis must be an integer, not bool" }),
         twice: true,
         cases: &[
-            FnCase { source: "the definition of an FIR lfilter: y[n] = 0.5 x[n] + 0.5 x[n - 1], x[-1] = 0", values: &[], arrays: &[FnArray { key: "b", dtype: "F64", rows: 2, cols: 0, data: &[0.5, 0.5] }, FnArray { key: "a", dtype: "F64", rows: 1, cols: 0, data: &[1.0] }, FnArray { key: "x", dtype: "F32", rows: 4, cols: 0, data: &[1.0, 2.0, 3.0, 4.0] }], expect: &[FnExpect { name: "y", values: &[0.5, 1.5, 2.5, 3.5], tolerance: 0.0 }], refusal: None },
+            FnCase { source: "the definition of an FIR lfilter: y[n] = 0.5 x[n] + 0.5 x[n - 1], x[-1] = 0", values: &[], arrays: &[FnArray { key: "b", dtype: "F64", rows: 2, cols: 0, data: &[0.5, 0.5], texts: &[], shape: &[] }, FnArray { key: "a", dtype: "F64", rows: 1, cols: 0, data: &[1.0], texts: &[], shape: &[] }, FnArray { key: "x", dtype: "F32", rows: 4, cols: 0, data: &[1.0, 2.0, 3.0, 4.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "y", values: &[0.5, 1.5, 2.5, 3.5], tolerance: 0.0, text: None, dtype: None, shape: None }], refusal: None },
         ],
     },
     FunctionCase {
@@ -7622,7 +8249,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "axis", value: CaseValue::Float(0.5), stage: "", text: "TypeError: mojolearn.signal.sosfilt: axis must be an integer, got 0.5" }),
         twice: true,
         cases: &[
-            FnCase { source: "the definition: the section [1, 0, 0, 1, 0, 0] is the identity", values: &[], arrays: &[FnArray { key: "sos", dtype: "F64", rows: 1, cols: 6, data: &[1.0, 0.0, 0.0, 1.0, 0.0, 0.0] }, FnArray { key: "x", dtype: "F32", rows: 3, cols: 0, data: &[1.0, 2.0, 3.0] }], expect: &[FnExpect { name: "y", values: &[1.0, 2.0, 3.0], tolerance: 0.0 }], refusal: None },
+            FnCase { source: "the definition: the section [1, 0, 0, 1, 0, 0] is the identity", values: &[], arrays: &[FnArray { key: "sos", dtype: "F64", rows: 1, cols: 6, data: &[1.0, 0.0, 0.0, 1.0, 0.0, 0.0], texts: &[], shape: &[] }, FnArray { key: "x", dtype: "F32", rows: 3, cols: 0, data: &[1.0, 2.0, 3.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "y", values: &[1.0, 2.0, 3.0], tolerance: 0.0, text: None, dtype: None, shape: None }], refusal: None },
         ],
     },
     FunctionCase {
@@ -7634,8 +8261,8 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "method", value: CaseValue::Str("fast"), stage: "", text: "ValueError: method must be 'pad' or 'gust'." }),
         twice: true,
         cases: &[
-            FnCase { source: "bindings/signal_door.mojo:548-550 (method='gust')", values: &[("method", CaseValue::Str("gust"))], arrays: &[FnArray { key: "b", dtype: "F64", rows: 2, cols: 0, data: &[0.5, 0.5] }, FnArray { key: "a", dtype: "F64", rows: 1, cols: 0, data: &[1.0] }, FnArray { key: "x", dtype: "F32", rows: 8, cols: 0, data: &[1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0] }], expect: &[], refusal: Some("ValueError: mojolearn.signal.filtfilt: method='gust' (Gustafsson's initial conditions) is not available; use method='pad'") },
-            FnCase { source: "bindings/signal_door.mojo:531-536 -> signal/sig_decide.mojo:51-54: padlen=-2**63 is an int Python refuses as negative (the lane packed None as exactly that number and filtered with the default)", values: &[("padlen", CaseValue::Int(-9223372036854775808))], arrays: &[FnArray { key: "b", dtype: "F64", rows: 2, cols: 0, data: &[0.5, 0.5] }, FnArray { key: "a", dtype: "F64", rows: 1, cols: 0, data: &[1.0] }, FnArray { key: "x", dtype: "F32", rows: 8, cols: 0, data: &[1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0] }], expect: &[], refusal: Some("ValueError: mojolearn.signal.filtfilt: padlen must be non-negative, got -9223372036854775808") },
+            FnCase { source: "bindings/signal_door.mojo:548-550 (method='gust')", values: &[("method", CaseValue::Str("gust"))], arrays: &[FnArray { key: "b", dtype: "F64", rows: 2, cols: 0, data: &[0.5, 0.5], texts: &[], shape: &[] }, FnArray { key: "a", dtype: "F64", rows: 1, cols: 0, data: &[1.0], texts: &[], shape: &[] }, FnArray { key: "x", dtype: "F32", rows: 8, cols: 0, data: &[1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0], texts: &[], shape: &[] }], expect: &[], refusal: Some("ValueError: mojolearn.signal.filtfilt: method='gust' (Gustafsson's initial conditions) is not available; use method='pad'") },
+            FnCase { source: "bindings/signal_door.mojo:531-536 -> signal/sig_decide.mojo:51-54: padlen=-2**63 is an int Python refuses as negative (the lane packed None as exactly that number and filtered with the default)", values: &[("padlen", CaseValue::Int(-9223372036854775808))], arrays: &[FnArray { key: "b", dtype: "F64", rows: 2, cols: 0, data: &[0.5, 0.5], texts: &[], shape: &[] }, FnArray { key: "a", dtype: "F64", rows: 1, cols: 0, data: &[1.0], texts: &[], shape: &[] }, FnArray { key: "x", dtype: "F32", rows: 8, cols: 0, data: &[1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0], texts: &[], shape: &[] }], expect: &[], refusal: Some("ValueError: mojolearn.signal.filtfilt: padlen must be non-negative, got -9223372036854775808") },
         ],
     },
     FunctionCase {
@@ -7647,7 +8274,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "padtype", value: CaseValue::Str("wrap"), stage: "", text: "ValueError: Unknown value 'wrap' given to padtype. padtype must be 'even', 'odd', 'constant', or None." }),
         twice: true,
         cases: &[
-            FnCase { source: "bindings/signal_door.mojo:481-483 `_sos` (sos[:, 3] not all ones)", values: &[], arrays: &[FnArray { key: "sos", dtype: "F64", rows: 1, cols: 6, data: &[1.0, 0.0, 0.0, 2.0, 0.0, 0.0] }, FnArray { key: "x", dtype: "F32", rows: 8, cols: 0, data: &[1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0] }], expect: &[], refusal: Some("ValueError: sos[:, 3] should be all ones") },
+            FnCase { source: "bindings/signal_door.mojo:481-483 `_sos` (sos[:, 3] not all ones)", values: &[], arrays: &[FnArray { key: "sos", dtype: "F64", rows: 1, cols: 6, data: &[1.0, 0.0, 0.0, 2.0, 0.0, 0.0], texts: &[], shape: &[] }, FnArray { key: "x", dtype: "F32", rows: 8, cols: 0, data: &[1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0], texts: &[], shape: &[] }], expect: &[], refusal: Some("ValueError: sos[:, 3] should be all ones") },
         ],
     },
     FunctionCase {
@@ -7659,7 +8286,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "mode", value: CaseValue::Str("wrap"), stage: "", text: "ValueError: mojolearn.signal.upfirdn: only the 'constant' extension (zeros) is available, got 'wrap'" }),
         twice: true,
         cases: &[
-            FnCase { source: "scipy.signal.upfirdn([1], [1, 2, 3], 2) -> [1, 0, 2, 0, 3] (its docstring's upsampling example form)", values: &[("up", CaseValue::Int(2))], arrays: &[FnArray { key: "h", dtype: "F64", rows: 1, cols: 0, data: &[1.0] }, FnArray { key: "x", dtype: "F32", rows: 3, cols: 0, data: &[1.0, 2.0, 3.0] }], expect: &[FnExpect { name: "y", values: &[1.0, 0.0, 2.0, 0.0, 3.0], tolerance: 0.0 }], refusal: None },
+            FnCase { source: "scipy.signal.upfirdn([1], [1, 2, 3], 2) -> [1, 0, 2, 0, 3] (its docstring's upsampling example form)", values: &[("up", CaseValue::Int(2))], arrays: &[FnArray { key: "h", dtype: "F64", rows: 1, cols: 0, data: &[1.0], texts: &[], shape: &[] }, FnArray { key: "x", dtype: "F32", rows: 3, cols: 0, data: &[1.0, 2.0, 3.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "y", values: &[1.0, 0.0, 2.0, 0.0, 3.0], tolerance: 0.0, text: None, dtype: None, shape: None }], refusal: None },
         ],
     },
     FunctionCase {
@@ -7671,8 +8298,8 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "up", value: CaseValue::Float(1.5), stage: "", text: "TypeError: mojolearn.signal.resample_poly: up must be an integer, got 1.5" }),
         twice: true,
         cases: &[
-            FnCase { source: "the definition (scipy returns a copy when up / down reduce to 1 / 1; signal/sig_decide.mojo:126-129)", values: &[("up", CaseValue::Int(2)), ("down", CaseValue::Int(2))], arrays: &[FnArray { key: "x", dtype: "F32", rows: 3, cols: 0, data: &[1.0, 2.0, 3.0] }], expect: &[FnExpect { name: "y", values: &[1.0, 2.0, 3.0], tolerance: 0.0 }], refusal: None },
-            FnCase { source: "bindings/signal_door.mojo:643-655: with up / down reducing to 1 / 1 the window is never read (scipy returns the copy), so an unknown window name is not refused (the lane parsed it always)", values: &[("up", CaseValue::Int(3)), ("down", CaseValue::Int(3)), ("window", CaseValue::Str("no_such_window"))], arrays: &[FnArray { key: "x", dtype: "F32", rows: 3, cols: 0, data: &[1.0, 2.0, 3.0] }], expect: &[FnExpect { name: "y", values: &[1.0, 2.0, 3.0], tolerance: 0.0 }], refusal: None },
+            FnCase { source: "the definition (scipy returns a copy when up / down reduce to 1 / 1; signal/sig_decide.mojo:126-129)", values: &[("up", CaseValue::Int(2)), ("down", CaseValue::Int(2))], arrays: &[FnArray { key: "x", dtype: "F32", rows: 3, cols: 0, data: &[1.0, 2.0, 3.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "y", values: &[1.0, 2.0, 3.0], tolerance: 0.0, text: None, dtype: None, shape: None }], refusal: None },
+            FnCase { source: "bindings/signal_door.mojo:643-655: with up / down reducing to 1 / 1 the window is never read (scipy returns the copy), so an unknown window name is not refused (the lane parsed it always)", values: &[("up", CaseValue::Int(3)), ("down", CaseValue::Int(3)), ("window", CaseValue::Str("no_such_window"))], arrays: &[FnArray { key: "x", dtype: "F32", rows: 3, cols: 0, data: &[1.0, 2.0, 3.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "y", values: &[1.0, 2.0, 3.0], tolerance: 0.0, text: None, dtype: None, shape: None }], refusal: None },
         ],
     },
     FunctionCase {
@@ -7684,8 +8311,10 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "Nx", value: CaseValue::Str("8"), stage: "", text: "TypeError: mojolearn.signal.get_window: Nx must be an integer, got '8'" }),
         twice: true,
         cases: &[
-            FnCase { source: "the definition: the boxcar of length 4 is ones", values: &[("window", CaseValue::Str("boxcar")), ("Nx", CaseValue::Int(4))], arrays: &[], expect: &[FnExpect { name: "out", values: &[1.0, 1.0, 1.0, 1.0], tolerance: 0.0 }], refusal: None },
-            FnCase { source: "scipy.signal.get_window: a number is Kaiser's beta (bindings/signal_door.mojo:766-772); beta 0 gives ones", values: &[("window", CaseValue::Float(0.0)), ("Nx", CaseValue::Int(3))], arrays: &[], expect: &[FnExpect { name: "out", values: &[1.0, 1.0, 1.0], tolerance: 1e-12 }], refusal: None },
+            FnCase { source: "the definition: the boxcar of length 4 is ones", values: &[("window", CaseValue::Str("boxcar")), ("Nx", CaseValue::Int(4))], arrays: &[], expect: &[FnExpect { name: "out", values: &[1.0, 1.0, 1.0, 1.0], tolerance: 0.0, text: None, dtype: None, shape: None }], refusal: None },
+            FnCase { source: "the definition: Kaiser's window with beta 0 is I0(0) / I0(0) = 1 everywhere; Python's ('kaiser', 0.0) as the one tuple form, a TEXT LIST (audit P3-F4: the lane's comma text is gone; the old entry reads 'kaiser\\u001f0.0' as one unknown name)", values: &[("window", CaseValue::Texts(&["kaiser", "0.0"])), ("Nx", CaseValue::Int(3))], arrays: &[], expect: &[FnExpect { name: "out", values: &[1.0, 1.0, 1.0], tolerance: 1e-12, text: None, dtype: None, shape: None }], refusal: None },
+            FnCase { source: "bindings/signal_door.mojo:752-798 `_window_spec`: ('tukey', 0.5) of length 5, sym=False (fftbins True: the periodic window = the first 5 of the symmetric 6-point Tukey): scipy tukey(6, 0.5) = [0, 0.9045084972, 1, 1, 0.9045084972, 0] -> [0, 0.9045084972, 1, 1, 0.9045084972] (width = alpha (M - 1) / 2 = 1.25; w[1] = 0.5 (1 + cos(pi (-1 + 2 * 1 / (0.5 * 5)))) = 0.5 (1 + cos(-0.2 pi)))", values: &[("window", CaseValue::Texts(&["tukey", "0.5"])), ("Nx", CaseValue::Int(5))], arrays: &[], expect: &[FnExpect { name: "out", values: &[0.0, 0.9045084971874737, 1.0, 1.0, 0.9045084971874737], tolerance: 1e-09, text: None, dtype: None, shape: None }], refusal: None },
+            FnCase { source: "scipy.signal.get_window: a number is Kaiser's beta (bindings/signal_door.mojo:766-772); beta 0 gives ones", values: &[("window", CaseValue::Float(0.0)), ("Nx", CaseValue::Int(3))], arrays: &[], expect: &[FnExpect { name: "out", values: &[1.0, 1.0, 1.0], tolerance: 1e-12, text: None, dtype: None, shape: None }], refusal: None },
         ],
     },
     FunctionCase {
@@ -7698,7 +8327,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         twice: true,
         cases: &[
             FnCase { source: "bindings/signal_door.mojo:847-849 (pass_zero 'lowpass' with two cutoffs)", values: &[("numtaps", CaseValue::Int(5)), ("cutoff", CaseValue::Numbers(&[0.2, 0.4])), ("pass_zero", CaseValue::Str("lowpass"))], arrays: &[], expect: &[], refusal: Some("ValueError: cutoff must have one element if pass_zero==\"lowpass\", got 2") },
-            FnCase { source: "bindings/signal_door.mojo:866 (an int pass_zero is its truth): pass_zero=-1000001 is True (the lane's in-band 'lowpass' code refused it with the cutoff words), so bands (0, 0.2) and (0.4, 1); scipy's sum of band sincs at m = [-1, 0, 1], boxcar, scale=False: h[0] = 0.2 + 1 - 0.4 = 0.8, h[+-1] = 0.2 sinc(0.2) + sinc(1) - 0.4 sinc(0.4) = 0.2 (0.9354892838) + 0 - 0.4 (0.7568267286) = -0.1156328347", values: &[("numtaps", CaseValue::Int(3)), ("cutoff", CaseValue::Numbers(&[0.2, 0.4])), ("pass_zero", CaseValue::Int(-1000001)), ("window", CaseValue::Str("boxcar")), ("scale", CaseValue::Bool(false))], arrays: &[], expect: &[FnExpect { name: "out", values: &[-0.1156328347, 0.8, -0.1156328347], tolerance: 1e-09 }], refusal: None },
+            FnCase { source: "bindings/signal_door.mojo:866 (an int pass_zero is its truth): pass_zero=-1000001 is True (the lane's in-band 'lowpass' code refused it with the cutoff words), so bands (0, 0.2) and (0.4, 1); scipy's sum of band sincs at m = [-1, 0, 1], boxcar, scale=False: h[0] = 0.2 + 1 - 0.4 = 0.8, h[+-1] = 0.2 sinc(0.2) + sinc(1) - 0.4 sinc(0.4) = 0.2 (0.9354892838) + 0 - 0.4 (0.7568267286) = -0.1156328347", values: &[("numtaps", CaseValue::Int(3)), ("cutoff", CaseValue::Numbers(&[0.2, 0.4])), ("pass_zero", CaseValue::Int(-1000001)), ("window", CaseValue::Str("boxcar")), ("scale", CaseValue::Bool(false))], arrays: &[], expect: &[FnExpect { name: "out", values: &[-0.1156328347, 0.8, -0.1156328347], tolerance: 1e-09, text: None, dtype: None, shape: None }], refusal: None },
         ],
     },
     FunctionCase {
@@ -7710,7 +8339,8 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "output", value: CaseValue::Str("tf"), stage: "", text: "ValueError: 'tf' is not a valid output form." }),
         twice: true,
         cases: &[
-            FnCase { source: "the definition (scipy.signal.butter, bilinear transform with prewarping): order 1 at half the Nyquist is H(z) = (1 + z^-1) / 2: b [0.5, 0.5], a [1, 0]", values: &[("N", CaseValue::Int(1)), ("Wn", CaseValue::Float(0.5))], arrays: &[], expect: &[FnExpect { name: "b", values: &[0.5, 0.5], tolerance: 1e-12 }, FnExpect { name: "a", values: &[1.0, 0.0], tolerance: 1e-12 }], refusal: None },
+            FnCase { source: "the definition (scipy.signal.butter, bilinear transform with prewarping): order 1 at half the Nyquist is H(z) = (1 + z^-1) / 2: b [0.5, 0.5], a [1, 0]", values: &[("N", CaseValue::Int(1)), ("Wn", CaseValue::Float(0.5))], arrays: &[], expect: &[FnExpect { name: "b", values: &[0.5, 0.5], tolerance: 1e-12, text: None, dtype: None, shape: None }, FnExpect { name: "a", values: &[1.0, 0.0], tolerance: 1e-12, text: None, dtype: None, shape: None }], refusal: None },
+            FnCase { source: "the same filter as zpk (scipy.signal.butter -> bilinear_zpk, fs = 2): analog prototype pole -1 warped to -4 (4 tan(pi 0.5 / 2)), gain 4; bilinear: p = (4 + (-4)) / (4 - (-4)) = 0, one zero at -1, k = 4 / (4 + 4) = 0.5. Python returns z = [(-1+0j)], p = [0j] (lists of complex: complex128 fields, read as (re, im) float64 parts), k = 0.5", values: &[("N", CaseValue::Int(1)), ("Wn", CaseValue::Float(0.5)), ("output", CaseValue::Str("zpk"))], arrays: &[], expect: &[FnExpect { name: "z", values: &[-1.0, 0.0], tolerance: 1e-12, text: None, dtype: Some("C128"), shape: None }, FnExpect { name: "p", values: &[0.0, 0.0], tolerance: 1e-12, text: None, dtype: Some("C128"), shape: None }, FnExpect { name: "k", values: &[0.5], tolerance: 1e-12, text: None, dtype: None, shape: None }], refusal: None },
         ],
     },
     FunctionCase {
@@ -7746,7 +8376,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "device", value: CaseValue::Str("tpu"), stage: "", text: "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'" }),
         twice: true,
         cases: &[
-            FnCase { source: "scipy.signal.lfilter_zi's definition solve(I - companion(a).T, b[1:] - a[1:] b[0]) for b [0.5, 0.5], a [1, 0]: [0.5]", values: &[], arrays: &[FnArray { key: "b", dtype: "F64", rows: 2, cols: 0, data: &[0.5, 0.5] }, FnArray { key: "a", dtype: "F64", rows: 2, cols: 0, data: &[1.0, 0.0] }], expect: &[FnExpect { name: "out", values: &[0.5], tolerance: 1e-12 }], refusal: None },
+            FnCase { source: "scipy.signal.lfilter_zi's definition solve(I - companion(a).T, b[1:] - a[1:] b[0]) for b [0.5, 0.5], a [1, 0]: [0.5]", values: &[], arrays: &[FnArray { key: "b", dtype: "F64", rows: 2, cols: 0, data: &[0.5, 0.5], texts: &[], shape: &[] }, FnArray { key: "a", dtype: "F64", rows: 2, cols: 0, data: &[1.0, 0.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "out", values: &[0.5], tolerance: 1e-12, text: None, dtype: None, shape: None }], refusal: None },
         ],
     },
     FunctionCase {
@@ -7758,7 +8388,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "device", value: CaseValue::Int(1), stage: "", text: "ValueError: device must be 'gpu', 'cpu' or None, got 1" }),
         twice: true,
         cases: &[
-            FnCase { source: "scipy.signal.sosfilt_zi's definition: the one section's lfilter_zi of b [0.5, 0.5, 0], a [1, 0, 0]: solve([[1, -1], [0, 1]], [0.5, 0]) = [0.5, 0]", values: &[], arrays: &[FnArray { key: "sos", dtype: "F64", rows: 1, cols: 6, data: &[0.5, 0.5, 0.0, 1.0, 0.0, 0.0] }], expect: &[FnExpect { name: "out", values: &[0.5, 0.0], tolerance: 1e-12 }], refusal: None },
+            FnCase { source: "scipy.signal.sosfilt_zi's definition: the one section's lfilter_zi of b [0.5, 0.5, 0], a [1, 0, 0]: solve([[1, -1], [0, 1]], [0.5, 0]) = [0.5, 0]", values: &[], arrays: &[FnArray { key: "sos", dtype: "F64", rows: 1, cols: 6, data: &[0.5, 0.5, 0.0, 1.0, 0.0, 0.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "out", values: &[0.5, 0.0], tolerance: 1e-12, text: None, dtype: None, shape: None }], refusal: None },
         ],
     },
     FunctionCase {
@@ -7770,8 +8400,8 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "scaling", value: CaseValue::Str("power"), stage: "", text: "ValueError: Unknown scaling: 'power'" }),
         twice: true,
         cases: &[
-            FnCase { source: "bindings/signal_door.mojo:1113-1118 `_average_mean` (average='median')", values: &[("average", CaseValue::Str("median"))], arrays: &[FnArray { key: "x", dtype: "F32", rows: 8, cols: 0, data: &[1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0] }], expect: &[], refusal: Some("ValueError: mojolearn.signal.welch: average='median' is not available; use average='mean'") },
-            FnCase { source: "bindings/signal_door.mojo:1090-1093: an empty list is the window's values, refused 'window must not be empty' (the lane read an empty list's address 0 as None and refused it as NoneType)", values: &[("window", CaseValue::Numbers(&[]))], arrays: &[FnArray { key: "x", dtype: "F32", rows: 8, cols: 0, data: &[1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0] }], expect: &[], refusal: Some("ValueError: window must not be empty") },
+            FnCase { source: "bindings/signal_door.mojo:1113-1118 `_average_mean` (average='median')", values: &[("average", CaseValue::Str("median"))], arrays: &[FnArray { key: "x", dtype: "F32", rows: 8, cols: 0, data: &[1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0], texts: &[], shape: &[] }], expect: &[], refusal: Some("ValueError: mojolearn.signal.welch: average='median' is not available; use average='mean'") },
+            FnCase { source: "bindings/signal_door.mojo:1090-1093: an empty list is the window's values, refused 'window must not be empty' (the lane read an empty list's address 0 as None and refused it as NoneType)", values: &[("window", CaseValue::Numbers(&[]))], arrays: &[FnArray { key: "x", dtype: "F32", rows: 8, cols: 0, data: &[1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0], texts: &[], shape: &[] }], expect: &[], refusal: Some("ValueError: window must not be empty") },
         ],
     },
     FunctionCase {
@@ -7783,7 +8413,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "detrend", value: CaseValue::Str("quadratic"), stage: "", text: "ValueError: Trend type must be 'linear' or 'constant'." }),
         twice: true,
         cases: &[
-            FnCase { source: "the definition (scipy.signal.periodogram, scaling 'spectrum', boxcar, no detrend): x = ones(4): rfftfreq(4) = [0, 0.25, 0.5]; |fft|^2 / (sum w)^2 = [1, 0, 0], the DC and Nyquist bins not doubled", values: &[("detrend", CaseValue::Bool(false)), ("scaling", CaseValue::Str("spectrum"))], arrays: &[FnArray { key: "x", dtype: "F32", rows: 4, cols: 0, data: &[1.0, 1.0, 1.0, 1.0] }], expect: &[FnExpect { name: "f", values: &[0.0, 0.25, 0.5], tolerance: 1e-12 }, FnExpect { name: "Pxx", values: &[1.0, 0.0, 0.0], tolerance: 1e-06 }], refusal: None },
+            FnCase { source: "the definition (scipy.signal.periodogram, scaling 'spectrum', boxcar, no detrend): x = ones(4): rfftfreq(4) = [0, 0.25, 0.5]; |fft|^2 / (sum w)^2 = [1, 0, 0], the DC and Nyquist bins not doubled", values: &[("detrend", CaseValue::Bool(false)), ("scaling", CaseValue::Str("spectrum"))], arrays: &[FnArray { key: "x", dtype: "F32", rows: 4, cols: 0, data: &[1.0, 1.0, 1.0, 1.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "f", values: &[0.0, 0.25, 0.5], tolerance: 1e-12, text: None, dtype: None, shape: None }, FnExpect { name: "Pxx", values: &[1.0, 0.0, 0.0], tolerance: 1e-06, text: None, dtype: None, shape: None }], refusal: None },
         ],
     },
     FunctionCase {
@@ -7795,7 +8425,8 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "boundary", value: CaseValue::Str("wrap"), stage: "", text: "ValueError: Unknown boundary option 'wrap', must be one of: ['even', 'odd', 'constant', 'zeros', None]" }),
         twice: true,
         cases: &[
-            FnCase { source: "bindings/signal_door.mojo:1247-1248 (detrend with a boundary extension)", values: &[("detrend", CaseValue::Str("constant"))], arrays: &[FnArray { key: "x", dtype: "F32", rows: 8, cols: 0, data: &[1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0] }], expect: &[], refusal: Some("ValueError: mojolearn.signal.stft: detrend is available with boundary=None only") },
+            FnCase { source: "bindings/signal_door.mojo:1247-1248 (detrend with a boundary extension)", values: &[("detrend", CaseValue::Str("constant"))], arrays: &[FnArray { key: "x", dtype: "F32", rows: 8, cols: 0, data: &[1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0], texts: &[], shape: &[] }], expect: &[], refusal: Some("ValueError: mojolearn.signal.stft: detrend is available with boundary=None only") },
+            FnCase { source: "the definition (scipy.signal.stft, scaling 'spectrum' = 1 / sum(w)): x = ones(4), boxcar, nperseg 4, noverlap 0, boundary None, padded False: one segment, rfft = [4, 0, 0], scaled by 1 / 4 = [1, 0, 0]; f = rfftfreq(4) = [0, 0.25, 0.5]; t = [nperseg / 2] / fs = [2]. Zxx is complex64 (Python's dtype; the lane returned float32 pairs), read as its (re, im) parts", values: &[("window", CaseValue::Str("boxcar")), ("nperseg", CaseValue::Int(4)), ("noverlap", CaseValue::Int(0)), ("boundary", CaseValue::None), ("padded", CaseValue::Bool(false))], arrays: &[FnArray { key: "x", dtype: "F32", rows: 4, cols: 0, data: &[1.0, 1.0, 1.0, 1.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "f", values: &[0.0, 0.25, 0.5], tolerance: 1e-12, text: None, dtype: None, shape: None }, FnExpect { name: "t", values: &[2.0], tolerance: 1e-12, text: None, dtype: None, shape: None }, FnExpect { name: "Zxx", values: &[1.0, 0.0, 0.0, 0.0, 0.0, 0.0], tolerance: 1e-06, text: None, dtype: Some("C64"), shape: None }], refusal: None },
         ],
     },
     FunctionCase {
@@ -7807,8 +8438,8 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "scaling", value: CaseValue::Str("density"), stage: "", text: "ValueError: Parameter scaling='density' not in ['spectrum', 'psd']!" }),
         twice: true,
         cases: &[
-            FnCase { source: "bindings/signal_door.mojo:1358-1360 (input_onesided=False)", values: &[("input_onesided", CaseValue::Bool(false))], arrays: &[FnArray { key: "Zxx", dtype: "F32", rows: 3, cols: 2, data: &[1.0, 0.0, 1.0, 0.0, 1.0, 0.0] }], expect: &[], refusal: Some("ValueError: mojolearn.signal.istft: input_onesided=False is not available; pass the one-sided STFT of a real signal") },
-            FnCase { source: "bindings/signal_door.mojo:1371 -> bindings/x_fft_door.mojo:227-230 (`_admit_input`, _WANT_COMPLEX_ONLY, pairs False): a real Zxx is refused (the lane took a float array whose last axis is 2 as (re, im) pairs, a form Python's istft does not have)", values: &[], arrays: &[FnArray { key: "Zxx", dtype: "F32", rows: 3, cols: 2, data: &[1.0, 0.0, 1.0, 0.0, 1.0, 0.0] }], expect: &[], refusal: Some("TypeError: mojolearn.fft.istft: a is real ('<f4'); this transform takes complex coefficients (complex64), or float32 (re, im) pairs with pairs=True") },
+            FnCase { source: "bindings/signal_door.mojo:1358-1360 (input_onesided=False)", values: &[("input_onesided", CaseValue::Bool(false))], arrays: &[FnArray { key: "Zxx", dtype: "F32", rows: 3, cols: 2, data: &[1.0, 0.0, 1.0, 0.0, 1.0, 0.0], texts: &[], shape: &[] }], expect: &[], refusal: Some("ValueError: mojolearn.signal.istft: input_onesided=False is not available; pass the one-sided STFT of a real signal") },
+            FnCase { source: "bindings/signal_door.mojo:1371 -> bindings/x_fft_door.mojo:227-230 (`_admit_input`, _WANT_COMPLEX_ONLY, pairs False): a real Zxx is refused (the lane took a float array whose last axis is 2 as (re, im) pairs, a form Python's istft does not have)", values: &[], arrays: &[FnArray { key: "Zxx", dtype: "F32", rows: 3, cols: 2, data: &[1.0, 0.0, 1.0, 0.0, 1.0, 0.0], texts: &[], shape: &[] }], expect: &[], refusal: Some("TypeError: mojolearn.fft.istft: a is real ('<f4'); this transform takes complex coefficients (complex64), or float32 (re, im) pairs with pairs=True") },
         ],
     },
     FunctionCase {
@@ -7820,7 +8451,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "mode", value: CaseValue::Str("power"), stage: "", text: "ValueError: unknown value for mode power, must be one of ['psd', 'complex', 'magnitude', 'angle', 'phase']" }),
         twice: true,
         cases: &[
-            FnCase { source: "bindings/signal_door.mojo:1274-1277 (mode='complex')", values: &[("mode", CaseValue::Str("complex"))], arrays: &[FnArray { key: "x", dtype: "F32", rows: 8, cols: 0, data: &[1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0] }], expect: &[], refusal: Some("ValueError: mojolearn.signal.spectrogram: mode='complex' is not available; use mode='psd' (or stft for the complex values)") },
+            FnCase { source: "bindings/signal_door.mojo:1274-1277 (mode='complex')", values: &[("mode", CaseValue::Str("complex"))], arrays: &[FnArray { key: "x", dtype: "F32", rows: 8, cols: 0, data: &[1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0], texts: &[], shape: &[] }], expect: &[], refusal: Some("ValueError: mojolearn.signal.spectrogram: mode='complex' is not available; use mode='psd' (or stft for the complex values)") },
         ],
     },
     FunctionCase {
@@ -7832,7 +8463,8 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "average", value: CaseValue::Str("mode"), stage: "", text: "ValueError: average must be \"median\" or \"mean\", got mode" }),
         twice: true,
         cases: &[
-            FnCase { source: "bindings/signal_door.mojo:1314-1321 (x and y of different shapes)", values: &[], arrays: &[FnArray { key: "x", dtype: "F32", rows: 4, cols: 0, data: &[1.0, 2.0, 3.0, 4.0] }, FnArray { key: "y", dtype: "F32", rows: 3, cols: 0, data: &[1.0, 2.0, 3.0] }], expect: &[], refusal: Some("ValueError: mojolearn.signal.csd: x and y must have the same shape, got (4,) and (3,)") },
+            FnCase { source: "bindings/signal_door.mojo:1314-1321 (x and y of different shapes)", values: &[], arrays: &[FnArray { key: "x", dtype: "F32", rows: 4, cols: 0, data: &[1.0, 2.0, 3.0, 4.0], texts: &[], shape: &[] }, FnArray { key: "y", dtype: "F32", rows: 3, cols: 0, data: &[1.0, 2.0, 3.0], texts: &[], shape: &[] }], expect: &[], refusal: Some("ValueError: mojolearn.signal.csd: x and y must have the same shape, got (4,) and (3,)") },
+            FnCase { source: "the definition (scipy.signal.csd, scaling 'spectrum' = 1 / sum(w)^2, detrend False): x = y = ones(4), boxcar, nperseg 4 (noverlap 2: one segment, (4 - 2) // 2): conj(X) Y / 16 = [16, 0, 0] / 16; the one-sided doubling of bins 1 .. -2 (even nfft) leaves [1, 0, 0]; Pxy complex64 (Python's), read as (re, im) parts", values: &[("window", CaseValue::Str("boxcar")), ("nperseg", CaseValue::Int(4)), ("detrend", CaseValue::Bool(false)), ("scaling", CaseValue::Str("spectrum"))], arrays: &[FnArray { key: "x", dtype: "F32", rows: 4, cols: 0, data: &[1.0, 1.0, 1.0, 1.0], texts: &[], shape: &[] }, FnArray { key: "y", dtype: "F32", rows: 4, cols: 0, data: &[1.0, 1.0, 1.0, 1.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "f", values: &[0.0, 0.25, 0.5], tolerance: 1e-12, text: None, dtype: None, shape: None }, FnExpect { name: "Pxy", values: &[1.0, 0.0, 0.0, 0.0, 0.0, 0.0], tolerance: 1e-06, text: None, dtype: Some("C64"), shape: None }], refusal: None },
         ],
     },
     FunctionCase {
@@ -7844,7 +8476,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "mode", value: CaseValue::Str("wrap"), stage: "", text: "ValueError: Unknown mode name 'wrap'." }),
         twice: true,
         cases: &[
-            FnCase { source: "pywt.dwt([1, 1], 'haar') -> (array([1.41421356]), array([0.])): (1 + 1) / sqrt(2) and (1 - 1) / sqrt(2)", values: &[("wavelet", CaseValue::Str("haar"))], arrays: &[FnArray { key: "data", dtype: "F32", rows: 2, cols: 0, data: &[1.0, 1.0] }], expect: &[FnExpect { name: "cA", values: &[1.4142135623730951], tolerance: 1e-06 }, FnExpect { name: "cD", values: &[0.0], tolerance: 1e-06 }], refusal: None },
+            FnCase { source: "pywt.dwt([1, 1], 'haar') -> (array([1.41421356]), array([0.])): (1 + 1) / sqrt(2) and (1 - 1) / sqrt(2)", values: &[("wavelet", CaseValue::Str("haar"))], arrays: &[FnArray { key: "data", dtype: "F32", rows: 2, cols: 0, data: &[1.0, 1.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "cA", values: &[1.4142135623730951], tolerance: 1e-06, text: None, dtype: None, shape: None }, FnExpect { name: "cD", values: &[0.0], tolerance: 1e-06, text: None, dtype: None, shape: None }], refusal: None },
         ],
     },
     FunctionCase {
@@ -7856,8 +8488,8 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "wavelet", value: CaseValue::Int(4), stage: "", text: "TypeError: mojolearn.signal.idwt: wavelet must be a wavelet name (str), got 4" }),
         twice: true,
         cases: &[
-            FnCase { source: "pywt.idwt([sqrt(2)], [0], 'haar') -> [1, 1] (the inverse of the dwt case)", values: &[("wavelet", CaseValue::Str("haar"))], arrays: &[FnArray { key: "cA", dtype: "F32", rows: 1, cols: 0, data: &[1.4142135623730951] }, FnArray { key: "cD", dtype: "F32", rows: 1, cols: 0, data: &[0.0] }], expect: &[FnExpect { name: "y", values: &[1.0, 1.0], tolerance: 1e-06 }], refusal: None },
-            FnCase { source: "pywt.idwt([sqrt(2)], None, 'haar') -> [1, 1] (bindings/signal_door.mojo:1638-1644: cD None is zeros of cA's shape; C: cD not given)", values: &[("wavelet", CaseValue::Str("haar"))], arrays: &[FnArray { key: "cA", dtype: "F32", rows: 1, cols: 0, data: &[1.4142135623730951] }], expect: &[FnExpect { name: "y", values: &[1.0, 1.0], tolerance: 1e-06 }], refusal: None },
+            FnCase { source: "pywt.idwt([sqrt(2)], [0], 'haar') -> [1, 1] (the inverse of the dwt case)", values: &[("wavelet", CaseValue::Str("haar"))], arrays: &[FnArray { key: "cA", dtype: "F32", rows: 1, cols: 0, data: &[1.4142135623730951], texts: &[], shape: &[] }, FnArray { key: "cD", dtype: "F32", rows: 1, cols: 0, data: &[0.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "y", values: &[1.0, 1.0], tolerance: 1e-06, text: None, dtype: None, shape: None }], refusal: None },
+            FnCase { source: "pywt.idwt([sqrt(2)], None, 'haar') -> [1, 1] (bindings/signal_door.mojo:1638-1644: cD None is zeros of cA's shape; C: cD not given)", values: &[("wavelet", CaseValue::Str("haar"))], arrays: &[FnArray { key: "cA", dtype: "F32", rows: 1, cols: 0, data: &[1.4142135623730951], texts: &[], shape: &[] }], expect: &[FnExpect { name: "y", values: &[1.0, 1.0], tolerance: 1e-06, text: None, dtype: None, shape: None }], refusal: None },
         ],
     },
     FunctionCase {
@@ -7869,7 +8501,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "level", value: CaseValue::Float(2.0), stage: "", text: "TypeError: mojolearn.signal.wavedec: level must be an integer, got 2.0" }),
         twice: true,
         cases: &[
-            FnCase { source: "pywt.wavedec([1, 1, 1, 1], 'haar', level=2) -> [array([2.]), array([0.]), array([0., 0.])]: level 1 cA = [sqrt 2, sqrt 2], cD = [0, 0]; level 2 cA = [2], cD = [0]; Python's list order [cA_2, cD_2, cD_1] = the fields coeffs_0, coeffs_1, coeffs_2 (the lane's one block and lengths are gone)", values: &[("wavelet", CaseValue::Str("haar")), ("level", CaseValue::Int(2))], arrays: &[FnArray { key: "data", dtype: "F32", rows: 4, cols: 0, data: &[1.0, 1.0, 1.0, 1.0] }], expect: &[FnExpect { name: "coeffs_0", values: &[2.0], tolerance: 1e-06 }, FnExpect { name: "coeffs_1", values: &[0.0], tolerance: 1e-06 }, FnExpect { name: "coeffs_2", values: &[0.0, 0.0], tolerance: 1e-06 }], refusal: None },
+            FnCase { source: "pywt.wavedec([1, 1, 1, 1], 'haar', level=2) -> [array([2.]), array([0.]), array([0., 0.])]: level 1 cA = [sqrt 2, sqrt 2], cD = [0, 0]; level 2 cA = [2], cD = [0]; Python's list order [cA_2, cD_2, cD_1] = the fields coeffs_0, coeffs_1, coeffs_2 (the lane's one block and lengths are gone)", values: &[("wavelet", CaseValue::Str("haar")), ("level", CaseValue::Int(2))], arrays: &[FnArray { key: "data", dtype: "F32", rows: 4, cols: 0, data: &[1.0, 1.0, 1.0, 1.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "coeffs_0", values: &[2.0], tolerance: 1e-06, text: None, dtype: None, shape: None }, FnExpect { name: "coeffs_1", values: &[0.0], tolerance: 1e-06, text: None, dtype: None, shape: None }, FnExpect { name: "coeffs_2", values: &[0.0, 0.0], tolerance: 1e-06, text: None, dtype: None, shape: None }], refusal: None },
         ],
     },
     FunctionCase {
@@ -7881,8 +8513,8 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "mode", value: CaseValue::Str("wrap"), stage: "", text: "ValueError: Unknown mode name 'wrap'." }),
         twice: true,
         cases: &[
-            FnCase { source: "pywt.waverec([[2.], [0.], [0., 0.]], 'haar') -> [1, 1, 1, 1]: the wavedec case's fields given back in order as the ARRAY LIST coeffs (the key once per array); level 2: idwt([2], [0]) = [sqrt 2, sqrt 2]; level 1: idwt([sqrt 2, sqrt 2], [0, 0]) = [1, 1, 1, 1]", values: &[("wavelet", CaseValue::Str("haar"))], arrays: &[FnArray { key: "coeffs", dtype: "F32", rows: 1, cols: 0, data: &[2.0] }, FnArray { key: "coeffs", dtype: "F32", rows: 1, cols: 0, data: &[0.0] }, FnArray { key: "coeffs", dtype: "F32", rows: 2, cols: 0, data: &[0.0, 0.0] }], expect: &[FnExpect { name: "out", values: &[1.0, 1.0, 1.0, 1.0], tolerance: 1e-06 }], refusal: None },
-            FnCase { source: "bindings/signal_door.mojo:1689-1690: a detail whose length is neither cA's nor cA's minus one is refused (the lane's flat block checked only the total)", values: &[("wavelet", CaseValue::Str("haar"))], arrays: &[FnArray { key: "coeffs", dtype: "F32", rows: 1, cols: 0, data: &[2.0] }, FnArray { key: "coeffs", dtype: "F32", rows: 3, cols: 0, data: &[0.0, 0.0, 0.0] }], expect: &[], refusal: Some("ValueError: coefficient shape mismatch") },
+            FnCase { source: "pywt.waverec([[2.], [0.], [0., 0.]], 'haar') -> [1, 1, 1, 1]: the wavedec case's fields given back in order as the ARRAY LIST coeffs (the key once per array); level 2: idwt([2], [0]) = [sqrt 2, sqrt 2]; level 1: idwt([sqrt 2, sqrt 2], [0, 0]) = [1, 1, 1, 1]", values: &[("wavelet", CaseValue::Str("haar"))], arrays: &[FnArray { key: "coeffs", dtype: "F32", rows: 1, cols: 0, data: &[2.0], texts: &[], shape: &[] }, FnArray { key: "coeffs", dtype: "F32", rows: 1, cols: 0, data: &[0.0], texts: &[], shape: &[] }, FnArray { key: "coeffs", dtype: "F32", rows: 2, cols: 0, data: &[0.0, 0.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "out", values: &[1.0, 1.0, 1.0, 1.0], tolerance: 1e-06, text: None, dtype: None, shape: None }], refusal: None },
+            FnCase { source: "bindings/signal_door.mojo:1689-1690: a detail whose length is neither cA's nor cA's minus one is refused (the lane's flat block checked only the total)", values: &[("wavelet", CaseValue::Str("haar"))], arrays: &[FnArray { key: "coeffs", dtype: "F32", rows: 1, cols: 0, data: &[2.0], texts: &[], shape: &[] }, FnArray { key: "coeffs", dtype: "F32", rows: 3, cols: 0, data: &[0.0, 0.0, 0.0], texts: &[], shape: &[] }], expect: &[], refusal: Some("ValueError: coefficient shape mismatch") },
         ],
     },
     FunctionCase {
@@ -7894,7 +8526,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "method", value: CaseValue::Str("fft"), stage: "", text: "ValueError: mojolearn.signal.cwt: method='fft' is not available; use method='conv'" }),
         twice: true,
         cases: &[
-            FnCase { source: "bindings/signal_door.mojo:1916-1918 (a scale that is not positive)", values: &[("scales", CaseValue::Numbers(&[1.0, 0.0])), ("wavelet", CaseValue::Str("morl"))], arrays: &[FnArray { key: "data", dtype: "F32", rows: 8, cols: 0, data: &[1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0] }], expect: &[], refusal: Some("ValueError: `scales` must only include positive values") },
+            FnCase { source: "bindings/signal_door.mojo:1916-1918 (a scale that is not positive)", values: &[("scales", CaseValue::Numbers(&[1.0, 0.0])), ("wavelet", CaseValue::Str("morl"))], arrays: &[FnArray { key: "data", dtype: "F32", rows: 8, cols: 0, data: &[1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0], texts: &[], shape: &[] }], expect: &[], refusal: Some("ValueError: `scales` must only include positive values") },
         ],
     },
     FunctionCase {
@@ -7906,7 +8538,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "target", value: CaseValue::None, stage: "", text: "TypeError: mojolearn.signal.cusum: target must be a real number, got None" }),
         twice: true,
         cases: &[
-            FnCase { source: "bindings/mojolearn/_signal_api.py:956-957: s_pos[t] = max(0, s_pos[t-1] + x[t] - target - k), s_neg[t] = max(0, s_neg[t-1] + target - x[t] - k)", values: &[], arrays: &[FnArray { key: "x", dtype: "F32", rows: 3, cols: 0, data: &[1.0, 2.0, 3.0] }], expect: &[FnExpect { name: "s_pos", values: &[1.0, 3.0, 6.0], tolerance: 0.0 }, FnExpect { name: "s_neg", values: &[0.0, 0.0, 0.0], tolerance: 0.0 }], refusal: None },
+            FnCase { source: "bindings/mojolearn/_signal_api.py:956-957: s_pos[t] = max(0, s_pos[t-1] + x[t] - target - k), s_neg[t] = max(0, s_neg[t-1] + target - x[t] - k)", values: &[], arrays: &[FnArray { key: "x", dtype: "F32", rows: 3, cols: 0, data: &[1.0, 2.0, 3.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "s_pos", values: &[1.0, 3.0, 6.0], tolerance: 0.0, text: None, dtype: None, shape: None }, FnExpect { name: "s_neg", values: &[0.0, 0.0, 0.0], tolerance: 0.0, text: None, dtype: None, shape: None }], refusal: None },
         ],
     },
     FunctionCase {
@@ -7918,7 +8550,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "lam", value: CaseValue::Str("many"), stage: "", text: "TypeError: mojolearn.signal.online_changepoint_detection: lam must be a real number, got 'many'" }),
         twice: true,
         cases: &[
-            FnCase { source: "bindings/signal_door.mojo:2079-2081 (lam below 1)", values: &[("lam", CaseValue::Float(0.5))], arrays: &[FnArray { key: "data", dtype: "F64", rows: 4, cols: 0, data: &[1.0, 2.0, 3.0, 4.0] }], expect: &[], refusal: Some("ValueError: mojolearn.signal.online_changepoint_detection: lam must be at least 1 and alpha, beta, kappa positive") },
+            FnCase { source: "bindings/signal_door.mojo:2079-2081 (lam below 1)", values: &[("lam", CaseValue::Float(0.5))], arrays: &[FnArray { key: "data", dtype: "F64", rows: 4, cols: 0, data: &[1.0, 2.0, 3.0, 4.0], texts: &[], shape: &[] }], expect: &[], refusal: Some("ValueError: mojolearn.signal.online_changepoint_detection: lam must be at least 1 and alpha, beta, kappa positive") },
         ],
     },
     FunctionCase {
@@ -7929,7 +8561,10 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         owes_case: false,
         refusal: Some(Refusal { param: "bandwidth", value: CaseValue::Float(-2.0), stage: "", text: "ValueError: csd_array_multitaper: bandwidth must be positive or None, got -2.0" }),
         twice: true,
-        cases: &[],
+        cases: &[
+            FnCase { source: "MNE _prepare_csd_array: tmax <= tmin is refused in its words before any spectrum", values: &[("sfreq", CaseValue::Float(64.0)), ("tmin", CaseValue::Float(0.5)), ("tmax", CaseValue::Float(0.1))], arrays: &[FnArray { key: "X", dtype: "F32", rows: 1, cols: 64, data: &[1.0, 0.0, -1.0, 0.0, 1.0, 0.0, -1.0, 0.0, 1.0, 0.0, -1.0, 0.0, 1.0, 0.0, -1.0, 0.0, 1.0, 0.0, -1.0, 0.0, 1.0, 0.0, -1.0, 0.0, 1.0, 0.0, -1.0, 0.0, 1.0, 0.0, -1.0, 0.0, 1.0, 0.0, -1.0, 0.0, 1.0, 0.0, -1.0, 0.0, 1.0, 0.0, -1.0, 0.0, 1.0, 0.0, -1.0, 0.0, 1.0, 0.0, -1.0, 0.0, 1.0, 0.0, -1.0, 0.0, 1.0, 0.0, -1.0, 0.0, 1.0, 0.0, -1.0, 0.0], texts: &[], shape: &[1, 1, 64] }], expect: &[], refusal: Some("ValueError: tmax must be larger than tmin") },
+            FnCase { source: "numpy's rfft refusal of n_fft < 1 (its words), reached after the window", values: &[("sfreq", CaseValue::Float(64.0)), ("n_fft", CaseValue::Int(0))], arrays: &[FnArray { key: "X", dtype: "F32", rows: 1, cols: 64, data: &[1.0, 0.0, -1.0, 0.0, 1.0, 0.0, -1.0, 0.0, 1.0, 0.0, -1.0, 0.0, 1.0, 0.0, -1.0, 0.0, 1.0, 0.0, -1.0, 0.0, 1.0, 0.0, -1.0, 0.0, 1.0, 0.0, -1.0, 0.0, 1.0, 0.0, -1.0, 0.0, 1.0, 0.0, -1.0, 0.0, 1.0, 0.0, -1.0, 0.0, 1.0, 0.0, -1.0, 0.0, 1.0, 0.0, -1.0, 0.0, 1.0, 0.0, -1.0, 0.0, 1.0, 0.0, -1.0, 0.0, 1.0, 0.0, -1.0, 0.0, 1.0, 0.0, -1.0, 0.0], texts: &[], shape: &[1, 1, 64] }], expect: &[], refusal: Some("ValueError: Invalid number of FFT data points (0) specified.") },
+        ],
     },
     FunctionCase {
         path: "signal.coherence_multitaper",
@@ -7949,7 +8584,10 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         owes_case: false,
         refusal: Some(Refusal { param: "time_bandwidth", value: CaseValue::Float(1.5), stage: "", text: "ValueError: time_bandwidth should be >= 2.0 for good tapers" }),
         twice: true,
-        cases: &[],
+        cases: &[
+            FnCase { source: "MNE _compute_tfr: freqs above sfreq / 2 are refused, its words with one decimal (sfreq 100: 50.0 Hz; freqs.max() 60.0)", values: &[("sfreq", CaseValue::Float(100.0)), ("output", CaseValue::Str("power"))], arrays: &[FnArray { key: "data", dtype: "F32", rows: 1, cols: 8, data: &[1.0, 0.0, -1.0, 0.0, 1.0, 0.0, -1.0, 0.0], texts: &[], shape: &[1, 1, 8] }, FnArray { key: "freqs", dtype: "F64", rows: 1, cols: 0, data: &[60.0], texts: &[], shape: &[] }], expect: &[], refusal: Some("ValueError: Cannot compute freq above Nyquist freq of the data (50.0 Hz), got 60.0 Hz") },
+            FnCase { source: "MNE _make_dpss: time_bandwidth < 2 is refused in its words", values: &[("sfreq", CaseValue::Float(100.0)), ("time_bandwidth", CaseValue::Float(1.5)), ("output", CaseValue::Str("power"))], arrays: &[FnArray { key: "data", dtype: "F32", rows: 1, cols: 8, data: &[1.0, 0.0, -1.0, 0.0, 1.0, 0.0, -1.0, 0.0], texts: &[], shape: &[1, 1, 8] }, FnArray { key: "freqs", dtype: "F64", rows: 1, cols: 0, data: &[10.0], texts: &[], shape: &[] }], expect: &[], refusal: Some("ValueError: time_bandwidth should be >= 2.0 for good tapers") },
+        ],
     },
     FunctionCase {
         path: "signal.multitaper_jackknife",
@@ -7960,7 +8598,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "sfreq", value: CaseValue::Str("bogus"), stage: "construct", text: "TypeError: multitaper_jackknife: sfreq must be a real number, got 'bogus'" }),
         twice: true,
         cases: &[
-            FnCase { source: "the schema's alpha bound (core/schema/functions/signal_cross.json multitaper_jackknife.alpha.max), raised before the size call", values: &[("sfreq", CaseValue::Float(64.0)), ("alpha", CaseValue::Float(1.5))], arrays: &[FnArray { key: "x", dtype: "F32", rows: 1, cols: 8, data: &[1.0, 0.0, -1.0, 0.0, 1.0, 0.0, -1.0, 0.0] }], expect: &[], refusal: Some("ValueError: multitaper_jackknife: alpha must be in (0, 1), got 1.5") },
+            FnCase { source: "the schema's alpha bound (core/schema/functions/signal_cross.json multitaper_jackknife.alpha.max), raised before the size call", values: &[("sfreq", CaseValue::Float(64.0)), ("alpha", CaseValue::Float(1.5))], arrays: &[FnArray { key: "x", dtype: "F32", rows: 1, cols: 8, data: &[1.0, 0.0, -1.0, 0.0, 1.0, 0.0, -1.0, 0.0], texts: &[], shape: &[] }], expect: &[], refusal: Some("ValueError: multitaper_jackknife: alpha must be in (0, 1), got 1.5") },
         ],
     },
     FunctionCase {
@@ -7971,7 +8609,12 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         owes_case: false,
         refusal: Some(Refusal { param: "estimator", value: CaseValue::Str("sch"), stage: "", text: "NotImplementedError: covariances: estimator='sch' (Schaefer-Strimmer) is not served yet; use 'lwf', 'oas', 'cov', 'scm' or 'corr'" }),
         twice: true,
-        cases: &[],
+        cases: &[
+            FnCase { source: "derivation (pyriemann covariance_scm: X X' / T): one epoch, ch0 = [1,-1,1,-1], ch1 = [1,1,-1,-1] (orthogonal, |ch|^2 = 4): [[4, 0], [0, 4]] / 4 = I", values: &[("estimator", CaseValue::Str("scm"))], arrays: &[FnArray { key: "X", dtype: "F32", rows: 1, cols: 8, data: &[1.0, -1.0, 1.0, -1.0, 1.0, 1.0, -1.0, -1.0], texts: &[], shape: &[1, 2, 4] }], expect: &[FnExpect { name: "covmats", values: &[1.0, 0.0, 0.0, 1.0], tolerance: 1e-06, text: None, dtype: None, shape: None }], refusal: None },
+            FnCase { source: "derivation (np.cov: centred (both channels have mean 0), divisor T - 1 = 3): [[4, 0], [0, 4]] / 3", values: &[("estimator", CaseValue::Str("cov"))], arrays: &[FnArray { key: "X", dtype: "F32", rows: 1, cols: 8, data: &[1.0, -1.0, 1.0, -1.0, 1.0, 1.0, -1.0, -1.0], texts: &[], shape: &[1, 2, 4] }], expect: &[FnExpect { name: "covmats", values: &[1.3333333333333333, 0.0, 0.0, 1.3333333333333333], tolerance: 1e-06, text: None, dtype: None, shape: None }], refusal: None },
+            FnCase { source: "derivation (np.corrcoef): C_ab / sqrt(C_aa C_bb) of a diagonal covariance with equal diagonal: I", values: &[("estimator", CaseValue::Str("corr"))], arrays: &[FnArray { key: "X", dtype: "F32", rows: 1, cols: 8, data: &[1.0, -1.0, 1.0, -1.0, 1.0, 1.0, -1.0, -1.0], texts: &[], shape: &[1, 2, 4] }], expect: &[FnExpect { name: "covmats", values: &[1.0, 0.0, 0.0, 1.0], tolerance: 1e-06, text: None, dtype: None, shape: None }], refusal: None },
+            FnCase { source: "the schema's refusal of an estimator Mojolearn does not serve yet (core/schema/functions/signal_cross.json covariances.estimator.refused)", values: &[("estimator", CaseValue::Str("sch"))], arrays: &[FnArray { key: "X", dtype: "F32", rows: 1, cols: 8, data: &[1.0, -1.0, 1.0, -1.0, 1.0, 1.0, -1.0, -1.0], texts: &[], shape: &[1, 2, 4] }], expect: &[], refusal: Some("NotImplementedError: covariances: estimator='sch' (Schaefer-Strimmer) is not served yet; use 'lwf', 'oas', 'cov', 'scm' or 'corr'") },
+        ],
     },
     FunctionCase {
         path: "signal.dpss",
@@ -7982,9 +8625,9 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "NW", value: CaseValue::Float(300.0), stage: "", text: "ValueError: NW must be less than M/2." }),
         twice: true,
         cases: &[
-            FnCase { source: "derivation (scipy.signal.windows.dpss): M = 2, NW = 0.5: the tridiagonal matrix [[a, 1/2], [1/2, a]], a = cos(pi / 2) / 4; its largest eigenvalue a + 1/2 has the eigenvector (1, 1) / sqrt(2) (positive sum: SciPy's sign); Kmax = 1 so norm None is 2 (unit energy)", values: &[("M", CaseValue::Int(2)), ("NW", CaseValue::Float(0.5)), ("Kmax", CaseValue::Int(1))], arrays: &[], expect: &[FnExpect { name: "windows", values: &[0.7071067811865476, 0.7071067811865476], tolerance: 1e-12 }], refusal: None },
-            FnCase { source: "derivation (scipy.signal.windows.dpss): M = 2, NW = 0.5, Kmax None: norm 'approximate', the taper (1, 1) / sqrt(2) divided by its largest value (1, 1), M even, times M^2 / (M^2 + NW) = 4 / 4.5", values: &[("M", CaseValue::Int(2)), ("NW", CaseValue::Float(0.5))], arrays: &[], expect: &[FnExpect { name: "window", values: &[0.8888888888888888, 0.8888888888888888], tolerance: 1e-12 }], refusal: None },
-            FnCase { source: "scipy.signal.windows.dpss's length guard (_len_guards): M = 1 returns ones(1) before any other check", values: &[("M", CaseValue::Int(1)), ("NW", CaseValue::Float(4.0))], arrays: &[], expect: &[FnExpect { name: "window", values: &[1.0], tolerance: 0.0 }], refusal: None },
+            FnCase { source: "derivation (scipy.signal.windows.dpss): M = 2, NW = 0.5: the tridiagonal matrix [[a, 1/2], [1/2, a]], a = cos(pi / 2) / 4; its largest eigenvalue a + 1/2 has the eigenvector (1, 1) / sqrt(2) (positive sum: SciPy's sign); Kmax = 1 so norm None is 2 (unit energy)", values: &[("M", CaseValue::Int(2)), ("NW", CaseValue::Float(0.5)), ("Kmax", CaseValue::Int(1))], arrays: &[], expect: &[FnExpect { name: "windows", values: &[0.7071067811865476, 0.7071067811865476], tolerance: 1e-12, text: None, dtype: None, shape: None }], refusal: None },
+            FnCase { source: "derivation (scipy.signal.windows.dpss): M = 2, NW = 0.5, Kmax None: norm 'approximate', the taper (1, 1) / sqrt(2) divided by its largest value (1, 1), M even, times M^2 / (M^2 + NW) = 4 / 4.5", values: &[("M", CaseValue::Int(2)), ("NW", CaseValue::Float(0.5))], arrays: &[], expect: &[FnExpect { name: "window", values: &[0.8888888888888888, 0.8888888888888888], tolerance: 1e-12, text: None, dtype: None, shape: None }], refusal: None },
+            FnCase { source: "scipy.signal.windows.dpss's length guard (_len_guards): M = 1 returns ones(1) before any other check", values: &[("M", CaseValue::Int(1)), ("NW", CaseValue::Float(4.0))], arrays: &[], expect: &[FnExpect { name: "window", values: &[1.0], tolerance: 0.0, text: None, dtype: None, shape: None }], refusal: None },
             FnCase { source: "scipy/signal/windows/_windows.py dpss: raise ValueError(f'norm must be one of {known_norms}, got {norm}') with known_norms = (2, 'approximate', 'subsample')", values: &[("M", CaseValue::Int(16)), ("NW", CaseValue::Float(2.0)), ("Kmax", CaseValue::Int(2)), ("norm", CaseValue::Int(0))], arrays: &[], expect: &[], refusal: Some("ValueError: norm must be one of (2, 'approximate', 'subsample'), got 0") },
             FnCase { source: "scipy/signal/windows/_windows.py dpss: if not 0 < Kmax <= M: raise ValueError('Kmax must be greater than 0 and less than M')", values: &[("M", CaseValue::Int(16)), ("NW", CaseValue::Float(2.0)), ("Kmax", CaseValue::Int(-1))], arrays: &[], expect: &[], refusal: Some("ValueError: Kmax must be greater than 0 and less than M") },
         ],
@@ -7998,9 +8641,9 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "frequency_unit", value: CaseValue::Str("hertz"), stage: "", text: "ValueError: lombscargle: frequency_unit must be 'angular' (radians per unit of x, SciPy's convention: pass 2*pi*f) or 'cycles' (cycles per unit of x, astropy's convention), got 'hertz'" }),
         twice: true,
         cases: &[
-            FnCase { source: "derivation (scipy.signal.lombscargle, its equation numbers): t = 0, 1, 2, 3, y = cos(pi t / 2) = (1, 0, -1, 0), w = pi / 2, equal weights 1/4: CC = SS = 1/2, CS = 0, YC = 1/2, YS = 0, so a = 1, b = 0 and 2 (a YC + b YS) = 1; 'power' multiplies by N / 4 = 1", values: &[], arrays: &[FnArray { key: "x", dtype: "F64", rows: 4, cols: 0, data: &[0.0, 1.0, 2.0, 3.0] }, FnArray { key: "y", dtype: "F64", rows: 4, cols: 0, data: &[1.0, 0.0, -1.0, 0.0] }, FnArray { key: "freqs", dtype: "F64", rows: 1, cols: 0, data: &[1.5707963267948966] }], expect: &[FnExpect { name: "pgram", values: &[1.0], tolerance: 1e-12 }], refusal: None },
-            FnCase { source: "derivation (scipy.signal.lombscargle eq. 20): the same data in cycles (f = 1/4 cycle per unit of t, frequency_unit='cycles'), normalize=True: YY = 1/2, so 1 x 0.5 / YY = 1", values: &[("normalize", CaseValue::Bool(true)), ("frequency_unit", CaseValue::Str("cycles"))], arrays: &[FnArray { key: "x", dtype: "F64", rows: 4, cols: 0, data: &[0.0, 1.0, 2.0, 3.0] }, FnArray { key: "y", dtype: "F64", rows: 4, cols: 0, data: &[1.0, 0.0, -1.0, 0.0] }, FnArray { key: "freqs", dtype: "F64", rows: 1, cols: 0, data: &[0.25] }], expect: &[FnExpect { name: "pgram", values: &[1.0], tolerance: 1e-12 }], refusal: None },
-            FnCase { source: "derivation (scipy.signal.lombscargle, normalize='amplitude'): the same data, (a + i b) e^{i tau} with the fit y = cos(w t) exact: amplitude 1, phase 0", values: &[("normalize", CaseValue::Str("amplitude")), ("frequency_unit", CaseValue::Str("cycles"))], arrays: &[FnArray { key: "x", dtype: "F64", rows: 4, cols: 0, data: &[0.0, 1.0, 2.0, 3.0] }, FnArray { key: "y", dtype: "F64", rows: 4, cols: 0, data: &[1.0, 0.0, -1.0, 0.0] }, FnArray { key: "freqs", dtype: "F64", rows: 1, cols: 0, data: &[0.25] }], expect: &[FnExpect { name: "amplitude", values: &[1.0, 0.0], tolerance: 1e-12 }], refusal: None },
+            FnCase { source: "derivation (scipy.signal.lombscargle, its equation numbers): t = 0, 1, 2, 3, y = cos(pi t / 2) = (1, 0, -1, 0), w = pi / 2, equal weights 1/4: CC = SS = 1/2, CS = 0, YC = 1/2, YS = 0, so a = 1, b = 0 and 2 (a YC + b YS) = 1; 'power' multiplies by N / 4 = 1", values: &[], arrays: &[FnArray { key: "x", dtype: "F64", rows: 4, cols: 0, data: &[0.0, 1.0, 2.0, 3.0], texts: &[], shape: &[] }, FnArray { key: "y", dtype: "F64", rows: 4, cols: 0, data: &[1.0, 0.0, -1.0, 0.0], texts: &[], shape: &[] }, FnArray { key: "freqs", dtype: "F64", rows: 1, cols: 0, data: &[1.5707963267948966], texts: &[], shape: &[] }], expect: &[FnExpect { name: "pgram", values: &[1.0], tolerance: 1e-12, text: None, dtype: None, shape: None }], refusal: None },
+            FnCase { source: "derivation (scipy.signal.lombscargle eq. 20): the same data in cycles (f = 1/4 cycle per unit of t, frequency_unit='cycles'), normalize=True: YY = 1/2, so 1 x 0.5 / YY = 1", values: &[("normalize", CaseValue::Bool(true)), ("frequency_unit", CaseValue::Str("cycles"))], arrays: &[FnArray { key: "x", dtype: "F64", rows: 4, cols: 0, data: &[0.0, 1.0, 2.0, 3.0], texts: &[], shape: &[] }, FnArray { key: "y", dtype: "F64", rows: 4, cols: 0, data: &[1.0, 0.0, -1.0, 0.0], texts: &[], shape: &[] }, FnArray { key: "freqs", dtype: "F64", rows: 1, cols: 0, data: &[0.25], texts: &[], shape: &[] }], expect: &[FnExpect { name: "pgram", values: &[1.0], tolerance: 1e-12, text: None, dtype: None, shape: None }], refusal: None },
+            FnCase { source: "derivation (scipy.signal.lombscargle, normalize='amplitude'): the same data, (a + i b) e^{i tau} with the fit y = cos(w t) exact: amplitude 1, phase 0", values: &[("normalize", CaseValue::Str("amplitude")), ("frequency_unit", CaseValue::Str("cycles"))], arrays: &[FnArray { key: "x", dtype: "F64", rows: 4, cols: 0, data: &[0.0, 1.0, 2.0, 3.0], texts: &[], shape: &[] }, FnArray { key: "y", dtype: "F64", rows: 4, cols: 0, data: &[1.0, 0.0, -1.0, 0.0], texts: &[], shape: &[] }, FnArray { key: "freqs", dtype: "F64", rows: 1, cols: 0, data: &[0.25], texts: &[], shape: &[] }], expect: &[FnExpect { name: "amplitude", values: &[1.0, 0.0], tolerance: 1e-12, text: None, dtype: None, shape: None }], refusal: None },
         ],
     },
     FunctionCase {
@@ -8012,7 +8655,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "frequency", value: CaseValue::Str("bogus"), stage: "construct", text: "TypeError: lombscargle_model: frequency must be a real number, got 'bogus'" }),
         twice: true,
         cases: &[
-            FnCase { source: "derivation (astropy LombScargle.model, fit_mean=True): the same data are exactly cos(pi t / 2), so the least-squares sinusoid plus offset at w = pi / 2 reproduces them at t = 0, 1, 2, 3 (offset 0)", values: &[("frequency", CaseValue::Float(1.5707963267948966))], arrays: &[FnArray { key: "x", dtype: "F64", rows: 4, cols: 0, data: &[0.0, 1.0, 2.0, 3.0] }, FnArray { key: "y", dtype: "F64", rows: 4, cols: 0, data: &[1.0, 0.0, -1.0, 0.0] }, FnArray { key: "x_fit", dtype: "F64", rows: 4, cols: 0, data: &[0.0, 1.0, 2.0, 3.0] }], expect: &[FnExpect { name: "y_fit", values: &[1.0, 0.0, -1.0, 0.0], tolerance: 1e-12 }], refusal: None },
+            FnCase { source: "derivation (astropy LombScargle.model, fit_mean=True): the same data are exactly cos(pi t / 2), so the least-squares sinusoid plus offset at w = pi / 2 reproduces them at t = 0, 1, 2, 3 (offset 0)", values: &[("frequency", CaseValue::Float(1.5707963267948966))], arrays: &[FnArray { key: "x", dtype: "F64", rows: 4, cols: 0, data: &[0.0, 1.0, 2.0, 3.0], texts: &[], shape: &[] }, FnArray { key: "y", dtype: "F64", rows: 4, cols: 0, data: &[1.0, 0.0, -1.0, 0.0], texts: &[], shape: &[] }, FnArray { key: "x_fit", dtype: "F64", rows: 4, cols: 0, data: &[0.0, 1.0, 2.0, 3.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "y_fit", values: &[1.0, 0.0, -1.0, 0.0], tolerance: 1e-12, text: None, dtype: None, shape: None }], refusal: None },
         ],
     },
     FunctionCase {
@@ -8024,7 +8667,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "fmax", value: CaseValue::Str("bogus"), stage: "construct", text: "TypeError: lombscargle_false_alarm_probability: fmax must be a real number, got 'bogus'" }),
         twice: true,
         cases: &[
-            FnCase { source: "derivation (astropy.timeseries _statistics fap_single, normalization 'standard'): N = 5 observations, NK = N - 3 = 2, so fap_single(z) = (1 - z)^(NK / 2) = 1 - z: 1, 0.5, 0 at z = 0, 0.5, 1", values: &[("fmax", CaseValue::Float(1.0)), ("method", CaseValue::Str("single"))], arrays: &[FnArray { key: "power", dtype: "F64", rows: 3, cols: 0, data: &[0.0, 0.5, 1.0] }, FnArray { key: "x", dtype: "F64", rows: 5, cols: 0, data: &[0.0, 1.0, 2.5, 3.0, 4.5] }], expect: &[FnExpect { name: "false_alarm_probability", values: &[1.0, 0.5, 0.0], tolerance: 1e-15 }], refusal: None },
+            FnCase { source: "derivation (astropy.timeseries _statistics fap_single, normalization 'standard'): N = 5 observations, NK = N - 3 = 2, so fap_single(z) = (1 - z)^(NK / 2) = 1 - z: 1, 0.5, 0 at z = 0, 0.5, 1", values: &[("fmax", CaseValue::Float(1.0)), ("method", CaseValue::Str("single"))], arrays: &[FnArray { key: "power", dtype: "F64", rows: 3, cols: 0, data: &[0.0, 0.5, 1.0], texts: &[], shape: &[] }, FnArray { key: "x", dtype: "F64", rows: 5, cols: 0, data: &[0.0, 1.0, 2.5, 3.0, 4.5], texts: &[], shape: &[] }], expect: &[FnExpect { name: "false_alarm_probability", values: &[1.0, 0.5, 0.0], tolerance: 1e-15, text: None, dtype: None, shape: None }], refusal: None },
         ],
     },
     FunctionCase {
@@ -8056,7 +8699,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "alternative", value: CaseValue::Str("sideways"), stage: "", text: "ValueError: mannwhitneyu: `alternative` must be one of {'two-sided', 'less', 'greater'}." }),
         twice: true,
         cases: &[
-            FnCase { source: "SciPy's mannwhitneyu docstring example (males / females): U1 = 17.0, p = 0.1111111111111111 exact (two-sided; method 'auto' takes the exact test: sizes 5 and 4, no ties); bindings/mojolearn/_stats.py:330-332 (statistic 17.0)", values: &[], arrays: &[FnArray { key: "x", dtype: "F64", rows: 5, cols: 0, data: &[19.0, 22.0, 16.0, 29.0, 24.0] }, FnArray { key: "y", dtype: "F64", rows: 4, cols: 0, data: &[20.0, 11.0, 17.0, 12.0] }], expect: &[FnExpect { name: "statistic", values: &[17.0], tolerance: 0.0 }, FnExpect { name: "pvalue", values: &[0.1111111111111111], tolerance: 1e-12 }], refusal: None },
+            FnCase { source: "SciPy's mannwhitneyu docstring example (males / females): U1 = 17.0, p = 0.1111111111111111 exact (two-sided; method 'auto' takes the exact test: sizes 5 and 4, no ties); bindings/mojolearn/_stats.py:330-332 (statistic 17.0)", values: &[], arrays: &[FnArray { key: "x", dtype: "F64", rows: 5, cols: 0, data: &[19.0, 22.0, 16.0, 29.0, 24.0], texts: &[], shape: &[] }, FnArray { key: "y", dtype: "F64", rows: 4, cols: 0, data: &[20.0, 11.0, 17.0, 12.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "statistic", values: &[17.0], tolerance: 0.0, text: None, dtype: None, shape: None }, FnExpect { name: "pvalue", values: &[0.1111111111111111], tolerance: 1e-12, text: None, dtype: None, shape: None }], refusal: None },
         ],
     },
     FunctionCase {
@@ -8068,7 +8711,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "nan_policy", value: CaseValue::Str("skip"), stage: "", text: "ValueError: ranksums: `nan_policy` must be one of {'propagate', 'omit', 'raise'}." }),
         twice: true,
         cases: &[
-            FnCase { source: "the definition (scipy.stats.ranksums: z = (R1 - n1 (N + 1) / 2) / sqrt(n1 n2 (N + 1) / 12)) on exact inputs; bindings/mojolearn/_stats.py:368-371 (statistic < 0)", values: &[("alternative", CaseValue::Str("less"))], arrays: &[FnArray { key: "x", dtype: "F64", rows: 3, cols: 0, data: &[1.0, 2.0, 3.0] }, FnArray { key: "y", dtype: "F64", rows: 3, cols: 0, data: &[4.0, 5.0, 6.0] }], expect: &[FnExpect { name: "statistic", values: &[-1.9639610121239315], tolerance: 1e-06 }], refusal: None },
+            FnCase { source: "the definition (scipy.stats.ranksums: z = (R1 - n1 (N + 1) / 2) / sqrt(n1 n2 (N + 1) / 12)) on exact inputs; bindings/mojolearn/_stats.py:368-371 (statistic < 0)", values: &[("alternative", CaseValue::Str("less"))], arrays: &[FnArray { key: "x", dtype: "F64", rows: 3, cols: 0, data: &[1.0, 2.0, 3.0], texts: &[], shape: &[] }, FnArray { key: "y", dtype: "F64", rows: 3, cols: 0, data: &[4.0, 5.0, 6.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "statistic", values: &[-1.9639610121239315], tolerance: 1e-06, text: None, dtype: None, shape: None }], refusal: None },
         ],
     },
     FunctionCase {
@@ -8080,7 +8723,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "zero_method", value: CaseValue::Str("drop"), stage: "", text: "ValueError: wilcoxon: `zero_method` must be one of {'wilcox', 'pratt', 'zsplit'}." }),
         twice: true,
         cases: &[
-            FnCase { source: "SciPy's wilcoxon docstring example: statistic 24.0, p-value 0.041259765625 (exact, two-sided: 15 differences, no zero, no tie); bindings/mojolearn/_stats.py:426-428 (statistic 24.0)", values: &[], arrays: &[FnArray { key: "x", dtype: "F64", rows: 15, cols: 0, data: &[6.0, 8.0, 14.0, 16.0, 23.0, 24.0, 28.0, 29.0, 41.0, -48.0, 49.0, 56.0, 60.0, -67.0, 75.0] }], expect: &[FnExpect { name: "statistic", values: &[24.0], tolerance: 0.0 }, FnExpect { name: "pvalue", values: &[0.041259765625], tolerance: 1e-12 }], refusal: None },
+            FnCase { source: "SciPy's wilcoxon docstring example: statistic 24.0, p-value 0.041259765625 (exact, two-sided: 15 differences, no zero, no tie); bindings/mojolearn/_stats.py:426-428 (statistic 24.0)", values: &[], arrays: &[FnArray { key: "x", dtype: "F64", rows: 15, cols: 0, data: &[6.0, 8.0, 14.0, 16.0, 23.0, 24.0, 28.0, 29.0, 41.0, -48.0, 49.0, 56.0, 60.0, -67.0, 75.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "statistic", values: &[24.0], tolerance: 0.0, text: None, dtype: None, shape: None }, FnExpect { name: "pvalue", values: &[0.041259765625], tolerance: 1e-12, text: None, dtype: None, shape: None }], refusal: None },
         ],
     },
     FunctionCase {
@@ -8092,8 +8735,8 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "trim", value: CaseValue::Float(0.5), stage: "", text: "ValueError: ttest_ind: Trimming percentage should be 0 <= `trim` < .5." }),
         twice: true,
         cases: &[
-            FnCase { source: "bindings/mojolearn/_stats.py:474-477 (df 7.0) and the definition: Student's test, df = 4 + 5 - 2, estimate = mean(a) - mean(b) = 15 - 22", values: &[("alternative", CaseValue::Str("less"))], arrays: &[FnArray { key: "a", dtype: "F64", rows: 4, cols: 0, data: &[20.0, 11.0, 17.0, 12.0] }, FnArray { key: "b", dtype: "F64", rows: 5, cols: 0, data: &[19.0, 22.0, 16.0, 29.0, 24.0] }], expect: &[FnExpect { name: "df", values: &[7.0], tolerance: 0.0 }, FnExpect { name: "estimate", values: &[-7.0], tolerance: 0.0 }], refusal: None },
-            FnCase { source: "audit-p3-f2a: Welch's test (equal_var=False) by the definition (scipy.stats.ttest_ind `_unequal_var_ttest_denom`) on SciPy's docstring samples: var(a) = 54 / 3 = 18, var(b) = 98 / 4 = 24.5, se^2 = 18 / 4 + 24.5 / 5 = 9.4, df = 9.4^2 / ((18/4)^2 / 3 + (24.5/5)^2 / 4) = 88.36 / 12.7525, t = -7 / sqrt(9.4)", values: &[("equal_var", CaseValue::Bool(false))], arrays: &[FnArray { key: "a", dtype: "F64", rows: 4, cols: 0, data: &[20.0, 11.0, 17.0, 12.0] }, FnArray { key: "b", dtype: "F64", rows: 5, cols: 0, data: &[19.0, 22.0, 16.0, 29.0, 24.0] }], expect: &[FnExpect { name: "df", values: &[6.928837482846501], tolerance: 0.0001 }, FnExpect { name: "statistic", values: &[-2.2831460877545715], tolerance: 1e-05 }, FnExpect { name: "estimate", values: &[-7.0], tolerance: 0.0 }], refusal: None },
+            FnCase { source: "bindings/mojolearn/_stats.py:474-477 (df 7.0) and the definition: Student's test, df = 4 + 5 - 2, estimate = mean(a) - mean(b) = 15 - 22", values: &[("alternative", CaseValue::Str("less"))], arrays: &[FnArray { key: "a", dtype: "F64", rows: 4, cols: 0, data: &[20.0, 11.0, 17.0, 12.0], texts: &[], shape: &[] }, FnArray { key: "b", dtype: "F64", rows: 5, cols: 0, data: &[19.0, 22.0, 16.0, 29.0, 24.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "df", values: &[7.0], tolerance: 0.0, text: None, dtype: None, shape: None }, FnExpect { name: "estimate", values: &[-7.0], tolerance: 0.0, text: None, dtype: None, shape: None }], refusal: None },
+            FnCase { source: "audit-p3-f2a: Welch's test (equal_var=False) by the definition (scipy.stats.ttest_ind `_unequal_var_ttest_denom`) on SciPy's docstring samples: var(a) = 54 / 3 = 18, var(b) = 98 / 4 = 24.5, se^2 = 18 / 4 + 24.5 / 5 = 9.4, df = 9.4^2 / ((18/4)^2 / 3 + (24.5/5)^2 / 4) = 88.36 / 12.7525, t = -7 / sqrt(9.4)", values: &[("equal_var", CaseValue::Bool(false))], arrays: &[FnArray { key: "a", dtype: "F64", rows: 4, cols: 0, data: &[20.0, 11.0, 17.0, 12.0], texts: &[], shape: &[] }, FnArray { key: "b", dtype: "F64", rows: 5, cols: 0, data: &[19.0, 22.0, 16.0, 29.0, 24.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "df", values: &[6.928837482846501], tolerance: 0.0001, text: None, dtype: None, shape: None }, FnExpect { name: "statistic", values: &[-2.2831460877545715], tolerance: 1e-05, text: None, dtype: None, shape: None }, FnExpect { name: "estimate", values: &[-7.0], tolerance: 0.0, text: None, dtype: None, shape: None }], refusal: None },
         ],
     },
     FunctionCase {
@@ -8105,7 +8748,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "alternative", value: CaseValue::Int(1), stage: "", text: "ValueError: ttest_rel: `alternative` must be one of {'two-sided', 'less', 'greater'}" }),
         twice: true,
         cases: &[
-            FnCase { source: "bindings/mojolearn/_stats.py:512-515 (df 3.0) and the definition: the differences 1, -0.5, 2, 2 have mean 1.125", values: &[], arrays: &[FnArray { key: "a", dtype: "F64", rows: 4, cols: 0, data: &[5.0, 6.0, 7.0, 9.0] }, FnArray { key: "b", dtype: "F64", rows: 4, cols: 0, data: &[4.0, 6.5, 5.0, 7.0] }], expect: &[FnExpect { name: "df", values: &[3.0], tolerance: 0.0 }, FnExpect { name: "estimate", values: &[1.125], tolerance: 1e-06 }], refusal: None },
+            FnCase { source: "bindings/mojolearn/_stats.py:512-515 (df 3.0) and the definition: the differences 1, -0.5, 2, 2 have mean 1.125", values: &[], arrays: &[FnArray { key: "a", dtype: "F64", rows: 4, cols: 0, data: &[5.0, 6.0, 7.0, 9.0], texts: &[], shape: &[] }, FnArray { key: "b", dtype: "F64", rows: 4, cols: 0, data: &[4.0, 6.5, 5.0, 7.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "df", values: &[3.0], tolerance: 0.0, text: None, dtype: None, shape: None }, FnExpect { name: "estimate", values: &[1.125], tolerance: 1e-06, text: None, dtype: None, shape: None }], refusal: None },
         ],
     },
     FunctionCase {
@@ -8117,7 +8760,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "axis", value: CaseValue::Float(0.5), stage: "", text: "ValueError: ttest_1samp: `axis` must be an integer or None." }),
         twice: true,
         cases: &[
-            FnCase { source: "bindings/mojolearn/_stats.py:551-554 (df 4.0); popmean 5.0 given as a one-element vector", values: &[], arrays: &[FnArray { key: "a", dtype: "F64", rows: 5, cols: 0, data: &[5.1, 4.9, 5.6, 5.8, 6.0] }, FnArray { key: "popmean", dtype: "F64", rows: 1, cols: 0, data: &[5.0] }], expect: &[FnExpect { name: "df", values: &[4.0], tolerance: 0.0 }], refusal: None },
+            FnCase { source: "bindings/mojolearn/_stats.py:551-554 (df 4.0); popmean 5.0 given as a one-element vector", values: &[], arrays: &[FnArray { key: "a", dtype: "F64", rows: 5, cols: 0, data: &[5.1, 4.9, 5.6, 5.8, 6.0], texts: &[], shape: &[] }, FnArray { key: "popmean", dtype: "F64", rows: 1, cols: 0, data: &[5.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "df", values: &[4.0], tolerance: 0.0, text: None, dtype: None, shape: None }], refusal: None },
         ],
     },
     FunctionCase {
@@ -8129,7 +8772,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "method", value: CaseValue::Str("holm"), stage: "", text: "ValueError: false_discovery_control: `method` must be one of {'bh', 'by'}" }),
         twice: true,
         cases: &[
-            FnCase { source: "the definition (Benjamini-Hochberg, scipy.stats.false_discovery_control): sorted 0.01, 0.03, 0.04, 0.5 times m / i = 0.04, 0.06, 0.0533..., 0.5, the running minimum from the top; bindings/mojolearn/_stats.py:593-595 (shape (4,))", values: &[], arrays: &[FnArray { key: "ps", dtype: "F64", rows: 4, cols: 0, data: &[0.01, 0.04, 0.03, 0.5] }], expect: &[FnExpect { name: "ps_adjusted", values: &[0.04, 0.05333333333333334, 0.05333333333333334, 0.5], tolerance: 1e-12 }], refusal: None },
+            FnCase { source: "the definition (Benjamini-Hochberg, scipy.stats.false_discovery_control): sorted 0.01, 0.03, 0.04, 0.5 times m / i = 0.04, 0.06, 0.0533..., 0.5, the running minimum from the top; bindings/mojolearn/_stats.py:593-595 (shape (4,))", values: &[], arrays: &[FnArray { key: "ps", dtype: "F64", rows: 4, cols: 0, data: &[0.01, 0.04, 0.03, 0.5], texts: &[], shape: &[] }], expect: &[FnExpect { name: "ps_adjusted", values: &[0.04, 0.05333333333333334, 0.05333333333333334, 0.5], tolerance: 1e-12, text: None, dtype: None, shape: None }], refusal: None },
         ],
     },
     FunctionCase {
@@ -8141,7 +8784,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "method", value: CaseValue::Str("lfdr"), stage: "", text: "ValueError: multipletests: method 'lfdr' (statsmodels' support-line local FDR, an isotonic Grenander fit) is not supported; use 'fdr_bh', 'fdr_by', 'fdr_tsbh', 'fdr_tsbky' or 'fdr_gbs'" }),
         twice: true,
         cases: &[
-            FnCase { source: "bindings/mojolearn/_stats.py:643-646 (alphacBonf 0.016666666666666666) and the definition of statsmodels' holm: sorted p times (m - i) = 0.03, 0.04, 0.3 (running maximum), reject where p <= alpha / (m - i); alphacSidak = 1 - 0.95 ** (1 / 3)", values: &[("method", CaseValue::Str("holm"))], arrays: &[FnArray { key: "pvals", dtype: "F64", rows: 3, cols: 0, data: &[0.01, 0.02, 0.3] }], expect: &[FnExpect { name: "reject", values: &[1.0, 1.0, 0.0], tolerance: 0.0 }, FnExpect { name: "pvals_corrected", values: &[0.03, 0.04, 0.3], tolerance: 1e-12 }, FnExpect { name: "alphac_sidak", values: &[0.0169524275], tolerance: 1e-09 }, FnExpect { name: "alphac_bonf", values: &[0.016666666666666666], tolerance: 0.0 }], refusal: None },
+            FnCase { source: "bindings/mojolearn/_stats.py:643-646 (alphacBonf 0.016666666666666666) and the definition of statsmodels' holm: sorted p times (m - i) = 0.03, 0.04, 0.3 (running maximum), reject where p <= alpha / (m - i); alphacSidak = 1 - 0.95 ** (1 / 3)", values: &[("method", CaseValue::Str("holm"))], arrays: &[FnArray { key: "pvals", dtype: "F64", rows: 3, cols: 0, data: &[0.01, 0.02, 0.3], texts: &[], shape: &[] }], expect: &[FnExpect { name: "reject", values: &[1.0, 1.0, 0.0], tolerance: 0.0, text: None, dtype: None, shape: None }, FnExpect { name: "pvals_corrected", values: &[0.03, 0.04, 0.3], tolerance: 1e-12, text: None, dtype: None, shape: None }, FnExpect { name: "alphac_sidak", values: &[0.0169524275], tolerance: 1e-09, text: None, dtype: None, shape: None }, FnExpect { name: "alphac_bonf", values: &[0.016666666666666666], tolerance: 0.0, text: None, dtype: None, shape: None }], refusal: None },
         ],
     },
     FunctionCase {
@@ -8163,8 +8806,8 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "weightings", value: CaseValue::Str("gehan"), stage: "", text: "ValueError: weightings must be None, 'wilcoxon', 'tarone-ware', 'peto' or 'fleming-harrington'" }),
         twice: true,
         cases: &[
-            FnCase { source: "lifelines 0.30.3 statistics.logrank_test docstring example (bindings/mojolearn/_survival.py:280-283: degrees_of_freedom 1); test_statistic and p_value by the log-rank definition (survival/logrank.mojo module note, weight 1), re-derived independently by audit-p3-f2b: the pooled times 1 3 4 5 (B) 6 7 (A) 8 9 (B) 10 15 19 25 (A), one event each, so E_A = sum n_A / n over them = 6/12 + 6/11 + 6/10 + 6/9 + 6/8 + 5/7 + 4/6 + 4/5 + 1 + 1 + 1 + 1 = 9.243073593 and V = sum n_A n_B / n^2 (d = 1: (n - d) / (n - 1) = 1) = 36/144 + 30/121 + 24/100 + 18/81 + 12/64 + 10/49 + 8/36 + 4/25 = 1.733959961; O_A = 6; Z^2 / V = 3.243073593^2 / 1.733959961 = 6.0656108; p = chi2.sf(6.0656108, 1) = erfc(sqrt(6.0656108 / 2)) = 2 Q(2.462846) = 0.013785 (normal tail tables, to 1e-4)", values: &[], arrays: &[FnArray { key: "durations_A", dtype: "F64", rows: 6, cols: 0, data: &[6.0, 7.0, 10.0, 15.0, 19.0, 25.0] }, FnArray { key: "durations_B", dtype: "F64", rows: 6, cols: 0, data: &[1.0, 3.0, 4.0, 5.0, 8.0, 9.0] }], expect: &[FnExpect { name: "degrees_of_freedom", values: &[1.0], tolerance: 0.0 }, FnExpect { name: "n_groups", values: &[2.0], tolerance: 0.0 }, FnExpect { name: "test_statistic", values: &[6.0656108], tolerance: 0.0001 }, FnExpect { name: "p_value", values: &[0.013785], tolerance: 0.0001 }], refusal: None },
-            FnCase { source: "audit-p3-f2b: p=None is the absent-value flag, not a value: the door's words, bindings/survival_native_door.mojo:283-284 (_fh: p_word is None -> needs p and q)", values: &[("weightings", CaseValue::Str("fleming-harrington")), ("p", CaseValue::None), ("q", CaseValue::Float(1.0))], arrays: &[FnArray { key: "durations_A", dtype: "F64", rows: 3, cols: 0, data: &[1.0, 2.0, 3.0] }, FnArray { key: "durations_B", dtype: "F64", rows: 3, cols: 0, data: &[4.0, 5.0, 6.0] }], expect: &[], refusal: Some("ValueError: weightings='fleming-harrington' needs p and q") },
+            FnCase { source: "lifelines 0.30.3 statistics.logrank_test docstring example (bindings/mojolearn/_survival.py:280-283: degrees_of_freedom 1); test_statistic and p_value by the log-rank definition (survival/logrank.mojo module note, weight 1), re-derived independently by audit-p3-f2b: the pooled times 1 3 4 5 (B) 6 7 (A) 8 9 (B) 10 15 19 25 (A), one event each, so E_A = sum n_A / n over them = 6/12 + 6/11 + 6/10 + 6/9 + 6/8 + 5/7 + 4/6 + 4/5 + 1 + 1 + 1 + 1 = 9.243073593 and V = sum n_A n_B / n^2 (d = 1: (n - d) / (n - 1) = 1) = 36/144 + 30/121 + 24/100 + 18/81 + 12/64 + 10/49 + 8/36 + 4/25 = 1.733959961; O_A = 6; Z^2 / V = 3.243073593^2 / 1.733959961 = 6.0656108; p = chi2.sf(6.0656108, 1) = erfc(sqrt(6.0656108 / 2)) = 2 Q(2.462846) = 0.013785 (normal tail tables, to 1e-4)", values: &[], arrays: &[FnArray { key: "durations_A", dtype: "F64", rows: 6, cols: 0, data: &[6.0, 7.0, 10.0, 15.0, 19.0, 25.0], texts: &[], shape: &[] }, FnArray { key: "durations_B", dtype: "F64", rows: 6, cols: 0, data: &[1.0, 3.0, 4.0, 5.0, 8.0, 9.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "degrees_of_freedom", values: &[1.0], tolerance: 0.0, text: None, dtype: None, shape: None }, FnExpect { name: "n_groups", values: &[2.0], tolerance: 0.0, text: None, dtype: None, shape: None }, FnExpect { name: "test_statistic", values: &[6.0656108], tolerance: 0.0001, text: None, dtype: None, shape: None }, FnExpect { name: "p_value", values: &[0.013785], tolerance: 0.0001, text: None, dtype: None, shape: None }], refusal: None },
+            FnCase { source: "audit-p3-f2b: p=None is the absent-value flag, not a value: the door's words, bindings/survival_native_door.mojo:283-284 (_fh: p_word is None -> needs p and q)", values: &[("weightings", CaseValue::Str("fleming-harrington")), ("p", CaseValue::None), ("q", CaseValue::Float(1.0))], arrays: &[FnArray { key: "durations_A", dtype: "F64", rows: 3, cols: 0, data: &[1.0, 2.0, 3.0], texts: &[], shape: &[] }, FnArray { key: "durations_B", dtype: "F64", rows: 3, cols: 0, data: &[4.0, 5.0, 6.0], texts: &[], shape: &[] }], expect: &[], refusal: Some("ValueError: weightings='fleming-harrington' needs p and q") },
         ],
     },
     FunctionCase {
@@ -8176,7 +8819,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "weightings", value: CaseValue::Str("gehan"), stage: "", text: "ValueError: weightings must be None, 'wilcoxon', 'tarone-ware', 'peto' or 'fleming-harrington'" }),
         twice: true,
         cases: &[
-            FnCase { source: "lifelines 0.30.3 statistics.multivariate_logrank_test docstring example (bindings/mojolearn/_survival.py:323-326: degrees_of_freedom 2 for three groups)", values: &[], arrays: &[FnArray { key: "event_durations", dtype: "F64", rows: 9, cols: 0, data: &[3.0, 5.0, 7.0, 2.0, 8.0, 9.0, 4.0, 6.0, 10.0] }, FnArray { key: "groups", dtype: "I64", rows: 9, cols: 0, data: &[0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 2.0, 2.0, 2.0] }], expect: &[FnExpect { name: "degrees_of_freedom", values: &[2.0], tolerance: 0.0 }, FnExpect { name: "n_groups", values: &[3.0], tolerance: 0.0 }], refusal: None },
+            FnCase { source: "lifelines 0.30.3 statistics.multivariate_logrank_test docstring example (bindings/mojolearn/_survival.py:323-326: degrees_of_freedom 2 for three groups)", values: &[], arrays: &[FnArray { key: "event_durations", dtype: "F64", rows: 9, cols: 0, data: &[3.0, 5.0, 7.0, 2.0, 8.0, 9.0, 4.0, 6.0, 10.0], texts: &[], shape: &[] }, FnArray { key: "groups", dtype: "I64", rows: 9, cols: 0, data: &[0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 2.0, 2.0, 2.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "degrees_of_freedom", values: &[2.0], tolerance: 0.0, text: None, dtype: None, shape: None }, FnExpect { name: "n_groups", values: &[3.0], tolerance: 0.0, text: None, dtype: None, shape: None }], refusal: None },
         ],
     },
     FunctionCase {
@@ -8188,8 +8831,8 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "device", value: CaseValue::Str("tpu"), stage: "", text: "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'" }),
         twice: true,
         cases: &[
-            FnCase { source: "lifelines 0.30.3 utils.concordance_index docstring example (bindings/mojolearn/_survival_metrics.py:44-46)", values: &[], arrays: &[FnArray { key: "event_times", dtype: "F64", rows: 4, cols: 0, data: &[1.0, 2.0, 3.0, 4.0] }, FnArray { key: "predicted_scores", dtype: "F64", rows: 4, cols: 0, data: &[1.0, 2.0, 3.0, 4.0] }], expect: &[FnExpect { name: "cindex", values: &[1.0], tolerance: 0.0 }], refusal: None },
-            FnCase { source: "audit-p3-f2b: an (n, 1) column is taken as Python's _vec takes it (bindings/survival_unpack.mojo:57: cols 1 accepted); the lifelines docstring example's value (bindings/mojolearn/_survival_metrics.py:44-46)", values: &[], arrays: &[FnArray { key: "event_times", dtype: "F64", rows: 4, cols: 1, data: &[1.0, 2.0, 3.0, 4.0] }, FnArray { key: "predicted_scores", dtype: "F64", rows: 4, cols: 0, data: &[1.0, 2.0, 3.0, 4.0] }], expect: &[FnExpect { name: "cindex", values: &[1.0], tolerance: 0.0 }], refusal: None },
+            FnCase { source: "lifelines 0.30.3 utils.concordance_index docstring example (bindings/mojolearn/_survival_metrics.py:44-46)", values: &[], arrays: &[FnArray { key: "event_times", dtype: "F64", rows: 4, cols: 0, data: &[1.0, 2.0, 3.0, 4.0], texts: &[], shape: &[] }, FnArray { key: "predicted_scores", dtype: "F64", rows: 4, cols: 0, data: &[1.0, 2.0, 3.0, 4.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "cindex", values: &[1.0], tolerance: 0.0, text: None, dtype: None, shape: None }], refusal: None },
+            FnCase { source: "audit-p3-f2b: an (n, 1) column is taken as Python's _vec takes it (bindings/survival_unpack.mojo:57: cols 1 accepted); the lifelines docstring example's value (bindings/mojolearn/_survival_metrics.py:44-46)", values: &[], arrays: &[FnArray { key: "event_times", dtype: "F64", rows: 4, cols: 1, data: &[1.0, 2.0, 3.0, 4.0], texts: &[], shape: &[] }, FnArray { key: "predicted_scores", dtype: "F64", rows: 4, cols: 0, data: &[1.0, 2.0, 3.0, 4.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "cindex", values: &[1.0], tolerance: 0.0, text: None, dtype: None, shape: None }], refusal: None },
         ],
     },
     FunctionCase {
@@ -8201,7 +8844,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "device", value: CaseValue::Str("tpu"), stage: "", text: "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'" }),
         twice: true,
         cases: &[
-            FnCase { source: "scikit-survival 0.28.0 metrics.concordance_index_censored docstring example (bindings/mojolearn/_survival_metrics.py:73-76: cindex 1.0); the counts by the definition: the comparable pairs (1,2), (1,3), (2,3) are all concordant", values: &[], arrays: &[FnArray { key: "event_indicator", dtype: "I64", rows: 3, cols: 0, data: &[1.0, 1.0, 0.0] }, FnArray { key: "event_time", dtype: "F64", rows: 3, cols: 0, data: &[1.0, 2.0, 3.0] }, FnArray { key: "estimate", dtype: "F64", rows: 3, cols: 0, data: &[3.0, 2.0, 1.0] }], expect: &[FnExpect { name: "cindex", values: &[1.0], tolerance: 0.0 }, FnExpect { name: "concordant", values: &[3.0], tolerance: 0.0 }, FnExpect { name: "discordant", values: &[0.0], tolerance: 0.0 }, FnExpect { name: "tied_risk", values: &[0.0], tolerance: 0.0 }, FnExpect { name: "tied_time", values: &[0.0], tolerance: 0.0 }], refusal: None },
+            FnCase { source: "scikit-survival 0.28.0 metrics.concordance_index_censored docstring example (bindings/mojolearn/_survival_metrics.py:73-76: cindex 1.0); the counts by the definition: the comparable pairs (1,2), (1,3), (2,3) are all concordant", values: &[], arrays: &[FnArray { key: "event_indicator", dtype: "I64", rows: 3, cols: 0, data: &[1.0, 1.0, 0.0], texts: &[], shape: &[] }, FnArray { key: "event_time", dtype: "F64", rows: 3, cols: 0, data: &[1.0, 2.0, 3.0], texts: &[], shape: &[] }, FnArray { key: "estimate", dtype: "F64", rows: 3, cols: 0, data: &[3.0, 2.0, 1.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "cindex", values: &[1.0], tolerance: 0.0, text: None, dtype: None, shape: None }, FnExpect { name: "concordant", values: &[3.0], tolerance: 0.0, text: None, dtype: None, shape: None }, FnExpect { name: "discordant", values: &[0.0], tolerance: 0.0, text: None, dtype: None, shape: None }, FnExpect { name: "tied_risk", values: &[0.0], tolerance: 0.0, text: None, dtype: None, shape: None }, FnExpect { name: "tied_time", values: &[0.0], tolerance: 0.0, text: None, dtype: None, shape: None }], refusal: None },
         ],
     },
     FunctionCase {
@@ -8213,7 +8856,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "device", value: CaseValue::Str("tpu"), stage: "", text: "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'" }),
         twice: true,
         cases: &[
-            FnCase { source: "the definition (bindings/mojolearn/_survival_metrics.py:85-89) on exact inputs: a training set without censoring has G = 1, so every weight 1 / G(t_i)^2 is 1 and Uno's C is Harrell's C of the test set: the pairs (1,2), (1,3), (2,3) concordant", values: &[], arrays: &[FnArray { key: "survival_train", dtype: "F64", rows: 2, cols: 3, data: &[1.0, 1.0, 1.0, 1.0, 2.0, 3.0] }, FnArray { key: "survival_test", dtype: "F64", rows: 2, cols: 3, data: &[1.0, 1.0, 0.0, 1.0, 2.0, 3.0] }, FnArray { key: "estimate", dtype: "F64", rows: 3, cols: 0, data: &[3.0, 2.0, 1.0] }], expect: &[FnExpect { name: "cindex", values: &[1.0], tolerance: 0.0 }, FnExpect { name: "concordant", values: &[3.0], tolerance: 0.0 }, FnExpect { name: "discordant", values: &[0.0], tolerance: 0.0 }], refusal: None },
+            FnCase { source: "the definition (bindings/mojolearn/_survival_metrics.py:85-89) on exact inputs: a training set without censoring has G = 1, so every weight 1 / G(t_i)^2 is 1 and Uno's C is Harrell's C of the test set: the pairs (1,2), (1,3), (2,3) concordant", values: &[], arrays: &[FnArray { key: "survival_train", dtype: "F64", rows: 2, cols: 3, data: &[1.0, 1.0, 1.0, 1.0, 2.0, 3.0], texts: &[], shape: &[] }, FnArray { key: "survival_test", dtype: "F64", rows: 2, cols: 3, data: &[1.0, 1.0, 0.0, 1.0, 2.0, 3.0], texts: &[], shape: &[] }, FnArray { key: "estimate", dtype: "F64", rows: 3, cols: 0, data: &[3.0, 2.0, 1.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "cindex", values: &[1.0], tolerance: 0.0, text: None, dtype: None, shape: None }, FnExpect { name: "concordant", values: &[3.0], tolerance: 0.0, text: None, dtype: None, shape: None }, FnExpect { name: "discordant", values: &[0.0], tolerance: 0.0, text: None, dtype: None, shape: None }], refusal: None },
         ],
     },
     FunctionCase {
@@ -8225,7 +8868,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "device", value: CaseValue::Str("tpu"), stage: "", text: "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'" }),
         twice: true,
         cases: &[
-            FnCase { source: "the definition (bindings/mojolearn/_survival_metrics.py:120-123) on exact inputs: at t = 1.5 the one case (time 1) has a higher risk than each control (times 2, 3, 4), G = 1 (no training censoring): AUC 1; one time: mean_auc is that AUC (survival/metrics.mojo mean_auc, scikit-survival's)", values: &[], arrays: &[FnArray { key: "survival_train", dtype: "F64", rows: 2, cols: 4, data: &[1.0, 1.0, 1.0, 1.0, 1.0, 2.0, 3.0, 4.0] }, FnArray { key: "survival_test", dtype: "F64", rows: 2, cols: 4, data: &[1.0, 1.0, 1.0, 0.0, 1.0, 2.0, 3.0, 4.0] }, FnArray { key: "estimate", dtype: "F64", rows: 4, cols: 0, data: &[4.0, 3.0, 2.0, 1.0] }, FnArray { key: "times", dtype: "F64", rows: 1, cols: 0, data: &[1.5] }], expect: &[FnExpect { name: "auc", values: &[1.0], tolerance: 0.0 }, FnExpect { name: "mean_auc", values: &[1.0], tolerance: 0.0 }], refusal: None },
+            FnCase { source: "the definition (bindings/mojolearn/_survival_metrics.py:120-123) on exact inputs: at t = 1.5 the one case (time 1) has a higher risk than each control (times 2, 3, 4), G = 1 (no training censoring): AUC 1; one time: mean_auc is that AUC (survival/metrics.mojo mean_auc, scikit-survival's)", values: &[], arrays: &[FnArray { key: "survival_train", dtype: "F64", rows: 2, cols: 4, data: &[1.0, 1.0, 1.0, 1.0, 1.0, 2.0, 3.0, 4.0], texts: &[], shape: &[] }, FnArray { key: "survival_test", dtype: "F64", rows: 2, cols: 4, data: &[1.0, 1.0, 1.0, 0.0, 1.0, 2.0, 3.0, 4.0], texts: &[], shape: &[] }, FnArray { key: "estimate", dtype: "F64", rows: 4, cols: 0, data: &[4.0, 3.0, 2.0, 1.0], texts: &[], shape: &[] }, FnArray { key: "times", dtype: "F64", rows: 1, cols: 0, data: &[1.5], texts: &[], shape: &[] }], expect: &[FnExpect { name: "auc", values: &[1.0], tolerance: 0.0, text: None, dtype: None, shape: None }, FnExpect { name: "mean_auc", values: &[1.0], tolerance: 0.0, text: None, dtype: None, shape: None }], refusal: None },
         ],
     },
     FunctionCase {
@@ -8237,7 +8880,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "device", value: CaseValue::Str("tpu"), stage: "", text: "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'" }),
         twice: true,
         cases: &[
-            FnCase { source: "the definition (scikit-survival metrics.brier_score, bindings/mojolearn/_survival_metrics.py:156) on exact inputs: G = 1, every predicted survival 0.5: the event before 1.5 contributes 0.5^2, each subject past 1.5 (1 - 0.5)^2, the mean 0.25", values: &[], arrays: &[FnArray { key: "survival_train", dtype: "F64", rows: 2, cols: 4, data: &[1.0, 1.0, 1.0, 1.0, 1.0, 2.0, 3.0, 4.0] }, FnArray { key: "survival_test", dtype: "F64", rows: 2, cols: 4, data: &[1.0, 1.0, 1.0, 0.0, 1.0, 2.0, 3.0, 4.0] }, FnArray { key: "estimate", dtype: "F64", rows: 4, cols: 1, data: &[0.5, 0.5, 0.5, 0.5] }, FnArray { key: "times", dtype: "F64", rows: 1, cols: 0, data: &[1.5] }], expect: &[FnExpect { name: "times", values: &[1.5], tolerance: 0.0 }, FnExpect { name: "brier_scores", values: &[0.25], tolerance: 1e-15 }], refusal: None },
+            FnCase { source: "the definition (scikit-survival metrics.brier_score, bindings/mojolearn/_survival_metrics.py:156) on exact inputs: G = 1, every predicted survival 0.5: the event before 1.5 contributes 0.5^2, each subject past 1.5 (1 - 0.5)^2, the mean 0.25", values: &[], arrays: &[FnArray { key: "survival_train", dtype: "F64", rows: 2, cols: 4, data: &[1.0, 1.0, 1.0, 1.0, 1.0, 2.0, 3.0, 4.0], texts: &[], shape: &[] }, FnArray { key: "survival_test", dtype: "F64", rows: 2, cols: 4, data: &[1.0, 1.0, 1.0, 0.0, 1.0, 2.0, 3.0, 4.0], texts: &[], shape: &[] }, FnArray { key: "estimate", dtype: "F64", rows: 4, cols: 1, data: &[0.5, 0.5, 0.5, 0.5], texts: &[], shape: &[] }, FnArray { key: "times", dtype: "F64", rows: 1, cols: 0, data: &[1.5], texts: &[], shape: &[] }], expect: &[FnExpect { name: "times", values: &[1.5], tolerance: 0.0, text: None, dtype: None, shape: None }, FnExpect { name: "brier_scores", values: &[0.25], tolerance: 1e-15, text: None, dtype: None, shape: None }], refusal: None },
         ],
     },
     FunctionCase {
@@ -8249,7 +8892,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "device", value: CaseValue::Str("tpu"), stage: "", text: "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'" }),
         twice: true,
         cases: &[
-            FnCase { source: "the definition (bindings/mojolearn/_survival_metrics.py:187-188) on exact inputs: the Brier score is 0.25 at 1.5 and at 2.5 (as brier_score's case), so its trapezoid integral over [1.5, 2.5] divided by the range is 0.25", values: &[], arrays: &[FnArray { key: "survival_train", dtype: "F64", rows: 2, cols: 4, data: &[1.0, 1.0, 1.0, 1.0, 1.0, 2.0, 3.0, 4.0] }, FnArray { key: "survival_test", dtype: "F64", rows: 2, cols: 4, data: &[1.0, 1.0, 1.0, 0.0, 1.0, 2.0, 3.0, 4.0] }, FnArray { key: "estimate", dtype: "F64", rows: 4, cols: 2, data: &[0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5] }, FnArray { key: "times", dtype: "F64", rows: 2, cols: 0, data: &[1.5, 2.5] }], expect: &[FnExpect { name: "score", values: &[0.25], tolerance: 1e-15 }], refusal: None },
+            FnCase { source: "the definition (bindings/mojolearn/_survival_metrics.py:187-188) on exact inputs: the Brier score is 0.25 at 1.5 and at 2.5 (as brier_score's case), so its trapezoid integral over [1.5, 2.5] divided by the range is 0.25", values: &[], arrays: &[FnArray { key: "survival_train", dtype: "F64", rows: 2, cols: 4, data: &[1.0, 1.0, 1.0, 1.0, 1.0, 2.0, 3.0, 4.0], texts: &[], shape: &[] }, FnArray { key: "survival_test", dtype: "F64", rows: 2, cols: 4, data: &[1.0, 1.0, 1.0, 0.0, 1.0, 2.0, 3.0, 4.0], texts: &[], shape: &[] }, FnArray { key: "estimate", dtype: "F64", rows: 4, cols: 2, data: &[0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5], texts: &[], shape: &[] }, FnArray { key: "times", dtype: "F64", rows: 2, cols: 0, data: &[1.5, 2.5], texts: &[], shape: &[] }], expect: &[FnExpect { name: "score", values: &[0.25], tolerance: 1e-15, text: None, dtype: None, shape: None }], refusal: None },
         ],
     },
     FunctionCase {
@@ -8261,8 +8904,8 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "d", value: CaseValue::Str("one"), stage: "", text: "ValueError: invalid literal for int() with base 10: 'one'" }),
         twice: true,
         cases: &[
-            FnCase { source: "bindings/mojolearn/_tsa_impl.py:165-167, :176-178 (a constant series has statistic 0.0 and is judged stationary)", values: &[("return_statistic", CaseValue::Bool(true))], arrays: &[FnArray { key: "y", dtype: "F32", rows: 24, cols: 0, data: &[2.5, 2.5, 2.5, 2.5, 2.5, 2.5, 2.5, 2.5, 2.5, 2.5, 2.5, 2.5, 2.5, 2.5, 2.5, 2.5, 2.5, 2.5, 2.5, 2.5, 2.5, 2.5, 2.5, 2.5] }], expect: &[FnExpect { name: "stationary", values: &[1.0], tolerance: 0.0 }, FnExpect { name: "statistic", values: &[0.0], tolerance: 0.0 }], refusal: None },
-            FnCase { source: "audit P3-F9: two constant series given row-major (one per column, interleaved in memory); bindings/mojolearn/_tsa_impl.py:165-167, :176-178 (a constant series has statistic 0.0); a series read in the wrong order alternates 2.5, -1.0 and its statistic is not 0, so this case fails when the layout is wrong", values: &[("return_statistic", CaseValue::Bool(true))], arrays: &[FnArray { key: "y", dtype: "F32", rows: 24, cols: 2, data: &[2.5, -1.0, 2.5, -1.0, 2.5, -1.0, 2.5, -1.0, 2.5, -1.0, 2.5, -1.0, 2.5, -1.0, 2.5, -1.0, 2.5, -1.0, 2.5, -1.0, 2.5, -1.0, 2.5, -1.0, 2.5, -1.0, 2.5, -1.0, 2.5, -1.0, 2.5, -1.0, 2.5, -1.0, 2.5, -1.0, 2.5, -1.0, 2.5, -1.0, 2.5, -1.0, 2.5, -1.0, 2.5, -1.0, 2.5, -1.0] }], expect: &[FnExpect { name: "stationary", values: &[1.0, 1.0], tolerance: 0.0 }, FnExpect { name: "statistic", values: &[0.0, 0.0], tolerance: 0.0 }], refusal: None },
+            FnCase { source: "bindings/mojolearn/_tsa_impl.py:165-167, :176-178 (a constant series has statistic 0.0 and is judged stationary)", values: &[("return_statistic", CaseValue::Bool(true))], arrays: &[FnArray { key: "y", dtype: "F32", rows: 24, cols: 0, data: &[2.5, 2.5, 2.5, 2.5, 2.5, 2.5, 2.5, 2.5, 2.5, 2.5, 2.5, 2.5, 2.5, 2.5, 2.5, 2.5, 2.5, 2.5, 2.5, 2.5, 2.5, 2.5, 2.5, 2.5], texts: &[], shape: &[] }], expect: &[FnExpect { name: "stationary", values: &[1.0], tolerance: 0.0, text: None, dtype: None, shape: None }, FnExpect { name: "statistic", values: &[0.0], tolerance: 0.0, text: None, dtype: None, shape: None }], refusal: None },
+            FnCase { source: "audit P3-F9: two constant series given row-major (one per column, interleaved in memory); bindings/mojolearn/_tsa_impl.py:165-167, :176-178 (a constant series has statistic 0.0); a series read in the wrong order alternates 2.5, -1.0 and its statistic is not 0, so this case fails when the layout is wrong", values: &[("return_statistic", CaseValue::Bool(true))], arrays: &[FnArray { key: "y", dtype: "F32", rows: 24, cols: 2, data: &[2.5, -1.0, 2.5, -1.0, 2.5, -1.0, 2.5, -1.0, 2.5, -1.0, 2.5, -1.0, 2.5, -1.0, 2.5, -1.0, 2.5, -1.0, 2.5, -1.0, 2.5, -1.0, 2.5, -1.0, 2.5, -1.0, 2.5, -1.0, 2.5, -1.0, 2.5, -1.0, 2.5, -1.0, 2.5, -1.0, 2.5, -1.0, 2.5, -1.0, 2.5, -1.0, 2.5, -1.0, 2.5, -1.0, 2.5, -1.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "stationary", values: &[1.0, 1.0], tolerance: 0.0, text: None, dtype: None, shape: None }, FnExpect { name: "statistic", values: &[0.0, 0.0], tolerance: 0.0, text: None, dtype: None, shape: None }], refusal: None },
         ],
     },
     FunctionCase {
@@ -8274,8 +8917,8 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "D", value: CaseValue::None, stage: "", text: "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'" }),
         twice: true,
         cases: &[
-            FnCase { source: "bindings/mojolearn/_tsa_impl.py:262-264 with :176-178 (a constant series tests stationary at d = 0)", values: &[], arrays: &[FnArray { key: "y", dtype: "F32", rows: 24, cols: 2, data: &[1.0, -3.0, 1.0, -3.0, 1.0, -3.0, 1.0, -3.0, 1.0, -3.0, 1.0, -3.0, 1.0, -3.0, 1.0, -3.0, 1.0, -3.0, 1.0, -3.0, 1.0, -3.0, 1.0, -3.0, 1.0, -3.0, 1.0, -3.0, 1.0, -3.0, 1.0, -3.0, 1.0, -3.0, 1.0, -3.0, 1.0, -3.0, 1.0, -3.0, 1.0, -3.0, 1.0, -3.0, 1.0, -3.0, 1.0, -3.0] }], expect: &[FnExpect { name: "d", values: &[0.0, 0.0], tolerance: 0.0 }], refusal: None },
-            FnCase { source: "bindings/tsa_public_native_door.mojo:261-265 (the d_max bound, refused by name)", values: &[("d_max", CaseValue::Int(3))], arrays: &[FnArray { key: "y", dtype: "F32", rows: 8, cols: 0, data: &[1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0] }], expect: &[], refusal: Some("ValueError: select_d: d_max must satisfy 0 <= d_max <= 2 - D (d_max=3, D=0), refused by name") },
+            FnCase { source: "bindings/mojolearn/_tsa_impl.py:262-264 with :176-178 (a constant series tests stationary at d = 0)", values: &[], arrays: &[FnArray { key: "y", dtype: "F32", rows: 24, cols: 2, data: &[1.0, -3.0, 1.0, -3.0, 1.0, -3.0, 1.0, -3.0, 1.0, -3.0, 1.0, -3.0, 1.0, -3.0, 1.0, -3.0, 1.0, -3.0, 1.0, -3.0, 1.0, -3.0, 1.0, -3.0, 1.0, -3.0, 1.0, -3.0, 1.0, -3.0, 1.0, -3.0, 1.0, -3.0, 1.0, -3.0, 1.0, -3.0, 1.0, -3.0, 1.0, -3.0, 1.0, -3.0, 1.0, -3.0, 1.0, -3.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "d", values: &[0.0, 0.0], tolerance: 0.0, text: None, dtype: None, shape: None }], refusal: None },
+            FnCase { source: "bindings/tsa_public_native_door.mojo:261-265 (the d_max bound, refused by name)", values: &[("d_max", CaseValue::Int(3))], arrays: &[FnArray { key: "y", dtype: "F32", rows: 8, cols: 0, data: &[1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0], texts: &[], shape: &[] }], expect: &[], refusal: Some("ValueError: select_d: d_max must satisfy 0 <= d_max <= 2 - D (d_max=3, D=0), refused by name") },
         ],
     },
 ];
@@ -8283,160 +8926,26 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
 /// The function cases (or stated refusals) the Rust case form cannot carry, each with its reason: not
 /// replayed here (lane FIX-TEMPLATES; never dropped in silence).
 pub static FUNCTION_LEFT: &[(&str, &str)] = &[
-    // LEFT: astro.quaternion_multiply: case 1 (a GRID of items: p of shape (2, 1, 4) (two identities), q one quaternion (4,) broadcast (astro_plan); the item grid is p's leading axes (2, 1), so the product has shape (2, 1, 4) and is q twice): function case astro.quaternion_multiply: expects product as text, a dtype or a rank above 2, which FnExpect (numbers) does not carry
-    ("astro.quaternion_multiply", "case 1 (a GRID of items: p of shape (2, 1, 4) (two identities), q one quaternion (4,) broadcast (astro_plan); the item grid is p's leading axes (2, 1), so the product has shape (2, 1, 4) and is q twice): function case astro.quaternion_multiply: expects product as text, a dtype or a rank above 2, which FnExpect (numbers) does not carry"),
-    // LEFT: astro.quaternion_to_matrix: case 0 (astro.py:198 docstring call; definition: R_z(90 deg) = [[cos, -sin, 0], [sin, cos, 0], [0, 0, 1]] = [[0, -1, 0], [1, 0, 0], [0, 0, 1]], row-major, shape (1, 3, 3)): function case astro.quaternion_to_matrix: expects matrix as text, a dtype or a rank above 2, which FnExpect (numbers) does not carry
-    ("astro.quaternion_to_matrix", "case 0 (astro.py:198 docstring call; definition: R_z(90 deg) = [[cos, -sin, 0], [sin, cos, 0], [0, 0, 1]] = [[0, -1, 0], [1, 0, 0], [0, 0, 1]], row-major, shape (1, 3, 3)): function case astro.quaternion_to_matrix: expects matrix as text, a dtype or a rank above 2, which FnExpect (numbers) does not carry"),
-    // LEFT: astro.matrix_to_quaternion: case 1 (bindings/astro_door.mojo:129-133 _as_flag (scalar_first is read before the array: the schema's construct stage)): function case astro.matrix_to_quaternion: array matrix has rank 3, which FnArray (rows x cols) does not carry
-    ("astro.matrix_to_quaternion", "case 1 (bindings/astro_door.mojo:129-133 _as_flag (scalar_first is read before the array: the schema's construct stage)): function case astro.matrix_to_quaternion: array matrix has rank 3, which FnArray (rows x cols) does not carry"),
-    // LEFT: astro.euler_to_quaternion: case 1 (one axis given as a (1, 2) matrix: every element is an item (astro_plan width 1; the refusal the lane wrote here is gone, Python accepts it): 90 and 180 degrees about z are (0, 0, sin 45, cos 45) and (0, 0, 1, cos 90 = 0); the item grid (1, 2), output (1, 2, 4)): function case astro.euler_to_quaternion: expects quaternion as text, a dtype or a rank above 2, which FnExpect (numbers) does not carry
-    ("astro.euler_to_quaternion", "case 1 (one axis given as a (1, 2) matrix: every element is an item (astro_plan width 1; the refusal the lane wrote here is gone, Python accepts it): 90 and 180 degrees about z are (0, 0, sin 45, cos 45) and (0, 0, 1, cos 90 = 0); the item grid (1, 2), output (1, 2, 4)): function case astro.euler_to_quaternion: expects quaternion as text, a dtype or a rank above 2, which FnExpect (numbers) does not carry"),
-    // LEFT: astro.kepler_propagate: case 0 (definition: the state at t = 0 is the initial state (astro.py:35's docstring orbit); one body (1, 3), the times (1,): (bodies, T, 3) = (1, 1, 3)): function case astro.kepler_propagate: expects r as text, a dtype or a rank above 2, which FnExpect (numbers) does not carry
-    ("astro.kepler_propagate", "case 0 (definition: the state at t = 0 is the initial state (astro.py:35's docstring orbit); one body (1, 3), the times (1,): (bodies, T, 3) = (1, 1, 3)): function case astro.kepler_propagate: expects r as text, a dtype or a rank above 2, which FnExpect (numbers) does not carry"),
-    // LEFT: bayes.rhat: case 0 (bayes/diagnostics.mojo:19 and :314-328 (rhat(x) = sqrt((B / W + n - 1) / n)): two chains (0, 1, 0, 1): W = 1/3, B = 0, R-hat = sqrt(3/4)): function case bayes.rhat: array data has rank 3, which FnArray (rows x cols) does not carry
-    ("bayes.rhat", "case 0 (bayes/diagnostics.mojo:19 and :314-328 (rhat(x) = sqrt((B / W + n - 1) / n)): two chains (0, 1, 0, 1): W = 1/3, B = 0, R-hat = sqrt(3/4)): function case bayes.rhat: array data has rank 3, which FnArray (rows x cols) does not carry"),
-    // LEFT: bayes.rhat: case 1 (bindings/bayes_diag_door.mojo:131-133 (_draws: fewer than 4 draws)): function case bayes.rhat: array data has rank 3, which FnArray (rows x cols) does not carry
-    ("bayes.rhat", "case 1 (bindings/bayes_diag_door.mojo:131-133 (_draws: fewer than 4 draws)): function case bayes.rhat: array data has rank 3, which FnArray (rows x cols) does not carry"),
-    // LEFT: bayes.ess: case 0 (bayes/diagnostics.mojo:350-356 (ArviZ's constant series: ESS is the array's size m n)): function case bayes.ess: array data has rank 3, which FnArray (rows x cols) does not carry
-    ("bayes.ess", "case 0 (bayes/diagnostics.mojo:350-356 (ArviZ's constant series: ESS is the array's size m n)): function case bayes.ess: array data has rank 3, which FnArray (rows x cols) does not carry"),
-    // LEFT: bayes.ess: case 1 (bayes/diagnostics.mojo:356 (a constant series, relative=True: 1)): function case bayes.ess: array data has rank 3, which FnArray (rows x cols) does not carry
-    ("bayes.ess", "case 1 (bayes/diagnostics.mojo:356 (a constant series, relative=True: 1)): function case bayes.ess: array data has rank 3, which FnArray (rows x cols) does not carry"),
-    // LEFT: bayes.ess: case 2 (bayes/diagnostics.mojo:526-527 (ess_prob_words: a prob given to a method that reads none)): function case bayes.ess: array data has rank 3, which FnArray (rows x cols) does not carry
-    ("bayes.ess", "case 2 (bayes/diagnostics.mojo:526-527 (ess_prob_words: a prob given to a method that reads none)): function case bayes.ess: array data has rank 3, which FnArray (rows x cols) does not carry"),
-    // LEFT: bayes.ess: case 3 (bayes/diagnostics.mojo:512-514 (ess_prob_words: method='quantile' takes one number, not a pair); the pair travels by the union's array form at address 9 with its count in int 6 (bayes.json prob): fails if the pair is not lent): function case bayes.ess: array data has rank 3, which FnArray (rows x cols) does not carry
-    ("bayes.ess", "case 3 (bayes/diagnostics.mojo:512-514 (ess_prob_words: method='quantile' takes one number, not a pair); the pair travels by the union's array form at address 9 with its count in int 6 (bayes.json prob): fails if the pair is not lent): function case bayes.ess: array data has rank 3, which FnArray (rows x cols) does not carry"),
-    // LEFT: bayes.mcse: case 0 (bayes/diagnostics.mojo:599-600 (mcse mean = sd(x) / sqrt(ess mean)): a constant series has sd 0, so 0): function case bayes.mcse: array data has rank 3, which FnArray (rows x cols) does not carry
-    ("bayes.mcse", "case 0 (bayes/diagnostics.mojo:599-600 (mcse mean = sd(x) / sqrt(ess mean)): a constant series has sd 0, so 0): function case bayes.mcse: array data has rank 3, which FnArray (rows x cols) does not carry"),
-    // LEFT: bayes.mcse: case 1 (bindings/bayes_diag_door.mojo:131-133 (_draws: fewer than 4 draws, named 'data' for one array, :253); audit-p3-f6b: the summary case above fails if the entry names every array 'data', this one if it names every array 'x'): function case bayes.mcse: array data has rank 3, which FnArray (rows x cols) does not carry
-    ("bayes.mcse", "case 1 (bindings/bayes_diag_door.mojo:131-133 (_draws: fewer than 4 draws, named 'data' for one array, :253); audit-p3-f6b: the summary case above fails if the entry names every array 'data', this one if it names every array 'x'): function case bayes.mcse: array data has rank 3, which FnArray (rows x cols) does not carry"),
-    // LEFT: bayes.summary: case 0 (bayes/diagnostics.mojo:626-640 (summary_one) on a constant series 2.0: mean 2, sd 0, mcse_mean 0, ess_bulk and ess_tail the split array's size 8 (:350-356)): function case bayes.summary: array data has rank 3, which FnArray (rows x cols) does not carry
-    ("bayes.summary", "case 0 (bayes/diagnostics.mojo:626-640 (summary_one) on a constant series 2.0: mean 2, sd 0, mcse_mean 0, ess_bulk and ess_tail the split array's size 8 (:350-356)): function case bayes.summary: array data has rank 3, which FnArray (rows x cols) does not carry"),
-    // LEFT: bayes.summary: case 1 (bindings/bayes_diag_door.mojo:136-137 (_draws: a non-finite draw), named 'x' as summary names one array (:297-299, :305; audit-p3-f6b: was 'data')): function case bayes.summary: array data has rank 3, which FnArray (rows x cols) does not carry
-    ("bayes.summary", "case 1 (bindings/bayes_diag_door.mojo:136-137 (_draws: a non-finite draw), named 'x' as summary names one array (:297-299, :305; audit-p3-f6b: was 'data')): function case bayes.summary: array data has rank 3, which FnArray (rows x cols) does not carry"),
-    // LEFT: chem.read_smiles: case 0 (bindings/mojolearn/chem.py:63-66 (the docstring's example: read_smiles(['CCO', 'c1ccccc1']) has n_molecules 2 and atom_ptr [0, 3, 9]); bond_ptr [0, 2, 8] (ethanol's two bonds, benzene's six ring bonds) by the same definition (chem.py:47-50)): function case chem.read_smiles: array smiles has dtype 'TEXT' (F32 / F64 / I32 / I64)
-    ("chem.read_smiles", "case 0 (bindings/mojolearn/chem.py:63-66 (the docstring's example: read_smiles(['CCO', 'c1ccccc1']) has n_molecules 2 and atom_ptr [0, 3, 9]); bond_ptr [0, 2, 8] (ethanol's two bonds, benzene's six ring bonds) by the same definition (chem.py:47-50)): function case chem.read_smiles: array smiles has dtype 'TEXT' (F32 / F64 / I32 / I64)"),
-    // LEFT: chem.morgan_fingerprint: case 0 (chem/door_run.mojo:24-26 (chem_check_radius: 0 .. 16)): function case chem.morgan_fingerprint: array molecules has dtype 'TEXT' (F32 / F64 / I32 / I64)
-    ("chem.morgan_fingerprint", "case 0 (chem/door_run.mojo:24-26 (chem_check_radius: 0 .. 16)): function case chem.morgan_fingerprint: array molecules has dtype 'TEXT' (F32 / F64 / I32 / I64)"),
-    // LEFT: chem.path_fingerprint: case 0 (bindings/chem_door.mojo:345-346 (branched_paths=True refused in the door's words)): function case chem.path_fingerprint: array molecules has dtype 'TEXT' (F32 / F64 / I32 / I64)
-    ("chem.path_fingerprint", "case 0 (bindings/chem_door.mojo:345-346 (branched_paths=True refused in the door's words)): function case chem.path_fingerprint: array molecules has dtype 'TEXT' (F32 / F64 / I32 / I64)"),
-    // LEFT: chem.molecular_descriptors: case 0 (bindings/mojolearn/chem.py:184-187 (the docstring's call) with RDKit's definitions (chem.py:162-167): aspirin C9H8O4 has 13 heavy atoms and one H donor (the carboxylic OH)): function case chem.molecular_descriptors: array molecules has dtype 'TEXT' (F32 / F64 / I32 / I64)
-    ("chem.molecular_descriptors", "case 0 (bindings/mojolearn/chem.py:184-187 (the docstring's call) with RDKit's definitions (chem.py:162-167): aspirin C9H8O4 has 13 heavy atoms and one H donor (the carboxylic OH)): function case chem.molecular_descriptors: array molecules has dtype 'TEXT' (F32 / F64 / I32 / I64)"),
-    // LEFT: chem.molecular_descriptors: case 1 (chem/door_run.mojo:83-92 (chem_descriptor_column: an unknown name)): function case chem.molecular_descriptors: array molecules has dtype 'TEXT' (F32 / F64 / I32 / I64)
-    ("chem.molecular_descriptors", "case 1 (chem/door_run.mojo:83-92 (chem_descriptor_column: an unknown name)): function case chem.molecular_descriptors: array molecules has dtype 'TEXT' (F32 / F64 / I32 / I64)"),
-    // LEFT: chem.butina_clustering: case 0 (bindings/mojolearn/chem.py:195-198 (Butina's rule) on packed bytes 0xF0, 0xF0, 0x0F: rows 0 and 1 are at Tanimoto distance 0, row 2 at distance 1 from both; at dist_thresh 0.5 rows 0 and 1 have one neighbour each, the higher index first opens (1, 0), then (2)): function case chem.butina_clustering: array fingerprints has dtype 'U8' (F32 / F64 / I32 / I64)
-    ("chem.butina_clustering", "case 0 (bindings/mojolearn/chem.py:195-198 (Butina's rule) on packed bytes 0xF0, 0xF0, 0x0F: rows 0 and 1 are at Tanimoto distance 0, row 2 at distance 1 from both; at dist_thresh 0.5 rows 0 and 1 have one neighbour each, the higher index first opens (1, 0), then (2)): function case chem.butina_clustering: array fingerprints has dtype 'U8' (F32 / F64 / I32 / I64)"),
-    // LEFT: chem.maxmin_pick: case 0 (bindings/mojolearn/chem.py:231-233 (MaxMin's rule) on packed bytes 0xF0, 0xF0, 0x0F with first_picks (0,): row 2 is at distance 1 from row 0, row 1 at distance 0, so the second pick is 2): function case chem.maxmin_pick: value first_picks: the stated value None is no list of integers
-    ("chem.maxmin_pick", "case 0 (bindings/mojolearn/chem.py:231-233 (MaxMin's rule) on packed bytes 0xF0, 0xF0, 0x0F with first_picks (0,): row 2 is at distance 1 from row 0, row 1 at distance 0, so the second pick is 2): function case chem.maxmin_pick: value first_picks: the stated value None is no list of integers"),
-    // LEFT: chem.maxmin_pick: case 1 (chem/door_run.mojo:51-54 (chem_check_pick_size)): function case chem.maxmin_pick: array fingerprints has dtype 'U8' (F32 / F64 / I32 / I64)
-    ("chem.maxmin_pick", "case 1 (chem/door_run.mojo:51-54 (chem_check_pick_size)): function case chem.maxmin_pick: array fingerprints has dtype 'U8' (F32 / F64 / I32 / I64)"),
-    // LEFT: conformal.classification_coverage_score: case 0 (bindings/mojolearn/conformal.py:216-222 docstring: class 0 of row 0 in its set, class 1 of row 1 not: 1 / 2): function case conformal.classification_coverage_score: array y_pred_set has dtype 'U8' (F32 / F64 / I32 / I64)
-    ("conformal.classification_coverage_score", "case 0 (bindings/mojolearn/conformal.py:216-222 docstring: class 0 of row 0 in its set, class 1 of row 1 not: 1 / 2): function case conformal.classification_coverage_score: array y_pred_set has dtype 'U8' (F32 / F64 / I32 / I64)"),
-    // LEFT: conformal.classification_mean_width_score: case 0 (bindings/mojolearn/conformal.py:242-248 docstring: set sizes 2 and 1, mean 1.5): function case conformal.classification_mean_width_score: array y_pred_set has dtype 'U8' (F32 / F64 / I32 / I64)
-    ("conformal.classification_mean_width_score", "case 0 (bindings/mojolearn/conformal.py:242-248 docstring: set sizes 2 and 1, mean 1.5): function case conformal.classification_mean_width_score: array y_pred_set has dtype 'U8' (F32 / F64 / I32 / I64)"),
-    // LEFT: fft.ifft: case 2 (audit: numpy.fft.ifft definition on a complex64 input (Python takes complex64 as given, pairs=False): [10, -2+2j, -2, -2-2j] -> [1, 2, 3, 4], a complex64 result): function case fft.ifft: array a has dtype 'C64' (F32 / F64 / I32 / I64)
-    ("fft.ifft", "case 2 (audit: numpy.fft.ifft definition on a complex64 input (Python takes complex64 as given, pairs=False): [10, -2+2j, -2, -2-2j] -> [1, 2, 3, 4], a complex64 result): function case fft.ifft: array a has dtype 'C64' (F32 / F64 / I32 / I64)"),
-    // LEFT: fft.rfft: case 1 (audit: bindings/x_fft_door.mojo:206-209 `_admit_input` (a real-input transform refuses a complex input, as numpy)): function case fft.rfft: array a has dtype 'C64' (F32 / F64 / I32 / I64)
-    ("fft.rfft", "case 1 (audit: bindings/x_fft_door.mojo:206-209 `_admit_input` (a real-input transform refuses a complex input, as numpy)): function case fft.rfft: array a has dtype 'C64' (F32 / F64 / I32 / I64)"),
-    // LEFT: linalg.numeric_mode: case 0 (bindings/linalg_ops_lowbit_door.mojo:217-259 lin_mode: the identical library's compiled mode): 'values'
-    ("linalg.numeric_mode", "case 0 (bindings/linalg_ops_lowbit_door.mojo:217-259 lin_mode: the identical library's compiled mode): 'values'"),
-    // LEFT: linalg.profile: case 0 (bindings/linalg_ops_lowbit_door.mojo:1460-1492 _lin_profile: profile_version 1 (_linalg_impl.py:92), certified_shapes 62, identity_claimed True on the identical build): 'values'
-    ("linalg.profile", "case 0 (bindings/linalg_ops_lowbit_door.mojo:1460-1492 _lin_profile: profile_version 1 (_linalg_impl.py:92), certified_shapes 62, identity_claimed True on the identical build): 'values'"),
-    // LEFT: linalg.from_bf16: case 0 (contract L-1: bits shifted up 16, exact: 0x3F80 1.0, 0x4040 3.0, 0xC000 -2.0): function case linalg.from_bf16: array bits has dtype 'BF16' (F32 / F64 / I32 / I64)
-    ("linalg.from_bf16", "case 0 (contract L-1: bits shifted up 16, exact: 0x3F80 1.0, 0x4040 3.0, 0xC000 -2.0): function case linalg.from_bf16: array bits has dtype 'BF16' (F32 / F64 / I32 / I64)"),
-    // LEFT: linalg.dequantize_int8: case 0 (contract L-6 (the docstring's codes * 2**exponents[row]): [64, -32] * 2^-6 = [1.0, -0.5]): function case linalg.dequantize_int8: array codes has dtype 'I8' (F32 / F64 / I32 / I64)
-    ("linalg.dequantize_int8", "case 0 (contract L-6 (the docstring's codes * 2**exponents[row]): [64, -32] * 2^-6 = [1.0, -0.5]): function case linalg.dequantize_int8: array codes has dtype 'I8' (F32 / F64 / I32 / I64)"),
-    // LEFT: linalg.matmul_bf16: case 0 (the definition (_linalg_impl.py:388-403: widened exactly, matmul's arithmetic): bf16(1, 2) @ bf16(3, 4)^T = 11): function case linalg.matmul_bf16: array a has dtype 'BF16' (F32 / F64 / I32 / I64)
-    ("linalg.matmul_bf16", "case 0 (the definition (_linalg_impl.py:388-403: widened exactly, matmul's arithmetic): bf16(1, 2) @ bf16(3, 4)^T = 11): function case linalg.matmul_bf16: array a has dtype 'BF16' (F32 / F64 / I32 / I64)"),
-    // LEFT: linalg.dequantize_int15: case 0 (the docstring (_linalg_impl.py:458-468): (hi * 128 + lo) * 2**e: (64*128) 2^-13 = 1.0, (-32*128) 2^-13 = -0.5): function case linalg.dequantize_int15: array hi has dtype 'I8' (F32 / F64 / I32 / I64)
-    ("linalg.dequantize_int15", "case 0 (the docstring (_linalg_impl.py:458-468): (hi * 128 + lo) * 2**e: (64*128) 2^-13 = 1.0, (-32*128) 2^-13 = -0.5): function case linalg.dequantize_int15: array hi has dtype 'I8' (F32 / F64 / I32 / I64)"),
-    // LEFT: linalg_fast.from_bf16: case 0 (core/function_route.mojo _column_refusal (as linalg_fast.to_bf16)): function case linalg_fast.from_bf16: array bits has dtype 'BF16' (F32 / F64 / I32 / I64)
-    ("linalg_fast.from_bf16", "case 0 (core/function_route.mojo _column_refusal (as linalg_fast.to_bf16)): function case linalg_fast.from_bf16: array bits has dtype 'BF16' (F32 / F64 / I32 / I64)"),
-    // LEFT: linalg_fast.matmul_bf16: case 0 (core/function_route.mojo _column_refusal (as linalg_fast.to_bf16)): function case linalg_fast.matmul_bf16: array a has dtype 'BF16' (F32 / F64 / I32 / I64)
-    ("linalg_fast.matmul_bf16", "case 0 (core/function_route.mojo _column_refusal (as linalg_fast.to_bf16)): function case linalg_fast.matmul_bf16: array a has dtype 'BF16' (F32 / F64 / I32 / I64)"),
-    // LEFT: lowbit.unpack: case 0 (bindings/lowbit_weight_pyapi_door.mojo:344-355 with contract L-6 (audit P3-F3a): {'w': Int8Weight(codes [[64, -32]], exponents [-6])} is int8: w = [64, -32] * 2^-6 = [1.0, -0.5]): function case lowbit.unpack: array weights.w has dtype 'I8' (F32 / F64 / I32 / I64)
-    ("lowbit.unpack", "case 0 (bindings/lowbit_weight_pyapi_door.mojo:344-355 with contract L-6 (audit P3-F3a): {'w': Int8Weight(codes [[64, -32]], exponents [-6])} is int8: w = [64, -32] * 2^-6 = [1.0, -0.5]): function case lowbit.unpack: array weights.w has dtype 'I8' (F32 / F64 / I32 / I64)"),
-    // LEFT: lowbit.materialize: case 0 (lowbit.unpack's other name (bindings/mojolearn/lowbit.py:205) with contract L-1 (audit P3-F3a): {'w': BF16Weight([[0x3F80, 0x4000]])} is bfloat16: w = [1.0, 2.0]): function case lowbit.materialize: array weights.w has dtype 'BF16' (F32 / F64 / I32 / I64)
-    ("lowbit.materialize", "case 0 (lowbit.unpack's other name (bindings/mojolearn/lowbit.py:205) with contract L-1 (audit P3-F3a): {'w': BF16Weight([[0x3F80, 0x4000]])} is bfloat16: w = [1.0, 2.0]): function case lowbit.materialize: array weights.w has dtype 'BF16' (F32 / F64 / I32 / I64)"),
-    // LEFT: lowbit.format_of: case 0 (bindings/lowbit_weight_pyapi_door.mojo:234-243 low_formats (audit P3-F3a): a BF16Weight beside a float32 tensor: 'bfloat16'): function case lowbit.format_of: array weights.w has dtype 'BF16' (F32 / F64 / I32 / I64)
-    ("lowbit.format_of", "case 0 (bindings/lowbit_weight_pyapi_door.mojo:234-243 low_formats (audit P3-F3a): a BF16Weight beside a float32 tensor: 'bfloat16'): function case lowbit.format_of: array weights.w has dtype 'BF16' (F32 / F64 / I32 / I64)"),
-    // LEFT: lowbit.format_of: case 1 (bindings/lowbit_weight_pyapi_door.mojo:240-241 (a BF16Weight beside an Int8Weight)): function case lowbit.format_of: array weights.w has dtype 'BF16' (F32 / F64 / I32 / I64)
-    ("lowbit.format_of", "case 1 (bindings/lowbit_weight_pyapi_door.mojo:240-241 (a BF16Weight beside an Int8Weight)): function case lowbit.format_of: array weights.w has dtype 'BF16' (F32 / F64 / I32 / I64)"),
-    // LEFT: lowbit.is_packed: case 0 (bindings/lowbit_weight_pyapi_door.mojo:290-291 low_kind (bfloat16 bits are a BF16Weight: packed)): function case lowbit.is_packed: array value has dtype 'BF16' (F32 / F64 / I32 / I64)
-    ("lowbit.is_packed", "case 0 (bindings/lowbit_weight_pyapi_door.mojo:290-291 low_kind (bfloat16 bits are a BF16Weight: packed)): function case lowbit.is_packed: array value has dtype 'BF16' (F32 / F64 / I32 / I64)"),
-    // LEFT: lowbit.materialize_one: case 0 (contract L-1 (a BF16Weight widened exactly): 0x3F80 1.0, 0x4000 2.0): function case lowbit.materialize_one: array value has dtype 'BF16' (F32 / F64 / I32 / I64)
-    ("lowbit.materialize_one", "case 0 (contract L-1 (a BF16Weight widened exactly): 0x3F80 1.0, 0x4000 2.0): function case lowbit.materialize_one: array value has dtype 'BF16' (F32 / F64 / I32 / I64)"),
-    // LEFT: lowbit.widen_bf16: case 0 (contract L-1: 0xBF80 is -1.0): function case lowbit.widen_bf16: array bits has dtype 'BF16' (F32 / F64 / I32 / I64)
-    ("lowbit.widen_bf16", "case 0 (contract L-1: 0xBF80 is -1.0): function case lowbit.widen_bf16: array bits has dtype 'BF16' (F32 / F64 / I32 / I64)"),
-    // LEFT: lowbit.BF16Weight: case 0 (bindings/lowbit_weight_pyapi_door.mojo:302-318 (the bits kept, the shape of the 2-D bits)): function case lowbit.BF16Weight: array bits has dtype 'BF16' (F32 / F64 / I32 / I64)
-    ("lowbit.BF16Weight", "case 0 (bindings/lowbit_weight_pyapi_door.mojo:302-318 (the bits kept, the shape of the 2-D bits)): function case lowbit.BF16Weight: array bits has dtype 'BF16' (F32 / F64 / I32 / I64)"),
-    // LEFT: lowbit.Int8Weight: case 0 (bindings/lowbit_weight_pyapi_door.mojo:110-115 low_exponents (exponents of another length than the rows)): function case lowbit.Int8Weight: array codes has dtype 'I8' (F32 / F64 / I32 / I64)
-    ("lowbit.Int8Weight", "case 0 (bindings/lowbit_weight_pyapi_door.mojo:110-115 low_exponents (exponents of another length than the rows)): function case lowbit.Int8Weight: array codes has dtype 'I8' (F32 / F64 / I32 / I64)"),
-    // LEFT: mcrisk.simulate_heston: case 0 (definition: with v0 = 0, kappa = theta = xi = 0 and mu = 0 the price stays 1 and the variance 0 ((S, v) per step: shape (1, 3, 2))): function case mcrisk.simulate_heston: expects paths as text, a dtype or a rank above 2, which FnExpect (numbers) does not carry
-    ("mcrisk.simulate_heston", "case 0 (definition: with v0 = 0, kappa = theta = xi = 0 and mu = 0 the price stays 1 and the variance 0 ((S, v) per step: shape (1, 3, 2))): function case mcrisk.simulate_heston: expects paths as text, a dtype or a rank above 2, which FnExpect (numbers) does not carry"),
-    // LEFT: mcrisk.var_es: case 2 (mcrisk/mcrisk_run.mojo:276-278 mcrisk_var_check_rank (bindings/mcrisk_native_door.mojo:452): a rank-3 pnl is refused in the door's words): function case mcrisk.var_es: array pnl has rank 3, which FnArray (rows x cols) does not carry
-    ("mcrisk.var_es", "case 2 (mcrisk/mcrisk_run.mojo:276-278 mcrisk_var_check_rank (bindings/mcrisk_native_door.mojo:452): a rank-3 pnl is refused in the door's words): function case mcrisk.var_es: array pnl has rank 3, which FnArray (rows x cols) does not carry"),
-    // LEFT: medimg.compute_dice: case 0 (MONAI's Dice 2 tp / (|y| + |y_pred|) (medimg/finish.mojo:57-67) of two equal masks [1, 0, 1, 0]: 2 * 2 / 4 = 1): function case medimg.compute_dice: array y_pred has rank 3, which FnArray (rows x cols) does not carry
-    ("medimg.compute_dice", "case 0 (MONAI's Dice 2 tp / (|y| + |y_pred|) (medimg/finish.mojo:57-67) of two equal masks [1, 0, 1, 0]: 2 * 2 / 4 = 1): function case medimg.compute_dice: array y_pred has rank 3, which FnArray (rows x cols) does not carry"),
-    // LEFT: medimg.compute_iou: case 0 (MONAI's IoU tp / (|y| + |y_pred| - tp) (medimg/finish.mojo:71-81): y_pred [1, 1, 0, 0], y [1, 0, 0, 0]: 1 / 2): function case medimg.compute_iou: array y_pred has rank 3, which FnArray (rows x cols) does not carry
-    ("medimg.compute_iou", "case 0 (MONAI's IoU tp / (|y| + |y_pred| - tp) (medimg/finish.mojo:71-81): y_pred [1, 1, 0, 0], y [1, 0, 0, 0]: 1 / 2): function case medimg.compute_iou: array y_pred has rank 3, which FnArray (rows x cols) does not carry"),
-    // LEFT: medimg.get_confusion_matrix: case 0 (the definition (MONAI get_confusion_matrix [tp, fp, tn, fn]): y_pred [1, 1, 0, 0] against y [1, 0, 1, 0] has one of each): function case medimg.get_confusion_matrix: array y_pred has rank 3, which FnArray (rows x cols) does not carry
-    ("medimg.get_confusion_matrix", "case 0 (the definition (MONAI get_confusion_matrix [tp, fp, tn, fn]): y_pred [1, 1, 0, 0] against y [1, 0, 1, 0] has one of each): function case medimg.get_confusion_matrix: array y_pred has rank 3, which FnArray (rows x cols) does not carry"),
-    // LEFT: medimg.compute_volume_similarity: case 0 (SimpleITK VolumeSimilarity with y_pred the source, 2 (|P| - |Y|) / (|P| + |Y|) (medimg/finish.mojo:85-90): |P| 3, |Y| 1: 4 / 4 = 1): function case medimg.compute_volume_similarity: array y_pred has rank 3, which FnArray (rows x cols) does not carry
-    ("medimg.compute_volume_similarity", "case 0 (SimpleITK VolumeSimilarity with y_pred the source, 2 (|P| - |Y|) / (|P| + |Y|) (medimg/finish.mojo:85-90): |P| 3, |Y| 1: 4 / 4 = 1): function case medimg.compute_volume_similarity: array y_pred has rank 3, which FnArray (rows x cols) does not carry"),
-    // LEFT: medimg.compute_hausdorff_distance: case 0 (the definition: two equal surfaces are 0 apart (monai.metrics.compute_hausdorff_distance)): function case medimg.compute_hausdorff_distance: array y_pred has rank 3, which FnArray (rows x cols) does not carry
-    ("medimg.compute_hausdorff_distance", "case 0 (the definition: two equal surfaces are 0 apart (monai.metrics.compute_hausdorff_distance)): function case medimg.compute_hausdorff_distance: array y_pred has rank 3, which FnArray (rows x cols) does not carry"),
-    // LEFT: medimg.compute_hausdorff_distance: case 1 (the definition with ONE spacing number for every spatial axis (bindings/medimg_door.mojo:147-153): spatial (1, 2), y_pred's one voxel at (0, 0), y's at (0, 1); each is its own surface, one step along axis 1 apart, times spacing 2: both directions 2, the distance 2): function case medimg.compute_hausdorff_distance: array y_pred has rank 4, which FnArray (rows x cols) does not carry
-    ("medimg.compute_hausdorff_distance", "case 1 (the definition with ONE spacing number for every spatial axis (bindings/medimg_door.mojo:147-153): spatial (1, 2), y_pred's one voxel at (0, 0), y's at (0, 1); each is its own surface, one step along axis 1 apart, times spacing 2: both directions 2, the distance 2): function case medimg.compute_hausdorff_distance: array y_pred has rank 4, which FnArray (rows x cols) does not carry"),
-    // LEFT: medimg.compute_hausdorff_distance: case 2 (bindings/medimg_door.mojo:154-157: a SEQUENCE of one spacing for two spatial axes is refused (the lane broadcast it as if one number had been given)): function case medimg.compute_hausdorff_distance: array y_pred has rank 4, which FnArray (rows x cols) does not carry
-    ("medimg.compute_hausdorff_distance", "case 2 (bindings/medimg_door.mojo:154-157: a SEQUENCE of one spacing for two spatial axes is refused (the lane broadcast it as if one number had been given)): function case medimg.compute_hausdorff_distance: array y_pred has rank 4, which FnArray (rows x cols) does not carry"),
-    // LEFT: medimg.compute_average_surface_distance: case 0 (the definition: two equal surfaces are 0 apart on average (monai.metrics.compute_average_surface_distance)): function case medimg.compute_average_surface_distance: array y_pred has rank 3, which FnArray (rows x cols) does not carry
-    ("medimg.compute_average_surface_distance", "case 0 (the definition: two equal surfaces are 0 apart on average (monai.metrics.compute_average_surface_distance)): function case medimg.compute_average_surface_distance: array y_pred has rank 3, which FnArray (rows x cols) does not carry"),
-    // LEFT: metrics.classification_report: case 1 (audit-p3-f1b: output_dict=False, the text the door formats (bindings/metrics_exp_cls_door.mojo:615-633: width max(1, 12, 2) = 12, digits 2), from the same values as the output_dict=True case; built in core (core/metrics_fn_cls.mojo `_report`); the `text` expectation is THE ONE LIST 'case text expectations'): 'values'
-    ("metrics.classification_report", "case 1 (audit-p3-f1b: output_dict=False, the text the door formats (bindings/metrics_exp_cls_door.mojo:615-633: width max(1, 12, 2) = 12, digits 2), from the same values as the output_dict=True case; built in core (core/metrics_fn_cls.mojo `_report`); the `text` expectation is THE ONE LIST 'case text expectations'): 'values'"),
-    // LEFT: model_selection.train_test_split: case 0 (checks/oracle_fixtures/model_selection/train_test_split.oracle case real_test (N 37, test_size 0.3: n_train 25, n_test 12) and bindings/msel_split_door.mojo:1489-1493 (shuffle=False: the leading rows train, the next rows test)): function case model_selection.train_test_split: expects arrays_train_0 as text, a dtype or a rank above 2, which FnExpect (numbers) does not carry
-    ("model_selection.train_test_split", "case 0 (checks/oracle_fixtures/model_selection/train_test_split.oracle case real_test (N 37, test_size 0.3: n_train 25, n_test 12) and bindings/msel_split_door.mojo:1489-1493 (shuffle=False: the leading rows train, the next rows test)): function case model_selection.train_test_split: expects arrays_train_0 as text, a dtype or a rank above 2, which FnExpect (numbers) does not carry"),
-    // LEFT: model_selection.train_test_split: case 3 (bindings/msel_split_door.mojo:1489-1493 (shuffle=False: the leading n_train rows, then n_test; an int test_size is the row count, core/msel_split_plan_run.mojo:1265-1272; audit p3-f8: y's pieces with X's rows)): function case model_selection.train_test_split: expects arrays_train_0 as text, a dtype or a rank above 2, which FnExpect (numbers) does not carry
-    ("model_selection.train_test_split", "case 3 (bindings/msel_split_door.mojo:1489-1493 (shuffle=False: the leading n_train rows, then n_test; an int test_size is the row count, core/msel_split_plan_run.mojo:1265-1272; audit p3-f8: y's pieces with X's rows)): function case model_selection.train_test_split: expects arrays_train_0 as text, a dtype or a rank above 2, which FnExpect (numbers) does not carry"),
-    // LEFT: neuralops.spectral_conv1d: case 0 (SpectralConv's definition with one mode: the weight [1 + 0i] keeps the mean of x [1, 3]: rfft = [4, -2], kept [4, 0], irfft([4, 0], 2) = [2, 2]): function case neuralops.spectral_conv1d: array x has rank 3, which FnArray (rows x cols) does not carry
-    ("neuralops.spectral_conv1d", "case 0 (SpectralConv's definition with one mode: the weight [1 + 0i] keeps the mean of x [1, 3]: rfft = [4, -2], kept [4, 0], irfft([4, 0], 2) = [2, 2]): function case neuralops.spectral_conv1d: array x has rank 3, which FnArray (rows x cols) does not carry"),
-    // LEFT: neuralops.spectral_conv1d_backward: case 0 (bindings/neuralops_door.mojo:885-888 (grad_out of another shape)): function case neuralops.spectral_conv1d_backward: array grad_out has rank 3, which FnArray (rows x cols) does not carry
-    ("neuralops.spectral_conv1d_backward", "case 0 (bindings/neuralops_door.mojo:885-888 (grad_out of another shape)): function case neuralops.spectral_conv1d_backward: array grad_out has rank 3, which FnArray (rows x cols) does not carry"),
-    // LEFT: optimize.solve_qp: case 2 (the door's batch rule (bindings/optimize_door.mojo:194-207): P (1, 2, 2) is a batch of one: x (1, 2); P = I, q = (-1, -2), no A: x = -q = (1, 2)): function case optimize.solve_qp: array P has rank 3, which FnArray (rows x cols) does not carry
-    ("optimize.solve_qp", "case 2 (the door's batch rule (bindings/optimize_door.mojo:194-207): P (1, 2, 2) is a batch of one: x (1, 2); P = I, q = (-1, -2), no A: x = -q = (1, 2)): function case optimize.solve_qp: array P has rank 3, which FnArray (rows x cols) does not carry"),
-    // LEFT: pde.heat: case 3 (pde/pde_run.mojo:128-138 pde_check_shape (bindings/pde_door.mojo:234 _field, min 3 points): a 3-D field with an axis of 1 point is refused in Python's words (the old C form read it as 2-D)): function case pde.heat: array u0 has rank 3, which FnArray (rows x cols) does not carry
-    ("pde.heat", "case 3 (pde/pde_run.mojo:128-138 pde_check_shape (bindings/pde_door.mojo:234 _field, min 3 points): a 3-D field with an axis of 1 point is refused in Python's words (the old C form read it as 2-D)): function case pde.heat: array u0 has rank 3, which FnArray (rows x cols) does not carry"),
-    // LEFT: pharmacometrics.simulate: case 4 (bindings/pkpd_native_door.mojo:611-614 (a term's index count, from the caller's stated term shape: michaelis_menten takes 1 index, 2 given)): function case pharmacometrics.simulate: value terms: the stated value None is no list of texts
-    ("pharmacometrics.simulate", "case 4 (bindings/pkpd_native_door.mojo:611-614 (a term's index count, from the caller's stated term shape: michaelis_menten takes 1 index, 2 given)): function case pharmacometrics.simulate: value terms: the stated value None is no list of texts"),
-    // LEFT: portfolio.min_variance: case 2 (the door's batch rule (bindings/optimize_door.mojo:194-207 _batched): cov (1, 2, 2) is a batch of ONE, answered with the batch axis: weights (1, 2) [[0.8, 0.2]], status_val (1,)): function case portfolio.min_variance: array cov has rank 3, which FnArray (rows x cols) does not carry
-    ("portfolio.min_variance", "case 2 (the door's batch rule (bindings/optimize_door.mojo:194-207 _batched): cov (1, 2, 2) is a batch of ONE, answered with the batch axis: weights (1, 2) [[0.8, 0.2]], status_val (1,)): function case portfolio.min_variance: array cov has rank 3, which FnArray (rows x cols) does not carry"),
-    // LEFT: portfolio.risk_parity: case 1 (core/opt_batch_run.mojo opt_admit_shape (the door's _opt_admit, bindings/optimize_door.mojo:162-164): a rank-4 cov is refused in its words): function case portfolio.risk_parity: array cov has rank 4, which FnArray (rows x cols) does not carry
-    ("portfolio.risk_parity", "case 1 (core/opt_batch_run.mojo opt_admit_shape (the door's _opt_admit, bindings/optimize_door.mojo:162-164): a rank-4 cov is refused in its words): function case portfolio.risk_parity: array cov has rank 4, which FnArray (rows x cols) does not carry"),
-    // LEFT: f_classif: case 0 (audit-p3-f2a: the f_classif case above with TEXT labels (F6b S-TEXT array: 4 values 'a', 'a', 'b', 'b', 8 bytes with their NULs): the classes in code-point order give the same groups, so F = 8 and p = 1 - sqrt(8 / 10)): function case f_classif: array y has dtype 'TEXT' (F32 / F64 / I32 / I64)
-    ("f_classif", "case 0 (audit-p3-f2a: the f_classif case above with TEXT labels (F6b S-TEXT array: 4 values 'a', 'a', 'b', 'b', 8 bytes with their NULs): the classes in code-point order give the same groups, so F = 8 and p = 1 - sqrt(8 / 10)): function case f_classif: array y has dtype 'TEXT' (F32 / F64 / I32 / I64)"),
-    // LEFT: signal.get_window: case 1 (the definition: Kaiser's window with beta 0 is I0(0) / I0(0) = 1 everywhere; Python's ('kaiser', 0.0) as the one tuple form, a TEXT LIST (audit P3-F4: the lane's comma text is gone; the old entry reads 'kaiser\u001f0.0' as one unknown name)): function case signal.get_window: value window: the stated value None is no list of texts
-    ("signal.get_window", "case 1 (the definition: Kaiser's window with beta 0 is I0(0) / I0(0) = 1 everywhere; Python's ('kaiser', 0.0) as the one tuple form, a TEXT LIST (audit P3-F4: the lane's comma text is gone; the old entry reads 'kaiser\\u001f0.0' as one unknown name)): function case signal.get_window: value window: the stated value None is no list of texts"),
-    // LEFT: signal.get_window: case 2 (bindings/signal_door.mojo:752-798 `_window_spec`: ('tukey', 0.5) of length 5, sym=False (fftbins True: the periodic window = the first 5 of the symmetric 6-point Tukey): scipy tukey(6, 0.5) = [0, 0.9045084972, 1, 1, 0.9045084972, 0] -> [0, 0.9045084972, 1, 1, 0.9045084972] (width = alpha (M - 1) / 2 = 1.25; w[1] = 0.5 (1 + cos(pi (-1 + 2 * 1 / (0.5 * 5)))) = 0.5 (1 + cos(-0.2 pi)))): function case signal.get_window: value window: the stated value None is no list of texts
-    ("signal.get_window", "case 2 (bindings/signal_door.mojo:752-798 `_window_spec`: ('tukey', 0.5) of length 5, sym=False (fftbins True: the periodic window = the first 5 of the symmetric 6-point Tukey): scipy tukey(6, 0.5) = [0, 0.9045084972, 1, 1, 0.9045084972, 0] -> [0, 0.9045084972, 1, 1, 0.9045084972] (width = alpha (M - 1) / 2 = 1.25; w[1] = 0.5 (1 + cos(pi (-1 + 2 * 1 / (0.5 * 5)))) = 0.5 (1 + cos(-0.2 pi)))): function case signal.get_window: value window: the stated value None is no list of texts"),
-    // LEFT: signal.butter: case 1 (the same filter as zpk (scipy.signal.butter -> bilinear_zpk, fs = 2): analog prototype pole -1 warped to -4 (4 tan(pi 0.5 / 2)), gain 4; bilinear: p = (4 + (-4)) / (4 - (-4)) = 0, one zero at -1, k = 4 / (4 + 4) = 0.5. Python returns z = [(-1+0j)], p = [0j] (lists of complex: complex128 fields, read as (re, im) float64 parts), k = 0.5): function case signal.butter: expects z as text, a dtype or a rank above 2, which FnExpect (numbers) does not carry
-    ("signal.butter", "case 1 (the same filter as zpk (scipy.signal.butter -> bilinear_zpk, fs = 2): analog prototype pole -1 warped to -4 (4 tan(pi 0.5 / 2)), gain 4; bilinear: p = (4 + (-4)) / (4 - (-4)) = 0, one zero at -1, k = 4 / (4 + 4) = 0.5. Python returns z = [(-1+0j)], p = [0j] (lists of complex: complex128 fields, read as (re, im) float64 parts), k = 0.5): function case signal.butter: expects z as text, a dtype or a rank above 2, which FnExpect (numbers) does not carry"),
-    // LEFT: signal.stft: case 1 (the definition (scipy.signal.stft, scaling 'spectrum' = 1 / sum(w)): x = ones(4), boxcar, nperseg 4, noverlap 0, boundary None, padded False: one segment, rfft = [4, 0, 0], scaled by 1 / 4 = [1, 0, 0]; f = rfftfreq(4) = [0, 0.25, 0.5]; t = [nperseg / 2] / fs = [2]. Zxx is complex64 (Python's dtype; the lane returned float32 pairs), read as its (re, im) parts): function case signal.stft: expects Zxx as text, a dtype or a rank above 2, which FnExpect (numbers) does not carry
-    ("signal.stft", "case 1 (the definition (scipy.signal.stft, scaling 'spectrum' = 1 / sum(w)): x = ones(4), boxcar, nperseg 4, noverlap 0, boundary None, padded False: one segment, rfft = [4, 0, 0], scaled by 1 / 4 = [1, 0, 0]; f = rfftfreq(4) = [0, 0.25, 0.5]; t = [nperseg / 2] / fs = [2]. Zxx is complex64 (Python's dtype; the lane returned float32 pairs), read as its (re, im) parts): function case signal.stft: expects Zxx as text, a dtype or a rank above 2, which FnExpect (numbers) does not carry"),
-    // LEFT: signal.csd: case 1 (the definition (scipy.signal.csd, scaling 'spectrum' = 1 / sum(w)^2, detrend False): x = y = ones(4), boxcar, nperseg 4 (noverlap 2: one segment, (4 - 2) // 2): conj(X) Y / 16 = [16, 0, 0] / 16; the one-sided doubling of bins 1 .. -2 (even nfft) leaves [1, 0, 0]; Pxy complex64 (Python's), read as (re, im) parts): function case signal.csd: expects Pxy as text, a dtype or a rank above 2, which FnExpect (numbers) does not carry
-    ("signal.csd", "case 1 (the definition (scipy.signal.csd, scaling 'spectrum' = 1 / sum(w)^2, detrend False): x = y = ones(4), boxcar, nperseg 4 (noverlap 2: one segment, (4 - 2) // 2): conj(X) Y / 16 = [16, 0, 0] / 16; the one-sided doubling of bins 1 .. -2 (even nfft) leaves [1, 0, 0]; Pxy complex64 (Python's), read as (re, im) parts): function case signal.csd: expects Pxy as text, a dtype or a rank above 2, which FnExpect (numbers) does not carry"),
-    // LEFT: signal.csd_array_multitaper: case 0 (MNE _prepare_csd_array: tmax <= tmin is refused in its words before any spectrum): function case signal.csd_array_multitaper: array X has rank 3, which FnArray (rows x cols) does not carry
-    ("signal.csd_array_multitaper", "case 0 (MNE _prepare_csd_array: tmax <= tmin is refused in its words before any spectrum): function case signal.csd_array_multitaper: array X has rank 3, which FnArray (rows x cols) does not carry"),
-    // LEFT: signal.csd_array_multitaper: case 1 (numpy's rfft refusal of n_fft < 1 (its words), reached after the window): function case signal.csd_array_multitaper: array X has rank 3, which FnArray (rows x cols) does not carry
-    ("signal.csd_array_multitaper", "case 1 (numpy's rfft refusal of n_fft < 1 (its words), reached after the window): function case signal.csd_array_multitaper: array X has rank 3, which FnArray (rows x cols) does not carry"),
-    // LEFT: signal.tfr_array_multitaper: case 0 (MNE _compute_tfr: freqs above sfreq / 2 are refused, its words with one decimal (sfreq 100: 50.0 Hz; freqs.max() 60.0)): function case signal.tfr_array_multitaper: array data has rank 3, which FnArray (rows x cols) does not carry
-    ("signal.tfr_array_multitaper", "case 0 (MNE _compute_tfr: freqs above sfreq / 2 are refused, its words with one decimal (sfreq 100: 50.0 Hz; freqs.max() 60.0)): function case signal.tfr_array_multitaper: array data has rank 3, which FnArray (rows x cols) does not carry"),
-    // LEFT: signal.tfr_array_multitaper: case 1 (MNE _make_dpss: time_bandwidth < 2 is refused in its words): function case signal.tfr_array_multitaper: array data has rank 3, which FnArray (rows x cols) does not carry
-    ("signal.tfr_array_multitaper", "case 1 (MNE _make_dpss: time_bandwidth < 2 is refused in its words): function case signal.tfr_array_multitaper: array data has rank 3, which FnArray (rows x cols) does not carry"),
-    // LEFT: signal.covariances: case 0 (derivation (pyriemann covariance_scm: X X' / T): one epoch, ch0 = [1,-1,1,-1], ch1 = [1,1,-1,-1] (orthogonal, |ch|^2 = 4): [[4, 0], [0, 4]] / 4 = I): function case signal.covariances: array X has rank 3, which FnArray (rows x cols) does not carry
-    ("signal.covariances", "case 0 (derivation (pyriemann covariance_scm: X X' / T): one epoch, ch0 = [1,-1,1,-1], ch1 = [1,1,-1,-1] (orthogonal, |ch|^2 = 4): [[4, 0], [0, 4]] / 4 = I): function case signal.covariances: array X has rank 3, which FnArray (rows x cols) does not carry"),
-    // LEFT: signal.covariances: case 1 (derivation (np.cov: centred (both channels have mean 0), divisor T - 1 = 3): [[4, 0], [0, 4]] / 3): function case signal.covariances: array X has rank 3, which FnArray (rows x cols) does not carry
-    ("signal.covariances", "case 1 (derivation (np.cov: centred (both channels have mean 0), divisor T - 1 = 3): [[4, 0], [0, 4]] / 3): function case signal.covariances: array X has rank 3, which FnArray (rows x cols) does not carry"),
-    // LEFT: signal.covariances: case 2 (derivation (np.corrcoef): C_ab / sqrt(C_aa C_bb) of a diagonal covariance with equal diagonal: I): function case signal.covariances: array X has rank 3, which FnArray (rows x cols) does not carry
-    ("signal.covariances", "case 2 (derivation (np.corrcoef): C_ab / sqrt(C_aa C_bb) of a diagonal covariance with equal diagonal: I): function case signal.covariances: array X has rank 3, which FnArray (rows x cols) does not carry"),
-    // LEFT: signal.covariances: case 3 (the schema's refusal of an estimator Mojolearn does not serve yet (core/schema/functions/signal_cross.json covariances.estimator.refused)): function case signal.covariances: array X has rank 3, which FnArray (rows x cols) does not carry
-    ("signal.covariances", "case 3 (the schema's refusal of an estimator Mojolearn does not serve yet (core/schema/functions/signal_cross.json covariances.estimator.refused)): function case signal.covariances: array X has rank 3, which FnArray (rows x cols) does not carry"),
+    // LEFT: linalg.from_bf16: case 0 (contract L-1: bits shifted up 16, exact: 0x3F80 1.0, 0x4040 3.0, 0xC000 -2.0): function case linalg.from_bf16: array bits has dtype 'BF16' (the Rust case form takes C128 / C64 / F32 / F64 / I32 / I64 / I8 / TEXT / U32 / U8)
+    ("linalg.from_bf16", "case 0 (contract L-1: bits shifted up 16, exact: 0x3F80 1.0, 0x4040 3.0, 0xC000 -2.0): function case linalg.from_bf16: array bits has dtype 'BF16' (the Rust case form takes C128 / C64 / F32 / F64 / I32 / I64 / I8 / TEXT / U32 / U8)"),
+    // LEFT: linalg.matmul_bf16: case 0 (the definition (_linalg_impl.py:388-403: widened exactly, matmul's arithmetic): bf16(1, 2) @ bf16(3, 4)^T = 11): function case linalg.matmul_bf16: array a has dtype 'BF16' (the Rust case form takes C128 / C64 / F32 / F64 / I32 / I64 / I8 / TEXT / U32 / U8)
+    ("linalg.matmul_bf16", "case 0 (the definition (_linalg_impl.py:388-403: widened exactly, matmul's arithmetic): bf16(1, 2) @ bf16(3, 4)^T = 11): function case linalg.matmul_bf16: array a has dtype 'BF16' (the Rust case form takes C128 / C64 / F32 / F64 / I32 / I64 / I8 / TEXT / U32 / U8)"),
+    // LEFT: linalg_fast.from_bf16: case 0 (core/function_route.mojo _column_refusal (as linalg_fast.to_bf16)): function case linalg_fast.from_bf16: array bits has dtype 'BF16' (the Rust case form takes C128 / C64 / F32 / F64 / I32 / I64 / I8 / TEXT / U32 / U8)
+    ("linalg_fast.from_bf16", "case 0 (core/function_route.mojo _column_refusal (as linalg_fast.to_bf16)): function case linalg_fast.from_bf16: array bits has dtype 'BF16' (the Rust case form takes C128 / C64 / F32 / F64 / I32 / I64 / I8 / TEXT / U32 / U8)"),
+    // LEFT: linalg_fast.matmul_bf16: case 0 (core/function_route.mojo _column_refusal (as linalg_fast.to_bf16)): function case linalg_fast.matmul_bf16: array a has dtype 'BF16' (the Rust case form takes C128 / C64 / F32 / F64 / I32 / I64 / I8 / TEXT / U32 / U8)
+    ("linalg_fast.matmul_bf16", "case 0 (core/function_route.mojo _column_refusal (as linalg_fast.to_bf16)): function case linalg_fast.matmul_bf16: array a has dtype 'BF16' (the Rust case form takes C128 / C64 / F32 / F64 / I32 / I64 / I8 / TEXT / U32 / U8)"),
+    // LEFT: lowbit.materialize: case 0 (lowbit.unpack's other name (bindings/mojolearn/lowbit.py:205) with contract L-1 (audit P3-F3a): {'w': BF16Weight([[0x3F80, 0x4000]])} is bfloat16: w = [1.0, 2.0]): function case lowbit.materialize: array weights.w has dtype 'BF16' (the Rust case form takes C128 / C64 / F32 / F64 / I32 / I64 / I8 / TEXT / U32 / U8)
+    ("lowbit.materialize", "case 0 (lowbit.unpack's other name (bindings/mojolearn/lowbit.py:205) with contract L-1 (audit P3-F3a): {'w': BF16Weight([[0x3F80, 0x4000]])} is bfloat16: w = [1.0, 2.0]): function case lowbit.materialize: array weights.w has dtype 'BF16' (the Rust case form takes C128 / C64 / F32 / F64 / I32 / I64 / I8 / TEXT / U32 / U8)"),
+    // LEFT: lowbit.format_of: case 0 (bindings/lowbit_weight_pyapi_door.mojo:234-243 low_formats (audit P3-F3a): a BF16Weight beside a float32 tensor: 'bfloat16'): function case lowbit.format_of: array weights.w has dtype 'BF16' (the Rust case form takes C128 / C64 / F32 / F64 / I32 / I64 / I8 / TEXT / U32 / U8)
+    ("lowbit.format_of", "case 0 (bindings/lowbit_weight_pyapi_door.mojo:234-243 low_formats (audit P3-F3a): a BF16Weight beside a float32 tensor: 'bfloat16'): function case lowbit.format_of: array weights.w has dtype 'BF16' (the Rust case form takes C128 / C64 / F32 / F64 / I32 / I64 / I8 / TEXT / U32 / U8)"),
+    // LEFT: lowbit.format_of: case 1 (bindings/lowbit_weight_pyapi_door.mojo:240-241 (a BF16Weight beside an Int8Weight)): function case lowbit.format_of: array weights.w has dtype 'BF16' (the Rust case form takes C128 / C64 / F32 / F64 / I32 / I64 / I8 / TEXT / U32 / U8)
+    ("lowbit.format_of", "case 1 (bindings/lowbit_weight_pyapi_door.mojo:240-241 (a BF16Weight beside an Int8Weight)): function case lowbit.format_of: array weights.w has dtype 'BF16' (the Rust case form takes C128 / C64 / F32 / F64 / I32 / I64 / I8 / TEXT / U32 / U8)"),
+    // LEFT: lowbit.is_packed: case 0 (bindings/lowbit_weight_pyapi_door.mojo:290-291 low_kind (bfloat16 bits are a BF16Weight: packed)): function case lowbit.is_packed: array value has dtype 'BF16' (the Rust case form takes C128 / C64 / F32 / F64 / I32 / I64 / I8 / TEXT / U32 / U8)
+    ("lowbit.is_packed", "case 0 (bindings/lowbit_weight_pyapi_door.mojo:290-291 low_kind (bfloat16 bits are a BF16Weight: packed)): function case lowbit.is_packed: array value has dtype 'BF16' (the Rust case form takes C128 / C64 / F32 / F64 / I32 / I64 / I8 / TEXT / U32 / U8)"),
+    // LEFT: lowbit.materialize_one: case 0 (contract L-1 (a BF16Weight widened exactly): 0x3F80 1.0, 0x4000 2.0): function case lowbit.materialize_one: array value has dtype 'BF16' (the Rust case form takes C128 / C64 / F32 / F64 / I32 / I64 / I8 / TEXT / U32 / U8)
+    ("lowbit.materialize_one", "case 0 (contract L-1 (a BF16Weight widened exactly): 0x3F80 1.0, 0x4000 2.0): function case lowbit.materialize_one: array value has dtype 'BF16' (the Rust case form takes C128 / C64 / F32 / F64 / I32 / I64 / I8 / TEXT / U32 / U8)"),
+    // LEFT: lowbit.widen_bf16: case 0 (contract L-1: 0xBF80 is -1.0): function case lowbit.widen_bf16: array bits has dtype 'BF16' (the Rust case form takes C128 / C64 / F32 / F64 / I32 / I64 / I8 / TEXT / U32 / U8)
+    ("lowbit.widen_bf16", "case 0 (contract L-1: 0xBF80 is -1.0): function case lowbit.widen_bf16: array bits has dtype 'BF16' (the Rust case form takes C128 / C64 / F32 / F64 / I32 / I64 / I8 / TEXT / U32 / U8)"),
+    // LEFT: lowbit.BF16Weight: case 0 (bindings/lowbit_weight_pyapi_door.mojo:302-318 (the bits kept, the shape of the 2-D bits)): function case lowbit.BF16Weight: array bits has dtype 'BF16' (the Rust case form takes C128 / C64 / F32 / F64 / I32 / I64 / I8 / TEXT / U32 / U8)
+    ("lowbit.BF16Weight", "case 0 (bindings/lowbit_weight_pyapi_door.mojo:302-318 (the bits kept, the shape of the 2-D bits)): function case lowbit.BF16Weight: array bits has dtype 'BF16' (the Rust case form takes C128 / C64 / F32 / F64 / I32 / I64 / I8 / TEXT / U32 / U8)"),
 ];

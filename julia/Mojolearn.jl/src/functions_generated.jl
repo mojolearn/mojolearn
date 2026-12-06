@@ -7,50 +7,13 @@
 #   host_model: C path: NotImplementedError: mojolearn core C API: host_model, host_predict and host_predict_proba read a saved model file through the core's archive load (mojolearn_model_load, lane S1), which this library does not serve yet; a C caller loads the file's bytes with mojolearn_model_load(bytes, length, MOJOLEARN_DEVICE_CPU, ...) on the CPU library once it does
 #   host_predict: C path: NotImplementedError: mojolearn core C API: host_model, host_predict and host_predict_proba read a saved model file through the core's archive load (mojolearn_model_load, lane S1), which this library does not serve yet; a C caller loads the file's bytes with mojolearn_model_load(bytes, length, MOJOLEARN_DEVICE_CPU, ...) on the CPU library once it does
 #   host_predict_proba: C path: NotImplementedError: mojolearn core C API: host_model, host_predict and host_predict_proba read a saved model file through the core's archive load (mojolearn_model_load, lane S1), which this library does not serve yet; a C caller loads the file's bytes with mojolearn_model_load(bytes, length, MOJOLEARN_DEVICE_CPU, ...) on the CPU library once it does
-#   linalg.matmul.a: LEFT: BF16: Julia's Base has no bfloat16 type; the other dtypes of a are passed
-#   linalg.matmul.b: LEFT: BF16: Julia's Base has no bfloat16 type; the other dtypes of b are passed
-#   linalg.from_bf16.bits: LEFT: BF16: Julia's Base has no bfloat16 type; the other dtypes of bits are passed
-#   linalg.quantize_int8.x: LEFT: BF16: Julia's Base has no bfloat16 type; the other dtypes of x are passed
-#   linalg.matmul_bf16.a: LEFT: BF16: Julia's Base has no bfloat16 type; the other dtypes of a are passed
-#   linalg.matmul_bf16.b: LEFT: BF16: Julia's Base has no bfloat16 type; the other dtypes of b are passed
-#   linalg.matmul_int8.a: LEFT: BF16: Julia's Base has no bfloat16 type; the other dtypes of a are passed
 #   linalg.matmul_int8.a_exponents: LEFT: a C-only part of a: Julia passes a whole and the core reads no separate a_exponents from Julia
-#   linalg.matmul_int8.b: LEFT: BF16: Julia's Base has no bfloat16 type; the other dtypes of b are passed
 #   linalg.matmul_int8.b_exponents: LEFT: a C-only part of b: Julia passes b whole and the core reads no separate b_exponents from Julia
-#   linalg.quantize_int15.x: LEFT: BF16: Julia's Base has no bfloat16 type; the other dtypes of x are passed
-#   linalg.matmul_int15.a: LEFT: BF16: Julia's Base has no bfloat16 type; the other dtypes of a are passed
 #   linalg.matmul_int15.a_lo: LEFT: a C-only part of a: Julia passes a whole and the core reads no separate a_lo from Julia
 #   linalg.matmul_int15.a_exponents: LEFT: a C-only part of a: Julia passes a whole and the core reads no separate a_exponents from Julia
-#   linalg.matmul_int15.b: LEFT: BF16: Julia's Base has no bfloat16 type; the other dtypes of b are passed
 #   linalg.matmul_int15.b_lo: LEFT: a C-only part of b: Julia passes b whole and the core reads no separate b_lo from Julia
 #   linalg.matmul_int15.b_exponents: LEFT: a C-only part of b: Julia passes b whole and the core reads no separate b_exponents from Julia
-#   linalg.qr.a: LEFT: BF16: Julia's Base has no bfloat16 type; the other dtypes of a are passed
-#   linalg.eigh.a: LEFT: BF16: Julia's Base has no bfloat16 type; the other dtypes of a are passed
-#   linalg.svdvals.a: LEFT: BF16: Julia's Base has no bfloat16 type; the other dtypes of a are passed
-#   linalg.svd.a: LEFT: BF16: Julia's Base has no bfloat16 type; the other dtypes of a are passed
-#   linalg_fast.matmul_fused.a: LEFT: BF16: Julia's Base has no bfloat16 type; the other dtypes of a are passed
-#   linalg_fast.matmul_fused.b: LEFT: BF16: Julia's Base has no bfloat16 type; the other dtypes of b are passed
-#   linalg_fast.matmul_fused.bias: LEFT: BF16: Julia's Base has no bfloat16 type; the other dtypes of bias are passed
-#   linalg_fast.matmul_fused.residual: LEFT: BF16: Julia's Base has no bfloat16 type; the other dtypes of residual are passed
-#   linalg_fast.to_bf16.x: LEFT: BF16: Julia's Base has no bfloat16 type; the other dtypes of x are passed
-#   linalg_fast.from_bf16.bits: LEFT: BF16: Julia's Base has no bfloat16 type; the other dtypes of bits are passed
-#   linalg_fast.matmul_bf16.a: LEFT: BF16: Julia's Base has no bfloat16 type; the other dtypes of a are passed
-#   linalg_fast.matmul_bf16.b: LEFT: BF16: Julia's Base has no bfloat16 type; the other dtypes of b are passed
-#   matmul.a: LEFT: BF16: Julia's Base has no bfloat16 type; the other dtypes of a are passed
-#   matmul.b: LEFT: BF16: Julia's Base has no bfloat16 type; the other dtypes of b are passed
-#   lowbit.pack.weights: LEFT: BF16: Julia's Base has no bfloat16 type; the other dtypes of weights are passed
-#   lowbit.unpack.weights: LEFT: BF16: Julia's Base has no bfloat16 type; the other dtypes of weights are passed
-#   lowbit.materialize.weights: LEFT: BF16: Julia's Base has no bfloat16 type; the other dtypes of weights are passed
-#   lowbit.format_of.weights: LEFT: BF16: Julia's Base has no bfloat16 type; the other dtypes of weights are passed
-#   lowbit.is_packed.value: LEFT: BF16: Julia's Base has no bfloat16 type; the other dtypes of value are passed
-#   lowbit.pack_one.value: LEFT: BF16: Julia's Base has no bfloat16 type; the other dtypes of value are passed
-#   lowbit.materialize_one.value: LEFT: BF16: Julia's Base has no bfloat16 type; the other dtypes of value are passed
 #   lowbit.materialize_one.value_exponents: LEFT: a C-only part of value: Julia passes value whole and the core reads no separate value_exponents from Julia
-#   lowbit.materialize_one.value_exponents: LEFT: BF16: Julia's Base has no bfloat16 type; the other dtypes of value_exponents are passed
-#   lowbit.widen_bf16.bits: LEFT: BF16: Julia's Base has no bfloat16 type; the other dtypes of bits are passed
-#   lowbit.BF16Weight.bits: LEFT: BF16: Julia's Base has no bfloat16 type; the other dtypes of bits are passed
-#   lowbit.Int8Weight.codes: LEFT: BF16: Julia's Base has no bfloat16 type; the other dtypes of codes are passed
-#   lowbit.Int8Weight.exponents: LEFT: BF16: Julia's Base has no bfloat16 type; the other dtypes of exponents are passed
 #   pharmacometrics.simulate.term_shapes: LEFT: a C-only part of terms: Julia passes terms whole and the core reads no separate term_shapes from Julia
 #   pharmacometrics.simulate.term_indices: LEFT: a C-only part of terms: Julia passes terms whole and the core reads no separate term_indices from Julia
 #   pharmacometrics.simulate.term_values: LEFT: a C-only part of terms: Julia passes terms whole and the core reads no separate term_values from Julia
