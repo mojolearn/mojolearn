@@ -2111,3 +2111,31 @@ and prep.json, call_option only in sequence.json and neighbors.json).
 | positional order | the manifest's method `"positional"` (gen_member_schema.py `positional_order`: X, y (Python's ignored y=None named, for fit, partial_fit and score; not for a SCORE query: GaussianMixture.bic(X) / aic(X)), classes, the rest); checked against every served method's Python signature (lane AUDIT-W1B); PLSCanonical / CCA name it Y in Python (`_PLS.fit(X, Y)`), the manifest keeps the input's name y |
 | function conformance | capi/tests/function_conformance.json: each function's cases INLINE (values, arrays as data, expectations; `case_elements_max` 4096), `source` its provenance; tools/ops/gen_adapters.py hands it to every template whose render takes `function_conformance` |
 
+### 9.8 ABI 10: THE WAVE-1 WIRING (lane W1C-CAPI with W1C-GEN and W1C-CORE, 2026-12-06)
+
+One bump (capi/capi_abi.mojo CAPI_ABI_VERSION 10, capi/mojolearn_core.h MOJOLEARN_CORE_ABI_VERSION 10): ABI 9 had
+been built, so the new entries and the amended meanings take a number. Every ABI 9 signature is kept. The
+orchestrator's decisions (a)-(l) of ~/mojolearn-evidence/briefs-20261206/w1c-common.md bind it; the three lanes'
+names are in ~/mojolearn-evidence/briefs-20261206/wiring-contracts.md.
+
+| what | the contract (file) |
+|---|---|
+| version | `mojolearn_core_version(buf, cap, *length)`: core/member_schema_table.mojo SCHEMA_PACKAGE_VERSION (generated from the package's version file) |
+| digests (M-DIGEST) | `mojolearn_member_digest` / `mojolearn_member_training_digest`: ONE rule in core (core/member_digest.mojo), not the Python package's digest_ value; served for every estimator made by name; refused for a FAST library and a raw state |
+| what a state runs on (F9) | `mojolearn_member_used(family, state, *device, *vendor, *mode)`: the state's route record (core/member_used.mojo); numeric_mode_used / vendor_used in every adapter |
+| model files (S1) | `mojolearn_model_save` (the sizing call builds the file ONCE and keeps it on the state's record, `save_bytes`; the copy call takes it), `mojolearn_model_load` (the one load tail: construction by name, imports, labels; decision (k): the one way a saved model reaches the core, HostForest's file included), `mojolearn_model_format` |
+| clone (decision (e)) | `mojolearn_estimator_clone(state, *family, *clone)`: core/member_host_door.mojo `member_host_clone` (an unfitted state of the record's named values) |
+| refit sizing (decision (e)) | MOJOLEARN_SIZE_FIT_OUTPUT (bit 48) in `mojolearn_member_outputs`' flags: a fit output sized from the settings and THIS input (`member_host_fit_outputs_sized`), fitted or not; the R glue asks with it |
+| attribute shape (decision (f)) | `mojolearn_estimator_attribute_shape(estimator, state, attribute, *rank, extents[3])` (`schema_attribute_shape`); attribute_info answers rank -2 for an attribute whose rank a setting decides (`rank_at`) |
+| handle-valued attributes (decision (d)) | `mojolearn_estimator_result(state, name, *result)`: a RESULT whose field `name` is int64 NEW state handle(s) the caller frees and "family"; attribute source SCHEMA_ATTR_STATE 21, `member_host_attribute_state` (e1c's best_estimator_ form; GP kernel_ and a META's estimators_ when their members export their spec words) |
+| get_params' elements | `mojolearn_estimator_get_param_items(state, key, numbers, cap, integers, cap, texts_buf, cap, *count, *texts_length)` (a2-go SHARED NEED 1) |
+| value kinds (decision (c)) | MOJOLEARN_VALUE_INTEGERS 11 (integers[i] count, numbers[i] columns, tuples[i] int64 elements: decoded into NUMBERS / ARRAY with `SchemaValue.exact`) and MOJOLEARN_VALUE_TEXTS 12 (integers[i] count, texts[i] NUL-ended values back to back: TEXT with `SchemaValue.texts`); a TEXT rank-1 array of labels to a function |
+| sparse X (decision (g)) | `mojolearn_sparse` (12 words) of docs/plans/C_LIBRARY_SPARSE_INPUT.md 2.1 with MOJOLEARN_LAYOUT_SPARSE 1024, MOJOLEARN_SPARSE_*, and MOJOLEARN_INPUT_SPARSE **4096** (2048 is MOJOLEARN_INPUT_Y_OPTIONAL); lands only together with `member_host_cast`'s passthrough (W1C-CORE) |
+| set_params on a fitted state | the fit is CARRIED into the remade state (export by index, import, the labels and fitted shape kept), so predict answers and partial_fit / warm start continue; a member that refuses the carry refuses set_params in words and the state is unchanged; GBDT's other-library names mapped first (`member_host_names`); a spec state refused (`member_host_set_params_refusal`) |
+| FIT with a RESULT | `mojolearn_member_call_named` op MOJOLEARN_OP_FIT, flags' query field = the method's fit_output, result required (`member_host_fit_result`; RandomTreesEmbedding.fit_transform) |
+| TEXT y | SCORE and TRANSFORM (label transformers; splitters) take a TEXT y, y_rows x 1 |
+| TEXT result field (decision (a)) | `mojolearn_result_get` of a TEXT field: *rows values, *cols its byte count (get_feature_names_out's "names") |
+| THREADS (decision (b)) | ONE process-wide adapter lock for every kind without MOJOLEARN_GIL_FREE and every function (was one per family); a META clones its nested states at construction (audit-p3-e1a Q3); model_save's two calls are one operation of the state |
+| routes and rows | core/member_route_resolve.mojo: Gbdt (16) on both columns from core/member_route_rows_p3gbdt.mojo (fam2c's GBDT GPU guard removed with it), Split (57) from core/member_route_rows_split.mojo, the Forest row's x_trees glue (`forest_auxiliary_route`), Linear's R^2 program in `fifth`; core/member_route_rows_fam2d.mojo NEIGHBORS slots of M-NBR; core/function_route.mojo F9's and M-GBDT's function rows |
+| the C smoke | a part per wave-1 lane (p3svm p3nb p3mix p3xnb p3fcst p3mani p3xdec p3gp p3mlpseq save p3prep p3gbdt p3split p3trees p3nbr p3xcl digest) and `abi10` (capi/tests/smoke_w1c.h); tools/ops/capi_smoke_each.sh runs each |
+
