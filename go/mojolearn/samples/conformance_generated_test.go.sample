@@ -27,4 +27,10 @@ var conformanceCases = []conformanceCase{
 	{estimator: "SparseCoder", fixture: "shared", construct: []Option{With("dictionary", MatrixValue(&Matrix[float64]{Rows: 2, Cols: 3, Data: []float64{1.0, 0.0, 0.0, 0.0, 0.6, 0.8}}))}, refusal: &conformanceRefusal{param: "device", value: Bool(true), stage: "construct", text: "ValueError: device must be 'gpu', 'cpu' or None, got True"}, unknownKeyword: "TypeError: SparseCoder.fit() got an unexpected keyword argument 'bogus'", labels: false, targets: 0, digest: false, device: &conformanceDevice{param: "device", stage: "construct", onCPU: "...", onGPU: "..."}, mode: nil},
 }
 
-var functionCases = []functionCase{}
+// LANE A2-GO (2026-12-06): with no function in the manifest the generator writes the empty list; for a function the
+// row carries its INLINE cases (capi/tests/function_conformance.json, lane P3-W1B). An ASSUMED entry of
+// metrics.r2_score with one case, as go_template.py `inline_case_go` writes it (a vector is rank 1, a matrix rank 2,
+// as capi/tests/function_smoke.c `ranked`; refusal "" means the call succeeds):
+var functionCases = []functionCase{
+	{path: "metrics.r2_score", fn: fnMetricsR2Score, requiredArrays: 2, unknownKeyword: "TypeError: r2_score() got an unexpected keyword argument 'bogus'", refusal: nil, cases: []functionInlineCase{{source: "tests/fixtures/metrics/r2_score.json", values: []Option{}, arrays: []fnArray{{name: "y_true", array: Vector([]float64{1.0, 2.0, 3.0}), rank: 1}, {name: "y_pred", array: Vector([]float64{1.0, 2.0, 3.0}), rank: 1}}, expect: []functionExpect{{name: "score", values: []float64{1.0}, tolerance: 0.0}}, refusal: ""}}},
+}
