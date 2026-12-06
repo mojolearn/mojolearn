@@ -669,8 +669,10 @@ def autoarima_search_run(route: DeviceRoute, arima: MemberRef, y: Int, batch: In
             else:
                 _ic_fold(False, addresses, count, grid, Int(ic_k64.unsafe_ptr()), Int(best_ic64.unsafe_ptr()),
                          Int(best.unsafe_ptr()))
-            _ = len(llfs)  # read through the addresses above
+            _ = len(llfs)  # read through the addresses above (AGENTS.md part 6: named again past the last read)
             _ = len(grouped)
+            _ = len(ic_k32)
+            _ = len(ic_k64)
         _ = len(sub)  # the grouped entries and the candidate fits read it by address
         # the chosen order and criterion of every series of the group (the door's table gather and scatters)
         var members = List[List[Int]](length=trials, fill=List[Int]())
