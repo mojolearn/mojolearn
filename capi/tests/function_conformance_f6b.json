@@ -82,7 +82,7 @@
      "arrays": [{"key": "fingerprints", "dtype": "U8", "rows": 3, "cols": 1, "data": [240, 240, 15]}],
      "expect": [{"name": "members", "values": [1.0, 0.0, 2.0], "tolerance": 0}, {"name": "offsets", "values": [0.0, 2.0, 3.0], "tolerance": 0}]},
     {"function": "chem.maxmin_pick", "fixture": "bindings/mojolearn/chem.py:231-233 (MaxMin's rule) on packed bytes 0xF0, 0xF0, 0x0F with first_picks (0,): row 2 is at distance 1 from row 0, row 1 at distance 0, so the second pick is 2",
-     "values": [{"key": "pick_size", "kind": "int", "integer": 2}, {"key": "first_picks", "kind": "numbers", "tuple": [0]}],
+     "values": [{"key": "pick_size", "kind": "int", "integer": 2}, {"key": "first_picks", "kind": "integers", "integers": [0]}],
      "arrays": [{"key": "fingerprints", "dtype": "U8", "rows": 3, "cols": 1, "data": [240, 240, 15]}],
      "expect": [{"name": "picks", "values": [0.0, 2.0], "tolerance": 0}]},
     {"function": "chem.maxmin_pick", "fixture": "chem/door_run.mojo:51-54 (chem_check_pick_size)",

@@ -100,7 +100,10 @@ ARRAY_KEYS = {"name", "role", "dtypes", "shape", "optional", "cast", "pack", "dt
               # takes positionally with no default (audit-p3-f4 SN-NP); a C-only part of another argument (p3-f3a
               # N3); a note (documentation)
               "extents_pack", "sparse", "list", "named", "any_rank", "same_rows", "min_items", "max_items", "min_text",
-              "none_positional", "part_of", "note"}
+              "none_positional", "part_of", "note",
+              # W2-GEN (V6 validation: mcrisk's q=0.0, linprog's bounds=(0, None), pbpk_simulate's rate arrays): an
+              # optional array whose Python default is a value, not None (its text; the signature check compares it)
+              "default_python"}
 #: core/function_call.mojo FUNCTION_DTYPE_*: the dtypes an array's entry takes AS GIVEN, a mask (W2-GEN: THE ONE dtype
 #: table, audit-p3-f3a D1 with audit-p3-n-prophet's codes: bit 1 << MOJOLEARN_DTYPE code; "labels" is a kind of array)
 ARRAY_DTYPE_MASK = {"F32": 1, "F64": 2, "I32": 4, "I64": 8, "U8": 16, "text": 32, "labels": 64, "BF16": 128,
@@ -710,6 +713,8 @@ def check_array(gen, f, a, w, req):
             gen.check_text(a["min_text"], w + " min_text", as_estimator(f), SURFACE_PLACEHOLDERS)
         if a.get("inplace") or "rank_pack" in a or "extents_pack" in a:
             gen.problem(w, "a list's items are not written in place and carry their own rank in the table")
+    if "default_python" in a and (not isinstance(a["default_python"], str) or not a.get("optional")):
+        gen.problem(w, "default_python is the Python default's text, on an optional array")
     if "none_positional" in a and (a["none_positional"] is not True or not a.get("optional")):
         # audit-p3-f4 SN-NP: Python takes it positionally with no default and accepts None
         gen.problem(w, "none_positional takes true, on an optional array")
@@ -1256,6 +1261,8 @@ def manifest_array(a):
         out["sparse"] = dict(a["sparse"])
     if a.get("none_positional"):
         out["none_positional"] = True
+    if "default_python" in a:
+        out["default_python"] = a["default_python"]  # an adapter passes nothing for it: the C default is Python's
     if "part_of" in a:
         out["part_of"] = a["part_of"]
     return out
@@ -2055,6 +2062,18 @@ def signature_problems(gen, functions):
         consts = gen._module_constants(tree)
         for a in f["arrays"]:
             if "part_of" in a:
+                continue
+            if "default_python" in a:
+                # (W2-GEN: an optional array whose Python default is a value: its text compared as Python reads it)
+                node = defaults.get(a["name"])
+                try:
+                    want = ast.dump(ast.parse(a["default_python"], mode="eval").body)
+                except SyntaxError:
+                    want = None
+                if node is None or want != ast.dump(node):
+                    problems.append("%s(%s): Python default %s, schema default_python %r" % (
+                        f["_path"], a["name"], ast.unparse(node) if node is not None else "none",
+                        a["default_python"]))
                 continue
             has_none = isinstance(defaults.get(a["name"]), ast.Constant) and defaults[a["name"]].value is None
             if bool(a.get("optional")) != has_none and not (a.get("optional") and a.get("none_positional")

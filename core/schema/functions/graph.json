@@ -40,7 +40,7 @@
         {"name": "knn", "role": "neighbors", "dtypes": ["I32"], "cast": "I32", "cast_from": ["I64"], "shape": "[n,k]", "pack": {"address": 0}, "dtype_pack": {"int": 0}, "sparse": {"rule": "kernel"}, "dtype_text": "TypeError: shared_neighbors_graph: knn must be an (n, k) array of integer neighbor indices or a sparse kNN graph, got an array of kind 'f'", "doc": "Row i lists the k neighbors of node i (int32 / int64), or a CSR kNN graph whose stored columns in row i are node i's neighbors (data may be NULL)."}
       ],
       "params": [
-        {"name": "prune_snn", "type": "number", "default": 0.06666666666666667, "pack": {"float": 0}, "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"], "stage": "construct", "value": "float|int|bool|str", "doc": "Smallest Jaccard index kept, in [0, 1] (Seurat's prune.SNN); float() of the value."},
+        {"name": "prune_snn", "type": "number", "default": 0.06666666666666667, "default_python": "1 / 15", "pack": {"float": 0}, "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"], "stage": "construct", "value": "float|int|bool|str", "doc": "Smallest Jaccard index kept, in [0, 1] (Seurat's prune.SNN); float() of the value."},
         {"name": "numeric_mode", "type": "mode", "default": null, "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""], "enum_text": "ValueError: numeric_mode must be fast, identical or None", "stage": "construct", "value": "str|None", "doc": "Numeric mode of this call: None or this library's own."},
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
       ],
@@ -256,7 +256,7 @@
       "signature": ["coords", "clusters", "*", "mode", "metric", "n_neigh", "n_simulations", "n_observations", "max_dist", "n_steps", "seed", "support", "area", "edge_correction", "window", "numeric_mode", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.graph.functions.v1", "operation": 9, "host": "core/graph_fn_entry.mojo graph_fn_entry_v1", "layout": "descriptor", "addresses": 12, "ints": 24, "floats": 8},
-      "dims": {"n": {"int": 1}, "d": {"int": 2}, "nl": {"int": 3}, "s": {"int": 4}},
+      "dims": {"n": {"int": 1}, "d": {"int": 2}, "nl": {"int": 3}, "s": {"int": 4}, "t": null},
       "entry_result": true,
       "aux_counts": [{"address": 7, "count": {"int": 13}}],
       "arrays": [
@@ -299,12 +299,12 @@
       "signature": ["clusters", "connectivities", "*", "libraries", "n_perms", "numba_parallel", "seed", "n_jobs", "backend", "show_progress_bar", "normalization", "min_cell_count", "handle_nan", "numeric_mode", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.graph.functions.v1", "operation": 10, "host": "core/graph_fn_entry.mojo graph_fn_entry_v1", "layout": "descriptor", "addresses": 12, "ints": 24, "floats": 8},
-      "dims": {"n": {"int": 3}, "c": {"int": 4}, "c2": {"int": 5}, "l": {"int": 6}},
+      "dims": {"n": {"int": 3}, "c": {"int": 4}, "c2": {"int": 5}, "l": {"int": 6}, "t": null, "lt": null},
       "entry_result": true,
       "arrays": [
         {"name": "clusters", "role": "labels", "dtypes": ["labels", "text"], "dtype_pack": {"int": 0}, "shape": "[n] or [n,t]", "pack": {"address": 0}, "doc": "The cluster label of every cell: numbers or TEXT labels (values, bytes)."},
         {"name": "connectivities", "role": "graph", "dtypes": ["F32"], "cast": "F32", "shape": "[c,c2]", "pack": {"address": 1}, "dtype_pack": {"int": 1}, "sparse": {"rule": "kernel"}, "doc": "The spatial graph: a CSR descriptor (every stored entry counts once) or a dense square matrix."},
-        {"name": "libraries", "role": "labels", "dtypes": ["labels", "text"], "dtype_pack": {"int": 2}, "shape": "[l] or [l,t]", "optional": true, "pack": {"address": 2}, "doc": "The library of every cell; the labels are then permuted within each library."}
+        {"name": "libraries", "role": "labels", "dtypes": ["labels", "text"], "dtype_pack": {"int": 2}, "shape": "[l] or [l,lt]", "optional": true, "pack": {"address": 2}, "doc": "The library of every cell; the labels are then permuted within each library."}
       ],
       "params": [
         {"name": "normalization", "type": "enum", "default": "none", "pack": {"int": 7}, "spellings": {"none": 0, "total": 1, "conditional": 2}, "enum_text": "ValueError: nhood_enrichment: normalization must be 'none' or 'total', got '{str}'", "kind_texts": ["TypeError: normalization must be one of 'none', 'total', got {type}", "TypeError: normalization must be one of 'none', 'total', got {type}", "TypeError: normalization must be one of 'none', 'total', got {type}", "", "TypeError: normalization must be one of 'none', 'total', got {type}"], "stage": "construct", "value": "str", "doc": "'none' or 'total' (the same z-scores and counts); 'conditional' is refused."},
@@ -332,7 +332,7 @@
       "signature": ["coords", "clusters", "*", "interval", "n_splits", "n_jobs", "backend", "show_progress_bar", "numeric_mode", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.graph.functions.v1", "operation": 11, "host": "core/graph_fn_entry.mojo graph_fn_entry_v1", "layout": "descriptor", "addresses": 12, "ints": 24, "floats": 8},
-      "dims": {"n": {"int": 1}, "d": {"int": 2}, "nl": {"int": 3}},
+      "dims": {"n": {"int": 1}, "d": {"int": 2}, "nl": {"int": 3}, "t": null},
       "entry_result": true,
       "aux_counts": [{"address": 7, "count": {"int": 4}}],
       "arrays": [

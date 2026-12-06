@@ -653,7 +653,8 @@ def function_ref(text, where, key):
     if ref is None:
         return None
     path = REPO / ref[0]
-    if not path.exists() or not re.search(r"^def %s\(" % re.escape(ref[1]), path.read_text(), re.M):
+    # (W2-GEN: a parametric entry `def covariance_fn_v1[DEVICE: Bool](` too)
+    if not path.exists() or not re.search(r"^def %s[\[(]" % re.escape(ref[1]), path.read_text(), re.M):
         problem(where, "%s %r: %s defines no `def %s(` (the READER lane writes it; merge it first)" % (
             key, text, ref[0], ref[1]))
         return None
@@ -1076,7 +1077,9 @@ def check_param(e, p, j, where, ctx):
     if "matrix_words" in kinds or "aux" in kinds:
         if not accepts(p, "array"):
             problem(where, "matrix_words / aux pack an array value (type array or a union with an array form)")
-    if "address" in kinds and not (accepts(p, "array") or t in ("numbers", "number_list", "int_list")):
+    # (W2-GEN: a DICT lent by address with its text keys, p3-f2b S-DICT `aux_keys`: optimize's options)
+    if "address" in kinds and not (accepts(p, "array") or accepts(p, "dict")
+                                   or t in ("numbers", "number_list", "int_list")):
         # a FUNCTION param lent by address (pass 3, gen_function_schema.py: SCHEMA_PACK_AUX, read by the reader's
         # array and list paths, core/member_schema.mojo; lane RECONCILE)
         problem(where, "address packs an array or a list value (type array, a union with an array form, numbers, "
