@@ -8,57 +8,70 @@ column's units, as the door makes them), the program words (signal/sig_plan.mojo
 results the door's PACK makes (frequencies, times, the designs' forms). The plan rules the door already calls are
 core's (signal/sig_decide.mojo, signal/design.mojo, signal/windows.mojo, signal/wavelets.mojo): called here, never
 copied. The generic C function call reaches this entry through core/function_rows_f4.mojo; the Python door keeps its
-own sequence until the Python pass, which switches `x_signal_prepare`'s functions to this entry (with an allocator
-that makes the new Arrays) and deletes them.
+own sequence until the Python pass, which switches `x_signal_prepare`'s functions to this entry and deletes them.
 
   0 lfilter  1 sosfilt  2 filtfilt  3 sosfiltfilt  4 upfirdn  5 resample_poly  6 get_window  7 firwin  8 butter
   9 cheby1  10 cheby2  11 lfilter_zi  12 sosfilt_zi  13 welch  14 periodogram  15 stft  16 istft  17 spectrogram
   18 csd  19 dwt  20 idwt  21 wavedec  22 waverec  23 cwt  24 cusum  25 online_changepoint_detection
 
-C FORMS OF PYTHON VALUES (core/schema/functions/signal.json says the same per function):
-  - a window: a name as TEXT, with its parameters after commas ("hann", "kaiser,5.0", "tukey,0.25",
-    "exponential,None,3.0": Python's (name, *params) tuple), a NUMBER (Kaiser's beta), or the window's values as an
-    ARRAY / tuple of numbers (where scipy takes values);
-  - complex arrays (stft's Zxx, csd's Pxy, istft's input, the zpk roots) are float32 / float64 with a trailing axis
-    of 2 (real, imaginary);
-  - wavedec's list of arrays is ONE float32 block, the arrays' C-order elements one after another
-    ([cA_n, cD_n, ..., cD_1]), with `lengths` (each array's length along the axis); waverec takes the same block as
-    `coeffs` with `coeff_lengths` and `coeff_shape` (cA_n's shape) (SHARED NEED X6: C-only values);
-  - a design's output forms are separate results: b, a (output='ba'), z, p, k ('zpk'), sos ('sos').
+C FORMS OF PYTHON VALUES (audit P3-F4: the settled forms; core/schema/functions/signal.json says the same):
+  - a window: ONE value whose KIND decides, as Python's `type(window)` decides in the door (bindings/signal_door.mojo
+    `_window_spec` :752-798, `_is_array_like` :989-999): TEXT a name ("hann"); a TEXT LIST (MOJOLEARN_VALUE_TEXTS,
+    the core's items joined by "\x1f") Python's (name, *params) tuple, each parameter as its text ("kaiser", "8.6";
+    "dpss", "3"; "exponential", "None", "3.0"); a NUMBER (int / float / bool) Kaiser's beta; a NUMBER LIST or an
+    ARRAY the window's values (Python's list / ndarray); None. The schema's union forms write the form word (int 78:
+    0 None, 1 text, 2 number, 3 values); the length of a list never decides (an empty list is values, refused in
+    Python's words; never None);
+  - complex arrays are complex dtypes (the ONE dtype table, audit-p3-f3a D1): stft's Zxx and csd's Pxy are complex64
+    fields (MOJOLEARN_DTYPE_C64, interleaved float32, extents the logical shape), as Python returns them; istft takes
+    complex64 (complex128 cast once by the core), a real array refused in the door's words; butter / cheby1 / cheby2's
+    zpk roots are complex128 fields (Python returns lists of Python complex numbers: float64 parts);
+  - wavedec's list [cA_n, cD_n, ..., cD_1] is the RESULT's fields "coeffs_0" .. "coeffs_<level>" in that order
+    (each of its own shape); waverec takes the list as the ARRAY LIST "coeffs" (audit-p3-f3a L1 / audit-p3-f8
+    R2-F8e': the key given once per array, in order, any rank), so wavedec's fields given back round-trip;
+  - a design's output forms are separate fields: b, a (output='ba'), z, p, k ('zpk'), sos ('sos');
+  - every absent value (None) is the param's absent-value flag (`none_flag_word`, audit-p3-f3b SN5), never an in-band
+    number a caller could give.
 
 THE REQUEST (descriptor; borrowed until return):
-  addresses (SIGNAL_FN_ADDRESSES): 0 the signal (x, data, Zxx; float32, the call's cast), 1 the second array (csd's
-    y, idwt's cD, lfilter / sosfilt's zi; float32), 2 the column's signal table (the route row's companion), 3 the
-    output allocator, 4 b / sos / h / coefficients (float64), 5 a (float64), 6 list A (float64 words: Wn, cutoff,
-    scales, coeff_lengths), 7 the window's TEXT, 8 the window's values (float64 words), 9 the wavelet's TEXT, 10 list
-    B (float64 words: coeff_shape), 11 reserved
-  ints (SIGNAL_FN_INTS): 0..8 / 9..17 / 18..26 / 27..35 the shape packs of addresses 0, 1, 4, 5; 36 axis; 37
-    padtype (PAD_*; -1 None); 38 padlen (FN_NONE_INT: None); 39 method (filtfilt 0 pad, 1 gust; cwt 0 conv); 40 up;
-    41 down; 42 the extension mode (upfirdn / resample_poly 0 constant; the wavelets' SIG_EXT_* codes, 10..14 the
-    names refused); 43 Nx / numtaps / N / nperseg (FN_NONE_INT: None); 44 noverlap; 45 nfft; 46 detrend (0 None /
-    False, 1 True, 11 constant, 12 linear); 47 return_onesided / input_onesided; 48 scaling (1 density / psd, 0
-    spectrum); 49 average (0 mean, 1 median); 50 boundary (stft: -1 None else PAD_*; istft: its truth); 51 padded;
-    52 spectrogram mode (0 psd, 1 complex, 2 magnitude, 3 angle, 4 phase); 53 pass_zero (its int / truth, or
-    _PZ_LOWPASS .. _PZ_HIGHPASS for the names); 54 scale; 55 fftbins; 56 btype (BT_*); 57 analog; 58 output (IIR_ZPK,
-    IIR_BA, IIR_SOS); 59 level (FN_NONE_INT: None); 60 time_axis; 61 freq_axis; 62 precision; 63 the window text's
-    bytes; 64 the wavelet text's bytes; 65 list A's count; 66 the window values' count; 67 list B's count; 68 69
+  addresses (SIGNAL_FN_ADDRESSES): 0 the signal (x, data, Zxx; float32 / complex64, the call's cast) or waverec's
+    ARRAY LIST table, 1 the second array (csd's y, idwt's cD, lfilter / sosfilt's zi; float32), 2 the column's signal
+    table (the route row's companion), 3 the entry's own FnResult (written into the entry's own copy of the address
+    words; the call lends 0 here), 4 b / sos / h / coefficients (float64), 5 a (float64), 6 list A (float64 words:
+    Wn, cutoff, scales), 7 the window's TEXT, 8 the window's values (float64 words), 9 the wavelet's TEXT, 10 11
     reserved
-  floats (SIGNAL_FN_FLOATS): 0 fs (NaN: None), 1 width (NaN: None), 2 rp, 3 rs, 4 cval (NaN: None), 5 the window as
-    a number (NaN: None), 6 target, 7 k, 8 sampling_period, 9 lam, 10 alpha, 11 beta, 12 kappa, 13 mu
-THE RESULT: 0. The outputs are sized (core/function_output_alloc.mojo), in each function's schema order.
+  ints (SIGNAL_FN_INTS): 0..8 / 9..17 / 18..26 / 27..35 the rank (rank_pack) and extents (extents_pack) of addresses
+    0, 1, 4, 5; 36 axis; 37 padtype (PAD_*; -1 None: a spelling union's none form); 38 padlen; 39 method (filtfilt
+    0 pad, 1 gust; cwt 0 conv); 40 up; 41 down; 42 the extension mode (upfirdn / resample_poly 0 constant; the
+    wavelets' SIG_EXT_* codes, 10..14 the names refused); 43 Nx / numtaps / N / nperseg; 44 noverlap; 45 nfft; 46
+    detrend (0 None / False, 1 True, 11 constant, 12 linear); 47 return_onesided / input_onesided; 48 scaling (1
+    density / psd, 0 spectrum); 49 average (0 mean, 1 median); 50 boundary (stft: -1 None else PAD_*; istft: its
+    truth); 51 padded; 52 spectrogram mode (0 psd, 1 complex, 2 magnitude, 3 angle, 4 phase); 53 pass_zero (its
+    int / truth when int 79 is 0, the spelling's code 0 lowpass, 1 bandstop, 2 bandpass, 3 highpass when it is 1);
+    54 scale; 55 fftbins; 56 btype (BT_*); 57 analog; 58 output (IIR_ZPK, IIR_BA, IIR_SOS); 59 level; 60
+    time_axis; 61 freq_axis; 62 precision; 63 the window text's bytes; 64 the wavelet text's bytes; 65 list A's
+    count; 66 the window values' count; 67 reserved; 68 istft Zxx's dtype (dtype_pack); 69 reserved;
+    the absent-value flags (nonzero: given): 70 padlen, 71 Nx / numtaps / N / nperseg, 72 noverlap, 73 nfft,
+    74 level, 75 fs, 76 width, 77 cval; 78 the window's form word, 79 pass_zero's form word
+  floats (SIGNAL_FN_FLOATS): 0 fs, 1 width, 2 rp, 3 rs, 4 cval, 5 the window as a number (written by the union's
+    number form into word SIGNAL_FN_INTS + 5), 6 target, 7 k, 8 sampling_period, 9 lam, 10 alpha, 11 beta, 12
+    kappa, 13 mu
+THE RESULT WORD: the RESULT handle this entry mints (`entry_result`, audit-p3-f3b SN2: core/fn_entry_kit.mojo
+`FnResult`), its fields named as the schema's outputs (each allocated once its shape is known, absent when Python
+does not return it: lfilter's zf without zi, the design forms not asked for).
 
 CARE: per call, as the door: the casts the call makes, the coefficient tables (a few words), the program words, ONE
 RUN of the column's table (a driver loop over levels / scales inside it, as the door's), the outputs allocated once,
 the frequency / time vectors (sig_decide's, the door's). State: none.
 """
-from std.math import isnan
 from std.memory import bitcast, unsafe_memcpy
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.fn_entry_kit import (
-    FnArray, fn_array, fn_numbers, fn_table_call, fn_shape_text, fn_text, FN_NONE_INT, FnIntPtr, FnF64Ptr,
+    FnArray, FnF32, fn_array, fn_as_f32, fn_numbers, fn_table_call, fn_shape_text, fn_text, fn_given, fn_word_int,
+    FnResult, fn_result_alloc, fn_own_addresses, FnIntPtr, FnF64Ptr, FN_F32, FN_F64, FN_I64, FN_C64,
 )
-from core.function_output_alloc import fn_output_alloc
+from core.result_store import ResultArray
 from core.member_schema_text import schema_parse_float
 from core.d64_words import dv
 from signal.native_abi import SIGNAL_OP_RUN_WORDS
@@ -91,7 +104,7 @@ comptime SIGNAL_FN_ABI = "mojolearn.signal.functions.v1"
 comptime SIGNAL_FN_OPERATION_COUNT = 26
 comptime SIGNAL_FN_OPERATIONS = "0 lfilter -;1 sosfilt -;2 filtfilt -;3 sosfiltfilt -;4 upfirdn -;5 resample_poly -;6 get_window -;7 firwin -;8 butter -;9 cheby1 -;10 cheby2 -;11 lfilter_zi -;12 sosfilt_zi -;13 welch -;14 periodogram -;15 stft -;16 istft -;17 spectrogram -;18 csd -;19 dwt -;20 idwt -;21 wavedec -;22 waverec -;23 cwt -;24 cusum -;25 online_changepoint_detection -"
 comptime SIGNAL_FN_ADDRESSES = 12
-comptime SIGNAL_FN_INTS = 70
+comptime SIGNAL_FN_INTS = 80
 comptime SIGNAL_FN_FLOATS = 14
 
 comptime _A_X = 0
@@ -104,7 +117,6 @@ comptime _A_LA = 6
 comptime _A_WIN_TEXT = 7
 comptime _A_WIN_VALUES = 8
 comptime _A_WAVELET = 9
-comptime _A_LB = 10
 comptime _Q_X = 0
 comptime _Q_Y = 9
 comptime _Q_B = 18
@@ -140,7 +152,17 @@ comptime _Q_WIN_TEXT = 63
 comptime _Q_WAVELET = 64
 comptime _Q_NA = 65
 comptime _Q_NWIN = 66
-comptime _Q_NB = 67
+comptime _Q_ZXX_DTYPE = 68
+comptime _Q_PADLEN_GIVEN = 70
+comptime _Q_N_GIVEN = 71
+comptime _Q_NOVERLAP_GIVEN = 72
+comptime _Q_NFFT_GIVEN = 73
+comptime _Q_LEVEL_GIVEN = 74
+comptime _Q_FS_GIVEN = 75
+comptime _Q_WIDTH_GIVEN = 76
+comptime _Q_CVAL_GIVEN = 77
+comptime _Q_WIN_FORM = 78
+comptime _Q_PZ_FORM = 79
 comptime _F_FS = 0
 comptime _F_WIDTH = 1
 comptime _F_RP = 2
@@ -183,14 +205,27 @@ comptime _OP_CWT = 23
 comptime _OP_CUSUM = 24
 comptime _OP_BOCPD = 25
 
-#: firwin's pass_zero names (the schema's spelling codes; far from any int a caller passes for its truth)
-comptime _PZ_LOWPASS = -1000001
-comptime _PZ_BANDSTOP = -1000002
-comptime _PZ_BANDPASS = -1000003
-comptime _PZ_HIGHPASS = -1000004
+#: firwin's pass_zero names: the spelling form's codes in int 53, read only when its form word (int 79) is 1. Audit
+#: P3-F4: the lane packed the names as -1000001 .. -1000004 in the int slot itself, so a caller giving
+#: pass_zero=-1000001 (Python: a true int) got 'lowpass''s cutoff refusal.
+comptime _PZ_LOWPASS = 0
+comptime _PZ_BANDSTOP = 1
+comptime _PZ_BANDPASS = 2
+comptime _PZ_HIGHPASS = 3
+#: the window's form word (int 78)
+comptime _WIN_NONE = 0
+comptime _WIN_TEXT = 1
+comptime _WIN_NUMBER = 2
+comptime _WIN_VALUES = 3
+#: complex128 (MOJOLEARN_DTYPE_C128 of audit-p3-f3a D1; 16 bytes an element): the zpk roots, Python's complex numbers
+comptime _C128 = 12
+#: the words per item of the ARRAY LIST table (audit-p3-f3a L1, unnamed, any_rank): address, cols, dtype, the
+#: address of the item's 9-word shape block [rank, extent 0 .. 7]
+comptime _LIST_WORDS = 4
 
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
 comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
+comptime _I64P = MutPointer[Int64, MutUntrackedOrigin]
 
 
 # ---------------------------------------------------------------- the words of one call
@@ -251,16 +286,41 @@ def _floats(a: FnIntPtr, q: FnIntPtr, slot: Int, shape_slot: Int, what: String, 
 
 def _f32(values: List[Float64]) -> List[Float32]:
     """`_f32`: float64 design words rounded once to float32; at least one word."""
-    var out = List[Float32](capacity=max(len(values), 1))
+    var vals = List[Float32](capacity=max(len(values), 1))
     for i in range(len(values)):  # small-loop(a coefficient table's words)
-        out.append(Float32(values[i]))
-    if len(out) == 0:
-        out.append(Float32(0))
-    return out^
+        vals.append(Float32(values[i]))
+    if len(vals) == 0:
+        vals.append(Float32(0))
+    return vals^
 
 
 def _out(a: FnIntPtr, which: Int, var shape: List[Int]) raises -> Int:
-    return fn_output_alloc(a[_A_ALLOC], which, shape)
+    """Field `which` of the call's RESULT (the entry's FnResult at address slot 3), `shape`: its first element."""
+    return fn_result_alloc(a[_A_ALLOC], which, shape)
+
+
+def _fields_at(a: FnIntPtr) -> MutPointer[FnResult, MutUntrackedOrigin]:
+    return MutPointer[FnResult, MutUntrackedOrigin](unsafe_from_address=a[_A_ALLOC])
+
+
+def _out_c128(a: FnIntPtr, which: Int, n: Int) raises -> Int:
+    """Field `which`, a complex128 vector of `n` roots (16 bytes each; the kit's FnResult sizes the D1 dtypes up to
+    complex64, so this one field is appended here in the same form: allocated once, moved into the RESULT)."""
+    var r = _fields_at(a)
+    if which < 0 or which >= len(r[].names) or r[].taken[which]:
+        raise Error("RuntimeError: mojolearn core: signal function entry: output " + String(which))
+    r[].fields.append(ResultArray(r[].names[which].copy(), _C128, 1, n, 0,
+                                  List[UInt8](unsafe_uninit_length=max(16 * n, 8))))
+    r[].taken[which] = True
+    return Int(r[].fields[len(r[].fields) - 1].data.unsafe_ptr())
+
+
+def _out_named(a: FnIntPtr, var name: String, dtype: Int, var shape: List[Int]) raises -> Int:
+    """A field whose name only this call knows (wavedec's "coeffs_<i>": Python's list, one field per item, in list
+    order), declared in the FnResult then allocated."""
+    var r = _fields_at(a)
+    var which = r[].named(name^, dtype)  # core/fn_entry_kit.mojo FnResult.named: a list's per-item field
+    return r[].alloc(which, shape)
 
 
 def _write64(address: Int, values: List[Float64]):
@@ -343,13 +403,13 @@ def _sos(a: FnIntPtr, q: FnIntPtr, mut nsec: Int) raises -> List[Float64]:
         nsec = s.dims[0]
     else:
         raise Error("ValueError: sos array must be shape (n_sections, 6), got " + fn_shape_text(s.dims))
-    var out = fn_numbers(s.address, 6 * nsec)
+    var words = fn_numbers(s.address, 6 * nsec)
     if nsec < 1:
         raise Error("ValueError: sos array must have at least one section")
     for k in range(nsec):  # small-loop(the sections)
-        if out[6 * k + 3] != Float64(1):
+        if words[6 * k + 3] != Float64(1):
             raise Error("ValueError: sos[:, 3] should be all ones")
-    return out^
+    return words^
 
 
 def _state_in(a: FnIntPtr, q: FnIntPtr, shape: List[Int], fname: String) raises -> Int:
@@ -370,10 +430,13 @@ def _state_in(a: FnIntPtr, q: FnIntPtr, shape: List[Int], fname: String) raises 
 
 
 def _window_text_spec(text: String, fname: String) raises -> WinSpec:
-    """`_window_spec` of a window given as TEXT: its name, then its parameters after commas (Python's (name,
-    *params) tuple in its C form; "None" is exponential's center given as None)."""
-    var parts = text.split(",")
-    var name = String(String(parts[0]).strip())
+    """`_window_spec` (bindings/signal_door.mojo:752-798) of a window given as TEXT: a str is its name alone; a
+    (name, *params) tuple is a TEXT LIST (MOJOLEARN_VALUE_TEXTS), which the core hands over as its items joined by
+    "\x1f" (wiring-contracts.md decision (c)): the name, then each parameter's text ("None" is exponential's center
+    given as None). Audit P3-F4: the lane split on commas, a form of its own; a TEXT LIST of ("kaiser", "8.6") is
+    the one settled form."""
+    var parts = text.split("\x1f")
+    var name = String(parts[0])
     var code = window_code(name)
     if code == -1:
         raise Error("ValueError: Unknown window type.")
@@ -393,19 +456,20 @@ def _window_text_spec(text: String, fname: String) raises -> WinSpec:
     var p1 = Float64(0)
     var center_none = False
     if count >= 1:
-        var t0 = String(String(parts[1]).strip())
+        var t0 = String(parts[1])
         if code == WIN_EXPONENTIAL and t0 == "None":
             center_none = True
         else:
             p0 = _window_param(t0, fname)
     if count >= 2:
-        p1 = _window_param(String(String(parts[2]).strip()), fname)
+        p1 = _window_param(String(parts[2]), fname)
     return WinSpec(code, p0, p1, count, center_none)
 
 
 def _window_param(text: String, fname: String) raises -> Float64:
-    """One window parameter: Python's float() of its text, refused as the door's `_float`."""
-    var parsed = schema_parse_float(text)
+    """One window parameter: Python's float() of its text (float() strips the surrounding whitespace itself),
+    refused as the door's `_float` (:128-134; the repr of the str a caller passes)."""
+    var parsed = schema_parse_float(String(text.strip()))
     if not parsed.ok:
         raise Error("TypeError: mojolearn.signal." + fname + ": the window parameter must be a real number, got '"
                     + text + "'")
@@ -424,18 +488,27 @@ struct _Window(Movable):
         self.values = values^
 
 
+def _window_form(q: FnIntPtr) -> Int:
+    """The window's form word (int 78, the union's forms: 0 None, 1 text, 2 number, 3 values): the caller's VALUE
+    KIND, never a length or an in-band number (audit P3-F4: the lane read None from a NaN number and from an empty
+    list's address 0)."""
+    return fn_word_int(q, _Q_WIN_FORM)
+
+
 def _window(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, fname: String) raises -> _Window:
-    """The window param: its TEXT (a name and parameters), its values (an array / tuple), its number (Kaiser's
-    beta: `_window_spec`'s float() branch), or None."""
+    """The window param by its form: its TEXT (a name, or a (name, *params) TEXT LIST), its values (a list / an
+    array; an empty one stays values), its number (Kaiser's beta: `_window_spec`'s float() branch, NaN included),
+    or None."""
     var none = WinSpec(WIN_BOXCAR, Float64(0), Float64(0), 0, False)
-    if q[_Q_WIN_TEXT] > 0:
+    var form = _window_form(q)
+    if form == _WIN_TEXT:
         var spec = _window_text_spec(fn_text(a[_A_WIN_TEXT], q[_Q_WIN_TEXT]), fname)
         return _Window(1, spec, List[Float64]())
-    if a[_A_WIN_VALUES] != 0:
+    if form == _WIN_VALUES:
         return _Window(2, none, fn_numbers(a[_A_WIN_VALUES], q[_Q_NWIN]))
-    if isnan(f[_F_WIN]):
-        return _Window(0, none, List[Float64]())
-    return _Window(1, WinSpec(WIN_KAISER, f[_F_WIN], Float64(0), 1, False), List[Float64]())
+    if form == _WIN_NUMBER:
+        return _Window(1, WinSpec(WIN_KAISER, f[_F_WIN], Float64(0), 1, False), List[Float64]())
+    return _Window(0, none, List[Float64]())
 
 
 def _window_spec_only(w: _Window, fname: String) raises -> WinSpec:
@@ -511,7 +584,7 @@ def _sosfilt(a: FnIntPtr, q: FnIntPtr) raises:
 
 def _edge(q: FnIntPtr, padtype: Int, ntaps: Int, n: Int, fname: String) raises -> Int:
     """`_edge`: padlen read only when padtype is not None; the decision is `sig_pad_edge`."""
-    var has_padlen = padtype != PAD_NONE and q[_Q_PADLEN] != FN_NONE_INT
+    var has_padlen = padtype != PAD_NONE and fn_given(q, _Q_PADLEN_GIVEN)
     var given = q[_Q_PADLEN] if has_padlen else 0
     return sig_pad_edge(padtype, has_padlen, given, ntaps, n, fname)
 
@@ -562,8 +635,9 @@ def _sosfiltfilt(a: FnIntPtr, q: FnIntPtr) raises:
 
 
 def _constant_mode(q: FnIntPtr, f: FnF64Ptr, fname: String) raises:
-    """`_constant_mode`: the 'constant' extension (the schema refuses another spelling) with a zero value only."""
-    if not isnan(f[_F_CVAL]) and f[_F_CVAL] != Float64(0):
+    """`_constant_mode`: the 'constant' extension (the schema refuses another spelling) with a zero value only: a
+    given cval (its absent-value flag, int 77) that is not 0 is refused, NaN included (Python: nan != 0)."""
+    if fn_given(q, _Q_CVAL_GIVEN) and f[_F_CVAL] != Float64(0):
         raise Error("ValueError: mojolearn.signal." + fname + ": only cval=0 is available")
 
 
@@ -597,11 +671,14 @@ def _resample_poly(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises:
         raise Error("ValueError: up and down must be >= 1")
     _constant_mode(q, f, fname)
     var sig = _signal(a, q, _A_X, _Q_X, fname)
-    var w = _window(a, q, f, fname)
-    var given_fir = w.kind == 2
+    # scipy reads the window only when the rates do not reduce to 1 / 1 (the door's :643-655): its form decides
+    # whether it is the FIR itself (a list / an array); it is parsed only when read (audit P3-F4: the lane parsed
+    # it always, so an unknown window name was refused for up == down, where Python returns the copy)
+    var given_fir = _window_form(q) == _WIN_VALUES
     var fir = List[Float64]()
     var spec = WinSpec(WIN_BOXCAR, Float64(0), Float64(0), 0, False)
     if not sig_resample_identity(up, down):
+        var w = _window(a, q, f, fname)
         if given_fir:
             fir = w.values.copy()
         else:
@@ -624,13 +701,13 @@ struct _Design(Movable):
     var words: List[Int64]
     var status: List[Int64]
     var input: List[Float64]
-    var out: List[UInt64]
+    var dst_words: List[UInt64]
 
     def __init__(out self):
         self.words = List[Int64]()
         self.status = List[Int64](length=1, fill=Int64(0))
         self.input = List[Float64]()
-        self.out = List[UInt64]()
+        self.dst_words = List[UInt64]()
 
 
 def _design_program(kind: Int, n_out: Int) -> _Design:
@@ -687,20 +764,25 @@ def _firwin(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises:
     var fname = String("firwin")
     var numtaps = q[_Q_N]
     var cutoff = fn_numbers(a[_A_LA], q[_Q_NA])
-    var fs = Float64(2) if isnan(f[_F_FS]) else f[_F_FS]
+    # fs and width by their absent-value flags (ints 75, 76): a NaN given is Python's NaN (fs: refused below as the
+    # door refuses it), never None (audit P3-F4: the lane read NaN as None)
+    var fs = f[_F_FS] if fn_given(q, _Q_FS_GIVEN) else Float64(2)
     if not (fs > Float64(0)):
         raise Error("ValueError: mojolearn.signal.firwin: fs must be positive")
     var nyq = Float64(0.5) * fs
     var cut = sig_firwin_cut(cutoff, fs)
     var spec: WinSpec
-    if not isnan(f[_F_WIDTH]):
+    if fn_given(q, _Q_WIDTH_GIVEN):
         var atten = kaiser_atten(numtaps, f[_F_WIDTH] / nyq)
         spec = WinSpec(WIN_KAISER, kaiser_beta(atten), Float64(0), 1, False)
     else:
         spec = _window_spec_only(_window(a, q, f, fname), fname)
-    var pz = q[_Q_PASS_ZERO]
+    var named = fn_word_int(q, _Q_PZ_FORM) == 1  # a spelling, else an int / bool's truth
+    var pz = fn_word_int(q, _Q_PASS_ZERO)
     var pass_zero: Bool
-    if pz == _PZ_LOWPASS or pz == _PZ_BANDSTOP:
+    if not named:
+        pass_zero = pz != 0
+    elif pz == _PZ_LOWPASS or pz == _PZ_BANDSTOP:
         if pz == _PZ_LOWPASS and len(cut) != 1:
             raise Error("ValueError: cutoff must have one element if pass_zero==\"lowpass\", got " + String(len(cut)))
         if pz == _PZ_BANDSTOP and len(cut) <= 1:
@@ -715,7 +797,7 @@ def _firwin(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises:
                         + String(len(cut)))
         pass_zero = False
     else:
-        pass_zero = pz != 0
+        raise Error("RuntimeError: mojolearn core: signal function entry: pass_zero code " + String(pz))
     var edges = firwin_edges(numtaps, cut, pass_zero)
     window_check(spec, numtaps, True)
     var d = _design_program(DS_FIRWIN, numtaps)
@@ -727,8 +809,8 @@ def _firwin(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises:
 
 
 def _iirfilter(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, ftype: Int) raises:
-    """`_iirfilter` (butter, cheby1, cheby2) and `_iir_pack`: output 'ba' -> b (sized 0), a (1); 'zpk' -> z (2),
-    p (3) as (re, im) float64 pairs and k (4, a rank-0 float64); 'sos' -> sos (5)."""
+    """`_iirfilter` (butter, cheby1, cheby2) and `_iir_pack`: output 'ba' -> b (field 0), a (1); 'zpk' -> z (2),
+    p (3) complex128 vectors and k (4, a rank-0 float64); 'sos' -> sos (5)."""
     var fname = String("butter") if ftype == FT_BUTTER else (String("cheby1") if ftype == FT_CHEBY1 else String("cheby2"))
     var order = q[_Q_N]
     var wn = fn_numbers(a[_A_LA], q[_Q_NA])
@@ -740,7 +822,7 @@ def _iirfilter(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, ftype: Int) raises:
     if analog and form == IIR_SOS:
         raise Error("ValueError: mojolearn.signal." + fname + ": analog=True with output='sos' is not available; use "
                     + "output='zpk' or output='ba'")
-    var has_fs = not isnan(f[_F_FS])
+    var has_fs = fn_given(q, _Q_FS_GIVEN)  # fs's absent-value flag (int 75): a NaN given is Python's NaN
     var fs = f[_F_FS] if has_fs else Float64(0)
     var wn_admitted = iir_check(order, wn, rp, rs, btype, analog, ftype, fs, has_fs)
     var count = iir_out_words(order, form)
@@ -753,17 +835,19 @@ def _iirfilter(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, ftype: Int) raises:
     d.words[20] = bitcast[DType.int64](rs)
     d.words[21] = Int64(form)
     _design_input(d, wn_admitted^)
-    d.out = List[UInt64](length=count, fill=0)
-    d.words[2] = Int64(Int(d.out.unsafe_ptr()))
+    d.dst_words = List[UInt64](length=count, fill=0)
+    d.words[2] = Int64(Int(d.dst_words.unsafe_ptr()))
     _design_run(a, d)
-    var w = d.out.copy()
+    var w = d.dst_words.copy()
     if form == IIR_ZPK:
+        # Python returns z and p as lists of Python complex numbers (float64 parts, the door's `_iir_pack`
+        # :721-730): complex128 fields of (nz,) / (np,) (audit P3-F4: the lane wrote float64 (n, 2) pairs)
         var nz = Int(w[1])
         var np = Int(w[2])
-        var z = _F64P(unsafe_from_address=_out(a, 2, [nz, 2]))
+        var z = _F64P(unsafe_from_address=_out_c128(a, 2, nz))
         for i in range(2 * nz):  # small-loop(the zeros' words: the door's PACK)
             z[i] = dv(w[4 + i])
-        var p = _F64P(unsafe_from_address=_out(a, 3, [np, 2]))
+        var p = _F64P(unsafe_from_address=_out_c128(a, 3, np))
         for i in range(2 * np):  # small-loop(the poles' words)
             p[i] = dv(w[4 + 2 * nz + i])
         var k = _F64P(unsafe_from_address=_out(a, 4, List[Int]()))
@@ -843,7 +927,13 @@ def _average_mean(q: FnIntPtr, fname: String) raises:
 
 
 def _opt(q: FnIntPtr, slot: Int) -> Bool:
-    return q[slot] != FN_NONE_INT
+    """Whether the int at `slot` (43 Nx / nperseg, 44 noverlap, 45 nfft) was given: its absent-value flag (ints 71,
+    72, 73; audit P3-F4: the lane packed None as -2**63 in the slot itself, which a caller could give)."""
+    if slot == _Q_N:
+        return fn_given(q, _Q_N_GIVEN)
+    if slot == _Q_NOVERLAP:
+        return fn_given(q, _Q_NOVERLAP_GIVEN)
+    return fn_given(q, _Q_NFFT_GIVEN)
 
 
 struct _Seg(Movable):
@@ -861,28 +951,28 @@ struct _Seg(Movable):
 
 def _seg_params(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, n: Int, overlap_div: Int, fname: String) raises -> _Seg:
     """`_seg_params`: the window (given values, or the spec's periodic values of nperseg), nperseg, noverlap, nfft."""
-    var out = _Seg()
+    var sp = _Seg()
     var w = _window(a, q, f, fname)
     if w.kind == 2:
-        out.win = w.values.copy()
-        if len(out.win) == 0:
+        sp.win = w.values.copy()
+        if len(sp.win) == 0:
             raise Error("ValueError: window must not be empty")
-        if _opt(q, _Q_N) and q[_Q_N] != len(out.win):
+        if _opt(q, _Q_N) and q[_Q_N] != len(sp.win):
             raise Error("ValueError: value specified for nperseg is different from length of window")
-        if n < len(out.win):
+        if n < len(sp.win):
             raise Error("ValueError: window is longer than input signal")
-        out.nperseg = len(out.win)
+        sp.nperseg = len(sp.win)
     else:
         var has_nperseg = _opt(q, _Q_N)
-        out.nperseg = sig_seg_nperseg(has_nperseg, q[_Q_N] if has_nperseg else 0, n)
-        out.win = window_values(_window_spec_only(w, fname), out.nperseg, False)
+        sp.nperseg = sig_seg_nperseg(has_nperseg, q[_Q_N] if has_nperseg else 0, n)
+        sp.win = window_values(_window_spec_only(w, fname), sp.nperseg, False)
     var has_noverlap = _opt(q, _Q_NOVERLAP)
     var has_nfft = _opt(q, _Q_NFFT)
-    var seg = sig_seg_finish(out.nperseg, has_noverlap, q[_Q_NOVERLAP] if has_noverlap else 0, has_nfft,
+    var seg = sig_seg_finish(sp.nperseg, has_noverlap, q[_Q_NOVERLAP] if has_noverlap else 0, has_nfft,
                              q[_Q_NFFT] if has_nfft else 0, overlap_div, fname)
-    out.noverlap = seg.noverlap
-    out.nfft = seg.nfft
-    return out^
+    sp.noverlap = seg.noverlap
+    sp.nfft = seg.nfft
+    return sp^
 
 
 def _welch_run(a: FnIntPtr, sig: _Sig, fs: Float64, win: List[Float64], nseg: Int, step: Int, nfft: Int,
@@ -954,13 +1044,12 @@ def _periodogram(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises:
 
 def _segments_run(a: FnIntPtr, op: Int, sig: _Sig, sp: _Seg, nseg: Int, step: Int, onesided: Bool, scale: Float64,
                   mode: Int, edge: Int, padtype: Int, n_tot: Int, detrend: Int, complex: Bool, which: Int) raises:
-    """`_segments_out`: the STFT program and its output (sized `which`): the signal's shape with the axis of the kept
-    frequencies, the segments last (complex: a trailing (re, im) axis)."""
+    """`_segments_out`: the STFT program and its output (field `which`): the signal's shape with the axis of the kept
+    frequencies, the segments last; complex: a complex64 field of that logical shape (the door's `_complex_array`
+    view of the same float32 pair words, :1204-1208), the kernel writing its (re, im) words in place."""
     var keep = sp.nfft // 2 + 1 if onesided else sp.nfft
     var shape = sig.with_axis(keep)
-    shape.append(nseg)
-    if complex:
-        shape.append(2)
+    shape.append(nseg)  # `complex` names the field's dtype (the schema's), not its shape: the words are the same
     var y = _out(a, which, shape^)
     var job = _filter_job(op, sig, y, keep, nseg)
     job.words[12] = Int64(sp.nperseg)
@@ -978,7 +1067,7 @@ def _segments_run(a: FnIntPtr, op: Int, sig: _Sig, sp: _Seg, nseg: Int, step: In
 
 
 def _stft(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises:
-    """`_stft` -> f (sized 0), t (1), Zxx (2: (re, im) pairs)."""
+    """`_stft` -> f (field 0), t (1), Zxx (2: complex64)."""
     var fname = String("stft")
     var fs = f[_F_FS]
     var detrend = _detrend(q, fname)
@@ -1033,7 +1122,7 @@ def _spectrogram(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises:
 
 
 def _csd(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises:
-    """`_csd` -> f (0), Pxy (1: (re, im) pairs); x and y of one shape."""
+    """`_csd` -> f (0), Pxy (1: complex64, the door's `_complex_array` :1328-1332); x and y of one shape."""
     var fname = String("csd")
     _average_mean(q, fname)
     var fs = f[_F_FS]
@@ -1056,9 +1145,7 @@ def _csd(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises:
     var scale = sig_density_scale(sp.win, fs, density)
     var keep = sp.nfft // 2 + 1 if onesided else sp.nfft
     _write64(_out(a, 0, [keep]), sig_freq_values(sp.nfft, keep, onesided, fs))
-    var shape = sig.with_axis(keep)
-    shape.append(2)
-    var y = _out(a, 1, shape^)
+    var y = _out(a, 1, sig.with_axis(keep))  # complex64 of the logical shape: the kernel's (re, im) words
     var job = _filter_job(SIG_OP_CSD, sig, y, keep, nseg)
     job.words[12] = Int64(sp.nperseg)
     job.words[13] = Int64(step)
@@ -1072,7 +1159,9 @@ def _csd(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises:
 
 
 def _istft(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises:
-    """`_istft` -> t (sized 0, float64), x (1, float32). Zxx is float32 with a trailing (re, im) axis."""
+    """`_istft` -> t (field 0, float64), x (1, float32). Zxx is complex64 (a complex128 one cast once by the core),
+    as the door admits it (`_admit_input(.., _WANT_COMPLEX_ONLY, False, ..)`, bindings/x_fft_door.mojo:197-234):
+    rank and emptiness refused first, then a real array in that function's words."""
     var fname = String("istft")
     var fs = f[_F_FS]
     if q[_Q_ONESIDED] == 0:
@@ -1080,11 +1169,16 @@ def _istft(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises:
                     + "STFT of a real signal")
     var boundary = q[_Q_BOUNDARY] != 0
     var psd = q[_Q_SCALING] == 1
-    var zx = fn_array(a, q, _A_X, _Q_X, -1)
-    if zx.rank() < 1 or zx.dims[zx.rank() - 1] != 2:
-        raise Error("TypeError: mojolearn.signal.istft: Zxx is given as (re, im) pairs: a float array whose last axis "
-                    + "is 2, got shape " + fn_shape_text(zx.dims))
-    var rank = zx.rank() - 1
+    var zx = fn_array(a, q, _A_X, _Q_X, _Q_ZXX_DTYPE)
+    if zx.rank() < 1:
+        raise Error("ValueError: mojolearn.fft.istft: a must have at least one axis")
+    for i in range(zx.rank()):  # small-loop(the array's axes)
+        if zx.dims[i] < 1:
+            raise Error("ValueError: mojolearn.fft.istft: a has no elements, shape " + fn_shape_text(zx.dims))
+    if zx.dtype != FN_C64:
+        raise Error("TypeError: mojolearn.fft.istft: a is real ('<f4'); this transform takes complex coefficients "
+                    + "(complex64), or float32 (re, im) pairs with pairs=True")
+    var rank = zx.rank()
     if rank < 2:
         raise Error("ValueError: Input stft must be at least 2d!")
     var ta = q[_Q_TIME_AXIS]
@@ -1222,56 +1316,49 @@ def _dwt(a: FnIntPtr, q: FnIntPtr) raises:
 
 
 def _wavedec(a: FnIntPtr, q: FnIntPtr) raises:
-    """`_wavedec`: one dwt program per level, each reading the previous level's cA. The list [cA_n, cD_n, ...,
-    cD_1] is ONE float32 block (sized 0, `coeffs`, the arrays one after another) and each array's length along the
-    axis (sized 1, `lengths`, int64). The intermediate cA's are held here; every other array is written in place in
-    the block."""
+    """`_wavedec` (bindings/signal_door.mojo:1556-1592): one dwt program per level, each reading the previous level's
+    cA. Python's list [cA_n, cD_n, ..., cD_1] is the RESULT's fields "coeffs_0" .. "coeffs_<level>" in that order,
+    each of data's shape with its own length along the axis (audit P3-F4: the lane returned one flat block plus a
+    lengths vector, a stand-in waverec read back only with two more C-only values). The intermediate cA's are held
+    here; every list array is written in place in its field."""
     var fname = String("wavedec")
     var f = WaveletFilters(_wavelet_order(a, q, fname))
     var flen = len(f.dec_lo)
     var mode = _wave_mode(q, fname)
     var sig = _signal(a, q, _A_X, _Q_X, fname)
     var level = dwt_max_level(sig.n, flen)
-    if q[_Q_LEVEL] != FN_NONE_INT:
+    if fn_given(q, _Q_LEVEL_GIVEN):  # level's absent-value flag (int 74)
         level = q[_Q_LEVEL]
         if level < 0:
             raise Error("ValueError: Level value of " + String(level) + " is too low . Minimum level is 0.")
-    # the lengths along the axis, level by level (n_k+1 = (n_k + flen - 1) // 2), then the block's layout
+    # the lengths along the axis, level by level (n_k+1 = (n_k + flen - 1) // 2)
     var ns = List[Int]()
     ns.append(sig.n)
     for _ in range(level):  # driver-loop: over the levels (lengths only)
         ns.append((ns[len(ns) - 1] + flen - 1) // 2)
-    var per_line = sig.outer * sig.inner
-    var total = per_line * ns[level]  # cA_n
-    for k in range(level, 0, -1):  # small-loop(the levels: cD_k)
-        total += per_line * ns[k]
-    var block = _out(a, 0, [total])
-    var lengths = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=_out(a, 1, [level + 1]))
-    lengths[0] = Int64(ns[level])
-    for j in range(1, level + 1):  # small-loop(the details, coarsest first)
-        lengths[j] = Int64(ns[level + 1 - j])
+    # the fields in Python's list order: coeffs_0 = cA_n, coeffs_j = cD_(level + 1 - j)
+    var ca_n = _out_named(a, String("coeffs_0"), FN_F32, sig.with_axis(ns[level]))
     if level == 0:
-        # the list is [data]: the signal's words, copied once into the block (one memcpy; no program runs)
-        unsafe_memcpy(dest=_F32P(unsafe_from_address=block), src=_F32P(unsafe_from_address=sig.address),
-                      count=total)
+        # the list is [data]: the signal's float32 words, copied once (one memcpy; no program runs)
+        unsafe_memcpy(dest=_F32P(unsafe_from_address=ca_n), src=_F32P(unsafe_from_address=sig.address),
+                      count=sig.outer * sig.n * sig.inner)
         return
-    # the details' offsets in the block: cD_k sits after cA_n and cD_n .. cD_k+1
-    var offset_of_detail = List[Int](length=level + 1, fill=0)
-    var at_word = per_line * ns[level]
-    for k in range(level, 0, -1):  # small-loop(the levels)
-        offset_of_detail[k] = at_word
-        at_word += per_line * ns[k]
+    var detail_at = List[Int](length=level + 1, fill=0)  # cD_k's field address
+    for j in range(1, level + 1):  # small-loop(the details, coarsest first: the list's order)
+        var k = level + 1 - j
+        detail_at[k] = _out_named(a, "coeffs_" + String(j), FN_F32, sig.with_axis(ns[k]))
+    var per_line = sig.outer * sig.inner
     var job = _wave_job(f, True)
     var x = sig.address
     for k in range(1, level + 1):  # driver-loop: over the levels (one dwt program each)
         var n_out = ns[k]
         var ca: Int
         if k == level:
-            ca = block  # cA_n is the block's first array
+            ca = ca_n
         else:
             job.held.append(List[Float32](unsafe_uninit_length=max(per_line * n_out, 1)))
             ca = Int(job.held[len(job.held) - 1].unsafe_ptr())
-        var cd = block + 4 * offset_of_detail[k]
+        var cd = detail_at[k]
         var at = _program(job, SIG_OP_DWT, x, ca, sig.outer, sig.inner, ns[k - 1], n_out, flen)
         job.words[at + 6] = Int64(cd)
         job.words[at + 12] = Int64(mode)
@@ -1326,71 +1413,91 @@ def _idwt(a: FnIntPtr, q: FnIntPtr) raises:
 
 
 def _waverec(a: FnIntPtr, q: FnIntPtr) raises:
-    """`_waverec` over the C form of the coefficient list: `coeffs` ONE float32 block (the arrays' C-order elements
-    one after another, [cA_n, cD_n, ..., cD_1]), `coeff_lengths` each array's length along the axis, `coeff_shape`
-    the first array's shape. idwt from the coarsest level up (one program each); a cA one longer than its cD is
-    read without its last word, as pywt crops it. One coefficient: the result is that array."""
+    """`_waverec` (bindings/signal_door.mojo:1660-1698) over Python's list of coefficient arrays as the ARRAY LIST
+    "coeffs" (audit-p3-f3a L1: the table at address 0, word 0 the count, per item address / cols / dtype / the
+    address of its 9-word shape block; each item of any rank and numeric dtype, admitted to float32 as the door's
+    `_coef_in` does, in list order): idwt from the coarsest level up (one program each); a cA one longer than its cD
+    is read without its last word, as pywt crops it. One coefficient: the result is that array (float32). Audit
+    P3-F4: the lane took one flat block plus `coeff_lengths` / `coeff_shape`, values Python does not have, and
+    checked only the total length; wavedec's fields given back in order now round-trip."""
     var fname = String("waverec")
-    var block = fn_array(a, q, _A_X, _Q_X, -1)
-    var lens = fn_numbers(a[_A_LA], q[_Q_NA])
-    var shape0_words = fn_numbers(a[_A_LB], q[_Q_NB])
-    if len(lens) < 1:
+    var table = a[_A_X]
+    var count = Int(_I64P(unsafe_from_address=table)[0]) if table != 0 else 0
+    if count < 1:
         raise Error("ValueError: Coefficient list too short (minimum 1 arrays required).")
     var f = WaveletFilters(_wavelet_order(a, q, fname))
     _ = _wave_mode(q, fname)
     var flen = len(f.rec_lo)
-    if len(shape0_words) < 1:
-        raise Error("ValueError: mojolearn.signal.waverec: coeff_shape (the first coefficient's shape) is required")
-    var dims0 = List[Int]()
-    for i in range(len(shape0_words)):  # small-loop(the shape words)
-        dims0.append(Int(shape0_words[i]))
-    var axis = _axis(q[_Q_AXIS], len(dims0))
-    if dims0[axis] != Int(lens[0]):
-        raise Error("ValueError: mojolearn.signal.waverec: coeff_lengths[0] is " + String(Int(lens[0]))
-                    + ", coeff_shape gives " + String(dims0[axis]) + " along the axis")
-    var outer = 1
-    for i in range(axis):  # small-loop(the axes before)
-        outer *= dims0[i]
-    var inner = 1
-    for i in range(axis + 1, len(dims0)):  # small-loop(the axes after)
-        inner *= dims0[i]
-    var per_line = outer * inner
-    var total = 0
-    for i in range(len(lens)):  # small-loop(the coefficient arrays)
-        total += per_line * Int(lens[i])
-    if total != block.count():
-        raise Error("ValueError: coefficient shape mismatch")
-    if len(lens) == 1:
-        # one coefficient: the result is that array, copied once (one memcpy)
-        unsafe_memcpy(dest=_F32P(unsafe_from_address=_out(a, 0, dims0^)),
-                      src=_F32P(unsafe_from_address=block.address), count=total)
+    var first = _list_item(table, 0, fname)
+    var axis = _axis(q[_Q_AXIS], first.rank())
+    var a0 = fn_as_f32(first)
+    if count == 1:
+        # one coefficient: the result is that array as float32, copied once (one memcpy)
+        unsafe_memcpy(dest=_F32P(unsafe_from_address=_out(a, 0, first.dims.copy())),
+                      src=_F32P(unsafe_from_address=a0.address), count=first.count())
+        _ = len(a0.held)
         return
+    var held_in = List[List[Float32]]()  # the items' float32 casts, alive across RUN (empty when borrowed)
+    var a_addr = a0.address
+    var a_len = first.dims[axis]
+    var a_dims = first.dims.copy()
+    var kept = List[Float32]()
+    swap(kept, a0.held)  # the cast's words move with their heap block: the address stays
+    held_in.append(kept^)
     var job = _wave_job(f, False)
-    var a_addr = block.address
-    var a_len = Int(lens[0])
-    var at_word = per_line * a_len
-    var count = len(lens)
     for i in range(1, count):  # driver-loop: over the levels, coarsest first
-        var d_len = Int(lens[i])
-        if a_len != d_len and a_len != d_len + 1:
+        var d = _list_item(table, i, fname)
+        var d_axis = _axis(q[_Q_AXIS], d.rank())
+        var d_len = d.dims[d_axis]
+        if not _same_but_axis(a_dims, d.dims, d_axis) or (a_len != d_len and a_len != d_len + 1):
             raise Error("ValueError: coefficient shape mismatch")
-        var d_addr = block.address + 4 * at_word
-        at_word += per_line * d_len
+        var df = fn_as_f32(d)
+        var outer = 1
+        for k in range(d_axis):  # small-loop(the axes before)
+            outer *= d.dims[k]
+        var inner = 1
+        for k in range(d_axis + 1, d.rank()):  # small-loop(the axes after)
+            inner *= d.dims[k]
         var full = 2 * d_len - flen + 2
         var y: Int
         if i == count - 1:
-            var shape = dims0.copy()
-            shape[axis] = full
+            var shape = d.dims.copy()
+            shape[d_axis] = full
             y = _out(a, 0, shape^)
         else:
-            job.held.append(List[Float32](unsafe_uninit_length=max(per_line * full, 1)))
+            job.held.append(List[Float32](unsafe_uninit_length=max(outer * full * inner, 1)))
             y = Int(job.held[len(job.held) - 1].unsafe_ptr())
         var at = _program(job, SIG_OP_IDWT, a_addr, y, outer, inner, d_len, full, flen)
-        job.words[at + 5] = Int64(d_addr)
+        job.words[at + 5] = Int64(df.address)
         job.words[at + 13] = Int64(a_len)
+        var dk = List[Float32]()
+        swap(dk, df.held)
+        held_in.append(dk^)
         a_addr = y
         a_len = full
+        a_dims = d.dims.copy()
+        a_dims[d_axis] = full
     _run(a, job)
+    _ = len(held_in)
+
+
+def _list_item(table: Int, i: Int, fname: String) raises -> FnArray:
+    """Item `i` of an ARRAY LIST table (module note): its address, MOJOLEARN dtype and shape (from its shape block),
+    refused as the door's `_signal` refuses an array of no axis."""
+    var t = _I64P(unsafe_from_address=table)
+    var at = 1 + _LIST_WORDS * i
+    var block = Int(t[at + 3])
+    var dims = List[Int]()
+    if block != 0:
+        var s = _I64P(unsafe_from_address=block)
+        var rank = Int(s[0])
+        if rank < 0 or rank > 8:
+            raise Error("RuntimeError: mojolearn core: an ARRAY LIST item of rank " + String(rank))
+        for k in range(rank):  # small-loop(the item's axes: at most 8)
+            dims.append(Int(s[1 + k]))
+    if len(dims) < 1:
+        raise Error("ValueError: mojolearn.signal." + fname + ": x must have at least one axis")
+    return FnArray(Int(t[at]), Int(t[at + 2]), dims^)
 
 
 def _cwt(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises:
@@ -1420,7 +1527,7 @@ def _cwt(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises:
     for i in range(len(sig.dims)):  # small-loop(the shape words)
         shape.append(sig.dims[i])
     var plan = sig_cwt_plan(tables, scales, period)
-    var out = _out(a, 0, shape^)
+    var coefs = _out(a, 0, shape^)
     _write64(_out(a, 1, [len(scales)]), plan.freqs)
     var per = sig.outer * sig.n * sig.inner
     var job = _Job()
@@ -1433,7 +1540,7 @@ def _cwt(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises:
             job.words.append(Int64(0))
         job.words[at] = Int64(SIG_OP_CWT)
         job.words[at + 1] = Int64(sig.address)
-        job.words[at + 2] = Int64(out + 4 * per * si)
+        job.words[at + 2] = Int64(coefs + 4 * per * si)
         job.words[at + 3] = Int64(Int(job.tabs[si].unsafe_ptr()))
         job.words[at + 7] = Int64(sig.outer)
         job.words[at + 8] = Int64(sig.inner)
@@ -1513,14 +1620,68 @@ def _bocpd(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises:
     _run(a, job)
 
 
+def _fields(operation: Int) -> FnResult:
+    """The RESULT fields of `operation`: the schema's `"entry": true` outputs of the function, in its order (`which`
+    indexes them; core/schema/functions/signal.json). wavedec declares its "coeffs_<i>" fields as it makes them."""
+    var names = List[String]()
+    var dtypes = List[Int]()
+    if operation == _OP_LFILTER or operation == _OP_SOSFILT:
+        names = [String("y"), String("zf")]
+        dtypes = [FN_F32, FN_F32]
+    elif (operation == _OP_FILTFILT or operation == _OP_SOSFILTFILT or operation == _OP_UPFIRDN
+          or operation == _OP_RESAMPLE_POLY or operation == _OP_IDWT):
+        names = [String("y")]
+        dtypes = [FN_F32]
+    elif operation == _OP_GET_WINDOW or operation == _OP_FIRWIN or operation == _OP_LFILTER_ZI or operation == _OP_SOSFILT_ZI:
+        names = [String("out")]
+        dtypes = [FN_F64]
+    elif operation == _OP_BUTTER or operation == _OP_CHEBY1 or operation == _OP_CHEBY2:
+        names = [String("b"), String("a"), String("z"), String("p"), String("k"), String("sos")]
+        dtypes = [FN_F64, FN_F64, _C128, _C128, FN_F64, FN_F64]
+    elif operation == _OP_WELCH or operation == _OP_PERIODOGRAM:
+        names = [String("f"), String("Pxx")]
+        dtypes = [FN_F64, FN_F32]
+    elif operation == _OP_STFT:
+        names = [String("f"), String("t"), String("Zxx")]
+        dtypes = [FN_F64, FN_F64, FN_C64]
+    elif operation == _OP_ISTFT:
+        names = [String("t"), String("x")]
+        dtypes = [FN_F64, FN_F32]
+    elif operation == _OP_SPECTROGRAM:
+        names = [String("f"), String("t"), String("Sxx")]
+        dtypes = [FN_F64, FN_F64, FN_F32]
+    elif operation == _OP_CSD:
+        names = [String("f"), String("Pxy")]
+        dtypes = [FN_F64, FN_C64]
+    elif operation == _OP_DWT:
+        names = [String("cA"), String("cD")]
+        dtypes = [FN_F32, FN_F32]
+    elif operation == _OP_WAVEREC:
+        names = [String("out")]
+        dtypes = [FN_F32]
+    elif operation == _OP_CWT:
+        names = [String("coefs"), String("frequencies")]
+        dtypes = [FN_F32, FN_F64]
+    elif operation == _OP_CUSUM:
+        names = [String("s_pos"), String("s_neg")]
+        dtypes = [FN_F32, FN_F32]
+    elif operation == _OP_BOCPD:
+        names = [String("R"), String("maxes")]
+        dtypes = [FN_F64, FN_I64]
+    return FnResult(names^, dtypes^)
+
+
 def signal_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int,
                        result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
-    """The signal functions' typed entry (module note)."""
+    """The signal functions' typed entry (module note). One call per public call: the request's own address words
+    copied once with slot 3 = this call's FnResult, the operation, then the RESULT minted."""
     try:
         if (na != SIGNAL_FN_ADDRESSES or np != SIGNAL_FN_INTS or nf != SIGNAL_FN_FLOATS or not aa or not pp or not ff
                 or not result):
             raise Error("RuntimeError: signal function entry: the request layout differs")
-        var a = FnIntPtr(unsafe_from_address=aa)
+        var fields = _fields(operation)
+        var own = fn_own_addresses(aa, na, _A_ALLOC, Int(MutPointer(to=fields)))
+        var a = FnIntPtr(unsafe_from_address=Int(own.unsafe_ptr()))
         var q = FnIntPtr(unsafe_from_address=pp)
         var f = FnF64Ptr(unsafe_from_address=ff)
         if operation == _OP_LFILTER:
@@ -1577,7 +1738,8 @@ def signal_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: I
             _bocpd(a, q, f)
         else:
             raise Error("RuntimeError: unknown signal function " + String(operation))
-        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = 0
+        _ = len(own)  # read through `a` above
+        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = fields.mint()
         return 0
     except problem:
         native_descriptor_report(problem, context, sink)

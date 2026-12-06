@@ -1,5 +1,5 @@
 {
-  "source": "lane P3-F4 FN-SIGNAL (2026-12-06): the conformance cases of mojolearn.signal through the generic C function call (core/schema/functions/signal.json). Expectations are scipy's / pywt's definitions on exact inputs, by hand (the oracle fixtures checks/oracle_fixtures/signal/*.oracle hold larger inputs than a case carries), refusals the door's text with file:line.",
+  "source": "lane P3-F4 FN-SIGNAL (2026-12-06): the conformance cases of mojolearn.signal through the generic C function call (core/schema/functions/signal.json). Expectations are scipy's / pywt's definitions on exact inputs, by hand (the oracle fixtures checks/oracle_fixtures/signal/*.oracle hold larger inputs than a case carries), refusals the door's text with file:line. Audit P3-F4: re-keyed to the settled forms (a window tuple as a TEXT LIST, kind \"texts\"; wavedec's list as fields coeffs_<i>, waverec's as the ARRAY LIST, the key repeated in order; complex fields checked with \"dtype\" and read as (re, im) parts) and a case added per defect fixed; the case grammar needs SHARED NEED S-SIG-CASE of ~/mojolearn-evidence/briefs-20261206/audit-p3-f4-part-signal.md.",
   "cases": [
     {
       "function": "signal.lfilter",
@@ -48,9 +48,15 @@
     },
     {
       "function": "signal.get_window",
-      "fixture": "the definition: Kaiser's window with beta 0 is I0(0) / I0(0) = 1 everywhere (the C text form 'kaiser,0.0' of Python's ('kaiser', 0.0))",
-      "values": [{"key": "window", "kind": "str", "text": "kaiser,0.0"}, {"key": "Nx", "kind": "int", "integer": 3}],
+      "fixture": "the definition: Kaiser's window with beta 0 is I0(0) / I0(0) = 1 everywhere; Python's ('kaiser', 0.0) as the one tuple form, a TEXT LIST (audit P3-F4: the lane's comma text is gone; the old entry reads 'kaiser\\u001f0.0' as one unknown name)",
+      "values": [{"key": "window", "kind": "texts", "texts": ["kaiser", "0.0"]}, {"key": "Nx", "kind": "int", "integer": 3}],
       "expect": [{"name": "out", "values": [1, 1, 1], "tolerance": 1e-12}]
+    },
+    {
+      "function": "signal.get_window",
+      "fixture": "bindings/signal_door.mojo:752-798 `_window_spec`: ('tukey', 0.5) of length 5, sym=False (fftbins True: the periodic window = the first 5 of the symmetric 6-point Tukey): scipy tukey(6, 0.5) = [0, 0.9045084972, 1, 1, 0.9045084972, 0] -> [0, 0.9045084972, 1, 1, 0.9045084972] (width = alpha (M - 1) / 2 = 1.25; w[1] = 0.5 (1 + cos(pi (-1 + 2 * 1 / (0.5 * 5)))) = 0.5 (1 + cos(-0.2 pi)))",
+      "values": [{"key": "window", "kind": "texts", "texts": ["tukey", "0.5"]}, {"key": "Nx", "kind": "int", "integer": 5}],
+      "expect": [{"name": "out", "values": [0, 0.9045084971874737, 1, 1, 0.9045084971874737], "tolerance": 1e-9}]
     },
     {
       "function": "signal.get_window",
@@ -65,10 +71,22 @@
       "refusal": "ValueError: cutoff must have one element if pass_zero==\"lowpass\", got 2"
     },
     {
+      "function": "signal.firwin",
+      "fixture": "bindings/signal_door.mojo:866 (an int pass_zero is its truth): pass_zero=-1000001 is True (the lane's in-band 'lowpass' code refused it with the cutoff words), so bands (0, 0.2) and (0.4, 1); scipy's sum of band sincs at m = [-1, 0, 1], boxcar, scale=False: h[0] = 0.2 + 1 - 0.4 = 0.8, h[+-1] = 0.2 sinc(0.2) + sinc(1) - 0.4 sinc(0.4) = 0.2 (0.9354892838) + 0 - 0.4 (0.7568267286) = -0.1156328347",
+      "values": [{"key": "numtaps", "kind": "int", "integer": 3}, {"key": "cutoff", "kind": "numbers", "tuple": [0.2, 0.4]}, {"key": "pass_zero", "kind": "int", "integer": -1000001}, {"key": "window", "kind": "str", "text": "boxcar"}, {"key": "scale", "kind": "bool", "integer": 0}],
+      "expect": [{"name": "out", "values": [-0.1156328347, 0.8, -0.1156328347], "tolerance": 1e-9}]
+    },
+    {
       "function": "signal.butter",
       "fixture": "the definition (scipy.signal.butter, bilinear transform with prewarping): order 1 at half the Nyquist is H(z) = (1 + z^-1) / 2: b [0.5, 0.5], a [1, 0]",
       "values": [{"key": "N", "kind": "int", "integer": 1}, {"key": "Wn", "kind": "float", "number": 0.5}],
       "expect": [{"name": "b", "values": [0.5, 0.5], "tolerance": 1e-12}, {"name": "a", "values": [1, 0], "tolerance": 1e-12}]
+    },
+    {
+      "function": "signal.butter",
+      "fixture": "the same filter as zpk (scipy.signal.butter -> bilinear_zpk, fs = 2): analog prototype pole -1 warped to -4 (4 tan(pi 0.5 / 2)), gain 4; bilinear: p = (4 + (-4)) / (4 - (-4)) = 0, one zero at -1, k = 4 / (4 + 4) = 0.5. Python returns z = [(-1+0j)], p = [0j] (lists of complex: complex128 fields, read as (re, im) float64 parts), k = 0.5",
+      "values": [{"key": "N", "kind": "int", "integer": 1}, {"key": "Wn", "kind": "float", "number": 0.5}, {"key": "output", "kind": "str", "text": "zpk"}],
+      "expect": [{"name": "z", "dtype": "C128", "values": [-1, 0], "tolerance": 1e-12}, {"name": "p", "dtype": "C128", "values": [0, 0], "tolerance": 1e-12}, {"name": "k", "values": [0.5], "tolerance": 1e-12}]
     },
     {
       "function": "signal.cheby1",
@@ -102,6 +120,27 @@
       "refusal": "ValueError: mojolearn.signal.welch: average='median' is not available; use average='mean'"
     },
     {
+      "function": "signal.welch",
+      "fixture": "bindings/signal_door.mojo:1090-1093: an empty list is the window's values, refused 'window must not be empty' (the lane read an empty list's address 0 as None and refused it as NoneType)",
+      "values": [{"key": "window", "kind": "numbers", "tuple": []}],
+      "arrays": [{"key": "x", "dtype": "F32", "rows": 8, "cols": 0, "data": [1, 2, 3, 4, 5, 6, 7, 8]}],
+      "refusal": "ValueError: window must not be empty"
+    },
+    {
+      "function": "signal.filtfilt",
+      "fixture": "bindings/signal_door.mojo:531-536 -> signal/sig_decide.mojo:51-54: padlen=-2**63 is an int Python refuses as negative (the lane packed None as exactly that number and filtered with the default)",
+      "values": [{"key": "padlen", "kind": "int", "integer": -9223372036854775808}],
+      "arrays": [{"key": "b", "dtype": "F64", "rows": 2, "cols": 0, "data": [0.5, 0.5]}, {"key": "a", "dtype": "F64", "rows": 1, "cols": 0, "data": [1]}, {"key": "x", "dtype": "F32", "rows": 8, "cols": 0, "data": [1, 2, 3, 4, 5, 6, 7, 8]}],
+      "refusal": "ValueError: mojolearn.signal.filtfilt: padlen must be non-negative, got -9223372036854775808"
+    },
+    {
+      "function": "signal.resample_poly",
+      "fixture": "bindings/signal_door.mojo:643-655: with up / down reducing to 1 / 1 the window is never read (scipy returns the copy), so an unknown window name is not refused (the lane parsed it always)",
+      "values": [{"key": "up", "kind": "int", "integer": 3}, {"key": "down", "kind": "int", "integer": 3}, {"key": "window", "kind": "str", "text": "no_such_window"}],
+      "arrays": [{"key": "x", "dtype": "F32", "rows": 3, "cols": 0, "data": [1, 2, 3]}],
+      "expect": [{"name": "y", "values": [1, 2, 3], "tolerance": 0}]
+    },
+    {
       "function": "signal.periodogram",
       "fixture": "the definition (scipy.signal.periodogram, scaling 'spectrum', boxcar, no detrend): x = ones(4): rfftfreq(4) = [0, 0.25, 0.5]; |fft|^2 / (sum w)^2 = [1, 0, 0], the DC and Nyquist bins not doubled",
       "values": [{"key": "detrend", "kind": "bool", "integer": 0}, {"key": "scaling", "kind": "str", "text": "spectrum"}],
@@ -116,11 +155,24 @@
       "refusal": "ValueError: mojolearn.signal.stft: detrend is available with boundary=None only"
     },
     {
+      "function": "signal.stft",
+      "fixture": "the definition (scipy.signal.stft, scaling 'spectrum' = 1 / sum(w)): x = ones(4), boxcar, nperseg 4, noverlap 0, boundary None, padded False: one segment, rfft = [4, 0, 0], scaled by 1 / 4 = [1, 0, 0]; f = rfftfreq(4) = [0, 0.25, 0.5]; t = [nperseg / 2] / fs = [2]. Zxx is complex64 (Python's dtype; the lane returned float32 pairs), read as its (re, im) parts",
+      "values": [{"key": "window", "kind": "str", "text": "boxcar"}, {"key": "nperseg", "kind": "int", "integer": 4}, {"key": "noverlap", "kind": "int", "integer": 0}, {"key": "boundary", "kind": "None"}, {"key": "padded", "kind": "bool", "integer": 0}],
+      "arrays": [{"key": "x", "dtype": "F32", "rows": 4, "cols": 0, "data": [1, 1, 1, 1]}],
+      "expect": [{"name": "f", "values": [0, 0.25, 0.5], "tolerance": 1e-12}, {"name": "t", "values": [2], "tolerance": 1e-12}, {"name": "Zxx", "dtype": "C64", "values": [1, 0, 0, 0, 0, 0], "tolerance": 1e-6}]
+    },
+    {
       "function": "signal.istft",
       "fixture": "bindings/signal_door.mojo:1358-1360 (input_onesided=False)",
       "values": [{"key": "input_onesided", "kind": "bool", "integer": 0}],
       "arrays": [{"key": "Zxx", "dtype": "F32", "rows": 3, "cols": 2, "data": [1, 0, 1, 0, 1, 0]}],
       "refusal": "ValueError: mojolearn.signal.istft: input_onesided=False is not available; pass the one-sided STFT of a real signal"
+    },
+    {
+      "function": "signal.istft",
+      "fixture": "bindings/signal_door.mojo:1371 -> bindings/x_fft_door.mojo:227-230 (`_admit_input`, _WANT_COMPLEX_ONLY, pairs False): a real Zxx is refused (the lane took a float array whose last axis is 2 as (re, im) pairs, a form Python's istft does not have)",
+      "arrays": [{"key": "Zxx", "dtype": "F32", "rows": 3, "cols": 2, "data": [1, 0, 1, 0, 1, 0]}],
+      "refusal": "TypeError: mojolearn.fft.istft: a is real ('<f4'); this transform takes complex coefficients (complex64), or float32 (re, im) pairs with pairs=True"
     },
     {
       "function": "signal.spectrogram",
@@ -134,6 +186,13 @@
       "fixture": "bindings/signal_door.mojo:1314-1321 (x and y of different shapes)",
       "arrays": [{"key": "x", "dtype": "F32", "rows": 4, "cols": 0, "data": [1, 2, 3, 4]}, {"key": "y", "dtype": "F32", "rows": 3, "cols": 0, "data": [1, 2, 3]}],
       "refusal": "ValueError: mojolearn.signal.csd: x and y must have the same shape, got (4,) and (3,)"
+    },
+    {
+      "function": "signal.csd",
+      "fixture": "the definition (scipy.signal.csd, scaling 'spectrum' = 1 / sum(w)^2, detrend False): x = y = ones(4), boxcar, nperseg 4 (noverlap 2: one segment, (4 - 2) // 2): conj(X) Y / 16 = [16, 0, 0] / 16; the one-sided doubling of bins 1 .. -2 (even nfft) leaves [1, 0, 0]; Pxy complex64 (Python's), read as (re, im) parts",
+      "values": [{"key": "window", "kind": "str", "text": "boxcar"}, {"key": "nperseg", "kind": "int", "integer": 4}, {"key": "detrend", "kind": "bool", "integer": 0}, {"key": "scaling", "kind": "str", "text": "spectrum"}],
+      "arrays": [{"key": "x", "dtype": "F32", "rows": 4, "cols": 0, "data": [1, 1, 1, 1]}, {"key": "y", "dtype": "F32", "rows": 4, "cols": 0, "data": [1, 1, 1, 1]}],
+      "expect": [{"name": "f", "values": [0, 0.25, 0.5], "tolerance": 1e-12}, {"name": "Pxy", "dtype": "C64", "values": [1, 0, 0, 0, 0, 0], "tolerance": 1e-6}]
     },
     {
       "function": "signal.dwt",
@@ -150,18 +209,32 @@
       "expect": [{"name": "y", "values": [1, 1], "tolerance": 1e-6}]
     },
     {
+      "function": "signal.idwt",
+      "fixture": "pywt.idwt([sqrt(2)], None, 'haar') -> [1, 1] (bindings/signal_door.mojo:1638-1644: cD None is zeros of cA's shape; C: cD not given)",
+      "values": [{"key": "wavelet", "kind": "str", "text": "haar"}],
+      "arrays": [{"key": "cA", "dtype": "F32", "rows": 1, "cols": 0, "data": [1.4142135623730951]}],
+      "expect": [{"name": "y", "values": [1, 1], "tolerance": 1e-6}]
+    },
+    {
       "function": "signal.wavedec",
-      "fixture": "pywt.wavedec([1, 1, 1, 1], 'haar', level=2) -> [array([2.]), array([0.]), array([0., 0.])]: one block [2, 0, 0, 0], lengths [1, 1, 2]",
+      "fixture": "pywt.wavedec([1, 1, 1, 1], 'haar', level=2) -> [array([2.]), array([0.]), array([0., 0.])]: level 1 cA = [sqrt 2, sqrt 2], cD = [0, 0]; level 2 cA = [2], cD = [0]; Python's list order [cA_2, cD_2, cD_1] = the fields coeffs_0, coeffs_1, coeffs_2 (the lane's one block and lengths are gone)",
       "values": [{"key": "wavelet", "kind": "str", "text": "haar"}, {"key": "level", "kind": "int", "integer": 2}],
       "arrays": [{"key": "data", "dtype": "F32", "rows": 4, "cols": 0, "data": [1, 1, 1, 1]}],
-      "expect": [{"name": "coeffs", "values": [2, 0, 0, 0], "tolerance": 1e-6}, {"name": "lengths", "values": [1, 1, 2], "tolerance": 0}]
+      "expect": [{"name": "coeffs_0", "values": [2], "tolerance": 1e-6}, {"name": "coeffs_1", "values": [0], "tolerance": 1e-6}, {"name": "coeffs_2", "values": [0, 0], "tolerance": 1e-6}]
     },
     {
       "function": "signal.waverec",
-      "fixture": "pywt.waverec([[2.], [0.], [0., 0.]], 'haar') -> [1, 1, 1, 1] (the inverse of the wavedec case)",
-      "values": [{"key": "wavelet", "kind": "str", "text": "haar"}, {"key": "coeff_lengths", "kind": "numbers", "tuple": [1, 1, 2]}, {"key": "coeff_shape", "kind": "numbers", "tuple": [1]}],
-      "arrays": [{"key": "coeffs", "dtype": "F32", "rows": 4, "cols": 0, "data": [2, 0, 0, 0]}],
+      "fixture": "pywt.waverec([[2.], [0.], [0., 0.]], 'haar') -> [1, 1, 1, 1]: the wavedec case's fields given back in order as the ARRAY LIST coeffs (the key once per array); level 2: idwt([2], [0]) = [sqrt 2, sqrt 2]; level 1: idwt([sqrt 2, sqrt 2], [0, 0]) = [1, 1, 1, 1]",
+      "values": [{"key": "wavelet", "kind": "str", "text": "haar"}],
+      "arrays": [{"key": "coeffs", "dtype": "F32", "rows": 1, "cols": 0, "data": [2]}, {"key": "coeffs", "dtype": "F32", "rows": 1, "cols": 0, "data": [0]}, {"key": "coeffs", "dtype": "F32", "rows": 2, "cols": 0, "data": [0, 0]}],
       "expect": [{"name": "out", "values": [1, 1, 1, 1], "tolerance": 1e-6}]
+    },
+    {
+      "function": "signal.waverec",
+      "fixture": "bindings/signal_door.mojo:1689-1690: a detail whose length is neither cA's nor cA's minus one is refused (the lane's flat block checked only the total)",
+      "values": [{"key": "wavelet", "kind": "str", "text": "haar"}],
+      "arrays": [{"key": "coeffs", "dtype": "F32", "rows": 1, "cols": 0, "data": [2]}, {"key": "coeffs", "dtype": "F32", "rows": 3, "cols": 0, "data": [0, 0, 0]}],
+      "refusal": "ValueError: coefficient shape mismatch"
     },
     {
       "function": "signal.cwt",

@@ -1,28 +1,28 @@
 {
   "module": "signal",
-  "source": "lane P3-F4 FN-SIGNAL (2026-12-06), docs/plans/C_LIBRARY_PASS3_SPEC.md section 4 and row F4 of 7.1: the 26 public functions of mojolearn.signal (bindings/mojolearn/_signal_api.py; WaveletPacket and Pelt are lane N-SIGSPEC's member families) through the generic C function call, every one SERVED by the typed entry signal/fn_entry.mojo (bindings/signal_door.mojo's sequence, moved into core) on the column's signal table mojolearn.signal.v1. Needs SHARED NEEDS X1 (any-rank arrays with a shape pack), X2 (entry-sized outputs and the call's allocator) and, for waverec and idwt, X6 (C-only values, arrays Python takes as None without a default) of ~/mojolearn-evidence/briefs-20261206/p3-f4-RESULT.md to pass GEN.",
-  "note": "C forms (signal/fn_entry.mojo's module note): a window is TEXT, its name then its parameters after commas ('hann', 'kaiser,5.0', 'tukey,0.25', 'exponential,None,3.0': Python's (name, *params) tuple), a number (Kaiser's beta) or its values (an array / tuple, where scipy takes values); complex arrays carry a trailing axis of 2 (re, im): stft's Zxx, csd's Pxy, istft's input, the zpk roots; wavedec's list is one float32 block plus the arrays' lengths, waverec takes it back with coeff_lengths and coeff_shape; a design's forms are separate results (b, a / z, p, k / sos). The signal is cast once to float32, the coefficients to float64, as the door admits them.",
+  "source": "lane P3-F4 FN-SIGNAL (2026-12-06), docs/plans/C_LIBRARY_PASS3_SPEC.md section 4 and row F4 of 7.1: the 26 public functions of mojolearn.signal (bindings/mojolearn/_signal_api.py; WaveletPacket and Pelt are lane N-SIGSPEC's member families) through the generic C function call, every one SERVED by the typed entry signal/fn_entry.mojo (bindings/signal_door.mojo's sequence, moved into core) on the column's signal table mojolearn.signal.v1. Rewritten by audit P3-F4 onto the settled mechanisms (~/mojolearn-evidence/briefs-20261206/audit-p3-f4-part-signal.md): any rank by rank_pack + extents_pack (audit-p3-f3b SN1), the entry-minted RESULT (entry_result / outputs \"entry\": audit-p3-f3b SN2), absent values by none_flag_word (audit-p3-f3b SN5), complex dtypes C64 / C128 (audit-p3-f3a D1, audit-p3-f3b SN4), the ARRAY LIST (audit-p3-f3a L1), plus the SHARED NEEDS S-SIG-1 (an entry output that is a list) and S-SIG-2 (an optional array Python takes as None without a default) of that file.",
+  "note": "C forms (signal/fn_entry.mojo's module note): a window is ONE value whose kind decides, as type(window) decides in the door: TEXT a name ('hann'); a TEXT LIST (MOJOLEARN_VALUE_TEXTS) Python's (name, *params) tuple, each parameter as its text (['kaiser', '8.6'], ['dpss', '3'], ['exponential', 'None', '3.0']); a number Kaiser's beta; a number list or an array the window's values; None. Complex results are complex dtypes: stft's Zxx and csd's Pxy complex64, the zpk roots complex128; istft takes complex64 (complex128 cast once). wavedec's list is the RESULT fields coeffs_0 .. coeffs_<level> (Python's list order); waverec takes the list as the ARRAY LIST 'coeffs' (the key once per array, in order), so wavedec's fields round-trip. A design's forms are separate fields (b, a / z, p, k / sos). The signal is cast once to float32, the coefficients to float64, as the door admits them.",
   "functions": [
     {
       "name": "lfilter", "python": "bindings/mojolearn/_signal_api.py",
       "doc": "Filter data along one axis with an IIR or FIR filter (scipy.signal.lfilter).",
       "signature": ["b", "a", "x", "axis", "zi", "*", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.signal.functions.v1", "operation": 0, "host": "signal/fn_entry.mojo signal_fn_entry_v1", "layout": "descriptor", "addresses": 12, "ints": 70, "floats": 14},
-      "dims": {}, "allocator": {"address": 3},
+      "entry": {"table": "mojolearn.signal.functions.v1", "operation": 0, "host": "signal/fn_entry.mojo signal_fn_entry_v1", "layout": "descriptor", "addresses": 12, "ints": 80, "floats": 14},
+      "dims": {}, "entry_result": true,
       "arrays": [
-        {"name": "b", "role": "coefficients", "dtypes": ["F64"], "cast": "F64", "shape": "[*]", "shape_pack": {"int": 18}, "pack": {"address": 4}, "doc": "The numerator coefficients, one-dimensional."},
-        {"name": "a", "role": "coefficients", "dtypes": ["F64"], "cast": "F64", "shape": "[*]", "shape_pack": {"int": 27}, "pack": {"address": 5}, "doc": "The denominator coefficients, a[0] != 0."},
-        {"name": "x", "role": "signal", "dtypes": ["F32"], "cast": "F32", "shape": "[*]", "shape_pack": {"int": 0}, "pack": {"address": 0}, "doc": "The signal, any rank."},
-        {"name": "zi", "role": "state", "dtypes": ["F32"], "cast": "F32", "shape": "[*]", "shape_pack": {"int": 9}, "optional": true, "pack": {"address": 1}, "doc": "Initial states: x's shape with max(len(a), len(b)) - 1 along the axis."}
+        {"name": "b", "role": "coefficients", "dtypes": ["F64"], "cast": "F64", "shape": "[...]", "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "pack": {"address": 4}, "doc": "The numerator coefficients, one-dimensional."},
+        {"name": "a", "role": "coefficients", "dtypes": ["F64"], "cast": "F64", "shape": "[...]", "rank_pack": {"int": 27}, "extents_pack": {"int": 28}, "pack": {"address": 5}, "doc": "The denominator coefficients, a[0] != 0."},
+        {"name": "x", "role": "signal", "dtypes": ["F32"], "cast": "F32", "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "pack": {"address": 0}, "doc": "The signal, any rank."},
+        {"name": "zi", "role": "state", "dtypes": ["F32"], "cast": "F32", "shape": "[...]", "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "optional": true, "pack": {"address": 1}, "doc": "Initial states: x's shape with max(len(a), len(b)) - 1 along the axis."}
       ],
       "params": [
         {"name": "axis", "type": "number", "default": -1, "pack": {"int": 36}, "kind_texts": ["", "TypeError: mojolearn.signal.lfilter: axis must be an integer, got {repr}", "TypeError: mojolearn.signal.lfilter: axis must be an integer, not bool", "TypeError: mojolearn.signal.lfilter: axis must be an integer, got {repr}", "TypeError: mojolearn.signal.lfilter: axis must be an integer, got {repr}"], "stage": "fit_x", "value": "int", "doc": "The axis to filter along."},
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
       ],
       "outputs": [
-        {"name": "y", "kind": "data", "dtype": "F32", "shape": "[*]", "sized": true, "doc": "The filtered signal, float32, x's shape."},
-        {"name": "zf", "kind": "data", "dtype": "F32", "shape": "[*]", "sized": true, "doc": "The final states (only when zi is given), zi's shape."}
+        {"name": "y", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The filtered signal, float32, x's shape."},
+        {"name": "zf", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The final states (only when zi is given), zi's shape."}
       ],
       "conformance": {"refusal": {"param": "axis", "kind": "bool", "value": true, "text": "TypeError: mojolearn.signal.lfilter: axis must be an integer, not bool"}}
     },
@@ -31,20 +31,20 @@
       "doc": "Filter data along one axis with cascaded second-order sections (scipy.signal.sosfilt).",
       "signature": ["sos", "x", "axis", "zi", "*", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.signal.functions.v1", "operation": 1, "host": "signal/fn_entry.mojo signal_fn_entry_v1", "layout": "descriptor", "addresses": 12, "ints": 70, "floats": 14},
-      "dims": {}, "allocator": {"address": 3},
+      "entry": {"table": "mojolearn.signal.functions.v1", "operation": 1, "host": "signal/fn_entry.mojo signal_fn_entry_v1", "layout": "descriptor", "addresses": 12, "ints": 80, "floats": 14},
+      "dims": {}, "entry_result": true,
       "arrays": [
-        {"name": "sos", "role": "coefficients", "dtypes": ["F64"], "cast": "F64", "shape": "[*]", "shape_pack": {"int": 18}, "pack": {"address": 4}, "doc": "(n_sections, 6) sections, sos[:, 3] all ones."},
-        {"name": "x", "role": "signal", "dtypes": ["F32"], "cast": "F32", "shape": "[*]", "shape_pack": {"int": 0}, "pack": {"address": 0}, "doc": "The signal, any rank."},
-        {"name": "zi", "role": "state", "dtypes": ["F32"], "cast": "F32", "shape": "[*]", "shape_pack": {"int": 9}, "optional": true, "pack": {"address": 1}, "doc": "Initial states (n_sections, ..., 2, ...)."}
+        {"name": "sos", "role": "coefficients", "dtypes": ["F64"], "cast": "F64", "shape": "[...]", "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "pack": {"address": 4}, "doc": "(n_sections, 6) sections, sos[:, 3] all ones."},
+        {"name": "x", "role": "signal", "dtypes": ["F32"], "cast": "F32", "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "pack": {"address": 0}, "doc": "The signal, any rank."},
+        {"name": "zi", "role": "state", "dtypes": ["F32"], "cast": "F32", "shape": "[...]", "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "optional": true, "pack": {"address": 1}, "doc": "Initial states (n_sections, ..., 2, ...)."}
       ],
       "params": [
         {"name": "axis", "type": "number", "default": -1, "pack": {"int": 36}, "kind_texts": ["", "TypeError: mojolearn.signal.sosfilt: axis must be an integer, got {repr}", "TypeError: mojolearn.signal.sosfilt: axis must be an integer, not bool", "TypeError: mojolearn.signal.sosfilt: axis must be an integer, got {repr}", "TypeError: mojolearn.signal.sosfilt: axis must be an integer, got {repr}"], "stage": "fit_x", "value": "int", "doc": "The axis to filter along."},
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
       ],
       "outputs": [
-        {"name": "y", "kind": "data", "dtype": "F32", "shape": "[*]", "sized": true, "doc": "The filtered signal, float32."},
-        {"name": "zf", "kind": "data", "dtype": "F32", "shape": "[*]", "sized": true, "doc": "The final states (only when zi is given)."}
+        {"name": "y", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The filtered signal, float32."},
+        {"name": "zf", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The final states (only when zi is given)."}
       ],
       "conformance": {"refusal": {"param": "axis", "kind": "float", "value": 0.5, "text": "TypeError: mojolearn.signal.sosfilt: axis must be an integer, got 0.5"}}
     },
@@ -53,23 +53,23 @@
       "doc": "Apply a filter forward and backward, zero phase (scipy.signal.filtfilt, method 'pad').",
       "signature": ["b", "a", "x", "axis", "padtype", "padlen", "method", "irlen", "*", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.signal.functions.v1", "operation": 2, "host": "signal/fn_entry.mojo signal_fn_entry_v1", "layout": "descriptor", "addresses": 12, "ints": 70, "floats": 14},
-      "dims": {}, "allocator": {"address": 3},
+      "entry": {"table": "mojolearn.signal.functions.v1", "operation": 2, "host": "signal/fn_entry.mojo signal_fn_entry_v1", "layout": "descriptor", "addresses": 12, "ints": 80, "floats": 14},
+      "dims": {}, "entry_result": true,
       "arrays": [
-        {"name": "b", "role": "coefficients", "dtypes": ["F64"], "cast": "F64", "shape": "[*]", "shape_pack": {"int": 18}, "pack": {"address": 4}, "doc": "The numerator coefficients."},
-        {"name": "a", "role": "coefficients", "dtypes": ["F64"], "cast": "F64", "shape": "[*]", "shape_pack": {"int": 27}, "pack": {"address": 5}, "doc": "The denominator coefficients."},
-        {"name": "x", "role": "signal", "dtypes": ["F32"], "cast": "F32", "shape": "[*]", "shape_pack": {"int": 0}, "pack": {"address": 0}, "doc": "The signal, any rank."}
+        {"name": "b", "role": "coefficients", "dtypes": ["F64"], "cast": "F64", "shape": "[...]", "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "pack": {"address": 4}, "doc": "The numerator coefficients."},
+        {"name": "a", "role": "coefficients", "dtypes": ["F64"], "cast": "F64", "shape": "[...]", "rank_pack": {"int": 27}, "extents_pack": {"int": 28}, "pack": {"address": 5}, "doc": "The denominator coefficients."},
+        {"name": "x", "role": "signal", "dtypes": ["F32"], "cast": "F32", "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "pack": {"address": 0}, "doc": "The signal, any rank."}
       ],
       "params": [
         {"name": "axis", "type": "number", "default": -1, "pack": {"int": 36}, "kind_texts": ["", "TypeError: mojolearn.signal.filtfilt: axis must be an integer, got {repr}", "TypeError: mojolearn.signal.filtfilt: axis must be an integer, not bool", "TypeError: mojolearn.signal.filtfilt: axis must be an integer, got {repr}", "TypeError: mojolearn.signal.filtfilt: axis must be an integer, got {repr}"], "stage": "fit_x", "value": "int", "doc": "The axis to filter along."},
         {"name": "padtype", "type": "union", "default": "odd", "pack": {"int": 37}, "none": -1, "forms": [{"accept": "none"}, {"accept": "spelling", "spellings": {"odd": 1, "even": 2, "constant": 3}, "enum_text": "ValueError: Unknown value '{str}' given to padtype. padtype must be 'even', 'odd', 'constant', or None."}], "kind_texts": ["ValueError: Unknown value '{str}' given to padtype. padtype must be 'even', 'odd', 'constant', or None.", "ValueError: Unknown value '{str}' given to padtype. padtype must be 'even', 'odd', 'constant', or None.", "ValueError: Unknown value '{str}' given to padtype. padtype must be 'even', 'odd', 'constant', or None.", "", ""], "stage": "fit_x", "value": "str|None", "doc": "The extension at both ends: 'odd', 'even', 'constant' or None."},
-        {"name": "padlen", "type": "union", "default": null, "pack": {"int": 38}, "none": -9223372036854775808, "forms": [{"accept": "none"}, {"accept": "int"}], "kind_texts": ["", "TypeError: mojolearn.signal.filtfilt: padlen must be an integer, got {repr}", "TypeError: mojolearn.signal.filtfilt: padlen must be an integer, not bool", "TypeError: mojolearn.signal.filtfilt: padlen must be an integer, got {repr}", ""], "stage": "fit_x", "value": "int|None", "doc": "The extension's length (None: 3 max(len(a), len(b)))."},
+        {"name": "padlen", "type": "union", "default": null, "pack": {"int": 38}, "none": 0, "none_flag_word": 70, "forms": [{"accept": "none"}, {"accept": "int"}], "kind_texts": ["", "TypeError: mojolearn.signal.filtfilt: padlen must be an integer, got {repr}", "TypeError: mojolearn.signal.filtfilt: padlen must be an integer, not bool", "TypeError: mojolearn.signal.filtfilt: padlen must be an integer, got {repr}", ""], "stage": "fit_x", "value": "int|None", "doc": "The extension's length (None: 3 max(len(a), len(b)))."},
         {"name": "method", "type": "enum", "default": "pad", "pack": {"int": 39}, "fold": "lower", "spellings": {"pad": 0, "gust": 1}, "enum_text": "ValueError: method must be 'pad' or 'gust'.", "kind_texts": ["TypeError: mojolearn.signal.filtfilt: method must be a string, got {repr}", "TypeError: mojolearn.signal.filtfilt: method must be a string, got {repr}", "TypeError: mojolearn.signal.filtfilt: method must be a string, got {repr}", "", "TypeError: mojolearn.signal.filtfilt: method must be a string, got {repr}"], "stage": "construct", "value": "str", "doc": "'pad' ('gust' is refused by the entry)."},
         {"name": "irlen", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "int|None", "doc": "Read only by method='gust' (not read)."},
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
       ],
       "outputs": [
-        {"name": "y", "kind": "data", "dtype": "F32", "shape": "[*]", "sized": true, "doc": "The filtered signal, float32, x's shape."}
+        {"name": "y", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The filtered signal, float32, x's shape."}
       ],
       "conformance": {"refusal": {"param": "method", "kind": "str", "value": "fast", "text": "ValueError: method must be 'pad' or 'gust'."}}
     },
@@ -78,20 +78,20 @@
       "doc": "Apply second-order sections forward and backward, zero phase (scipy.signal.sosfiltfilt).",
       "signature": ["sos", "x", "axis", "padtype", "padlen", "*", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.signal.functions.v1", "operation": 3, "host": "signal/fn_entry.mojo signal_fn_entry_v1", "layout": "descriptor", "addresses": 12, "ints": 70, "floats": 14},
-      "dims": {}, "allocator": {"address": 3},
+      "entry": {"table": "mojolearn.signal.functions.v1", "operation": 3, "host": "signal/fn_entry.mojo signal_fn_entry_v1", "layout": "descriptor", "addresses": 12, "ints": 80, "floats": 14},
+      "dims": {}, "entry_result": true,
       "arrays": [
-        {"name": "sos", "role": "coefficients", "dtypes": ["F64"], "cast": "F64", "shape": "[*]", "shape_pack": {"int": 18}, "pack": {"address": 4}, "doc": "(n_sections, 6) sections."},
-        {"name": "x", "role": "signal", "dtypes": ["F32"], "cast": "F32", "shape": "[*]", "shape_pack": {"int": 0}, "pack": {"address": 0}, "doc": "The signal, any rank."}
+        {"name": "sos", "role": "coefficients", "dtypes": ["F64"], "cast": "F64", "shape": "[...]", "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "pack": {"address": 4}, "doc": "(n_sections, 6) sections."},
+        {"name": "x", "role": "signal", "dtypes": ["F32"], "cast": "F32", "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "pack": {"address": 0}, "doc": "The signal, any rank."}
       ],
       "params": [
         {"name": "axis", "type": "number", "default": -1, "pack": {"int": 36}, "kind_texts": ["", "TypeError: mojolearn.signal.sosfiltfilt: axis must be an integer, got {repr}", "TypeError: mojolearn.signal.sosfiltfilt: axis must be an integer, not bool", "TypeError: mojolearn.signal.sosfiltfilt: axis must be an integer, got {repr}", "TypeError: mojolearn.signal.sosfiltfilt: axis must be an integer, got {repr}"], "stage": "fit_x", "value": "int", "doc": "The axis to filter along."},
         {"name": "padtype", "type": "union", "default": "odd", "pack": {"int": 37}, "none": -1, "forms": [{"accept": "none"}, {"accept": "spelling", "spellings": {"odd": 1, "even": 2, "constant": 3}, "enum_text": "ValueError: Unknown value '{str}' given to padtype. padtype must be 'even', 'odd', 'constant', or None."}], "kind_texts": ["ValueError: Unknown value '{str}' given to padtype. padtype must be 'even', 'odd', 'constant', or None.", "ValueError: Unknown value '{str}' given to padtype. padtype must be 'even', 'odd', 'constant', or None.", "ValueError: Unknown value '{str}' given to padtype. padtype must be 'even', 'odd', 'constant', or None.", "", ""], "stage": "fit_x", "value": "str|None", "doc": "The extension at both ends."},
-        {"name": "padlen", "type": "union", "default": null, "pack": {"int": 38}, "none": -9223372036854775808, "forms": [{"accept": "none"}, {"accept": "int"}], "kind_texts": ["", "TypeError: mojolearn.signal.sosfiltfilt: padlen must be an integer, got {repr}", "TypeError: mojolearn.signal.sosfiltfilt: padlen must be an integer, not bool", "TypeError: mojolearn.signal.sosfiltfilt: padlen must be an integer, got {repr}", ""], "stage": "fit_x", "value": "int|None", "doc": "The extension's length (None: scipy's default)."},
+        {"name": "padlen", "type": "union", "default": null, "pack": {"int": 38}, "none": 0, "none_flag_word": 70, "forms": [{"accept": "none"}, {"accept": "int"}], "kind_texts": ["", "TypeError: mojolearn.signal.sosfiltfilt: padlen must be an integer, got {repr}", "TypeError: mojolearn.signal.sosfiltfilt: padlen must be an integer, not bool", "TypeError: mojolearn.signal.sosfiltfilt: padlen must be an integer, got {repr}", ""], "stage": "fit_x", "value": "int|None", "doc": "The extension's length (None: scipy's default)."},
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
       ],
       "outputs": [
-        {"name": "y", "kind": "data", "dtype": "F32", "shape": "[*]", "sized": true, "doc": "The filtered signal, float32."}
+        {"name": "y", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The filtered signal, float32."}
       ],
       "conformance": {"refusal": {"param": "padtype", "kind": "str", "value": "wrap", "text": "ValueError: Unknown value 'wrap' given to padtype. padtype must be 'even', 'odd', 'constant', or None."}}
     },
@@ -100,22 +100,22 @@
       "doc": "Upsample, FIR filter and downsample (scipy.signal.upfirdn).",
       "signature": ["h", "x", "up", "down", "axis", "mode", "cval", "*", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.signal.functions.v1", "operation": 4, "host": "signal/fn_entry.mojo signal_fn_entry_v1", "layout": "descriptor", "addresses": 12, "ints": 70, "floats": 14},
-      "dims": {}, "allocator": {"address": 3},
+      "entry": {"table": "mojolearn.signal.functions.v1", "operation": 4, "host": "signal/fn_entry.mojo signal_fn_entry_v1", "layout": "descriptor", "addresses": 12, "ints": 80, "floats": 14},
+      "dims": {}, "entry_result": true,
       "arrays": [
-        {"name": "h", "role": "coefficients", "dtypes": ["F64"], "cast": "F64", "shape": "[*]", "shape_pack": {"int": 18}, "pack": {"address": 4}, "doc": "The FIR taps, one-dimensional, at least one."},
-        {"name": "x", "role": "signal", "dtypes": ["F32"], "cast": "F32", "shape": "[*]", "shape_pack": {"int": 0}, "pack": {"address": 0}, "doc": "The signal, any rank."}
+        {"name": "h", "role": "coefficients", "dtypes": ["F64"], "cast": "F64", "shape": "[...]", "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "pack": {"address": 4}, "doc": "The FIR taps, one-dimensional, at least one."},
+        {"name": "x", "role": "signal", "dtypes": ["F32"], "cast": "F32", "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "pack": {"address": 0}, "doc": "The signal, any rank."}
       ],
       "params": [
         {"name": "up", "type": "number", "default": 1, "pack": {"int": 40}, "kind_texts": ["", "TypeError: mojolearn.signal.upfirdn: up must be an integer, got {repr}", "TypeError: mojolearn.signal.upfirdn: up must be an integer, not bool", "TypeError: mojolearn.signal.upfirdn: up must be an integer, got {repr}", "TypeError: mojolearn.signal.upfirdn: up must be an integer, got {repr}"], "stage": "fit", "value": "int", "doc": "The upsampling factor (at least 1)."},
         {"name": "down", "type": "number", "default": 1, "pack": {"int": 41}, "kind_texts": ["", "TypeError: mojolearn.signal.upfirdn: down must be an integer, got {repr}", "TypeError: mojolearn.signal.upfirdn: down must be an integer, not bool", "TypeError: mojolearn.signal.upfirdn: down must be an integer, got {repr}", "TypeError: mojolearn.signal.upfirdn: down must be an integer, got {repr}"], "stage": "fit", "value": "int", "doc": "The downsampling factor (at least 1)."},
         {"name": "axis", "type": "number", "default": -1, "pack": {"int": 36}, "kind_texts": ["", "TypeError: mojolearn.signal.upfirdn: axis must be an integer, got {repr}", "TypeError: mojolearn.signal.upfirdn: axis must be an integer, not bool", "TypeError: mojolearn.signal.upfirdn: axis must be an integer, got {repr}", "TypeError: mojolearn.signal.upfirdn: axis must be an integer, got {repr}"], "stage": "fit_x", "value": "int", "doc": "The axis to filter along."},
         {"name": "mode", "type": "enum", "default": "constant", "pack": {"int": 42}, "fold": "lower", "spellings": {"constant": 0}, "enum_text": "ValueError: mojolearn.signal.upfirdn: only the 'constant' extension (zeros) is available, got '{str}'", "kind_texts": ["TypeError: mojolearn.signal.upfirdn: mode must be a string, got {repr}", "TypeError: mojolearn.signal.upfirdn: mode must be a string, got {repr}", "TypeError: mojolearn.signal.upfirdn: mode must be a string, got {repr}", "", "TypeError: mojolearn.signal.upfirdn: mode must be a string, got {repr}"], "stage": "fit", "value": "str", "doc": "Only 'constant' (zeros)."},
-        {"name": "cval", "type": "union", "default": 0, "pack": {"float": 4}, "none": "nan", "forms": [{"accept": "none"}, {"accept": "number"}, {"accept": "bool"}], "kind_texts": ["", "", "", "TypeError: mojolearn.signal.upfirdn: cval must be a real number, got {repr}", ""], "stage": "fit", "value": "int|float|None", "doc": "Only 0."},
+        {"name": "cval", "type": "union", "default": 0, "pack": {"float": 4}, "none": 0, "none_flag_word": 77, "forms": [{"accept": "none"}, {"accept": "number"}, {"accept": "bool"}], "kind_texts": ["", "", "", "TypeError: mojolearn.signal.upfirdn: cval must be a real number, got {repr}", ""], "stage": "fit", "value": "int|float|None", "doc": "Only 0."},
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
       ],
       "outputs": [
-        {"name": "y", "kind": "data", "dtype": "F32", "shape": "[*]", "sized": true, "doc": "The output, float32, ((n - 1) up + len(h) - 1) // down + 1 along the axis."}
+        {"name": "y", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The output, float32, ((n - 1) up + len(h) - 1) // down + 1 along the axis."}
       ],
       "conformance": {"refusal": {"param": "mode", "kind": "str", "value": "wrap", "text": "ValueError: mojolearn.signal.upfirdn: only the 'constant' extension (zeros) is available, got 'wrap'"}}
     },
@@ -124,24 +124,24 @@
       "doc": "Resample by the rational factor up / down with a polyphase FIR filter (scipy.signal.resample_poly).",
       "signature": ["x", "up", "down", "axis", "window", "padtype", "cval", "*", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.signal.functions.v1", "operation": 5, "host": "signal/fn_entry.mojo signal_fn_entry_v1", "layout": "descriptor", "addresses": 12, "ints": 70, "floats": 14},
-      "dims": {}, "allocator": {"address": 3},
+      "entry": {"table": "mojolearn.signal.functions.v1", "operation": 5, "host": "signal/fn_entry.mojo signal_fn_entry_v1", "layout": "descriptor", "addresses": 12, "ints": 80, "floats": 14},
+      "dims": {}, "entry_result": true,
       "texts": [{"param": "window", "address": 7, "length": {"int": 63}}],
       "aux_counts": [{"address": 8, "count": {"int": 66}}],
       "arrays": [
-        {"name": "x", "role": "signal", "dtypes": ["F32"], "cast": "F32", "shape": "[*]", "shape_pack": {"int": 0}, "pack": {"address": 0}, "doc": "The signal, any rank."}
+        {"name": "x", "role": "signal", "dtypes": ["F32"], "cast": "F32", "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "pack": {"address": 0}, "doc": "The signal, any rank."}
       ],
       "params": [
         {"name": "up", "type": "number", "default": null, "required": true, "pack": {"int": 40}, "kind_texts": ["", "TypeError: mojolearn.signal.resample_poly: up must be an integer, got {repr}", "TypeError: mojolearn.signal.resample_poly: up must be an integer, not bool", "TypeError: mojolearn.signal.resample_poly: up must be an integer, got {repr}", "TypeError: mojolearn.signal.resample_poly: up must be an integer, got {repr}"], "stage": "fit", "value": "int", "doc": "The upsampling factor."},
         {"name": "down", "type": "number", "default": null, "required": true, "pack": {"int": 41}, "kind_texts": ["", "TypeError: mojolearn.signal.resample_poly: down must be an integer, got {repr}", "TypeError: mojolearn.signal.resample_poly: down must be an integer, not bool", "TypeError: mojolearn.signal.resample_poly: down must be an integer, got {repr}", "TypeError: mojolearn.signal.resample_poly: down must be an integer, got {repr}"], "stage": "fit", "value": "int", "doc": "The downsampling factor."},
         {"name": "axis", "type": "number", "default": 0, "pack": {"int": 36}, "kind_texts": ["", "TypeError: mojolearn.signal.resample_poly: axis must be an integer, got {repr}", "TypeError: mojolearn.signal.resample_poly: axis must be an integer, not bool", "TypeError: mojolearn.signal.resample_poly: axis must be an integer, got {repr}", "TypeError: mojolearn.signal.resample_poly: axis must be an integer, got {repr}"], "stage": "fit_x", "value": "int", "doc": "The axis to resample along."},
-        {"name": "window", "type": "union", "default": "kaiser,5.0", "default_python": "('kaiser', 5.0)", "pack": {"address": 8}, "forms": [{"accept": "text"}, {"accept": "number", "words": {"75": "value"}}, {"accept": "bool", "words": {"75": "value"}}, {"accept": "array"}, {"accept": "none", "words": {"75": "nan"}}], "kind_texts": ["", "", "", "", "", "", ""], "stage": "fit_x", "value": "str|tuple|float|array|None", "doc": "The FIR design window ('name' or 'name,param,...', a Kaiser beta) or the FIR coefficients themselves (values)."},
+        {"name": "window", "type": "union", "default": "kaiser\u001f5.0", "default_python": "('kaiser', 5.0)", "pack": {"address": 8}, "forms": [{"accept": "text", "words": {"78": 1}}, {"accept": "number", "words": {"78": 2, "85": "value"}}, {"accept": "bool", "words": {"78": 2, "85": "value"}}, {"accept": "array", "words": {"78": 3}}, {"accept": "none", "words": {"78": 0}}], "kind_texts": ["", "", "", "", "", "", ""], "stage": "fit_x", "value": "str|tuple|float|array|None", "doc": "The FIR design window (a name, a text list (name, *params), a Kaiser beta) or the FIR coefficients themselves (a number list or an array); read only when up / down do not reduce to 1 / 1."},
         {"name": "padtype", "type": "enum", "default": "constant", "pack": {"int": 42}, "fold": "lower", "spellings": {"constant": 0}, "enum_text": "ValueError: mojolearn.signal.resample_poly: only the 'constant' extension (zeros) is available, got '{str}'", "kind_texts": ["TypeError: mojolearn.signal.resample_poly: padtype must be a string, got {repr}", "TypeError: mojolearn.signal.resample_poly: padtype must be a string, got {repr}", "TypeError: mojolearn.signal.resample_poly: padtype must be a string, got {repr}", "", "TypeError: mojolearn.signal.resample_poly: padtype must be a string, got {repr}"], "stage": "fit", "value": "str", "doc": "Only 'constant' (zeros)."},
-        {"name": "cval", "type": "union", "default": null, "pack": {"float": 4}, "none": "nan", "forms": [{"accept": "none"}, {"accept": "number"}, {"accept": "bool"}], "kind_texts": ["", "", "", "TypeError: mojolearn.signal.resample_poly: cval must be a real number, got {repr}", ""], "stage": "fit", "value": "int|float|None", "doc": "Only None or 0."},
+        {"name": "cval", "type": "union", "default": null, "pack": {"float": 4}, "none": 0, "none_flag_word": 77, "forms": [{"accept": "none"}, {"accept": "number"}, {"accept": "bool"}], "kind_texts": ["", "", "", "TypeError: mojolearn.signal.resample_poly: cval must be a real number, got {repr}", ""], "stage": "fit", "value": "int|float|None", "doc": "Only None or 0."},
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
       ],
       "outputs": [
-        {"name": "y", "kind": "data", "dtype": "F32", "shape": "[*]", "sized": true, "doc": "The resampled signal, float32, ceil(n up / down) along the axis."}
+        {"name": "y", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The resampled signal, float32, ceil(n up / down) along the axis."}
       ],
       "conformance": {"refusal": {"param": "up", "kind": "float", "value": 1.5, "text": "TypeError: mojolearn.signal.resample_poly: up must be an integer, got 1.5"}}
     },
@@ -150,19 +150,19 @@
       "doc": "A window of a given length and type, float64 (scipy.signal.get_window).",
       "signature": ["window", "Nx", "fftbins", "*", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.signal.functions.v1", "operation": 6, "host": "signal/fn_entry.mojo signal_fn_entry_v1", "layout": "descriptor", "addresses": 12, "ints": 70, "floats": 14},
-      "dims": {}, "allocator": {"address": 3},
+      "entry": {"table": "mojolearn.signal.functions.v1", "operation": 6, "host": "signal/fn_entry.mojo signal_fn_entry_v1", "layout": "descriptor", "addresses": 12, "ints": 80, "floats": 14},
+      "dims": {}, "entry_result": true,
       "texts": [{"param": "window", "address": 7, "length": {"int": 63}}],
       "aux_counts": [{"address": 8, "count": {"int": 66}}],
       "arrays": [],
       "params": [
-        {"name": "window", "type": "union", "default": null, "required": true, "pack": {"address": 8}, "forms": [{"accept": "text"}, {"accept": "number", "words": {"75": "value"}}, {"accept": "bool", "words": {"75": "value"}}, {"accept": "array"}, {"accept": "none", "words": {"75": "nan"}}], "kind_texts": ["", "", "", "", "", "", ""], "stage": "construct", "value": "str|tuple|float", "doc": "'name' or 'name,param,...' (Python's (name, *params)), or a Kaiser beta."},
+        {"name": "window", "type": "union", "default": null, "required": true, "pack": {"address": 8}, "forms": [{"accept": "text", "words": {"78": 1}}, {"accept": "number", "words": {"78": 2, "85": "value"}}, {"accept": "bool", "words": {"78": 2, "85": "value"}}, {"accept": "array", "words": {"78": 3}}, {"accept": "none", "words": {"78": 0}}], "kind_texts": ["", "", "", "", "", "", ""], "stage": "construct", "value": "str|tuple|float", "doc": "A window name, a text list (name, *params) such as ['kaiser', '8.6'] or ['dpss', '3'], or a Kaiser beta (values are refused as Python refuses them)."},
         {"name": "Nx", "type": "number", "default": null, "required": true, "pack": {"int": 43}, "kind_texts": ["", "TypeError: mojolearn.signal.get_window: Nx must be an integer, got {repr}", "TypeError: mojolearn.signal.get_window: Nx must be an integer, not bool", "TypeError: mojolearn.signal.get_window: Nx must be an integer, got {repr}", "TypeError: mojolearn.signal.get_window: Nx must be an integer, got {repr}"], "stage": "construct", "value": "int", "doc": "The window's length (positive)."},
         {"name": "fftbins", "type": "truthy", "default": true, "pack": {"int": 55}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "True: periodic (for spectral analysis); False: symmetric."},
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
       ],
       "outputs": [
-        {"name": "out", "kind": "data", "dtype": "F64", "shape": "[*]", "sized": true, "doc": "The window, float64 (Nx,)."}
+        {"name": "out", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The window, float64 (Nx,)."}
       ],
       "conformance": {"refusal": {"param": "Nx", "kind": "str", "value": "8", "text": "TypeError: mojolearn.signal.get_window: Nx must be an integer, got '8'"}}
     },
@@ -171,23 +171,23 @@
       "doc": "Design an FIR filter by the window method, float64 (scipy.signal.firwin).",
       "signature": ["numtaps", "cutoff", "*", "width", "window", "pass_zero", "scale", "fs", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.signal.functions.v1", "operation": 7, "host": "signal/fn_entry.mojo signal_fn_entry_v1", "layout": "descriptor", "addresses": 12, "ints": 70, "floats": 14},
-      "dims": {}, "allocator": {"address": 3},
+      "entry": {"table": "mojolearn.signal.functions.v1", "operation": 7, "host": "signal/fn_entry.mojo signal_fn_entry_v1", "layout": "descriptor", "addresses": 12, "ints": 80, "floats": 14},
+      "dims": {}, "entry_result": true,
       "texts": [{"param": "window", "address": 7, "length": {"int": 63}}],
       "aux_counts": [{"address": 6, "count": {"int": 65}}, {"address": 8, "count": {"int": 66}}],
       "arrays": [],
       "params": [
         {"name": "numtaps", "type": "number", "default": null, "required": true, "pack": {"int": 43}, "kind_texts": ["", "TypeError: mojolearn.signal.firwin: numtaps must be an integer, got {repr}", "TypeError: mojolearn.signal.firwin: numtaps must be an integer, not bool", "TypeError: mojolearn.signal.firwin: numtaps must be an integer, got {repr}", "TypeError: mojolearn.signal.firwin: numtaps must be an integer, got {repr}"], "stage": "construct", "value": "int", "doc": "The filter's length."},
         {"name": "cutoff", "type": "number_list", "default": null, "required": true, "pack": {"address": 6}, "scalar_as_list": "all", "kind_texts": ["", "", "TypeError: mojolearn.signal.firwin: cutoff must be real numbers, not bool", "TypeError: mojolearn.signal.firwin: cutoff must be real numbers, got {repr}", "TypeError: mojolearn.signal.firwin: cutoff must be real numbers, got {repr}", "", ""], "stage": "construct", "value": "int|float|list|tuple|array", "doc": "The band edges, in the units of fs (default: fraction of the Nyquist)."},
-        {"name": "width", "type": "union", "default": null, "pack": {"float": 1}, "none": "nan", "forms": [{"accept": "none"}, {"accept": "number"}, {"accept": "bool"}], "kind_texts": ["", "", "", "TypeError: mojolearn.signal.firwin: width must be a real number, got {repr}", ""], "stage": "construct", "value": "int|float|None", "doc": "A Kaiser transition width (replaces window)."},
-        {"name": "window", "type": "union", "default": "hamming", "pack": {"address": 8}, "forms": [{"accept": "text"}, {"accept": "number", "words": {"75": "value"}}, {"accept": "bool", "words": {"75": "value"}}, {"accept": "array"}, {"accept": "none", "words": {"75": "nan"}}], "kind_texts": ["", "", "", "", "", "", ""], "stage": "construct", "value": "str|tuple|float", "doc": "'name' or 'name,param,...', or a Kaiser beta."},
-        {"name": "pass_zero", "type": "union", "default": true, "pack": {"int": 53}, "forms": [{"accept": "bool"}, {"accept": "int"}, {"accept": "spelling", "spellings": {"lowpass": -1000001, "bandstop": -1000002, "bandpass": -1000003, "highpass": -1000004}, "enum_text": "ValueError: pass_zero must be True, False, \"bandpass\", \"lowpass\", \"highpass\", or \"bandstop\", got {str}"}], "kind_texts": ["", "TypeError: mojolearn.signal.firwin: pass_zero must be an integer, got {repr}", "", "", "TypeError: mojolearn.signal.firwin: pass_zero must be an integer, got {repr}"], "stage": "construct", "value": "bool|str", "doc": "True / 'lowpass' / 'bandstop': the gain at 0 is 1; False / 'highpass' / 'bandpass': 0."},
+        {"name": "width", "type": "union", "default": null, "pack": {"float": 1}, "none": 0, "none_flag_word": 76, "forms": [{"accept": "none"}, {"accept": "number"}, {"accept": "bool"}], "kind_texts": ["", "", "", "TypeError: mojolearn.signal.firwin: width must be a real number, got {repr}", ""], "stage": "construct", "value": "int|float|None", "doc": "A Kaiser transition width (replaces window)."},
+        {"name": "window", "type": "union", "default": "hamming", "pack": {"address": 8}, "forms": [{"accept": "text", "words": {"78": 1}}, {"accept": "number", "words": {"78": 2, "85": "value"}}, {"accept": "bool", "words": {"78": 2, "85": "value"}}, {"accept": "array", "words": {"78": 3}}, {"accept": "none", "words": {"78": 0}}], "kind_texts": ["", "", "", "", "", "", ""], "stage": "construct", "value": "str|tuple|float", "doc": "A window name, a text list (name, *params), or a Kaiser beta."},
+        {"name": "pass_zero", "type": "union", "default": true, "pack": {"int": 53}, "forms": [{"accept": "bool", "words": {"79": 0, "53": "value"}}, {"accept": "int", "words": {"79": 0, "53": "value"}}, {"accept": "spelling", "spellings": {"lowpass": 0, "bandstop": 1, "bandpass": 2, "highpass": 3}, "words": {"79": 1, "53": "code"}, "enum_text": "ValueError: pass_zero must be True, False, \"bandpass\", \"lowpass\", \"highpass\", or \"bandstop\", got {str}"}], "kind_texts": ["", "TypeError: mojolearn.signal.firwin: pass_zero must be an integer, got {repr}", "", "", "TypeError: mojolearn.signal.firwin: pass_zero must be an integer, got {repr}"], "stage": "construct", "value": "bool|str", "doc": "True / 'lowpass' / 'bandstop': the gain at 0 is 1; False / 'highpass' / 'bandpass': 0."},
         {"name": "scale", "type": "truthy", "default": true, "pack": {"int": 54}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Scale so the passband's centre has unit gain."},
-        {"name": "fs", "type": "union", "default": null, "pack": {"float": 0}, "none": "nan", "forms": [{"accept": "none"}, {"accept": "number"}, {"accept": "bool"}], "kind_texts": ["", "", "", "TypeError: mojolearn.signal.firwin: fs must be a real number, got {repr}", ""], "stage": "construct", "value": "int|float|None", "doc": "The sampling frequency (None: 2, cutoff in Nyquist fractions)."},
+        {"name": "fs", "type": "union", "default": null, "pack": {"float": 0}, "none": 0, "none_flag_word": 75, "forms": [{"accept": "none"}, {"accept": "number"}, {"accept": "bool"}], "kind_texts": ["", "", "", "TypeError: mojolearn.signal.firwin: fs must be a real number, got {repr}", ""], "stage": "construct", "value": "int|float|None", "doc": "The sampling frequency (None: 2, cutoff in Nyquist fractions)."},
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
       ],
       "outputs": [
-        {"name": "out", "kind": "data", "dtype": "F64", "shape": "[*]", "sized": true, "doc": "The taps, float64 (numtaps,)."}
+        {"name": "out", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The taps, float64 (numtaps,)."}
       ],
       "conformance": {"refusal": {"param": "pass_zero", "kind": "str", "value": "notch", "text": "ValueError: pass_zero must be True, False, \"bandpass\", \"lowpass\", \"highpass\", or \"bandstop\", got notch"}}
     },
@@ -196,8 +196,8 @@
       "doc": "Butterworth digital or analog filter design (scipy.signal.butter): b, a | z, p, k | sos.",
       "signature": ["N", "Wn", "btype", "analog", "output", "fs", "*", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.signal.functions.v1", "operation": 8, "host": "signal/fn_entry.mojo signal_fn_entry_v1", "layout": "descriptor", "addresses": 12, "ints": 70, "floats": 14},
-      "dims": {}, "allocator": {"address": 3},
+      "entry": {"table": "mojolearn.signal.functions.v1", "operation": 8, "host": "signal/fn_entry.mojo signal_fn_entry_v1", "layout": "descriptor", "addresses": 12, "ints": 80, "floats": 14},
+      "dims": {}, "entry_result": true,
       "aux_counts": [{"address": 6, "count": {"int": 65}}],
       "arrays": [],
       "params": [
@@ -206,16 +206,16 @@
         {"name": "btype", "type": "enum", "default": "low", "pack": {"int": 56}, "fold": "lower", "spellings": {"band": 2, "bandpass": 2, "pass": 2, "bp": 2, "bs": 3, "bandstop": 3, "bands": 3, "stop": 3, "l": 0, "low": 0, "lowpass": 0, "lp": 0, "high": 1, "highpass": 1, "h": 1, "hp": 1}, "enum_text": "ValueError: '{str}' is an invalid bandtype for filter.", "kind_texts": ["TypeError: mojolearn.signal.butter: btype must be a string, got {repr}", "TypeError: mojolearn.signal.butter: btype must be a string, got {repr}", "TypeError: mojolearn.signal.butter: btype must be a string, got {repr}", "", "TypeError: mojolearn.signal.butter: btype must be a string, got {repr}"], "stage": "construct", "value": "str", "doc": "'lowpass', 'highpass', 'bandpass' or 'bandstop' (scipy's aliases)."},
         {"name": "analog", "type": "truthy", "default": false, "pack": {"int": 57}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "An analog filter."},
         {"name": "output", "type": "enum", "default": "ba", "pack": {"int": 58}, "fold": "lower", "spellings": {"zpk": 0, "ba": 1, "sos": 2}, "enum_text": "ValueError: '{str}' is not a valid output form.", "kind_texts": ["TypeError: mojolearn.signal.butter: output must be a string, got {repr}", "TypeError: mojolearn.signal.butter: output must be a string, got {repr}", "TypeError: mojolearn.signal.butter: output must be a string, got {repr}", "", "TypeError: mojolearn.signal.butter: output must be a string, got {repr}"], "stage": "construct", "value": "str", "doc": "'ba', 'zpk' or 'sos'."},
-        {"name": "fs", "type": "union", "default": null, "pack": {"float": 0}, "none": "nan", "forms": [{"accept": "none"}, {"accept": "number"}, {"accept": "bool"}], "kind_texts": ["", "", "", "TypeError: mojolearn.signal.butter: fs must be a real number, got {repr}", ""], "stage": "construct", "value": "int|float|None", "doc": "The sampling frequency of a digital filter (None: Wn in Nyquist fractions)."},
+        {"name": "fs", "type": "union", "default": null, "pack": {"float": 0}, "none": 0, "none_flag_word": 75, "forms": [{"accept": "none"}, {"accept": "number"}, {"accept": "bool"}], "kind_texts": ["", "", "", "TypeError: mojolearn.signal.butter: fs must be a real number, got {repr}", ""], "stage": "construct", "value": "int|float|None", "doc": "The sampling frequency of a digital filter (None: Wn in Nyquist fractions)."},
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
       ],
       "outputs": [
-        {"name": "b", "kind": "data", "dtype": "F64", "shape": "[*]", "sized": true, "doc": "output='ba': the numerator."},
-        {"name": "a", "kind": "data", "dtype": "F64", "shape": "[*]", "sized": true, "doc": "output='ba': the denominator."},
-        {"name": "z", "kind": "data", "dtype": "F64", "shape": "[*]", "sized": true, "doc": "output='zpk': the zeros, (n, 2) (re, im)."},
-        {"name": "p", "kind": "data", "dtype": "F64", "shape": "[*]", "sized": true, "doc": "output='zpk': the poles, (n, 2) (re, im)."},
-        {"name": "k", "kind": "data", "dtype": "F64", "shape": "[*]", "sized": true, "doc": "output='zpk': the gain (rank 0)."},
-        {"name": "sos", "kind": "data", "dtype": "F64", "shape": "[*]", "sized": true, "doc": "output='sos': (n_sections, 6)."}
+        {"name": "b", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "output='ba': the numerator."},
+        {"name": "a", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "output='ba': the denominator."},
+        {"name": "z", "kind": "data", "dtype": "C128", "shape": "[...]", "entry": true, "doc": "output='zpk': the zeros, complex128 (n,) (Python: a list of complex)."},
+        {"name": "p", "kind": "data", "dtype": "C128", "shape": "[...]", "entry": true, "doc": "output='zpk': the poles, complex128 (n,) (Python: a list of complex)."},
+        {"name": "k", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "output='zpk': the gain (rank 0)."},
+        {"name": "sos", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "output='sos': (n_sections, 6)."}
       ],
       "conformance": {"refusal": {"param": "output", "kind": "str", "value": "tf", "text": "ValueError: 'tf' is not a valid output form."}}
     },
@@ -224,8 +224,8 @@
       "doc": "Chebyshev type I digital or analog filter design (scipy.signal.cheby1).",
       "signature": ["N", "rp", "Wn", "btype", "analog", "output", "fs", "*", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.signal.functions.v1", "operation": 9, "host": "signal/fn_entry.mojo signal_fn_entry_v1", "layout": "descriptor", "addresses": 12, "ints": 70, "floats": 14},
-      "dims": {}, "allocator": {"address": 3},
+      "entry": {"table": "mojolearn.signal.functions.v1", "operation": 9, "host": "signal/fn_entry.mojo signal_fn_entry_v1", "layout": "descriptor", "addresses": 12, "ints": 80, "floats": 14},
+      "dims": {}, "entry_result": true,
       "aux_counts": [{"address": 6, "count": {"int": 65}}],
       "arrays": [],
       "params": [
@@ -235,16 +235,16 @@
         {"name": "btype", "type": "enum", "default": "low", "pack": {"int": 56}, "fold": "lower", "spellings": {"band": 2, "bandpass": 2, "pass": 2, "bp": 2, "bs": 3, "bandstop": 3, "bands": 3, "stop": 3, "l": 0, "low": 0, "lowpass": 0, "lp": 0, "high": 1, "highpass": 1, "h": 1, "hp": 1}, "enum_text": "ValueError: '{str}' is an invalid bandtype for filter.", "kind_texts": ["TypeError: mojolearn.signal.cheby1: btype must be a string, got {repr}", "TypeError: mojolearn.signal.cheby1: btype must be a string, got {repr}", "TypeError: mojolearn.signal.cheby1: btype must be a string, got {repr}", "", "TypeError: mojolearn.signal.cheby1: btype must be a string, got {repr}"], "stage": "construct", "value": "str", "doc": "The band type (scipy's aliases)."},
         {"name": "analog", "type": "truthy", "default": false, "pack": {"int": 57}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "An analog filter."},
         {"name": "output", "type": "enum", "default": "ba", "pack": {"int": 58}, "fold": "lower", "spellings": {"zpk": 0, "ba": 1, "sos": 2}, "enum_text": "ValueError: '{str}' is not a valid output form.", "kind_texts": ["TypeError: mojolearn.signal.cheby1: output must be a string, got {repr}", "TypeError: mojolearn.signal.cheby1: output must be a string, got {repr}", "TypeError: mojolearn.signal.cheby1: output must be a string, got {repr}", "", "TypeError: mojolearn.signal.cheby1: output must be a string, got {repr}"], "stage": "construct", "value": "str", "doc": "'ba', 'zpk' or 'sos'."},
-        {"name": "fs", "type": "union", "default": null, "pack": {"float": 0}, "none": "nan", "forms": [{"accept": "none"}, {"accept": "number"}, {"accept": "bool"}], "kind_texts": ["", "", "", "TypeError: mojolearn.signal.cheby1: fs must be a real number, got {repr}", ""], "stage": "construct", "value": "int|float|None", "doc": "The sampling frequency of a digital filter."},
+        {"name": "fs", "type": "union", "default": null, "pack": {"float": 0}, "none": 0, "none_flag_word": 75, "forms": [{"accept": "none"}, {"accept": "number"}, {"accept": "bool"}], "kind_texts": ["", "", "", "TypeError: mojolearn.signal.cheby1: fs must be a real number, got {repr}", ""], "stage": "construct", "value": "int|float|None", "doc": "The sampling frequency of a digital filter."},
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
       ],
       "outputs": [
-        {"name": "b", "kind": "data", "dtype": "F64", "shape": "[*]", "sized": true, "doc": "output='ba': the numerator."},
-        {"name": "a", "kind": "data", "dtype": "F64", "shape": "[*]", "sized": true, "doc": "output='ba': the denominator."},
-        {"name": "z", "kind": "data", "dtype": "F64", "shape": "[*]", "sized": true, "doc": "output='zpk': the zeros, (n, 2) (re, im)."},
-        {"name": "p", "kind": "data", "dtype": "F64", "shape": "[*]", "sized": true, "doc": "output='zpk': the poles, (n, 2) (re, im)."},
-        {"name": "k", "kind": "data", "dtype": "F64", "shape": "[*]", "sized": true, "doc": "output='zpk': the gain (rank 0)."},
-        {"name": "sos", "kind": "data", "dtype": "F64", "shape": "[*]", "sized": true, "doc": "output='sos': (n_sections, 6)."}
+        {"name": "b", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "output='ba': the numerator."},
+        {"name": "a", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "output='ba': the denominator."},
+        {"name": "z", "kind": "data", "dtype": "C128", "shape": "[...]", "entry": true, "doc": "output='zpk': the zeros, complex128 (n,) (Python: a list of complex)."},
+        {"name": "p", "kind": "data", "dtype": "C128", "shape": "[...]", "entry": true, "doc": "output='zpk': the poles, complex128 (n,) (Python: a list of complex)."},
+        {"name": "k", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "output='zpk': the gain (rank 0)."},
+        {"name": "sos", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "output='sos': (n_sections, 6)."}
       ],
       "conformance": {"refusal": {"param": "btype", "kind": "str", "value": "notch", "text": "ValueError: 'notch' is an invalid bandtype for filter."}}
     },
@@ -253,8 +253,8 @@
       "doc": "Chebyshev type II digital or analog filter design (scipy.signal.cheby2).",
       "signature": ["N", "rs", "Wn", "btype", "analog", "output", "fs", "*", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.signal.functions.v1", "operation": 10, "host": "signal/fn_entry.mojo signal_fn_entry_v1", "layout": "descriptor", "addresses": 12, "ints": 70, "floats": 14},
-      "dims": {}, "allocator": {"address": 3},
+      "entry": {"table": "mojolearn.signal.functions.v1", "operation": 10, "host": "signal/fn_entry.mojo signal_fn_entry_v1", "layout": "descriptor", "addresses": 12, "ints": 80, "floats": 14},
+      "dims": {}, "entry_result": true,
       "aux_counts": [{"address": 6, "count": {"int": 65}}],
       "arrays": [],
       "params": [
@@ -264,16 +264,16 @@
         {"name": "btype", "type": "enum", "default": "low", "pack": {"int": 56}, "fold": "lower", "spellings": {"band": 2, "bandpass": 2, "pass": 2, "bp": 2, "bs": 3, "bandstop": 3, "bands": 3, "stop": 3, "l": 0, "low": 0, "lowpass": 0, "lp": 0, "high": 1, "highpass": 1, "h": 1, "hp": 1}, "enum_text": "ValueError: '{str}' is an invalid bandtype for filter.", "kind_texts": ["TypeError: mojolearn.signal.cheby2: btype must be a string, got {repr}", "TypeError: mojolearn.signal.cheby2: btype must be a string, got {repr}", "TypeError: mojolearn.signal.cheby2: btype must be a string, got {repr}", "", "TypeError: mojolearn.signal.cheby2: btype must be a string, got {repr}"], "stage": "construct", "value": "str", "doc": "The band type (scipy's aliases)."},
         {"name": "analog", "type": "truthy", "default": false, "pack": {"int": 57}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "An analog filter."},
         {"name": "output", "type": "enum", "default": "ba", "pack": {"int": 58}, "fold": "lower", "spellings": {"zpk": 0, "ba": 1, "sos": 2}, "enum_text": "ValueError: '{str}' is not a valid output form.", "kind_texts": ["TypeError: mojolearn.signal.cheby2: output must be a string, got {repr}", "TypeError: mojolearn.signal.cheby2: output must be a string, got {repr}", "TypeError: mojolearn.signal.cheby2: output must be a string, got {repr}", "", "TypeError: mojolearn.signal.cheby2: output must be a string, got {repr}"], "stage": "construct", "value": "str", "doc": "'ba', 'zpk' or 'sos'."},
-        {"name": "fs", "type": "union", "default": null, "pack": {"float": 0}, "none": "nan", "forms": [{"accept": "none"}, {"accept": "number"}, {"accept": "bool"}], "kind_texts": ["", "", "", "TypeError: mojolearn.signal.cheby2: fs must be a real number, got {repr}", ""], "stage": "construct", "value": "int|float|None", "doc": "The sampling frequency of a digital filter."},
+        {"name": "fs", "type": "union", "default": null, "pack": {"float": 0}, "none": 0, "none_flag_word": 75, "forms": [{"accept": "none"}, {"accept": "number"}, {"accept": "bool"}], "kind_texts": ["", "", "", "TypeError: mojolearn.signal.cheby2: fs must be a real number, got {repr}", ""], "stage": "construct", "value": "int|float|None", "doc": "The sampling frequency of a digital filter."},
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
       ],
       "outputs": [
-        {"name": "b", "kind": "data", "dtype": "F64", "shape": "[*]", "sized": true, "doc": "output='ba': the numerator."},
-        {"name": "a", "kind": "data", "dtype": "F64", "shape": "[*]", "sized": true, "doc": "output='ba': the denominator."},
-        {"name": "z", "kind": "data", "dtype": "F64", "shape": "[*]", "sized": true, "doc": "output='zpk': the zeros, (n, 2) (re, im)."},
-        {"name": "p", "kind": "data", "dtype": "F64", "shape": "[*]", "sized": true, "doc": "output='zpk': the poles, (n, 2) (re, im)."},
-        {"name": "k", "kind": "data", "dtype": "F64", "shape": "[*]", "sized": true, "doc": "output='zpk': the gain (rank 0)."},
-        {"name": "sos", "kind": "data", "dtype": "F64", "shape": "[*]", "sized": true, "doc": "output='sos': (n_sections, 6)."}
+        {"name": "b", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "output='ba': the numerator."},
+        {"name": "a", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "output='ba': the denominator."},
+        {"name": "z", "kind": "data", "dtype": "C128", "shape": "[...]", "entry": true, "doc": "output='zpk': the zeros, complex128 (n,) (Python: a list of complex)."},
+        {"name": "p", "kind": "data", "dtype": "C128", "shape": "[...]", "entry": true, "doc": "output='zpk': the poles, complex128 (n,) (Python: a list of complex)."},
+        {"name": "k", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "output='zpk': the gain (rank 0)."},
+        {"name": "sos", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "output='sos': (n_sections, 6)."}
       ],
       "conformance": {"refusal": {"param": "N", "kind": "bool", "value": true, "text": "TypeError: mojolearn.signal.cheby2: N must be an integer, not bool"}}
     },
@@ -282,17 +282,17 @@
       "doc": "The initial states of lfilter for the steady state of a unit step, float64 (scipy.signal.lfilter_zi).",
       "signature": ["b", "a", "*", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.signal.functions.v1", "operation": 11, "host": "signal/fn_entry.mojo signal_fn_entry_v1", "layout": "descriptor", "addresses": 12, "ints": 70, "floats": 14},
-      "dims": {}, "allocator": {"address": 3},
+      "entry": {"table": "mojolearn.signal.functions.v1", "operation": 11, "host": "signal/fn_entry.mojo signal_fn_entry_v1", "layout": "descriptor", "addresses": 12, "ints": 80, "floats": 14},
+      "dims": {}, "entry_result": true,
       "arrays": [
-        {"name": "b", "role": "coefficients", "dtypes": ["F64"], "cast": "F64", "shape": "[*]", "shape_pack": {"int": 18}, "pack": {"address": 4}, "doc": "The numerator coefficients."},
-        {"name": "a", "role": "coefficients", "dtypes": ["F64"], "cast": "F64", "shape": "[*]", "shape_pack": {"int": 27}, "pack": {"address": 5}, "doc": "The denominator coefficients."}
+        {"name": "b", "role": "coefficients", "dtypes": ["F64"], "cast": "F64", "shape": "[...]", "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "pack": {"address": 4}, "doc": "The numerator coefficients."},
+        {"name": "a", "role": "coefficients", "dtypes": ["F64"], "cast": "F64", "shape": "[...]", "rank_pack": {"int": 27}, "extents_pack": {"int": 28}, "pack": {"address": 5}, "doc": "The denominator coefficients."}
       ],
       "params": [
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
       ],
       "outputs": [
-        {"name": "out", "kind": "data", "dtype": "F64", "shape": "[*]", "sized": true, "doc": "The states, float64 (max(len(a), len(b)) - 1,)."}
+        {"name": "out", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The states, float64 (max(len(a), len(b)) - 1,)."}
       ],
       "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
     },
@@ -301,16 +301,16 @@
       "doc": "The initial states of sosfilt for the steady state of a unit step, float64 (scipy.signal.sosfilt_zi).",
       "signature": ["sos", "*", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.signal.functions.v1", "operation": 12, "host": "signal/fn_entry.mojo signal_fn_entry_v1", "layout": "descriptor", "addresses": 12, "ints": 70, "floats": 14},
-      "dims": {}, "allocator": {"address": 3},
+      "entry": {"table": "mojolearn.signal.functions.v1", "operation": 12, "host": "signal/fn_entry.mojo signal_fn_entry_v1", "layout": "descriptor", "addresses": 12, "ints": 80, "floats": 14},
+      "dims": {}, "entry_result": true,
       "arrays": [
-        {"name": "sos", "role": "coefficients", "dtypes": ["F64"], "cast": "F64", "shape": "[*]", "shape_pack": {"int": 18}, "pack": {"address": 4}, "doc": "(n_sections, 6) sections."}
+        {"name": "sos", "role": "coefficients", "dtypes": ["F64"], "cast": "F64", "shape": "[...]", "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "pack": {"address": 4}, "doc": "(n_sections, 6) sections."}
       ],
       "params": [
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
       ],
       "outputs": [
-        {"name": "out", "kind": "data", "dtype": "F64", "shape": "[*]", "sized": true, "doc": "The states, float64 (n_sections, 2)."}
+        {"name": "out", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The states, float64 (n_sections, 2)."}
       ],
       "conformance": {"refusal": {"param": "device", "kind": "int", "value": 1, "text": "ValueError: device must be 'gpu', 'cpu' or None, got 1"}}
     },
@@ -319,19 +319,19 @@
       "doc": "Power spectral density by Welch's method (scipy.signal.welch): f, Pxx.",
       "signature": ["x", "fs", "window", "nperseg", "noverlap", "nfft", "detrend", "return_onesided", "scaling", "axis", "average", "*", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.signal.functions.v1", "operation": 13, "host": "signal/fn_entry.mojo signal_fn_entry_v1", "layout": "descriptor", "addresses": 12, "ints": 70, "floats": 14},
-      "dims": {}, "allocator": {"address": 3},
+      "entry": {"table": "mojolearn.signal.functions.v1", "operation": 13, "host": "signal/fn_entry.mojo signal_fn_entry_v1", "layout": "descriptor", "addresses": 12, "ints": 80, "floats": 14},
+      "dims": {}, "entry_result": true,
       "texts": [{"param": "window", "address": 7, "length": {"int": 63}}],
       "aux_counts": [{"address": 8, "count": {"int": 66}}],
       "arrays": [
-        {"name": "x", "role": "signal", "dtypes": ["F32"], "cast": "F32", "shape": "[*]", "shape_pack": {"int": 0}, "pack": {"address": 0}, "doc": "The signal, any rank."}
+        {"name": "x", "role": "signal", "dtypes": ["F32"], "cast": "F32", "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "pack": {"address": 0}, "doc": "The signal, any rank."}
       ],
       "params": [
         {"name": "fs", "type": "number", "default": 1.0, "pack": {"float": 0}, "kind_texts": ["", "", "", "TypeError: mojolearn.signal.welch: fs must be a real number, got {repr}", "TypeError: mojolearn.signal.welch: fs must be a real number, got {repr}"], "stage": "fit_x", "value": "int|float", "doc": "The sampling frequency."},
-        {"name": "window", "type": "union", "default": "hann", "pack": {"address": 8}, "forms": [{"accept": "text"}, {"accept": "number", "words": {"75": "value"}}, {"accept": "bool", "words": {"75": "value"}}, {"accept": "array"}, {"accept": "none", "words": {"75": "nan"}}], "kind_texts": ["", "", "", "", "", "", ""], "stage": "fit_x", "value": "str|tuple|float|array", "doc": "'name' or 'name,param,...', a Kaiser beta, or the window's values."},
-        {"name": "nperseg", "type": "union", "default": null, "pack": {"int": 43}, "none": -9223372036854775808, "forms": [{"accept": "none"}, {"accept": "int"}], "kind_texts": ["", "TypeError: mojolearn.signal.welch: nperseg must be an integer, got {repr}", "TypeError: mojolearn.signal.welch: nperseg must be an integer, not bool", "TypeError: mojolearn.signal.welch: nperseg must be an integer, got {repr}", ""], "stage": "fit_x", "value": "int|None", "doc": "The segment length (None: 256, at most the signal's)."},
-        {"name": "noverlap", "type": "union", "default": null, "pack": {"int": 44}, "none": -9223372036854775808, "forms": [{"accept": "none"}, {"accept": "int"}], "kind_texts": ["", "TypeError: mojolearn.signal.welch: noverlap must be an integer, got {repr}", "TypeError: mojolearn.signal.welch: noverlap must be an integer, not bool", "TypeError: mojolearn.signal.welch: noverlap must be an integer, got {repr}", ""], "stage": "fit_x", "value": "int|None", "doc": "The overlap (None: nperseg // 2)."},
-        {"name": "nfft", "type": "union", "default": null, "pack": {"int": 45}, "none": -9223372036854775808, "forms": [{"accept": "none"}, {"accept": "int"}], "kind_texts": ["", "TypeError: mojolearn.signal.welch: nfft must be an integer, got {repr}", "TypeError: mojolearn.signal.welch: nfft must be an integer, not bool", "TypeError: mojolearn.signal.welch: nfft must be an integer, got {repr}", ""], "stage": "fit_x", "value": "int|None", "doc": "The FFT length (None: nperseg)."},
+        {"name": "window", "type": "union", "default": "hann", "pack": {"address": 8}, "forms": [{"accept": "text", "words": {"78": 1}}, {"accept": "number", "words": {"78": 2, "85": "value"}}, {"accept": "bool", "words": {"78": 2, "85": "value"}}, {"accept": "array", "words": {"78": 3}}, {"accept": "none", "words": {"78": 0}}], "kind_texts": ["", "", "", "", "", "", ""], "stage": "fit_x", "value": "str|tuple|float|array", "doc": "A window name, a text list (name, *params), a Kaiser beta, or the window's values (a number list or an array)."},
+        {"name": "nperseg", "type": "union", "default": null, "pack": {"int": 43}, "none": 0, "none_flag_word": 71, "forms": [{"accept": "none"}, {"accept": "int"}], "kind_texts": ["", "TypeError: mojolearn.signal.welch: nperseg must be an integer, got {repr}", "TypeError: mojolearn.signal.welch: nperseg must be an integer, not bool", "TypeError: mojolearn.signal.welch: nperseg must be an integer, got {repr}", ""], "stage": "fit_x", "value": "int|None", "doc": "The segment length (None: 256, at most the signal's)."},
+        {"name": "noverlap", "type": "union", "default": null, "pack": {"int": 44}, "none": 0, "none_flag_word": 72, "forms": [{"accept": "none"}, {"accept": "int"}], "kind_texts": ["", "TypeError: mojolearn.signal.welch: noverlap must be an integer, got {repr}", "TypeError: mojolearn.signal.welch: noverlap must be an integer, not bool", "TypeError: mojolearn.signal.welch: noverlap must be an integer, got {repr}", ""], "stage": "fit_x", "value": "int|None", "doc": "The overlap (None: nperseg // 2)."},
+        {"name": "nfft", "type": "union", "default": null, "pack": {"int": 45}, "none": 0, "none_flag_word": 73, "forms": [{"accept": "none"}, {"accept": "int"}], "kind_texts": ["", "TypeError: mojolearn.signal.welch: nfft must be an integer, got {repr}", "TypeError: mojolearn.signal.welch: nfft must be an integer, not bool", "TypeError: mojolearn.signal.welch: nfft must be an integer, got {repr}", ""], "stage": "fit_x", "value": "int|None", "doc": "The FFT length (None: nperseg)."},
         {"name": "detrend", "type": "union", "default": "constant", "pack": {"int": 46}, "none": 0, "forms": [{"accept": "none"}, {"accept": "bool"}, {"accept": "spelling", "spellings": {"constant": 11, "c": 11, "linear": 12, "l": 12}, "enum_text": "ValueError: Trend type must be 'linear' or 'constant'."}], "kind_texts": ["TypeError: mojolearn.signal.welch: detrend must be 'constant', 'linear' or False; a callable detrend is not available", "TypeError: mojolearn.signal.welch: detrend must be 'constant', 'linear' or False; a callable detrend is not available", "", "", ""], "stage": "fit_x", "value": "str|bool|None", "doc": "'constant', 'linear', or False / None (no detrending)."},
         {"name": "return_onesided", "type": "truthy", "default": true, "pack": {"int": 47}, "kind_texts": ["", "", "", "", ""], "stage": "fit_x", "value": "bool", "doc": "The one-sided spectrum of a real signal."},
         {"name": "scaling", "type": "enum", "default": "density", "pack": {"int": 48}, "spellings": {"density": 1, "spectrum": 0}, "enum_text": "ValueError: Unknown scaling: {repr}", "kind_texts": ["ValueError: Unknown scaling: {repr}", "ValueError: Unknown scaling: {repr}", "ValueError: Unknown scaling: {repr}", "", "ValueError: Unknown scaling: {repr}"], "stage": "fit_x", "value": "str", "doc": "'density' (V**2/Hz) or 'spectrum' (V**2)."},
@@ -340,8 +340,8 @@
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
       ],
       "outputs": [
-        {"name": "f", "kind": "data", "dtype": "F64", "shape": "[*]", "sized": true, "doc": "The frequencies, float64."},
-        {"name": "Pxx", "kind": "data", "dtype": "F32", "shape": "[*]", "sized": true, "doc": "The spectral density, float32, x's shape with the frequencies along the axis."}
+        {"name": "f", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The frequencies, float64."},
+        {"name": "Pxx", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The spectral density, float32, x's shape with the frequencies along the axis."}
       ],
       "conformance": {"refusal": {"param": "scaling", "kind": "str", "value": "power", "text": "ValueError: Unknown scaling: 'power'"}}
     },
@@ -350,17 +350,17 @@
       "doc": "Power spectral density by a periodogram (scipy.signal.periodogram): f, Pxx.",
       "signature": ["x", "fs", "window", "nfft", "detrend", "return_onesided", "scaling", "axis", "*", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.signal.functions.v1", "operation": 14, "host": "signal/fn_entry.mojo signal_fn_entry_v1", "layout": "descriptor", "addresses": 12, "ints": 70, "floats": 14},
-      "dims": {}, "allocator": {"address": 3},
+      "entry": {"table": "mojolearn.signal.functions.v1", "operation": 14, "host": "signal/fn_entry.mojo signal_fn_entry_v1", "layout": "descriptor", "addresses": 12, "ints": 80, "floats": 14},
+      "dims": {}, "entry_result": true,
       "texts": [{"param": "window", "address": 7, "length": {"int": 63}}],
       "aux_counts": [{"address": 8, "count": {"int": 66}}],
       "arrays": [
-        {"name": "x", "role": "signal", "dtypes": ["F32"], "cast": "F32", "shape": "[*]", "shape_pack": {"int": 0}, "pack": {"address": 0}, "doc": "The signal, any rank."}
+        {"name": "x", "role": "signal", "dtypes": ["F32"], "cast": "F32", "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "pack": {"address": 0}, "doc": "The signal, any rank."}
       ],
       "params": [
         {"name": "fs", "type": "number", "default": 1.0, "pack": {"float": 0}, "kind_texts": ["", "", "", "TypeError: mojolearn.signal.periodogram: fs must be a real number, got {repr}", "TypeError: mojolearn.signal.periodogram: fs must be a real number, got {repr}"], "stage": "fit_x", "value": "int|float", "doc": "The sampling frequency."},
-        {"name": "window", "type": "union", "default": "boxcar", "pack": {"address": 8}, "forms": [{"accept": "text"}, {"accept": "number", "words": {"75": "value"}}, {"accept": "bool", "words": {"75": "value"}}, {"accept": "array"}, {"accept": "none", "words": {"75": "nan"}}], "kind_texts": ["", "", "", "", "", "", ""], "stage": "fit_x", "value": "str|tuple|float|array|None", "doc": "'name' or 'name,param,...', a Kaiser beta, the window's values, or None (the boxcar)."},
-        {"name": "nfft", "type": "union", "default": null, "pack": {"int": 45}, "none": -9223372036854775808, "forms": [{"accept": "none"}, {"accept": "int"}], "kind_texts": ["", "TypeError: mojolearn.signal.periodogram: nfft must be an integer, got {repr}", "TypeError: mojolearn.signal.periodogram: nfft must be an integer, not bool", "TypeError: mojolearn.signal.periodogram: nfft must be an integer, got {repr}", ""], "stage": "fit_x", "value": "int|None", "doc": "The FFT length (None: the signal's)."},
+        {"name": "window", "type": "union", "default": "boxcar", "pack": {"address": 8}, "forms": [{"accept": "text", "words": {"78": 1}}, {"accept": "number", "words": {"78": 2, "85": "value"}}, {"accept": "bool", "words": {"78": 2, "85": "value"}}, {"accept": "array", "words": {"78": 3}}, {"accept": "none", "words": {"78": 0}}], "kind_texts": ["", "", "", "", "", "", ""], "stage": "fit_x", "value": "str|tuple|float|array|None", "doc": "A window name, a text list (name, *params), a Kaiser beta, the window's values, or None (the boxcar)."},
+        {"name": "nfft", "type": "union", "default": null, "pack": {"int": 45}, "none": 0, "none_flag_word": 73, "forms": [{"accept": "none"}, {"accept": "int"}], "kind_texts": ["", "TypeError: mojolearn.signal.periodogram: nfft must be an integer, got {repr}", "TypeError: mojolearn.signal.periodogram: nfft must be an integer, not bool", "TypeError: mojolearn.signal.periodogram: nfft must be an integer, got {repr}", ""], "stage": "fit_x", "value": "int|None", "doc": "The FFT length (None: the signal's)."},
         {"name": "detrend", "type": "union", "default": "constant", "pack": {"int": 46}, "none": 0, "forms": [{"accept": "none"}, {"accept": "bool"}, {"accept": "spelling", "spellings": {"constant": 11, "c": 11, "linear": 12, "l": 12}, "enum_text": "ValueError: Trend type must be 'linear' or 'constant'."}], "kind_texts": ["TypeError: mojolearn.signal.periodogram: detrend must be 'constant', 'linear' or False; a callable detrend is not available", "TypeError: mojolearn.signal.periodogram: detrend must be 'constant', 'linear' or False; a callable detrend is not available", "", "", ""], "stage": "fit_x", "value": "str|bool|None", "doc": "'constant', 'linear', or False / None."},
         {"name": "return_onesided", "type": "truthy", "default": true, "pack": {"int": 47}, "kind_texts": ["", "", "", "", ""], "stage": "fit_x", "value": "bool", "doc": "The one-sided spectrum of a real signal."},
         {"name": "scaling", "type": "enum", "default": "density", "pack": {"int": 48}, "spellings": {"density": 1, "spectrum": 0}, "enum_text": "ValueError: Unknown scaling: {repr}", "kind_texts": ["ValueError: Unknown scaling: {repr}", "ValueError: Unknown scaling: {repr}", "ValueError: Unknown scaling: {repr}", "", "ValueError: Unknown scaling: {repr}"], "stage": "fit_x", "value": "str", "doc": "'density' or 'spectrum'."},
@@ -368,29 +368,29 @@
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
       ],
       "outputs": [
-        {"name": "f", "kind": "data", "dtype": "F64", "shape": "[*]", "sized": true, "doc": "The frequencies, float64."},
-        {"name": "Pxx", "kind": "data", "dtype": "F32", "shape": "[*]", "sized": true, "doc": "The spectral density, float32."}
+        {"name": "f", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The frequencies, float64."},
+        {"name": "Pxx", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The spectral density, float32."}
       ],
       "conformance": {"refusal": {"param": "detrend", "kind": "str", "value": "quadratic", "text": "ValueError: Trend type must be 'linear' or 'constant'."}}
     },
     {
       "name": "stft", "python": "bindings/mojolearn/_signal_api.py",
-      "doc": "Short-time Fourier transform (scipy.signal.stft): f, t, Zxx (complex as a trailing (re, im) axis).",
+      "doc": "Short-time Fourier transform (scipy.signal.stft): f, t, Zxx (complex64).",
       "signature": ["x", "fs", "window", "nperseg", "noverlap", "nfft", "detrend", "return_onesided", "boundary", "padded", "axis", "scaling", "*", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.signal.functions.v1", "operation": 15, "host": "signal/fn_entry.mojo signal_fn_entry_v1", "layout": "descriptor", "addresses": 12, "ints": 70, "floats": 14},
-      "dims": {}, "allocator": {"address": 3},
+      "entry": {"table": "mojolearn.signal.functions.v1", "operation": 15, "host": "signal/fn_entry.mojo signal_fn_entry_v1", "layout": "descriptor", "addresses": 12, "ints": 80, "floats": 14},
+      "dims": {}, "entry_result": true,
       "texts": [{"param": "window", "address": 7, "length": {"int": 63}}],
       "aux_counts": [{"address": 8, "count": {"int": 66}}],
       "arrays": [
-        {"name": "x", "role": "signal", "dtypes": ["F32"], "cast": "F32", "shape": "[*]", "shape_pack": {"int": 0}, "pack": {"address": 0}, "doc": "The signal, any rank."}
+        {"name": "x", "role": "signal", "dtypes": ["F32"], "cast": "F32", "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "pack": {"address": 0}, "doc": "The signal, any rank."}
       ],
       "params": [
         {"name": "fs", "type": "number", "default": 1.0, "pack": {"float": 0}, "kind_texts": ["", "", "", "TypeError: mojolearn.signal.stft: fs must be a real number, got {repr}", "TypeError: mojolearn.signal.stft: fs must be a real number, got {repr}"], "stage": "fit_x", "value": "int|float", "doc": "The sampling frequency."},
-        {"name": "window", "type": "union", "default": "hann", "pack": {"address": 8}, "forms": [{"accept": "text"}, {"accept": "number", "words": {"75": "value"}}, {"accept": "bool", "words": {"75": "value"}}, {"accept": "array"}, {"accept": "none", "words": {"75": "nan"}}], "kind_texts": ["", "", "", "", "", "", ""], "stage": "fit_x", "value": "str|tuple|float|array", "doc": "'name' or 'name,param,...', a Kaiser beta, or the window's values."},
-        {"name": "nperseg", "type": "union", "default": 256, "pack": {"int": 43}, "none": -9223372036854775808, "forms": [{"accept": "none"}, {"accept": "int"}], "kind_texts": ["", "TypeError: mojolearn.signal.stft: nperseg must be an integer, got {repr}", "TypeError: mojolearn.signal.stft: nperseg must be an integer, not bool", "TypeError: mojolearn.signal.stft: nperseg must be an integer, got {repr}", ""], "stage": "fit_x", "value": "int|None", "doc": "The segment length (at most the signal's)."},
-        {"name": "noverlap", "type": "union", "default": null, "pack": {"int": 44}, "none": -9223372036854775808, "forms": [{"accept": "none"}, {"accept": "int"}], "kind_texts": ["", "TypeError: mojolearn.signal.stft: noverlap must be an integer, got {repr}", "TypeError: mojolearn.signal.stft: noverlap must be an integer, not bool", "TypeError: mojolearn.signal.stft: noverlap must be an integer, got {repr}", ""], "stage": "fit_x", "value": "int|None", "doc": "The overlap (None: nperseg // 2)."},
-        {"name": "nfft", "type": "union", "default": null, "pack": {"int": 45}, "none": -9223372036854775808, "forms": [{"accept": "none"}, {"accept": "int"}], "kind_texts": ["", "TypeError: mojolearn.signal.stft: nfft must be an integer, got {repr}", "TypeError: mojolearn.signal.stft: nfft must be an integer, not bool", "TypeError: mojolearn.signal.stft: nfft must be an integer, got {repr}", ""], "stage": "fit_x", "value": "int|None", "doc": "The FFT length (None: nperseg)."},
+        {"name": "window", "type": "union", "default": "hann", "pack": {"address": 8}, "forms": [{"accept": "text", "words": {"78": 1}}, {"accept": "number", "words": {"78": 2, "85": "value"}}, {"accept": "bool", "words": {"78": 2, "85": "value"}}, {"accept": "array", "words": {"78": 3}}, {"accept": "none", "words": {"78": 0}}], "kind_texts": ["", "", "", "", "", "", ""], "stage": "fit_x", "value": "str|tuple|float|array", "doc": "A window name, a text list (name, *params), a Kaiser beta, or the window's values (a number list or an array)."},
+        {"name": "nperseg", "type": "union", "default": 256, "pack": {"int": 43}, "none": 0, "none_flag_word": 71, "forms": [{"accept": "none"}, {"accept": "int"}], "kind_texts": ["", "TypeError: mojolearn.signal.stft: nperseg must be an integer, got {repr}", "TypeError: mojolearn.signal.stft: nperseg must be an integer, not bool", "TypeError: mojolearn.signal.stft: nperseg must be an integer, got {repr}", ""], "stage": "fit_x", "value": "int|None", "doc": "The segment length (at most the signal's)."},
+        {"name": "noverlap", "type": "union", "default": null, "pack": {"int": 44}, "none": 0, "none_flag_word": 72, "forms": [{"accept": "none"}, {"accept": "int"}], "kind_texts": ["", "TypeError: mojolearn.signal.stft: noverlap must be an integer, got {repr}", "TypeError: mojolearn.signal.stft: noverlap must be an integer, not bool", "TypeError: mojolearn.signal.stft: noverlap must be an integer, got {repr}", ""], "stage": "fit_x", "value": "int|None", "doc": "The overlap (None: nperseg // 2)."},
+        {"name": "nfft", "type": "union", "default": null, "pack": {"int": 45}, "none": 0, "none_flag_word": 73, "forms": [{"accept": "none"}, {"accept": "int"}], "kind_texts": ["", "TypeError: mojolearn.signal.stft: nfft must be an integer, got {repr}", "TypeError: mojolearn.signal.stft: nfft must be an integer, not bool", "TypeError: mojolearn.signal.stft: nfft must be an integer, got {repr}", ""], "stage": "fit_x", "value": "int|None", "doc": "The FFT length (None: nperseg)."},
         {"name": "detrend", "type": "union", "default": false, "pack": {"int": 46}, "none": 0, "forms": [{"accept": "none"}, {"accept": "bool"}, {"accept": "spelling", "spellings": {"constant": 11, "c": 11, "linear": 12, "l": 12}, "enum_text": "ValueError: Trend type must be 'linear' or 'constant'."}], "kind_texts": ["TypeError: mojolearn.signal.stft: detrend must be 'constant', 'linear' or False; a callable detrend is not available", "TypeError: mojolearn.signal.stft: detrend must be 'constant', 'linear' or False; a callable detrend is not available", "", "", ""], "stage": "fit_x", "value": "str|bool|None", "doc": "False / None, 'constant' or 'linear' (boundary=None only)."},
         {"name": "return_onesided", "type": "truthy", "default": true, "pack": {"int": 47}, "kind_texts": ["", "", "", "", ""], "stage": "fit_x", "value": "bool", "doc": "The one-sided spectrum of a real signal."},
         {"name": "boundary", "type": "union", "default": "zeros", "pack": {"int": 50}, "none": -1, "forms": [{"accept": "none"}, {"accept": "spelling", "spellings": {"zeros": 4, "even": 2, "odd": 1, "constant": 3}, "enum_text": "ValueError: Unknown boundary option '{str}', must be one of: ['even', 'odd', 'constant', 'zeros', None]"}], "kind_texts": ["ValueError: Unknown boundary option '{str}', must be one of: ['even', 'odd', 'constant', 'zeros', None]", "ValueError: Unknown boundary option '{str}', must be one of: ['even', 'odd', 'constant', 'zeros', None]", "ValueError: Unknown boundary option '{str}', must be one of: ['even', 'odd', 'constant', 'zeros', None]", "", ""], "stage": "fit_x", "value": "str|None", "doc": "The extension at both ends: 'zeros', 'even', 'odd', 'constant' or None."},
@@ -400,30 +400,30 @@
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
       ],
       "outputs": [
-        {"name": "f", "kind": "data", "dtype": "F64", "shape": "[*]", "sized": true, "doc": "The frequencies, float64."},
-        {"name": "t", "kind": "data", "dtype": "F64", "shape": "[*]", "sized": true, "doc": "The segment times, float64."},
-        {"name": "Zxx", "kind": "data", "dtype": "F32", "shape": "[*]", "sized": true, "doc": "The STFT, float32 (re, im) pairs: x's shape with the frequencies along the axis, the segments, then 2."}
+        {"name": "f", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The frequencies, float64."},
+        {"name": "t", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The segment times, float64."},
+        {"name": "Zxx", "kind": "data", "dtype": "C64", "shape": "[...]", "entry": true, "doc": "The STFT, complex64: x's shape with the frequencies along the axis, the segments last."}
       ],
       "conformance": {"refusal": {"param": "boundary", "kind": "str", "value": "wrap", "text": "ValueError: Unknown boundary option 'wrap', must be one of: ['even', 'odd', 'constant', 'zeros', None]"}}
     },
     {
       "name": "istft", "python": "bindings/mojolearn/_signal_api.py",
-      "doc": "Inverse short-time Fourier transform (scipy.signal.istft): t, x; Zxx as (re, im) pairs.",
+      "doc": "Inverse short-time Fourier transform (scipy.signal.istft): t, x; Zxx complex64 (complex128 cast once).",
       "signature": ["Zxx", "fs", "window", "nperseg", "noverlap", "nfft", "input_onesided", "boundary", "time_axis", "freq_axis", "scaling", "*", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.signal.functions.v1", "operation": 16, "host": "signal/fn_entry.mojo signal_fn_entry_v1", "layout": "descriptor", "addresses": 12, "ints": 70, "floats": 14},
-      "dims": {}, "allocator": {"address": 3},
+      "entry": {"table": "mojolearn.signal.functions.v1", "operation": 16, "host": "signal/fn_entry.mojo signal_fn_entry_v1", "layout": "descriptor", "addresses": 12, "ints": 80, "floats": 14},
+      "dims": {}, "entry_result": true,
       "texts": [{"param": "window", "address": 7, "length": {"int": 63}}],
       "aux_counts": [{"address": 8, "count": {"int": 66}}],
       "arrays": [
-        {"name": "Zxx", "role": "spectrum", "dtypes": ["F32"], "cast": "F32", "shape": "[*]", "shape_pack": {"int": 0}, "pack": {"address": 0}, "doc": "The one-sided STFT as (re, im) pairs: (..., freqs, segments, 2)."}
+        {"name": "Zxx", "role": "spectrum", "dtypes": ["F32", "C64"], "cast": "F32", "cast_from": ["F64", "I32", "I64", "C128"], "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "dtype_pack": {"int": 68}, "pack": {"address": 0}, "dtype_text": "TypeError: mojolearn.fft.istft: a of dtype code {dtype} is not a numeric array", "doc": "The one-sided STFT, complex64 (complex128 cast once), (..., freqs, segments); a real array is refused in the door's words (the entry reads the dtype word)."}
       ],
       "params": [
         {"name": "fs", "type": "number", "default": 1.0, "pack": {"float": 0}, "kind_texts": ["", "", "", "TypeError: mojolearn.signal.istft: fs must be a real number, got {repr}", "TypeError: mojolearn.signal.istft: fs must be a real number, got {repr}"], "stage": "fit_x", "value": "int|float", "doc": "The sampling frequency."},
-        {"name": "window", "type": "union", "default": "hann", "pack": {"address": 8}, "forms": [{"accept": "text"}, {"accept": "number", "words": {"75": "value"}}, {"accept": "bool", "words": {"75": "value"}}, {"accept": "array"}, {"accept": "none", "words": {"75": "nan"}}], "kind_texts": ["", "", "", "", "", "", ""], "stage": "fit_x", "value": "str|tuple|float|array", "doc": "'name' or 'name,param,...', a Kaiser beta, or the window's values."},
-        {"name": "nperseg", "type": "union", "default": null, "pack": {"int": 43}, "none": -9223372036854775808, "forms": [{"accept": "none"}, {"accept": "int"}], "kind_texts": ["", "TypeError: mojolearn.signal.istft: nperseg must be an integer, got {repr}", "TypeError: mojolearn.signal.istft: nperseg must be an integer, not bool", "TypeError: mojolearn.signal.istft: nperseg must be an integer, got {repr}", ""], "stage": "fit_x", "value": "int|None", "doc": "The segment length (None: 2 (nfreq - 1))."},
-        {"name": "noverlap", "type": "union", "default": null, "pack": {"int": 44}, "none": -9223372036854775808, "forms": [{"accept": "none"}, {"accept": "int"}], "kind_texts": ["", "TypeError: mojolearn.signal.istft: noverlap must be an integer, got {repr}", "TypeError: mojolearn.signal.istft: noverlap must be an integer, not bool", "TypeError: mojolearn.signal.istft: noverlap must be an integer, got {repr}", ""], "stage": "fit_x", "value": "int|None", "doc": "The overlap (None: nperseg // 2)."},
-        {"name": "nfft", "type": "union", "default": null, "pack": {"int": 45}, "none": -9223372036854775808, "forms": [{"accept": "none"}, {"accept": "int"}], "kind_texts": ["", "TypeError: mojolearn.signal.istft: nfft must be an integer, got {repr}", "TypeError: mojolearn.signal.istft: nfft must be an integer, not bool", "TypeError: mojolearn.signal.istft: nfft must be an integer, got {repr}", ""], "stage": "fit_x", "value": "int|None", "doc": "The FFT length (None: scipy's default)."},
+        {"name": "window", "type": "union", "default": "hann", "pack": {"address": 8}, "forms": [{"accept": "text", "words": {"78": 1}}, {"accept": "number", "words": {"78": 2, "85": "value"}}, {"accept": "bool", "words": {"78": 2, "85": "value"}}, {"accept": "array", "words": {"78": 3}}, {"accept": "none", "words": {"78": 0}}], "kind_texts": ["", "", "", "", "", "", ""], "stage": "fit_x", "value": "str|tuple|float|array", "doc": "A window name, a text list (name, *params), a Kaiser beta, or the window's values (a number list or an array)."},
+        {"name": "nperseg", "type": "union", "default": null, "pack": {"int": 43}, "none": 0, "none_flag_word": 71, "forms": [{"accept": "none"}, {"accept": "int"}], "kind_texts": ["", "TypeError: mojolearn.signal.istft: nperseg must be an integer, got {repr}", "TypeError: mojolearn.signal.istft: nperseg must be an integer, not bool", "TypeError: mojolearn.signal.istft: nperseg must be an integer, got {repr}", ""], "stage": "fit_x", "value": "int|None", "doc": "The segment length (None: 2 (nfreq - 1))."},
+        {"name": "noverlap", "type": "union", "default": null, "pack": {"int": 44}, "none": 0, "none_flag_word": 72, "forms": [{"accept": "none"}, {"accept": "int"}], "kind_texts": ["", "TypeError: mojolearn.signal.istft: noverlap must be an integer, got {repr}", "TypeError: mojolearn.signal.istft: noverlap must be an integer, not bool", "TypeError: mojolearn.signal.istft: noverlap must be an integer, got {repr}", ""], "stage": "fit_x", "value": "int|None", "doc": "The overlap (None: nperseg // 2)."},
+        {"name": "nfft", "type": "union", "default": null, "pack": {"int": 45}, "none": 0, "none_flag_word": 73, "forms": [{"accept": "none"}, {"accept": "int"}], "kind_texts": ["", "TypeError: mojolearn.signal.istft: nfft must be an integer, got {repr}", "TypeError: mojolearn.signal.istft: nfft must be an integer, not bool", "TypeError: mojolearn.signal.istft: nfft must be an integer, got {repr}", ""], "stage": "fit_x", "value": "int|None", "doc": "The FFT length (None: scipy's default)."},
         {"name": "input_onesided", "type": "truthy", "default": true, "pack": {"int": 47}, "kind_texts": ["", "", "", "", ""], "stage": "fit_x", "value": "bool", "doc": "The input is one-sided (False is refused by the entry)."},
         {"name": "boundary", "type": "truthy", "default": true, "pack": {"int": 50}, "kind_texts": ["", "", "", "", ""], "stage": "fit_x", "value": "bool", "doc": "The STFT was made with a boundary extension (cropped here)."},
         {"name": "time_axis", "type": "number", "default": -1, "pack": {"int": 60}, "kind_texts": ["", "TypeError: mojolearn.signal.istft: time_axis must be an integer, got {repr}", "TypeError: mojolearn.signal.istft: time_axis must be an integer, not bool", "TypeError: mojolearn.signal.istft: time_axis must be an integer, got {repr}", "TypeError: mojolearn.signal.istft: time_axis must be an integer, got {repr}"], "stage": "fit_x", "value": "int", "doc": "The segments' axis (the last)."},
@@ -432,8 +432,8 @@
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
       ],
       "outputs": [
-        {"name": "t", "kind": "data", "dtype": "F64", "shape": "[*]", "sized": true, "doc": "The sample times, float64."},
-        {"name": "x", "kind": "data", "dtype": "F32", "shape": "[*]", "sized": true, "doc": "The signal, float32."}
+        {"name": "t", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The sample times, float64."},
+        {"name": "x", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The signal, float32."}
       ],
       "conformance": {"refusal": {"param": "scaling", "kind": "str", "value": "density", "text": "ValueError: Parameter scaling='density' not in ['spectrum', 'psd']!"}}
     },
@@ -442,19 +442,19 @@
       "doc": "A spectrogram by consecutive Fourier transforms (scipy.signal.spectrogram, mode 'psd'): f, t, Sxx.",
       "signature": ["x", "fs", "window", "nperseg", "noverlap", "nfft", "detrend", "return_onesided", "scaling", "axis", "mode", "*", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.signal.functions.v1", "operation": 17, "host": "signal/fn_entry.mojo signal_fn_entry_v1", "layout": "descriptor", "addresses": 12, "ints": 70, "floats": 14},
-      "dims": {}, "allocator": {"address": 3},
+      "entry": {"table": "mojolearn.signal.functions.v1", "operation": 17, "host": "signal/fn_entry.mojo signal_fn_entry_v1", "layout": "descriptor", "addresses": 12, "ints": 80, "floats": 14},
+      "dims": {}, "entry_result": true,
       "texts": [{"param": "window", "address": 7, "length": {"int": 63}}],
       "aux_counts": [{"address": 8, "count": {"int": 66}}],
       "arrays": [
-        {"name": "x", "role": "signal", "dtypes": ["F32"], "cast": "F32", "shape": "[*]", "shape_pack": {"int": 0}, "pack": {"address": 0}, "doc": "The signal, any rank."}
+        {"name": "x", "role": "signal", "dtypes": ["F32"], "cast": "F32", "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "pack": {"address": 0}, "doc": "The signal, any rank."}
       ],
       "params": [
         {"name": "fs", "type": "number", "default": 1.0, "pack": {"float": 0}, "kind_texts": ["", "", "", "TypeError: mojolearn.signal.spectrogram: fs must be a real number, got {repr}", "TypeError: mojolearn.signal.spectrogram: fs must be a real number, got {repr}"], "stage": "fit_x", "value": "int|float", "doc": "The sampling frequency."},
-        {"name": "window", "type": "union", "default": "tukey,0.25", "default_python": "('tukey', 0.25)", "pack": {"address": 8}, "forms": [{"accept": "text"}, {"accept": "number", "words": {"75": "value"}}, {"accept": "bool", "words": {"75": "value"}}, {"accept": "array"}, {"accept": "none", "words": {"75": "nan"}}], "kind_texts": ["", "", "", "", "", "", ""], "stage": "fit_x", "value": "str|tuple|float|array", "doc": "'name' or 'name,param,...', a Kaiser beta, or the window's values."},
-        {"name": "nperseg", "type": "union", "default": null, "pack": {"int": 43}, "none": -9223372036854775808, "forms": [{"accept": "none"}, {"accept": "int"}], "kind_texts": ["", "TypeError: mojolearn.signal.spectrogram: nperseg must be an integer, got {repr}", "TypeError: mojolearn.signal.spectrogram: nperseg must be an integer, not bool", "TypeError: mojolearn.signal.spectrogram: nperseg must be an integer, got {repr}", ""], "stage": "fit_x", "value": "int|None", "doc": "The segment length (None: 256, at most the signal's)."},
-        {"name": "noverlap", "type": "union", "default": null, "pack": {"int": 44}, "none": -9223372036854775808, "forms": [{"accept": "none"}, {"accept": "int"}], "kind_texts": ["", "TypeError: mojolearn.signal.spectrogram: noverlap must be an integer, got {repr}", "TypeError: mojolearn.signal.spectrogram: noverlap must be an integer, not bool", "TypeError: mojolearn.signal.spectrogram: noverlap must be an integer, got {repr}", ""], "stage": "fit_x", "value": "int|None", "doc": "The overlap (None: nperseg // 8)."},
-        {"name": "nfft", "type": "union", "default": null, "pack": {"int": 45}, "none": -9223372036854775808, "forms": [{"accept": "none"}, {"accept": "int"}], "kind_texts": ["", "TypeError: mojolearn.signal.spectrogram: nfft must be an integer, got {repr}", "TypeError: mojolearn.signal.spectrogram: nfft must be an integer, not bool", "TypeError: mojolearn.signal.spectrogram: nfft must be an integer, got {repr}", ""], "stage": "fit_x", "value": "int|None", "doc": "The FFT length (None: nperseg)."},
+        {"name": "window", "type": "union", "default": "tukey\u001f0.25", "default_python": "('tukey', 0.25)", "pack": {"address": 8}, "forms": [{"accept": "text", "words": {"78": 1}}, {"accept": "number", "words": {"78": 2, "85": "value"}}, {"accept": "bool", "words": {"78": 2, "85": "value"}}, {"accept": "array", "words": {"78": 3}}, {"accept": "none", "words": {"78": 0}}], "kind_texts": ["", "", "", "", "", "", ""], "stage": "fit_x", "value": "str|tuple|float|array", "doc": "A window name, a text list (name, *params), a Kaiser beta, or the window's values (a number list or an array)."},
+        {"name": "nperseg", "type": "union", "default": null, "pack": {"int": 43}, "none": 0, "none_flag_word": 71, "forms": [{"accept": "none"}, {"accept": "int"}], "kind_texts": ["", "TypeError: mojolearn.signal.spectrogram: nperseg must be an integer, got {repr}", "TypeError: mojolearn.signal.spectrogram: nperseg must be an integer, not bool", "TypeError: mojolearn.signal.spectrogram: nperseg must be an integer, got {repr}", ""], "stage": "fit_x", "value": "int|None", "doc": "The segment length (None: 256, at most the signal's)."},
+        {"name": "noverlap", "type": "union", "default": null, "pack": {"int": 44}, "none": 0, "none_flag_word": 72, "forms": [{"accept": "none"}, {"accept": "int"}], "kind_texts": ["", "TypeError: mojolearn.signal.spectrogram: noverlap must be an integer, got {repr}", "TypeError: mojolearn.signal.spectrogram: noverlap must be an integer, not bool", "TypeError: mojolearn.signal.spectrogram: noverlap must be an integer, got {repr}", ""], "stage": "fit_x", "value": "int|None", "doc": "The overlap (None: nperseg // 8)."},
+        {"name": "nfft", "type": "union", "default": null, "pack": {"int": 45}, "none": 0, "none_flag_word": 73, "forms": [{"accept": "none"}, {"accept": "int"}], "kind_texts": ["", "TypeError: mojolearn.signal.spectrogram: nfft must be an integer, got {repr}", "TypeError: mojolearn.signal.spectrogram: nfft must be an integer, not bool", "TypeError: mojolearn.signal.spectrogram: nfft must be an integer, got {repr}", ""], "stage": "fit_x", "value": "int|None", "doc": "The FFT length (None: nperseg)."},
         {"name": "detrend", "type": "union", "default": "constant", "pack": {"int": 46}, "none": 0, "forms": [{"accept": "none"}, {"accept": "bool"}, {"accept": "spelling", "spellings": {"constant": 11, "c": 11, "linear": 12, "l": 12}, "enum_text": "ValueError: Trend type must be 'linear' or 'constant'."}], "kind_texts": ["TypeError: mojolearn.signal.spectrogram: detrend must be 'constant', 'linear' or False; a callable detrend is not available", "TypeError: mojolearn.signal.spectrogram: detrend must be 'constant', 'linear' or False; a callable detrend is not available", "", "", ""], "stage": "fit_x", "value": "str|bool|None", "doc": "'constant', 'linear', or False / None."},
         {"name": "return_onesided", "type": "truthy", "default": true, "pack": {"int": 47}, "kind_texts": ["", "", "", "", ""], "stage": "fit_x", "value": "bool", "doc": "The one-sided spectrum of a real signal."},
         {"name": "scaling", "type": "enum", "default": "density", "pack": {"int": 48}, "spellings": {"density": 1, "spectrum": 0}, "enum_text": "ValueError: Unknown scaling: {repr}", "kind_texts": ["ValueError: Unknown scaling: {repr}", "ValueError: Unknown scaling: {repr}", "ValueError: Unknown scaling: {repr}", "", "ValueError: Unknown scaling: {repr}"], "stage": "fit_x", "value": "str", "doc": "'density' or 'spectrum'."},
@@ -463,31 +463,31 @@
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
       ],
       "outputs": [
-        {"name": "f", "kind": "data", "dtype": "F64", "shape": "[*]", "sized": true, "doc": "The frequencies, float64."},
-        {"name": "t", "kind": "data", "dtype": "F64", "shape": "[*]", "sized": true, "doc": "The segment times, float64."},
-        {"name": "Sxx", "kind": "data", "dtype": "F32", "shape": "[*]", "sized": true, "doc": "The spectrogram, float32: x's shape with the frequencies along the axis, the segments last."}
+        {"name": "f", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The frequencies, float64."},
+        {"name": "t", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The segment times, float64."},
+        {"name": "Sxx", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The spectrogram, float32: x's shape with the frequencies along the axis, the segments last."}
       ],
       "conformance": {"refusal": {"param": "mode", "kind": "str", "value": "power", "text": "ValueError: unknown value for mode power, must be one of ['psd', 'complex', 'magnitude', 'angle', 'phase']"}}
     },
     {
       "name": "csd", "python": "bindings/mojolearn/_signal_api.py",
-      "doc": "Cross power spectral density by Welch's method (scipy.signal.csd): f, Pxy ((re, im) pairs).",
+      "doc": "Cross power spectral density by Welch's method (scipy.signal.csd): f, Pxy (complex64).",
       "signature": ["x", "y", "fs", "window", "nperseg", "noverlap", "nfft", "detrend", "return_onesided", "scaling", "axis", "average", "*", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.signal.functions.v1", "operation": 18, "host": "signal/fn_entry.mojo signal_fn_entry_v1", "layout": "descriptor", "addresses": 12, "ints": 70, "floats": 14},
-      "dims": {}, "allocator": {"address": 3},
+      "entry": {"table": "mojolearn.signal.functions.v1", "operation": 18, "host": "signal/fn_entry.mojo signal_fn_entry_v1", "layout": "descriptor", "addresses": 12, "ints": 80, "floats": 14},
+      "dims": {}, "entry_result": true,
       "texts": [{"param": "window", "address": 7, "length": {"int": 63}}],
       "aux_counts": [{"address": 8, "count": {"int": 66}}],
       "arrays": [
-        {"name": "x", "role": "signal", "dtypes": ["F32"], "cast": "F32", "shape": "[*]", "shape_pack": {"int": 0}, "pack": {"address": 0}, "doc": "The first signal."},
-        {"name": "y", "role": "signal", "dtypes": ["F32"], "cast": "F32", "shape": "[*]", "shape_pack": {"int": 9}, "pack": {"address": 1}, "doc": "The second signal, x's shape."}
+        {"name": "x", "role": "signal", "dtypes": ["F32"], "cast": "F32", "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "pack": {"address": 0}, "doc": "The first signal."},
+        {"name": "y", "role": "signal", "dtypes": ["F32"], "cast": "F32", "shape": "[...]", "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "pack": {"address": 1}, "doc": "The second signal, x's shape."}
       ],
       "params": [
         {"name": "fs", "type": "number", "default": 1.0, "pack": {"float": 0}, "kind_texts": ["", "", "", "TypeError: mojolearn.signal.csd: fs must be a real number, got {repr}", "TypeError: mojolearn.signal.csd: fs must be a real number, got {repr}"], "stage": "fit_x", "value": "int|float", "doc": "The sampling frequency."},
-        {"name": "window", "type": "union", "default": "hann", "pack": {"address": 8}, "forms": [{"accept": "text"}, {"accept": "number", "words": {"75": "value"}}, {"accept": "bool", "words": {"75": "value"}}, {"accept": "array"}, {"accept": "none", "words": {"75": "nan"}}], "kind_texts": ["", "", "", "", "", "", ""], "stage": "fit_x", "value": "str|tuple|float|array", "doc": "'name' or 'name,param,...', a Kaiser beta, or the window's values."},
-        {"name": "nperseg", "type": "union", "default": null, "pack": {"int": 43}, "none": -9223372036854775808, "forms": [{"accept": "none"}, {"accept": "int"}], "kind_texts": ["", "TypeError: mojolearn.signal.csd: nperseg must be an integer, got {repr}", "TypeError: mojolearn.signal.csd: nperseg must be an integer, not bool", "TypeError: mojolearn.signal.csd: nperseg must be an integer, got {repr}", ""], "stage": "fit_x", "value": "int|None", "doc": "The segment length."},
-        {"name": "noverlap", "type": "union", "default": null, "pack": {"int": 44}, "none": -9223372036854775808, "forms": [{"accept": "none"}, {"accept": "int"}], "kind_texts": ["", "TypeError: mojolearn.signal.csd: noverlap must be an integer, got {repr}", "TypeError: mojolearn.signal.csd: noverlap must be an integer, not bool", "TypeError: mojolearn.signal.csd: noverlap must be an integer, got {repr}", ""], "stage": "fit_x", "value": "int|None", "doc": "The overlap."},
-        {"name": "nfft", "type": "union", "default": null, "pack": {"int": 45}, "none": -9223372036854775808, "forms": [{"accept": "none"}, {"accept": "int"}], "kind_texts": ["", "TypeError: mojolearn.signal.csd: nfft must be an integer, got {repr}", "TypeError: mojolearn.signal.csd: nfft must be an integer, not bool", "TypeError: mojolearn.signal.csd: nfft must be an integer, got {repr}", ""], "stage": "fit_x", "value": "int|None", "doc": "The FFT length."},
+        {"name": "window", "type": "union", "default": "hann", "pack": {"address": 8}, "forms": [{"accept": "text", "words": {"78": 1}}, {"accept": "number", "words": {"78": 2, "85": "value"}}, {"accept": "bool", "words": {"78": 2, "85": "value"}}, {"accept": "array", "words": {"78": 3}}, {"accept": "none", "words": {"78": 0}}], "kind_texts": ["", "", "", "", "", "", ""], "stage": "fit_x", "value": "str|tuple|float|array", "doc": "A window name, a text list (name, *params), a Kaiser beta, or the window's values (a number list or an array)."},
+        {"name": "nperseg", "type": "union", "default": null, "pack": {"int": 43}, "none": 0, "none_flag_word": 71, "forms": [{"accept": "none"}, {"accept": "int"}], "kind_texts": ["", "TypeError: mojolearn.signal.csd: nperseg must be an integer, got {repr}", "TypeError: mojolearn.signal.csd: nperseg must be an integer, not bool", "TypeError: mojolearn.signal.csd: nperseg must be an integer, got {repr}", ""], "stage": "fit_x", "value": "int|None", "doc": "The segment length."},
+        {"name": "noverlap", "type": "union", "default": null, "pack": {"int": 44}, "none": 0, "none_flag_word": 72, "forms": [{"accept": "none"}, {"accept": "int"}], "kind_texts": ["", "TypeError: mojolearn.signal.csd: noverlap must be an integer, got {repr}", "TypeError: mojolearn.signal.csd: noverlap must be an integer, not bool", "TypeError: mojolearn.signal.csd: noverlap must be an integer, got {repr}", ""], "stage": "fit_x", "value": "int|None", "doc": "The overlap."},
+        {"name": "nfft", "type": "union", "default": null, "pack": {"int": 45}, "none": 0, "none_flag_word": 73, "forms": [{"accept": "none"}, {"accept": "int"}], "kind_texts": ["", "TypeError: mojolearn.signal.csd: nfft must be an integer, got {repr}", "TypeError: mojolearn.signal.csd: nfft must be an integer, not bool", "TypeError: mojolearn.signal.csd: nfft must be an integer, got {repr}", ""], "stage": "fit_x", "value": "int|None", "doc": "The FFT length."},
         {"name": "detrend", "type": "union", "default": "constant", "pack": {"int": 46}, "none": 0, "forms": [{"accept": "none"}, {"accept": "bool"}, {"accept": "spelling", "spellings": {"constant": 11, "c": 11, "linear": 12, "l": 12}, "enum_text": "ValueError: Trend type must be 'linear' or 'constant'."}], "kind_texts": ["TypeError: mojolearn.signal.csd: detrend must be 'constant', 'linear' or False; a callable detrend is not available", "TypeError: mojolearn.signal.csd: detrend must be 'constant', 'linear' or False; a callable detrend is not available", "", "", ""], "stage": "fit_x", "value": "str|bool|None", "doc": "'constant', 'linear', or False / None."},
         {"name": "return_onesided", "type": "truthy", "default": true, "pack": {"int": 47}, "kind_texts": ["", "", "", "", ""], "stage": "fit_x", "value": "bool", "doc": "The one-sided spectrum of real signals."},
         {"name": "scaling", "type": "enum", "default": "density", "pack": {"int": 48}, "spellings": {"density": 1, "spectrum": 0}, "enum_text": "ValueError: Unknown scaling: {repr}", "kind_texts": ["ValueError: Unknown scaling: {repr}", "ValueError: Unknown scaling: {repr}", "ValueError: Unknown scaling: {repr}", "", "ValueError: Unknown scaling: {repr}"], "stage": "fit_x", "value": "str", "doc": "'density' or 'spectrum'."},
@@ -496,8 +496,8 @@
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
       ],
       "outputs": [
-        {"name": "f", "kind": "data", "dtype": "F64", "shape": "[*]", "sized": true, "doc": "The frequencies, float64."},
-        {"name": "Pxy", "kind": "data", "dtype": "F32", "shape": "[*]", "sized": true, "doc": "The cross spectral density, float32 (re, im) pairs."}
+        {"name": "f", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The frequencies, float64."},
+        {"name": "Pxy", "kind": "data", "dtype": "C64", "shape": "[...]", "entry": true, "doc": "The cross spectral density, complex64, x's shape with the frequencies along the axis."}
       ],
       "conformance": {"refusal": {"param": "average", "kind": "str", "value": "mode", "text": "ValueError: average must be \"median\" or \"mean\", got mode"}}
     },
@@ -506,11 +506,11 @@
       "doc": "Single-level discrete wavelet transform (pywt.dwt): cA, cD.",
       "signature": ["data", "wavelet", "mode", "axis", "*", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.signal.functions.v1", "operation": 19, "host": "signal/fn_entry.mojo signal_fn_entry_v1", "layout": "descriptor", "addresses": 12, "ints": 70, "floats": 14},
-      "dims": {}, "allocator": {"address": 3},
+      "entry": {"table": "mojolearn.signal.functions.v1", "operation": 19, "host": "signal/fn_entry.mojo signal_fn_entry_v1", "layout": "descriptor", "addresses": 12, "ints": 80, "floats": 14},
+      "dims": {}, "entry_result": true,
       "texts": [{"param": "wavelet", "address": 9, "length": {"int": 64}}],
       "arrays": [
-        {"name": "data", "role": "signal", "dtypes": ["F32"], "cast": "F32", "shape": "[*]", "shape_pack": {"int": 0}, "pack": {"address": 0}, "doc": "The signal, any rank."}
+        {"name": "data", "role": "signal", "dtypes": ["F32"], "cast": "F32", "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "pack": {"address": 0}, "doc": "The signal, any rank."}
       ],
       "params": [
         {"name": "wavelet", "type": "ignored", "default": null, "required": true, "kind_texts": ["TypeError: mojolearn.signal.dwt: wavelet must be a wavelet name (str), got {repr}", "TypeError: mojolearn.signal.dwt: wavelet must be a wavelet name (str), got {repr}", "TypeError: mojolearn.signal.dwt: wavelet must be a wavelet name (str), got {repr}", "", "TypeError: mojolearn.signal.dwt: wavelet must be a wavelet name (str), got {repr}"], "stage": "construct", "value": "str", "doc": "The wavelet's name: haar, db1 .. db8, sym2, sym3 (read by the entry)."},
@@ -519,8 +519,8 @@
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
       ],
       "outputs": [
-        {"name": "cA", "kind": "data", "dtype": "F32", "shape": "[*]", "sized": true, "doc": "The approximation coefficients, float32."},
-        {"name": "cD", "kind": "data", "dtype": "F32", "shape": "[*]", "sized": true, "doc": "The detail coefficients, float32."}
+        {"name": "cA", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The approximation coefficients, float32."},
+        {"name": "cD", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The detail coefficients, float32."}
       ],
       "conformance": {"refusal": {"param": "mode", "kind": "str", "value": "wrap", "text": "ValueError: Unknown mode name 'wrap'."}}
     },
@@ -529,12 +529,12 @@
       "doc": "Single-level inverse discrete wavelet transform (pywt.idwt).",
       "signature": ["cA", "cD", "wavelet", "mode", "axis", "*", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.signal.functions.v1", "operation": 20, "host": "signal/fn_entry.mojo signal_fn_entry_v1", "layout": "descriptor", "addresses": 12, "ints": 70, "floats": 14},
-      "dims": {}, "allocator": {"address": 3},
+      "entry": {"table": "mojolearn.signal.functions.v1", "operation": 20, "host": "signal/fn_entry.mojo signal_fn_entry_v1", "layout": "descriptor", "addresses": 12, "ints": 80, "floats": 14},
+      "dims": {}, "entry_result": true,
       "texts": [{"param": "wavelet", "address": 9, "length": {"int": 64}}],
       "arrays": [
-        {"name": "cA", "role": "coefficients", "dtypes": ["F32"], "cast": "F32", "shape": "[*]", "shape_pack": {"int": 0}, "nullable": true, "pack": {"address": 0}, "doc": "The approximation coefficients (None: zeros of cD's shape)."},
-        {"name": "cD", "role": "coefficients", "dtypes": ["F32"], "cast": "F32", "shape": "[*]", "shape_pack": {"int": 9}, "nullable": true, "pack": {"address": 1}, "doc": "The detail coefficients, cA's shape (None: zeros of cA's shape)."}
+        {"name": "cA", "role": "coefficients", "dtypes": ["F32"], "cast": "F32", "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "optional": true, "python_no_default": true, "pack": {"address": 0}, "doc": "The approximation coefficients (None: zeros of cD's shape)."},
+        {"name": "cD", "role": "coefficients", "dtypes": ["F32"], "cast": "F32", "shape": "[...]", "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "optional": true, "python_no_default": true, "pack": {"address": 1}, "doc": "The detail coefficients, cA's shape (None: zeros of cA's shape)."}
       ],
       "params": [
         {"name": "wavelet", "type": "ignored", "default": null, "required": true, "kind_texts": ["TypeError: mojolearn.signal.idwt: wavelet must be a wavelet name (str), got {repr}", "TypeError: mojolearn.signal.idwt: wavelet must be a wavelet name (str), got {repr}", "TypeError: mojolearn.signal.idwt: wavelet must be a wavelet name (str), got {repr}", "", "TypeError: mojolearn.signal.idwt: wavelet must be a wavelet name (str), got {repr}"], "stage": "construct", "value": "str", "doc": "The wavelet's name."},
@@ -543,31 +543,30 @@
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
       ],
       "outputs": [
-        {"name": "y", "kind": "data", "dtype": "F32", "shape": "[*]", "sized": true, "doc": "The reconstruction, float32, 2 n - len(filter) + 2 along the axis."}
+        {"name": "y", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The reconstruction, float32, 2 n - len(filter) + 2 along the axis."}
       ],
       "conformance": {"refusal": {"param": "wavelet", "kind": "int", "value": 4, "text": "TypeError: mojolearn.signal.idwt: wavelet must be a wavelet name (str), got 4"}}
     },
     {
       "name": "wavedec", "python": "bindings/mojolearn/_signal_api.py",
-      "doc": "Multilevel discrete wavelet decomposition (pywt.wavedec): the list [cA_n, cD_n, ..., cD_1] as one block and its lengths.",
+      "doc": "Multilevel discrete wavelet decomposition (pywt.wavedec): the list [cA_n, cD_n, ..., cD_1].",
       "signature": ["data", "wavelet", "mode", "level", "axis", "*", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.signal.functions.v1", "operation": 21, "host": "signal/fn_entry.mojo signal_fn_entry_v1", "layout": "descriptor", "addresses": 12, "ints": 70, "floats": 14},
-      "dims": {}, "allocator": {"address": 3},
+      "entry": {"table": "mojolearn.signal.functions.v1", "operation": 21, "host": "signal/fn_entry.mojo signal_fn_entry_v1", "layout": "descriptor", "addresses": 12, "ints": 80, "floats": 14},
+      "dims": {}, "entry_result": true,
       "texts": [{"param": "wavelet", "address": 9, "length": {"int": 64}}],
       "arrays": [
-        {"name": "data", "role": "signal", "dtypes": ["F32"], "cast": "F32", "shape": "[*]", "shape_pack": {"int": 0}, "pack": {"address": 0}, "doc": "The signal, any rank."}
+        {"name": "data", "role": "signal", "dtypes": ["F32"], "cast": "F32", "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "pack": {"address": 0}, "doc": "The signal, any rank."}
       ],
       "params": [
         {"name": "wavelet", "type": "ignored", "default": null, "required": true, "kind_texts": ["TypeError: mojolearn.signal.wavedec: wavelet must be a wavelet name (str), got {repr}", "TypeError: mojolearn.signal.wavedec: wavelet must be a wavelet name (str), got {repr}", "TypeError: mojolearn.signal.wavedec: wavelet must be a wavelet name (str), got {repr}", "", "TypeError: mojolearn.signal.wavedec: wavelet must be a wavelet name (str), got {repr}"], "stage": "construct", "value": "str", "doc": "The wavelet's name."},
         {"name": "mode", "type": "enum", "default": "symmetric", "pack": {"int": 42}, "fold": "lower", "spellings": {"zero": 0, "zpd": 0, "constant": 1, "cpd": 1, "symmetric": 2, "sym": 2, "reflect": 3, "periodic": 4, "ppd": 4, "antisymmetric": 5, "smooth": 10, "sp1": 11, "antireflect": 12, "periodization": 13, "per": 14}, "enum_text": "ValueError: Unknown mode name '{str}'.", "kind_texts": ["TypeError: mojolearn.signal.wavedec: mode must be a string, got {repr}", "TypeError: mojolearn.signal.wavedec: mode must be a string, got {repr}", "TypeError: mojolearn.signal.wavedec: mode must be a string, got {repr}", "", "TypeError: mojolearn.signal.wavedec: mode must be a string, got {repr}"], "stage": "construct", "value": "str", "doc": "The signal extension."},
-        {"name": "level", "type": "union", "default": null, "pack": {"int": 59}, "none": -9223372036854775808, "forms": [{"accept": "none"}, {"accept": "int"}], "kind_texts": ["", "TypeError: mojolearn.signal.wavedec: level must be an integer, got {repr}", "TypeError: mojolearn.signal.wavedec: level must be an integer, not bool", "TypeError: mojolearn.signal.wavedec: level must be an integer, got {repr}", ""], "stage": "fit_x", "value": "int|None", "doc": "The number of levels (None: dwt_max_level)."},
+        {"name": "level", "type": "union", "default": null, "pack": {"int": 59}, "none": 0, "none_flag_word": 74, "forms": [{"accept": "none"}, {"accept": "int"}], "kind_texts": ["", "TypeError: mojolearn.signal.wavedec: level must be an integer, got {repr}", "TypeError: mojolearn.signal.wavedec: level must be an integer, not bool", "TypeError: mojolearn.signal.wavedec: level must be an integer, got {repr}", ""], "stage": "fit_x", "value": "int|None", "doc": "The number of levels (None: dwt_max_level)."},
         {"name": "axis", "type": "number", "default": -1, "pack": {"int": 36}, "kind_texts": ["", "TypeError: mojolearn.signal.wavedec: axis must be an integer, got {repr}", "TypeError: mojolearn.signal.wavedec: axis must be an integer, not bool", "TypeError: mojolearn.signal.wavedec: axis must be an integer, got {repr}", "TypeError: mojolearn.signal.wavedec: axis must be an integer, got {repr}"], "stage": "fit_x", "value": "int", "doc": "The axis to transform along."},
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
       ],
       "outputs": [
-        {"name": "coeffs", "kind": "data", "dtype": "F32", "shape": "[*]", "sized": true, "doc": "[cA_n, cD_n, ..., cD_1], each array's C-order elements one after another, float32."},
-        {"name": "lengths", "kind": "data", "dtype": "I64", "shape": "[*]", "sized": true, "doc": "Each array's length along the axis (the other axes are data's)."}
+        {"name": "coeffs", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "list": true, "doc": "Python's list [cA_n, cD_n, ..., cD_1]: the RESULT fields coeffs_0 .. coeffs_<level> in that order, float32, each data's shape with its own length along the axis (their count: mojolearn_result_count). Given back in that order as waverec's coeffs, they reconstruct."}
       ],
       "conformance": {"refusal": {"param": "level", "kind": "float", "value": 2.0, "text": "TypeError: mojolearn.signal.wavedec: level must be an integer, got 2.0"}}
     },
@@ -576,24 +575,20 @@
       "doc": "Multilevel discrete wavelet reconstruction (pywt.waverec) from the block wavedec returns.",
       "signature": ["coeffs", "wavelet", "mode", "axis", "*", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.signal.functions.v1", "operation": 22, "host": "signal/fn_entry.mojo signal_fn_entry_v1", "layout": "descriptor", "addresses": 12, "ints": 70, "floats": 14},
-      "dims": {}, "allocator": {"address": 3},
-      "c_forms": {"coeffs": ["coeffs", "coeff_lengths", "coeff_shape"]},
+      "entry": {"table": "mojolearn.signal.functions.v1", "operation": 22, "host": "signal/fn_entry.mojo signal_fn_entry_v1", "layout": "descriptor", "addresses": 12, "ints": 80, "floats": 14},
+      "dims": {}, "entry_result": true,
       "texts": [{"param": "wavelet", "address": 9, "length": {"int": 64}}],
-      "aux_counts": [{"address": 6, "count": {"int": 65}}, {"address": 10, "count": {"int": 67}}],
       "arrays": [
-        {"name": "coeffs", "role": "coefficients", "dtypes": ["F32"], "cast": "F32", "shape": "[*]", "shape_pack": {"int": 0}, "pack": {"address": 0}, "doc": "[cA_n, cD_n, ..., cD_1] as one block, each array's C-order elements one after another (wavedec's coeffs)."}
+        {"name": "coeffs", "role": "coefficients", "dtypes": ["F32", "F64", "I32", "I64"], "list": true, "any_rank": true, "min_items": 1, "min_text": "ValueError: Coefficient list too short (minimum 1 arrays required).", "shape": "[...]", "pack": {"address": 0}, "doc": "Python's list [cA_n, cD_n, ..., cD_1]: the ARRAY LIST (the key given once per array, in order; each of any rank, admitted to float32 as the door does): wavedec's coeffs_0 .. coeffs_<level> given back in order."}
       ],
       "params": [
         {"name": "wavelet", "type": "ignored", "default": null, "required": true, "kind_texts": ["TypeError: mojolearn.signal.waverec: wavelet must be a wavelet name (str), got {repr}", "TypeError: mojolearn.signal.waverec: wavelet must be a wavelet name (str), got {repr}", "TypeError: mojolearn.signal.waverec: wavelet must be a wavelet name (str), got {repr}", "", "TypeError: mojolearn.signal.waverec: wavelet must be a wavelet name (str), got {repr}"], "stage": "construct", "value": "str", "doc": "The wavelet's name."},
         {"name": "mode", "type": "enum", "default": "symmetric", "pack": {"int": 42}, "fold": "lower", "spellings": {"zero": 0, "zpd": 0, "constant": 1, "cpd": 1, "symmetric": 2, "sym": 2, "reflect": 3, "periodic": 4, "ppd": 4, "antisymmetric": 5, "smooth": 10, "sp1": 11, "antireflect": 12, "periodization": 13, "per": 14}, "enum_text": "ValueError: Unknown mode name '{str}'.", "kind_texts": ["TypeError: mojolearn.signal.waverec: mode must be a string, got {repr}", "TypeError: mojolearn.signal.waverec: mode must be a string, got {repr}", "TypeError: mojolearn.signal.waverec: mode must be a string, got {repr}", "", "TypeError: mojolearn.signal.waverec: mode must be a string, got {repr}"], "stage": "construct", "value": "str", "doc": "The signal extension."},
         {"name": "axis", "type": "number", "default": -1, "pack": {"int": 36}, "kind_texts": ["", "TypeError: mojolearn.signal.waverec: axis must be an integer, got {repr}", "TypeError: mojolearn.signal.waverec: axis must be an integer, not bool", "TypeError: mojolearn.signal.waverec: axis must be an integer, got {repr}", "TypeError: mojolearn.signal.waverec: axis must be an integer, got {repr}"], "stage": "fit_x", "value": "int", "doc": "The axis of the coefficients."},
-        {"name": "coeff_lengths", "type": "int_list", "default": null, "required": true, "pack": {"address": 6}, "element_text": "TypeError: mojolearn.signal.waverec: coeff_lengths must be integers, got {element_type}", "kind_texts": ["TypeError: mojolearn.signal.waverec: coeff_lengths must be a list of integers, got {type}", "TypeError: mojolearn.signal.waverec: coeff_lengths must be a list of integers, got {type}", "TypeError: mojolearn.signal.waverec: coeff_lengths must be a list of integers, got {type}", "TypeError: mojolearn.signal.waverec: coeff_lengths must be a list of integers, got {type}", "TypeError: mojolearn.signal.waverec: coeff_lengths must be a list of integers, got {type}", "", ""], "stage": "fit_x", "value": "list|tuple|array", "doc": "C form of Python's coeffs list: each array's length along the axis (wavedec's lengths)."},
-        {"name": "coeff_shape", "type": "int_list", "default": null, "required": true, "pack": {"address": 10}, "element_text": "TypeError: mojolearn.signal.waverec: coeff_shape must be integers, got {element_type}", "kind_texts": ["TypeError: mojolearn.signal.waverec: coeff_shape must be a list of integers, got {type}", "TypeError: mojolearn.signal.waverec: coeff_shape must be a list of integers, got {type}", "TypeError: mojolearn.signal.waverec: coeff_shape must be a list of integers, got {type}", "TypeError: mojolearn.signal.waverec: coeff_shape must be a list of integers, got {type}", "TypeError: mojolearn.signal.waverec: coeff_shape must be a list of integers, got {type}", "", ""], "stage": "fit_x", "value": "list|tuple|array", "doc": "C form of Python's coeffs list: the first array's (cA_n's) shape."},
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
       ],
       "outputs": [
-        {"name": "out", "kind": "data", "dtype": "F32", "shape": "[*]", "sized": true, "doc": "The reconstruction, float32."}
+        {"name": "out", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The reconstruction, float32."}
       ],
       "conformance": {"refusal": {"param": "mode", "kind": "str", "value": "wrap", "text": "ValueError: Unknown mode name 'wrap'."}}
     },
@@ -602,12 +597,12 @@
       "doc": "Continuous wavelet transform (pywt.cwt, method 'conv'): coefs, frequencies.",
       "signature": ["data", "scales", "wavelet", "sampling_period", "method", "axis", "*", "precision", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.signal.functions.v1", "operation": 23, "host": "signal/fn_entry.mojo signal_fn_entry_v1", "layout": "descriptor", "addresses": 12, "ints": 70, "floats": 14},
-      "dims": {}, "allocator": {"address": 3},
+      "entry": {"table": "mojolearn.signal.functions.v1", "operation": 23, "host": "signal/fn_entry.mojo signal_fn_entry_v1", "layout": "descriptor", "addresses": 12, "ints": 80, "floats": 14},
+      "dims": {}, "entry_result": true,
       "texts": [{"param": "wavelet", "address": 9, "length": {"int": 64}}],
       "aux_counts": [{"address": 6, "count": {"int": 65}}],
       "arrays": [
-        {"name": "data", "role": "signal", "dtypes": ["F32"], "cast": "F32", "shape": "[*]", "shape_pack": {"int": 0}, "pack": {"address": 0}, "doc": "The signal, any rank."}
+        {"name": "data", "role": "signal", "dtypes": ["F32"], "cast": "F32", "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "pack": {"address": 0}, "doc": "The signal, any rank."}
       ],
       "params": [
         {"name": "scales", "type": "number_list", "default": null, "required": true, "pack": {"address": 6}, "scalar_as_list": "all", "kind_texts": ["", "", "TypeError: mojolearn.signal.cwt: scales must be real numbers, not bool", "TypeError: mojolearn.signal.cwt: scales must be real numbers, got {repr}", "TypeError: mojolearn.signal.cwt: scales must be real numbers, got {repr}", "", ""], "stage": "fit_x", "value": "int|float|list|tuple|array", "doc": "The wavelet scales (positive)."},
@@ -619,8 +614,8 @@
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
       ],
       "outputs": [
-        {"name": "coefs", "kind": "data", "dtype": "F32", "shape": "[*]", "sized": true, "doc": "float32 (len(scales),) + data.shape."},
-        {"name": "frequencies", "kind": "data", "dtype": "F64", "shape": "[*]", "sized": true, "doc": "float64 (len(scales),)."}
+        {"name": "coefs", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "float32 (len(scales),) + data.shape."},
+        {"name": "frequencies", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "float64 (len(scales),)."}
       ],
       "conformance": {"refusal": {"param": "method", "kind": "str", "value": "fft", "text": "ValueError: mojolearn.signal.cwt: method='fft' is not available; use method='conv'"}}
     },
@@ -629,10 +624,10 @@
       "doc": "Two-sided tabular CUSUM (Page's cumulative sums) along one axis: s_pos, s_neg.",
       "signature": ["x", "target", "k", "axis", "*", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.signal.functions.v1", "operation": 24, "host": "signal/fn_entry.mojo signal_fn_entry_v1", "layout": "descriptor", "addresses": 12, "ints": 70, "floats": 14},
-      "dims": {}, "allocator": {"address": 3},
+      "entry": {"table": "mojolearn.signal.functions.v1", "operation": 24, "host": "signal/fn_entry.mojo signal_fn_entry_v1", "layout": "descriptor", "addresses": 12, "ints": 80, "floats": 14},
+      "dims": {}, "entry_result": true,
       "arrays": [
-        {"name": "x", "role": "signal", "dtypes": ["F32"], "cast": "F32", "shape": "[*]", "shape_pack": {"int": 0}, "pack": {"address": 0}, "doc": "The signal, any rank."}
+        {"name": "x", "role": "signal", "dtypes": ["F32"], "cast": "F32", "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "pack": {"address": 0}, "doc": "The signal, any rank."}
       ],
       "params": [
         {"name": "target", "type": "number", "default": 0.0, "pack": {"float": 6}, "kind_texts": ["", "", "", "TypeError: mojolearn.signal.cusum: target must be a real number, got {repr}", "TypeError: mojolearn.signal.cusum: target must be a real number, got {repr}"], "stage": "fit_x", "value": "int|float", "doc": "The target mean."},
@@ -641,8 +636,8 @@
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
       ],
       "outputs": [
-        {"name": "s_pos", "kind": "data", "dtype": "F32", "shape": "[*]", "sized": true, "doc": "The upper cumulative sums, float32, x's shape."},
-        {"name": "s_neg", "kind": "data", "dtype": "F32", "shape": "[*]", "sized": true, "doc": "The lower cumulative sums, float32, x's shape."}
+        {"name": "s_pos", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The upper cumulative sums, float32, x's shape."},
+        {"name": "s_neg", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The lower cumulative sums, float32, x's shape."}
       ],
       "conformance": {"refusal": {"param": "target", "kind": "None", "value": null, "text": "TypeError: mojolearn.signal.cusum: target must be a real number, got None"}}
     },
@@ -651,10 +646,10 @@
       "doc": "Bayesian online change-point detection (Adams and MacKay 2007) with a constant hazard and a normal-gamma model: R, maxes.",
       "signature": ["data", "lam", "alpha", "beta", "kappa", "mu", "*", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.signal.functions.v1", "operation": 25, "host": "signal/fn_entry.mojo signal_fn_entry_v1", "layout": "descriptor", "addresses": 12, "ints": 70, "floats": 14},
-      "dims": {}, "allocator": {"address": 3},
+      "entry": {"table": "mojolearn.signal.functions.v1", "operation": 25, "host": "signal/fn_entry.mojo signal_fn_entry_v1", "layout": "descriptor", "addresses": 12, "ints": 80, "floats": 14},
+      "dims": {}, "entry_result": true,
       "arrays": [
-        {"name": "data", "role": "signal", "dtypes": ["F64"], "cast": "F64", "shape": "[*]", "shape_pack": {"int": 0}, "pack": {"address": 0}, "doc": "The samples, (n,) or (n, 1), float64."}
+        {"name": "data", "role": "signal", "dtypes": ["F64"], "cast": "F64", "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "pack": {"address": 0}, "doc": "The samples, (n,) or (n, 1), float64."}
       ],
       "params": [
         {"name": "lam", "type": "number", "default": 250.0, "pack": {"float": 9}, "kind_texts": ["", "", "", "TypeError: mojolearn.signal.online_changepoint_detection: lam must be a real number, got {repr}", "TypeError: mojolearn.signal.online_changepoint_detection: lam must be a real number, got {repr}"], "stage": "fit_x", "value": "int|float", "doc": "The hazard's mean run length (at least 1)."},
@@ -665,8 +660,8 @@
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
       ],
       "outputs": [
-        {"name": "R", "kind": "data", "dtype": "F64", "shape": "[*]", "sized": true, "doc": "The run-length probabilities, float64 (n + 1, n + 1)."},
-        {"name": "maxes", "kind": "data", "dtype": "I64", "shape": "[*]", "sized": true, "doc": "The most probable run length at each step, int64 (n + 1,)."}
+        {"name": "R", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The run-length probabilities, float64 (n + 1, n + 1)."},
+        {"name": "maxes", "kind": "data", "dtype": "I64", "shape": "[...]", "entry": true, "doc": "The most probable run length at each step, int64 (n + 1,)."}
       ],
       "conformance": {"refusal": {"param": "lam", "kind": "str", "value": "many", "text": "TypeError: mojolearn.signal.online_changepoint_detection: lam must be a real number, got 'many'"}}
     }
