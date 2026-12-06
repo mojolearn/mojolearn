@@ -388,7 +388,10 @@ def member_held_set_route(held: MemberHeldView, route: DeviceRoute, pins: Python
         return
     var native = held.keeper.downcast_value_ptr[MemberHeldOwner]()
     native[].plan.route = route
-    native[].pins = Python.tuple(native[].pins, pins)
+    # The old pins are read into a local first: the field is never both the destination and an argument of the
+    # call that builds its new value (core/decomposition_member.mojo `_fit_pca`, lane TFIX3-B / AUDIT-T3).
+    var old_pins = native[].pins.copy()
+    native[].pins = Python.tuple(old_pins, pins)
 
 
 def member_held_drop(model: PythonObject) raises:
