@@ -184,7 +184,13 @@ def _same_aromaticity() -> List[Int]:
     (pairs 2, 3 and 7 to 12) is the aromatic molecule (oracle-3, 2026-12-05; before, pairs 2 and 3 were left out
     because the reader kept Kekulé rings Kekulé, and pyridine's TPSA failed: 12.36, the [N](-*)=* fragment, against
     12.89)."""
-    var k: List[Int] = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
+    # audit-o3 (2026-12-05): not pair 12, azulene. RDKit marks only the bonds in exactly one ring of an aromatic
+    # subset, so Kekule azulene (aromatic only as the fused pair) keeps its fusion bond single (the RDKit Book:
+    # "the fusing bonds here are not considered to be aromatic"), and RDKit reads c1ccc2cccc2cc1 the same way by
+    # kekulising it first; the reader takes an aromatic spelling as written (no kekulisation), so its fusion bond
+    # stays aromatic. Pair 12 is compared on the formula-level columns above; the Kekule side's perception is
+    # `test_chem_aromaticity_perception`'s.
+    var k: List[Int] = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
     return k^
 
 
@@ -249,6 +255,28 @@ def test_chem_aromaticity_perception() raises:
                     + String(Int(b.words[l.bt() + e])))
     var c = _element_counts(b, len(p) - 1)
     require(c[0] == 6, "Kekulé benzene holds " + String(c[0]) + " hydrogens, not 6")
+    # Kekule azulene (audit-o3, 2026-12-05): neither ring alone has 4n + 2 electrons (5 and 7), the fused pair has
+    # 10, so RDKit marks every atom and the ten bonds in exactly one ring aromatic; the fusion bond keeps its order
+    var az: List[String] = ["C1=CC=C2C=CC=C2C=C1"]
+    var ab = _read(az)
+    var al = ab.layout()
+    for a in range(Int(ab.words[al.atom_ptr()]), Int(ab.words[al.atom_ptr() + 1])):  # driver-loop: atoms
+        require(Int(ab.words[al.arom() + a]) == 1, "azulene: atom " + String(a) + " is not aromatic")
+    var plain = 0
+    for e in range(Int(ab.words[al.bond_ptr()]), Int(ab.words[al.bond_ptr() + 1])):  # driver-loop: bonds
+        if Int(ab.words[al.bt() + e]) != BOND_AROMATIC:
+            plain += 1
+            var ends = 0
+            for end in range(2):  # small-loop(the two ends of a bond)
+                var x = Int(ab.words[al.bb() + e]) if end == 0 else Int(ab.words[al.be() + e])
+                var deg = 0
+                for f in range(Int(ab.words[al.bond_ptr()]), Int(ab.words[al.bond_ptr() + 1])):  # driver-loop
+                    if Int(ab.words[al.bb() + f]) == x or Int(ab.words[al.be() + f]) == x:
+                        deg += 1
+                if deg == 3:
+                    ends += 1
+            require(ends == 2, "azulene: the non-aromatic bond " + String(e) + " is not the fusion bond")
+    require(plain == 1, "azulene: " + String(plain) + " bonds not aromatic, RDKit's is 1 (the fusion bond)")
 
 
 def test_chem_fingerprint_invariants() raises:

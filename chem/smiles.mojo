@@ -518,20 +518,44 @@ def implicit_h_item(m: Int, g: IP, w: IP, l: GL):
 
 
 # ------------------------------------------------------------------ aromaticity perception (RDKit's default model)
+#
+# RDKit's MolOps::setAromaticity, AROMATICITY_RDKIT (Code/GraphMol/Aromaticity.cpp: aromaticityHelper with no ring
+# size limits and fused systems on), written whole (audit-o3, 2026-12-05; lane oracle-3 tried single rings and fused
+# PAIRS only, and marked every bond of an aromatic ring):
+# - the rings: the molecule's smallest rings (`_smallest_ring`, one through each ring bond; RDKit reads its
+#   symmetrised SSSR); in that order each ring atom gets, at its first ring, its donor type (`_donor`) and whether
+#   it is a candidate (`_candidate`); a ring of candidates only is a candidate ring;
+# - the fused systems: candidate rings of at most 24 bonds are linked when they share exactly one bond, and joined
+#   transitively (findAromaticFusedSystems);
+# - each system's subsets of 1, 2, ... min(rings, 6) rings, every size whole, stopping before a size once every ring
+#   bond of the system is done (and after pairs when the system holds more than 300 rings); a subset counts only
+#   when its rings are connected through rings sharing exactly one bond (areRingsFused);
+# - the Huckel test (applyHuckel) on the atoms in one or two of the subset's rings: the donors' electrons sum to 2,
+#   or to at least 6 with sum - 2 a multiple of 4;
+# - the marking (markAtomsBondsArom): every bond in exactly ONE ring of an aromatic subset; a single or double one
+#   becomes aromatic with both its atoms. A bond shared by two rings that are aromatic only together (azulene's
+#   fusion bond) keeps its order, as RDKit's (the RDKit Book: "the fusing bonds here are not considered to be
+#   aromatic"); a ring triple bond keeps its type (RDKit flags it aromatic and keeps the type; the graph record has
+#   no separate flag).
+# Not RDKit's: an atom written aromatic (or bonded aromatically) is taken as written and gives no candidate ring
+# (no kekulisation, docs/families/chem.md), and the rings are ordered by their first ring bond.
 
 
 @always_inline
 def _default_valence(z: Int) -> Int:
-    """RDKit's default valence of a supported element (its first valence); 1 for H and the halogens."""
-    if z == 5:
-        return 3
-    if z == 6 or z == 14:
-        return 4
-    if z == 7 or z == 15:
-        return 3
-    if z == 8 or z == 16 or z == 34:
+    """RDKit's default valence (PeriodicTable::getDefaultValence) of an element up to Kr and of I; -1 for any
+    other."""
+    if z == 1 or z == 3 or z == 9 or z == 11 or z == 17 or z == 35 or z == 53:
+        return 1
+    if z == 4 or z == 8 or z == 12 or z == 16 or z == 34:
         return 2
-    return 1
+    if z == 5 or z == 7 or z == 13 or z == 15 or z == 31 or z == 33:
+        return 3
+    if z == 6 or z == 14 or z == 32:
+        return 4
+    if z == 2 or z == 10 or z == 18 or z == 36:
+        return 0
+    return -1
 
 
 @always_inline
@@ -544,18 +568,24 @@ def _more_electronegative(z1: Int, z2: Int) -> Bool:
     return z1 < z2
 
 
-def _pi_electrons(g: IP, w: IP, l: GL, a: Int) -> Int:
-    """The electrons atom a gives a ring's pi system in RDKit's default aromaticity model (MolOps::countAtomElec,
-    then getAtomDonorTypeArom): 0 (a vacant orbital), 1 or 2; -1 when the atom cannot be aromatic (an H or a
-    halogen, more than three neighbours and hydrogens, two multiple bonds, an aromatic bond, no electron to give).
-    Read from the bonds as written (a Kekule ring) and the hydrogens `implicit_h_item` gave them."""
+comptime _DON_NONE = -1  # RDKit's NoElectronDonorType
+comptime _DON_VACANT = 0  # VacantElectronDonorType: gives 0
+comptime _DON_ONE = 1  # OneElectronDonorType
+comptime _DON_TWO = 2  # TwoElectronDonorType
+
+
+def _donor(g: IP, w: IP, l: GL, a: Int) -> Int:
+    """Atom a's donor type (the electrons it gives a ring's pi system), RDKit's getAtomDonorTypeArom over
+    countAtomElec, read from the bonds as written and the hydrogens `implicit_h_item` gave them; _DON_NONE for an
+    atom written aromatic or bonded aromatically (taken as written)."""
+    if Int(g[l.arom() + a]) != 0:
+        return _DON_NONE
     var z = Int(g[l.z() + a])
     var dv = _default_valence(z)
     if dv <= 1:
-        return -1
+        return _DON_NONE
     var degree = Int(g[l.hs() + a])
     var unsat = 0
-    var multiples = 0
     var ring_multiple = False
     var exo_partner = -1
     for k in range(Int(w[l.nlo() + a]), Int(w[l.nhi() + a])):  # small-loop(degree <= MAX_DEGREE)
@@ -563,38 +593,65 @@ def _pi_electrons(g: IP, w: IP, l: GL, a: Int) -> Int:
         var t = Int(g[l.bt() + e])
         degree += 1
         if t == BOND_AROMATIC:
-            return -1
+            return _DON_NONE
         if t == BOND_DOUBLE or t == BOND_TRIPLE:
-            multiples += 1
             unsat += 1 if t == BOND_DOUBLE else 2
             if Int(w[l.rbond() + e]) != 0:
                 ring_multiple = True
             else:
                 exo_partner = Int(w[l.natom() + k])
-    if multiples > 1 or degree > 3:
-        return -1
+    # countAtomElec
+    if degree > 3:
+        return _DON_NONE
     var chg = Int(g[l.chg() + a])
     var nlp = max(elem_outer(z) - dv - chg, 0)
     var nelec = (dv - degree) + nlp
     if nelec > 1 and unsat > 1:
         nelec = 1
     if nelec < 0:
-        return -1
+        return _DON_NONE
+    # getAtomDonorTypeArom (an exocyclic multiple bond to a more electronegative atom steals an electron)
+    var steals = exo_partner >= 0 and _more_electronegative(Int(g[l.z() + exo_partner]), z)
     if nelec == 0:
         if exo_partner >= 0:
-            return 0
+            return _DON_VACANT
         if ring_multiple:
-            return 1
-        return 0 if chg == 1 else -1
+            return _DON_ONE
+        return _DON_NONE
     if nelec == 1:
         if exo_partner >= 0:
-            return 0 if _more_electronegative(Int(g[l.z() + exo_partner]), z) else 1
+            return _DON_VACANT if steals else _DON_ONE
         if ring_multiple:
-            return 1
-        return 0 if chg == 1 else -1  # the tropylium and cyclopropenyl cations
-    if ring_multiple or exo_partner >= 0:
-        return 1
-    return 2
+            return _DON_ONE
+        return _DON_VACANT if chg == 1 else _DON_NONE  # the tropylium and cyclopropenyl cations
+    if steals:
+        nelec -= 1
+    return _DON_ONE if nelec % 2 == 1 else _DON_TWO
+
+
+def _candidate(g: IP, w: IP, l: GL, a: Int, donor: Int) -> Bool:
+    """RDKit's isAtomCandForArom with its default switches: a donor; nothing past argon but Se; a total valence
+    within the default valence of the isoelectronic element (Z - charge); at most one multiple bond."""
+    if donor == _DON_NONE:
+        return False
+    var z = Int(g[l.z() + a])
+    if z > 18 and z != 34:
+        return False
+    var total = Int(g[l.hs() + a])
+    var multiples = 0
+    for k in range(Int(w[l.nlo() + a]), Int(w[l.nhi() + a])):  # small-loop(degree <= MAX_DEGREE)
+        var t = Int(g[l.bt() + Int(w[l.nbond() + k])])
+        if t == BOND_DOUBLE:
+            total += 2
+            multiples += 1
+        elif t == BOND_TRIPLE:
+            total += 3
+            multiples += 1
+        else:
+            total += 1
+    if _default_valence(z) > 0 and total > _default_valence(z - Int(g[l.chg() + a])):
+        return False
+    return multiples <= 1
 
 
 def _smallest_ring(g: IP, w: IP, l: GL, a0: Int, e: Int, mut dist: List[Int], mut via: List[Int],
@@ -651,60 +708,77 @@ def _same_bonds(a: List[Int], b: List[Int]) -> Bool:
     return True
 
 
-def _ring_electrons(g: IP, l: GL, bonds: List[Int], elec: List[Int], a0: Int, mut seen: List[Int],
-                    stamp: Int) -> Int:
-    """The pi electrons of the atoms of a set of ring bonds, each atom once (`seen` marks them with `stamp`); -1
-    when an atom cannot be aromatic."""
-    var s = 0
-    for i in range(len(bonds)):
-        for end in range(2):  # small-loop(the two ends of a bond)
-            var a = Int(g[l.bb() + bonds[i]]) if end == 0 else Int(g[l.be() + bonds[i]])
-            if seen[a - a0] == stamp:
+def _shared_bonds(a: List[Int], b: List[Int]) -> Int:
+    """The bonds two rings share."""
+    var n = 0
+    for i in range(len(a)):
+        for j in range(len(b)):
+            if a[i] == b[j]:
+                n += 1
+    return n
+
+
+def _subset_fused(ids: List[Int], shared: List[Int], nr: Int) -> Bool:
+    """RDKit's areRingsFused on a subset of the candidate rings (ids): every ring reached from the first through
+    rings sharing exactly one bond (`shared`, nr x nr over the candidate rings)."""
+    var k = len(ids)
+    var reached = List[Bool](length=k, fill=False)
+    reached[0] = True
+    var count = 1
+    var grew = True
+    while grew and count < k:  # data-loop: at most k passes, each reaching one more ring or ending
+        grew = False
+        for i in range(k):  # small-loop(the subset's rings, at most 6)
+            if reached[i]:
                 continue
-            seen[a - a0] = stamp
-            var x = elec[a - a0]
-            if x < 0:
-                return -1
-            s += x
-    return s
-
-
-@always_inline
-def _huckel(electrons: Int) -> Bool:
-    return electrons >= 2 and electrons % 4 == 2
+            for j in range(k):  # small-loop(the subset's rings, at most 6)
+                if reached[j] and shared[ids[i] * nr + ids[j]] == 1:
+                    reached[i] = True
+                    count += 1
+                    grew = True
+                    break
+    return count == k
 
 
 def aromaticity_item(m: Int, g: IP, w: IP, l: GL):
     """RDKit's sanitisation perceives aromaticity: a ring written in Kekule form (C1=CC=NC=C1) is read as the
     aromatic ring it is (c1ccncc1), so every descriptor, fingerprint and graph record of the two spellings agree.
-    After `implicit_h_item` (the hydrogens come from the bonds as written, as RDKit's). RDKit's default model: each
-    smallest ring (one per ring bond, `_smallest_ring`) whose atoms all give electrons (`_pi_electrons`) and hold
-    4n + 2 of them is aromatic, then each union of two such rings sharing a bond (azulene); the atoms and the ring
-    bonds of an aromatic ring become aromatic, exocyclic bonds keep their order. A ring that already has an
-    aromatic atom or bond is taken as written. Host only (the reader's column); integers only; the result is a pure
-    function of the molecule's own graph."""
+    After `implicit_h_item` (the hydrogens come from the bonds as written, as RDKit's). The model is RDKit's default,
+    whole (the section comment above). Host only (the reader's column); integers only; the result is a pure function
+    of the molecule's own graph."""
     var b0 = Int(g[l.bond_ptr() + m])
     var b1 = Int(g[l.bond_ptr() + m + 1])
-    var kekule = False
-    for e in range(b0, b1):  # the common case first: no ring double bond, nothing to perceive
-        if Int(g[l.bt() + e]) == BOND_DOUBLE and Int(w[l.rbond() + e]) != 0:
-            kekule = True
-            break
-    if not kekule:
-        return
     var a0 = Int(g[l.atom_ptr() + m])
     var a1 = Int(g[l.atom_ptr() + m + 1])
     var n = a1 - a0
-    var elec = List[Int](length=n, fill=-1)
-    for a in range(a0, a1):
-        if Int(w[l.ratom() + a]) != 0 and Int(g[l.arom() + a]) == 0:
-            elec[a - a0] = _pi_electrons(g, w, l, a)
+    # the common case first: no ring bond between two possible candidates (the donor before the macrocycle rule,
+    # which only removes candidates) leaves nothing to perceive; a molecule without ring bonds reads nothing more
+    var pre = List[Int](length=n, fill=0)  # 0 not looked at, 1 possible candidate, 2 not
+    var any_pair = False
+    for e in range(b0, b1):  # the molecule's bonds
+        if Int(w[l.rbond() + e]) == 0:
+            continue
+        var both = True
+        for end in range(2):  # small-loop(the two ends of a bond)
+            var a = Int(g[l.bb() + e]) if end == 0 else Int(g[l.be() + e])
+            if pre[a - a0] == 0:
+                pre[a - a0] = 1 if _candidate(g, w, l, a, _donor(g, w, l, a)) else 2
+            if pre[a - a0] != 1:
+                both = False
+        if both:
+            any_pair = True
+    if not any_pair:
+        return
+    # the rings, each once, in the order of their first ring bond (a bond with a non-candidate end starts no
+    # search: every ring through it holds that atom)
     var dist = List[Int](length=n, fill=-1)
     var via = List[Int](length=n, fill=-1)
     var queue = List[Int]()
     var rings = List[List[Int]]()
-    for e in range(b0, b1):
+    for e in range(b0, b1):  # the molecule's ring bonds
         if Int(w[l.rbond() + e]) == 0:
+            continue
+        if pre[Int(g[l.bb() + e]) - a0] != 1 or pre[Int(g[l.be() + e]) - a0] != 1:
             continue
         var ring = _smallest_ring(g, w, l, a0, e, dist, via, queue)
         if len(ring) == 0:
@@ -715,43 +789,161 @@ def aromaticity_item(m: Int, g: IP, w: IP, l: GL):
                 known = True
                 break
         if not known:
-            rings.append(ring.copy())
-    var seen = List[Int](length=n, fill=-1)
-    var stamp = 0
-    var ok = List[Bool](length=len(rings), fill=False)  # every atom gives electrons
-    var arom = List[Bool](length=len(rings), fill=False)
+            rings.append(ring^)
+    # donors and candidates at each atom's first ring (aromaticityHelper); the candidate rings
+    var edon = List[Int](length=n, fill=_DON_NONE)
+    var cand = List[Bool](length=n, fill=False)
+    var seen = List[Bool](length=n, fill=False)
+    var members = List[Int]()  # the candidate rings' ids, ascending
     for r in range(len(rings)):
-        var s = _ring_electrons(g, l, rings[r], elec, a0, seen, stamp)
-        stamp += 1
-        ok[r] = s >= 0
-        arom[r] = _huckel(s)
-    var mark = arom.copy()
-    for r in range(len(rings)):  # the fused pairs (two rings sharing a bond), RDKit's checkFused at two rings
-        if not ok[r]:
+        var size = len(rings[r])
+        var all_cand = True
+        for i in range(size):
+            for end in range(2):  # small-loop(the two ends of a bond)
+                var a = Int(g[l.bb() + rings[r][i]]) if end == 0 else Int(g[l.be() + rings[r][i]])
+                if seen[a - a0]:
+                    if not cand[a - a0]:
+                        all_cand = False
+                    continue
+                seen[a - a0] = True
+                var d = _donor(g, w, l, a)
+                var z = Int(g[l.z() + a])
+                if (d == _DON_TWO and size >= 9 and (z == 8 or z == 16) and Int(g[l.chg() + a]) == 0
+                        and Int(w[l.nhi() + a]) - Int(w[l.nlo() + a]) + Int(g[l.hs() + a]) == 2):
+                    # RDKit: the ether or thioether bridge of a macrocycle (ring of 9 or more, degree 2, uncharged,
+                    # no multiple bond) gives no electrons
+                    var plain = True
+                    for k in range(Int(w[l.nlo() + a]), Int(w[l.nhi() + a])):  # small-loop(its two bonds)
+                        var t = Int(g[l.bt() + Int(w[l.nbond() + k])])
+                        if t == BOND_DOUBLE or t == BOND_TRIPLE:
+                            plain = False
+                    if plain:
+                        d = _DON_NONE
+                edon[a - a0] = d
+                cand[a - a0] = _candidate(g, w, l, a, d)
+                if not cand[a - a0]:
+                    all_cand = False
+        if all_cand:
+            members.append(r)
+    var nr = len(members)
+    if nr == 0:
+        return
+    var shared = List[Int](length=nr * nr, fill=0)
+    for i in range(nr):
+        for j in range(i + 1, nr):
+            var s = _shared_bonds(rings[members[i]], rings[members[j]])
+            shared[i * nr + j] = s
+            shared[j * nr + i] = s
+    # the fused systems: rings of at most 24 bonds sharing exactly one bond are linked; union-find (root: lowest id)
+    var root = List[Int](length=nr, fill=0)
+    for i in range(nr):
+        root[i] = i
+    for i in range(nr):
+        if len(rings[members[i]]) > 24:
             continue
-        for t in range(r + 1, len(rings)):
-            if not ok[t] or (arom[r] and arom[t]):
+        for j in range(i):
+            if len(rings[members[j]]) > 24 or shared[i * nr + j] != 1:
                 continue
-            var shared = False
-            for i in range(len(rings[r])):
-                for j in range(len(rings[t])):
-                    if rings[r][i] == rings[t][j]:
-                        shared = True
-            if not shared:
-                continue
-            var both = rings[r].copy()
-            for j in range(len(rings[t])):
-                both.append(rings[t][j])
-            var s = _ring_electrons(g, l, both, elec, a0, seen, stamp)
-            stamp += 1
-            if _huckel(s):
-                mark[r] = True
-                mark[t] = True
-    for r in range(len(rings)):
-        if not mark[r]:
+            var ri = i
+            while root[ri] != ri:
+                ri = root[ri]
+            var rj = j
+            while root[rj] != rj:
+                rj = root[rj]
+            if ri != rj:
+                root[max(ri, rj)] = min(ri, rj)
+    var acount = List[Int](length=n, fill=0)
+    var bcount = List[Int](length=b1 - b0, fill=0)
+    var done = List[Bool](length=b1 - b0, fill=False)
+    for sys_root in range(nr):
+        var members_of = List[Int]()  # the system's candidate rings (indices into members), ascending
+        for i in range(nr):
+            var ri = i
+            while root[ri] != ri:
+                ri = root[ri]
+            if ri == sys_root:
+                members_of.append(i)
+        var ns = len(members_of)
+        if ns == 0:
             continue
-        for i in range(len(rings[r])):
-            var e = rings[r][i]
-            g[l.bt() + e] = Int32(BOND_AROMATIC)
-            g[l.arom() + Int(g[l.bb() + e])] = Int32(1)
-            g[l.arom() + Int(g[l.be() + e])] = Int32(1)
+        var ring_bonds = 0  # the system's distinct bonds
+        for i in range(ns):
+            var ri = members[members_of[i]]
+            for j in range(len(rings[ri])):
+                var e = rings[ri][j]
+                if bcount[e - b0] == 0:
+                    ring_bonds += 1
+                bcount[e - b0] = 1
+        for i in range(ns):
+            var ri = members[members_of[i]]
+            for j in range(len(rings[ri])):
+                bcount[rings[ri][j] - b0] = 0
+        var done_count = 0
+        var cur = 0
+        while True:  # data-loop: the subset sizes of one fused system (at most 6)
+            if cur == 2 and ns > 300:  # RDKit's guard: no subset past pairs in a system of more than 300 rings
+                break
+            cur += 1
+            if cur > min(ns, 6) or done_count >= ring_bonds:
+                break
+            var comb = List[Int](length=cur, fill=0)
+            for i in range(cur):  # small-loop(at most 6)
+                comb[i] = i
+            var ids = List[Int](length=cur, fill=0)
+            while True:  # data-loop: the subsets of this size, in lexicographic order
+                for i in range(cur):  # small-loop(the subset's rings, at most 6)
+                    ids[i] = members_of[comb[i]]
+                if cur == 1 or _subset_fused(ids, shared, nr):
+                    # the atoms in one or two of the subset's rings: an atom is met twice per ring it is in (its two
+                    # bonds of that ring), so a count of 2 or 4; their electrons, each atom once (its counter
+                    # cleared at its first meeting)
+                    for i in range(cur):  # small-loop(the subset's rings, at most 6)
+                        var ri = members[ids[i]]
+                        for j in range(len(rings[ri])):
+                            var e = rings[ri][j]
+                            acount[Int(g[l.bb() + e]) - a0] += 1
+                            acount[Int(g[l.be() + e]) - a0] += 1
+                    var electrons = 0
+                    for i in range(cur):  # small-loop(the subset's rings, at most 6)
+                        var ri = members[ids[i]]
+                        for j in range(len(rings[ri])):
+                            var e = rings[ri][j]
+                            for end in range(2):  # small-loop(the two ends of a bond)
+                                var a = Int(g[l.bb() + e]) if end == 0 else Int(g[l.be() + e])
+                                var c = acount[a - a0]
+                                if c > 0:
+                                    if c == 2 or c == 4:
+                                        electrons += max(edon[a - a0], 0)
+                                    acount[a - a0] = 0
+                    if electrons == 2 or (electrons >= 6 and (electrons - 2) % 4 == 0):
+                        # markAtomsBondsArom: the bonds in exactly one of the subset's rings
+                        for i in range(cur):  # small-loop(the subset's rings, at most 6)
+                            var ri = members[ids[i]]
+                            for j in range(len(rings[ri])):
+                                bcount[rings[ri][j] - b0] += 1
+                        for i in range(cur):  # small-loop(the subset's rings, at most 6)
+                            var ri = members[ids[i]]
+                            for j in range(len(rings[ri])):
+                                var e = rings[ri][j]
+                                if bcount[e - b0] == 1:
+                                    var t = Int(g[l.bt() + e])
+                                    if t == BOND_SINGLE or t == BOND_DOUBLE:
+                                        g[l.bt() + e] = Int32(BOND_AROMATIC)
+                                        g[l.arom() + Int(g[l.bb() + e])] = Int32(1)
+                                        g[l.arom() + Int(g[l.be() + e])] = Int32(1)
+                                    if not done[e - b0]:
+                                        done[e - b0] = True
+                                        done_count += 1
+                        for i in range(cur):  # small-loop(the subset's rings, at most 6)
+                            var ri = members[ids[i]]
+                            for j in range(len(rings[ri])):
+                                bcount[rings[ri][j] - b0] = 0
+                # the next combination of cur out of ns (lexicographic); none left ends this size
+                var p = cur - 1
+                while p >= 0 and comb[p] == ns - cur + p:
+                    p -= 1
+                if p < 0:
+                    break
+                comb[p] += 1
+                for i in range(p + 1, cur):  # small-loop(at most 6)
+                    comb[i] = comb[i - 1] + 1
