@@ -59,15 +59,36 @@ static const p3save_case P3SAVE_CASES[] = {
     {"NearestNeighbors", "mojolearn-knn-1", 1},
     {"KNeighborsClassifier", "mojolearn-knn-1", 1},
     {"KNeighborsRegressor", "mojolearn-knn-1", 1},
+    /* lane AUDIT-P3-S1: core/archive_member_svm.mojo, core/archive_member_manifold.mojo (SVC_ovo: the fixture file of
+     * a three-class one-vs-one SVC) */
+    {"SVC", "mojolearn-svc-1", 1},
+    {"SVC_ovo", "mojolearn-svc-1", 1},
+    {"SVR", "mojolearn-svr-1", 1},
+    {"UMAP", "mojolearn-umap-1", 1},
 };
 
 /* Files of formats the library refuses in words (their estimator's file is the owed work named in the refusal). */
 static const p3save_case P3SAVE_REFUSED[] = {
-    {"SVC", "mojolearn-svc-1", 0},
-    {"SVR", "mojolearn-svr-1", 0},
     {"GaussianProcessRegressor", "mojolearn-gp-1", 0},
     {"GaussianProcessClassifier", "mojolearn.gpc.v1", 0},
-    {"UMAP", "mojolearn-umap-1", 0},
+};
+
+/* An attribute the file does not hold: the loaded state refuses it in Python's words (the loaded Python model has no
+ * such attribute: bindings/host_archive_native_door.mojo, the class's load). The estimator is the fixture's class. */
+typedef struct {
+    const char *fixture;
+    const char *estimator;
+    const char *attribute;
+} p3save_absent;
+
+static const p3save_absent P3SAVE_ABSENT[] = {
+    {"LogisticRegression", "LogisticRegression", "n_iter_"},
+    {"LogisticRegression", "LogisticRegression", "objective_"},
+    {"TruncatedSVD", "TruncatedSVD", "explained_variance_"},
+    {"AgglomerativeClustering", "AgglomerativeClustering", "n_boruvka_rounds_"},
+    {"SpectralClustering", "SpectralClustering", "embedding_"},
+    {"RandomForestClassifier", "RandomForestClassifier", "feature_importances_"},
+    {"UMAP", "UMAP", "a_"},
 };
 
 static const char *p3save_dir(void) {
@@ -204,9 +225,72 @@ static void p3save_refused(const p3save_case *c) {
     free(file);
 }
 
+/* lane AUDIT-P3-S1: an attribute the file does not hold is refused after the load with Python's AttributeError
+ * text, never answered with the placeholder word the import needed (the test fails if the state answers 0). */
+static void p3save_absent_one(const p3save_absent *a) {
+    int64_t length = 0;
+    unsigned char *file = p3save_read(a->fixture, ".npz", &length);
+    CHECK(file != NULL, "%s: fixture is missing", a->fixture);
+    if (!file) return;
+    int64_t family = -1, state = 0;
+    OK(mojolearn_model_load(file, length, MOJOLEARN_DEVICE_DEFAULT, &family, &state));
+    if (state) {
+        int64_t r = 0, c = 0, t = 0;
+        int64_t rc = mojolearn_estimator_attribute(a->estimator, state, a->attribute, NULL, 0, -1, &r, &c, &t);
+        char want[256];
+        snprintf(want, sizeof want, "AttributeError: '%s' object has no attribute '%s'", a->estimator, a->attribute);
+        CHECK(rc != 0 && strstr(last_error(), want) != NULL, "%s.%s after a load: want \"%s\", got rc %lld: %s",
+              a->estimator, a->attribute, want, (long long)rc, rc ? last_error() : "(answered)");
+        OK(mojolearn_member_free(family, state));
+    }
+    free(file);
+}
+
+/* lane AUDIT-P3-S1: the two-call save (sizing, then a short buffer refused with nothing written, then the copy)
+ * gives the bytes a one-call save into a large buffer gives; and untrusted bytes are refused in words: the file cut
+ * short, a file that is no ZIP, and an empty file. */
+static void p3save_protocol(void) {
+    int64_t length = 0;
+    unsigned char *file = p3save_read("KMeans", ".npz", &length);
+    CHECK(file != NULL, "KMeans: fixture is missing");
+    if (!file) return;
+    int64_t family = -1, state = 0;
+    OK(mojolearn_model_load(file, length, MOJOLEARN_DEVICE_DEFAULT, &family, &state));
+    if (state) {
+        int64_t sized = 0;
+        OK(mojolearn_model_save(family, state, NULL, 0, &sized));
+        CHECK(sized > 22, "the sized model file is %lld bytes", (long long)sized);
+        unsigned char *two = (unsigned char *)calloc((size_t)sized + 16, 1);
+        int64_t got = 0;
+        REFUSED(mojolearn_model_save(family, state, two, sized - 1, &got), "a buffer one byte short");
+        CHECK(two[0] == 0, "a refused save wrote into the buffer");
+        OK(mojolearn_model_save(family, state, two, sized, &got));
+        CHECK(got == sized, "the copy is %lld bytes, the sizing call said %lld", (long long)got, (long long)sized);
+        unsigned char *one = (unsigned char *)calloc((size_t)sized + 16, 1);
+        int64_t got1 = 0;
+        OK(mojolearn_model_save(family, state, one, sized + 16, &got1));
+        CHECK(got1 == sized && memcmp(one, two, (size_t)sized) == 0, "the two-call and the one-call save differ");
+        free(one);
+        free(two);
+        OK(mojolearn_member_free(family, state));
+    }
+    int64_t f2 = -1, s2 = 0;
+    REFUSED(mojolearn_model_load(file, length / 2, MOJOLEARN_DEVICE_DEFAULT, &f2, &s2), "a model file cut short");
+    unsigned char junk[64];
+    for (int i = 0; i < 64; i++) junk[i] = (unsigned char)(i * 37 + 11);
+    REFUSED(mojolearn_model_load(junk, 64, MOJOLEARN_DEVICE_DEFAULT, &f2, &s2), "bytes that are no ZIP");
+    REFUSED(mojolearn_model_load(junk, 0, MOJOLEARN_DEVICE_DEFAULT, &f2, &s2), "an empty model file");
+    char tag[64];
+    int64_t tag_len = 0;
+    REFUSED(mojolearn_model_format(file, length / 2, tag, sizeof tag, &tag_len), "a model file cut short (format)");
+    free(file);
+}
+
 static void smoke_p3save(void) {
     for (size_t i = 0; i < sizeof P3SAVE_CASES / sizeof P3SAVE_CASES[0]; i++) p3save_one(&P3SAVE_CASES[i]);
     for (size_t i = 0; i < sizeof P3SAVE_REFUSED / sizeof P3SAVE_REFUSED[0]; i++) p3save_refused(&P3SAVE_REFUSED[i]);
+    for (size_t i = 0; i < sizeof P3SAVE_ABSENT / sizeof P3SAVE_ABSENT[0]; i++) p3save_absent_one(&P3SAVE_ABSENT[i]);
+    p3save_protocol();
     /* NULL model bytes: refused in words */
     int64_t length = 0;
     REFUSED(mojolearn_model_load(NULL, 4, MOJOLEARN_DEVICE_DEFAULT, &length, &length), "NULL model bytes");

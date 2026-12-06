@@ -34,7 +34,8 @@ OP_TRANSFORM = 9
 OP_SCORE_SAMPLES = 13
 OP_NONE = -1
 
-# (estimator, constructor keywords, fit target: None / "cls" / "reg" / "spd", the method run on X, its op)
+# (estimator, constructor keywords, fit target: None / "cls" / "cls3" / "reg" / "spd", the method run on X, its op[,
+# the fixture's file name when one class has two fixtures])
 CASES = [
     ("KMeans", {"n_clusters": 2, "random_state": 7}, None, "predict", OP_PREDICT),
     ("StandardScaler", {}, None, "transform", OP_TRANSFORM),
@@ -44,7 +45,8 @@ CASES = [
     ("ElasticNet", {"alpha": 0.1, "l1_ratio": 0.3}, "reg", "predict", OP_PREDICT),
     ("Lasso", {"alpha": 0.1}, "reg", "predict", OP_PREDICT),
     ("LogisticRegression", {}, "cls", "predict", OP_PREDICT),
-    ("Cholesky", {}, "spd", "predict", OP_PREDICT),
+    # Cholesky's query is `solve` (bindings/mojolearn/_cholesky_impl.py:186; core/schema/cholesky.json: op PREDICT)
+    ("Cholesky", {}, "spd", "solve", OP_PREDICT),
     ("PCA", {"n_components": 2}, None, "transform", OP_TRANSFORM),
     ("TruncatedSVD", {"n_components": 2}, None, "transform", OP_TRANSFORM),
     ("KernelRidge", {"alpha": 0.5, "kernel": "rbf", "gamma": 0.1}, "reg", "predict", OP_PREDICT),
@@ -67,12 +69,16 @@ CASES = [
     ("NearestNeighbors", {"n_neighbors": 3}, None, None, OP_NONE),
     ("KNeighborsClassifier", {"n_neighbors": 3}, "cls", "predict", OP_PREDICT),
     ("KNeighborsRegressor", {"n_neighbors": 3}, "reg", "predict", OP_PREDICT),
+    # lane AUDIT-P3-S1: the kernel SVM and UMAP files are read and written through C (core/archive_member_svm.mojo,
+    # core/archive_member_manifold.mojo); a binary SVC with its sigmoid words, a one-vs-one SVC (three classes: the
+    # pair machines and the public layout), an SVR with a poly kernel (kernel_params), a UMAP
+    ("SVC", {"probability": True, "random_state": 0}, "cls", "predict", OP_PREDICT),
+    ("SVC", {"decision_function_shape": "ovo"}, "cls3", "predict", OP_PREDICT, "SVC_ovo"),
+    ("SVR", {"kernel": "poly", "degree": 2, "coef0": 1.0}, "reg", "predict", OP_PREDICT),
+    ("UMAP", {"n_neighbors": 5, "random_state": 6}, None, "transform", OP_TRANSFORM),
     # formats the C library refuses in words for now (their files, to check the refusal)
-    ("SVC", {}, "cls", None, OP_NONE),
-    ("SVR", {}, "reg", None, OP_NONE),
     ("GaussianProcessRegressor", {}, "reg", None, OP_NONE),
     ("GaussianProcessClassifier", {}, "cls", None, OP_NONE),
-    ("UMAP", {"n_neighbors": 5, "random_state": 6}, None, None, OP_NONE),
 ]
 
 
@@ -88,8 +94,15 @@ def _fixture():
     return rows, labels, values
 
 
+def _labels3():
+    """Three classes (2, 5, 9) over the fixture's rows, four each, interleaved so every class has rows of both
+    groups (a one-vs-one SVC: three pair machines)."""
+    return [(2, 5, 9)[i % 3] for i in range(12)]
+
+
 def _run(case, out_dir):
-    name, params, target, method, op = case
+    name, params, target, method, op = case[:5]
+    file_name = case[5] if len(case) > 5 else name
     import mojolearn
     import numpy as np
 
@@ -99,6 +112,8 @@ def _run(case, out_dir):
     model = cls(**params)
     if target == "cls":
         model.fit(x, np.asarray(labels, dtype=np.int64))
+    elif target == "cls3":
+        model.fit(x, np.asarray(_labels3(), dtype=np.int64))
     elif target == "reg":
         model.fit(x, np.asarray(values, dtype=np.float32))
     elif target == "spd":
@@ -108,14 +123,14 @@ def _run(case, out_dir):
         x = x[:3, :2].copy()
     else:
         model.fit(x)
-    path = os.path.join(out_dir, name + ".npz")
+    path = os.path.join(out_dir, file_name + ".npz")
     model.save(path)
     loaded = cls.load(path)
     expect = np.zeros((x.shape[0], 0))
     if method is not None:
         answer = np.asarray(getattr(loaded, method)(x), dtype=np.float64)
         expect = answer.reshape(x.shape[0], -1)
-    with open(os.path.join(out_dir, name + ".expect"), "wb") as f:
+    with open(os.path.join(out_dir, file_name + ".expect"), "wb") as f:
         f.write(b"MLEXPCT1")
         f.write(struct.pack("<qqqq", op, x.shape[0], x.shape[1], expect.shape[1]))
         f.write(np.ascontiguousarray(x, dtype="<f8").tobytes())
@@ -124,9 +139,9 @@ def _run(case, out_dir):
         digest = loaded.digest_
     except Exception as error:  # the refusal's class name: the C digest refuses the same estimators
         digest = "refused: " + type(error).__name__
-    with open(os.path.join(out_dir, name + ".digest"), "w") as f:
+    with open(os.path.join(out_dir, file_name + ".digest"), "w") as f:
         f.write(digest + "\n")
-    return name
+    return file_name
 
 
 def main(argv=None):
@@ -137,10 +152,10 @@ def main(argv=None):
     args = parser.parse_args(argv)
     os.makedirs(args.out, exist_ok=True)
     only = {n for n in args.only.split(",") if n}
-    cases = [c for c in CASES if not only or c[0] in only]
+    cases = [c for c in CASES if not only or (c[0] in only or (len(c) > 5 and c[5] in only))]
     failed = []
     with concurrent.futures.ProcessPoolExecutor(max_workers=max(1, args.workers)) as pool:
-        futures = {pool.submit(_run, case, args.out): case[0] for case in cases}
+        futures = {pool.submit(_run, case, args.out): (case[5] if len(case) > 5 else case[0]) for case in cases}
         for future in concurrent.futures.as_completed(futures):
             name = futures[future]
             try:
