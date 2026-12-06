@@ -3544,10 +3544,8 @@ impl Estimator {
 
     /// The elements of a get_param value of several (mojolearn_estimator_get_param_items, ABI 10): one call for the
     /// counts, one for the parts this kind has (the others NULL: "that part not written"). `number` is get_param's
-    /// *number: an ARRAY's / INTEGERS' columns (its encoding as a value, header MOJOLEARN_VALUE_ARRAY). CORE GAP
-    /// (audit-a3-rust SHARED NEED 2): the core's get_param writes the value's `number` word, which a matrix value
-    /// keeps at 0 (its columns are in `cols`: capi/mojolearn_core_capi.mojo mojolearn_estimator_get_param), so a
-    /// matrix comes back as a vector until the core answers its columns there; nothing is guessed here.
+    /// *number: an ARRAY's / INTEGERS' columns, 0 for a vector (ABI 11, audit-a3-rust SHARED NEED 2: "*number is an
+    /// ARRAY's (or a matrix INTEGERS value's) COLUMN COUNT"), so a matrix comes back as the matrix it was given.
     fn param_items(&self, key: &CStr, kind: i64, number: f64) -> Result<ParamValue> {
         let state = self.state;
         let (mut count, mut texts_len) = (0i64, 0i64);
