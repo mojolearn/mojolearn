@@ -29,6 +29,9 @@ and no pointer is retained, except the resident sets a handle owns
 (dbscan/labeled_reference_resident.mojo, kde/).
 """
 from core.experiment_guards_cluster import CLUSTER_GUARDS_OK
+# THE DEVICE-WORK LOCK (lane device-lock, core/device_work_lock.mojo): the device runs below are called by these
+# exports directly (no core entry yet): each holds the device's lock inside its GIL release (door-level)
+from core.device_work_lock import DeviceWorkHold, device_work_entry
 # The refusals of removed PCA/TruncatedSVD/DBSCAN/KernelDensity defines stay in the linear guards
 # (core/experiment_guards_linear.mojo, the record): a removed define is read by no code, so this binding
 # asserts its own family's guards only (one family module per binding, tools/experiment_guards.py).
@@ -94,7 +97,9 @@ def labeled_reference_prepare_binding(addrs: PythonObject, params: PythonObject)
     var metric = Int(py=params[2])
     var handle: Int
     with GILReleased(Python()):
+        var hold = DeviceWorkHold(device_work_entry())
         handle = labeled_reference_prepare(rp, n_refs, kp, lp, n_features, metric)
+        hold.give()
     return PythonObject(handle)
 
 
@@ -124,7 +129,9 @@ def labeled_reference_predict_resident_binding(
     var eps = Float64(py=params[3])
     var has_thresh = Int(py=params[4]) != 0
     with GILReleased(Python()):
+        var hold = DeviceWorkHold(device_work_entry())
         labeled_reference_predict_resident(h, qp, n_queries, n_features, metric, eps, has_thresh, olp)
+        hold.give()
     return PythonObject(0)
 
 
@@ -222,12 +229,14 @@ def labeled_reference_predict_binding(
     var eps = Float64(py=params[4])
     var has_thresh = Int(py=params[5]) != 0
     with GILReleased(Python()):
+        var hold = DeviceWorkHold(device_work_entry())
         var ctx = process_ctx[_DEVCTX_SLOT]()
         labeled_reference_predict(
             ctx, rp, n_refs, kp, lp, qp, n_queries, n_features, metric, eps,
             has_thresh, olp, orp,
         )
         ctx.synchronize()
+        hold.give()
     return PythonObject(0)
 
 
@@ -258,7 +267,9 @@ def _dbscan_fit_run(
                                    budget, max_iter, eps_nn_method, metric, eps)
     var passes = 0
     with GILReleased(Python()):
+        var hold = DeviceWorkHold(device_work_entry())
         passes = DBSCANDeviceKernels.fit(request)
+        hold.give()
     return PythonObject(passes)
 
 
@@ -330,7 +341,9 @@ def kde_score_samples_binding(
     var request = KDEQueryRequest(Int(tp), Int(qp), weights_address, Int(op), n_train, n_query,
                                   n_features, Float64(bandwidth), has_weights, False, kname^, mname^)
     with GILReleased(Python()):
+        var hold = DeviceWorkHold(device_work_entry())
         _ = KDEDeviceKernels.query(request)
+        hold.give()
     return PythonObject(n_query)
 
 
@@ -379,7 +392,9 @@ def kde_fit_prepare_binding(
                                     has_weights, finite_tested, kname^, mname^)
     var handle: Int
     with GILReleased(Python()):
+        var hold = DeviceWorkHold(device_work_entry())
         handle = KDEDeviceKernels.prepare(request)
+        hold.give()
     return PythonObject(handle)
 
 
@@ -425,7 +440,9 @@ def kde_score_samples_resident_binding(
                                    Float64(bandwidth), want_total, kname^, mname^)
     var total = Float64(0)
     with GILReleased(Python()):
+        var hold = DeviceWorkHold(device_work_entry())
         total = KDEDeviceKernels.resident(request)
+        hold.give()
     if want_total:
         return PythonObject(Float64(total))
     return PythonObject(n_query)

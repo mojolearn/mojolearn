@@ -6,6 +6,9 @@ are written in providers/python/x_ann_abi_pyapi.mojo's callers below and in
 python/mojolearn/_expansion_ann.py. `bindings/_mojolearn_x_ann_host.mojo`
 exports the same names with the same contract on the CPU."""
 from core.experiment_guards_cluster import CLUSTER_GUARDS_OK
+# THE DEVICE-WORK LOCK (lane device-lock, core/device_work_lock.mojo): the device runs below are called by these
+# exports directly (no core entry yet): each holds the device's lock inside its GIL release (door-level)
+from core.device_work_lock import DeviceWorkHold, device_work_entry
 from bindings.device_plan_binding_pack import device_plan_log_binding, device_plan_native_api_v1_binding
 from std.os import abort
 from std.python import Python, PythonObject
@@ -57,7 +60,9 @@ def ivf_pq_build_binding(addrs: PythonObject, params: PythonObject) raises -> Py
     var p = py_int_list(params)
     var n = 0
     with GILReleased(Python()):
+        var hold = DeviceWorkHold(device_work_entry())
         n = ann_ivf_pq_build_device_run(a, p)
+        hold.give()
     return PythonObject(n)
 
 
@@ -76,7 +81,9 @@ def ivf_pq_build_resident_binding(addrs: PythonObject, params: PythonObject) rai
     var p = py_int_list(params)
     var ticket = 0
     with GILReleased(Python()):
+        var hold = DeviceWorkHold(device_work_entry())
         ticket = ann_ivf_pq_build_resident_device_run(a, p)
+        hold.give()
     if ticket == 0:
         raise Error("x_ann_ivf_pq_build_resident: this image keeps no resident fit")
     return PythonObject(ann_ivf_pq_register_built_device_run(ticket))
@@ -94,7 +101,9 @@ def ivf_pq_search_binding(addrs: PythonObject, params: PythonObject) raises -> P
     var p = py_int_list(params)
     var m = 0
     with GILReleased(Python()):
+        var hold = DeviceWorkHold(device_work_entry())
         m = ann_ivf_pq_search_device_run(a, p)
+        hold.give()
     return PythonObject(m)
 
 
@@ -111,7 +120,9 @@ def cagra_build_binding(addrs: PythonObject, params: PythonObject) raises -> Pyt
     var p = py_int_list(params)
     var n = 0
     with GILReleased(Python()):
+        var hold = DeviceWorkHold(device_work_entry())
         n = ann_cagra_build_device_run(a, p)
+        hold.give()
     return PythonObject(n)
 
 
@@ -127,7 +138,9 @@ def cagra_search_binding(addrs: PythonObject, params: PythonObject) raises -> Py
     var p = py_int_list(params)
     var m = 0
     with GILReleased(Python()):
+        var hold = DeviceWorkHold(device_work_entry())
         m = ann_cagra_search_device_run(a, p)
+        hold.give()
     return PythonObject(m)
 
 
@@ -152,7 +165,9 @@ def ivf_sq_build_binding(addrs: PythonObject, params: PythonObject) raises -> Py
     var p = py_int_list(params)
     var n = 0
     with GILReleased(Python()):
+        var hold = DeviceWorkHold(device_work_entry())
         n = ann_ivf_sq_build_device_run(a, p)
+        hold.give()
     return PythonObject(n)
 
 
@@ -166,7 +181,9 @@ def ivf_sq_search_binding(addrs: PythonObject, params: PythonObject) raises -> P
     var p = py_int_list(params)
     var m = 0
     with GILReleased(Python()):
+        var hold = DeviceWorkHold(device_work_entry())
         m = ann_ivf_sq_search_device_run(a, p)
+        hold.give()
     return PythonObject(m)
 
 
@@ -184,7 +201,9 @@ def refine_binding(addrs: PythonObject, params: PythonObject) raises -> PythonOb
     var p = py_int_list(params)
     var m = 0
     with GILReleased(Python()):
+        var hold = DeviceWorkHold(device_work_entry())
         m = ann_refine_device_run(a, p)
+        hold.give()
     return PythonObject(m)
 
 
@@ -201,7 +220,9 @@ def ivf_rabitq_build_binding(addrs: PythonObject, params: PythonObject) raises -
     var p = py_int_list(params)
     var n = 0
     with GILReleased(Python()):
+        var hold = DeviceWorkHold(device_work_entry())
         n = ann_ivf_rabitq_build_device_run(a, p)
+        hold.give()
     return PythonObject(n)
 
 
@@ -215,7 +236,9 @@ def ivf_rabitq_search_binding(addrs: PythonObject, params: PythonObject) raises 
     var p = py_int_list(params)
     var m = 0
     with GILReleased(Python()):
+        var hold = DeviceWorkHold(device_work_entry())
         m = ann_ivf_rabitq_search_device_run(a, p)
+        hold.give()
     return PythonObject(m)
 
 
