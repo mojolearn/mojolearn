@@ -14,7 +14,13 @@ slots are the ones each family's Python door fills (cited per family below):
   NEIGHBORS 11         entry neighbors_ops_host_v1                  neighbors_ops_device_v1
                        (word NB_OPERATION_COUNT: bindings/member_neighbors_boundary_door.mojo:116)
   XNEIGHBORS 12        entry xn_native_v1 (x_neighbors/native_descriptor_host.mojo)   the device file's xn_native_v1
-                       (word XN_OPERATION_COUNT: bindings/member_xneighbors_boundary_door.mojo:205)
+                       (word XN_OPERATION_COUNT: bindings/member_xneighbors_boundary_door.mojo:205); THE KIND DECIDES
+                       the other slots: KernelPCA (3) second kpca_native_v1[KPCAEigenKernels[<the x_decomp image's
+                       column kernels>]] (KPCA_NATIVE_COUNT), third x_decomp_host_v1 / x_decomp_device_v1, the
+                       eigensolver and reduction entries of the x_decomp image (bindings/kpca_native_door.mojo:227-252
+                       `kpca_member_route`; the image's tables: bindings/_mojolearn_x_decomp_host.mojo:54, :77-81,
+                       bindings/_mojolearn_x_decomp.mojo:98, :129-134); OneClassSVM (2) on a FAST device library
+                       second the module's resident solve (below); every other kind entry only
   XCLUSTER 25          entry kmeans_variants_host_v1, flags VARIANTS_CAPABILITIES;   kmeans_variants_device_v1 ...
                        second cluster_centroid_fit_host_v1 (MeanShift, AffinityPropagation);
                        third optics_fit_host_v1 (OPTICS, kind 3) or bgmm_native_host_v1 (BayesianGaussianMixture,
@@ -41,9 +47,13 @@ slots are the ones each family's Python door fills (cited per family below):
                        :776)
 
 KMeans (24) keeps its row in core/member_route_rows.mojo; its additions (explicit centres) are NEW words of the
-schema, no route change. THE KIND: Density and XCluster need the estimator's kind (a state's kind is the schema
-estimator's, `e.kind`); `fam2d_route` (no kind) refuses them in words naming `fam2d_route_kind`. Every other family
-here routes every kind with one row.
+schema, no route change. THE KIND (lane afam2-d): Density, XCluster and XNeighbors need the estimator's kind, so
+`fam2d_route` takes it: the signature `member_route` takes once the wiring lane gives it the kind
+(member_route(family, kind, device, mode, vendor); ~/mojolearn-evidence/briefs-20261205/afam2-d-RESULT.md "THE KIND
+GAP: the design"). A named state's kind is its schema estimator's (`e.kind`); a state made from raw NEW words names
+it in NEW word 0 (`fam2d_new_kind`). kind -1 (none named) is refused for those three families in words. Every
+other family here routes every kind with one row. The route is resolved ONCE per state, at its construction, and
+kept with the state (the design above); nothing here runs per call, per fit or per row.
 
 THE GPU PATH: the device entries upload the caller's host buffers themselves, once per call, on their process-lifetime
 contexts, as under the Python doors; no host step is added; a family is never routed to a CPU entry on a GPU column.
@@ -54,8 +64,18 @@ scope only, which the C API has no form for: not filled (as core/member_route_re
 the same kernels: docs/plans/FAST_PASS_CLASSICAL_2026-12-02.tsv rows kmeans, dbscan, spectral, optics, bgmm, lof,
 svgp, hdbscan / linkage); an identical library answers `fast` with its identical kernels (core/member_route_rule.mojo).
 
-Cost: resolution is a metadata operation (a few word writes and at most one capability call of a compiled entry, as
-the KMeans row makes), serial by nature, never per row. `fam2d_route_words` runs once per construction.
+THE COLUMNS: every family here has its device entries in every GPU column's image, Metal included: the device
+groups of bindings/merged_groups.json (fast :169-178, identical :326-335) hold _mojolearn_mixture, _mojolearn_hdbscan,
+_mojolearn_linkage, _mojolearn_density, _mojolearn_x_cluster, _mojolearn_x_neighbors and _mojolearn_spectral; on macOS
+those groups compile for the Apple GPU (bindings/merged_build.sh:24-41: the DEFAULT-class files take
+MOJOLEARN_APPLE_ACCELERATOR, metal:1 in the release, tools/bincache.py MACOS_RELEASE_COMPILE_ENV; `darwin_metal1`
+only moves a member into the <stem>_m1 file with its own --target-accelerator metal:1), and each image publishes its
+entries under the compiled vendor (e.g. bindings/_mojolearn_mixture.mojo:92 `device_vendor_code(COMPILED_VENDOR)`).
+So no column refuses a family here.
+
+Cost: resolution is a metadata operation (a few word writes and at most two capability calls of a compiled entry, as
+the KMeans row makes), serial by nature, never per row; once per state (THE KIND above). `fam2d_route_words` runs
+once per construction.
 """
 from core.device_route import DeviceRoute, VENDOR_METAL
 from core.entry_table import EntryRef, entry_ref_word
@@ -78,7 +98,19 @@ from neighbors.ops_entry_device import neighbors_ops_device_v1
 from core.xneighbors_member import (
     xneighbors_member_v2, XNEIGHBORS_KIND_NEAREST_CENTROID, XNEIGHBORS_KIND_OCSVM, XNEIGHBORS_KIND_PCS,
     XNEIGHBORS_KIND_ACHI2, XNEIGHBORS_KIND_SCHI2, XNEIGHBORS_KIND_IMPUTER, XNEIGHBORS_KIND_SVGP,
+    XNEIGHBORS_KIND_KERNEL_PCA,
 )
+# KernelPCA's eigensolver and reduction entries (the forms checks/native_tests/kpca_native.mojo:39-50, :298, :311
+# compiles on both columns)
+from core.kpca_native_api import kpca_native_v1, KPCA_NATIVE_COUNT
+from x_decomp.kpca_native_provider import KPCAEigenKernels
+from x_decomp.host import HostExec
+from x_decomp.pca_randomized import NoRDev
+from x_decomp.decomp_owner_host import HostDecomp
+from x_decomp.device import DevExec
+from x_decomp.pca_randomized_dev import DevRDev
+from x_decomp.decomp_owner_dev import DevDecomp
+from x_neighbors.kapprox_dev import XN_KPCA_RESIDENT
 from x_neighbors.native_descriptor_host import xn_native_v1 as xn_native_host_v1
 from x_neighbors.native_descriptor_device import xn_native_v1 as xn_native_device_v1
 from x_neighbors.descriptor_schema import XN_OPERATION_COUNT
@@ -150,6 +182,12 @@ from x_decomp.descriptor_device import x_decomp_device_v1
 #: MEMBER_ROUTE_FAMILIES: the orchestrator appends this text there so tools/ops/gen_member_schema.py reads them routed).
 comptime FAM2D_ROUTE_FAMILIES = "Neighbors (11), XNeighbors (12), XCluster (25), Mixture (26), Density (27), Hdbscan (28), Hierarchy (29), Spectral (30)"
 
+#: A route asked with no kind (refused for a kind-dependent family) and a refusal CHECK that names no estimator (the
+#: kind rule skipped: C `mojolearn_member_route_check`, which asks only whether the family routes on this column).
+#: The wiring design gives core/member_route_resolve.mojo the same two words (MEMBER_ROUTE_KIND_NONE / _ANY).
+comptime FAM2D_KIND_NONE = -1
+comptime FAM2D_KIND_ANY = -2
+
 # The XCluster kinds whose third slot differs (x_cluster/xcluster_member.mojo:241, :243 `_KIND_OPTICS`, `_KIND_BGMM`).
 comptime _XCLUSTER_KIND_OPTICS = 3
 comptime _XCLUSTER_KIND_BGMM = 5
@@ -167,14 +205,26 @@ def fam2d_route_serves(family: Int) -> Bool:
 
 
 def fam2d_route_needs_kind(family: Int) -> Bool:
-    """Whether the family's route depends on the estimator's kind (module note: Density's entry, XCluster's third)."""
-    return family == MEMBER_FAMILY_DENSITY or family == MEMBER_FAMILY_XCLUSTER
+    """Whether the family's route depends on the estimator's kind (module note: Density's entry, XCluster's third,
+    XNeighbors' second and third)."""
+    return family == MEMBER_FAMILY_DENSITY or family == MEMBER_FAMILY_XCLUSTER or family == MEMBER_FAMILY_XNEIGHBORS
+
+
+def fam2d_new_kind(family: Int, params: Int, count: Int) -> Int:
+    """The kind a state made from raw NEW words names (C `mojolearn_member_new`, the Mojo API's `Member(family,
+    params)`): NEW word 0 of a kind-dependent family (dbscan/density_member.mojo:909-911, x_cluster/xcluster_member.mojo
+    "[0] kind", core/xneighbors_member.mojo "[0] kind"); -1 for any other family or no words (`fam2d_route` then
+    refuses a kind-dependent family in words). `params` is the address of `count` float64 words. Once per
+    construction."""
+    if not fam2d_route_needs_kind(family) or params == 0 or count < 1:
+        return FAM2D_KIND_NONE
+    return Int(MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=params)[])
 
 
 def fam2d_route_refusal(family: Int, kind: Int, device: Int, mode: Int, vendor: Int) -> String:
     """The refusal text of a request this file cannot route, or "" when it can: the device, vendor and mode rule of
     core/member_route_rule.mojo in `member_route_refusal`'s order, then a kind-dependent family asked without its
-    kind. No state, no call; the success path builds nothing."""
+    kind (FAM2D_KIND_NONE; FAM2D_KIND_ANY skips that rule). No state, no call; the success path builds nothing."""
     if not fam2d_route_serves(family):
         return ("NotImplementedError: mojolearn core: the " + member_family_name(family) + " member family ("
             + String(family) + ") is not one of the routes of core/member_route_rows_fam2d.mojo: "
@@ -188,9 +238,9 @@ def fam2d_route_refusal(family: Int, kind: Int, device: Int, mode: Int, vendor: 
     refusal = member_route_mode_refusal(mode)
     if refusal.byte_length() > 0:
         return refusal^
-    if kind < 0 and fam2d_route_needs_kind(family):
+    if kind == FAM2D_KIND_NONE and fam2d_route_needs_kind(family):
         return ("ValueError: mojolearn core: the " + member_family_name(family) + " member family's route depends "
-            + "on the estimator's kind (core/member_route_rows_fam2d.mojo `fam2d_route_kind`), and none was given")
+            + "on the estimator's kind (NEW word 0), and none was given")
     return String("")
 
 
@@ -213,26 +263,23 @@ def _member_of(family: Int) -> MemberRef:
     return MemberRef(EntryRef(spectral_member_v2, 0), 0)
 
 
-def _slots[host: Bool](mut route: DeviceRoute, family: Int, kind: Int) raises:
-    """The column's slots: `host` the CPU column (the host images' entries), else the GPU column (the GPU images'
-    entries); module note. Instantiated once, with MEMBER_ROUTE_COLUMN_HOST: the other column's names are discarded at
-    compile time (a host build would elaborate the device kernels: "target 'unknown' is not supported by this
-    build"; checks/native_tests/spectral_member_scope.mojo guards them the same way)."""
-    comptime if host:
-        _host_slots(route, family, kind)
-    else:
-        _device_slots(route, family, kind)
-
-
 @always_inline
 def _host_slots(mut route: DeviceRoute, family: Int, kind: Int) raises:
-    """The CPU column's slots (the host images' entries; module note). Reached only from `_slots[True]`."""
+    """The CPU column's slots (the host images' entries; module note). Called only under `comptime if
+    MEMBER_ROUTE_COLUMN_HOST` in `fam2d_route`, the resolver's own form (core/member_route_resolve.mojo:135)."""
     comptime m = MEMBER_ROUTE_MODE
     comptime v = MEMBER_ROUTE_VENDOR
     if family == MEMBER_FAMILY_NEIGHBORS:
         route.entry = EntryRef(neighbors_ops_host_v1, entry_ref_word(m, v, NB_OPERATION_COUNT))
     elif family == MEMBER_FAMILY_XNEIGHBORS:
         route.entry = EntryRef(xn_native_host_v1, entry_ref_word(m, v, XN_OPERATION_COUNT))
+        if kind == XNEIGHBORS_KIND_KERNEL_PCA:
+            # the host x_decomp image's eigensolver and reduction (bindings/_mojolearn_x_decomp_host.mojo:54, :77-81)
+            route.second = EntryRef(kpca_native_v1[KPCAEigenKernels[HostExec, NoRDev, False, HostDecomp]],
+                entry_ref_word(m, v, KPCA_NATIVE_COUNT))
+            route.has_second = True
+            route.third = EntryRef(x_decomp_host_v1, entry_ref_word(m, v, XD_OPERATION_COUNT))
+            route.has_third = True
     elif family == MEMBER_FAMILY_XCLUSTER:
         route.entry = EntryRef(kmeans_variants_host_v1, entry_ref_word(m, v, KMEANS_VARIANTS_COUNT))
         route.flags = KMeansVariantsDriver(route.entry.call).metadata(VARIANTS_CAPABILITIES)
@@ -283,21 +330,30 @@ def _host_slots(mut route: DeviceRoute, family: Int, kind: Int) raises:
 
 @always_inline
 def _device_slots(mut route: DeviceRoute, family: Int, kind: Int) raises:
-    """The GPU column's slots (the GPU images' entries; module note). Reached only from `_slots[False]`, in a GPU
-    build: a host build would elaborate the device kernels ("target 'unknown' is not supported by this build")."""
+    """The GPU column's slots (the GPU images' entries; module note). Called only under the `else` of `comptime if
+    MEMBER_ROUTE_COLUMN_HOST` in `fam2d_route`, in a GPU build: a host build would elaborate the device kernels
+    ("target 'unknown' is not supported by this build"), as the resolver guards its own (core/member_route_resolve.mojo:152)."""
     comptime m = MEMBER_ROUTE_MODE
     comptime v = MEMBER_ROUTE_VENDOR
     if family == MEMBER_FAMILY_NEIGHBORS:
         route.entry = EntryRef(neighbors_ops_device_v1, entry_ref_word(m, v, NB_OPERATION_COUNT))
     elif family == MEMBER_FAMILY_XNEIGHBORS:
         route.entry = EntryRef(xn_native_device_v1, entry_ref_word(m, v, XN_OPERATION_COUNT))
-        comptime if m == 0 and OCSVM_CLS2_RES:
-            # OneClassSVM's resident solve on a FAST device image (the module's `ocsvm_resident_native_api_v1`,
-            # bindings/_mojolearn_x_neighbors.mojo:1043-1050, exported as `x_neighbors_ocsvm_resident` under
-            # OCSVM_CLS2_RES: bindings/member_xneighbors_boundary_door.mojo:305-318); no other kind reads `second`
-            # but KernelPCA, which is c_pending (core/xneighbors_member.mojo:1892, :2100)
-            route.second = EntryRef(OcResidentAPI[OcDeviceResident].entry, entry_ref_word(m, v, OCSVM_RESIDENT_COUNT))
+        if kind == XNEIGHBORS_KIND_KERNEL_PCA:
+            # the device x_decomp image's eigensolver and reduction (bindings/_mojolearn_x_decomp.mojo:98, :129-134)
+            route.second = EntryRef(kpca_native_v1[KPCAEigenKernels[DevExec, DevRDev, True, DevDecomp]],
+                entry_ref_word(m, v, KPCA_NATIVE_COUNT))
             route.has_second = True
+            route.third = EntryRef(x_decomp_device_v1, entry_ref_word(m, v, XD_OPERATION_COUNT))
+            route.has_third = True
+        elif kind == XNEIGHBORS_KIND_OCSVM:
+            comptime if m == 0 and OCSVM_CLS2_RES:
+                # OneClassSVM's resident solve on a FAST device image (the module's `ocsvm_resident_native_api_v1`,
+                # bindings/_mojolearn_x_neighbors.mojo:1043-1050, exported as `x_neighbors_ocsvm_resident` under
+                # OCSVM_CLS2_RES: bindings/member_xneighbors_boundary_door.mojo:305-318)
+                route.second = EntryRef(OcResidentAPI[OcDeviceResident].entry,
+                    entry_ref_word(m, v, OCSVM_RESIDENT_COUNT))
+                route.has_second = True
     elif family == MEMBER_FAMILY_XCLUSTER:
         route.entry = EntryRef(kmeans_variants_device_v1, entry_ref_word(m, v, KMEANS_VARIANTS_COUNT))
         route.flags = KMeansVariantsDriver(route.entry.call).metadata(VARIANTS_CAPABILITIES)
@@ -346,11 +402,12 @@ def _device_slots(mut route: DeviceRoute, family: Int, kind: Int) raises:
         route.has_fifth = True
 
 
-def fam2d_route_kind(family: Int, kind: Int, device: Int, mode: Int, vendor: Int) raises -> MemberPlan:
-    """The plan of a `family` member of `kind` on this library's column: `plan.family`, `plan.kind`, `plan.member`
-    (the family's member entry, capabilities 0) and `plan.route` (its kernel entries, the library's mode and vendor
-    words, the family's slots and capability flags); params, devices, scope and pins are the caller's. `kind` -1:
-    none named (refused for a kind-dependent family). Raises `fam2d_route_refusal`'s words otherwise."""
+def fam2d_route(family: Int, kind: Int, device: Int, mode: Int, vendor: Int) raises -> MemberPlan:
+    """The plan of a `family` member of `kind` on this library's column, with the signature `member_route` takes in
+    the wiring design (module note, THE KIND): `plan.family`, `plan.kind`, `plan.member` (the family's member entry,
+    capabilities 0) and `plan.route` (its kernel entries, the library's mode and vendor words, the family's slots and
+    capability flags); params, devices, scope and pins are the caller's. `kind` -1: none named (refused for a
+    kind-dependent family). Raises `fam2d_route_refusal`'s words otherwise. Once per state, at its construction."""
     var refusal = fam2d_route_refusal(family, kind, device, mode, vendor)
     if refusal.byte_length() > 0:
         raise Error(refusal)
@@ -363,16 +420,13 @@ def fam2d_route_kind(family: Int, kind: Int, device: Int, mode: Int, vendor: Int
     var route = DeviceRoute(member_route_row_device(v))
     route.mode = m
     route.vendor = v
-    _slots[MEMBER_ROUTE_COLUMN_HOST](route, family, kind)
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        _host_slots(route, family, kind)
+    else:
+        _device_slots(route, family, kind)
     plan.member = _member_of(family)
     plan.route = route
     return plan^
-
-
-def fam2d_route(family: Int, device: Int, mode: Int, vendor: Int) raises -> MemberPlan:
-    """`member_route`'s signature and meaning for this file's families (no kind: refused for Density and XCluster,
-    whose route needs it; `fam2d_route_kind`)."""
-    return fam2d_route_kind(family, -1, device, mode, vendor)
 
 
 @always_inline
@@ -395,7 +449,10 @@ def _xn_capabilities(plan: MemberPlan) raises -> Int:
 def fam2d_route_words(family: Int, kind: Int, plan: MemberPlan, mut words: List[Float64]) raises:
     """The NEW words a member of (`family`, `kind`) reads from its IMAGE, written into the schema's packed `words`
     once per construction (spec C20, route words): what the Python door reads from the loaded binding, here from the
-    library's own compile-time probes and entries (`plan` is `fam2d_route_kind`'s). Words the door takes from a
+    library's own compile-time probes and entries (`plan` is `fam2d_route`'s for the same family and kind). Called
+    by core/member_host_door.mojo `member_host_new_named` after the schema packed `words` and before NEW (the wiring
+    design). Every value below equals the Python door's for the same column and mode (the door's file:line beside
+    each; the proof per word: afam2-d-RESULT.md "IMAGE WORDS"). Words the door takes from a
     Python A/B table (LocalOutlierFactor / KNNImputer / LabelPropagation `unfused_knn`, `uncompact_impute`: env
     switches, off by default, bindings/mojolearn/_neighbors_common.py:65-67) stay 0, their default. Every other
     family of this file reads no image word."""
@@ -449,6 +506,17 @@ def fam2d_route_words(family: Int, kind: Int, plan: MemberPlan, mut words: List[
             words[9] = 1.0 if lean != 0 else 0.0
         elif kind == XNEIGHBORS_KIND_SVGP:
             _grow(words, 10)  # [6] reserved, [7..9] the inducing points (0: picked from X) (core/xneighbors_member.mojo:3841)
+        elif kind == XNEIGHBORS_KIND_KERNEL_PCA:
+            # [4] the image's resident route: the x_neighbors image's KernelPCA neighbor info capability
+            # KPCA_CAP_RESIDENT (bindings/member_xneighbors_boundary_door.mojo:375 `kpca_resident(near)`,
+            # x_decomp/kpca_descriptor_boundary_run.mojo:117; the info is KPCANeighborInfo[DEVICE, RESIDENT],
+            # core/kpca_native_info.mojo:19-20, RESIDENT False on the host image, XN_KPCA_RESIDENT on the device image:
+            # bindings/_mojolearn_x_neighbors_host.mojo:20, bindings/_mojolearn_x_neighbors.mojo:22)
+            _grow(words, 11)
+            var resident = False
+            comptime if not MEMBER_ROUTE_COLUMN_HOST:
+                resident = XN_KPCA_RESIDENT
+            words[4] = 1.0 if resident else 0.0
     elif family == MEMBER_FAMILY_SPECTRAL:
         # [11] the fit entry serves a dense affinity (SPECTRAL_CAP_DENSE of the fit entry's capability word, which is
         # the route's: one entry here) (bindings/member_spectral_boundary_door.mojo:231, :297; spectral/spectral_member.mojo:394)
