@@ -124,11 +124,15 @@ struct FnClasses(Copyable, Movable):
         var body = unsafe_string_from_utf8_cstr(self.bytes.unsafe_ptr() + self.starts[i])
         if not quoted:
             return body^
-        # repr of a str: single quotes unless it holds a single quote and no double quote (Python's choice)
-        var q = String("'")
-        if body.find("'") >= 0 and body.find("\"") < 0:
-            q = String("\"")
-        return q + body.replace("\\", "\\\\") + q
+        # repr of a str: single quotes unless it holds a single quote and no double quote (Python's choice); the
+        # backslash, the chosen quote and \n \r \t escaped as repr escapes them (audit-p3-f1b: the quote and the
+        # three controls were printed raw; other non-printable characters stay raw: DOUBT in the RESULT)
+        var double = body.find("'") >= 0 and body.find("\"") < 0
+        var q = String("\"") if double else String("'")
+        var escaped = body.replace("\\", "\\\\").replace("\n", "\\n").replace("\r", "\\r").replace("\t", "\\t")
+        if not double:
+            escaped = escaped.replace("'", "\\'")
+        return q + escaped + q
 
 
 def fn_list_text(c: FnClasses) -> String:
@@ -238,11 +242,26 @@ def fn_lab(address: Int, dtype: Int, n: Int, name: String) raises -> FnLab:
 
 def fn_refuse_multilabel(cols: Int, name: String, caller: String) raises:
     """`mx_refuse_multilabel` (metrics_exp_common_unpack.mojo:210-215): a 2-D label array of more than one
-    column (`cols`: the array's second extent, 0 or 1 for a vector or a column)."""
+    column (`cols`: the array's second extent, 1 for a vector or a column). A TEXT array's second extent is its
+    byte count (THE ONE LIST "TEXT array input"): its callers pass 1 for it (`fn_label_cols`)."""
     if cols > 1:
         raise Error("NotImplementedError: mojolearn " + caller + ": " + name
                     + " is 2-D; multilabel-indicator targets are NOT IMPLEMENTED (metrics/NOT_IMPLEMENTED.tsv), "
                     + "only binary and multiclass 1-D labels")
+
+
+def fn_label_cols(cols: Int, dtype: Int) -> Int:
+    """A label array's columns as Python's shape gives them: a TEXT array (rows values, its second extent the byte
+    count) is one-dimensional."""
+    return 1 if dtype == MEMBER_LABELS_TEXT else cols
+
+
+def fn_refuse_rank2(rank: Int, dtype: Int, name: String) raises:
+    """`mx_list_labels` / `mc_label_list`'s rank rule (metrics_exp_common_unpack.mojo:225-226,
+    mcls_common_unpack.mojo:323-325): a label vector given as a matrix (an (n, 1) column included; the multilabel
+    refusal ran first for more columns) is refused in their words. A TEXT array is one-dimensional."""
+    if rank == 2 and dtype != MEMBER_LABELS_TEXT:
+        raise Error(name + " must be one-dimensional single-label data")
 
 
 # ---- the pair
@@ -301,13 +320,27 @@ def fn_union(a: FnClasses, b: FnClasses, mut a_map: List[Int32], mut b_map: List
     return out^
 
 
-def fn_pair(true_at: Int, true_dtype: Int, pred_at: Int, pred_dtype: Int, n: Int, w: Int,
+def fn_pair(true_at: Int, true_dtype: Int, n: Int, pred_at: Int, pred_dtype: Int, n_pred: Int, w: Int,
             caller: String) raises -> FnPair:
-    """`mx_pair(y_true, y_pred, sample_weight, caller)` (metrics_exp_common_unpack.mojo:436-461) after the shape
-    checks the call surface made: both vectors encoded (y_true first), the kind check, the INT32 row bound, the
-    weights' refusals (`_reg_weights` body, core/metrics_reg_run.mojo `reg_check_weights`), the union."""
+    """`mx_pair(y_true, y_pred, sample_weight, caller)` (metrics_exp_common_unpack.mojo:436-461) after the rank
+    checks: both vectors encoded (y_true first), the lengths, the kind check, the INT32 row bound, the weights'
+    refusals (`_reg_weights` body, core/metrics_reg_run.mojo `reg_check_weights`), the union. audit-p3-f1b: the two
+    row counts come apart (the call surface binds no common symbol for them), so the lengths are refused here in the
+    door's words and order (`mx_pair_encoded` / `mc_pair` / `mc_classification_pair` say it three ways)."""
     var true = fn_lab(true_at, true_dtype, n, "y_true")
-    var pred = fn_lab(pred_at, pred_dtype, n, "y_pred")
+    var pred = fn_lab(pred_at, pred_dtype, n_pred, "y_pred")
+    return fn_pair_of(true^, pred^, w, caller)
+
+
+def fn_pair_of(var true: FnLab, var pred: FnLab, w: Int, caller: String) raises -> FnPair:
+    """`mx_pair_encoded` (metrics_exp_common_unpack.mojo:445-461) of two vectors already encoded: the lengths, the
+    kind check, the INT32 row bound, the weights' refusals, the union (audit-p3-f1b: classification_report encodes
+    both, reads labels / target_names / zero_division, then pairs them, in the door's order)."""
+    var n = true.n
+    if n != pred.n:
+        if caller.byte_length() == 0:
+            raise Error("y_true and y_pred lengths differ")
+        raise Error("mojolearn " + caller + ": y_true and y_pred lengths differ")
     # `caller` "": `mc_classification_pair`'s plain words (bindings/mcls_classify_door.mojo:144-155)
     if true.classes.text != pred.classes.text:
         if caller.byte_length() == 0:
@@ -537,35 +570,33 @@ def fn_i32_labels(address: Int, dtype: Int, n: Int, cols: Int, name: String, mut
                         + "adjusted_rand_index is the same code at a wider type and is "
                         + "not instantiated, metrics/NOT_IMPLEMENTED.tsv)")
         return Int(held.unsafe_ptr())
-    var got = String("buffer format 'f'") if dtype == MEMBER_F32 else (
-        String("buffer format 'd'") if dtype == MEMBER_F64 else String("type list"))
+    # audit-p3-f1b: an array's words are the exact-vector loader's (bindings/metrics_vector_input_pyapi_unpack.mojo
+    # `metric_i32_vector`:42-43: the ndarray's dtype str), not the list loader's `mc_dtype_name` ("buffer format 'f'",
+    # "type list"): a C array is an array. A TEXT array is NumPy's str array '<U' + its longest value's code points.
+    var got: String
+    if dtype == MEMBER_F32:
+        got = String("<f4")
+    elif dtype == MEMBER_F64:
+        got = String("<f8")
+    elif dtype == MEMBER_LABELS_TEXT:
+        got = "<U" + String(_text_widest(address, n))
+    else:
+        got = "dtype code " + String(dtype)
     raise Error("mojolearn metrics: " + name + " must be an integer label array, got " + got
                 + "; the ported kernels take int32 labels")
 
 
-# ---- the outputs the entry sizes (SHARED NEED S7 of p3-f1b-RESULT.md)
-
-
-def fn_sized(slot: Int, elements: Int, item: Int) -> Int:
-    """An output whose length only the entry knows: `slot` is the address of the call's `List[UInt8]` for it (the
-    generic call keeps it and hands it to the RESULT); resized here to `elements` items of `item` bytes, its data
-    address answered. Once per output per call."""
-    var buffer = MutPointer[List[UInt8], MutUntrackedOrigin](unsafe_from_address=slot)
-    buffer[] = List[UInt8](length=max(elements * item, 8), fill=UInt8(0))
-    return Int(buffer[].unsafe_ptr())
-
-
-def fn_sized_text(slot: Int, c: FnClasses) -> Int:
-    """The labels `c` as TEXT bytes (each NUL-ended) into the call's sized buffer at `slot`; answers the byte count."""
-    var buffer = MutPointer[List[UInt8], MutUntrackedOrigin](unsafe_from_address=slot)
-    buffer[] = c.bytes.copy()
-    return len(c.bytes)
-
-
-def fn_put_labels(slot: Int, c: FnClasses) -> Int:
-    """The integer labels `c` as int64 words into the call's sized buffer at `slot`; answers the count."""
-    var at = fn_sized(slot, c.count(), 8)
-    var dst = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=at)
-    for i in range(c.count()):  # small-loop(the reported labels)
-        dst[i] = c.ints[i]
-    return c.count()
+def _text_widest(address: Int, n: Int) -> Int:
+    """The most code points of `n` NUL-ended UTF-8 values at `address` (NumPy's '<U' width). Refusal only."""
+    var p = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=address)
+    var at = 0
+    var widest = 0
+    for _ in range(n):  # refusal only: the values' bytes, once
+        var points = 0
+        while p[at] != 0:  # small-loop(the bytes of one value)
+            if (p[at] & UInt8(0xC0)) != UInt8(0x80):
+                points += 1
+            at += 1
+        at += 1
+        widest = max(widest, points)
+    return max(widest, 1)

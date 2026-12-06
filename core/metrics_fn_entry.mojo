@@ -1,302 +1,173 @@
 # SPDX-License-Identifier: Apache-2.0
-"""THE METRICS' TYPED FUNCTION ENTRY (lane P3-F1 FN-METRICS, 2026-12-06; docs/plans/C_LIBRARY_PASS3_SPEC.md 4.4
-"a RUN the door sequences": the work a Python metrics door does between its UNPACK and the family's program, moved
-into core, Python-free). The generic C function call (core/function_call.mojo) reaches it through the route row of
-core/function_rows_f1.mojo; the Python doors keep their own sequence until the Python pass, which switches them to
-this entry (one body: the programs, the encoder and the refusal words below are the doors', called, never copied).
+"""THE METRICS' TYPED FUNCTION ENTRY (lane P3-F1 FN-METRICS, 2026-12-06; lane P3-F1B; audit-p3-f1b;
+docs/plans/C_LIBRARY_PASS3_SPEC.md 4.4 "a RUN the door sequences": the work a Python metrics door does between its
+UNPACK and the family's program, moved into core, Python-free). The generic C function call (core/function_call.mojo)
+reaches it through the route row of core/function_rows_f1.mojo; the Python doors keep their own sequence until the
+Python pass, which switches them to this entry (one body: the programs, the encoder and the refusal words below are
+the doors', called, never copied).
 
   METRICS_FN_LOG_LOSS (0)  log_loss: bindings/mcls_classify_door.mojo `_log_loss` (no sample_weight) and
-                           `_log_loss_options` (with it), in their words and order: the numeric labels encoded by
-                           THE core encoder (core/member_labels.mojo `member_labels_encode`, the Python door's numeric
-                           path), `labels=` selected, the codes mapped over the host's workers, the door's program
-                           (core/mcls_classify_run.mojo `mc_log_loss_stages`) run on the column's x_metrics program
-                           entry (`metric_inputs_run`), its proba refusals.
+                           `_log_loss_options` (with it), each in its own words and order (audit-p3-f1b, F1 DOUBT 7:
+                           the probabilities' dtype, rank and row count are refused here per route: the call surface
+                           hands them over as given), the labels through THE core label step
+                           (core/metrics_fn_labels.mojo: integer and TEXT labels; `labels=` an array of the targets'
+                           kind), the door's program (core/mcls_classify_run.mojo `mc_log_loss_stages`) run on the
+                           column's x_metrics program entry (`metric_inputs_run`), its proba refusals.
   METRICS_FN_ROC_CURVE (1) roc_curve / det_curve: bindings/metrics_exp_curve_door.mojo `_curve_out`, `_roc_curve`,
-  METRICS_FN_DET_CURVE (2) `_det_curve`: the labels encoded, the multiclass and pos_label rules
-                           (bindings/metrics_exp_common_unpack.mojo `mx_pos_label`), the positive flags mapped over the
-                           host's workers, the weights' refusals (core/metrics_reg_run.mojo `reg_check_weights`, the
-                           door's `_reg_weights` body), the door's program (core/metrics_exp_curve_run.mojo
-                           `curve_sized_run`). roc_curve's two UndefinedMetricWarnings are the result word's bits
-                           (METRICS_FN_WARN_*); det_curve's refusals are raised after the run, as the door raises them.
-  3 .. METRICS_FN_OPERATION_COUNT - 1
-                           the 43 label metrics (lane P3-F1B FN-METRICS-REST): the classification metrics
-                           (core/metrics_fn_cls.mojo: 3-7, 23-33), the clustering metrics (core/metrics_fn_cluster.mojo:
-                           10-22, 40-45) and the score / probability metrics (core/metrics_fn_scores.mojo: 8, 9,
-                           34-39), each its door's sequence over THE core label step (core/metrics_fn_labels.mojo:
-                           integer and TEXT labels, the class union, labels= / pos_label= / average= / zero_division=).
-                           Their request words are core/metrics_fn_request.mojo's (one name per slot); the result word
-                           carries each op's warning bits (its schema row names their words).
-
-Labels (ops 0-2): numeric labels (int32 / int64; a float label is refused in the doors' words, as `mx_list_labels`
-refuses it). The classes are the encoder's (sorted by value), as the Python door's. Ops 3-45 take TEXT labels too.
-
-THE REQUEST (all words borrowed until return; the generic call keeps the buffers; lane P3-F1B widened it to
-core/metrics_fn_request.mojo's 24 / 24 / 4 words; ops 0-2 read the words below, unchanged):
-  addresses (METRICS_FN_ADDRESSES):
-    0 y_true: n labels of the dtype in ints 1 (MEMBER_I32 / MEMBER_I64; a float dtype is refused)
-    1 the scores (curves: n float32) or the probabilities (log_loss: n x c float32, row-major)
-    2 sample weights, n float32 (0: none)
-    3 out 0: log_loss the loss (one binary64); curves fpr (n + 1 binary64)
-    4 out 1: curves tpr (roc) / fnr (det) (n + 1 binary64)
-    5 out 2: curves thresholds (n + 1 binary64)
-    6 the curve's length out (one Int64 word)
-    7 the x_metrics program entry: the address of a `NativeDescriptorCall` (the route row's companion)
-    8 log_loss `labels`: binary64 values (0: None), their count in ints 7
-    9 the curve's negative and positive totals out (two binary64)
-  ints (METRICS_FN_INTS):
-    0 n, 1 y_true's MEMBER dtype code, 2 pos_label (METRICS_FN_NONE: None), 3 the form (curves:
-    drop_intermediate; log_loss: normalize), 4 flags (the column's METRICS_FN_FLAG_* range switches), 5 the
-    columns of the scores / probabilities (1 for a vector), 6 7 8 9: out 0's capacity, the labels' count, out 1's
-    and out 2's capacities
-  floats (METRICS_FN_FLOATS): 0 1 reserved (0)
-THE RESULT: roc_curve: METRICS_FN_WARN_NO_NEGATIVE | METRICS_FN_WARN_NO_POSITIVE (the door's two "... should be
-meaningless" UndefinedMetricWarnings; an adapter raises them with those words); 0 otherwise.
+  METRICS_FN_DET_CURVE (2) `_det_curve`: `mx_targets` (the multilabel refusal, the rank rule, integer and TEXT labels),
+                           the multiclass and pos_label rules (`mx_pos_label`), the positive flags mapped over the
+                           host's workers, the weights' refusals (core/metrics_reg_run.mojo `reg_check_weights`), the
+                           door's program (core/metrics_exp_curve_run.mojo `curve_sized_run`). roc_curve MINTS its
+                           RESULT (fpr, tpr, thresholds; Python's None: no field; its two UndefinedMetricWarnings as
+                           NOTICES); det_curve's refusals are raised after the run, as the door raises them.
+  3 .. 45                  the 43 label metrics (lane P3-F1B): core/metrics_fn_cls.mojo (3-7, 23-33),
+                           core/metrics_fn_cluster.mojo (10-22, 40-45), core/metrics_fn_scores.mojo (8, 9, 34-39).
+  46 .. 49                 r2_score, mean_squared_error, mean_absolute_error, root_mean_squared_error on the route
+                           Python takes for the call (core/metrics_fn_regression.mojo; audit-p3-f1b).
+Their request words are core/metrics_fn_request.mojo's (one name per slot). THE RESULT WORD: the handle of the RESULT
+an op minted (core/metrics_fn_out.mojo), or 0 when the op's answer is in its call-kept outputs.
 
 CARE: once per call: the encoder's pass (the Python door's), one code table (classes long), one parallel pass over
-the rows mapping codes (never a serial row loop), the door's program. Nothing per element beyond the door's work.
-State: none (the entry keeps nothing between calls; two libraries in one process hold no shared copy of anything).
+the rows mapping codes (never a serial row loop), the door's program, the RESULT's few allocations. State: none.
 """
 from std.memory import bitcast
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
-from core.member_abi import MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64
-from core.member_labels import MemberLabels, member_labels_encode
-from core.host_parallel import host_parallelize
-from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
+from core.member_abi import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64
+from core.member_labels import MEMBER_LABELS_TEXT
 from core.arena_prog_run import MetricRoute, metric_inputs_run
 from core.metrics_program_plan import MetricProgramPlan
 from core.mcls_classify_run import mc_log_loss_stages, mc_proba_code
 from core.metrics_exp_curve_run import curve_sized_run, CV_ROC, CV_DET, CV_RESULT_ZERO_CLASS
 from core.metrics_reg_run import reg_check_weights
-from core.metrics_fn_request import (
-    METRICS_FN_ADDRESSES, METRICS_FN_INTS, METRICS_FN_FLOATS, METRICS_FN_FLAG_RANGES, METRICS_FN_FLAG_OUTPUT_RANGES,
-    METRICS_FN_FLAG_STORE, FnWords, FnFloats, FN_ACCURACY, FN_CONFUSION, FN_PRECISION, FN_RECALL, FN_F1, FN_ROC_AUC,
-    FN_PR_CURVE, FN_V_MEASURE, FN_BALANCED_ACCURACY, FN_ZERO_ONE, FN_AVERAGE_PRECISION, FN_HINGE, FN_AMI,
-    FN_PAIR_CONFUSION,
+from core.metrics_fn_labels import (
+    FnClasses, FnLab, fn_lab, fn_refuse_multilabel, fn_label_cols, fn_refuse_rank2, fn_selected, fn_index_in,
+    fn_mapped, fn_pos_label, fn_binary_set, fn_flag_table, fn_list_text, fn_sorted, fn_missing, FN_NONE,
+    FN_INT32_MAX,
 )
+from core.metrics_fn_request import (
+    METRICS_FN_ADDRESSES, METRICS_FN_INTS, METRICS_FN_FLOATS, FnWords, FnFloats, fn_route,
+    FA_TRUE, FA_PRED, FA_WEIGHTS, FA_OUT0, FA_OUT1, FA_OUT2, FA_COUNTS, FA_PROGRAM, FA_LABELS, FA_OUT3, FA_POS_TEXT,
+    FI_N, FI_TRUE_DTYPE, FI_PRED_DTYPE, FI_POS, FI_FORM, FI_COLS, FI_CAP0, FI_CAP1, FI_CAP2, FI_LABELS_DTYPE,
+    FI_LABELS_COUNT, FI_POS_LENGTH, FI_TRUE_COLS, FI_PRED_ROWS, FI_TRUE_RANK, FI_PRED_RANK, FI_LABELS_RANK,
+    FN_ACCURACY, FN_F1, FN_ROC_AUC, FN_PR_CURVE, FN_BALANCED_ACCURACY, FN_ZERO_ONE, FN_AVERAGE_PRECISION, FN_HINGE,
+    FN_R2, FN_RMSE,
+)
+from core.metrics_fn_out import FnOut, FN_NOTICE_UNDEFINED_METRIC
 from core.metrics_fn_cls import metrics_fn_cls
 from core.metrics_fn_cluster import metrics_fn_cluster
 from core.metrics_fn_scores import metrics_fn_scores
+from core.metrics_fn_regression import metrics_fn_regression
 
 comptime METRICS_FN_ABI = "mojolearn.metrics.functions.v1"
 comptime METRICS_FN_LOG_LOSS = 0
 comptime METRICS_FN_ROC_CURVE = 1
 comptime METRICS_FN_DET_CURVE = 2
-comptime METRICS_FN_OPERATION_COUNT = 46
+comptime METRICS_FN_OPERATION_COUNT = 50
 #: pos_label None (the schema's union packs None as this Int64; no label of a real target is it)
-comptime METRICS_FN_NONE = -9223372036854775808
-#: roc_curve's result bits (the door's UndefinedMetricWarnings)
-comptime METRICS_FN_WARN_NO_NEGATIVE = 1
-comptime METRICS_FN_WARN_NO_POSITIVE = 2
-#: roc_curve's answer is Python's None (a zero-weight class): its outputs are empty (lane P3-F1B, F1 DOUBT 6)
-comptime METRICS_FN_ROC_NONE = 4
+comptime METRICS_FN_NONE = FN_NONE
 #: The int32 indexing bound of the log-loss program (bindings/mcls_classify_door.mojo `MC_INT32_MAX`).
 comptime _INT32_MAX = 2147483647
 
 #: The operation list a later tool reads (code, public name, the float words' parameter).
-comptime METRICS_FN_OPERATIONS = "0 log_loss -;1 roc_curve -;2 det_curve -;3 accuracy_score -;4 confusion_matrix -;5 precision_score -;6 recall_score -;7 f1_score -;8 roc_auc_score -;9 precision_recall_curve -;10 adjusted_rand_score -;11 completeness_score -;12 entropy -;13 fowlkes_mallows_score -;14 homogeneity_completeness_v_measure -;15 homogeneity_score -;16 kl_divergence -;17 mutual_info_score -;18 rand_score -;19 silhouette_samples -;20 silhouette_score -;21 trustworthiness -;22 v_measure_score -;23 balanced_accuracy_score -;24 class_likelihood_ratios -;25 classification_report -;26 cohen_kappa_score -;27 fbeta_score -;28 hamming_loss -;29 jaccard_score -;30 matthews_corrcoef -;31 multilabel_confusion_matrix -;32 precision_recall_fscore_support -;33 zero_one_loss -;34 average_precision_score -;35 top_k_accuracy_score -;36 brier_score_loss -;37 d2_brier_score -;38 d2_log_loss_score -;39 hinge_loss -;40 adjusted_mutual_info_score -;41 calinski_harabasz_score -;42 contingency_matrix -;43 davies_bouldin_score -;44 normalized_mutual_info_score -;45 pair_confusion_matrix -"
-
-comptime _FLOAT_LABELS = " must contain only strings or only integers; floating labels, missing labels and mixed types are unsupported"
-comptime _NO_POS = " and pos_label is not specified: either make y_true take value in {0, 1} or {-1, 1} or pass pos_label explicitly."
+comptime METRICS_FN_OPERATIONS = "0 log_loss -;1 roc_curve -;2 det_curve -;3 accuracy_score -;4 confusion_matrix -;5 precision_score -;6 recall_score -;7 f1_score -;8 roc_auc_score -;9 precision_recall_curve -;10 adjusted_rand_score -;11 completeness_score -;12 entropy -;13 fowlkes_mallows_score -;14 homogeneity_completeness_v_measure -;15 homogeneity_score -;16 kl_divergence -;17 mutual_info_score -;18 rand_score -;19 silhouette_samples -;20 silhouette_score -;21 trustworthiness -;22 v_measure_score -;23 balanced_accuracy_score -;24 class_likelihood_ratios -;25 classification_report -;26 cohen_kappa_score -;27 fbeta_score -;28 hamming_loss -;29 jaccard_score -;30 matthews_corrcoef -;31 multilabel_confusion_matrix -;32 precision_recall_fscore_support -;33 zero_one_loss -;34 average_precision_score -;35 top_k_accuracy_score -;36 brier_score_loss -;37 d2_brier_score -;38 d2_log_loss_score -;39 hinge_loss -;40 adjusted_mutual_info_score -;41 calinski_harabasz_score -;42 contingency_matrix -;43 davies_bouldin_score -;44 normalized_mutual_info_score -;45 pair_confusion_matrix -;46 r2_score -;47 mean_squared_error -;48 mean_absolute_error -;49 root_mean_squared_error -"
 
 
-# ---- the labels (the doors' `mx_targets` / `mc_labels` on the numeric path)
-
-
-def _encode(address: Int, dtype: Int, n: Int, name: String, mut codes: List[Int32]) raises -> MemberLabels:
-    """The classes (sorted by value) and one int32 code per row of `n` labels at `address`, in the doors' words: a
-    float label dtype is refused as `mx_list_labels` refuses floats, no label as an empty list."""
-    if dtype == MEMBER_F32 or dtype == MEMBER_F64:
-        raise Error("TypeError: " + name + _FLOAT_LABELS)
-    if dtype != MEMBER_I32 and dtype != MEMBER_I64:
-        raise Error("TypeError: " + name + " of dtype code " + String(dtype) + " is not accepted (int32 and int64 "
-            + "labels are)")
-    if n < 1:
-        raise Error(name + " must contain at least one label")
-    return member_labels_encode(MemberMatrix(address, n, 1, dtype), name, codes)
-
-
-@always_inline
-def _class(labels: MemberLabels, c: Int) -> Int64:
-    return bitcast[DType.int64](labels.words[c])
-
-
-def _classes_text(labels: MemberLabels) -> String:
-    """The classes as Python prints the list (`str(classes)`: "[0, 2]"). Refusals only."""
-    var text = String("[")
-    for c in range(labels.count()):  # small-loop(the classes, refusal only)
-        text += (", " if c > 0 else "") + String(_class(labels, c))
-    return text + "]"
-
-
-def _binary_set(labels: MemberLabels) -> Bool:
-    """`classes in ([0], [1], [-1], [0, 1], [-1, 1])` (`mx_pos_label_ok`: integer labels)."""
-    var k = labels.count()
-    if k == 1:
-        var v = _class(labels, 0)
-        return v == 0 or v == 1 or v == -1
-    if k == 2:
-        return (_class(labels, 0) == 0 or _class(labels, 0) == -1) and _class(labels, 1) == 1
-    return False
-
-
-def _map_rows(mut codes: List[Int32], table: List[Int32]):
-    """codes[r] = table[codes[r]] for every row, split over the host's workers (Care: never a serial row loop).
-    Once per call."""
-    var n = len(codes)
-    var at = Int(codes.unsafe_ptr())
-    var tab = Int(table.unsafe_ptr())
-    var tasks = host_predict_task_count_work(n, n * 4)
-    var chunk = host_predict_chunk(n, tasks)
-
-    def _rows(t: Int) {imm at, imm tab, imm n, imm chunk}:
-        var cs = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=at)
-        var ts = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=tab)
-        var lo = t * chunk
-        var hi = min(lo + chunk, n)
-        for r in range(lo, hi):  # native input marshaling: this task's codes
-            cs[r] = ts[Int(cs[r])]
-
-    if tasks <= 1:
-        _rows(0)
-    else:
-        host_parallelize(_rows, tasks)
-    _ = len(codes)  # rewritten through `at` above
-    _ = len(table)  # read through `tab` above
-
-
-def _flag_table(labels: MemberLabels, pos: Int64) -> List[Int32]:
-    """1 for the class equal to `pos`, else 0 (`mx_map_eq` / `mc_map_equal`): one word per class."""
-    var table = List[Int32](capacity=max(labels.count(), 1))
-    for c in range(labels.count()):  # small-loop(the classes, once per call)
-        table.append(Int32(1) if _class(labels, c) == pos else Int32(0))
-    return table^
-
-
-def _route(a: MutPointer[Int, MutUntrackedOrigin], flags: Int) -> MetricRoute:
-    var call = MutPointer[NativeDescriptorCall, MutUntrackedOrigin](unsafe_from_address=a[7])[0]
-    return MetricRoute(call, (flags & METRICS_FN_FLAG_RANGES) != 0, (flags & METRICS_FN_FLAG_OUTPUT_RANGES) != 0,
-                       (flags & METRICS_FN_FLAG_STORE) != 0)
+def _proba_two_d(q: FnWords) -> Bool:
+    """The probabilities were given as a matrix of more than one column (a vector and an (n, 1) column are one
+    column). A surface without `rank_pack` (rank 0) reads the columns alone."""
+    return q[FI_COLS] > 1
 
 
 # ---- log_loss
 
 
-def _selected_labels(at: Int, count: Int) raises -> List[Int64]:
-    """`mc_selected(labels, kind, observed)` of the lent `labels` (binary64 values): integer labels only (a float
-    refused as `mc_label_list` refuses it), at least one, unique, in the given order."""
-    var src = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=at)
-    if count < 1:
-        raise Error("labels must contain at least one label")
-    var out = List[Int64](capacity=count)
-    for i in range(count):  # small-loop(the caller's labels list, once per call)
-        var v = src[i]
-        # NaN, outside int64, then a fraction (the range test first: Int64() of a value outside it is not read)
-        if not (v == v) or v >= 9.2233720368547758e18 or v < -9.2233720368547758e18 or v != Float64(Int64(v)):
-            raise Error("TypeError: labels" + _FLOAT_LABELS)
-        out.append(Int64(v))
-    for i in range(count):  # small-loop(the caller's labels: uniqueness, a short list)
-        for j in range(i):  # small-loop(the labels before it)
-            if out[i] == out[j]:
-                raise Error("labels must be unique")
-    return out^
-
-
-def _rank_of(labels: MemberLabels, order: List[Int64]) -> List[Int32]:
-    """For each class, its index in `order` (-1: not there): `mc_map_order`'s table. Classes x labels compares,
-    once per call (both short)."""
-    var table = List[Int32](capacity=max(labels.count(), 1))
-    for c in range(labels.count()):  # small-loop(the classes)
-        var at = -1
-        for j in range(len(order)):  # small-loop(the selected labels)
-            if order[j] == _class(labels, c):
-                at = j
-                break
-        table.append(Int32(at))
-    return table^
-
-
-def _log_loss(a: MutPointer[Int, MutUntrackedOrigin], q: MutPointer[Int, MutUntrackedOrigin]) raises:
-    var n = q[0]
-    var cols = q[5]
-    var normalize = q[3] != 0
-    var weighted = a[2] != 0
-    if q[6] < 1 or not a[1]:
+def _log_loss(a: FnWords, q: FnWords) raises:
+    var n = q[FI_N]
+    var cols = q[FI_COLS]
+    var normalize = q[FI_FORM] != 0
+    var weighted = a[FA_WEIGHTS] != 0
+    if q[FI_CAP0] < 1 or not a[FA_PRED]:
         raise Error("RuntimeError: metrics function entry: the request layout differs")
-    var codes = List[Int32]()
-    var labels = _encode(a[0], q[1], n, "y_true", codes)
-    var binary = cols <= 1
+    var dtype = q[FI_PRED_DTYPE]
+    var two_d = _proba_two_d(q)
+    var binary = not two_d
     var k: Int
     var table: List[Int32]
+    var lab = FnLab(FnClasses(False), List[Int32](), 0)
     if not weighted:
-        # bindings/mcls_classify_door.mojo `_log_loss`
-        var selected = List[Int64]()
-        if a[8] != 0:
-            selected = _selected_labels(a[8], q[7])
-        else:
-            for c in range(labels.count()):  # small-loop(the classes: labels=None selects them, sorted)
-                selected.append(_class(labels, c))
-        if len(selected) < 2:
+        # bindings/mcls_classify_door.mojo `_log_loss` (:871-937): `mc_labels` (its rank rule), `mc_selected`, the
+        # label counts, then the probabilities in its words
+        fn_refuse_rank2(q[FI_TRUE_RANK], q[FI_TRUE_DTYPE], "y_true")
+        lab = fn_lab(a[FA_TRUE], q[FI_TRUE_DTYPE], n, "y_true")
+        if a[FA_LABELS] != 0:
+            fn_refuse_rank2(q[FI_LABELS_RANK], q[FI_LABELS_DTYPE], "labels")
+        var selected = fn_selected(a[FA_LABELS], q[FI_LABELS_DTYPE], q[FI_LABELS_COUNT], lab.classes.text,
+                                   lab.classes)
+        if selected.count() < 2:
             raise Error("log_loss requires at least two labels; pass labels for one observed class")
-        table = _rank_of(labels, selected)
-        for c in range(len(table)):  # small-loop(the classes)
-            if table[c] < 0:
-                raise Error("y_true contains a label missing from labels")
-        k = len(selected)
+        if fn_missing(lab.classes, selected):
+            raise Error("y_true contains a label missing from labels")
+        if dtype != MEMBER_F32 and dtype != MEMBER_F64:
+            raise Error("TypeError: log_loss probabilities must have dtype float32 or float64")
+        if q[FI_PRED_ROWS] != n:
+            raise Error("y_true and probability row counts differ")
+        k = selected.count()
         if binary:
             if k != 2:
                 raise Error("one-column probabilities require exactly two labels")
         elif cols < 2 or cols != k:
             raise Error("probability columns must match the label count (at least two)")
-        if n > _INT32_MAX or n * cols > _INT32_MAX or (binary and 2 * n > _INT32_MAX):
+        if n > _INT32_MAX or n * max(cols, 1) > _INT32_MAX or (binary and 2 * n > _INT32_MAX):
             raise Error("log_loss exceeds the native Int32 indexing bound")
+        table = fn_index_in(selected, lab.classes)
     else:
-        # bindings/mcls_classify_door.mojo `_log_loss_options`
+        # bindings/mcls_classify_door.mojo `_log_loss_options` (:774-868): `mc_targets` (the multilabel refusal, the
+        # rank rule), the dtype in its words, the one-column rule, the classes, then the rows
+        var caller = String("log_loss")
+        fn_refuse_multilabel(fn_label_cols(q[FI_TRUE_COLS], q[FI_TRUE_DTYPE]), "y_true", caller)
+        fn_refuse_rank2(q[FI_TRUE_RANK], q[FI_TRUE_DTYPE], "y_true")
+        lab = fn_lab(a[FA_TRUE], q[FI_TRUE_DTYPE], n, "y_true")
+        if dtype != MEMBER_F32 and dtype != MEMBER_F64:
+            raise Error("TypeError: mojolearn log_loss: y_proba must have dtype float32 or float64; cast explicitly")
         if binary:
-            if labels.count() > 2:
+            if lab.classes.count() > 2:
                 raise Error("The type of the target inferred from y_true is multiclass but should be binary "
                             + "according to the shape of y_prob.")
             # `_pos_label(None, ...)`, its ValueError answered by the last class
-            var pos = _class(labels, labels.count() - 1)
-            if _binary_set(labels):
-                pos = 1
-            table = _flag_table(labels, pos)
+            var pos = FnClasses(lab.classes.text)
+            if fn_binary_set(lab.classes):
+                pos.append_int(1)
+            else:
+                pos.append_from(lab.classes, lab.classes.count() - 1)
+            table = fn_flag_table(lab.classes, pos)
             k = 2
         else:
-            var classes = List[Int64]()
-            if a[8] != 0:
-                var given = _selected_labels(a[8], q[7])
-                var rank = _rank_of(labels, given)
-                for c in range(len(rank)):  # small-loop(the classes)
-                    if rank[c] < 0:
-                        raise Error("y_true contains values not belonging to the passed labels")
-                # sorted, as `mc_sorted(classes)` (a short list: insertion order)
-                for j in range(len(given)):  # small-loop(the selected labels)
-                    var v = given[j]
-                    var at = len(classes)
-                    classes.append(v)
-                    while at > 0 and classes[at - 1] > v:  # small-loop(insertion: the selected labels)
-                        classes[at] = classes[at - 1]
-                        at -= 1
-                    classes[at] = v
-            else:
-                for c in range(labels.count()):  # small-loop(the classes, sorted by the encoder)
-                    classes.append(_class(labels, c))
+            var classes = lab.classes.copy()
+            if a[FA_LABELS] != 0:
+                fn_refuse_rank2(q[FI_LABELS_RANK], q[FI_LABELS_DTYPE], "labels")
+                classes = fn_selected(a[FA_LABELS], q[FI_LABELS_DTYPE], q[FI_LABELS_COUNT], lab.classes.text,
+                                      lab.classes)
+                if fn_missing(lab.classes, classes):
+                    raise Error("y_true contains values not belonging to the passed labels")
+            classes = fn_sorted(classes)
             k = cols
-            if len(classes) != k:
-                raise Error("y_true and y_proba contain different number of classes: " + String(len(classes))
+            if classes.count() != k:
+                raise Error("y_true and y_proba contain different number of classes: " + String(classes.count())
                             + " vs " + String(k))
-            table = _rank_of(labels, classes)
-        reg_check_weights(a[2], n, "log_loss")
-    _map_rows(codes, table)
+            table = fn_index_in(classes, lab.classes)
+        if q[FI_PRED_ROWS] != n:
+            raise Error("y_true and y_proba have different numbers of rows")
+        reg_check_weights(a[FA_WEIGHTS], n, caller)
+    var codes = fn_mapped(lab.codes, table)
     var plan = MetricProgramPlan()
     var got = mc_log_loss_stages(plan, n, k, binary, weighted, normalize)
-    var addresses: List[Int] = [a[1], Int(codes.unsafe_ptr())]
+    var addresses: List[Int] = [a[FA_PRED], Int(codes.unsafe_ptr())]
     var sizes: List[Int] = [n if binary else n * k, n]
     if weighted:
-        addresses.append(a[2])
+        addresses.append(a[FA_WEIGHTS])
         sizes.append(n)
-    var arena = metric_inputs_run(_route(a, q[4]), plan, addresses, sizes)
+    var arena = metric_inputs_run(fn_route(a, q), plan, addresses, sizes)
     _ = len(codes)  # copied into the program's arena above
     var code = mc_proba_code(arena, got[0])
     if weighted:
@@ -313,65 +184,98 @@ def _log_loss(a: MutPointer[Int, MutUntrackedOrigin], q: MutPointer[Int, MutUntr
             raise Error("log_loss probabilities must lie in [0,1]")
         if code == 3:
             raise Error("log_loss probabilities rows must sum to one within sqrt(float32 eps)")
-    MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=a[3])[] = arena.f64(got[1])
+    MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=a[FA_OUT0])[] = arena.f64(got[1])
 
 
 # ---- roc_curve / det_curve
 
 
-def _curve(det: Bool, a: MutPointer[Int, MutUntrackedOrigin], q: MutPointer[Int, MutUntrackedOrigin]) raises -> Int:
-    """`_curve_out` then `_roc_curve` / `_det_curve` (module note). The result word."""
+def _curve(det: Bool, a: FnWords, q: FnWords) raises -> Int:
+    """`_curve_out` then `_roc_curve` / `_det_curve` (module note). The result word: roc_curve's RESULT handle, 0
+    for det_curve (its three rows are the call's outputs)."""
     var caller = String("det_curve") if det else String("roc_curve")
-    var n = q[0]
-    if not a[1] or not a[3] or not a[4] or not a[5] or not a[6] or not a[9]:
+    var n = q[FI_N]
+    if not a[FA_PRED] or (det and (not a[FA_OUT0] or not a[FA_OUT1] or not a[FA_OUT2] or not a[FA_COUNTS]
+                                   or not a[FA_OUT3])):
         raise Error("RuntimeError: metrics function entry: the request layout differs")
-    var codes = List[Int32]()
-    var labels = _encode(a[0], q[1], n, "y_true", codes)
-    var pos_none = q[2] == METRICS_FN_NONE
-    if labels.count() > 2 and pos_none:
+    # `mx_resident_targets` -> `mx_targets`: the multilabel refusal, the rank rule, the encoding
+    fn_refuse_multilabel(fn_label_cols(q[FI_TRUE_COLS], q[FI_TRUE_DTYPE]), "y_true", caller)
+    fn_refuse_rank2(q[FI_TRUE_RANK], q[FI_TRUE_DTYPE], "y_true")
+    var lab = fn_lab(a[FA_TRUE], q[FI_TRUE_DTYPE], n, "y_true")
+    var pos_none = a[FA_POS_TEXT] == 0 and q[FI_POS] == FN_NONE
+    if lab.classes.count() > 2 and pos_none:
         raise Error("multiclass format is not supported")
-    var pos = Int64(1)
+    var pos = FnClasses(False)
     if pos_none:
-        if not _binary_set(labels):
-            raise Error("y_true takes value in " + _classes_text(labels) + _NO_POS)
+        # `mx_pos_label(None, ...)`: the integer classes [0], [1], [-1], [0, 1] or [-1, 1] answer 1
+        if not fn_binary_set(lab.classes):
+            raise Error("y_true takes value in " + fn_list_text(lab.classes) + " and pos_label is not specified: "
+                        + "either make y_true take value in {0, 1} or {-1, 1} or pass pos_label explicitly.")
+        pos.append_int(1)
     else:
-        pos = Int64(q[2])
-    if q[5] > 1:
-        raise Error("mojolearn " + caller + ": y_score must be 1-D, got shape (" + String(n) + ", " + String(q[5])
+        pos = fn_pos_label(q[FI_POS], a[FA_POS_TEXT], q[FI_POS_LENGTH])
+        if pos.text != lab.classes.text:
+            raise Error("pos_label must use the same type as y_true")
+    # `mx_scores(y_score, n, caller, 1)`: its dtype, rows and finiteness by the schema row (one route), its rank here
+    if q[FI_COLS] > 1:
+        raise Error("mojolearn " + caller + ": y_score must be 1-D, got shape (" + String(n) + ", " + String(q[FI_COLS])
             + ")")
-    if a[2] != 0:
-        reg_check_weights(a[2], n, caller)
+    if a[FA_WEIGHTS] != 0:
+        reg_check_weights(a[FA_WEIGHTS], n, caller)
     if n <= 0:
         raise Error("mojolearn metrics: an empty curve has no thresholds")
-    if q[6] < n + 1 or q[8] < n + 1 or q[9] < n + 1:
+    var flags = fn_mapped(lab.codes, fn_flag_table(lab.classes, pos))
+    var out = FnOut()
+    var counts: Array[Int, 2] = [0, 0]
+    var totals: Array[Float64, 2] = [0.0, 0.0]
+    var outs: Array[Int, 6] = [a[FA_OUT0], a[FA_OUT1], a[FA_OUT2], 0, 0, 0]
+    var count_at = a[FA_COUNTS]
+    var totals_at = a[FA_OUT3]
+    if not det:
+        # roc_curve's rows: the RESULT's own buffers at the bound n + 1, cut to the curve's length (no copy)
+        outs[0] = out.vector("fpr", MEMBER_F64, n + 1)
+        outs[1] = out.vector("tpr", MEMBER_F64, n + 1)
+        outs[2] = out.vector("thresholds", MEMBER_F64, n + 1)
+        count_at = Int(counts.unsafe_ptr())
+        totals_at = Int(totals.unsafe_ptr())
+    elif q[FI_CAP0] < n + 1 or q[FI_CAP1] < n + 1 or q[FI_CAP2] < n + 1:
         raise Error("RuntimeError: metrics function entry: a curve buffer is shorter than n + 1")
-    _map_rows(codes, _flag_table(labels, pos))
-    var outs: Array[Int, 6] = [a[3], a[4], a[5], 0, 0, 0]
-    var count = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=a[6])
+    var count = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=count_at)
     count[] = 0
-    var word = curve_sized_run(_route(a, q[4]), CV_DET if det else CV_ROC, a[1], Int(codes.unsafe_ptr()), a[2], n,
-                               1 if q[3] != 0 else 0, List[Int](), a[9], a[6], Int(outs.unsafe_ptr()))
+    var word = curve_sized_run(fn_route(a, q), CV_DET if det else CV_ROC, a[FA_PRED], Int(flags.unsafe_ptr()),
+                               a[FA_WEIGHTS], n, 1 if q[FI_FORM] != 0 else 0, List[Int](), totals_at, count_at,
+                               Int(outs.unsafe_ptr()))
     _ = outs  # the request's addresses, alive past the call
-    _ = len(codes)  # read through its address above
-    var totals = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=a[9])
-    if word == CV_RESULT_ZERO_CLASS:
-        count[] = 0  # no curve (the door answers None for roc_curve)
+    _ = len(flags)  # read through its address above
+    var t = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=totals_at)
     if det:
-        if labels.count() != 2:
+        if word == CV_RESULT_ZERO_CLASS:
+            count[] = 0
+        if lab.classes.count() != 2:
             raise Error("Only one class is present in y_true. Detection error tradeoff curve is not "
                         + "defined in that case.")
         if word == CV_RESULT_ZERO_CLASS:
             raise Error("ZeroDivisionError: float division by zero")
         return 0
-    var warn = 0
-    if totals[0] <= 0:
-        warn |= METRICS_FN_WARN_NO_NEGATIVE
-    if totals[1] <= 0:
-        warn |= METRICS_FN_WARN_NO_POSITIVE
+    if t[0] <= 0:
+        out.notice(FN_NOTICE_UNDEFINED_METRIC, "No negative samples in y_true, false positive value should be "
+                   + "meaningless")
+    if t[1] <= 0:
+        out.notice(FN_NOTICE_UNDEFINED_METRIC, "No positive samples in y_true, true positive value should be "
+                   + "meaningless")
+    var m = 0 if word == CV_RESULT_ZERO_CLASS else counts[0]
+    _ = totals
     if word == CV_RESULT_ZERO_CLASS:
-        # lane P3-F1B (F1 DOUBT 6): Python answers None here; the three outputs are empty and this bit says so
-        warn |= METRICS_FN_ROC_NONE
-    return warn
+        # Python's None: the RESULT keeps no curve (its notices stay)
+        var kept = FnOut()
+        swap(kept.texts, out.texts)
+        swap(kept.categories, out.categories)
+        kept.count = out.count
+        return kept.mint()
+    out.cut("fpr", m)
+    out.cut("tpr", m)
+    out.cut("thresholds", m)
+    return out.mint()
 
 
 def metrics_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
@@ -382,9 +286,9 @@ def metrics_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
             raise Error("RuntimeError: metrics function entry: the request layout differs")
         if operation < 0 or operation >= METRICS_FN_OPERATION_COUNT:
             raise Error("RuntimeError: unknown metrics function " + String(operation))
-        var a = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=aa)
-        var q = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=pp)
-        if q[0] < 0 or not a[7]:
+        var a = FnWords(unsafe_from_address=aa)
+        var q = FnWords(unsafe_from_address=pp)
+        if q[FI_N] < 0 or not a[FA_PROGRAM]:
             raise Error("RuntimeError: metrics function entry: the request layout differs")
         var word = 0
         var f = FnFloats(unsafe_from_address=ff)
@@ -392,6 +296,8 @@ def metrics_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
             _log_loss(a, q)
         elif operation == METRICS_FN_ROC_CURVE or operation == METRICS_FN_DET_CURVE:
             word = _curve(operation == METRICS_FN_DET_CURVE, a, q)
+        elif operation >= FN_R2 and operation <= FN_RMSE:
+            word = metrics_fn_regression(operation, a, q, f)
         elif (operation <= FN_F1 or (operation >= FN_BALANCED_ACCURACY and operation <= FN_ZERO_ONE)):
             # 3 .. 7 and 23 .. 33 (the classification label metrics)
             word = metrics_fn_cls(operation, a, q, f)

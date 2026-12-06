@@ -1,18 +1,24 @@
 # SPDX-License-Identifier: Apache-2.0
-"""THE CLASSIFICATION LABEL METRICS OF THE TYPED FUNCTION ENTRY (lane P3-F1B FN-METRICS-REST, 2026-12-06): the door
-sequences of bindings/mcls_classify_door.mojo (accuracy_score, confusion_matrix, precision_score / recall_score /
-f1_score) and bindings/metrics_exp_cls_door.mojo (the eleven classification metrics of _metrics_classification.py)
-moved into core for core/metrics_fn_entry.mojo. ONE BODY: the label step is core/metrics_fn_labels.mojo (THE core
-encoder), the programs are the doors' own (core/mcls_classify_run.mojo `cls_request_run`, `mc_sums_stages`,
-`mc_count_tail`, `mc_confusion_weighted_stages`; the cluster table's CLUSTER_OP_CONFUSION / CLUSTER_OP_PRF two-phase
-runs; the regression default table's MR_ACCURACY runs), the refusal words are the doors' (file:line at each op).
-The Python doors keep their own sequence until the Python pass, which switches them here.
+"""THE CLASSIFICATION LABEL METRICS OF THE TYPED FUNCTION ENTRY (lane P3-F1B FN-METRICS-REST, 2026-12-06; audit-p3-f1b):
+the door sequences of bindings/mcls_classify_door.mojo (accuracy_score, confusion_matrix, precision_score /
+recall_score / f1_score) and bindings/metrics_exp_cls_door.mojo (the eleven classification metrics of
+_metrics_classification.py) moved into core for core/metrics_fn_entry.mojo. ONE BODY: the label step is
+core/metrics_fn_labels.mojo (THE core encoder), the programs are the doors' own (core/mcls_classify_run.mojo
+`cls_request_run`, `mc_sums_stages`, `mc_count_tail`, `mc_confusion_weighted_stages`; the cluster table's
+CLUSTER_OP_CONFUSION / CLUSTER_OP_PRF two-phase runs; the regression default table's MR_ACCURACY runs), the refusal
+words are the doors' (file:line at each op). The Python doors keep their own sequence until the Python pass, which
+switches them here.
 
-WARNINGS are the result word's bits (an adapter raises each with the door's words, listed in the op's schema row);
-the doors' UndefinedMetricWarning / UserWarning texts are named at each bit below.
+OUTPUTS (audit-p3-f1b): every op but hamming_loss and matthews_corrcoef MINTS its RESULT (core/metrics_fn_out.mojo):
+Python's return in Python's shapes and dtypes (a float rank 0 F64, an int rank 0 I64, an array its rank and dtype,
+classification_report's text a TEXT field), and every warning the door raises as a NOTICE in its class and exact
+words, in the door's order. hamming_loss and matthews_corrcoef answer one float (`values`) and never warn.
 
-CARE: per call the label step (module note of core/metrics_fn_labels.mojo), one program run; nothing per row in
-this file (every row pass is `fn_mapped`'s parallel one). No state.
+RANKS (audit-p3-f1b): the four arrays' ranks are the request's FI_*_RANK words (the call's `rank_pack`), so an (n, 1)
+column of labels is refused as the doors refuse it (`mx_list_labels` / `mc_label_list`) while `mc_i32_1d` takes it.
+
+CARE: per call the label step (module note of core/metrics_fn_labels.mojo), one program run, the RESULT's few small
+allocations; nothing per row in this file (every row pass is `fn_mapped`'s parallel one). No state.
 """
 from std.memory import bitcast, unsafe_memcpy
 from core.member_abi import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64
@@ -20,7 +26,6 @@ from core.member_labels import MEMBER_LABELS_TEXT
 from core.metrics_program_plan import MetricProgramPlan
 from core.arena_prog_run import MetricRoute, metric_inputs_run
 from core.entry_table import EntryRef
-from core.admitted_ids import admitted_narrow_i32
 from core.metrics_reg_run import reg_check_weights
 from core.mcls_classify_run import (
     cls_request_run, CLS_PRFS, CLS_JACCARD, CLS_BALANCED, CLS_MCC, CLS_MLCM, CLS_COUNT, CLS_KAPPA, CLS_CLR,
@@ -34,38 +39,40 @@ from core.metrics_entry_table import (
     metrics_accuracy_load_run, metrics_accuracy_run, metrics_accuracy_loaded_run, metrics_regression_free_run,
 )
 from core.metrics_fn_labels import (
-    FnClasses, FnLab, FnPair, fn_pair, fn_selected, fn_order, fn_index_in, fn_compose, fn_mapped, fn_pair_codes,
-    fn_pos_label, fn_list_text, fn_sized, fn_sized_text, fn_given_labels, fn_text_values, fn_refuse_multilabel,
-    fn_i32_labels, FN_NONE, FN_INT32_MAX, FN_FLOAT_LABELS,
+    FnClasses, FnLab, FnPair, fn_lab, fn_pair, fn_pair_of, fn_selected, fn_order, fn_index_in, fn_mapped,
+    fn_pair_codes, fn_pos_label, fn_list_text, fn_given_labels, fn_text_values, fn_refuse_multilabel, fn_label_cols,
+    fn_refuse_rank2, fn_i32_labels, FN_NONE, FN_INT32_MAX, FN_FLOAT_LABELS,
 )
 from core.metrics_fn_request import (
-    FnWords, FnFloats, fn_route, fn_companion, fn_shape, fn_scalar, fn_zero_division, fn_zd_warns,
-    FA_TRUE, FA_PRED, FA_WEIGHTS, FA_OUT0, FA_OUT1, FA_OUT2, FA_OUT3, FA_OUT4, FA_OUT5, FA_OUT6, FA_OUT7, FA_OUT8,
-    FA_LABELS, FA_CLUSTER, FA_POS_TEXT, FA_NAMES, FA_R2,
+    FnWords, FnFloats, fn_route, fn_companion, fn_scalar, fn_zero_division, fn_zd_warns,
+    FA_TRUE, FA_PRED, FA_WEIGHTS, FA_OUT0, FA_LABELS, FA_CLUSTER, FA_POS_TEXT, FA_NAMES, FA_R2, FA_WARN_FOR, FI_CAP1,
     FI_N, FI_TRUE_DTYPE, FI_PRED_DTYPE, FI_POS, FI_FORM, FI_AVERAGE, FI_CHOICE, FI_POS_LENGTH, FI_LABELS_DTYPE,
-    FI_LABELS_COUNT, FI_NAMES_COUNT, FI_NAMES_DTYPE, FI_TRUE_COLS, FI_PRED_COLS,
-    FF_PARAM, FF_PARAM2,
+    FI_LABELS_COUNT, FI_NAMES_COUNT, FI_NAMES_DTYPE, FI_TRUE_COLS, FI_PRED_COLS, FI_PRED_ROWS, FI_K,
+    FI_TRUE_RANK, FI_PRED_RANK, FI_LABELS_RANK, FI_NAMES_RANK,
+    FF_PARAM, FF_PARAM2, FF_ZD_NUMBER,
     FN_AVG_NONE, FN_AVG_MICRO, FN_AVG_MACRO, FN_AVG_WEIGHTED, FN_AVG_SAMPLES, FN_AVG_BINARY,
     FN_ACCURACY, FN_CONFUSION, FN_PRECISION, FN_RECALL, FN_F1, FN_BALANCED_ACCURACY, FN_LIKELIHOOD_RATIOS,
     FN_REPORT, FN_KAPPA, FN_FBETA, FN_HAMMING, FN_JACCARD, FN_MATTHEWS, FN_MLCM, FN_PRFS, FN_ZERO_ONE,
 )
+from core.metrics_fn_out import FnOut, FN_NOTICE_USER, FN_NOTICE_UNDEFINED_METRIC
+from core.metrics_fn_text import fn_py_repr, fn_py_fixed, fn_py_len, fn_rjust
 
 comptime _NAN = bitcast[DType.float64](UInt64(0x7FF8000000000000))
-#: The exp doors' zero_division words (`mx_zero_division_value`, metrics_exp_common_unpack.mojo:564-575).
+#: The exp doors' zero_division words (`mx_zero_division_value`, metrics_exp_common_unpack.mojo:564-575) and the
+#: precision door's weighted route's (`_zero_division_value`, bindings/mcls_classify_door.mojo:488-499: the same).
 comptime _ZD_TEXT = "zero_division must be 'warn', 0.0, 1.0 or np.nan"
 #: The precision door's unweighted words (bindings/mcls_classify_door.mojo:603-607).
 comptime _ZD_TEXT_01 = "zero_division must be 'warn', 0 or 1"
 comptime _SAMPLES = ": average='samples' applies to multilabel targets, which are NOT IMPLEMENTED (metrics/NOT_IMPLEMENTED.tsv)"
-
-#: Result-word warning bits shared by the set-wise ops.
-#: precision / recall / F ill-defined (`_prf_warn`: "{Precision|Recall|F-score} is ill-defined and being set to 0.0 in
-#: labels with no predicted/true samples. Use `zero_division` parameter to control this behavior.")
-comptime FN_WARN_PRECISION = 1
-comptime FN_WARN_RECALL = 2
-comptime FN_WARN_FSCORE = 4
-#: "Note that pos_label (set to {pos_label!r}) is ignored when average != 'binary' (got {average!r}). You may use
-#: labels=[pos_label] to specify a single positive class." (UserWarning, `_set_wise_labels`)
-comptime FN_WARN_POS_IGNORED = 4096
+#: The two precision routes' average words (mcls_classify_door.mojo:509 the weighted `_set_wise_labels`, :602 the
+#: unweighted `_prf`): the schema marks any other value (FF_PARAM2 1.0) and the op refuses it in its route's words.
+comptime _AVG_TEXT_SET_WISE = "average has to be one of (None, 'micro', 'macro', 'weighted', 'samples', 'binary')"
+comptime _AVG_TEXT_01 = "average must be 'binary', 'micro', 'macro', 'weighted' or None"
+#: zero_division given as None, a bool or a str other than 'warn': the precision rows' schema marks it 2.0 in
+#: FF_ZD_NUMBER, refused in the route's words.
+comptime _ZD_OTHER = 2.0
+#: The words of `_prf_warn` (metrics_exp_cls_door.mojo:232-241) and the weighted precision route (:562-567).
+comptime _ILL_TAIL = " is ill-defined and being set to 0.0 in labels with no predicted/true samples. Use `zero_division` parameter to control this behavior."
 
 
 struct _Head(Movable):
@@ -99,24 +106,34 @@ def _run(a: FnWords, q: FnWords, program: Int, t: List[Int32], p: List[Int32], w
     _ = len(p)
 
 
+def _side(a: FnWords, q: FnWords, true: Bool) raises -> FnLab:
+    """One label vector of the pair: its rank rule (`mx_list_labels` / `mc_label_list`), then THE core encoder."""
+    var name = String("y_true") if true else String("y_pred")
+    var dtype = q[FI_TRUE_DTYPE] if true else q[FI_PRED_DTYPE]
+    fn_refuse_rank2(q[FI_TRUE_RANK] if true else q[FI_PRED_RANK], dtype, name)
+    return fn_lab(a[FA_TRUE] if true else a[FA_PRED], dtype, q[FI_N] if true else q[FI_PRED_ROWS], name)
+
+
 def _pair(a: FnWords, q: FnWords, caller: String) raises -> FnPair:
-    """`mx_pair` / `mc_pair` of the request (the multilabel refusals first, as `mx_refuse_multilabel`)."""
-    fn_refuse_multilabel(q[FI_TRUE_COLS], "y_true", caller)
-    fn_refuse_multilabel(q[FI_PRED_COLS], "y_pred", caller)
-    return fn_pair(a[FA_TRUE], q[FI_TRUE_DTYPE], a[FA_PRED], q[FI_PRED_DTYPE], q[FI_N], a[FA_WEIGHTS], caller)
+    """`mx_pair` / `mc_pair` of the request: the multilabel refusals of both sides first
+    (`mx_refuse_multilabel` / `mc_refuse_multilabel`), then each side's rank rule and encoding, then the pair."""
+    fn_refuse_multilabel(fn_label_cols(q[FI_TRUE_COLS], q[FI_TRUE_DTYPE]), "y_true", caller)
+    fn_refuse_multilabel(fn_label_cols(q[FI_PRED_COLS], q[FI_PRED_DTYPE]), "y_pred", caller)
+    var true = _side(a, q, True)
+    var pred = _side(a, q, False)
+    return fn_pair_of(true^, pred^, a[FA_WEIGHTS], caller)
 
 
 def _route_pair(a: FnWords, q: FnWords, caller: String, weighted: Bool) raises -> FnPair:
     """The precision / confusion doors' two pair forms: weighted `mc_pair(..., caller)` (its words name the caller),
-    unweighted `mc_classification_pair` (bindings/mcls_classify_door.mojo:144-155: plain words, no weights; a 2-D
-    label array is refused by `mc_label_list`'s rank rule, bindings/mcls_common_unpack.mojo:324-325)."""
+    unweighted `mc_classification_pair` (bindings/mcls_classify_door.mojo:144-155: plain words, no weights, no
+    multilabel refusal: any 2-D label array, a column included, is refused by `mc_label_list`'s rank rule,
+    bindings/mcls_common_unpack.mojo:324-325)."""
     if weighted:
         return _pair(a, q, caller)
-    if q[FI_TRUE_COLS] > 1:
-        raise Error("y_true must be one-dimensional single-label data")
-    if q[FI_PRED_COLS] > 1:
-        raise Error("y_pred must be one-dimensional single-label data")
-    return fn_pair(a[FA_TRUE], q[FI_TRUE_DTYPE], a[FA_PRED], q[FI_PRED_DTYPE], q[FI_N], 0, "")
+    var true = _side(a, q, True)
+    var pred = _side(a, q, False)
+    return fn_pair_of(true^, pred^, 0, "")
 
 
 def _present_codes(pair: FnPair, mut t: List[Int32], mut p: List[Int32]):
@@ -125,8 +142,16 @@ def _present_codes(pair: FnPair, mut t: List[Int32], mut p: List[Int32]):
     p = fn_mapped(pair.pred.codes, pair.p_union)
 
 
+def _labels_rank(q: FnWords) raises:
+    """`labels=` is one-dimensional (`mx_list_labels(labels, "labels")`'s rank rule): checked where the door reads
+    it (`fn_selected` reads the values)."""
+    fn_refuse_rank2(q[FI_LABELS_RANK], q[FI_LABELS_DTYPE], "labels")
+
+
 def _chosen(a: FnWords, q: FnWords, pair: FnPair) raises -> FnClasses:
     """`mx_selected(labels, kind, present)` of the request's `labels=`."""
+    if a[FA_LABELS] != 0:
+        _labels_rank(q)
     return fn_selected(a[FA_LABELS], q[FI_LABELS_DTYPE], q[FI_LABELS_COUNT], pair.kind_text(), pair.present)
 
 
@@ -145,6 +170,24 @@ def _pos_listed(a: FnWords, q: FnWords) raises -> FnClasses:
     return _pos(a, q)
 
 
+def _pos_repr(a: FnWords, q: FnWords) -> String:
+    """`repr(pos_label)` (a warning's words): None, the int, or the str's repr."""
+    if not _pos_given(a, q):
+        return String("None")
+    return _pos(a, q).item_text(0, True)
+
+
+def _avg_repr(avg: Int) -> String:
+    """`repr(average)` of the spellings the warning can see."""
+    if avg == FN_AVG_NONE:
+        return String("None")
+    if avg == FN_AVG_MICRO:
+        return String("'micro'")
+    if avg == FN_AVG_MACRO:
+        return String("'macro'")
+    return String("'weighted'")
+
+
 def _epi_avg(avg: Int) -> Int:
     """`_epi_codes`' AVG (metrics_exp_cls_door.mojo:173-183): 0 per label, 1 micro, 3 weighted, 2 the plain mean."""
     if avg == FN_AVG_NONE:
@@ -156,10 +199,10 @@ def _epi_avg(avg: Int) -> Int:
     return 2
 
 
-def _set_wise(a: FnWords, q: FnWords, pair: FnPair, avg: Int, caller: String, mut warn: Int) raises -> FnClasses:
+def _set_wise(a: FnWords, q: FnWords, pair: FnPair, avg: Int, caller: String, mut out: FnOut) raises -> FnClasses:
     """`_set_wise_labels` (bindings/metrics_exp_cls_door.mojo:191-219; bindings/mcls_classify_door.mojo:502-530 in
-    the same words): 'samples' refused, 'binary' the one positive label, otherwise the chosen labels (a pos_label
-    other than None / 1 warns: FN_WARN_POS_IGNORED). The average's spelling was checked by the schema."""
+    the same words): 'samples' refused, 'binary' the one positive label, otherwise the chosen labels; a pos_label not
+    in (None, 1) warns (UserWarning, its exact words, before the run). The average's spelling was checked."""
     if avg == FN_AVG_SAMPLES:
         raise Error("NotImplementedError: mojolearn " + caller + _SAMPLES)
     if avg == FN_AVG_BINARY:
@@ -176,17 +219,10 @@ def _set_wise(a: FnWords, q: FnWords, pair: FnPair, avg: Int, caller: String, mu
     # `pos_label not in (None, 1)`: True == 1, and a str never equals 1
     var quiet = not _pos_given(a, q) or (a[FA_POS_TEXT] == 0 and q[FI_POS] == 1)
     if not quiet:
-        warn |= FN_WARN_POS_IGNORED
+        out.notice(FN_NOTICE_USER, "Note that pos_label (set to " + _pos_repr(a, q) + ") is ignored when average != "
+                   + "'binary' (got " + _avg_repr(avg) + "). You may use labels=[pos_label] to specify a single "
+                   + "positive class.")
     return _chosen(a, q, pair)
-
-
-def _per_label(a: FnWords, s: Int, slot: Int, k: Int, dtype: Int) -> Int:
-    """An entry-sized per-label output (k values of `dtype`) at address `slot`, its shape answered as output `s`;
-    its data address (0 when the call does not ask for it)."""
-    if a[slot] == 0:
-        return 0
-    fn_shape(a, s, k, 0, 0, dtype)
-    return fn_sized(a[slot], k, 4 if dtype == MEMBER_F32 or dtype == MEMBER_I32 else 8)
 
 
 def _beta(f: FnFloats) raises -> Float64:
@@ -203,17 +239,70 @@ def _fmode(fb: Float64) -> Int:
     return 0 if (fb - fb) != (fb - fb) else (1 if fb == 0 else 2)
 
 
+def _prf_warn(bad: Int, which: Int, mut out: FnOut):
+    """`_prf_warn(bad, warn_for, zero_division)` (metrics_exp_cls_door.mojo:232-241) for a str zero_division: one
+    UndefinedMetricWarning per bit of `bad` that `which` (bits 1 precision, 2 recall, 4 f-score: warn_for) names,
+    in that order."""
+    var names: List[String] = ["Precision", "Recall", "F-score"]
+    for i in range(3):  # small-loop(3: the three metric names): fixed
+        var bit = 1 << i
+        if (bad & bit) != 0 and (which & bit) != 0:
+            out.notice(FN_NOTICE_UNDEFINED_METRIC, names[i] + _ILL_TAIL)
+
+
+def _warn_for(a: FnWords, q: FnWords) -> Int:
+    """`py_contains(warn_for, name)` for 'precision' (bit 1), 'recall' (2), 'f-score' (4) (metrics_exp_cls_door.mojo
+    :239) over warn_for's lent text (FA_WARN_FOR, its bytes in FI_CAP1): a list of str (MOJOLEARN_VALUE_TEXTS: its
+    items joined by "\\x1f") tests each item for equality; one str tests a substring, as Python's `in` on a str. Not
+    given: the default ("precision", "recall", "f-score"), all three. Once per call (a few bytes)."""
+    var at = a[FA_WARN_FOR]
+    var length = q[FI_CAP1]
+    if at == 0:
+        return 7
+    var text = FnClasses(True)
+    text.append_text(at, length)
+    var value = text.item_text(0, False)
+    var names: List[String] = ["precision", "recall", "f-score"]
+    var mask = 0
+    var listed = value.find("\x1f") >= 0
+    var items = value.split("\x1f")
+    for i in range(3):  # small-loop(3: the three metric names): fixed
+        var hit = False
+        if listed:
+            for j in range(len(items)):  # small-loop(warn_for's few items)
+                if String(items[j]) == names[i]:
+                    hit = True
+        else:
+            hit = value.find(names[i]) >= 0
+        if hit:
+            mask |= 1 << i
+    return mask
+
+
+def _pr_outputs(mut out: FnOut, head: _Head, at: Int, avg: Int, names: List[String], arrays: List[Int]):
+    """The averaged values of one set-wise epilogue (head words at `at`) as floats, when average is not None (the
+    per-label arrays were written in place)."""
+    if avg == FN_AVG_NONE:
+        return
+    for i in range(len(names)):  # small-loop(at most 3: precision, recall, F)
+        out.f64(names[i], head.f64(at + 2 + 2 * i))
+    _ = len(arrays)
+
+
 # ---- precision_recall_fscore_support / fbeta_score (metrics_exp_cls_door.mojo:253-282)
 
 
 def _prfs(a: FnWords, q: FnWords, f: FnFloats, fbeta_only: Bool) raises -> Int:
+    """precision_recall_fscore_support: (precision, recall, fbeta_score, support) per label with average=None (four
+    arrays; support int64, float64 with sample_weight), else three floats and Python's None for support (no field);
+    fbeta_score its F alone. warn_for: its default only (the schema refuses another value in words)."""
     var caller = String("precision_recall_fscore_support")
     var fb = _beta(f)
     var zd = fn_zero_division(f, True, _ZD_TEXT)
     var pair = _pair(a, q, caller)
     var avg = q[FI_AVERAGE]
-    var warn = 0
-    var chosen = _set_wise(a, q, pair, avg, caller, warn)
+    var out = FnOut()
+    var chosen = _set_wise(a, q, pair, avg, caller, out)
     var rank = List[Int32]()
     var order = fn_order(chosen, pair.present, rank)
     var t = List[Int32]()
@@ -227,35 +316,29 @@ def _prfs(a: FnWords, q: FnWords, f: FnFloats, fbeta_only: Bool) raises -> Int:
     var a3 = 0
     if avg == FN_AVG_NONE:
         if fbeta_only:
-            a2 = _per_label(a, 0, FA_OUT4, k, MEMBER_F64)
+            a2 = out.vector("score", MEMBER_F64, k)
         else:
-            a0 = _per_label(a, 0, FA_OUT4, k, MEMBER_F64)
-            a1 = _per_label(a, 1, FA_OUT5, k, MEMBER_F64)
-            a2 = _per_label(a, 2, FA_OUT6, k, MEMBER_F64)
-            a3 = _per_label(a, 3, FA_OUT7, k, MEMBER_F64 if weighted else MEMBER_I64)
+            a0 = out.vector("precision", MEMBER_F64, k)
+            a1 = out.vector("recall", MEMBER_F64, k)
+            a2 = out.vector("fbeta_score", MEMBER_F64, k)
+            a3 = out.vector("support", MEMBER_F64 if weighted else MEMBER_I64, k)
     var head = _Head()
     _run(a, q, CLS_PRFS, t, p, pair.w, order.count(), k, _epi_avg(avg), zd, _fmode(fb), fb * fb, 0, head, a0, a1, a2,
          a3)
     if fn_zd_warns(f):
-        # warn_for: fbeta_score's ("f-score",); precision_recall_fscore_support's default (all three; the schema
-        # serves only that default)
-        var bad = head.i32(0)
-        warn |= (bad & 4) if fbeta_only else (bad & 7)
+        # warn_for: fbeta_score's ("f-score",); precision_recall_fscore_support's given one (`_warn_for`)
+        _prf_warn(head.i32(0), 4 if fbeta_only else _warn_for(a, q), out)
     if avg != FN_AVG_NONE:
         if fbeta_only:
-            fn_scalar(a, FA_OUT0, head.f64(6))
+            out.f64("score", head.f64(6))
         else:
-            fn_scalar(a, FA_OUT0, head.f64(2))
-            fn_scalar(a, FA_OUT1, head.f64(4))
-            fn_scalar(a, FA_OUT2, head.f64(6))
-    return warn
+            out.f64("precision", head.f64(2))
+            out.f64("recall", head.f64(4))
+            out.f64("fbeta_score", head.f64(6))
+    return out.mint()
 
 
 # ---- jaccard_score (metrics_exp_cls_door.mojo:285-307)
-
-#: "Jaccard is ill-defined and being set to 0.0 in labels with no true or predicted samples. Use `zero_division`
-#: parameter to control this behavior."
-comptime FN_WARN_JACCARD = 1
 
 
 def _jaccard(a: FnWords, q: FnWords, f: FnFloats) raises -> Int:
@@ -263,8 +346,8 @@ def _jaccard(a: FnWords, q: FnWords, f: FnFloats) raises -> Int:
     var zd = fn_zero_division(f, True, _ZD_TEXT)
     var pair = _pair(a, q, caller)
     var avg = q[FI_AVERAGE]
-    var warn = 0
-    var chosen = _set_wise(a, q, pair, avg, caller, warn)
+    var out = FnOut()
+    var chosen = _set_wise(a, q, pair, avg, caller, out)
     var k = chosen.count()
     var rank = List[Int32]()
     var order = fn_order(chosen, pair.present, rank)
@@ -273,20 +356,18 @@ def _jaccard(a: FnWords, q: FnWords, f: FnFloats) raises -> Int:
     fn_pair_codes(pair, rank, t, p)
     var scores = 0
     if avg == FN_AVG_NONE:
-        scores = _per_label(a, 0, FA_OUT4, k, MEMBER_F64)
+        scores = out.vector("score", MEMBER_F64, k)
     var head = _Head()
     _run(a, q, CLS_JACCARD, t, p, pair.w, order.count(), k, _epi_avg(avg), zd, 0, 0.0, 0, head, scores, 0, 0, 0)
     if head.i32(0) != 0 and fn_zd_warns(f):
-        warn |= FN_WARN_JACCARD
+        out.notice(FN_NOTICE_UNDEFINED_METRIC, "Jaccard is ill-defined and being set to 0.0 in labels with no true "
+                   + "or predicted samples. Use `zero_division` parameter to control this behavior.")
     if avg != FN_AVG_NONE:
-        fn_scalar(a, FA_OUT0, head.f64(2))
-    return warn
+        out.f64("score", head.f64(2))
+    return out.mint()
 
 
 # ---- balanced_accuracy_score, matthews_corrcoef, hamming_loss, zero_one_loss (metrics_exp_cls_door.mojo:310-393)
-
-#: "y_pred contains classes not in y_true" (UserWarning)
-comptime FN_WARN_PRED_CLASSES = 1
 
 
 def _present_run(a: FnWords, q: FnWords, caller: String, program: Int, zd: Int,
@@ -305,8 +386,11 @@ def _present_run(a: FnWords, q: FnWords, caller: String, program: Int, zd: Int,
 def _balanced(a: FnWords, q: FnWords) raises -> Int:
     var head = _Head()
     var got = _present_run(a, q, "balanced_accuracy_score", CLS_BALANCED, 1 if q[FI_FORM] != 0 else 0, head)
-    fn_scalar(a, FA_OUT0, head.f64(2))
-    return FN_WARN_PRED_CLASSES if head.i32(1) != got[1] else 0
+    var out = FnOut()
+    if head.i32(1) != got[1]:
+        out.notice(FN_NOTICE_USER, "y_pred contains classes not in y_true")
+    out.f64("score", head.f64(2))
+    return out.mint()
 
 
 def _matthews(a: FnWords, q: FnWords) raises -> Int:
@@ -328,19 +412,20 @@ def _hamming(a: FnWords, q: FnWords) raises -> Int:
 
 
 def _zero_one(a: FnWords, q: FnWords) raises -> Int:
-    """normalize (FI_FORM; a bool only: the schema). normalize=False answers the misclassified count: an integer
-    (Python's int) unweighted, the weighted sum otherwise; both as the binary64 scalar."""
+    """normalize (FI_FORM; a bool only: the schema). normalize=False answers the misclassified count: Python's int
+    unweighted (an I64 field), the weighted sum otherwise (a float)."""
     var head = _Head()
     var weighted = _present_run(a, q, "zero_one_loss", CLS_COUNT, 0, head)[0]
+    var out = FnOut()
     if q[FI_FORM] != 0:
         if head.i32(0) != 0:
             raise Error("ZeroDivisionError: " + ("float division by zero" if weighted else "division by zero"))
-        fn_scalar(a, FA_OUT0, head.f64(6))
+        out.f64("loss", head.f64(6))
     elif weighted:
-        fn_scalar(a, FA_OUT0, head.f64(4))
+        out.f64("loss", head.f64(4))
     else:
-        fn_scalar(a, FA_OUT0, Float64(head.i32(10)))
-    return 0
+        out.i64("loss", head.i32(10))
+    return out.mint()
 
 
 # ---- multilabel_confusion_matrix (metrics_exp_cls_door.mojo:339-356)
@@ -358,28 +443,20 @@ def _mlcm(a: FnWords, q: FnWords) raises -> Int:
     var t = List[Int32]()
     var p = List[Int32]()
     fn_pair_codes(pair, rank, t, p)
-    var weighted = pair.w != 0
-    var matrix = 0
-    if a[FA_OUT4] != 0:
-        fn_shape(a, 0, k, 2, 2, MEMBER_F64 if weighted else MEMBER_I64)
-        matrix = fn_sized(a[FA_OUT4], 4 * k, 8)
+    var out = FnOut()
+    var matrix = out.cube("matrix", MEMBER_F64 if pair.w != 0 else MEMBER_I64, k, 2, 2)
     var head = _Head()
     _run(a, q, CLS_MLCM, t, p, pair.w, order.count(), k, 0, 0, 0, 0.0, 0, head, matrix, 0, 0, 0)
-    return 0
+    return out.mint()
 
 
 # ---- cohen_kappa_score (metrics_exp_cls_door.mojo:403-442)
 
-#: "`y2` contains no labels that are present in both `y1` and `labels`." (UndefinedMetricWarning; the answer is
-#: replace_undefined_by)
-comptime FN_WARN_KAPPA_NO_COMMON = 1
-#: "`y1`, `y2` and `labels` have only one label in common." (UndefinedMetricWarning; replace_undefined_by)
-comptime FN_WARN_KAPPA_ONE_COMMON = 2
-
 
 def _kappa(a: FnWords, q: FnWords, f: FnFloats) raises -> Int:
     """weights (FI_CHOICE: 0 None, 1 'linear', 2 'quadratic'; the schema refused other values in the door's words
-    before any label is read), replace_undefined_by (FF_PARAM, a number)."""
+    before any label is read), replace_undefined_by (FF_PARAM, a number: Python returns the object given, so a C
+    caller's number comes back as a float)."""
     var wm = q[FI_CHOICE]
     var pair = _pair(a, q, "cohen_kappa_score")
     var chosen = _chosen(a, q, pair)
@@ -402,37 +479,32 @@ def _kappa(a: FnWords, q: FnWords, f: FnFloats) raises -> Int:
     var head = _Head()
     _run(a, q, CLS_KAPPA, t, p, pair.w, k, k, 0, 0, 0, 0.0, wm, head, 0, 0, 0, 0)
     var flags = head.i32(0)
+    var out = FnOut()
     if flags & 1:
-        fn_scalar(a, FA_OUT0, f[FF_PARAM])
-        return FN_WARN_KAPPA_NO_COMMON
-    if flags & 2:
-        fn_scalar(a, FA_OUT0, f[FF_PARAM])
-        return FN_WARN_KAPPA_ONE_COMMON
-    fn_scalar(a, FA_OUT0, head.f64(2))
-    return 0
+        out.notice(FN_NOTICE_UNDEFINED_METRIC, "`y2` contains no labels that are present in both `y1` and `labels`.")
+        out.f64("score", f[FF_PARAM])
+    elif flags & 2:
+        out.notice(FN_NOTICE_UNDEFINED_METRIC, "`y1`, `y2` and `labels` have only one label in common.")
+        out.f64("score", f[FF_PARAM])
+    else:
+        out.f64("score", head.f64(2))
+    return out.mint()
 
 
 # ---- class_likelihood_ratios (metrics_exp_cls_door.mojo:453-517)
 
-#: "No samples of the positive class are present in `y_true`." (both answers NaN)
-comptime FN_WARN_CLR_NO_POSITIVE = 1
-#: "`positive_likelihood_ratio` is ill-defined and set to `np.nan`." (LR+ is replace_undefined_by)
-comptime FN_WARN_CLR_POS = 2
-#: "`negative_likelihood_ratio` is ill-defined and set to `np.nan`." (LR- is replace_undefined_by)
-comptime FN_WARN_CLR_NEG = 4
-
 
 def _likelihood_ratios(a: FnWords, q: FnWords, f: FnFloats) raises -> Int:
-    """replace_undefined_by (FF_PARAM, a number: np.nan or 1.0, the replacement of both ratios; a dict is refused by
-    the schema in words naming the owed dict reading); the door's "replace_undefined_by must be np.nan, 1.0 or a
-    dict" for any other number is checked here, after the pair, in the door's order."""
+    """replace_undefined_by: a number (FF_PARAM: np.nan or 1.0, the replacement of both ratios), or a dict
+    {'LR+': v1, 'LR-': v2} (owed: THE ONE LIST "a DICT value lent with its keys", refused in words by the schema);
+    the door's "replace_undefined_by must be np.nan, 1.0 or a dict" for any other number is checked here, after the
+    pair, in the door's order."""
     var pair = _pair(a, q, "class_likelihood_ratios")
     if pair.present.count() > 2:
         raise Error("class_likelihood_ratios only supports binary classification problems, "
                     + "got targets of type: multiclass")
-    var r_pos = f[FF_PARAM]
-    var r_neg = f[FF_PARAM]
-    if not (r_pos != r_pos or r_pos == 1.0):
+    var r = f[FF_PARAM]
+    if not (r != r or r == 1.0):
         raise Error("replace_undefined_by must be np.nan, 1.0 or a dict")
     var chosen = _chosen(a, q, pair)
     if chosen.count() == 1:
@@ -450,88 +522,86 @@ def _likelihood_ratios(a: FnWords, q: FnWords, f: FnFloats) raises -> Int:
     var head = _Head()
     _run(a, q, CLS_CLR, t, p, pair.w, k, k, 0, 0, 0, 0.0, 0, head, 0, 0, 0, 0)
     var flags = head.i32(0)
+    var out = FnOut()
     if flags & 1:
-        fn_scalar(a, FA_OUT0, _NAN)
-        fn_scalar(a, FA_OUT1, _NAN)
-        return FN_WARN_CLR_NO_POSITIVE
-    var warn = 0
+        out.notice(FN_NOTICE_UNDEFINED_METRIC, "No samples of the positive class are present in `y_true`.")
+        out.f64("positive_likelihood_ratio", _NAN)
+        out.f64("negative_likelihood_ratio", _NAN)
+        return out.mint()
     var lr_pos = head.f64(2)
     var lr_neg = head.f64(4)
     if flags & 2:
-        warn |= FN_WARN_CLR_POS
-        lr_pos = r_pos
+        out.notice(FN_NOTICE_UNDEFINED_METRIC, "`positive_likelihood_ratio` is ill-defined and set to `np.nan`.")
+        lr_pos = r
     if flags & 4:
-        warn |= FN_WARN_CLR_NEG
-        lr_neg = r_neg
-    fn_scalar(a, FA_OUT0, lr_pos)
-    fn_scalar(a, FA_OUT1, lr_neg)
-    return warn
+        out.notice(FN_NOTICE_UNDEFINED_METRIC, "`negative_likelihood_ratio` is ill-defined and set to `np.nan`.")
+        lr_neg = r
+    out.f64("positive_likelihood_ratio", lr_pos)
+    out.f64("negative_likelihood_ratio", lr_neg)
+    return out.mint()
 
 
-# ---- classification_report (metrics_exp_cls_door.mojo:531-633), output_dict=True
+# ---- classification_report (metrics_exp_cls_door.mojo:531-633)
 
-#: The report's warnings: `_prf_warn` of the per-label values (bits 0-2), of the accuracy / micro avg row (bits 3-5),
-#: of the macro avg row (bits 6-8) and of the weighted avg row (bits 9-11), each (precision, recall, F-score).
-comptime FN_REPORT_SHIFT_MICRO = 3
-comptime FN_REPORT_SHIFT_MACRO = 6
-comptime FN_REPORT_SHIFT_WEIGHTED = 9
+
+def _report_row(name: String, width: Int, p: Float64, r: Float64, f: Float64, support: String, digits: Int) -> String:
+    """`"{:>{width}s}  {:>9.{digits}f} {:>9.{digits}f} {:>9.{digits}f} {:>9}\\n".format(name, p, r, f, support)`."""
+    return (fn_rjust(name, width) + "  " + fn_rjust(fn_py_fixed(p, digits), 9) + " "
+            + fn_rjust(fn_py_fixed(r, digits), 9) + " " + fn_rjust(fn_py_fixed(f, digits), 9) + " "
+            + fn_rjust(support, 9) + "\n")
 
 
 def _report(a: FnWords, q: FnWords, f: FnFloats) raises -> Int:
-    """Outputs: precision / recall / f1-score / support per row label (entry-sized 0-3, FA_OUT4 .. FA_OUT7), the row
-    names (TEXT, entry-sized 4, FA_OUT8: target_names, or str(label)), accuracy (entry-sized 5, FA_OUT2: one value,
-    or none when labels leave out a present label), micro avg (entry-sized 6, FA_OUT3: precision, recall, f1-score,
-    support; only when there is no accuracy row), macro avg and weighted avg (entry-sized 7 / 8, FA_OUT0 / FA_OUT1:
-    four values each).
-    The support total of the average rows is the integer count (unweighted) or the weight total, as binary64."""
-    if q[FI_FORM] == 0:
-        raise Error("NotImplementedError: mojolearn core C API: classification_report(output_dict=False) answers "
-                    + "formatted text, which the C library does not serve yet (owed: p3-f1b-RESULT.md SHARED NEED "
-                    + "S8, a TEXT output, and the report's formatting in core); pass output_dict=True for the same "
-                    + "values as named fields")
+    """classification_report, in the door's order: both sides encoded (`mx_resident_lab`), labels and target_names
+    read (flattened: their refusals come later, at `mx_selected`), target_names' count, zero_division, the pair
+    (lengths, kind, INT32 bound, weights), the chosen labels (`_set_wise_labels(None, labels, 1)`: the labels'
+    refusals), one program. output_dict=True (FI_FORM 1): the dict's values as fields: precision / recall /
+    f1_score / support per row label, row_names (TEXT: target_names as str, or str(label)), accuracy (when every
+    present label is chosen), micro_avg (otherwise), macro_avg, weighted_avg (precision, recall, f1-score) and
+    support_total (the average rows' support: Python's int unweighted, a float weighted). output_dict=False
+    (Python's default): the TEXT field "report", formatted exactly as the door's str.format calls format it."""
     var caller = String("precision_recall_fscore_support")
-    fn_refuse_multilabel(q[FI_TRUE_COLS], "y_true", caller)
-    fn_refuse_multilabel(q[FI_PRED_COLS], "y_pred", caller)
-    # the door encodes both sides first (`mx_resident_lab`), then reads labels / target_names
-    var pair = fn_pair(a[FA_TRUE], q[FI_TRUE_DTYPE], a[FA_PRED], q[FI_PRED_DTYPE], q[FI_N], 0, caller)
+    var n = q[FI_N]
+    # `metric_resident_labels` / `mx_resident_lab` (mx_encode: its rank rule, no multilabel refusal), both sides
+    var t0 = _side(a, q, True)
+    var p0 = _side(a, q, False)
     var labels_given = a[FA_LABELS] != 0
-    var chosen_raw = pair.present.copy()
-    if labels_given:
-        chosen_raw = fn_given_labels(a[FA_LABELS], q[FI_LABELS_DTYPE], q[FI_LABELS_COUNT], "labels")
+    var names_given = a[FA_NAMES] != 0
+    # the door flattens a nested labels / target_names (`metric_flatten`); a C caller gives them as one vector of
+    # values (flattened before the call, as auc's x and y: F1 DOUBT 8), refused in words otherwise
+    if labels_given and q[FI_LABELS_RANK] == 2 and q[FI_LABELS_DTYPE] != MEMBER_LABELS_TEXT:
+        raise Error("TypeError: mojolearn core C API: classification_report(): labels is given as one vector of "
+                    + "labels (Python flattens a nested labels; flatten it before the call)")
+    if names_given and q[FI_NAMES_RANK] == 2 and q[FI_NAMES_DTYPE] != MEMBER_LABELS_TEXT:
+        raise Error("TypeError: mojolearn core C API: classification_report(): target_names is given as one vector "
+                    + "(Python flattens a nested target_names; flatten it before the call)")
+    var chosen_count = q[FI_LABELS_COUNT] if labels_given else -1
+    if names_given:
+        # `metric_flatten(target_names)` then `len(target_names) != len(chosen)` (the chosen labels are still the
+        # flattened list: its refusals come at `mx_selected` below; the present count when labels is None)
+        var chosen_n = chosen_count
+        if not labels_given:
+            chosen_n = fn_union_count(t0, p0)
+        if q[FI_NAMES_COUNT] != chosen_n:
+            raise Error("Number of classes, " + String(chosen_n) + ", does not match size of target_names, "
+                        + String(q[FI_NAMES_COUNT]) + ". Try specifying the labels parameter")
+    var zd = fn_zero_division(f, True, _ZD_TEXT)
+    var pair = fn_pair_of(t0^, p0^, a[FA_WEIGHTS], caller)
+    var out = FnOut()
+    # `_set_wise_labels(pair, None, chosen, 1, ...)`: pos_label 1 never warns; labels read (their refusals) here
+    var sel = fn_selected(a[FA_LABELS], q[FI_LABELS_DTYPE], q[FI_LABELS_COUNT], pair.kind_text(), pair.present)
     var micro_is_accuracy = True
     if labels_given:
-        # `set(chosen).issuperset(present)`: every present label is among the chosen ones (a str never equals an int)
+        # `set(chosen).issuperset(present)` over the (now admitted) chosen labels
         var count = 0
-        if chosen_raw.text == pair.present.text:
+        if sel.text == pair.present.text:
             var seen = List[Bool](length=max(pair.present.count(), 1), fill=False)
-            for j in range(chosen_raw.count()):  # small-loop(the chosen labels: their places among the present)
-                var at = pair.present.find(chosen_raw, j)
+            for j in range(sel.count()):  # small-loop(the chosen labels: their places among the present)
+                var at = pair.present.find(sel, j)
                 if at >= 0 and not seen[at]:
                     seen[at] = True
                     count += 1
         micro_is_accuracy = count == pair.present.count()
-    var names = FnClasses(True)
-    if a[FA_NAMES] != 0:
-        # `mx_str_list(target_names)`: TEXT values as given, numbers as str(number)
-        if q[FI_NAMES_DTYPE] == MEMBER_LABELS_TEXT:
-            names = fn_text_values(a[FA_NAMES], q[FI_NAMES_COUNT])
-        else:
-            var given = fn_given_labels(a[FA_NAMES], q[FI_NAMES_DTYPE], q[FI_NAMES_COUNT], "target_names")
-            for i in range(given.count()):  # small-loop(the caller's target names)
-                var s = given.item_text(i, False)
-                names.append_text(Int(s.unsafe_ptr()), s.byte_length())
-                _ = s^
-        if names.count() != chosen_raw.count():
-            raise Error("Number of classes, " + String(chosen_raw.count()) + ", does not match size of target_names, "
-                        + String(names.count()) + ". Try specifying the labels parameter")
-    var zd = fn_zero_division(f, True, _ZD_TEXT)
-    if a[FA_WEIGHTS] != 0:
-        # the pair's weights (`mx_resident_pair_of` -> `mx_pair_encoded`: refused after the encoding), the same
-        # labels: no second encoding
-        reg_check_weights(a[FA_WEIGHTS], q[FI_N], caller)
-        pair.w = a[FA_WEIGHTS]
-    var warn = 0
-    var sel = fn_selected(a[FA_LABELS], q[FI_LABELS_DTYPE], q[FI_LABELS_COUNT], pair.kind_text(), pair.present)
     var rank = List[Int32]()
     var order = fn_order(sel, pair.present, rank)
     var t = List[Int32]()
@@ -539,83 +609,135 @@ def _report(a: FnWords, q: FnWords, f: FnFloats) raises -> Int:
     fn_pair_codes(pair, rank, t, p)
     var k = sel.count()
     var weighted = pair.w != 0
-    if a[FA_NAMES] == 0:
+    # the rows' keys: `mx_str_list(target_names)` (TEXT values as given, numbers as str(number)), else str(label)
+    var names = FnClasses(True)
+    if names_given:
+        if q[FI_NAMES_DTYPE] == MEMBER_LABELS_TEXT:
+            names = fn_text_values(a[FA_NAMES], q[FI_NAMES_COUNT])
+        elif q[FI_NAMES_DTYPE] == MEMBER_F32 or q[FI_NAMES_DTYPE] == MEMBER_F64:
+            # str(v) of `metric_flatten(target_names)`: ndarray.tolist's Python floats (a float32 widened first)
+            for i in range(q[FI_NAMES_COUNT]):  # small-loop(the caller's target names)
+                var v: Float64
+                if q[FI_NAMES_DTYPE] == MEMBER_F32:
+                    v = Float64(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=a[FA_NAMES])[i])
+                else:
+                    v = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=a[FA_NAMES])[i]
+                var s = fn_py_repr(v)
+                names.append_text(Int(s.unsafe_ptr()), s.byte_length())
+                _ = s^
+        else:
+            var given = fn_given_labels(a[FA_NAMES], q[FI_NAMES_DTYPE], q[FI_NAMES_COUNT], "target_names")
+            for i in range(given.count()):  # small-loop(the caller's target names)
+                var s = given.item_text(i, False)
+                names.append_text(Int(s.unsafe_ptr()), s.byte_length())
+                _ = s^
+    else:
         for i in range(k):  # small-loop(the report's row labels: str(label))
             var s = sel.item_text(i, False)
             names.append_text(Int(s.unsafe_ptr()), s.byte_length())
             _ = s^
-    var ap = _per_label(a, 0, FA_OUT4, k, MEMBER_F64)
-    var ar = _per_label(a, 1, FA_OUT5, k, MEMBER_F64)
-    var af = _per_label(a, 2, FA_OUT6, k, MEMBER_F64)
-    var asup = _per_label(a, 3, FA_OUT7, k, MEMBER_F64 if weighted else MEMBER_I64)
+    var text_form = q[FI_FORM] == 0
+    var per = List[Float64](length=max(3 * k, 1), fill=0.0)
+    var sup = List[Float64](length=max(k, 1), fill=0.0)
+    var sup_i = List[Int64](length=max(k, 1), fill=Int64(0))
+    var ap = Int(per.unsafe_ptr())
+    var ar = ap + 8 * k
+    var af = ap + 16 * k
+    var asup = Int(sup.unsafe_ptr()) if weighted else Int(sup_i.unsafe_ptr())
     var head = _Head()
     _run(a, q, CLS_REPORT, t, p, pair.w, order.count(), k, 0, zd, 2, 1.0, 0, head, ap, ar, af, asup)
-    if a[FA_OUT8] != 0:
-        # a TEXT field in the TEXT attribute's form (capi/mojolearn_core.h: rows 1 x cols its byte count, the values
-        # NUL-ended one after the other; SHARED NEED S8)
-        var bytes = fn_sized_text(a[FA_OUT8], names)
-        fn_shape(a, 4, 1, bytes, 0, MEMBER_LABELS_TEXT)
     var warns = fn_zd_warns(f)
+    # `_prf_warn` per label, then the accuracy row's (micro) when it is the accuracy row, then each average row's
     if warns:
-        warn |= head.i32(0) & 7
-    var total = head.f64(32) if weighted else Float64(head.i64(32))
+        # the accuracy row's (micro) warnings come next whether it is printed as accuracy or as 'micro avg'
+        _prf_warn(head.i32(0), 7, out)
+        _prf_warn(head.i32(8), 7, out)
+        _prf_warn(head.i32(16), 7, out)
+        _prf_warn(head.i32(24), 7, out)
+    var total_f = head.f64(32)
+    var total_i = head.i64(32)
+    if not text_form:
+        out.copy_in("precision", MEMBER_F64, ap, k)
+        out.copy_in("recall", MEMBER_F64, ar, k)
+        out.copy_in("f1_score", MEMBER_F64, af, k)
+        out.copy_in("support", MEMBER_F64 if weighted else MEMBER_I64, asup, k)
+        out.text_values("row_names", names.bytes.copy(), names.count())
+        if micro_is_accuracy:
+            out.f64("accuracy", head.f64(10))
+        else:
+            var micro = out.vector("micro_avg", MEMBER_F64, 3)
+            var mp = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=micro)
+            mp[0] = head.f64(10)
+            mp[1] = head.f64(12)
+            mp[2] = head.f64(14)
+        var slots: List[String] = ["macro_avg", "weighted_avg"]
+        for r in range(2):  # small-loop(2: the macro and weighted average rows): fixed
+            var eo = 8 * (r + 2)
+            var row = out.vector(slots[r], MEMBER_F64, 3)
+            var rp = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=row)
+            rp[0] = head.f64(eo + 2)
+            rp[1] = head.f64(eo + 4)
+            rp[2] = head.f64(eo + 6)
+        if weighted:
+            out.f64("support_total", total_f)
+        else:
+            out.i64("support_total", total_i)
+        _ = len(per)
+        _ = len(sup)
+        _ = len(sup_i)
+        return out.mint()
+    # the text (metrics_exp_cls_door.mojo:615-633): width = max(len(names) + [12, digits])
+    var digits = q[FI_K]
+    if digits < 0:
+        raise Error("ValueError: Format specifier missing precision")
+    var width = max(12, digits)
+    for i in range(names.count()):  # small-loop(the report's row names)
+        width = max(width, fn_py_len(names.item_text(i, False)))
+    var total = fn_py_repr(total_f) if weighted else String(total_i)
+    var text = (fn_rjust(String(""), width) + "  " + fn_rjust(String("precision"), 9) + " "
+                + fn_rjust(String("recall"), 9) + " " + fn_rjust(String("f1-score"), 9) + " "
+                + fn_rjust(String("support"), 9) + "\n\n")
+    var pp = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=ap)
+    for i in range(min(k, names.count())):  # small-loop(the report's label rows: zip(names, ...))
+        var s = fn_py_repr(sup[i]) if weighted else String(Int(sup_i[i]))
+        text += _report_row(names.item_text(i, False), width, pp[i], pp[k + i], pp[2 * k + i], s, digits)
+    text += "\n"
     if micro_is_accuracy:
-        if warns:
-            warn |= (head.i32(8) & 7) << FN_REPORT_SHIFT_MICRO
-        if a[FA_OUT2] != 0:
-            fn_shape(a, 5, 1, 0, 0, MEMBER_F64)
-            MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=fn_sized(a[FA_OUT2], 1, 8))[] = head.f64(10)
-        if a[FA_OUT3] != 0:
-            fn_shape(a, 6, 0, 0, 0, MEMBER_F64)
-            _ = fn_sized(a[FA_OUT3], 0, 8)
+        # "{:>{width}s}  {:>9.{digits}} {:>9.{digits}} {:>9.{digits}f} {:>9}\n": "" cut to nothing, padded
+        text += (fn_rjust(String("accuracy"), width) + "  " + fn_rjust(String(""), 9) + " " + fn_rjust(String(""), 9)
+                 + " " + fn_rjust(fn_py_fixed(head.f64(10), digits), 9) + " " + fn_rjust(total, 9) + "\n")
     else:
-        if warns:
-            warn |= (head.i32(8) & 7) << FN_REPORT_SHIFT_MICRO
-        if a[FA_OUT2] != 0:
-            fn_shape(a, 5, 0, 0, 0, MEMBER_F64)
-            _ = fn_sized(a[FA_OUT2], 0, 8)
-        if a[FA_OUT3] != 0:
-            fn_shape(a, 6, 4, 0, 0, MEMBER_F64)
-            var row = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=fn_sized(a[FA_OUT3], 4, 8))
-            row[0] = head.f64(8 + 2)
-            row[1] = head.f64(8 + 4)
-            row[2] = head.f64(8 + 6)
-            row[3] = total
-    var slots: List[Int] = [FA_OUT0, FA_OUT1]
-    var shifts: List[Int] = [FN_REPORT_SHIFT_MACRO, FN_REPORT_SHIFT_WEIGHTED]
-    for r in range(2):  # small-loop(2: the macro and weighted average rows): fixed
-        var eo = 8 * (r + 2)
-        if warns:
-            warn |= (head.i32(eo) & 7) << shifts[r]
-        if a[slots[r]] != 0:
-            fn_shape(a, 7 + r, 4, 0, 0, MEMBER_F64)
-            var row = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=fn_sized(a[slots[r]], 4, 8))
-            row[0] = head.f64(eo + 2)
-            row[1] = head.f64(eo + 4)
-            row[2] = head.f64(eo + 6)
-            row[3] = total
-    return warn
+        text += _report_row(String("micro avg"), width, head.f64(10), head.f64(12), head.f64(14), total, digits)
+    text += _report_row(String("macro avg"), width, head.f64(18), head.f64(20), head.f64(22), total, digits)
+    text += _report_row(String("weighted avg"), width, head.f64(26), head.f64(28), head.f64(30), total, digits)
+    out.text("report", text)
+    _ = len(per)
+    _ = len(sup)
+    _ = len(sup_i)
+    return out.mint()
+
+
+def fn_union_count(t: FnLab, p: FnLab) -> Int:
+    """`len(sorted(set(a) | set(b)))` of two encoded vectors' classes (a str never equals an int)."""
+    if t.classes.text != p.classes.text:
+        return t.classes.count() + p.classes.count()
+    var count = t.classes.count()
+    for j in range(p.classes.count()):  # small-loop(the second side's classes)
+        if t.classes.find(p.classes, j) < 0:
+            count += 1
+    return count
 
 
 # ---- accuracy_score (bindings/mcls_classify_door.mojo:190-253)
 
 
-def fn_i32_pair(a: FnWords, q: FnWords, name_a: String, name_b: String, mut held_a: List[Int32],
-                mut held_b: List[Int32]) raises -> Tuple[Int, Int]:
-    """`_pair_1d(a, b, name_a, name_b, _as_i32_1d)`: both sides' int32 words, each side's checks in turn (the
-    lengths were checked by the call surface in `mc_pair_check`'s words)."""
-    var n = q[FI_N]
-    var ta = fn_i32_labels(a[FA_TRUE], q[FI_TRUE_DTYPE], n, q[FI_TRUE_COLS], name_a, held_a)
-    var pa = fn_i32_labels(a[FA_PRED], q[FI_PRED_DTYPE], n, q[FI_PRED_COLS], name_b, held_b)
-    return (ta, pa)
-
-
 def _accuracy(a: FnWords, q: FnWords) raises -> Int:
     """normalize (FI_FORM; a bool only: the schema). True: the R^2 table's MR_ACCURACY / MR_ACCURACY_WEIGHTED over
-    the raw int32 labels (`metrics_accuracy_two_phase`'s body, core/metrics_entry_table.mojo); False: the COUNT
-    program over the pair's present labels (`accuracy_count`), the integer count (unweighted, Python's int) or the
-    weighted sum, as the binary64 scalar."""
+    the raw int32 labels (`mc_i32_1d` each side, then `_pair_1d`'s length words; `metrics_accuracy_two_phase`'s body,
+    core/metrics_entry_table.mojo): a float; False: the COUNT program over the pair's present labels
+    (`accuracy_count`, `mc_pair`'s words): Python's int unweighted (an I64 field), the weighted sum otherwise."""
     var n = q[FI_N]
+    var out = FnOut()
     if q[FI_FORM] == 0:
         var pair = _pair(a, q, "accuracy_score")
         var t = List[Int32]()
@@ -625,7 +747,7 @@ def _accuracy(a: FnWords, q: FnWords) raises -> Int:
         var weighted = pair.w != 0
         var plan = MetricProgramPlan()
         var s = mc_sums_stages(plan, n, labels, weighted)
-        var out = mc_count_tail(plan, s, labels)
+        var tail = mc_count_tail(plan, s, labels)
         var addresses: List[Int] = [Int(t.unsafe_ptr()), Int(p.unsafe_ptr())]
         var sizes: List[Int] = [n, n]
         if weighted:
@@ -634,19 +756,29 @@ def _accuracy(a: FnWords, q: FnWords) raises -> Int:
         var arena = metric_inputs_run(fn_route(a, q), plan, addresses, sizes)
         _ = len(t)  # copied into the program's arena above
         _ = len(p)
-        fn_scalar(a, FA_OUT0, arena.f64(out + 2) if weighted else Float64(arena.i32(out + 1)))
-        return 0
+        if weighted:
+            out.f64("score", arena.f64(tail + 2))
+        else:
+            out.i64("score", arena.i32(tail + 1))
+        return out.mint()
     var held_t = List[Int32]()
     var held_p = List[Int32]()
-    var words = fn_i32_pair(a, q, "y_true", "y_pred", held_t, held_p)
+    var ta = fn_i32_labels(a[FA_TRUE], q[FI_TRUE_DTYPE], n, fn_label_cols(q[FI_TRUE_COLS], q[FI_TRUE_DTYPE]),
+                           "y_true", held_t)
+    var pa = fn_i32_labels(a[FA_PRED], q[FI_PRED_DTYPE], q[FI_PRED_ROWS],
+                           fn_label_cols(q[FI_PRED_COLS], q[FI_PRED_DTYPE]), "y_pred", held_p)
+    if q[FI_PRED_ROWS] != n:
+        # `mc_pair_check(yt, yp, "y_true", "y_pred")` (bindings/mcls_common_unpack.mojo:747-753)
+        raise Error("mojolearn metrics: y_true has " + String(n) + " entries and y_pred has " + String(q[FI_PRED_ROWS])
+                    + "; they must be the same length")
     var weighted = a[FA_WEIGHTS] != 0
     if weighted:
         reg_check_weights(a[FA_WEIGHTS], n, "accuracy_score")
     var entry = fn_companion(a, FA_R2, "regression default table")
-    var handle = metrics_accuracy_load_run(entry, weighted, words[0], words[1], a[FA_WEIGHTS], n)
+    var handle = metrics_accuracy_load_run(entry, weighted, ta, pa, a[FA_WEIGHTS], n)
     var value = 0.0
     if handle == 0:
-        value = metrics_accuracy_run(entry, weighted, words[0], words[1], a[FA_WEIGHTS], n)
+        value = metrics_accuracy_run(entry, weighted, ta, pa, a[FA_WEIGHTS], n)
     else:
         try:
             value = metrics_accuracy_loaded_run(entry, handle, weighted, n)
@@ -656,8 +788,8 @@ def _accuracy(a: FnWords, q: FnWords) raises -> Int:
         metrics_regression_free_run(entry, handle)
     _ = len(held_t)  # read through its address above
     _ = len(held_p)
-    fn_scalar(a, FA_OUT0, value)
-    return 0
+    out.f64("score", value)
+    return out.mint()
 
 
 # ---- confusion_matrix (bindings/mcls_classify_door.mojo:268-482)
@@ -666,7 +798,7 @@ def _accuracy(a: FnWords, q: FnWords) raises -> Int:
 def _confusion(a: FnWords, q: FnWords) raises -> Int:
     """normalize (FI_CHOICE: 0 None, 1 'true', 2 'pred', 3 'all'; the schema refused other values in the door's
     words). Unweighted: the cluster table's CLUSTER_OP_CONFUSION (int64 counts, or float32 ratios when normalized);
-    weighted: the weighted confusion program (float64). The k x k matrix is entry-sized output 0 (FA_OUT4)."""
+    weighted: the weighted confusion program (float64). The k x k "matrix"."""
     var norm = q[FI_CHOICE]
     var n = q[FI_N]
     var weighted = a[FA_WEIGHTS] != 0
@@ -687,6 +819,7 @@ def _confusion(a: FnWords, q: FnWords) raises -> Int:
     var t = List[Int32]()
     var p = List[Int32]()
     fn_pair_codes(pair, rank, t, p)
+    var out = FnOut()
     if weighted:
         # `_confusion_weighted_run`: mode 1 'all', 2 'true', 3 'pred', 4 none
         var mode = 4 if norm == 0 else (2 if norm == 1 else (3 if norm == 2 else 1))
@@ -699,24 +832,14 @@ def _confusion(a: FnWords, q: FnWords) raises -> Int:
         var arena = metric_inputs_run(fn_route(a, q), plan, addresses, sizes)
         _ = len(t)  # copied into the program's arena above
         _ = len(p)
-        if a[FA_OUT4] != 0:
-            fn_shape(a, 0, k, k, 0, MEMBER_F64)
-            var dst = fn_sized(a[FA_OUT4], k * k, 8)
-            if k > 0:
-                unsafe_memcpy(dest=MutPointer[UInt32, MutUntrackedOrigin](unsafe_from_address=dst),
-                              src=MutPointer[UInt32, MutUntrackedOrigin](unsafe_from_address=arena.base() + 4 * got[1]),
-                              count=2 * k * k)
-        return 0
+        var dst = out.matrix("matrix", MEMBER_F64, k, k)
+        if k > 0:
+            unsafe_memcpy(dest=MutPointer[UInt32, MutUntrackedOrigin](unsafe_from_address=dst),
+                          src=MutPointer[UInt32, MutUntrackedOrigin](unsafe_from_address=arena.base() + 4 * got[1]),
+                          count=2 * k * k)
+        return out.mint()
     var entry = fn_companion(a, FA_CLUSTER, "cluster label-pair table")
-    var dtype = MEMBER_I64 if norm == 0 else MEMBER_F32
-    var held = List[UInt8]()
-    var ra: Int
-    if a[FA_OUT4] != 0:
-        fn_shape(a, 0, k, k, 0, dtype)
-        ra = fn_sized(a[FA_OUT4], k * k, 8 if norm == 0 else 4)
-    else:
-        held = List[UInt8](length=max(k * k * 8, 8), fill=UInt8(0))
-        ra = Int(held.unsafe_ptr())
+    var ra = out.matrix("matrix", MEMBER_I64 if norm == 0 else MEMBER_F32, k, k)
     var ta = Int(t.unsafe_ptr())
     var pa = Int(p.unsafe_ptr())
     var handle = cluster_load_run(entry, CLUSTER_OP_CONFUSION, ta, pa, n, k, norm, ra, 0)
@@ -731,16 +854,10 @@ def _confusion(a: FnWords, q: FnWords) raises -> Int:
         cluster_free_run(entry, handle)
     _ = len(t)  # read through its address above
     _ = len(p)
-    _ = len(held)
-    return 0
+    return out.mint()
 
 
 # ---- precision_score / recall_score / f1_score (bindings/mcls_classify_door.mojo:485-734)
-
-#: "{Precision|Recall|F-score} is ill-defined and being set to 0.0 due to zero denominator; use zero_division to
-#: control this behavior." (the unweighted route's words, `_prf_pack`); the weighted route warns with FN_WARN_*
-#: of `_prfs` ("... in labels with no predicted/true samples. ..."): bit 8 marks the unweighted words.
-comptime FN_WARN_PRF_DENOMINATOR = 8
 
 
 def _prf_selected(a: FnWords, q: FnWords, pair: FnPair, binary: Bool, mut positive: Int) raises -> FnClasses:
@@ -767,19 +884,24 @@ def _prf_selected(a: FnWords, q: FnWords, pair: FnPair, binary: Bool, mut positi
 
 
 def _prf(a: FnWords, q: FnWords, f: FnFloats, metric: Int) raises -> Int:
-    """metric 0 precision, 1 recall, 2 F1. average (FI_AVERAGE), zero_division ('warn', 0, 1; np.nan only with
-    sample_weight, as the door's two routes take it). Outputs: the scalar (FA_OUT0) or, average=None, the per-label
-    values (entry-sized 0, FA_OUT4: float32 unweighted, float64 weighted, as the door's two routes answer)."""
+    """metric 0 precision, 1 recall, 2 F1, on the door's two routes (sample_weight decides, as `_prf` decides): each
+    route's checks in its own order and words (the schema accepts any average and zero_division and marks the ones
+    no spelling takes: FF_PARAM2 1.0 for average, FF_ZD_NUMBER 2.0 for zero_division). "score": a float, or with
+    average=None the per-label array (float32 unweighted, float64 weighted, as the two routes answer)."""
     var avg = q[FI_AVERAGE]
     var n = q[FI_N]
-    var names: List[String] = ["Precision", "Recall", "F-score"]
+    var avg_other = f[FF_PARAM2] != 0.0
+    var out = FnOut()
     if a[FA_WEIGHTS] != 0:
-        # `_prf_weighted`: precision_recall_fscore_support(beta=1.0, warn_for=(names[metric],), ...)[metric]
+        # `_prf_weighted`: `_zero_division_value` first, then `mc_pair`, then `_set_wise_labels` (its average words)
         var caller = String("precision_recall_fscore_support")
+        if f[FF_ZD_NUMBER] == _ZD_OTHER:
+            raise Error(_ZD_TEXT)
         var zd = fn_zero_division(f, True, _ZD_TEXT)
         var pair = _pair(a, q, caller)
-        var warn = 0
-        var chosen = _set_wise(a, q, pair, avg, caller, warn)
+        if avg_other:
+            raise Error(_AVG_TEXT_SET_WISE)
+        var chosen = _set_wise(a, q, pair, avg, caller, out)
         var rank = List[Int32]()
         var order = fn_order(chosen, pair.present, rank)
         var t = List[Int32]()
@@ -788,19 +910,23 @@ def _prf(a: FnWords, q: FnWords, f: FnFloats, metric: Int) raises -> Int:
         var k = chosen.count()
         var arrays: List[Int] = [0, 0, 0]
         if avg == FN_AVG_NONE:
-            arrays[metric] = _per_label(a, 0, FA_OUT4, k, MEMBER_F64)
+            arrays[metric] = out.vector("score", MEMBER_F64, k)
         var head = _Head()
         _run(a, q, CLS_PRFS, t, p, pair.w, order.count(), k, _epi_avg(avg), zd, 2, 1.0, 0, head, arrays[0], arrays[1],
              arrays[2], 0)
         if fn_zd_warns(f):
-            var bit = 1 if metric == 0 else (2 if metric == 1 else 4)
-            warn |= head.i32(0) & bit
+            _prf_warn(head.i32(0), 1 << metric, out)
         if avg != FN_AVG_NONE:
-            fn_scalar(a, FA_OUT0, head.f64(2 + 2 * metric))
-        return warn
-    # `_prf`: the unweighted route (the cluster table's CLUSTER_OP_PRF, float32 words)
+            out.f64("score", head.f64(2 + 2 * metric))
+        return out.mint()
+    # `_prf`: the unweighted route (the cluster table's CLUSTER_OP_PRF, float32 words): average first, then
+    # zero_division, in its words
+    if avg_other:
+        raise Error(_AVG_TEXT_01)
     if avg == FN_AVG_SAMPLES:
         raise Error("NotImplementedError: mojolearn precision_recall_fscore_support" + _SAMPLES)
+    if f[FF_ZD_NUMBER] == _ZD_OTHER:
+        raise Error(_ZD_TEXT_01)
     var warns = fn_zd_warns(f)
     var zero = fn_zero_division(f, False, _ZD_TEXT_01)
     var pair = _route_pair(a, q, "precision_recall_fscore_support", False)
@@ -833,22 +959,21 @@ def _prf(a: FnWords, q: FnWords, f: FnFloats, metric: Int) raises -> Int:
     cluster_free_run(entry, handle)
     _ = len(t)  # read through its address above
     _ = len(p)
-    var warn = 0
     if warns and words[3 * width + metric] != 0:
-        warn = FN_WARN_PRF_DENOMINATOR
+        var names: List[String] = ["Precision", "Recall", "F-score"]
+        out.notice(FN_NOTICE_UNDEFINED_METRIC, names[metric] + " is ill-defined and being set to 0.0 due to zero "
+                   + "denominator; use zero_division to control this behavior.")
     if avg == FN_AVG_NONE:
-        var dst = _per_label(a, 0, FA_OUT4, width, MEMBER_F32)
-        if dst != 0 and width > 0:
-            unsafe_memcpy(dest=MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=dst),
-                          src=words.unsafe_ptr() + metric * width, count=width)
+        out.copy_in("score", MEMBER_F32, Int(words.unsafe_ptr()) + 4 * metric * width, width)
     else:
-        fn_scalar(a, FA_OUT0, Float64(words[metric * width]))
+        out.f64("score", Float64(words[metric * width]))
     _ = len(words)
-    return warn
+    return out.mint()
 
 
 def metrics_fn_cls(op: Int, a: FnWords, q: FnWords, f: FnFloats) raises -> Int:
-    """One classification label metric (module note); answers the result word (its warning bits)."""
+    """One classification label metric (module note); answers the result word: the minted RESULT's handle, or 0
+    (hamming_loss, matthews_corrcoef: the value in `values`)."""
     if op == FN_ACCURACY:
         return _accuracy(a, q)
     if op == FN_CONFUSION:

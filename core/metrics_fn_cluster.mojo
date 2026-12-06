@@ -31,17 +31,20 @@ from core.metrics_exp_common_run import (
     CLU_MAX_CELLS,
 )
 from core.metrics_exp_impl import mexp_cast_i64
-from core.metrics_fn_labels import FnClasses, FnLab, fn_lab, fn_i32_labels, fn_refuse_multilabel, fn_sized
+from core.metrics_fn_labels import (
+    FnClasses, FnLab, fn_lab, fn_i32_labels, fn_refuse_multilabel, fn_label_cols, fn_refuse_rank2,
+)
 from core.metrics_fn_request import (
-    FnWords, FnFloats, fn_route, fn_companion, fn_shape, fn_scalar,
-    FA_TRUE, FA_PRED, FA_OUT0, FA_OUT1, FA_OUT2, FA_OUT4, FA_POS_TEXT,
+    FnWords, FnFloats, fn_route, fn_companion, fn_scalar,
+    FA_TRUE, FA_PRED, FA_OUT0, FA_OUT1, FA_OUT2, FA_POS_TEXT,
     FI_N, FI_TRUE_DTYPE, FI_PRED_DTYPE, FI_FORM, FI_COLS, FI_CHOICE, FI_POS_LENGTH, FI_K, FI_BATCH, FI_D,
-    FI_TRUE_COLS, FI_PRED_COLS,
+    FI_TRUE_COLS, FI_PRED_COLS, FI_PRED_ROWS, FI_PRED_RANK, FI_TRUE_RANK,
     FF_PARAM, FF_PARAM2,
     FN_ADJUSTED_RAND, FN_COMPLETENESS, FN_ENTROPY, FN_FOWLKES_MALLOWS, FN_HCV, FN_HOMOGENEITY, FN_KL_DIVERGENCE,
     FN_MUTUAL_INFO, FN_RAND, FN_SILHOUETTE_SAMPLES, FN_SILHOUETTE_SCORE, FN_TRUSTWORTHINESS, FN_V_MEASURE,
     FN_AMI, FN_CALINSKI, FN_CONTINGENCY, FN_DAVIES, FN_NMI, FN_PAIR_CONFUSION,
 )
+from core.metrics_fn_out import FnOut
 
 
 def _table(a: FnWords) raises -> EntryRef:
@@ -78,8 +81,10 @@ def _cluster_pair(op: Int, a: FnWords, q: FnWords, f: FnFloats) raises -> Int:
         return 0
     var held_t = List[Int32]()
     var held_p = List[Int32]()
-    var t = fn_i32_labels(a[FA_TRUE], q[FI_TRUE_DTYPE], n, q[FI_TRUE_COLS], "labels_true", held_t)
-    var p = fn_i32_labels(a[FA_PRED], q[FI_PRED_DTYPE], n, q[FI_PRED_COLS], "labels_pred", held_p)
+    var t = fn_i32_labels(a[FA_TRUE], q[FI_TRUE_DTYPE], n, fn_label_cols(q[FI_TRUE_COLS], q[FI_TRUE_DTYPE]),
+                          "labels_true", held_t)
+    var p = fn_i32_labels(a[FA_PRED], q[FI_PRED_DTYPE], n, fn_label_cols(q[FI_PRED_COLS], q[FI_PRED_DTYPE]),
+                          "labels_pred", held_p)
     var beta = f[FF_PARAM] if op == FN_V_MEASURE else 1.0
     var entry = _table(a)
     if op == FN_HCV:
@@ -102,7 +107,8 @@ def _entropy(a: FnWords, q: FnWords, f: FnFloats) raises -> Int:
     `log(exp(value), base)` with the pinned binary64 exp and log (checks/numerics.mojo) and their refusals."""
     var n = q[FI_N]
     var held = List[Int32]()
-    var lab = fn_i32_labels(a[FA_TRUE], q[FI_TRUE_DTYPE], n, q[FI_TRUE_COLS], "clustering", held)
+    var lab = fn_i32_labels(a[FA_TRUE], q[FI_TRUE_DTYPE], n, fn_label_cols(q[FI_TRUE_COLS], q[FI_TRUE_DTYPE]),
+                            "clustering", held)
     var words = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=lab)
     var lo = Int(mcls_min_i32(words, n))
     var hi = Int(mcls_max_i32(words, n))
@@ -142,11 +148,17 @@ def _entropy(a: FnWords, q: FnWords, f: FnFloats) raises -> Int:
 
 
 def _kl(a: FnWords, q: FnWords) raises -> Int:
-    """P and Q: float32 vectors (the schema casts integers, refuses float64 in `mc_f32_1d`'s words and scans their
-    finiteness); empty, then negative entries refused here in the door's order."""
+    """P and Q: float32 vectors or (n, 1) columns (`mc_f32_1d(x, name, True)` of an array is the exact-vector loader,
+    bindings/metrics_vector_input_pyapi_unpack.mojo `metric_f32_vector`: any numeric dtype cast to float32, the
+    vector rule, empty refused, finiteness scanned by the schema; audit-p3-f1b: the lane refused float64 in the LIST
+    loader's words and refused a column); then negative entries refused here in the door's order."""
     var n = q[FI_N]
+    if q[FI_TRUE_COLS] > 1:
+        raise Error("mojolearn metrics: P must be 1-D, got shape (" + String(n) + ", " + String(q[FI_TRUE_COLS]) + ")")
     if n == 0:
         raise Error("mojolearn metrics: P is empty")
+    if q[FI_PRED_COLS] > 1:
+        raise Error("mojolearn metrics: Q must be 1-D, got shape (" + String(n) + ", " + String(q[FI_PRED_COLS]) + ")")
     var pa = a[FA_TRUE]
     var qa = a[FA_PRED]
     if Float64(family_min_f32(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=pa), n)) < 0:
@@ -175,12 +187,14 @@ def _silhouette(a: FnWords, q: FnWords, samples: Bool) raises -> Int:
     """X (n x m float32: the schema casts float64 and scans finiteness in the door's words), labels (int32 labels,
     `mc_i32_1d`), metric (the schema's spelling: 'euclidean' / 'l2', folded), sample_size / random_state (the
     schema refuses anything but None), chunksize (FI_K; None packs 40000). silhouette_samples answers the rows'
-    float32 coefficients (FA_OUT4, an array of n), silhouette_score their mean (FA_OUT0)."""
+    float32 coefficients (FA_OUT1, an array of n: the call's dst or its RESULT), silhouette_score their mean
+    (FA_OUT0)."""
     var caller = String("silhouette_samples") if samples else String("silhouette_score")
     var rows = q[FI_N]
     var cols = q[FI_COLS]
     var held = List[Int32]()
-    var lab = fn_i32_labels(a[FA_PRED], q[FI_PRED_DTYPE], rows, q[FI_PRED_COLS], "labels", held)
+    var lab = fn_i32_labels(a[FA_PRED], q[FI_PRED_DTYPE], rows, fn_label_cols(q[FI_PRED_COLS], q[FI_PRED_DTYPE]),
+                            "labels", held)
     # `_labels.encode_labels(lab)`: the signed encoder over the int32 labels (only k is read)
     var store = List[Int32](unsafe_uninit_length=max(rows, 1))
     var mapped = List[Int32](unsafe_uninit_length=max(rows, 1))
@@ -192,7 +206,7 @@ def _silhouette(a: FnWords, q: FnWords, samples: Bool) raises -> Int:
     if chunk < 1:
         raise Error("mojolearn " + caller + ": chunksize must be at least 1, got " + String(chunk))
     var scores = List[Float32]()
-    var sa = a[FA_OUT4]
+    var sa = a[FA_OUT1]
     if sa == 0:
         scores = List[Float32](length=max(rows, 1), fill=Float32(0.0))
         sa = Int(scores.unsafe_ptr())
@@ -241,12 +255,18 @@ def _trustworthiness(a: FnWords, q: FnWords) raises -> Int:
 
 
 def _clusterings(a: FnWords, q: FnWords, caller: String, mut ca: FnLab, mut cb: FnLab) raises:
-    """`_clusterings` (metrics_exp_cluster_door.mojo:102-114): the multilabel refusals, each clustering's classes
-    and codes (`mx_encode`: integer or TEXT labels), in its order (the lengths were checked by the call surface)."""
-    fn_refuse_multilabel(q[FI_TRUE_COLS], "labels_true", caller)
+    """`_clusterings` (metrics_exp_cluster_door.mojo:102-114), in its order: both multilabel refusals, then each
+    clustering's rank rule, classes and codes (`mx_encode`: integer or TEXT labels), then the lengths in its words
+    (audit-p3-f1b: labels_pred has its own row count in FI_PRED_ROWS; the lane refused each side's multilabel shape
+    just before encoding it and left the lengths to the call surface's other words)."""
+    fn_refuse_multilabel(fn_label_cols(q[FI_TRUE_COLS], q[FI_TRUE_DTYPE]), "labels_true", caller)
+    fn_refuse_multilabel(fn_label_cols(q[FI_PRED_COLS], q[FI_PRED_DTYPE]), "labels_pred", caller)
+    fn_refuse_rank2(q[FI_TRUE_RANK], q[FI_TRUE_DTYPE], "labels_true")
     ca = fn_lab(a[FA_TRUE], q[FI_TRUE_DTYPE], q[FI_N], "labels_true")
-    fn_refuse_multilabel(q[FI_PRED_COLS], "labels_pred", caller)
-    cb = fn_lab(a[FA_PRED], q[FI_PRED_DTYPE], q[FI_N], "labels_pred")
+    fn_refuse_rank2(q[FI_PRED_RANK], q[FI_PRED_DTYPE], "labels_pred")
+    cb = fn_lab(a[FA_PRED], q[FI_PRED_DTYPE], q[FI_PRED_ROWS], "labels_pred")
+    if ca.n != cb.n:
+        raise Error("mojolearn " + caller + ": labels_true and labels_pred must have the same length")
 
 
 def _empty_lab() -> FnLab:
@@ -269,8 +289,8 @@ def _cluster_run(a: FnWords, q: FnWords, program: Int, ca: FnLab, cb: FnLab, has
 def _contingency(a: FnWords, q: FnWords, f: FnFloats) raises -> Int:
     """eps: None or a number (FF_PARAM, FF_PARAM2 1.0 when given), sparse (FI_FORM, truthy), dtype (its name lent
     as TEXT at FA_POS_TEXT: 'int64' keeps the counts, 'int32' / 'float64' / 'float32' cast them, any other name
-    keeps the int64 counts, as `contingency_dtype_code`). The ka x kb matrix is entry-sized output 0 (FA_OUT4):
-    binary64 with eps, else the requested dtype."""
+    keeps the int64 counts, as `contingency_dtype_code`). The ka x kb "matrix" of the minted RESULT: binary64 with
+    eps, else the requested dtype."""
     var has_eps = f[FF_PARAM2] != 0.0
     var sparse = q[FI_FORM] != 0
     if has_eps and sparse:
@@ -292,39 +312,31 @@ def _contingency(a: FnWords, q: FnWords, f: FnFloats) raises -> Int:
         var name = FnClasses(True)
         name.append_text(a[FA_POS_TEXT], q[FI_POS_LENGTH])
         code = contingency_dtype_code(name.item_text(0, False))
+    var out = FnOut()
+    if has_eps or code < 0:
+        # the counts (int64), or counts + eps (float64), written in place by the program (the door's own array)
+        var dst = out.matrix("matrix", MEMBER_F64 if has_eps else MEMBER_I64, ka, kb)
+        _cluster_run(a, q, CLU_CONTINGENCY, ca, cb, has_eps, f[FF_PARAM], 0, 0, dst)
+        return out.mint()
     var counts = List[Int64](length=max(cells, 1), fill=Int64(0))
     _cluster_run(a, q, CLU_CONTINGENCY, ca, cb, has_eps, f[FF_PARAM], 0, 0, Int(counts.unsafe_ptr()))
-    if a[FA_OUT4] == 0:
-        return 0
-    if has_eps or code < 0:
-        fn_shape(a, 0, ka, kb, 0, MEMBER_F64 if has_eps else MEMBER_I64)
-        var dst = fn_sized(a[FA_OUT4], cells, 8)
-        if cells > 0:
-            unsafe_memcpy(dest=MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=dst),
-                          src=counts.unsafe_ptr(), count=cells)
-    else:
-        var dtype = MEMBER_I32 if code == 0 else (MEMBER_F64 if code == 1 else MEMBER_F32)
-        fn_shape(a, 0, ka, kb, 0, dtype)
-        var dst = fn_sized(a[FA_OUT4], cells, 8 if code == 1 else 4)
-        mexp_cast_i64(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(counts.unsafe_ptr())), cells,
-                      dst, code)
+    var dtype = MEMBER_I32 if code == 0 else (MEMBER_F64 if code == 1 else MEMBER_F32)
+    var dst = out.matrix("matrix", dtype, ka, kb)
+    mexp_cast_i64(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(counts.unsafe_ptr())), cells,
+                  dst, code)
     _ = len(counts)
-    return 0
+    return out.mint()
 
 
 def _pair_confusion(a: FnWords, q: FnWords) raises -> Int:
-    """The 2 x 2 int64 matrix (entry-sized output 0, FA_OUT4)."""
+    """The 2 x 2 int64 "matrix"."""
     var ca = _empty_lab()
     var cb = _empty_lab()
     _clusterings(a, q, "pair_confusion_matrix", ca, cb)
-    var matrix = List[Int64](length=4, fill=Int64(0))
-    _cluster_run(a, q, CLU_PAIR, ca, cb, False, 0.0, 0, 0, Int(matrix.unsafe_ptr()))
-    if a[FA_OUT4] != 0:
-        fn_shape(a, 0, 2, 2, 0, MEMBER_I64)
-        unsafe_memcpy(dest=MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=fn_sized(a[FA_OUT4], 4, 8)),
-                      src=matrix.unsafe_ptr(), count=4)
-    _ = len(matrix)
-    return 0
+    var out = FnOut()
+    var dst = out.matrix("matrix", MEMBER_I64, 2, 2)
+    _cluster_run(a, q, CLU_PAIR, ca, cb, False, 0.0, 0, 0, dst)
+    return out.mint()
 
 
 def _mutual(a: FnWords, q: FnWords, ami: Bool) raises -> Int:
@@ -351,10 +363,15 @@ def _mutual(a: FnWords, q: FnWords, ami: Bool) raises -> Int:
 
 def _cluster_score(a: FnWords, q: FnWords, db: Bool) raises -> Int:
     """X (n x d float32: cast and scanned by the schema in `_cluster_inputs`' words), labels (`mx_encode`, named
-    "labels"; the row counts checked by the call surface), the label count rule, the program."""
+    "labels": its rank rule, then its classes; audit-p3-f1b: its own row count, refused after the encoding in the
+    door's words, metrics_exp_cluster_door.mojo:322-324), the label count rule, the program."""
     var n = q[FI_N]
     var d = q[FI_COLS]
-    var lab = fn_lab(a[FA_PRED], q[FI_PRED_DTYPE], n, "labels")
+    var caller = String("davies_bouldin_score") if db else String("calinski_harabasz_score")
+    fn_refuse_rank2(q[FI_PRED_RANK], q[FI_PRED_DTYPE], "labels")
+    var lab = fn_lab(a[FA_PRED], q[FI_PRED_DTYPE], q[FI_PRED_ROWS], "labels")
+    if lab.n != n:
+        raise Error("mojolearn " + caller + ": X and labels have different numbers of rows")
     var k = lab.classes.count()
     if not (1 < k and k < n):
         raise Error("Number of labels is " + String(k) + ". Valid values are 2 to n_samples - 1 (inclusive)")
