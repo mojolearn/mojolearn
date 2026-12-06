@@ -477,8 +477,10 @@ static void nbr_index_case(void) {
     OK(mojolearn_member_free(family, state));
     /* pq_bits 2: 2**pq_bits codebook entries need at least that many rows (x_ann/ivf_pq_core.mojo `pq_validate`, the
      * Python class's rule); the default 8 (256 entries) refuses these 6 rows, which is right, so the case gives 2.
-     * Four codes over six points quantize 0 / 1 and 7 / 8 together (code distances may tie): the two nearest are
-     * checked as SETS, {0, 1} for the query 1.0 and {3, 4} for 7.25 */
+     * Four codes over six points quantize neighbours together and the search ranks by CODE distance (no exact
+     * re-rank; ties go to the lower code, DEVIATION 5801), so the k-means split of {0, 1, 3} decides ties there:
+     * checked as sets, the query 1.0's two nearest within rows {0, 1, 2} and the query 7.25's are {3, 4} (7 and 8
+     * share a code or take the two nearest codes; 3 and 20 are farther under any four-code split) */
     const char *pq[5] = {"n_lists", "n_probes", "n_neighbors", "pq_dim", "pq_bits"};
     int64_t pint[5] = {MOJOLEARN_VALUE_INT, MOJOLEARN_VALUE_INT, MOJOLEARN_VALUE_INT, MOJOLEARN_VALUE_INT,
                        MOJOLEARN_VALUE_INT};
@@ -486,9 +488,9 @@ static void nbr_index_case(void) {
     nbr_new(MOJOLEARN_EST_IVFPQINDEX, 5, pq, pint, pvals, NULL, &family, &state);
     OK(nbr_fit(family, state, NULL, MOJOLEARN_DTYPE_F32, 0));
     OK(nbr_search(family, state, 2, dist, ids));
-    CHECK(((ids[0] == 0 && ids[1] == 1) || (ids[0] == 1 && ids[1] == 0))
+    CHECK(ids[0] != ids[1] && ids[0] >= 0 && ids[0] <= 2 && ids[1] >= 0 && ids[1] <= 2
               && ((ids[2] == 3 && ids[3] == 4) || (ids[2] == 4 && ids[3] == 3)),
-          "IVFPQIndex search ids %d %d / %d %d (want {0, 1} / {3, 4})", ids[0], ids[1], ids[2], ids[3]);
+          "IVFPQIndex search ids %d %d / %d %d (want two of {0, 1, 2} / {3, 4})", ids[0], ids[1], ids[2], ids[3]);
     int32_t codes[NBR_N];
     OK(mojolearn_estimator_attribute(MOJOLEARN_EST_IVFPQINDEX, state, "codes_", codes, (int64_t)sizeof codes, -1, &r,
                                      &c, &t));
