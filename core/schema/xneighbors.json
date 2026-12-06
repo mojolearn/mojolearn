@@ -174,10 +174,10 @@
       ],
       "methods": [
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]"], "output": "self"},
-        {"name": "fit_predict", "op": "FIT", "fit_output": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "I64[n]", "c_pending": "AttributeError: fit_predict is not available when novelty=True; use predict on new data", "note": "FILE FIX refused_when {novelty truthy}: a method's availability by a param is the Python pass's (spec 1.99): the C path refuses the method in the door's words until then."},
-        {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "I64[n]", "c_pending": "AttributeError: predict is not available when novelty=False; use fit_predict", "note": "FILE FIX refused_when {novelty falsy}: as fit_predict's."},
-        {"name": "decision_function", "op": "DECISION", "inputs": ["X:F32[n,d]"], "output": "F32[n]"},
-        {"name": "score_samples", "op": "SCORE_SAMPLES", "inputs": ["X:F32[n,d]"], "output": "F32[n]"}
+        {"name": "fit_predict", "op": "FIT", "fit_output": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "I64[n]", "available_when": {"param": "novelty", "truthy": false}, "available_text": "AttributeError: This 'LocalOutlierFactor' has no attribute 'fit_predict'", "note": "C_LIBRARY_PASS3_SPEC.md 2.2 (lane M-XNB): bindings/mojolearn/_neighbors_local_outlier.py:122 `@available_if(lambda self: not self.novelty)`; the refusal is bindings/mojolearn/_mode.py:349 `available_if.__get__`'s words."},
+        {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "I64[n]", "available_when": {"param": "novelty", "truthy": true}, "available_text": "AttributeError: This 'LocalOutlierFactor' has no attribute 'predict'", "note": "bindings/mojolearn/_neighbors_local_outlier.py:181 `@available_if(lambda self: self.novelty)` (lane M-XNB)."},
+        {"name": "decision_function", "op": "DECISION", "inputs": ["X:F32[n,d]"], "output": "F32[n]", "available_when": {"param": "novelty", "truthy": true}, "available_text": "AttributeError: This 'LocalOutlierFactor' has no attribute 'decision_function'", "note": "bindings/mojolearn/_neighbors_local_outlier.py:163 `@available_if(lambda self: self.novelty)` (lane M-XNB: the C path served it with novelty=False, which Python refuses)."},
+        {"name": "score_samples", "op": "SCORE_SAMPLES", "inputs": ["X:F32[n,d]"], "output": "F32[n]", "available_when": {"param": "novelty", "truthy": true}, "available_text": "AttributeError: This 'LocalOutlierFactor' has no attribute 'score_samples'", "note": "bindings/mojolearn/_neighbors_local_outlier.py:144 `@available_if(lambda self: self.novelty)` (lane M-XNB: as decision_function)."}
       ],
       "attributes": [
         {"name": "negative_outlier_factor_", "block": "FAMILY+3", "shape": "[n]", "dtype": "F32", "doc": "Opposite of the local outlier factor of each training row (higher is more normal)."},
@@ -572,15 +572,15 @@
     {
       "name": "LabelPropagation",
       "fit_missing_y": "TypeError: _LabelPropagationBase.fit() missing 1 required positional argument: 'y'",
-      "c_pending": "NotImplementedError: mojolearn core C API: LabelPropagation is not served yet (the unlabeled -1 in y: the core's label encoding passes no -1 code and the member's NEW word 13 names the marker's code; the member reads 14 NEW words, the schema packs 8)",
+      "note": "lane M-XNB (C_LIBRARY_PASS3_SPEC.md 2.1): the member's 14 NEW words (core/xneighbors_member.mojo, LabelPropagation / LabelSpreading) in its SCHEMA FORM: [11] = LP_ALPHA_GIVEN 4 | LP_UNLABELED_CODES 8 (the core's C43 codes, -1 an unlabeled row; NEW derives the clamp weight and alpha's float32 word), [13] -1 (not read in that form), [3] the 'rbf' kernel code 2 (bindings/mojolearn/_neighbors_common.py:38 _KERNELS) for kernel='rbf', [12] the image's dense-proba operation (core/member_route_rows_fam2d.mojo `fam2d_route_words`); [5] the raw-graph switch and [10] the unfused-kNN arm stay 0 (the image's `x_neighbors_classical_graph_normalization` returns 0, MOJOLEARN_XN_UNFUSED_KNN is off by default).",
       "kind": 7,
       "role": "classifier",
       "python": "bindings/mojolearn/_neighbors_label_propagation.py",
       "doc": "Semi-supervised label propagation over a similarity graph.",
       "signature": ["kernel", "*", "gamma", "n_neighbors", "max_iter", "tol", "n_jobs", "numeric_mode", "device"],
-      "words": 8,
+      "words": 14,
       "unlabeled": true,
-      "fixed": {"0": 7.0},
+      "fixed": {"0": 7.0, "11": 12.0, "13": -1.0},
       "params": [
         {
           "name": "kernel",
@@ -588,6 +588,7 @@
           "default": "rbf",
           "pack": {"word": 1},
           "spellings": {"rbf": 0, "knn": 1},
+          "when": [{"if": {"param": "@self", "codes": [0]}, "words": {"3": 2}}],
           "enum_text": "NotImplementedError: {estimator}: kernel={repr} is not implemented ('rbf' or 'knn')",
           "kind_texts": ["NotImplementedError: {estimator}: kernel={repr} is not implemented ('rbf' or 'knn')", "NotImplementedError: {estimator}: kernel={repr} is not implemented ('rbf' or 'knn')", "NotImplementedError: {estimator}: kernel={repr} is not implemented ('rbf' or 'knn')", "", "NotImplementedError: {estimator}: kernel={repr} is not implemented ('rbf' or 'knn')"],
           "stage": "fit_data",
@@ -596,8 +597,8 @@
         },
         {"name": "n_neighbors", "type": "number", "truncate": true, "default": 7, "pack": {"word": 2}, "read_when": {"param": "kernel", "codes": [1]}, "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"], "stage": "fit_data", "value": "int", "doc": "Neighbors of the 'knn' kernel."},
         {"name": "gamma", "type": "number", "default": 20, "pack": {"word": 4}, "read_when": {"param": "kernel", "codes": [0]}, "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"], "stage": "fit_data", "value": "float", "doc": "Coefficient of the 'rbf' kernel."},
-        {"name": "tol", "type": "number", "default": 0.001, "pack": {"word": 5}, "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"], "stage": "fit_data", "value": "float", "doc": "Convergence tolerance."},
-        {"name": "max_iter", "type": "number", "truncate": true, "default": 1000, "pack": {"word": 6}, "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"], "stage": "fit_data", "value": "int", "doc": "Maximum number of iterations."},
+        {"name": "tol", "type": "number", "default": 0.001, "pack": {"word": 8}, "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"], "stage": "fit_data", "value": "float", "doc": "Convergence tolerance."},
+        {"name": "max_iter", "type": "number", "truncate": true, "default": 1000, "pack": {"word": 9}, "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"], "stage": "fit_data", "value": "int", "doc": "Maximum number of iterations."},
         {"name": "n_jobs", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "int|None", "doc": "Accepted for scikit-learn compatibility; ignored."},
         {
           "name": "numeric_mode",
@@ -621,7 +622,7 @@
         }
       ],
       "methods": [
-        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:labels[n]"], "output": "self", "note": "unlabeled_marker -1: a -1 label is an unlabeled row, left unencoded (READER: member_labels passes -1 as code -1 for kinds 7 / 8)"},
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:labels[n]"], "output": "self", "note": "the label -1 is an unlabeled row (the estimator's \"unlabeled\": core/member_labels.mojo `member_labels_encode_unlabeled` gives it the code -1 and counts the other classes; the member's schema form LP_UNLABELED_CODES reads it, lane M-XNB). An all-unlabeled y is refused after the run in the door's words: IndexError: list index out of range."},
         {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "I32[n]", "role": "class_codes"},
         {"name": "predict_proba", "op": "PREDICT_PROBA", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]"},
         {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]", "y:labels[n]", "sample_weight:F32[n]?"], "output": "F64", "score": "accuracy", "note": "member_op_owed: core/xneighbors_member.mojo publishes no MEMBER_OP_SCORE (:43, :200): the member computes accuracy over its predict (scikit-learn's ClassifierMixin.score, sample_weight optional) before the C path serves it"}
@@ -632,20 +633,21 @@
         {"name": "label_distributions_", "block": "FAMILY+1", "shape": "[n,c]", "dtype": "F32", "doc": "Class distribution of each training row."},
         {"name": "transduction_", "block": "FAMILY+2", "codes_as_labels": true, "shape": "[n]", "dtype": "labels", "doc": "Label assigned to each training row."},
         {"name": "n_iter_", "block": "FAMILY+3", "at": 0, "as": "I64", "shape": "scalar", "dtype": "F64", "doc": "Number of iterations run."},
+        {"name": "fit_loop_", "block": "FAMILY+4", "shape": "[2]", "dtype": "F64", "note": "lane M-XNB: the member's LP_BLOCK_LOOP (core/xneighbors_member.mojo, by name), the door's FitLoop pair (bindings/xneighbors_public_door.mojo `_lp_pack_views`: `fit_loop_` = (n_iter_, milliseconds)); absent after an import, refused in the member's words.", "doc": "The iterations run and the propagation loop's milliseconds."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen at `fit`."}
       ]
     },
     {
       "name": "LabelSpreading",
-      "c_pending": "NotImplementedError: mojolearn core C API: LabelSpreading is not served yet (the unlabeled -1 in y: the core's label encoding passes no -1 code and the member's NEW word 13 names the marker's code; the member reads 14 NEW words, the schema packs 8)",
+      "note": "lane M-XNB: the member's 14 NEW words in its SCHEMA FORM, as LabelPropagation's (its note); [7] alpha as given (float64), from which NEW derives the clamp weight float32(1 - alpha) ([6], not packed) and alpha's float32 word, as the door derives them (bindings/xneighbors_public_door.mojo `_lp_public_fit`).",
       "kind": 8,
       "role": "classifier",
       "python": "bindings/mojolearn/_neighbors_label_propagation.py",
       "doc": "Semi-supervised label spreading over a normalized similarity graph.",
       "signature": ["kernel", "*", "gamma", "n_neighbors", "alpha", "max_iter", "tol", "n_jobs", "numeric_mode", "device"],
-      "words": 8,
+      "words": 14,
       "unlabeled": true,
-      "fixed": {"0": 8.0},
+      "fixed": {"0": 8.0, "11": 12.0, "13": -1.0},
       "params": [
         {
           "name": "alpha",
@@ -666,6 +668,7 @@
           "default": "rbf",
           "pack": {"word": 1},
           "spellings": {"rbf": 0, "knn": 1},
+          "when": [{"if": {"param": "@self", "codes": [0]}, "words": {"3": 2}}],
           "enum_text": "NotImplementedError: {estimator}: kernel={repr} is not implemented ('rbf' or 'knn')",
           "kind_texts": ["NotImplementedError: {estimator}: kernel={repr} is not implemented ('rbf' or 'knn')", "NotImplementedError: {estimator}: kernel={repr} is not implemented ('rbf' or 'knn')", "NotImplementedError: {estimator}: kernel={repr} is not implemented ('rbf' or 'knn')", "", "NotImplementedError: {estimator}: kernel={repr} is not implemented ('rbf' or 'knn')"],
           "stage": "fit_data",
@@ -674,8 +677,8 @@
         },
         {"name": "n_neighbors", "type": "number", "truncate": true, "default": 7, "pack": {"word": 2}, "read_when": {"param": "kernel", "codes": [1]}, "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"], "stage": "fit_data", "value": "int", "doc": "Neighbors of the 'knn' kernel."},
         {"name": "gamma", "type": "number", "default": 20, "pack": {"word": 4}, "read_when": {"param": "kernel", "codes": [0]}, "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"], "stage": "fit_data", "value": "float", "doc": "Coefficient of the 'rbf' kernel."},
-        {"name": "tol", "type": "number", "default": 0.001, "pack": {"word": 5}, "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"], "stage": "fit_data", "value": "float", "doc": "Convergence tolerance."},
-        {"name": "max_iter", "type": "number", "truncate": true, "default": 30, "pack": {"word": 6}, "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"], "stage": "fit_data", "value": "int", "doc": "Maximum number of iterations."},
+        {"name": "tol", "type": "number", "default": 0.001, "pack": {"word": 8}, "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"], "stage": "fit_data", "value": "float", "doc": "Convergence tolerance."},
+        {"name": "max_iter", "type": "number", "truncate": true, "default": 30, "pack": {"word": 9}, "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"], "stage": "fit_data", "value": "int", "doc": "Maximum number of iterations."},
         {"name": "n_jobs", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "int|None", "doc": "Accepted for scikit-learn compatibility; ignored."},
         {
           "name": "numeric_mode",
@@ -699,7 +702,7 @@
         }
       ],
       "methods": [
-        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:labels[n]"], "output": "self", "note": "unlabeled_marker -1: a -1 label is an unlabeled row, left unencoded (READER: member_labels passes -1 as code -1 for kinds 7 / 8)"},
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:labels[n]"], "output": "self", "note": "the label -1 is an unlabeled row (the estimator's \"unlabeled\": core/member_labels.mojo `member_labels_encode_unlabeled` gives it the code -1 and counts the other classes; the member's schema form LP_UNLABELED_CODES reads it, lane M-XNB). An all-unlabeled y is refused after the run in the door's words: IndexError: list index out of range."},
         {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "I32[n]", "role": "class_codes"},
         {"name": "predict_proba", "op": "PREDICT_PROBA", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]"},
         {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]", "y:labels[n]", "sample_weight:F32[n]?"], "output": "F64", "score": "accuracy", "note": "member_op_owed: core/xneighbors_member.mojo publishes no MEMBER_OP_SCORE (:43, :200): the member computes accuracy over its predict (scikit-learn's ClassifierMixin.score, sample_weight optional) before the C path serves it"}
@@ -710,6 +713,7 @@
         {"name": "label_distributions_", "block": "FAMILY+1", "shape": "[n,c]", "dtype": "F32", "doc": "Class distribution of each training row."},
         {"name": "transduction_", "block": "FAMILY+2", "codes_as_labels": true, "shape": "[n]", "dtype": "labels", "doc": "Label assigned to each training row."},
         {"name": "n_iter_", "block": "FAMILY+3", "at": 0, "as": "I64", "shape": "scalar", "dtype": "F64", "doc": "Number of iterations run."},
+        {"name": "fit_loop_", "block": "FAMILY+4", "shape": "[2]", "dtype": "F64", "note": "lane M-XNB: the member's LP_BLOCK_LOOP (core/xneighbors_member.mojo, by name), the door's FitLoop pair (bindings/xneighbors_public_door.mojo `_lp_pack_views`: `fit_loop_` = (n_iter_, milliseconds)); absent after an import, refused in the member's words.", "doc": "The iterations run and the propagation loop's milliseconds."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen at `fit`."}
       ]
     },
@@ -796,10 +800,12 @@
       "python": "bindings/mojolearn/_neighbors_svgp.py",
       "doc": "Sparse variational Gaussian process regression with inducing points.",
       "signature": ["n_inducing", "*", "inducing_points", "kernel_variance", "lengthscale", "noise_variance", "jitter", "numeric_mode", "device"],
-      "words": 6,
-      "fixed": {"0": 10.0},
+      "words": 7,
+      "fixed": {"0": 10.0, "6": 4.0},
+      "note": "lane AUDIT-P3-M-XNB: word [6] = SV_LENGTHSCALE_GIVEN 4 (core/xneighbors_member.mojo): word [2] is lengthscale as given and NEW derives gamma = 1 / (2 lengthscale^2) as the door's `_svgp_gamma` (bindings/neighbors_graph_native_door.mojo: `xn_svgp_gamma`); before it the C path ran gamma = lengthscale. A zero lengthscale is refused at fit and at a query: ZeroDivisionError: float division by zero.",
+      "aux_lent": true,
       "params": [
-        {"name": "inducing_points", "type": "array", "default": null, "pack": {"aux": 0}, "c_refuse_unless_default": "ValueError: mojolearn core C API: SVGP inducing_points are not supported yet (an array lent to the fit has no slot in the C call); pass inducing_points=None", "kind_texts": ["", "", "", "", ""], "stage": "fit_xy", "value": "array|None", "doc": "Inducing points; None takes min(n_inducing, n_samples) of the rows."},
+        {"name": "inducing_points", "type": "array", "default": null, "pack": {"aux": 0}, "note": "lane M-XNB (C_LIBRARY_PASS3_SPEC.md 2.5): the state's float32 copy, lent at every fit in call.eval_x under MEMBER_SEEDS_LENT; core/xneighbors_member.mojo `_sv_fit` reads it (the empty refusal and the width check in the door's words and order). Python's admit_family(inducing_points, 2, ...) rank refusal of a 1-D array is the reader's (SHARED NEED in p3-m-xnb-RESULT.md: an ARRAY value with no columns). Lane AUDIT-P3-M-XNB: an EMPTY array has no aux words, so core/member_host_door.mojo `_aux_lend` lends nothing and the member picked rows from X (silent): refused here at its stage in the door's words (bindings/admitted_family_door.mojo:134-142 `admit_family_refuse_empty`, shape (0, d)), until audit-p3-m-xnb-RESULT.md SHARED NEED 2 moves it to empty_text after the rank check.", "refuse_when": [{"if": {"all": [{"param": "@self", "none": false}, {"param": "@self", "truthy": false}]}, "text": "mojolearn: inducing_points is empty, shape (0, {array_cols}): Found array with 0 sample(s) (shape=(0, {array_cols})) while a minimum of 1 is required."}], "kind_texts": ["", "", "", "", ""], "stage": "fit_xy", "value": "array|None", "doc": "Inducing points; None takes min(n_inducing, n_samples) of the rows."},
         {"name": "n_inducing", "type": "number", "truncate": true, "default": 32, "pack": {"word": 1}, "read_when": {"param": "inducing_points", "none": true}, "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"], "stage": "fit_xy", "value": "int", "doc": "Number of inducing points when `inducing_points` is None."},
         {"name": "lengthscale", "type": "number", "default": 1.0, "pack": {"word": 2}, "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"], "stage": "fit_xy", "value": "float", "doc": "RBF kernel lengthscale."},
         {"name": "kernel_variance", "type": "number", "default": 1.0, "pack": {"word": 3}, "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"], "stage": "fit_xy", "value": "float", "doc": "RBF kernel variance."},
@@ -829,6 +835,8 @@
       "methods": [
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:F32[n]"], "output": "self"},
         {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "F32[n]"},
+        {"name": "predict_f", "op": "PREDICT", "query": 104, "inputs": ["X:F32[n,d]"], "outputs": [{"name": "mean", "dtype": "F32", "shape": "[n]", "doc": "The latent function's mean."}, {"name": "var", "dtype": "F32", "shape": "[n]", "doc": "The latent function's variance."}], "note": "lane M-XNB: SV_QUERY_LATENT (core/xneighbors_member.mojo, MEMBER_BLOCK_FAMILY + 40): the mean into dst, the variance into call.y (ABI 9 several outputs), the door's `_svgp_public_query` (bindings/xneighbors_public_door.mojo) request."},
+        {"name": "predict_y", "op": "PREDICT", "query": 105, "inputs": ["X:F32[n,d]"], "outputs": [{"name": "mean", "dtype": "F32", "shape": "[n]", "doc": "The observations' mean."}, {"name": "var", "dtype": "F32", "shape": "[n]", "doc": "The observations' variance: the latent variance plus noise_variance."}], "note": "lane M-XNB: SV_QUERY_NOISY (MEMBER_BLOCK_FAMILY + 41); with no call word the member reads the state's own noise_variance (NEW word 4), the value the door reads from the estimator."},
         {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]", "y:F32[n]", "sample_weight:F32[n]?"], "output": "F64", "score": "r2", "note": "member_op_owed: core/xneighbors_member.mojo publishes no MEMBER_OP_SCORE for SVGP (:200): the member computes R^2 over its predict mean (scikit-learn's RegressorMixin.score) before the C path serves it"}
       ],
       "attributes": [
@@ -841,5 +849,5 @@
       ]
     }
   ],
-  "stages": "NearestCentroid: metric (fit, before X), X, the labels and their rows, more than one class, priors ('empirical' / 'uniform' / one per class), shrink_threshold (falsy is none) (fit_data). LocalOutlierFactor: fit_predict refuses novelty=True first; then metric with p, metric_params, contamination ('auto' or float() in (0, 0.5]), n_neighbors (int() >= 1) before X (fit); the rows and k at the member's FIT. OneClassSVM: kernel (a callable refused by the door: a live object), nu (float() in (0, 1]) before X; X, the precomputed square check, the weights; degree, coef0, gamma ('scale' / 'auto' / None / a float), max_iter, tol (fit_data). KernelPCA: kernel, fit_inverse_transform, kernel_params before X; X, the precomputed square check; gamma, the route, n_components, eigen_solver, degree, coef0 (fit_xy). PolynomialCountSketch / the chi2 samplers: X first, then their numbers (fit_xy); random_state None draws from NumPy's global random state in the Python door today (bindings/neighbors_semi_native_door.mojo:190 `_semi_seed`, bindings/pcs_rng_pyapi_pack.mojo:118 `pcs_seed`); the core cannot read NumPy's state, so the schema's rule is None = seed 0, as the cluster classes (orchestrator's standing answer; the Python pass moves the adapter to it). LabelPropagation / LabelSpreading: LabelSpreading's alpha first (fit), X, the labels (the unlabeled marker -1), the rows check, then kernel, n_neighbors or gamma, tol, max_iter (fit_data). KNNImputer: missing_values, metric, weights (fit), X (NaN allowed), n_neighbors and the flags (fit_xy). SVGP: X, y and the rows check, the inducing points or n_inducing, then lengthscale, the variances, jitter (fit_xy). The classes whose written __init__ has no numeric_mode (NearestCentroid, LocalOutlierFactor, PolynomialCountSketch, KNNImputer; and no device: OneClassSVM, KernelPCA, PolynomialCountSketch) TAKE it at run time: NumericModeMixin wraps their constructor with a keyword-only numeric_mode=None (bindings/mojolearn/_mode.py:864-878 `_install_numeric_mode`), and `device=` joins that wrapper when `install_device` (:891) admits the class; the schema signature states the written __init__ only (the generator reads it with ast), so these injected keywords are a SCHEMA READER NEED (afam1-d RESULT), not a missing parameter. Attributes (audit lane afam1-d): member blocks per core/xneighbors_member.mojo:45-232; LabelPropagation's fit_loop_ (iterations, milliseconds) has no member block (the milliseconds are the door's clock) and is not stated."
+  "stages": "NearestCentroid: metric (fit, before X), X, the labels and their rows, more than one class, priors ('empirical' / 'uniform' / one per class), shrink_threshold (falsy is none) (fit_data). LocalOutlierFactor: fit_predict exists only with novelty=False, predict / decision_function / score_samples only with novelty=True (`available_when`, decided at construction, refused before anything of the call: Python's attribute lookup); then metric with p, metric_params, contamination ('auto' or float() in (0, 0.5]), n_neighbors (int() >= 1) before X (fit); the rows and k at the member's FIT. OneClassSVM: kernel (a callable refused by the door: a live object), nu (float() in (0, 1]) before X; X, the precomputed square check, the weights; degree, coef0, gamma ('scale' / 'auto' / None / a float), max_iter, tol (fit_data). KernelPCA: kernel, fit_inverse_transform, kernel_params before X; X, the precomputed square check; gamma, the route, n_components, eigen_solver, degree, coef0 (fit_xy). PolynomialCountSketch / the chi2 samplers: X first, then their numbers (fit_xy); random_state None draws from NumPy's global random state in the Python door today (bindings/neighbors_semi_native_door.mojo:190 `_semi_seed`, bindings/pcs_rng_pyapi_pack.mojo:118 `pcs_seed`); the core cannot read NumPy's state, so the schema's rule is None = seed 0, as the cluster classes (orchestrator's standing answer; the Python pass moves the adapter to it). LabelPropagation / LabelSpreading: LabelSpreading's alpha first (fit), X, the labels (the unlabeled marker -1), the rows check, then kernel, n_neighbors or gamma, tol, max_iter (fit_data). KNNImputer: missing_values, metric, weights (fit), X (NaN allowed), n_neighbors and the flags (fit_xy). SVGP: X, y and the rows check, the inducing points or n_inducing, then lengthscale, the variances, jitter (fit_xy). The classes whose written __init__ has no numeric_mode (NearestCentroid, LocalOutlierFactor, PolynomialCountSketch, KNNImputer; and no device: OneClassSVM, KernelPCA, PolynomialCountSketch) TAKE it at run time: NumericModeMixin wraps their constructor with a keyword-only numeric_mode=None (bindings/mojolearn/_mode.py:864-878 `_install_numeric_mode`), and `device=` joins that wrapper when `install_device` (:891) admits the class; the schema signature states the written __init__ only (the generator reads it with ast), so these injected keywords are a SCHEMA READER NEED (afam1-d RESULT), not a missing parameter. Attributes (audit lane afam1-d): member blocks per core/xneighbors_member.mojo:45-232; LabelPropagation / LabelSpreading fit_loop_ (iterations, milliseconds) is the member's LP_BLOCK_LOOP (the loop's own clock, core/fit_loop_clock.mojo; lane M-XNB)."
 }

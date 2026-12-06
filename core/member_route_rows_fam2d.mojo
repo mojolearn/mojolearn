@@ -100,7 +100,7 @@ from neighbors.ops_entry_device import neighbors_ops_device_v1
 from core.xneighbors_member import (
     xneighbors_member_v2, XNEIGHBORS_KIND_NEAREST_CENTROID, XNEIGHBORS_KIND_OCSVM, XNEIGHBORS_KIND_PCS,
     XNEIGHBORS_KIND_ACHI2, XNEIGHBORS_KIND_SCHI2, XNEIGHBORS_KIND_IMPUTER, XNEIGHBORS_KIND_SVGP,
-    XNEIGHBORS_KIND_KERNEL_PCA,
+    XNEIGHBORS_KIND_KERNEL_PCA, XNEIGHBORS_KIND_LABEL_PROPAGATION, XNEIGHBORS_KIND_LABEL_SPREADING,
 )
 # KernelPCA's eigensolver and reduction entries (the forms checks/native_tests/kpca_native.mojo:39-50, :298, :311
 # compiles on both columns)
@@ -520,6 +520,17 @@ def fam2d_route_words(family: Int, kind: Int, plan: MemberPlan, mut words: List[
             words[9] = 1.0 if lean != 0 else 0.0
         elif kind == XNEIGHBORS_KIND_SVGP:
             _grow(words, 10)  # [6] reserved, [7..9] the inducing points (0: picked from X) (core/xneighbors_member.mojo:3841)
+        elif kind == XNEIGHBORS_KIND_LABEL_PROPAGATION or kind == XNEIGHBORS_KIND_LABEL_SPREADING:
+            # [12] the image's dense-proba operation for the 'rbf' kernel (word [1] 0): the entry's capability bit 64
+            # (x_neighbors/native_descriptor_aux_host.mojo / _device.mojo XN_AUX_LP_DENSE; the door's
+            # `lp_dense_available`, bindings/neighbors_lp_query_unpack.mojo:51, read once per fit by
+            # bindings/xneighbors_public_door.mojo `_lp_public_fit`), 0 for 'knn' as the door packs it. [5] the
+            # raw-graph switch: the image's `x_neighbors_classical_graph_normalization` returns 0 on both columns
+            # (bindings/_mojolearn_x_neighbors.mojo `classical_graph_normalization_binding`): 0. [10] the unfused-kNN
+            # arm: an env switch off by default (above): 0. Lane M-XNB.
+            _grow(words, 14)
+            if words[1] == 0.0:
+                words[12] = 1.0 if (_xn_capabilities(plan) & 64) != 0 else 0.0
         elif kind == XNEIGHBORS_KIND_KERNEL_PCA:
             # [4] the image's resident route: the x_neighbors image's KernelPCA neighbor info capability
             # KPCA_CAP_RESIDENT (bindings/member_xneighbors_boundary_door.mojo:376 `kpca_resident(near)`,

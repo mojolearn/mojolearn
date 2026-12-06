@@ -190,9 +190,13 @@ gamma (`_svgp_gamma`: 1 / (2 lengthscale^2)), [3] kernel_variance, [4]
 noise_variance, [5] jitter, [6] bits, 0 for every earlier caller (lane
 typed-core-L4 wave 5b: SV_Z_LENT, the state BORROWS the caller-given
 inducing points as Z, no copy: the public adapter, whose Z_ is that array as
-the door's was; was the old-items switch), [7] the address of caller-given inducing points
+the door's was; was the old-items switch; lane AUDIT-P3-M-XNB: SV_LENGTHSCALE_GIVEN, the schema form's word [2]
+is lengthscale, from which NEW derives gamma), [7] the address of caller-given inducing points
 (float32 C order, admitted and pinned with the plan at UNPACK; 0: the rows
-are picked from X), [8] their rows, [9] their columns (lane mf-nbr6). Views: X float32 rows x features, y float32
+are picked from X), [8] their rows, [9] their columns (lane mf-nbr6). Under `call.flags` MEMBER_SEEDS_LENT
+(lane M-XNB, the C library's aux lending) the given inducing points are `call.eval_x` instead (float32 m x
+features, lent for that fit only, copied into Z), and a PREDICT with SV_QUERY_NOISY given no word reads the
+state's own noise_variance (word [4]). Views: X float32 rows x features, y float32
 rows x 1 (host, dense; no weights, index or device view). PREDICT writes the
 mean, float32 rows x 1; with `call.block` SV_QUERY_LATENT / SV_QUERY_NOISY
 (family-local, lane typed-core-L4 wave 5b: predict_f / predict_y) also the
@@ -224,7 +228,20 @@ for spreading), [7] alpha as the float32 word (0 for propagation), [8] tol,
 old-items arm; lane typed-core-L4 wave 5: LP_CODES_ADMITTED, LP_FITTED_CODES), [12] the
 image's dense-proba operation (`lp_dense_available`), [13] the marker code. Views: X float32 rows
 x features, y int32 codes rows x 1 (host, dense; no weights, index or
-device view; every class present). PREDICT int32 codes rows x 1;
+device view; every class present). THE SCHEMA FORM (lane M-XNB, the C
+library's construction by name, core/schema/xneighbors.json): word [11] adds
+LP_ALPHA_GIVEN (word [7] is alpha as given, float64: NEW derives the clamp
+weight float32(1 - alpha) and alpha's float32 word, as the door derives them,
+and propagation's 1.0 / 0.0) and LP_UNLABELED_CODES (y is the core's C43
+encoding, core/member_labels.mojo `member_labels_encode_unlabeled`: an
+unlabeled row's code is -1, `call.classes` counts the labeled classes only;
+word [13] is not read). Such a fit makes ONE parallel pass over the codes
+(`_lp_core_codes`: the presence check and the codes shifted by one with the
+marker code 0, which `lp_fit_run` reads exactly as the door's codes, whose
+-1 class sorts first) and predicts the fitted classes' codes. An all-unlabeled
+y fits nothing and is refused in the words the door's transduction_ decode
+raised ("IndexError: list index out of range"), after X's finite refusal.
+PREDICT int32 codes rows x 1;
 PREDICT_PROBA float32 (or float64, cast) rows x classes. Blocks: 64 the
 fitted rows float32 rows x features, 65 label_distributions float32 rows x
 classes, 66 the transduction's codes int32 1 x rows (absent after an import
@@ -263,6 +280,7 @@ from core.member_abi import (
 )
 from core.member_abi import MEMBER_BORROWS_FIT, MEMBER_EXPORT_OWN
 from core.member_abi import MEMBER_DST_NONZEROS
+from core.member_abi import MEMBER_SEEDS_LENT
 from core.member_abi import MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE
 from core.device_route import DEVICE_GPU
 # lane vdf-scope-cluster3: THE FOLD X WORD (core/fold_x_device.mojo), the member side (lane vdf-scope-linear).
@@ -298,7 +316,7 @@ from neighbors.chi2_run import (
     Achi2FitRequest, Achi2Request, achi2_fit_run, achi2_interval_check, achi2_transform_run,
     Schi2FitRequest, Schi2Request, schi2_fit_run, schi2_check_run, schi2_transform_run,
 )
-from neighbors.neighbors_semi_run import xn_achi2_width, xn_schi2_missing_fit, xn_semi_knn_k
+from neighbors.neighbors_semi_run import xn_achi2_width, xn_schi2_missing_fit, xn_semi_knn_k, xn_lp_static_weight
 from neighbors.label_propagation_run import LpFitRequest, LpQueryRequest, lp_fit_run, lp_query_run
 from core.kpca_native_plan import (
     KPCA_PRECOMPUTED, KPCAKernelOptions, KPCAFitRoute, KPCAEigenRoom, KPCADenseFit, KPCAFitPrepareRequest, KPCAAlphaRequest,
@@ -330,7 +348,8 @@ from neighbors.graph_fit_run import LouvainRequest, LouvainOutcome, louvain_fit_
 from neighbors.graph_fit_run import LeidenRequest, leiden_fit_run
 from neighbors.graph_fit_run import PagaRequest, paga_run, paga_group_csr
 from neighbors.graph_fit_run import PhenographRequest, phenograph_run
-from neighbors.neighbors_graph_run import xn_rows_match_check, xn_svgp_definite_check
+from neighbors.neighbors_graph_run import xn_rows_match_check, xn_svgp_definite_check, xn_f32_word
+from neighbors.neighbors_graph_run import xn_svgp_gamma, xn_svgp_zero_denominator
 from neighbors.knn_imputer_run import ImpFitRequest, ImpTransformRequest, imp_fit_run, imp_transform_run, imp_result_columns
 
 comptime _CHUNK = 256
@@ -449,6 +468,16 @@ comptime SV_Z_LENT = 1
 #: NEW word [6] bit: the caller makes the definite check itself (FIT answers `call.value` 1.0 definite, 0.0 not)
 #: so it can publish precision_ before refusing, in the old door's order.
 comptime SV_DEFINITE_CALLER = 2
+#: NEW word [6] bit of THE SCHEMA FORM (lane AUDIT-P3-M-XNB; only the C library's construction by name sets it,
+#: core/schema/xneighbors.json SVGP "fixed" 6): word [2] is lengthscale as given, not gamma; NEW derives gamma as the
+#: door's `_svgp_gamma` does (bindings/neighbors_graph_native_door.mojo: `xn_svgp_gamma`, 1 / (2 ls ls)). Before it
+#: the C path packed lengthscale into the gamma word, so every C fit ran gamma = lengthscale (1.0 for the default,
+#: the door's 0.5): a silent difference.
+comptime SV_LENGTHSCALE_GIVEN = 4
+#: Member-internal bit set by NEW under SV_LENGTHSCALE_GIVEN when 2 ls ls is 0: fit and the queries refuse it in
+#: the words the door's division raised ("ZeroDivisionError: float division by zero", the core's wording, as
+#: core/member_score.mojo and core/nearest_centroid_plan.mojo give it).
+comptime SV_LENGTHSCALE_ZERO = 8
 comptime SV_QUERY_LATENT = MEMBER_BLOCK_FAMILY + 40
 comptime SV_QUERY_NOISY = MEMBER_BLOCK_FAMILY + 41
 comptime LP_BLOCK_ROWS = MEMBER_BLOCK_FAMILY
@@ -470,6 +499,14 @@ comptime LP_MARKER_WORD = 13
 comptime LP_FLAGS_WORD = 11
 comptime LP_CODES_ADMITTED = 1
 comptime LP_FITTED_CODES = 2
+#: Word [11] bits of THE SCHEMA FORM (lane M-XNB; the C library's construction by name packs them, no other caller
+#: sets them). LP_ALPHA_GIVEN: word [7] is alpha as given (a float64); NEW derives the clamp weight
+#: (`xn_lp_static_weight`) and alpha's float32 word for spreading, 1.0 and 0.0 for propagation, as the door derives
+#: them (bindings/xneighbors_public_door.mojo `_lp_public_fit`: `xn_lp_static_weight(alpha)`, `_lp_alpha_f32`);
+#: word [6] is not read. LP_UNLABELED_CODES: y holds the core's C43 codes (an unlabeled row -1, the labeled classes
+#: 0 .. call.classes - 1; core/member_labels.mojo `member_labels_encode_unlabeled`); word [13] is not read.
+comptime LP_ALPHA_GIVEN = 4
+comptime LP_UNLABELED_CODES = 8
 #: Fitted block, by name only (not counted in the block count, not imported; lane typed-core-L4 wave 5): float64
 #: 1 x 2 (n_iter, the propagation loop's milliseconds), the estimator's `fit_loop_` (core/fit_loop_clock.mojo
 #: `FitLoop`, the door's pair); absent (refused) after an import.
@@ -1074,6 +1111,16 @@ def _mint(words: _F64P, count: Int) raises -> Int:
             slot[].lp_flags = Int(words[LP_FLAGS_WORD])
             slot[].lp_fused = words[12] != 0.0
             slot[].lp_marker = Int(words[LP_MARKER_WORD])
+            if (slot[].lp_flags & LP_ALPHA_GIVEN) != 0:
+                # THE SCHEMA FORM (lane M-XNB): the door's two derived words, from alpha as given, once per state
+                if slot[].kind == XNEIGHBORS_KIND_LABEL_SPREADING:
+                    slot[].lp_weight = xn_lp_static_weight(words[7])
+                    slot[].lp_alpha = xn_f32_word(words[7])
+                else:
+                    slot[].lp_weight = 1.0
+                    slot[].lp_alpha = 0.0
+            if (slot[].lp_flags & LP_UNLABELED_CODES) != 0:
+                slot[].lp_marker = -1  # the unlabeled rows are the codes -1 (`_lp_core_codes`), never a marker code
         elif slot[].kind == XNEIGHBORS_KIND_SVGP:
             slot[].sv_inducing = Int(words[1])
             slot[].sv_gamma = words[2]
@@ -1084,6 +1131,16 @@ def _mint(words: _F64P, count: Int) raises -> Int:
             slot[].sv_given = Int(words[7])
             slot[].sv_given_rows = Int(words[8])
             slot[].sv_given_cols = Int(words[9])
+            if (slot[].sv_flags & SV_LENGTHSCALE_GIVEN) != 0:
+                # THE SCHEMA FORM (lane AUDIT-P3-M-XNB): word [2] is lengthscale as given; gamma is the door's
+                # `_svgp_gamma` (`xn_svgp_gamma`, the same IEEE double 1 / (2 ls ls)), once per state. A zero
+                # denominator is refused at fit and at a query, where the door computes it (SV_LENGTHSCALE_ZERO).
+                slot[].sv_flags &= ~SV_LENGTHSCALE_ZERO
+                if xn_svgp_zero_denominator(words[2]):
+                    slot[].sv_flags |= SV_LENGTHSCALE_ZERO
+                    slot[].sv_gamma = 0.0
+                else:
+                    slot[].sv_gamma = xn_svgp_gamma(words[2], 0)
         elif slot[].kind == XNEIGHBORS_KIND_PAGERANK:
             slot[].pr_max_iter = Int(words[1])
             slot[].pr_tol = words[2]
@@ -2836,27 +2893,50 @@ def _sv_fit(slot: _SlotPtr, call: _CallPtr) raises:
     xn_rows_match_check(call[].y.rows, rows)
     # Caller-given inducing points (lane mf-nbr6): the rows the plan pinned at
     # UNPACK, copied into the slot's Z (the door's fit reads them as given).
-    var pick_rows = slot[].sv_given == 0
+    var given = slot[].sv_given
+    var given_rows = slot[].sv_given_rows
+    var given_cols = slot[].sv_given_cols
+    if (call[].flags & MEMBER_SEEDS_LENT) != 0:
+        # THE AUX LENDING (C_LIBRARY_PASS3_SPEC.md 2.5, lane M-XNB): the C library's state lends its own float32 copy
+        # of inducing_points (made once at construction, core/member_host_door.mojo `_aux_copy` / `_aux_lend`) in
+        # `call.eval_x` (SVGP is a regressor: its y is its targets) for this fit only; its NEW words [7 .. 9] are 0.
+        # Copied into the slot's Z below (never borrowed: the lending lives for the call). The door's admission of an
+        # empty array (bindings/xneighbors_public_door.mojo `_svgp_public_fit`: `admit_family`, its words
+        # bindings/admitted_family_door.mojo `admit_family_refuse_empty`) before the width check, as the door orders them.
+        given_rows = call[].eval_x.rows
+        given_cols = call[].eval_x.cols
+        if given_rows <= 0:
+            # (an empty array has no words, so its view may have no address: refused before the view's check)
+            var shown = String("(0, ") + String(given_cols) + ")"
+            raise Error("mojolearn: inducing_points is empty, shape " + shown + ": Found array with 0 sample(s) "
+                + "(shape=" + shown + ") while a minimum of 1 is required.")
+        _dense(call[].eval_x, MEMBER_F32, "inducing_points", estimator)
+        given = call[].eval_x.data
+    var pick_rows = given == 0
     var m = min(slot[].sv_inducing, rows)
     if not pick_rows:
-        m = slot[].sv_given_rows
-        if slot[].sv_given_cols != features:
-            raise Error("ValueError: inducing_points has " + String(slot[].sv_given_cols) + " features, but X has "
+        m = given_rows
+        if given_cols != features:
+            raise Error("ValueError: inducing_points has " + String(given_cols) + " features, but X has "
                 + String(features) + " features")
     elif m <= 0:
         raise Error("mojolearn: rows is empty, shape (0,): Found array with 0 sample(s) (shape=(0,)) "
             + "while a minimum of 1 is required.")
+    if (slot[].sv_flags & SV_LENGTHSCALE_ZERO) != 0:
+        # the door's `_svgp_gamma` after the inducing points, before kernel_variance (lane AUDIT-P3-M-XNB)
+        raise Error("ZeroDivisionError: float division by zero")
     slot[].fitted = False
     slot[].sv_z_lent = 0
-    if not pick_rows and (slot[].sv_flags & SV_Z_LENT) != 0:
+    if not pick_rows and (slot[].sv_flags & SV_Z_LENT) != 0 and given == slot[].sv_given:
         # The caller's given inducing rows, BORROWED as Z (lane typed-core-L4 wave 5b: the public adapter keeps
-        # them as Z_ and pins them in its held owner, as the door read them in place): no copy.
+        # them as Z_ and pins them in its held owner, as the door read them in place): no copy. (Never the C
+        # library's lent copy: that view lives for the call.)
         slot[].sv_z = List[Float32]()
-        slot[].sv_z_lent = slot[].sv_given
+        slot[].sv_z_lent = given
     else:
         slot[].sv_z = List[Float32](length=max(m * features, 1), fill=Float32(0.0))
         if not pick_rows and m * features > 0:
-            unsafe_memcpy(dest=slot[].sv_z.unsafe_ptr(), src=_F32P(unsafe_from_address=slot[].sv_given),
+            unsafe_memcpy(dest=slot[].sv_z.unsafe_ptr(), src=_F32P(unsafe_from_address=given),
                 count=m * features)
     slot[].sv_alpha = List[Float32](length=m, fill=Float32(0.0))
     slot[].sv_c = List[Float32](length=m * m, fill=Float32(0.0))
@@ -2898,6 +2978,10 @@ def _sv_predict(slot: _SlotPtr, call: _CallPtr) raises:
     if call[].x.cols != slot[].features:
         raise Error("ValueError: X has " + String(call[].x.cols) + " features, but SVGP is expecting "
             + String(slot[].features) + " features as input.")
+    if (slot[].sv_flags & SV_LENGTHSCALE_ZERO) != 0:
+        # an imported state of the schema form with a zero lengthscale: the door's query computes gamma (after X and
+        # the fitted arrays) and raises (lane AUDIT-P3-M-XNB); one bit test per query
+        raise Error("ZeroDivisionError: float division by zero")
     _dense(call[].dst, MEMBER_F32, "the prediction buffer", estimator)
     if call[].dst.rows != rows or call[].dst.cols != 1:
         raise Error("ValueError: the prediction buffer holds one column per row of X")
@@ -2911,9 +2995,15 @@ def _sv_predict(slot: _SlotPtr, call: _CallPtr) raises:
             raise Error("ValueError: the variance buffer holds one column per row of X")
         variance = call[].y.data
         if kind == SVGP_VARIANCE_NOISY:
-            if call[].param_count != 1 or not call[].params:
+            if call[].param_count == 0:
+                # THE SCHEMA FORM (lane M-XNB: the C library's predict_y carries no word): the state's own
+                # noise_variance, NEW word [4] (the door reads the estimator's noise_variance at each query; the C
+                # path's set_params makes the state again, so the two agree)
+                noise = slot[].sv_noise_variance
+            elif call[].param_count != 1 or not call[].params:
                 raise Error("member ABI: an SVGP predict_y reads noise_variance as one word at call.params")
-            noise = _F64P(unsafe_from_address=call[].params)[0]
+            else:
+                noise = _F64P(unsafe_from_address=call[].params)[0]
     svgp_query_run(XnDriver(call[].route.entry.call), SvgpQueryRequest(call[].x.data, _sv_z_address(slot),
         Int(slot[].sv_alpha.unsafe_ptr()), Int(slot[].sv_c.unsafe_ptr()), call[].dst.data, variance, rows,
         slot[].sv_m, slot[].features, slot[].sv_gamma, slot[].sv_kernel_variance, noise, kind))
@@ -3377,6 +3467,61 @@ def _lp_codes_check(codes: Int, rows: Int, classes: Int, marker: Int, estimator:
     _ = seen^
 
 
+def _lp_core_codes(codes: Int, rows: Int, classes: Int, estimator: String, shifted: Int) raises:
+    """THE SCHEMA FORM's codes (LP_UNLABELED_CODES, lane M-XNB): y is the core's C43 encoding (-1 an unlabeled row,
+    0 .. classes-1 the labeled classes). ONE pass, parallel over the rows: each code shifted by one into `shifted`
+    (int32, rows words; the unlabeled rows become 0, the marker code `lp_fit_run` reads, and class c becomes c + 1, so
+    `lp_fit_run` numbers the classes c exactly as it numbers the door's codes, where the label -1 sorts first), and
+    `_lp_codes_check`'s presence words (one row per task): a code outside -1 .. classes-1 is refused, and every class
+    must be present (a C caller's class codes with their count are not the encoder's). The core's encoder always
+    passes; only a fit of this form pays the pass (no other caller)."""
+    if rows == 0:
+        raise Error("ValueError: a " + estimator + " member needs at least one fit row")
+    var tasks = max(host_predict_task_count_work(rows, rows), 1)
+    var chunk = host_predict_chunk(rows, tasks)
+    # Row t of `seen`: task t's presence words (classes), then its foreign-code word.
+    var width = classes + 1
+    var seen = List[Int32](length=tasks * width, fill=Int32(0))
+    var seen_at = Int(seen.unsafe_ptr())
+
+    def _scan(t: Int) {imm codes, imm rows, imm classes, imm chunk, imm width, imm seen_at, imm shifted}:
+        var lo = t * chunk
+        var hi = min((t + 1) * chunk, rows)
+        var c = _I32P(unsafe_from_address=codes)
+        var dst = _I32P(unsafe_from_address=shifted)
+        var mark = _I32P(unsafe_from_address=seen_at + t * width * 4)
+        for i in range(lo, hi):  # member fit: this task's rows
+            var code = Int(c.unsafe_load(i))
+            if code < -1 or code >= classes:
+                mark.unsafe_store(classes, Int32(1))
+                dst.unsafe_store(i, Int32(0))
+            else:
+                if code >= 0:
+                    mark.unsafe_store(code, Int32(1))
+                dst.unsafe_store(i, Int32(code + 1))
+
+    if tasks <= 1:
+        _scan(0)
+    else:
+        host_parallelize(_scan, tasks)
+    var foreign = False
+    for t in range(tasks):  # driver-loop: over the scan's tasks (their foreign-code words)
+        if seen[t * width + classes] != 0:
+            foreign = True
+    if foreign:
+        raise Error("ValueError: a " + estimator + " member reads class codes -1 (unlabeled) .. "
+            + String(classes - 1))
+    for c in range(classes):  # driver-loop: over classes (the tasks' presence words)
+        var present = False
+        for t in range(tasks):  # driver-loop: over the scan's tasks
+            if seen[t * width + c] != 0:
+                present = True
+        if not present:
+            raise Error("ValueError: a " + estimator + " member needs every class code 0 .. "
+                + String(classes - 1) + " present in its fit rows (class " + String(c) + " is absent)")
+    _ = seen^
+
+
 def _lp_fit(slot: _SlotPtr, call: _CallPtr) raises:
     """`_LabelPropagationBase.fit(X, y)` (bindings/neighbors_semi_native_door.mojo
     `_lp_fit`, the same `lp_fit_run`) on the caller's class codes with every
@@ -3396,7 +3541,10 @@ def _lp_fit(slot: _SlotPtr, call: _CallPtr) raises:
         raise Error("ValueError: a " + estimator + " member reads one column of class codes")
     xn_rows_match_check(call[].y.rows, rows)
     var given = call[].classes
-    if given < 1:
+    # THE SCHEMA FORM (LP_UNLABELED_CODES, lane M-XNB): the core's C43 codes; `call.classes` counts the labeled
+    # classes only, so an all-unlabeled y comes with zero classes (below)
+    var core_codes = (slot[].lp_flags & LP_UNLABELED_CODES) != 0
+    if given < 1 and not (core_codes and given == 0):
         raise Error("ValueError: a " + estimator + " member is a classifier: it reads class codes and a class count")
     # THE UNLABELED MARKER: the caller's code of -1 is not a class; `lp_fit_run` reads it as the door does
     # (its marker word is that code; without one, the class count).
@@ -3406,15 +3554,28 @@ def _lp_fit(slot: _SlotPtr, call: _CallPtr) raises:
     # list index out of range", after X's finite refusal and the fit's publications). The public adapter
     # (LP_CODES_ADMITTED) keeps that run; another caller is refused here, as before.
     var admitted = (slot[].lp_flags & LP_CODES_ADMITTED) != 0
-    if marker >= given or (marker >= 0 and given < 2 and not admitted):
-        raise Error("ValueError: a " + estimator + " member's unlabeled marker is not one of its " + String(given)
-                    + " class codes")
-    var classes = given - 1 if marker >= 0 else given
-    var marker_word = marker if marker >= 0 else given
-    if not admitted:
-        # A caller whose codes are not its own encoder's (a fold, a draw): the presence pass. The public
-        # adapter's codes are its encoder's (LP_CODES_ADMITTED): no pass, as the estimator's door made none.
-        _lp_codes_check(call[].y.data, rows, given, marker, estimator)
+    var classes: Int
+    var marker_word: Int
+    var y_codes = call[].y.data
+    var shifted = List[Int32]()
+    if core_codes:
+        # the codes shifted by one with the marker code 0 (`_lp_core_codes`: `lp_fit_run` then sees the door's
+        # numbering), into the member's own words for this fit, with the presence check in the same pass
+        classes = given
+        marker_word = 0
+        shifted = List[Int32](length=rows, fill=Int32(0))
+        _lp_core_codes(call[].y.data, rows, given, estimator, Int(shifted.unsafe_ptr()))
+        y_codes = Int(shifted.unsafe_ptr())
+    else:
+        if marker >= given or (marker >= 0 and given < 2 and not admitted):
+            raise Error("ValueError: a " + estimator + " member's unlabeled marker is not one of its " + String(given)
+                        + " class codes")
+        classes = given - 1 if marker >= 0 else given
+        marker_word = marker if marker >= 0 else given
+        if not admitted:
+            # A caller whose codes are not its own encoder's (a fold, a draw): the presence pass. The public
+            # adapter's codes are its encoder's (LP_CODES_ADMITTED): no pass, as the estimator's door made none.
+            _lp_codes_check(call[].y.data, rows, given, marker, estimator)
     var k = xn_semi_knn_k(slot[].lp_neighbors, rows) if slot[].lp_knn else 0
     slot[].fitted = False
     slot[].proba32 = List[Float32]()
@@ -3429,13 +3590,18 @@ def _lp_fit(slot: _SlotPtr, call: _CallPtr) raises:
     # row, as the door's (n, 0) array was read; never a null address. rows * classes >= 1 otherwise: unchanged.
     slot[].lp_dist = List[Float32](length=max(rows * classes, 1), fill=Float32(0.0))
     slot[].lp_codes = List[Int32](length=rows, fill=Int32(0))
-    var request = LpFitRequest(call[].x.data, call[].y.data, Int(slot[].lp_dist.unsafe_ptr()),
+    var request = LpFitRequest(call[].x.data, y_codes, Int(slot[].lp_dist.unsafe_ptr()),
         Int(slot[].lp_codes.unsafe_ptr()), rows, features, classes, marker_word,
         slot[].kind == XNEIGHBORS_KIND_LABEL_SPREADING, slot[].lp_knn, k, slot[].lp_kernel, slot[].lp_gamma,
         slot[].lp_raw, slot[].lp_weight, slot[].lp_alpha, slot[].lp_tol, slot[].lp_max_iter, slot[].lp_unfused)
     var outcome = lp_fit_run(XnDriver(call[].route.entry.call), request)
+    _ = len(shifted)  # the shifted codes are read by the run above through their address: kept alive past it
     if outcome.status != 0:
         admitted_finite_refuse(outcome.status, estimator)
+    if core_codes and classes == 0:
+        # THE ALL-UNLABELED y of the schema form: the door's run above, then the refusal its transduction_ decode
+        # raised through the empty classes_ (the state stays unfitted; the door had published the fit's fields)
+        raise Error("IndexError: list index out of range")
     slot[].rows = rows
     slot[].features = features
     slot[].classes = classes

@@ -10,14 +10,16 @@
  * fixture (12 rows x 3: two groups of six around 0 and 10; y codes 0 x 6, 1 x 6; y values the row numbers), then
  * EVERY method by index (a fit form with its fit_output; every other over the fixture's X, its output sized by
  * mojolearn_member_outputs, every value finite; a method the C path does not serve yet must be refused in its
- * c_pending words: "... is not served yet" / LocalOutlierFactor's "... is not available when ..."), EVERY attribute
+ * c_pending words: "... is not served yet"; a method that does not exist under the case's settings or needs a second
+ * output is named in the case's skip list), EVERY attribute
  * by index (read as stored; float values finite; a c_pending attribute refused in its words), the fitted digest
  * (identical library: two equal fits, one digest, printed per estimator for the cross-column comparison), and one
  * refusal with its exact text (the schema's text, traced to the Python door by fam1-d / afam1-d: core/schema/*.json).
  * Properties where no stored reference exists: the two groups split (clusterers), the codes come back (classifiers),
  * probabilities sum to one, a KernelDensity score is the sum of its score_samples.
  * Not served (c_pending, refused at construction in their words, so not run here): RadiusNeighbors*, IVFIndex,
- * LabelPropagation, LabelSpreading, HDBSCAN (core/schema/neighbors.json, xneighbors.json, hdbscan.json). KernelPCA is
+ * HDBSCAN (core/schema/neighbors.json, hdbscan.json). LabelPropagation / LabelSpreading are served since lane M-XNB
+ * (their cases, with the unlabeled -1, are capi/tests/smoke_p3xnb.h). KernelPCA is
  * served since lane afam2-d (its eigensolver route in core/member_route_rows_fam2d.mojo).
  * The refusal texts with a float were traced (lane afam2-d): MeanShift's bandwidth prints format(v, 'f')
  * (bindings/member_xcluster_boundary_door.mojo:222-224; the schema's {fixed6}, core/member_schema.mojo:171
@@ -345,10 +347,11 @@ static void smoke_fam2d_xneighbors(const float *fx, const float *fpos) {
     }
     fam2d_params ncb = {1, {"metric"}, {FAM2D_T}, {0}, {"cosine"}};
     fam2d_refusal("NearestCentroid", &ncb, fx, "NearestCentroid: metric must be 'euclidean' or 'manhattan'");
-    /* LocalOutlierFactor(n_neighbors=3): fit, decision_function / score_samples (fit_predict and predict are the
-     * novelty-dependent methods: refused in their c_pending words) */
+    /* LocalOutlierFactor(n_neighbors=3): fit, fit_predict (novelty=False); predict, decision_function and
+     * score_samples exist only with novelty=True (scikit-learn's available_if: refused in Python's AttributeError
+     * words, lane M-XNB; their novelty=True case is capi/tests/smoke_p3xnb.h) */
     fam2d_params lof = {1, {"n_neighbors"}, {FAM2D_I}, {3}, {NULL}};
-    fam2d_run("LocalOutlierFactor", &lof, fx, NULL, &family, &state);
+    fam2d_run("LocalOutlierFactor", &lof, fx, "predict,decision_function,score_samples", &family, &state);
     if (state) OK(mojolearn_member_free(family, state));
     fam2d_params lofb = {1, {"n_neighbors"}, {FAM2D_I}, {0}, {NULL}};
     fam2d_refusal("LocalOutlierFactor", &lofb, fx, "n_neighbors must be >= 1");
@@ -397,9 +400,11 @@ static void smoke_fam2d_xneighbors(const float *fx, const float *fpos) {
     }
     fam2d_params imb = {1, {"weights"}, {FAM2D_T}, {0}, {"bogus"}};
     fam2d_refusal("KNNImputer", &imb, fx, "NotImplementedError: KNNImputer: weights must be 'uniform' or 'distance'");
-    /* SVGP(n_inducing=4) on y = the row numbers */
+    /* SVGP(n_inducing=4) on y = the row numbers (predict_f / predict_y write two outputs, the mean and the variance:
+     * mojolearn_member_call_named's, run by capi/tests/smoke_p3xnb.h; the method loop's one dst is refused by the
+     * member's variance-buffer check) */
     fam2d_params sv = {1, {"n_inducing"}, {FAM2D_I}, {4}, {NULL}};
-    fam2d_run("SVGP", &sv, fx, NULL, &family, &state);
+    fam2d_run("SVGP", &sv, fx, "predict_f,predict_y", &family, &state);
     if (state) OK(mojolearn_member_free(family, state));
     fam2d_params svb = {1, {"n_inducing"}, {FAM2D_T}, {0}, {"x"}};
     fam2d_refusal("SVGP", &svb, fx, "ValueError: invalid literal for int() with base 10: 'x'");
@@ -694,7 +699,7 @@ static void smoke_fam2d(void) {
     smoke_fam2d_hierarchy_spectral(fx);
     /* the c_pending classes are refused at construction in their words (spec C27), before anything else */
     static const char *pending[] = {"RadiusNeighbors", "RadiusNeighborsClassifier", "RadiusNeighborsRegressor",
-                                    "IVFIndex", "LabelPropagation", "LabelSpreading", "HDBSCAN"};
+                                    "IVFIndex", "HDBSCAN"}; /* LabelPropagation / LabelSpreading: smoke_p3xnb.h */
     for (size_t i = 0; i < sizeof pending / sizeof pending[0]; i++) {
         int64_t family = -1, state = 0;
         int64_t rc = mojolearn_estimator_new_named(pending[i], 0, NULL, NULL, NULL, NULL, NULL, NULL, &family, &state);
