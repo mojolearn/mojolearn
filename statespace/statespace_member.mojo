@@ -438,12 +438,29 @@ def _given_shape(rows: Int, cols: Int, vector: Bool) -> List[Int]:
     return s^
 
 
+def _shown_shape(rows_in: Int, cols_in: Int, want: List[Int], vector: Bool) -> List[Int]:
+    """The shape a given C array is printed with, as numpy prints the array the caller meant: a vector (one row) as
+    (n,); an array in the X_STEPS form whose columns are exactly one `want` array (rows > 1) as (rows, *want), the
+    rank-3 (or rank-2 vector) array it carries; else (rows, cols)."""
+    var words = 1
+    for i in range(len(want)):  # small-loop(an array's axes)
+        words *= want[i]
+    if rows_in > 1 and cols_in == words and len(want) == 2 and not (rows_in == want[0] and cols_in == want[1]):
+        var s: List[Int] = [rows_in, want[0], want[1]]
+        return s^
+    return _given_shape(rows_in, cols_in, vector)
+
+
 def ss_model_array(mut job: SsMemberJob, given: Bool, rows_in: Int, cols_in: Int, values: List[Float32],
-                   who: String, name: String, rows: Int, cols: Int, d: _Dims, identity: Bool) raises -> Int:
+                   who: String, name: String, rows: Int, cols: Int, d: _Dims, identity: Bool) raises -> Tuple[Int, Int]:
     """A model array of logical shape (rows, cols) (cols 0: a vector of `rows`), the door's `_model`: None takes
-    pykalman's default (identity or zeros) made here; a given array must have the shape (a 1 x 1 array stands for a
-    scalar of a one-word array) and be finite. The address of its float32 words for the request (shared by every
-    filter: the C value has no per-filter axis)."""
+    pykalman's default (identity or zeros) made here; a given array is SHARED by every filter (its shape; a 1 x 1
+    array stands for a scalar of a one-word array) or, when X holds several filters, PER FILTER: the door's
+    (n_filters, *shape) array in the X_STEPS form (C_LIBRARY_PASS3_SPEC.md 2.6, MOJOLEARN_X_STEPS: the leading axis
+    as rows, the rest flattened into the columns), n_filters rows of rows * cols words. A per-filter-shaped array
+    beside ONE filter is pykalman's time-varying form, refused by name in the door's words. Every given word must be
+    finite. (address of its float32 words, per: 1 per filter, 0 shared) for the request. (audit-p3-n-seqss: the
+    per-filter form was refused, which Python serves.)"""
     var want = List[Int]()
     want.append(rows)
     if cols > 0:
@@ -454,28 +471,67 @@ def ss_model_array(mut job: SsMemberJob, given: Bool, rows_in: Int, cols_in: Int
         if identity:
             for i in range(min(rows, cols)):  # small-loop(the identity's diagonal: at most 16)
                 vals[i * cols + i] = Float32(1.0)
-        return job.keep(vals^)
+        return (job.keep(vals^), 0)
     var ok: Bool
+    var per = 0
     if cols > 0:
         ok = (rows_in == rows and cols_in == cols) or (words == 1 and rows_in * cols_in == 1)
     else:
         ok = (rows_in == 1 and cols_in == rows) or (words == 1 and rows_in * cols_in == 1)
+    if not ok and rows_in > 1 and cols_in == words:
+        if d.single:
+            raise Error("ValueError: " + who + ": " + name + " has shape "
+                        + shape_text(_shown_shape(rows_in, cols_in, want, cols == 0))
+                        + "; time-varying model arrays are not supported. Pass one array of shape " + shape_text(want)
+                        + ", or per-filter arrays of shape (n_filters, " + _axes_text(want)
+                        + ") with X of shape (n_filters, n_timesteps, n_dim_obs)")
+        if rows_in == d.nf:
+            ok = True
+            per = 1
     if not ok:
         var also = String("")
         if not d.single:
             also = String(" or (") + String(d.nf) + ", " + _axes_text(want) + ")"
-        raise Error("ValueError: " + who + ": " + name + " has shape " + shape_text(_given_shape(rows_in, cols_in,
-                    cols == 0)) + "; expected " + shape_text(want) + also)
-    if not host_all_finite_f32(_F32P(unsafe_from_address=Int(values.unsafe_ptr())), words):
+        raise Error("ValueError: " + who + ": " + name + " has shape "
+                    + shape_text(_shown_shape(rows_in, cols_in, want, cols == 0)) + "; expected " + shape_text(want)
+                    + also)
+    var count = words * (d.nf if per != 0 else 1)
+    if not host_all_finite_f32(_F32P(unsafe_from_address=Int(values.unsafe_ptr())), count):
         raise Error("ValueError: " + who + ": " + name + " must be finite (NaN or infinity found)")
-    return job.keep(values.copy())
+    return (job.keep(values.copy()), per)
 
 
-def _dim_of(given: Bool, cols: Int) -> Int:
-    """The size of a given model array along its last axis (0 when None): the door's `_dim_of(value, 0, ...)` (a C
-    value is rows x cols; a vector is one row)."""
+def _isqrt(value: Int) -> Int:
+    """The whole square root of `value` when it is a perfect square, else -1 (value <= SS_MAX_DIM^2 words)."""
+    var r = 0
+    while r * r < value:  # small-loop(at most SS_MAX_DIM + 1 steps, once per given model array)
+        r += 1
+    return r if r * r == value else -1
+
+
+def _dim_of(j: Int, given: Bool, rows: Int, cols: Int, d: _Dims, nds: Int) -> Int:
+    """The state dimension a given model array carries (0 when None): the door's `_dim_of(value, 0, ...)`, the size
+    of its LAST axis. A C value is rows x cols; a vector is one row; a per-filter array is in the X_STEPS form
+    (`ss_model_array`), so its last axis is read from its columns: a vector's are n (shared or per filter); a square
+    array's are n (shared n x n) or n * n (per filter); observation_matrices' are n (shared m x n) or m * n (per
+    filter: n_filters rows). `j` is the schema's order (0 F, 1 H, 2 Q, 4 b, 6 x0, 7 P0). The one ambiguous case,
+    observation_matrices with n_filters == n_dim_obs and no other array or n_dim_state fixing n, reads as shared."""
     if not given:
         return 0
+    if j == 4 or j == 6:
+        return cols
+    if j == 1:
+        if rows == d.m and (nds <= 0 or cols == nds):
+            return cols
+        if not d.single and rows == d.nf and d.m > 0 and cols % d.m == 0:
+            return cols // d.m
+        return cols
+    if rows == cols or rows * cols == 1:
+        return cols
+    if not d.single and rows == d.nf:
+        var r = _isqrt(cols)
+        if r > 0:
+            return r
     return cols
 
 
@@ -508,7 +564,7 @@ def ss_kalman_job(slot: _SlotPtr, x: MemberMatrix, query: Int, options: _F64P, o
     var n = 0
     for i in range(len(order)):  # small-loop(the six arrays that carry the state dimension)
         var j = order[i]
-        var dim = _dim_of(slot[].mat_given[j] != 0, slot[].mat_cols[j])
+        var dim = _dim_of(j, slot[].mat_given[j] != 0, slot[].mat_rows[j], slot[].mat_cols[j], d, nds)
         if n == 0 and dim > 0:
             n = dim
     if n == 0:
@@ -536,7 +592,7 @@ def ss_kalman_job(slot: _SlotPtr, x: MemberMatrix, query: Int, options: _F64P, o
     job.nf = d.nf
     job.nt = d.nt
     job.n = n
-    # the arrays in the door's order: F, H, Q, R, b, d, x0, P0 (schema order 0 .. 7); every one shared
+    # the arrays in the door's order: F, H, Q, R, b, d, x0, P0 (schema order 0 .. 7); each shared or per filter
     var names: List[String] = ["transition_matrices", "observation_matrices", "transition_covariance",
                                "observation_covariance", "transition_offsets", "observation_offsets",
                                "initial_state_mean", "initial_state_covariance"]
@@ -544,17 +600,28 @@ def ss_kalman_job(slot: _SlotPtr, x: MemberMatrix, query: Int, options: _F64P, o
     var cols: List[Int] = [n, n, n, m, 0, 0, 0, n]
     var identity: List[Bool] = [True, True, True, True, False, False, False, True]
     var addrs = List[Int]()
+    var pers = List[Int]()
     for j in range(8):  # small-loop(the eight model arrays)
-        addrs.append(ss_model_array(job, slot[].mat_given[j] != 0, slot[].mat_rows[j], slot[].mat_cols[j],
-                                    slot[].mats[j], who, names[j], rows[j], cols[j], d, identity[j]))
+        var s = ss_model_array(job, slot[].mat_given[j] != 0, slot[].mat_rows[j], slot[].mat_cols[j],
+                               slot[].mats[j], who, names[j], rows[j], cols[j], d, identity[j])
+        addrs.append(s[0])
+        pers.append(s[1])
     job.req.f = addrs[0]
+    job.req.f_per = pers[0]
     job.req.h = addrs[1]
+    job.req.h_per = pers[1]
     job.req.q = addrs[2]
+    job.req.q_per = pers[2]
     job.req.r = addrs[3]
+    job.req.r_per = pers[3]
     job.req.bo = addrs[4]
+    job.req.bo_per = pers[4]
     job.req.dof = addrs[5]
+    job.req.dof_per = pers[5]
     job.req.x0 = addrs[6]
+    job.req.x0_per = pers[6]
     job.req.p0 = addrs[7]
+    job.req.p0_per = pers[7]
     if query == SS_QUERY_INFO:
         _info_prior(job, options, option_count, who, n, d)
     _outputs(job, d, n)
@@ -586,8 +653,12 @@ def _info_prior(mut job: SsMemberJob, options: _F64P, option_count: Int, who: St
     cursor += member_words_f32_slots(iv_count)
     var im = member_words_take_f32(Int(options), cursor, im_count)
     job.req.info0 = 1
-    job.req.iv0 = ss_model_array(job, True, iv_rows, iv_cols, iv, who, "initial_information_vector", n, 0, d, False)
-    job.req.im0 = ss_model_array(job, True, im_rows, im_cols, im, who, "initial_information_matrix", n, n, d, False)
+    var sv = ss_model_array(job, True, iv_rows, iv_cols, iv, who, "initial_information_vector", n, 0, d, False)
+    job.req.iv0 = sv[0]
+    job.req.iv0_per = sv[1]
+    var sm = ss_model_array(job, True, im_rows, im_cols, im, who, "initial_information_matrix", n, n, d, False)
+    job.req.im0 = sm[0]
+    job.req.im0_per = sm[1]
 
 
 def ss_nonlinear_job(slot: _SlotPtr, x: MemberMatrix, query: Int) raises -> SsMemberJob:
@@ -636,13 +707,20 @@ def ss_nonlinear_job(slot: _SlotPtr, x: MemberMatrix, query: Int) raises -> SsMe
     var cols: List[Int] = [n, m, 0, n]
     var identity: List[Bool] = [True, True, False, True]
     var addrs = List[Int]()
+    var pers = List[Int]()
     for j in range(4):  # small-loop(the four model arrays)
-        addrs.append(ss_model_array(job, slot[].mat_given[j] != 0, slot[].mat_rows[j], slot[].mat_cols[j],
-                                    slot[].mats[j], who, names[j], rows[j], cols[j], d, identity[j]))
+        var s = ss_model_array(job, slot[].mat_given[j] != 0, slot[].mat_rows[j], slot[].mat_cols[j],
+                               slot[].mats[j], who, names[j], rows[j], cols[j], d, identity[j])
+        addrs.append(s[0])
+        pers.append(s[1])
     job.req.q = addrs[0]
+    job.req.q_per = pers[0]
     job.req.r = addrs[1]
+    job.req.r_per = pers[1]
     job.req.x0 = addrs[2]
+    job.req.x0_per = pers[2]
     job.req.p0 = addrs[3]
+    job.req.p0_per = pers[3]
     # the linear slots the nonlinear body never reads: one-word zeros (valid addresses for the upload)
     job.req.f = job.zero_word()
     job.req.h = job.zero_word()
