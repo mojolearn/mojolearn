@@ -1,0 +1,265 @@
+# SPDX-License-Identifier: Apache-2.0
+"""THE MODEL FILE BODIES OF THE C LIBRARY (lane P3-S1 SAVE-LOAD, 2026-12-06; docs/plans/C_LIBRARY_PASS3_SPEC.md
+section 6): the three bodies the C entries `mojolearn_model_save`, `mojolearn_model_load` and `mojolearn_model_format`
+call (the entries themselves are the wiring lane's, capi/mojolearn_core_capi.mojo; their exact text is in
+~/mojolearn-evidence/briefs-20261206/p3-s1-RESULT.md, WIRING LINES):
+
+  archive_model_format(bytes, length) -> String
+        the format tag of a model file ("mojolearn-kmeans-1", ...), without loading it
+  archive_model_save(plan, record, state) -> List[UInt8]
+        the model file's BYTES of a fitted state made by name: the file the Python package's `save` writes for
+        the same fit (one writer: core/native_archive_writer.mojo and its siblings), framed as its ZIP
+  archive_model_load(bytes, length, device) -> MemberNamed
+        a fitted state from a model file of any format this library serves, saved by the Python package or by C
+        (one reader: core/native_archive_reader.mojo and its siblings), made by name so that every attribute,
+        method, digest and refusal of a state made by name holds for it; its fitted shape is kept (O3)
+
+One format, one reader, one writer: a file saved by the Python package loads through C and predicts what the saved
+model predicts; a file saved through C loads in the Python package. The per-format bodies are
+core/archive_member_{cluster,linear,decomp,trees,neighbors}.mojo; the shared part core/archive_member_common.mojo.
+
+THE FORMATS (40 tags: the 33 the core's reader and writer name, and the 7 the spec listed as Python-only, which the
+core's reader and writer already take by parameter: the two `-parallel-groves-1` forest tags by the groves word,
+`mojolearn-iforest-1` by the reader's format-1 branch, the four ANN index tags by the reader's layout table):
+  served here (save and load): kmeans-1, scaler-1, linear-1 (load) / linear-2, cd-1, logistic-1, cholesky-1, pca-1,
+    tsvd-1, kernel-ridge-1, nystroem-1, rbf-sampler-1, randomforest-1 (+ groves), extratrees-1 (+ groves),
+    iforest-1 (load) / iforest-2, dbscan-1, kde-1, gmm-1, agglomerative-1, spectral-1, knn-1
+  refused in words, the owed work named (C_PENDING below): svc-1, svr-1, gp-1, mojolearn.gpc.v1, umap-1 (their
+    members' states are served through C, their files not yet); arima-1, arima-2, gbdt-1, hdbscan-2, radius-1,
+    ivf-flat-1, embedding-1, holtwinters-1, cagra-2, ivf-pq-1, ivf-rabitq-1, ivf-sq-1 (their classes have no C
+    state yet: the lane that serves the class serves its file through these bodies)
+
+Python-free. Cost: once per save or load (the ZIP framing and decoding across the host's cores inside); nothing per
+call or per row of any other operation.
+"""
+from core.native_archive_read import NativeArchiveDecoded
+from core.native_archive_write import NativeArchiveMember
+from core.member_abi import MemberPlan
+from core.member_host_door import MemberNamed
+from core.member_schema import schema_find
+from core.member_schema_state import MemberSchemaRecord
+from core.archive_member_common import (
+    archive_members_of, archive_saved_text, archive_zip_bytes, archive_load_state, ArchiveLoad,
+)
+from core.archive_member_cluster import (
+    archive_save_kmeans, archive_load_kmeans, archive_save_dbscan, archive_load_dbscan, archive_save_kde,
+    archive_load_kde, archive_save_gmm, archive_load_gmm, archive_save_agglomerative, archive_load_agglomerative,
+    archive_save_spectral, archive_load_spectral,
+)
+from core.archive_member_linear import (
+    archive_save_standard, archive_load_standard, archive_save_minmax, archive_load_minmax, archive_save_linear,
+    archive_load_linear, archive_save_cd, archive_load_cd, archive_save_logistic, archive_load_logistic,
+    archive_save_cholesky, archive_load_cholesky,
+)
+from core.archive_member_decomp import (
+    archive_save_decomposition, archive_load_decomposition, archive_save_kernel_ridge, archive_load_kernel_ridge,
+    archive_save_kernel_approx, archive_load_kernel_approx,
+)
+from core.archive_member_trees import archive_save_forest, archive_load_forest, archive_save_iforest, archive_load_iforest
+from core.archive_member_neighbors import archive_save_knn, archive_load_knn
+
+
+#: The refusal of a format whose member state is served through C but whose file is not yet: the exact owed work.
+def archive_pending(tag: String) -> String:
+    if tag == "mojolearn-svc-1" or tag == "mojolearn-svr-1":
+        return ("NotImplementedError: mojolearn core C API: " + tag + " files are not read or written through the C "
+            + "library yet: the kernel SVM member's blocks (svm/kernel_svm_member.mojo: SCALARS, INTERCEPT, FAMILY .. "
+            + "FAMILY+6 and the per-machine blocks) are to be mapped onto the save schema's members "
+            + "(bindings/mojolearn/_svm_impl.py: kernel, gamma, hyper, meta, coef0, prob_ab, labels, shape, break_ties, "
+            + "pair_*), as core/schema/kernel_svm.json's digest note owes the same map")
+    if tag == "mojolearn-gp-1" or tag == "mojolearn.gpc.v1":
+        return ("NotImplementedError: mojolearn core C API: " + tag + " files are not read or written through the C "
+            + "library yet: a saved Gaussian process carries its fitted kernel as a postfix node table (kinds, params, "
+            + "ls_len, ls) that a construction by name cannot take until kernel objects are values of the C library "
+            + "(core/schema/gp.json `kernel`: the GP pass, SCHEMA_READER_SPEC 4.2)")
+    if tag == "mojolearn-umap-1":
+        return ("NotImplementedError: mojolearn core C API: mojolearn-umap-1 files are not read or written through "
+            + "the C library yet: the manifold member's blocks (core/manifold_member.mojo) are to be mapped onto the "
+            + "save schema's training rows, embedding, meta, controls and extras (bindings/mojolearn/_umap_impl.py)")
+    return ("NotImplementedError: mojolearn core C API: the model file is " + tag + ", whose estimator has no C "
+        + "state yet (docs/plans/C_LIBRARY_PASS3_SPEC.md section 7: the lane that serves the class serves its file "
+        + "through core/archive_member_entry.mojo)")
+
+
+def _not_held(saved: String, tag: String) -> Error:
+    return Error("ValueError: mojolearn: the model bytes were saved by " + saved + ", which " + tag + " does not hold")
+
+
+def archive_model_format(bytes: Int, length: Int) raises -> String:
+    """The format tag of the model file `bytes[0 .. length)` (borrowed for the call), without loading it."""
+    var members = archive_members_of(bytes, length)
+    var tag = archive_saved_text(members, String("format"))
+    _ = members
+    return tag^
+
+
+def _save_members(plan: MemberPlan, record: MemberSchemaRecord, state: Int) raises -> List[NativeArchiveMember]:
+    """The file's members of a fitted state, by its class (the Python class whose `save` writes the format)."""
+    var name = record.name.copy()
+    if name == "KMeans":
+        return archive_save_kmeans(plan, record, state)
+    if name == "StandardScaler":
+        return archive_save_standard(plan, record, state)
+    if name == "MinMaxScaler":
+        return archive_save_minmax(plan, record, state)
+    if name == "LinearRegression" or name == "Ridge":
+        return archive_save_linear(plan, record, state)
+    if name == "ElasticNet" or name == "Lasso":
+        return archive_save_cd(plan, record, state)
+    if name == "LogisticRegression":
+        return archive_save_logistic(plan, record, state)
+    if name == "Cholesky":
+        return archive_save_cholesky(plan, record, state)
+    if name == "PCA" or name == "TruncatedSVD":
+        return archive_save_decomposition(plan, record, state, name == "PCA")
+    if name == "KernelRidge":
+        return archive_save_kernel_ridge(plan, record, state)
+    if name == "Nystroem" or name == "RBFSampler":
+        return archive_save_kernel_approx(plan, record, state, name == "Nystroem")
+    if (name == "RandomForestClassifier" or name == "RandomForestRegressor" or name == "DecisionTreeClassifier"
+            or name == "DecisionTreeRegressor"):
+        return archive_save_forest(plan, record, state, False)
+    if name == "ExtraTreesClassifier" or name == "ExtraTreesRegressor":
+        return archive_save_forest(plan, record, state, True)
+    if name == "IsolationForest":
+        return archive_save_iforest(plan, record, state)
+    if name == "DBSCAN":
+        return archive_save_dbscan(plan, record, state)
+    if name == "KernelDensity":
+        return archive_save_kde(plan, record, state)
+    if name == "GaussianMixture":
+        return archive_save_gmm(plan, record, state)
+    if name == "AgglomerativeClustering":
+        return archive_save_agglomerative(plan, record, state)
+    if name == "SpectralClustering":
+        return archive_save_spectral(plan, record, state)
+    if name == "NearestNeighbors":
+        return archive_save_knn(plan, record, state, 0)
+    if name == "KNeighborsClassifier":
+        return archive_save_knn(plan, record, state, 1)
+    if name == "KNeighborsRegressor":
+        return archive_save_knn(plan, record, state, 2)
+    if name == "SVC":
+        raise Error(archive_pending(String("mojolearn-svc-1")))
+    if name == "SVR":
+        raise Error(archive_pending(String("mojolearn-svr-1")))
+    if name == "GaussianProcessRegressor":
+        raise Error(archive_pending(String("mojolearn-gp-1")))
+    if name == "GaussianProcessClassifier":
+        raise Error(archive_pending(String("mojolearn.gpc.v1")))
+    if name == "UMAP":
+        raise Error(archive_pending(String("mojolearn-umap-1")))
+    raise Error("AttributeError: '" + name + "' object has no attribute 'save'")
+
+
+def archive_model_save(plan: MemberPlan, record: MemberSchemaRecord, state: Int) raises -> List[UInt8]:
+    """The model file's bytes of the fitted `state` (made by name: its record names the class). The Python save's
+    refusals in its words and order (an unfitted state first); a state made by mojolearn_member_new has no class to
+    name the format and is refused in words."""
+    if not record.named():
+        raise Error("ValueError: mojolearn core C API: a state made by mojolearn_member_new has no estimator class, "
+            + "whose save format the file is; make it with mojolearn_estimator_new_named")
+    var members = _save_members(plan, record, state)
+    var bytes = archive_zip_bytes(members)
+    _ = members  # the members' borrowed words (the state's exported blocks) are read by the framing above
+    return bytes^
+
+
+def _load_of(members: List[NativeArchiveDecoded], tag: String, saved: String) raises -> ArchiveLoad:
+    """The format's load body for `tag` and the class the file names."""
+    var index = schema_find(saved)
+    if tag == "mojolearn-kmeans-1":
+        if saved != "KMeans":
+            raise _not_held(saved, tag)
+        return archive_load_kmeans(members, index)
+    if tag == "mojolearn-scaler-1":
+        if saved == "StandardScaler":
+            return archive_load_standard(members)
+        if saved == "MinMaxScaler":
+            return archive_load_minmax(members)
+        raise _not_held(saved, tag)
+    if tag == "mojolearn-linear-2" or tag == "mojolearn-linear-1":
+        if saved != "LinearRegression" and saved != "Ridge":
+            raise _not_held(saved, tag)
+        return archive_load_linear(members)
+    if tag == "mojolearn-cd-1":
+        if saved != "ElasticNet" and saved != "Lasso":
+            raise _not_held(saved, tag)
+        return archive_load_cd(members, index)
+    if tag == "mojolearn-logistic-1":
+        if saved != "LogisticRegression":
+            raise _not_held(saved, tag)
+        return archive_load_logistic(members)
+    if tag == "mojolearn-cholesky-1":
+        return archive_load_cholesky(members)
+    if tag == "mojolearn-pca-1" or tag == "mojolearn-tsvd-1":
+        var pca = tag == "mojolearn-pca-1"
+        if saved != (String("PCA") if pca else String("TruncatedSVD")):
+            raise _not_held(saved, tag)
+        return archive_load_decomposition(members, pca)
+    if tag == "mojolearn-kernel-ridge-1":
+        if saved != "KernelRidge":
+            raise _not_held(saved, tag)
+        return archive_load_kernel_ridge(members, index)
+    if tag == "mojolearn-nystroem-1" or tag == "mojolearn-rbf-sampler-1":
+        var nystroem = tag == "mojolearn-nystroem-1"
+        if saved != (String("Nystroem") if nystroem else String("RBFSampler")):
+            raise _not_held(saved, tag)
+        return archive_load_kernel_approx(members, index, nystroem)
+    if tag.startswith("mojolearn-randomforest-1") or tag.startswith("mojolearn-extratrees-1"):
+        var extra = tag.startswith("mojolearn-extratrees-1")
+        var served = (saved == "ExtraTreesClassifier" or saved == "ExtraTreesRegressor") if extra else (
+            saved == "RandomForestClassifier" or saved == "RandomForestRegressor" or saved == "DecisionTreeClassifier"
+            or saved == "DecisionTreeRegressor")
+        var groves = tag.endswith("-parallel-groves-1")
+        var known = tag == "mojolearn-randomforest-1" or tag == "mojolearn-extratrees-1" or groves
+        if not served or not known:
+            raise _not_held(saved, tag)
+        return archive_load_forest(members, tag)
+    if tag == "mojolearn-iforest-2" or tag == "mojolearn-iforest-1":
+        if saved != "IsolationForest" and saved != "HostIsolationForest":
+            raise _not_held(saved, tag)
+        return archive_load_iforest(members, tag == "mojolearn-iforest-2")
+    if tag == "mojolearn-dbscan-1":
+        if saved != "DBSCAN":
+            raise _not_held(saved, tag)
+        return archive_load_dbscan(members, index)
+    if tag == "mojolearn-kde-1":
+        if saved != "KernelDensity" and saved != "HostKernelDensity":
+            raise _not_held(saved, tag)
+        return archive_load_kde(members)
+    if tag == "mojolearn-gmm-1":
+        if saved != "GaussianMixture":
+            raise _not_held(saved, tag)
+        return archive_load_gmm(members)
+    if tag == "mojolearn-agglomerative-1":
+        if saved != "AgglomerativeClustering":
+            raise _not_held(saved, tag)
+        return archive_load_agglomerative(members, index)
+    if tag == "mojolearn-spectral-1":
+        if saved != "SpectralClustering":
+            raise _not_held(saved, tag)
+        return archive_load_spectral(members, index)
+    if tag == "mojolearn-knn-1":
+        if saved == "NearestNeighbors":
+            return archive_load_knn(members, 0)
+        if saved == "KNeighborsClassifier":
+            return archive_load_knn(members, 1)
+        if saved == "KNeighborsRegressor":
+            return archive_load_knn(members, 2)
+        raise _not_held(saved, tag)
+    raise Error(archive_pending(tag))
+
+
+def archive_model_load(bytes: Int, length: Int, device: Int) raises -> MemberNamed:
+    """A fitted state from the model file `bytes[0 .. length)` (borrowed for the call; nothing of it is kept: every
+    block is copied in by its member's IMPORT), made on `device` (MOJOLEARN_DEVICE_*, as mojolearn_member_new takes
+    it). The format's reader refuses a file in its words and order (a path's place in them taken by "mojolearn: the
+    model bytes"). The caller (the C entry) mints the state's handle from the result, as a construction by name does."""
+    var members = archive_members_of(bytes, length)
+    var tag = archive_saved_text(members, String("format"))
+    var saved = archive_saved_text(members, String("estimator"))
+    var load = _load_of(members, tag, saved)
+    var made = archive_load_state(load^, device)
+    _ = members  # the import blocks borrow the decoded members' words: kept alive past the load
+    return made^
