@@ -17,9 +17,9 @@
  * refusal with its exact text (the schema's text, traced to the Python door by fam1-d / afam1-d: core/schema/*.json).
  * Properties where no stored reference exists: the two groups split (clusterers), the codes come back (classifiers),
  * probabilities sum to one, a KernelDensity score is the sum of its score_samples.
- * Not served (c_pending, refused at construction in their words, so not run here): RadiusNeighbors*, IVFIndex,
- * HDBSCAN (core/schema/neighbors.json, hdbscan.json). LabelPropagation / LabelSpreading are served since lane M-XNB
- * (their cases, with the unlabeled -1, are capi/tests/smoke_p3xnb.h). KernelPCA is
+ * Not served (c_pending, refused at construction in their words, so not run here): HDBSCAN (core/schema/hdbscan.json,
+ * until lane M-HDB is wired). LabelPropagation / LabelSpreading are served since lane M-XNB (their cases, with the
+ * unlabeled -1, are capi/tests/smoke_p3xnb.h); RadiusNeighbors* and IVFIndex since lane M-NBR (smoke_p3nbr.h). KernelPCA is
  * served since lane afam2-d (its eigensolver route in core/member_route_rows_fam2d.mojo).
  * The refusal texts with a float were traced (lane afam2-d): MeanShift's bandwidth prints format(v, 'f')
  * (bindings/member_xcluster_boundary_door.mojo:222-224; the schema's {fixed6}, core/member_schema.mojo:171
@@ -704,8 +704,9 @@ static void smoke_fam2d(void) {
     smoke_fam2d_mixture_density(fx);
     smoke_fam2d_hierarchy_spectral(fx);
     /* the c_pending classes are refused at construction in their words (spec C27), before anything else */
-    static const char *pending[] = {"RadiusNeighbors", "RadiusNeighborsClassifier", "RadiusNeighborsRegressor",
-                                    "IVFIndex", "HDBSCAN"}; /* LabelPropagation / LabelSpreading: smoke_p3xnb.h */
+    /* LabelPropagation / LabelSpreading: smoke_p3xnb.h; RadiusNeighbors* and IVFIndex: smoke_p3nbr.h (lane M-NBR,
+       wired by W1C-CAPI); HDBSCAN stays pending until lane M-HDB is wired */
+    static const char *pending[] = {"HDBSCAN"};
     for (size_t i = 0; i < sizeof pending / sizeof pending[0]; i++) {
         int64_t family = -1, state = 0;
         int64_t rc = mojolearn_estimator_new_named(pending[i], 0, NULL, NULL, NULL, NULL, NULL, NULL, &family, &state);
