@@ -18,8 +18,10 @@
  *   input_copied_ False on the C path (C_LIBRARY_PASS3_SPEC.md 2.3: C26 constant)
  *   metric_kwds  minkowski with {'p': 3} fits; the door's three refusals at construction, word for word
  *                (bindings/umap_parameters_native_door.mojo :210-221)
- *   precomputed  a dense X is refused in words; a k-NN distance CSR X (MOJOLEARN_DTYPE_CSR, 4 neighbors a row, as
- *                _umap_impl.py :269-274 asks for n_neighbors=5) fits, graph_ is read, transform is refused in Python's
+ *   precomputed  a dense X is refused in words; a k-NN distance CSR X (MOJOLEARN_LAYOUT_SPARSE with the
+ *                mojolearn_sparse descriptor of docs/plans/C_LIBRARY_SPARSE_INPUT.md 2.1, 4 neighbors a row, as
+ *                _umap_impl.py :269-274 asks for n_neighbors=5) fits, its one-based int32 / int64 / float64 form to
+ *                the same bits, a bad last offset and a CSC layout are refused, graph_ is read, transform is refused in Python's
  *                words (bindings/mani_umap_native_door.mojo :372-373) and n_features_in_ is n (Python's d = n,
  *                bindings/member_manifold_boundary_door.mojo :886, :972); a CSR X with another metric is refused in
  *                Python's sparse-X words (bindings/admitted_input_unpack.mojo `classical_refuse_sparse`)
@@ -40,11 +42,40 @@
 
 enum { P3M_N = MOJOLEARN_CONFORMANCE_ROWS, P3M_D = MOJOLEARN_CONFORMANCE_COLS, P3M_C = 2 };
 
-#ifndef MOJOLEARN_DTYPE_CSR
-/* the core's CSR X dtype word (core/member_csr_input.mojo MEMBER_CSR); the header constant is W1's to add
-   (p3-m-mani-RESULT.md SHARED NEED 1): until then the case names the core's value */
-#define MOJOLEARN_DTYPE_CSR 8
+#ifndef MOJOLEARN_LAYOUT_SPARSE
+/* the sparse X form of docs/plans/C_LIBRARY_SPARSE_INPUT.md 2.1 (core/member_csr_input.mojo MEMBER_LAYOUT_SPARSE and
+   its descriptor words); the header struct and constants are W1's to add (audit-p3-m-mani-RESULT.md SHARED NEED 1):
+   until then the case names the core's values and builds the descriptor as its twelve int64 words */
+#define MOJOLEARN_LAYOUT_SPARSE 1024
+#define MOJOLEARN_SPARSE_CSR 1
+#define MOJOLEARN_SPARSE_CSC 2
+#define MOJOLEARN_SPARSE_ONE_BASED 1
 #endif
+
+/* a mojolearn_sparse descriptor as its twelve int64 words (layout, rows, cols, nnz, data, data dtype, indices, index
+   dtype, pointers, pointer dtype, flags, reserved) */
+static void p3m_sparse(int64_t *w, int64_t layout, int64_t n, int64_t nnz, const void *data, int64_t data_dtype,
+                       const void *indices, int64_t index_dtype, const void *pointers, int64_t pointer_dtype,
+                       int64_t flags) {
+    w[0] = layout;
+    w[1] = n;
+    w[2] = n;
+    w[3] = nnz;
+    w[4] = (int64_t)(intptr_t)data;
+    w[5] = data_dtype;
+    w[6] = (int64_t)(intptr_t)indices;
+    w[7] = index_dtype;
+    w[8] = (int64_t)(intptr_t)pointers;
+    w[9] = pointer_dtype;
+    w[10] = flags;
+    w[11] = 0;
+}
+
+/* a fit of a sparse X (the descriptor `w`, n x n) with no y */
+static int64_t p3m_fit_sparse(int64_t family, int64_t state, const int64_t *w, int64_t n) {
+    return mojolearn_member_fit(family, state, w, n, n, MOJOLEARN_LAYOUT_SPARSE, NULL, 0, 0, 0, NULL, 0,
+                                MOJOLEARN_DTYPE_F32, 0, 0, 0, NULL, 0, 0, 0, 0, NULL, NULL, NULL, NULL, NULL, NULL);
+}
 
 /* a UMAP made by name with n_neighbors=5, n_epochs=30, random_state=7 and up to three more values */
 static int64_t p3m_umap(int n_more, const char **more_keys, const int64_t *more_kinds, const double *more_numbers,
@@ -136,6 +167,16 @@ static void p3m_categorical_case(void) {
     OK(p3m_fit(family, state, y_int, MOJOLEARN_DTYPE_I64, 0));
     p3m_embedding(est, state, e2, P3M_N);
     CHECK(memcmp(e1, e2, sizeof e1) == 0, "UMAP categorical: labels {3, 7, -1} and {0, 1, -1} fit differently");
+    /* every label -1 (no class): Python fits it, every code -1 (bindings/mani_umap_native_door.mojo `_umap_target`,
+       the -1 rows coded -1; audit-p3-m-mani: the C member refused a class count of 0) */
+    {
+        int64_t y_unknown[P3M_N];
+        for (int i = 0; i < P3M_N; i++) y_unknown[i] = -1;
+        float e0[P3M_N * P3M_C];
+        OK(p3m_fit(family, state, y_unknown, MOJOLEARN_DTYPE_I64, 0));
+        p3m_embedding(est, state, e0, P3M_N);
+        for (int i = 0; i < P3M_N * P3M_C; i++) CHECK(isfinite(e0[i]), "UMAP categorical all -1: embedding not finite");
+    }
     /* TEXT labels against their order's codes, all labelled */
     const int64_t y_two[P3M_N] = {0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1};
     static const char y_text[] = "b\0b\0b\0b\0b\0b\0c\0c\0c\0c\0c\0c";
@@ -189,6 +230,28 @@ static void p3m_metric_kwds_case(void) {
     float e[P3M_N * P3M_C];
     p3m_embedding("UMAP", state, e, P3M_N);
     OK(mojolearn_member_free(family, state));
+    /* p is read as the door's `umap_scalar` answers it, rounded to float32 (bindings/umap_parameters_native_door.mojo
+       :128): p = 3.3 and p = (float)3.3 fit to the same bits (audit-p3-m-mani: the lane packed the float64) */
+    {
+        const double p33[1] = {3.3};
+        const double p33f[1] = {(double)(float)3.3};
+        const double *t33[2] = {NULL, p33};
+        const double *t33f[2] = {NULL, p33f};
+        float a[P3M_N * P3M_C], b[P3M_N * P3M_C];
+        family = -1;
+        state = 0;
+        OK(p3m_umap(2, keys, kinds, numbers, integers, mink_p, t33, &family, &state));
+        OK(p3m_fit(family, state, NULL, MOJOLEARN_DTYPE_F32, 0));
+        p3m_embedding("UMAP", state, a, P3M_N);
+        OK(mojolearn_member_free(family, state));
+        family = -1;
+        state = 0;
+        OK(p3m_umap(2, keys, kinds, numbers, integers, mink_p, t33f, &family, &state));
+        OK(p3m_fit(family, state, NULL, MOJOLEARN_DTYPE_F32, 0));
+        p3m_embedding("UMAP", state, b, P3M_N);
+        OK(mojolearn_member_free(family, state));
+        CHECK(memcmp(a, b, sizeof a) == 0, "UMAP minkowski p = 3.3 and p = float32(3.3) fit differently");
+    }
     /* the door's refusals (bindings/umap_parameters_native_door.mojo :211-221), at construction */
     const char *mink_q[2] = {"minkowski", "q"};
     REFUSED(p3m_umap(2, keys, kinds, numbers, integers, mink_q, tuples, &family, &state), "metric_kwds {'q': 3}");
@@ -254,13 +317,51 @@ static void p3m_precomputed_case(void) {
     int32_t indices[P3M_N * 4];
     float data[P3M_N * 4];
     p3m_knn_csr(indptr, indices, data);
-    int64_t csr[7] = {(int64_t)(intptr_t)indptr, MOJOLEARN_DTYPE_I64, (int64_t)(intptr_t)indices, MOJOLEARN_DTYPE_I32,
-                      (int64_t)(intptr_t)data, MOJOLEARN_DTYPE_F32, indptr[P3M_N]};
-    OK(mojolearn_member_fit(family, state, csr, P3M_N, P3M_N, MOJOLEARN_DTYPE_CSR, NULL, 0, 0, 0, NULL, 0,
-                            MOJOLEARN_DTYPE_F32, 0, 0, 0, NULL, 0, 0, 0, 0, NULL, NULL, NULL, NULL, NULL, NULL));
+    const int64_t nnz = indptr[P3M_N];
+    /* the borrowed form: zero-based int64 pointers, int32 indices, float32 data */
+    int64_t csr[12];
+    p3m_sparse(csr, MOJOLEARN_SPARSE_CSR, P3M_N, nnz, data, MOJOLEARN_DTYPE_F32, indices, MOJOLEARN_DTYPE_I32, indptr,
+               MOJOLEARN_DTYPE_I64, 0);
+    OK(p3m_fit_sparse(family, state, csr, P3M_N));
     float e[P3M_N * P3M_C];
     p3m_embedding("UMAP", state, e, P3M_N);
     for (int i = 0; i < P3M_N * P3M_C; i++) CHECK(isfinite(e[i]), "UMAP precomputed embedding not finite");
+    /* the converted forms give the SAME bits (audit-p3-m-mani; property: the same matrix, exactly representable in
+       every dtype here, so the admitted int64 / int32 / float32 words are equal): one-based int32 pointers, int64
+       indices and float64 data */
+    {
+        int32_t p32[P3M_N + 1];
+        int64_t i64[P3M_N * 4];
+        double d64[P3M_N * 4];
+        for (int i = 0; i <= P3M_N; i++) p32[i] = (int32_t)indptr[i] + 1;
+        for (int64_t k = 0; k < nnz; k++) {
+            i64[k] = (int64_t)indices[k] + 1;
+            d64[k] = (double)data[k];
+        }
+        int64_t one[12];
+        p3m_sparse(one, MOJOLEARN_SPARSE_CSR, P3M_N, nnz, d64, MOJOLEARN_DTYPE_F64, i64, MOJOLEARN_DTYPE_I64, p32,
+                   MOJOLEARN_DTYPE_I32, MOJOLEARN_SPARSE_ONE_BASED);
+        float e2[P3M_N * P3M_C];
+        OK(p3m_fit_sparse(family, state, one, P3M_N));
+        p3m_embedding("UMAP", state, e2, P3M_N);
+        CHECK(memcmp(e, e2, sizeof e) == 0, "UMAP precomputed: the one-based int32 / int64 / float64 CSR fits other "
+              "bits than the borrowed zero-based form");
+        /* the offsets' last word against nnz: the Python unpack's words (bindings/umap_graph_input_unpack.mojo
+           :80-82) */
+        int64_t bad[12];
+        p3m_sparse(bad, MOJOLEARN_SPARSE_CSR, P3M_N, nnz - 1, data, MOJOLEARN_DTYPE_F32, indices, MOJOLEARN_DTYPE_I32,
+                   indptr, MOJOLEARN_DTYPE_I64, 0);
+        REFUSED(p3m_fit_sparse(family, state, bad, P3M_N), "a CSR whose last offset is not nnz");
+        EXPECT_TEXT("ValueError: UMAP graph offsets must start at 0 and end at the stored entry count");
+        /* a CSC descriptor: refused in words until the core's sparse admission converts it */
+        int64_t csc[12];
+        p3m_sparse(csc, MOJOLEARN_SPARSE_CSC, P3M_N, nnz, data, MOJOLEARN_DTYPE_F32, indices, MOJOLEARN_DTYPE_I32,
+                   indptr, MOJOLEARN_DTYPE_I64, 0);
+        REFUSED(p3m_fit_sparse(family, state, csc, P3M_N), "a CSC graph");
+        /* the refusals above left the fitted state as it was: the embedding is the first fit's */
+        p3m_embedding("UMAP", state, e2, P3M_N);
+        CHECK(memcmp(e, e2, sizeof e) == 0, "UMAP precomputed: a refused refit changed the fitted embedding");
+    }
     int64_t *gp = NULL;
     int32_t *gi = NULL;
     float *gd = NULL;
@@ -283,9 +384,7 @@ static void p3m_precomputed_case(void) {
     family = -1;
     state = 0;
     OK(p3m_umap(0, NULL, NULL, NULL, NULL, NULL, NULL, &family, &state));
-    REFUSED(mojolearn_member_fit(family, state, csr, P3M_N, P3M_N, MOJOLEARN_DTYPE_CSR, NULL, 0, 0, 0, NULL, 0,
-                                 MOJOLEARN_DTYPE_F32, 0, 0, 0, NULL, 0, 0, 0, 0, NULL, NULL, NULL, NULL, NULL, NULL),
-            "a CSR X with metric='euclidean'");
+    REFUSED(p3m_fit_sparse(family, state, csr, P3M_N), "a CSR X with metric='euclidean'");
     EXPECT_TEXT("TypeError: Sparse data was passed for X, but dense data is required. Use '.toarray()' to convert to "
                 "a dense numpy array. (UMAP takes dense X only.)");
     OK(mojolearn_member_free(family, state));

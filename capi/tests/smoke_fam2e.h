@@ -396,9 +396,9 @@ static void smoke_fam2e(void) {
          {2, 3, 0}, {NULL, NULL, NULL}, 1, "numeric_mode", "bogus", 0, FAM2E_MODE_TEXT},
         /* UMAP init='random': the start runs on the route's x_decomp images (route.second / third, words 24 .. 29);
          * n_components=40 is refused at construction (bindings/umap_parameters_native_door.mojo; fam1-e RESULT).
-         * UMAP's y is optional: this case fits SUPERVISED on the row numbers with target_metric='l2' (the C path
-         * serves an l2 / euclidean target; the default 'categorical' target stays with the Python door: lane
-         * cfix-e, the member's own refusal), the next one UNSUPERVISED (no y, the common use) */
+         * UMAP's y is optional: this case fits SUPERVISED on the row numbers with target_metric='l2' (the default
+         * 'categorical' target, labels encoded by the core, is smoke_p3mani's: pass 3, lane M-MANI), the next one
+         * UNSUPERVISED (no y, the common use) */
         {"UMAP", 5, {"n_neighbors", "n_epochs", "init", "random_state", "target_metric"},
          {FAM2E_I, FAM2E_I, FAM2E_T, FAM2E_I, FAM2E_T}, {5, 10, 0, 0, 0}, {NULL, NULL, "random", NULL, "l2"}, 0,
          "numeric_mode", "bogus", 0, FAM2E_MODE_TEXT},
