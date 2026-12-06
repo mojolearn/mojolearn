@@ -135,6 +135,18 @@ struct LabelsDeviceKernels(LabelsNativeKernels, LabelsPreparationKernels):
         return device_class_ratio_f64(ctx, r.counts, r.classes, r.count, r.mode, r.dst)
 
 
-def labels_device_native_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int,
+from core.device_work_lock import DeviceWorkHold, device_work_entry
+
+
+def labels_device_native_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
+    ff: Int, nf: Int, result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
+    """THE DEVICE-WORK LOCK (lane device-lock, core/device_work_lock.mojo): held around the body, for every adapter."""
+    var hold = DeviceWorkHold(device_work_entry())
+    var status = _labels_device_native_v2_body(operation, aa, na, pp, np, ff, nf, result, context, sink)
+    hold.give()
+    return status
+
+
+def _labels_device_native_v2_body(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int,
     result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
     return labels_native_dispatch[LabelsDeviceKernels](operation, aa, na, pp, np, ff, nf, result, context, sink)

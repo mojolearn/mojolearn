@@ -94,7 +94,19 @@ def _dart_device_dispatch(op: Int, c: XtCall) raises -> Int:
     raise Error("x_trees dart: unknown operation " + String(op))
 
 
+from core.device_work_lock import DeviceWorkHold, device_work_entry
+
+
 def x_trees_dart_device_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
+    ff: Int, nf: Int, result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
+    """THE DEVICE-WORK LOCK (lane device-lock, core/device_work_lock.mojo): held around the body, for every adapter."""
+    var hold = DeviceWorkHold(device_work_entry())
+    var status = _x_trees_dart_device_v1_body(operation, aa, na, pp, np, ff, nf, result, context, sink)
+    hold.give()
+    return status
+
+
+def _x_trees_dart_device_v1_body(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
     ff: Int, nf: Int, result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
     """The GPU x_trees image's DART entry (`XD_DART_ABI`): addresses aa[0:na], the
     parameter views pp[0:np] (int) and ff[0:nf] (float, nf == np). Writes

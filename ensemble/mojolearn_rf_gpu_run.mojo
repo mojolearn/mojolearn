@@ -634,7 +634,20 @@ def _rf_store_op(op: Int, a: List[Int], p: List[Int]) raises -> Int:
     return store[].live_count()
 
 
+from core.device_work_lock import DeviceWorkHold, device_work_entry
+
+
 def rf_gpu_store_transport_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
+    ff: Int, nf: Int, result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
+    """THE DEVICE-WORK LOCK (lane device-lock, core/device_work_lock.mojo): held around the body, for every adapter
+    (the forest entry below holds it in its dispatch, ensemble/forest_entry.mojo)."""
+    var hold = DeviceWorkHold(device_work_entry())
+    var status = _rf_gpu_store_transport_v1_body(operation, aa, na, pp, np, ff, nf, result, context, sink)
+    hold.give()
+    return status
+
+
+def _rf_gpu_store_transport_v1_body(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
     ff: Int, nf: Int, result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
     """This image's STORE TRANSPORT entry (core/forest_store_transport.mojo;
     lane vdf-scope-trees): put / free / take rows / live of its device store
