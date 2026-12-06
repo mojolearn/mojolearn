@@ -10,14 +10,18 @@ Description: Fits and predicts with the estimators of the 'mojolearn' core
     API ('libmojolearn_core', header 'mojolearn_core.h'): a small generic
     .Call() runtime and estimator functions generated from the core's
     manifest. No Python, no 'reticulate', no 'Rcpp': the package uses nothing
-    of the Python adapter. Host CPU only.
+    of the Python adapter. Host CPU only. Optional helpers take and return
+    a Bioconductor 'SingleCellExperiment' or 'SummarizedExperiment'
+    (installed separately; nothing is downloaded by default).
 License: Apache License (== 2.0)
 Copyright: Andrew Hendel. The repository's NOTICE file (top level of the
     source repository) applies; see inst/NOTICE in a built tarball and
     r/README.md.
 Depends: R (>= 4.0.0)
 Imports: stats
-Suggests: testthat (>= 3.0.0), bit64
+Suggests: testthat (>= 3.1.7), bit64, SingleCellExperiment,
+    SummarizedExperiment, Matrix, knitr, rmarkdown
+VignetteBuilder: knitr
 Config/testthat/edition: 3
 SystemRequirements: libmojolearn_core and its header mojolearn_core.h (built
     from the mojolearn repository's capi/ directory); set MOJOLEARN_CAPI_DIR,

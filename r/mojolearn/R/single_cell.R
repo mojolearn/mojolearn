@@ -190,7 +190,8 @@ sce_reduce <- function(x, model = pca(n_components = 50L), assay = "logcounts", 
   dimnames(coords) <- list(colnames(x), paste0(spec$prefix, seq_len(ncol(coords))))
   # the loadings, one row per input column (gene, or component of `dimred`) and one column per component
   loadings <- function() {
-    r <- t(attribute(fitted, "components_"))
+    # components_ is components x input columns (one row per component, as in scikit-learn)
+    r <- t(matrix(attribute(fitted, "components_"), nrow = ncol(coords)))
     dimnames(r) <- list(colnames(X), colnames(coords))
     r
   }
