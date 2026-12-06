@@ -897,8 +897,11 @@ def function_conformance_r(function_conformance, manifest):
             why = case_skip_reason(c)
             values = ", ".join("%s = %s" % (json.dumps(v["key"]), case_value_r(v)) for v in c.get("values", []))
             arrays = ", ".join("%s = %s" % (json.dumps(a["key"]), case_array_r(a)) for a in c.get("arrays", []))
-            expect = ", ".join("list(name = %s, values = c(%s), tolerance = %s)" % (
-                json.dumps(x["name"]), ", ".join(r_double(v) for v in x["values"]), r_double(x.get("tolerance", 0)))
+            # an empty expectation is double(0): R's c() is NULL, which identical() never matches with an empty output
+            expect = ", ".join("list(name = %s, values = %s, tolerance = %s)" % (
+                json.dumps(x["name"]),
+                ("c(%s)" % ", ".join(r_double(v) for v in x["values"])) if x["values"] else "double(0)",
+                r_double(x.get("tolerance", 0)))
                 for x in c.get("expect", []))
             cases.append("      list(source = %s, skip = %s,\n           values = list(%s),\n"
                          "           arrays = list(%s),\n           expect = list(%s),\n           refusal = %s)" % (

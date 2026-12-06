@@ -45,6 +45,7 @@ argument error of this file starts "ValueError: mojolearn Mojo API: ".
 One member operation per call (serial by nature); the member's RUN is parallel inside as its family is.
 """
 from std.memory import unsafe_memcpy
+from core.native_string import unsafe_string_from_utf8_cstr
 from core.member_route_rule import MEMBER_ROUTE_DEVICE_DEFAULT, MEMBER_ROUTE_MODE_DEFAULT
 from core.member_abi import (
     MemberCall, MemberMatrix, MemberPlan, member_call,
@@ -116,13 +117,15 @@ def labels_matrix(y: List[Float64], rows: Int, name: String) raises -> MemberMat
     return MemberMatrix(Int(y.unsafe_ptr()) if len(y) > 0 else 0, rows, 1, MEMBER_F64)
 
 
-def text_labels(y: List[String]) -> List[UInt8]:
+def text_labels(y: List[String]) raises -> List[UInt8]:
     """`y` (one TEXT class label a row) packed ONCE into one buffer of the values' UTF-8 bytes, each followed by a NUL:
     the core's TEXT form (capi/mojolearn_core.h "THE LABELS RULE", ABI 9 amended; core/member_labels.mojo
     MEMBER_LABELS_TEXT). The core encodes them as Python encodes str labels (sorted by code point), keeps classes_ and
     predicts the class index. The one copy of the labels this adapter makes (a Mojo String holds its bytes without a
-    NUL); a label holding a NUL byte cannot be passed (the core reads each value up to its NUL). The caller keeps the
-    buffer alive past the call that reads it (`text_matrix`)."""
+    NUL). A label holding a NUL byte is REFUSED here in words (the header: the adapter refuses it in its one packing
+    copy, the one check the core cannot make, which reads each value up to its NUL; a Mojo String can hold one; lane
+    AUDIT-A2-R: was passed, and the core would have read it as two values). The caller keeps the buffer alive past the
+    call that reads it (`text_matrix`)."""
     var total = 0
     for i in range(len(y)):  # the labels' lengths (the one pass that sizes the buffer)
         total += y[i].byte_length() + 1
@@ -132,6 +135,10 @@ def text_labels(y: List[String]) -> List[UInt8]:
     for i in range(len(y)):  # the one copy of each label's bytes
         var view = y[i].as_bytes()
         var n = len(view)
+        for j in range(n):  # the NUL check the core cannot make, over the bytes this loop copies anyway
+            if view[j] == 0:
+                raise mojo_api_error("y[" + String(i) + "] holds a NUL byte: a text label is passed up to its NUL, "
+                    + "so it cannot hold one")
         if n > 0:
             unsafe_memcpy(dest=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=base + at),
                           src=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=Int(view.unsafe_ptr())),
@@ -153,12 +160,10 @@ def text_values(bytes: List[UInt8]) raises -> List[String]:
     var start = 0
     for i in range(len(bytes)):  # small-loop(the bytes of one TEXT attribute, once per read)
         if bytes[i] == 0:
-            if i == start:
-                out.append(String(""))
-            else:
-                var one = Span(unsafe_ptr=Pointer[UInt8, ImmUntrackedOrigin](unsafe_from_address=base + start),
-                               length=i - start)
-                out.append(String(from_utf8=one))
+            # the value's bytes up to its NUL, copied once (core/native_string.mojo: the compiled Mojo 1.2 spelling;
+            # lane AUDIT-A2-R: was a Span / String(from_utf8=) form no core file uses)
+            out.append(unsafe_string_from_utf8_cstr(
+                Pointer[UInt8, ImmUntrackedOrigin](unsafe_from_address=base + start)))
             start = i + 1
     if start != len(bytes):
         raise mojo_api_error("a TEXT attribute does not end with a NUL")
@@ -404,7 +409,12 @@ struct Member(Movable):
         call.classes = MEMBER_CLASSES_LABELS
         self._fit(call, fit_keys, fit_values)
         _ = len(packed)  # read through call.y above: alive past the fit (AGENTS.md part 6)
-        self.classes_text = text_values(self.attribute("classes_"))
+        # only an estimator that HAS classes_ (a classifier): HighlyVariableGenes' text batches are labels too but it
+        # keeps no classes_, and asking for one would refuse its fit after it ran (lane AUDIT-A2-R)
+        if self.record.named():
+            ref e = schema_estimator_ref(self.record.index)[]
+            if schema_attribute_find(e, "classes_") >= 0:
+                self.classes_text = text_values(self.attribute("classes_"))
 
     def predict_text(mut self, operation: Int, x: MemberMatrix) raises -> List[String]:
         """PREDICT of a fit on TEXT labels: the core writes each row's class INDEX (int32), mapped here through
