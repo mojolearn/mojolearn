@@ -1,0 +1,75 @@
+#!/usr/bin/env python3
+"""ADAPTERS FROM DATA (lane ADAPTER-GEN, 2026-12-05).
+
+A language adapter is (a) a small hand-written RUNTIME for the language (load the core library and check its ABI
+version and schema hash, values and arrays in and out, the core's error text as the language's error, the
+language's finalizer calling the core's free) and (b) WRAPPERS generated here from the manifest
+capi/mojolearn_api.json (tools/ops/gen_member_schema.py writes it from core/schema/*.json) by ONE template module
+per language under tools/ops/adapter_templates/. No adapter hand-writes a default, a choice list, a validation, a
+word packing or an attribute's storage location; adding a language is one more template module and its runtime;
+adding an estimator is one schema file and a rerun of both generators.
+
+    python3 tools/ops/gen_adapters.py                  write every language's files
+    python3 tools/ops/gen_adapters.py --lang r         one language (r | mojo)
+    python3 tools/ops/gen_adapters.py --check          rc 1 when a file differs from what the manifest gives
+                                                       (tools/ops/merge_checks.sh `schema`)
+
+A template module defines `LANG` and `render(manifest, conformance) -> {repo-relative path: text}`; the
+conformance cases (capi/tests/conformance.json) let a template write the language's replay data.
+
+Reads two small JSON files and writes a few text files: serial by nature (well under a second).
+"""
+import argparse
+import json
+import sys
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+from adapter_templates import mojo_template, r_template  # noqa: E402
+
+TEMPLATES = {r_template.LANG: r_template, mojo_template.LANG: mojo_template}
+MANIFEST = REPO / "capi" / "mojolearn_api.json"
+CONFORMANCE = REPO / "capi" / "tests" / "conformance.json"
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap.add_argument("--lang", choices=sorted(TEMPLATES) + ["all"], default="all")
+    ap.add_argument("--check", action="store_true")
+    args = ap.parse_args()
+    try:
+        manifest = json.loads(MANIFEST.read_text())
+        conformance = json.loads(CONFORMANCE.read_text())
+    except (OSError, ValueError) as e:
+        print("gen_adapters: %s (run python3 tools/ops/gen_member_schema.py first)" % e)
+        return 1
+    if conformance.get("schema_hash") != manifest.get("schema_hash"):
+        print("gen_adapters: capi/tests/conformance.json and capi/mojolearn_api.json are of different schemas: run "
+              "python3 tools/ops/gen_member_schema.py")
+        return 1
+    langs = sorted(TEMPLATES) if args.lang == "all" else [args.lang]
+    differ = 0
+    written = 0
+    for lang in langs:
+        for rel, text in sorted(TEMPLATES[lang].render(manifest, conformance).items()):
+            path = REPO / rel
+            old = path.read_text() if path.exists() else None
+            if old == text:
+                continue
+            if args.check:
+                print("ADAPTER %s differs from capi/mojolearn_api.json: run python3 tools/ops/gen_adapters.py --lang %s"
+                      % (rel, lang))
+                differ += 1
+            else:
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text(text)
+                written += 1
+                print("gen_adapters: wrote %s" % rel)
+    print("gen_adapters: %s, %d files differ, %d written" % (", ".join(langs), differ, written))
+    return 1 if differ else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

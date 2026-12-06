@@ -215,3 +215,10 @@ box-out/
 /checks/native_tests/fixtures/**/.*.pack-sha256
 /verification/records/classical_host/*/
 /verification/records/**/.*.pack-sha256
+
+# The R package's build outputs (r/mojolearn/configure writes src/Makevars from src/Makevars.in; R CMD INSTALL
+# compiles the objects): never tracked (lane ADAPTER-GEN).
+r/mojolearn/src/Makevars
+r/mojolearn/src/*.o
+r/mojolearn/src/*.so
+r/mojolearn/src/*.dylib

@@ -1,75 +1,78 @@
-# r/: the R adapter (first slice)
+# r/: the R adapter (a runtime plus wrappers generated from data)
 
 `r/mojolearn/` is an R source package that uses the mojolearn core through its flat C API
-(`capi/mojolearn_core.h`, library `libmojolearn_core`) and nothing else: no Python, no `reticulate`,
-no `Rcpp`, nothing from the Python adapter (`bindings/`). It is the second adapter beside
-`bindings/`, and the test that the core boundary is language-neutral: everything it needs comes from
-the header, and what the header lacks is listed below as findings rather than copied from Python.
+(`capi/mojolearn_core.h` ABI 5, library `libmojolearn_core`) and nothing else: no Python, no `reticulate`,
+no `Rcpp`, nothing from the Python adapter (`bindings/`). It is built the way every non-Python adapter is
+(capi/README.md "ADDING A LANGUAGE"):
 
-The glue is written against `mojolearn_core.h` at lane CAPI commit `fc9c2ac58c`
-(`MOJOLEARN_CORE_ABI_VERSION 2`); its call sequences, argument orders and buffer sizes follow
-`capi/tests/capi_smoke.c`, the library's working C caller. The package's `.onLoad` compares the
-library's `mojolearn_core_abi_version()` with the header's and refuses a mismatch (the message names
-both versions); every new state checks it again.
+- a small hand-written RUNTIME, generic over estimators: `R/model.R` (R values to the core's named values,
+  labels to class codes and back, S3 dispatch, save / restore) and `src/mojolearn_glue.c` (the `.Call` entry
+  points `ml_abi_check`, `ml_new_named`, `ml_method`, `ml_fit`, `ml_call`, `ml_attribute`, `ml_shape`,
+  `ml_save`, `ml_restore`, `ml_is_live`, `ml_free`: no entry names an estimator);
+- WRAPPERS GENERATED from `capi/mojolearn_api.json` by `python3 tools/ops/gen_adapters.py --lang r`:
+  `R/estimators_generated.R` (one constructor per estimator with the Python signature's names, order and
+  defaults, and the data the runtime reads), `NAMESPACE`, and the conformance cases
+  `tests/testthat/helper-conformance_generated.R`. Never edit them; edit `core/schema/*.json` and run
+  `python3 tools/ops/gen_member_schema.py && python3 tools/ops/gen_adapters.py`.
 
-## What the slice covers
+No R file holds a default, a choice list, a value check, a word position or where an attribute is stored:
+a model is made BY NAME (`mojolearn_estimator_new_named`, the core's defaults), every invalid value is refused
+by the core with the Python door's words at the stage Python refuses it (the constructor's checks when the R
+constructor runs, the others at `fit`), and attributes are read by name (`attribute(model, "coef_")`). The
+R error is the core's text.
 
-Host CPU only, fit and predict / transform, four estimators. Parameter names and defaults are the
-Python classes' where the slice passes them.
+`.onLoad` refuses a library of another C API version or another estimator schema (the hash the wrappers were
+generated from, the header's and the library's must agree), naming both.
 
-| R | core family | operations used |
-|---|---|---|
-| `standard_scaler(with_mean = TRUE, with_std = TRUE)`; `fit(m, X)`, `transform(m, X)`, `predict(m, X)` | `MOJOLEARN_FAMILY_SCALER` (kind 0) | defaults, new, fit, outputs, call TRANSFORM, shape, free |
-| `kmeans_fit(X, n_clusters = 8, init = "k-means++", n_init = 1, max_iter = 300, tol = 1e-4, random_state = 0, metric = "euclidean", oversampling_factor = 2)`; `predict`, `centers`, `$cluster` | `MOJOLEARN_FAMILY_KMEANS` | defaults, new, fit with fit_output PREDICT (the training labels), outputs, call PREDICT, export BLOCK_FAMILY, shape, free |
-| `linear_regression(fit_intercept = TRUE)`, `ridge(alpha = 1, fit_intercept = TRUE)`; `fit(m, X, y, sample_weight = NULL)`, `predict`, `coef` | `MOJOLEARN_FAMILY_LINEAR` (kind 0 / 1) | defaults, new, fit, outputs, call PREDICT, export COEF and SCALARS, shape, free |
-| `random_forest("classifier" / "regressor", n_estimators = 100, criterion = NULL, max_depth = NULL, min_samples_split = 2, min_samples_leaf = 1, max_features = NULL, bootstrap = TRUE, random_state = NULL)` (NULL: the library's default word); `fit(m, X, y, sample_weight = NULL)`, `predict` | `MOJOLEARN_FAMILY_FOREST` (kind 0 / 1, RF layout) | defaults, new, fit, outputs, call PREDICT, shape, free |
+## What the package offers
 
-Every model is an S3 object (`mojolearn_model` plus its estimator class); `print` names the estimator,
-its parameters and its fitted shape. `fit` returns a NEW fitted model (R value semantics); the
-unfitted model is unchanged. KMeans clusters and classifier codes are 1-based in R (the core's are
-0-based); a classifier's `y` may be a factor, character or whole-number vector and `predict` returns a
-factor with the fit's levels.
+Host CPU only. The estimators of the core schema: `standard_scaler()`, `k_means()`, `linear_regression()`,
+`ridge()`, `random_forest_classifier()`, `random_forest_regressor()` (every parameter of the Python class,
+same names, order and defaults), and every method the schema lists through generics: `fit`, `predict`,
+`transform`, `inverse_transform`, `predict_proba`, `fit_predict`, `fit_transform`, `score`, plus
+`attribute(model, name)` for every fitted attribute. R's idiom on top (tools/ops/adapter_templates/r_template.py):
+`kmeans_fit(X, ...)` fits at once and keeps the training clusters in `$cluster` (as `stats::kmeans`),
+`random_forest("classifier" / "regressor", ...)` chooses the forest, `centers()` reads `cluster_centers_`,
+`coef()` is `stats::lm`'s `(Intercept)` then one per feature.
 
-Hyperparameter words start from `mojolearn_member_defaults` (the Python constructors' defaults, from
-the library); only the settings R was given are written over them. All four save and restore
-(`mojolearn_save_state()` / `mojolearn_restore_state()`, below); `print` reads the fitted shape
-(features, output columns, classes) from `mojolearn_member_shape`.
+Every model is an S3 object (`mojolearn_model` plus its estimator's class); `print` names the estimator, its
+parameters and its fitted shape. `fit` returns a NEW fitted model (R value semantics); the unfitted model is
+unchanged. Cluster numbers are 1-based in R (the method's role says "cluster labels"); a classifier's `y` may
+be a factor, character or whole-number vector and `predict` returns a factor with the fit's levels (the role
+"class codes"). A value R holds is passed as the core's kind: NULL is None, TRUE / FALSE a bool, a string a
+str, an R integer an int, a double an int when the parameter takes an int and no float and the double is
+whole (`n_clusters = 8`), else a float (so `max_features = 3L` is a count, `max_features = 0.5` a fraction).
+An NA, a vector or a matrix is refused in R (it is not one value the core takes).
 
-INPUT ADMISSION is the library's (capi/README.md "Admission", the Python doors' words): an empty X,
-NaN / infinity in X (LinearRegression, Ridge, the forests, KMeans' kernel; the scalers take NaN as
-data), a non-finite y, class codes out of range, bad sample weights, X / y row counts, too few classes,
-a wrong column count. The R side checks R TYPES only (numeric matrix or data frame of numeric columns,
-numeric vectors, flags) plus what the library does not do: hyperparameter ranges (the library's table
-lists them as missing on the C path) and a classifier's labels to codes (the C API takes codes; an NA
-label is refused in R because it has no code). An NA in X reaches the core as NaN; the library's
-refusal text is the R error (`mojolearn core: <text>`, e.g. `Input X contains NaN or infinity
-(LinearRegression).`).
+INPUT ADMISSION is the library's (capi/README.md "Admission", the Python doors' words). The R side checks R
+TYPES only (numeric matrix or data frame of numeric columns, numeric vectors) and turns a classifier's labels
+into codes (an NA label is refused in R because it has no code).
 
 ## What is copied at the boundary, and when
 
-The core's members take dense row-major float32 (header, "DTYPES"); R holds column-major doubles or
-32-bit integers. Per call the glue makes:
+The core's members take dense row-major float32 (header, "DTYPES"); R holds column-major doubles or 32-bit
+integers. Per call:
 
-- ONE copy of X: column-major double / integer to row-major float32, in C, into an `R_alloc` buffer
-  (reclaimed by R when the call returns or raises). Values are ROUNDED to float32 here. An integer NA
-  becomes NaN, a double NA stays NaN.
-- one copy each of y (float32, or int32 class codes for a classifier) and of sample weights (float32).
-- ONE copy of the output: the core writes row-major float32 / int32 into an `R_alloc` buffer; the glue
-  writes the column-major R result from it.
-- `centers()`, `coef()` and `mojolearn_save_state()` call `mojolearn_member_export` twice per block
-  (size, then copy into an `R_alloc` buffer) and copy once into the R result.
-- A classifier's int32 codes are passed without a copy (R integers are int32).
-- KMeans' training labels are written by the fit itself (`fit_output` PREDICT) into an `R_alloc` int32
-  buffer, then copied once into the R vector.
+- X is passed AS IT IS (`MOJOLEARN_DTYPE_F64 | MOJOLEARN_LAYOUT_COLUMN_MAJOR`, ABI 5): the core casts it ONCE into
+  row-major float32 with the Python door's cast (core/admitted_input.mojo `admitted_cast_f32`, split over the
+  host's cores; values are ROUNDED to float32 there). An integer matrix is made double in R first so that an NA
+  stays NaN (one R copy, integer matrices only).
+- A regressor's y is passed as doubles (the core casts it); a classifier's int32 codes are passed without a copy
+  (R integers are int32). Sample weights are converted to float32 in the glue (the API takes float32 weights).
+- ONE copy of the output: the core writes row-major float32 / int32 into an `R_alloc` buffer; the glue writes the
+  column-major R result from it.
+- `attribute()` (and `centers()`, `coef()`) call `mojolearn_estimator_attribute` twice (size, then copy into an
+  `R_alloc` buffer) and copy once into the R result; `mojolearn_save_state()` does the same with
+  `mojolearn_member_export` per block.
+- KMeans' training labels (`fit_predict`, `kmeans_fit`) are written by the fit itself (`fit_output` PREDICT) into
+  an `R_alloc` int32 buffer, then copied once into the R vector.
 
-No conversion is done per row or per element in R code. A later version can avoid the X copy if the
-C API takes float64 or a column-major (per-column stride) view (ABI 2: not planned for these four
-members; the header says so).
+No conversion is done per row or per element in R code.
 
 ## The model state
 
 The fitted state belongs to the core. R holds its handle in an external pointer (address: a malloc'd
-`{family, state}` pair) with a C finalizer (`R_RegisterCFinalizerEx`, also at R exit) that calls
+`{family, state, estimator name}` record) with a C finalizer (`R_RegisterCFinalizerEx`, also at R exit) that calls
 `mojolearn_member_free` exactly once, frees the pair, clears the pointer and retags it
 `mojolearn_freed`. A cleared pointer is never dereferenced: every call refuses it with a clear error.
 
@@ -80,9 +83,9 @@ and `print` says the state is gone.
 
 The supported way: `saved <- mojolearn_save_state(model)` exports every fitted block by index
 (`mojolearn_member_export` with `MOJOLEARN_BLOCK_BY_INDEX`: name, shape, dtype, bytes as an R raw
-vector) together with the NEW words (kept in the external pointer's `prot` slot), the class count and
-the C API version: plain R data that `saveRDS()` writes. `mojolearn_restore_state(saved)` makes a new
-state with the same words and imports every block (`mojolearn_member_import`, the last with
+vector) together with the model (its estimator name and named values), the class count, the C API version
+and the schema hash: plain R data that `saveRDS()` writes. `mojolearn_restore_state(saved)` makes a new
+state BY NAME from the same named values and imports every block (`mojolearn_member_import`, the last with
 `MOJOLEARN_IMPORT_DONE`), as `capi_smoke.c` does. The bytes are in the saving machine's byte order;
 a different C API version is refused.
 
@@ -132,31 +135,13 @@ cp NOTICE r/mojolearn/inst/NOTICE` (not committed, so the two cannot drift).
 
 ## Not covered
 
-- GPU devices (the C API serves `MOJOLEARN_DEVICE_CPU` only in version 1), numeric modes other than
-  the library's compiled one.
-- The other estimators (about 150 in the Python adapter) and the other operations (predict_proba,
-  score, inverse_transform, partial_fit, feature importances, out-of-bag).
-- Some parameters of the four Python classes: KMeans `init` as a matrix / `init_centroids`, `verbose`,
-  `copy_x`; Ridge `solver`, `normalize`, a 2-D y; the forests' `class_weight`, `oob_score`,
-  `max_samples`, `ccp_alpha`, `max_leaf_nodes`, `min_impurity_decrease`, `min_weight_fraction_leaf`,
-  `n_bins`, `n_streams`, `max_batch_size`, `inference_engine` (the slots take the documented defaults);
-  `numeric_mode` and `device` everywhere.
+- GPU devices (the C API serves `MOJOLEARN_DEVICE_CPU` only), numeric modes other than the library's compiled
+  one (`numeric_mode = "fast"` is refused by the core in words).
+- Estimators without a schema file yet (the family wave adds them: one JSON file, both generators, no R code).
+- Values the schema has no kind for: KMeans `init` as a matrix / `init_centroids`, the forests'
+  `class_weight` as a list, MinMaxScaler's `feature_range` tuple.
+- Fit-time keywords (RandomForest `fit(..., feature_importances = TRUE)`): the schema's methods carry no
+  parameters yet, so `attribute(m, "feature_importances_")` is refused by the core.
 - saveRDS of a model object itself (refused; use the save / restore pair).
-- Roxygen / `man/` pages: the docs are this file and the comments in `R/`.
-
-## Findings for the C API lane, and their status at ABI 2
-
-| # | finding (ABI 1) | ABI 2 | R adapter |
-|---|---|---|---|
-| 1 | no output buffer at fit | fit takes `fit_output` + dst | KMeans labels from the fit |
-| 2 | admission was the Python adapter's | the library admits, Python's words | R-side duplicates removed |
-| 3 | float32 row-major only | unchanged, documented | one copy per call stays |
-| 4 | no word for random_state=None | defaults: None is seed 0 (Python's reading) | NULL keeps the library's word |
-| 5 | no import | `mojolearn_member_import`, export by index with name / count | `mojolearn_save_state` / `_restore_state` |
-| 6 | forest defaults re-encoded per adapter | `mojolearn_member_defaults` | every family starts from it; no hard-coded words |
-| 7 | no fitted-shape query | `mojolearn_member_shape` | `print`, `n_features_in` |
-| 8 | loading in an R process unverified | the C test passes | still to be run by the orchestrator |
-
-Still open for the C API lane: hyperparameter range checks (n_clusters >= 1, alpha >= 0, ...) are done
-in R because the library does not do them; labels to codes stays an adapter job; whether a state saved
-on one machine restores on another of a different byte order is not addressed (the blocks are raw bytes).
+- Roxygen / `man/` pages: the docs are this file and the comments in `R/` (the generated constructors carry
+  each parameter's one-line doc).

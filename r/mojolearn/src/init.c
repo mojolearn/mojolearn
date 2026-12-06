@@ -1,41 +1,36 @@
 /* SPDX-License-Identifier: Apache-2.0
  * The package's native routines, registered so R finds them by symbol (NAMESPACE: useDynLib with
- * .registration = TRUE, .fixes = "C_": R calls them as C_ml_*). No dynamic lookup. */
+ * .registration = TRUE, .fixes = "C_": R calls them as C_ml_*). No dynamic lookup. The entry points are GENERIC
+ * (src/mojolearn_glue.c): no routine names an estimator. */
 #include <stdlib.h>
 #include <R.h>
 #include <Rinternals.h>
 #include <R_ext/Rdynload.h>
 
-SEXP ml_scaler_fit(SEXP, SEXP, SEXP);
-SEXP ml_transform(SEXP, SEXP);
-SEXP ml_predict(SEXP, SEXP);
-SEXP ml_kmeans_fit(SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP);
-SEXP ml_kmeans_centers(SEXP);
-SEXP ml_linear_fit(SEXP, SEXP, SEXP, SEXP, SEXP, SEXP);
-SEXP ml_linear_coef(SEXP);
-SEXP ml_forest_fit(SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP);
-SEXP ml_is_live(SEXP);
-SEXP ml_free(SEXP);
+SEXP ml_abi_check(SEXP);
+SEXP ml_new_named(SEXP, SEXP, SEXP, SEXP, SEXP, SEXP);
+SEXP ml_method(SEXP, SEXP);
+SEXP ml_fit(SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP);
+SEXP ml_call(SEXP, SEXP, SEXP, SEXP, SEXP);
+SEXP ml_attribute(SEXP, SEXP);
 SEXP ml_shape(SEXP);
 SEXP ml_save(SEXP);
-SEXP ml_restore(SEXP, SEXP, SEXP, SEXP);
-SEXP ml_abi_check(void);
+SEXP ml_restore(SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP);
+SEXP ml_is_live(SEXP);
+SEXP ml_free(SEXP);
 
 static const R_CallMethodDef call_methods[] = {
-    {"ml_scaler_fit", (DL_FUNC)&ml_scaler_fit, 3},
-    {"ml_transform", (DL_FUNC)&ml_transform, 2},
-    {"ml_predict", (DL_FUNC)&ml_predict, 2},
-    {"ml_kmeans_fit", (DL_FUNC)&ml_kmeans_fit, 9},
-    {"ml_kmeans_centers", (DL_FUNC)&ml_kmeans_centers, 1},
-    {"ml_linear_fit", (DL_FUNC)&ml_linear_fit, 6},
-    {"ml_linear_coef", (DL_FUNC)&ml_linear_coef, 1},
-    {"ml_forest_fit", (DL_FUNC)&ml_forest_fit, 14},
-    {"ml_is_live", (DL_FUNC)&ml_is_live, 1},
-    {"ml_free", (DL_FUNC)&ml_free, 1},
+    {"ml_abi_check", (DL_FUNC)&ml_abi_check, 1},
+    {"ml_new_named", (DL_FUNC)&ml_new_named, 6},
+    {"ml_method", (DL_FUNC)&ml_method, 2},
+    {"ml_fit", (DL_FUNC)&ml_fit, 8},
+    {"ml_call", (DL_FUNC)&ml_call, 5},
+    {"ml_attribute", (DL_FUNC)&ml_attribute, 2},
     {"ml_shape", (DL_FUNC)&ml_shape, 1},
     {"ml_save", (DL_FUNC)&ml_save, 1},
-    {"ml_restore", (DL_FUNC)&ml_restore, 4},
-    {"ml_abi_check", (DL_FUNC)&ml_abi_check, 0},
+    {"ml_restore", (DL_FUNC)&ml_restore, 8},
+    {"ml_is_live", (DL_FUNC)&ml_is_live, 1},
+    {"ml_free", (DL_FUNC)&ml_free, 1},
     {NULL, NULL, 0}};
 
 void R_init_mojolearn(DllInfo *dll) {

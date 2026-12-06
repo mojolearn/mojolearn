@@ -1,0 +1,206 @@
+# SPDX-License-Identifier: Apache-2.0
+"""THE MOJO TEMPLATE (tools/ops/gen_adapters.py --lang mojo; lane ADAPTER-GEN).
+
+Writes mojo_api/estimators_generated.mojo from capi/mojolearn_api.json: one struct per schema estimator over the
+runtime's `Member` (mojo_api/member.mojo, hand-written), made BY NAME (the core's defaults, checks, refusal texts
+and stages), with keyword defaults from the manifest, one method per manifest method (fit, predict, transform,
+...: the operation and inputs from the manifest) and one typed accessor per fitted attribute (read by name: the
+core knows where it is stored).
+
+Mojo's idiom (the only per-language knowledge here): a value type becomes a Mojo type (VALUE_TYPES); a parameter
+whose only values are ones a Mojo program cannot hold (an array, None alone) is not offered and takes its default;
+data is a row-major `List[Float32]` with its (rows, cols), class codes a `List[Int32]` with their class count.
+"""
+import json
+
+LANG = "mojo"
+OUT = "mojo_api/estimators_generated.mojo"
+
+# manifest value type -> (Mojo type, named-value helper of mojo_api/member.mojo)
+VALUE_TYPES = {
+    "bool": ("Bool", "named_bool"),
+    "int": ("Int", "named_int"),
+    "float": ("Float64", "named_float"),
+    "str": ("String", "named_text"),
+    "str|array": ("String", "named_text"),     # the array form is refused on the C / Mojo path (explicit centers)
+    "int|None": ("Optional[Int]", "named_opt_int"),
+    "float|None": ("Optional[Float64]", "named_opt_float"),
+    "str|None": ("Optional[String]", "named_opt_text"),
+    "str|dict|None": ("Optional[String]", "named_opt_text"),  # a dict is a Python object: not offered
+}
+NOT_OFFERED = {"None", "array|None"}            # only None (the default) is accepted: the core's default holds
+MULTI = "Value"                                 # any other union: mojo_api/member.mojo Value
+
+
+def mojo_literal(value, mojo_type):
+    if value is None:
+        return "None"
+    if value is True:
+        return "True"
+    if value is False:
+        return "False"
+    if mojo_type == MULTI:
+        if isinstance(value, bool):
+            return "Value.boolean(%s)" % ("True" if value else "False")
+        if isinstance(value, int):
+            return "Value.integer(%d)" % value
+        if isinstance(value, float):
+            return "Value.number(%r)" % value
+        return "Value.text(%s)" % json.dumps(value)
+    if isinstance(value, float):
+        return repr(value)
+    if isinstance(value, int):
+        return str(value)
+    return json.dumps(value)
+
+
+def param_type(p):
+    if p["value"] in NOT_OFFERED:
+        return None, None
+    if p["value"] in VALUE_TYPES:
+        return VALUE_TYPES[p["value"]]
+    return MULTI, None
+
+
+def init_text(e):
+    args = []
+    body = ["        var keys = List[String]()", "        var values = List[SchemaValue]()"]
+    star = False
+    for p in e["params"]:
+        mojo_type, helper = param_type(p)
+        if mojo_type is None:
+            continue
+        if p["keyword_only"] and not star:
+            args.append("*")
+            star = True
+        args.append("%s: %s = %s" % (p["name"], mojo_type, mojo_literal(p["default"], mojo_type)))
+        body.append("        keys.append(String(%s))" % json.dumps(p["name"]))
+        if mojo_type == MULTI:
+            body.append("        values.append(%s.named())" % p["name"])
+        else:
+            body.append("        values.append(%s(%s))" % (helper, p["name"]))
+    body.append("        self.member = Member(String(%s), keys^, values^)" % json.dumps(e["name"]))
+    return ["    def __init__(out self, %s) raises:" % ", ".join(args),
+            '        """%s (the Python class\'s parameters, names, order and defaults)."""' % e["doc"].rstrip(".")] + body
+
+
+def data_args(m):
+    """The method's data arguments and the views they make (X, y, sample_weight, classes, targets)."""
+    names = {i["name"]: i for i in m["inputs"]}
+    args = ["x: List[Float32]"]
+    y_view = "MemberMatrix()"
+    classes = "0"
+    tail = []
+    if "y" in names:
+        y = names["y"]
+        if y["class_codes"]:
+            args.append("y: List[Int32]")
+            y_view = 'i32_matrix(y, rows, "y")'
+        else:
+            args.append("y: List[Float32]")
+            y_view = 'f32_matrix(y, rows, targets, "y")' if y["shape"].endswith(",t]") else 'f32_matrix(y, rows, 1, "y")'
+            if y["shape"].endswith(",t]"):
+                tail.append("targets: Int = 1")
+    args += ["rows: Int", "cols: Int"]
+    if "y" in names and names["y"]["class_codes"]:
+        args.append("classes: Int")
+        classes = "classes"
+    w_view = "MemberMatrix()"
+    if "sample_weight" in names:
+        tail.insert(0, "sample_weight: List[Float32] = List[Float32]()")
+        w_view = "weights_matrix(sample_weight, rows)"
+    return args + tail, y_view, w_view, classes
+
+
+def out_cols(shape):
+    inner = shape.strip("[]").split(",")
+    if len(inner) == 1:
+        return "1"
+    if inner[1] == "d":
+        return "cols"
+    raise ValueError("a fit output of shape %s cannot be sized before the fit" % shape)
+
+
+def method_text(m):
+    args, y_view, w_view, classes = data_args(m)
+    op = "MEMBER_OP_" + m["op"]
+    x_view = 'f32_matrix(x, rows, cols, "X")'
+    form = m["output"]["form"]
+    elem = {"F32": "Float32", "I32": "Int32"}.get(m["output"]["dtype"] or "", None)
+    doc = '        """`%s`: %s -> %s."""' % (m["name"], ", ".join(i["name"] for i in m["inputs"]),
+                                             "self" if form == "self" else (m["output"]["dtype"] + (
+                                                 m["output"]["shape"] or "")))
+    if m["op"] == "FIT" and m["fit_output"] is None:
+        return ["    def %s(mut self, %s) raises:" % (m["name"], ", ".join(args)), doc,
+                "        self.member.fit(%s, %s, %s, %s)" % (x_view, y_view, w_view, classes)]
+    if m["op"] == "FIT":
+        return ["    def %s(mut self, %s) raises -> List[%s]:" % (m["name"], ", ".join(args), elem), doc,
+                "        var out = List[%s](length=rows * %s, fill=%s)" % (elem, out_cols(m["output"]["shape"]),
+                                                                       "0.0" if elem == "Float32" else "0"),
+                "        self.member.fit_output(%s, %s, %s, %s, MEMBER_OP_%s, out_matrix(out, rows, %s, %s))" % (
+                    x_view, y_view, w_view, classes, m["fit_output"], out_cols(m["output"]["shape"]),
+                    "MEMBER_" + m["output"]["dtype"]),
+                "        return out^"]
+    if form == "self":
+        return ["    def %s(mut self, %s) raises:" % (m["name"], ", ".join(args)), doc,
+                "        self.member.update(%s, %s, %s, %s, %s)" % (op, x_view, y_view, w_view, classes)]
+    if form == "scalar":
+        return ["    def %s(mut self, %s) raises -> Float64:" % (m["name"], ", ".join(args)), doc,
+                "        return self.member.score(%s, %s, %s)" % (op, x_view, y_view)]
+    return ["    def %s(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[%s]:" % (m["name"], elem), doc,
+            "        return apply_%s(self.member, %s, x, rows, cols)" % (elem.lower(), op)]
+
+
+def attribute_text(a):
+    if a["rank"] == 0 and a["dtype"] in ("I64", "I32"):
+        ret, call = "Int", "attribute_int"
+    elif a["rank"] == 0:
+        ret, call = "Float64", "attribute_float"
+    elif a["dtype"] == "F32":
+        ret, call = "List[Float32]", "attribute_f32"
+    else:
+        ret, call = "List[Float64]", "attribute_f64"
+    return ["    def %s(self) raises -> %s:" % (a["name"], ret),
+            '        """%s (shape %s, %s)."""' % (a["doc"].rstrip("."), a["shape"], a["dtype"]),
+            "        return self.member.%s(String(%s))" % (call, json.dumps(a["name"]))]
+
+
+def render(manifest, conformance):
+    out = ["# SPDX-License-Identifier: Apache-2.0",
+           "# GENERATED by tools/ops/gen_adapters.py --lang mojo from capi/mojolearn_api.json; do not edit.",
+           '"""THE MOJO ADAPTER\'S ESTIMATORS, GENERATED (lane ADAPTER-GEN): one struct per schema estimator over the',
+           "runtime's `Member` (mojo_api/member.mojo), made BY NAME from the core schema (its defaults, checks, refusal",
+           "texts and stages, as the C API), with the Python class's parameter names, order and defaults; one method per",
+           "schema method; one typed accessor per fitted attribute (read by name). Data: row-major `List[Float32]` with",
+           "its (rows, cols); class codes `List[Int32]` (0 .. classes-1) with their class count. Regenerate with",
+           "python3 tools/ops/gen_member_schema.py && python3 tools/ops/gen_adapters.py --lang mojo.",
+           "",
+           "One public call is one member operation (serial by nature; the member's RUN is parallel inside).",
+           '"""',
+           "from std.collections import Optional",
+           "from core.member_abi import (",
+           "    MemberMatrix, MEMBER_F32, MEMBER_I32,",
+           "    MEMBER_OP_FIT, MEMBER_OP_PREDICT, MEMBER_OP_PREDICT_PROBA, MEMBER_OP_SCORE, MEMBER_OP_TRANSFORM,",
+           "    MEMBER_OP_INVERSE_TRANSFORM, MEMBER_OP_PARTIAL_FIT, MEMBER_OP_DECISION, MEMBER_OP_PREDICT_STD,",
+           "    MEMBER_OP_SCORE_SAMPLES,",
+           ")",
+           "from core.member_schema_types import SchemaValue",
+           "from mojo_api.member import (",
+           "    Member, Value, f32_matrix, i32_matrix, weights_matrix, out_matrix, apply_float32, apply_int32,",
+           "    named_bool, named_int, named_float, named_text, named_opt_int, named_opt_float, named_opt_text,",
+           ")",
+           "",
+           "#: The schema these structs were generated from (mojolearn_core_schema_hash of the core built with them).",
+           "comptime MOJO_API_SCHEMA_HASH = %d" % manifest["schema_hash"]]
+    for e in manifest["estimators"]:
+        out += ["", "", "struct %s(Movable):" % e["name"],
+                '    """%s"""' % e["doc"].rstrip("."),
+                "", "    var member: Member", ""]
+        out += init_text(e)
+        for m in e["methods"]:
+            out.append("")
+            out += method_text(m)
+        for a in e["attributes"]:
+            out.append("")
+            out += attribute_text(a)
+    return {OUT: "\n".join(out) + "\n"}

@@ -13,6 +13,13 @@ each:
                                            MEMBER_EXPORT_OWN once, so the caller's arrays may go at once
                                            (core/member_abi.mojo THE LIFETIME RULE)
   member_host_apply(plan, operation, call) admission for `operation` (x and y; no weights), then the operation
+  member_host_new_named(index, keys, values)
+                                           a state of schema estimator `index` from NAMED values (lane ADAPTER-GEN:
+                                           the C library's `mojolearn_estimator_new_named` and the Mojo API share it):
+                                           the construct-stage checks, the NEW words (core/member_schema.mojo
+                                           `schema_words_staged`), the host route of the device the values name, NEW
+  member_host_fit_named(plan, call, index, keys, values)
+                                           `member_host_fit` of such a state with its fit-stage checks
 
 `plan` is the route core/member_route_resolve.mojo `member_route_host` resolved; `call` the caller's
 `MemberCall` with its views filled (`call.state` the member's state). A refusal raises the member's or the
@@ -23,14 +30,26 @@ Serial by nature: one member operation per call; the member's RUN and the admiss
 """
 from core.member_abi import (
     MemberCall, MemberMatrix, MemberPlan, member_call,
-    MEMBER_OP_CAPABILITIES, MEMBER_OP_FIT, MEMBER_OP_EXPORT, MEMBER_BORROWS_FIT, MEMBER_EXPORT_OWN,
+    MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FIT, MEMBER_OP_EXPORT, MEMBER_BORROWS_FIT, MEMBER_EXPORT_OWN,
 )
 from core.member_host_surface import member_host_admit, member_host_admit_weights, member_host_estimator
-from core.member_schema import schema_check_on
+from core.member_schema import schema_check_on, schema_words_staged
 from core.member_schema_types import (
-    SchemaValue, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT_XY, SCHEMA_STAGE_FIT_DATA,
+    SchemaValue, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT_XY, SCHEMA_STAGE_FIT_DATA,
 )
 from core.member_schema_table import schema_estimator
+from core.member_route_resolve import member_route_host
+from checks.numerics import GLOBAL_NUMERIC_MODE
+
+
+struct MemberNamed(Movable):
+    """A member state made from named values: its host plan and state handle."""
+    var plan: MemberPlan
+    var state: Int
+
+    def __init__(out self, var plan: MemberPlan, state: Int):
+        self.plan = plan^
+        self.state = state
 
 
 def member_host_mask(plan: MemberPlan, state: Int) raises -> Int:
@@ -78,3 +97,21 @@ def member_host_fit_named(plan: MemberPlan, mut call: MemberCall, index: Int, ke
         var held = MemberCall(plan.route, call.state)
         held.flags = MEMBER_EXPORT_OWN
         _ = member_call(plan.member, MEMBER_OP_EXPORT, held)
+
+
+def member_host_new_named(index: Int, keys: List[String], values: List[SchemaValue]) raises -> MemberNamed:
+    """A state of schema estimator `index` from named values (moved here from the C library root, lane
+    ADAPTER-GEN, so the C and Mojo adapters run one copy). Refuses only what the Python constructor refuses: an
+    unknown or repeated name and the construct-stage checks; the packed words never refuse (a value a later stage
+    refuses packs its default; core/member_schema.mojo `schema_words_staged`). The plan is the host route of the device
+    the values name, in this binary's numeric mode. Once per construction."""
+    var e = schema_estimator(index)
+    schema_check_on(e, keys, values, SCHEMA_STAGE_CONSTRUCT, True)
+    var packed = schema_words_staged(index, keys, values)
+    var plan = member_route_host(e.family, packed.device, Int(GLOBAL_NUMERIC_MODE), 0)
+    var call = MemberCall(plan.route)
+    call.params = Int(packed.words.unsafe_ptr())
+    call.param_count = len(packed.words)
+    _ = member_call(plan.member, MEMBER_OP_NEW, call)
+    _ = len(packed.words)  # the words are read by NEW through the address above: keep them alive past it
+    return MemberNamed(plan^, call.state)

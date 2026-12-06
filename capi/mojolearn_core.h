@@ -36,15 +36,15 @@
  *     state exactly once (an R finalizer). A state may be used from one thread at a time.
  *   - mojolearn_member_export COPIES a fitted block into the caller's buffer: the copy is the caller's.
  *
- * DTYPES (MOJOLEARN_DTYPE_*). The four first-slice families take: X float32; y float32 (a regressor's
- * targets) or int32 class codes 0 .. classes-1 (a classifier); sample weights float32; outputs float32
- * (transform, regression predict, predict_proba) or int32 (cluster labels, class codes). The dtype words
- * are passed through to the member, which refuses a dtype it does not take in its own words; a caller
- * converts (R's doubles to float32) before the call. Ask mojolearn_member_outputs for an output's width
- * and dtype before allocating it.
- * NO FLOAT64 AND NO COLUMN-MAJOR X WITHOUT A COPY: none of the four first-slice members reads a float64 X
- * or a column-major X (core/member_abi.mojo MEMBER_X_F_ORDER is read only by the coordinate-descent pair);
- * an R matrix (column-major doubles) is converted once, by the caller, to row-major float32.
+ * DTYPES (MOJOLEARN_DTYPE_*). The members take: X float32; y float32 (a regressor's targets) or int32 class
+ * codes 0 .. classes-1 (a classifier); sample weights float32; outputs float32 (transform, regression predict,
+ * predict_proba) or int32 (cluster labels, class codes). Ask mojolearn_member_outputs for an output's width and
+ * dtype before allocating it.
+ * FLOAT64, INTEGER AND COLUMN-MAJOR X (ABI 5): an X of MOJOLEARN_DTYPE_F64 / _I32 / _I64, or any X whose dtype
+ * word carries MOJOLEARN_LAYOUT_COLUMN_MAJOR (an R or Julia matrix as it is), and a float64 or column-major float
+ * y, are cast by the core ONCE per call into dense row-major float32 (core/admitted_input.mojo
+ * `admitted_cast_f32`: the Python door's cast and its float64 overflow refusal, split over the host's cores), so
+ * no adapter copies them. A float32 row-major X is read as it is (no copy). An int32 y is class codes, never cast.
  *
  * ADMISSION. Before each fit and call the library makes the input checks the Python doors make and the
  * members leave to their caller (core/member_host_surface.mojo `member_host_admit`), with the same words:
@@ -80,7 +80,13 @@ extern "C" {
 /* ---- version ---------------------------------------------------------------------------------- */
 
 /* The layout of THIS header's functions; bumped on any change of a signature or a meaning. */
-#define MOJOLEARN_CORE_ABI_VERSION 4
+#define MOJOLEARN_CORE_ABI_VERSION 5
+/* 5 (2026-12-05, ONE BUMP TO STOP THE CHURN): methods and attributes BY NAME (mojolearn_estimator_method,
+ * _attribute_info, _attribute: no adapter knows where an attribute is stored), EXACT INTEGERS
+ * (mojolearn_estimator_new_named takes `integers`), mojolearn_core_schema_hash (an adapter generated from other
+ * schema data refuses at load). An adapter generated from capi/mojolearn_api.json calls only the generic
+ * functions (new_named, member_fit, member_call, member_outputs, estimator_attribute, export / import, free), so
+ * adding an estimator changes no signature. */
 /* 4 (2026-12-05, ONE TIMING FOR EVERY ADAPTER): mojolearn_estimator_new_named refuses only what the Python
  * constructor refuses (an unknown or repeated name, the construct-stage checks); every other invalid value is
  * refused by mojolearn_member_fit at the point the Python fit raises it, with the same text. No signature
@@ -105,6 +111,10 @@ extern "C" {
 #define MOJOLEARN_DTYPE_I32 2
 #define MOJOLEARN_DTYPE_I64 3
 #define MOJOLEARN_DTYPE_U8 4
+/* Or-ed into the x_dtype (or a float y_dtype) of mojolearn_member_fit / _call: the matrix is COLUMN-MAJOR (R,
+ * Julia, Fortran order: element (i, j) at i + j * rows). The core casts such a matrix, or a float64 / int32 / int64
+ * X, once into dense row-major float32 (ABI 5; capi/capi_abi.mojo CAPI_LAYOUT_COLUMN_MAJOR). */
+#define MOJOLEARN_LAYOUT_COLUMN_MAJOR 256
 
 /* ---- operations (core/member_abi.mojo MEMBER_OP_*) -------------------------------------------- */
 
@@ -214,8 +224,9 @@ extern "C" {
 #define MOJOLEARN_FAMILY_COUNT 46
 
 /* ---- named parameter values (core/member_schema_types.mojo SCHEMA_VALUE_*) ------------------- */
-/* A value is (kind, number, text): INT / FLOAT / BOOL read `number` (a bool is 0 or 1), TEXT reads `text`
- * (UTF-8, NUL-terminated), NONE reads neither (Python's None). Python's int / float / bool / str / None. */
+/* A value is (kind, number, integer, text): INT reads `integer` (an exact int64; `number` when no integers are
+ * given), FLOAT / BOOL read `number` (a bool is 0 or 1), TEXT reads `text` (UTF-8, NUL-terminated), NONE reads
+ * neither (Python's None). Python's int / float / bool / str / None. */
 
 #define MOJOLEARN_VALUE_INT 0
 #define MOJOLEARN_VALUE_FLOAT 1
@@ -223,10 +234,34 @@ extern "C" {
 #define MOJOLEARN_VALUE_TEXT 3
 #define MOJOLEARN_VALUE_NONE 4
 
+/* ---- methods and attributes (core/member_schema_types.mojo SCHEMA_INPUT_* / _OUTPUT_* / _ROLE_*) ----- */
+/* A method's inputs, a mask: X (float32 rows x features), y (float32 targets; with Y_CODES int32 class codes
+ * 0 .. classes-1, the labels encoded by the caller), optional float32 sample weights. */
+#define MOJOLEARN_INPUT_X 1
+#define MOJOLEARN_INPUT_Y 2
+#define MOJOLEARN_INPUT_Y_CODES 4
+#define MOJOLEARN_INPUT_WEIGHTS 8
+/* Its output: the estimator itself (fit), rows x mojolearn_member_outputs columns of the output dtype, or one
+ * double (mojolearn_member_call's *value: score). */
+#define MOJOLEARN_OUTPUT_SELF 0
+#define MOJOLEARN_OUTPUT_ROWS 1
+#define MOJOLEARN_OUTPUT_SCALAR 2
+/* What the output's numbers are: values; class codes (map them back to the caller's labels); cluster numbers
+ * from 0 (a language numbering from 1 adds 1). */
+#define MOJOLEARN_ROLE_VALUES 0
+#define MOJOLEARN_ROLE_CLASS_CODES 1
+#define MOJOLEARN_ROLE_CLUSTER_LABELS 2
+
 /* ---- info ------------------------------------------------------------------------------------- */
 
 /* MOJOLEARN_CORE_ABI_VERSION of the loaded library: compare it with the header's before any call. */
 int64_t mojolearn_core_abi_version(void);
+
+/* The hash of the estimator schema the library was built from (tools/ops/gen_member_schema.py writes it from the
+ * canonical JSON of core/schema/*.json; MOJOLEARN_SCHEMA_HASH in mojolearn_estimators.h and "schema_hash" in
+ * capi/mojolearn_api.json carry the same number). An adapter generated from other schema data compares it at
+ * load and refuses with a clear text. */
+int64_t mojolearn_core_schema_hash(void);
 
 /* The calling thread's last refusal text (UTF-8). Returns its full length in bytes (no terminator),
  * 0 when this thread has none. Copies at most cap-1 bytes into buf and terminates it with NUL when
@@ -339,13 +374,44 @@ int64_t mojolearn_estimator_param(const char *name, int64_t index, char *name_bu
 /* STAGES: each parameter's checks run where the Python surface raises them (capi/mojolearn_estimators.h
  * lists the stage per parameter): construct here; fit, fit_xy (after X and y) and fit_data (after the weights)
  * in mojolearn_member_fit of this state. */
-/* NEW from named parameters: keys[i] is a parameter name, its value (kinds[i], numbers[i], texts[i]);
- * texts may be NULL when no value is TEXT; every array is borrowed for the call. A parameter not given takes
- * its default. Refusals HERE: an unknown or repeated name (Python's TypeError words), then each construct-stage
+/* NEW from named parameters: keys[i] is a parameter name, its value (kinds[i], numbers[i], integers[i], texts[i]);
+ * an INT value is integers[i], EXACT (an int64: a random_state above 2**53 keeps every bit), when integers is not
+ * NULL, else numbers[i] (exact up to 2**53); a FLOAT or BOOL is numbers[i]; texts may be NULL when no value is
+ * TEXT; every array is borrowed for the call. A parameter not given takes its default. A whole number a member
+ * reads as a float64 word (KMeans n_clusters, ...) is refused at its stage beyond 2**53 in magnitude, never
+ * rounded. Refusals HERE: an unknown or repeated name (Python's TypeError words), then each construct-stage
  * check in the door's order; the fit stages refuse at mojolearn_member_fit (ABI 4). *family receives the member family, *state the new state (as mojolearn_member_new). */
 int64_t mojolearn_estimator_new_named(const char *name, int64_t n, const char *const *keys,
-                                      const int64_t *kinds, const double *numbers, const char *const *texts,
-                                      int64_t *family, int64_t *state);
+                                      const int64_t *kinds, const double *numbers, const int64_t *integers,
+                                      const char *const *texts, int64_t *family, int64_t *state);
+
+/* ---- methods and attributes by name (core/member_schema_run.mojo; ABI 5) ----------------------- */
+/* Everything an adapter needs to know about a method or a fitted attribute is the core's: a dynamic language
+ * enumerates them at load time; no adapter stores where an attribute lives. */
+
+/* Method `method` of `estimator` (by name; or, with method NULL, method `index` in 0 .. *count-1; index -1 with
+ * count != NULL answers the count alone): its name into name_buf, *count the estimator's method count, *op its
+ * MOJOLEARN_OP_* (FIT for fit, fit_predict, fit_transform: call mojolearn_member_fit; else mojolearn_member_call),
+ * *fit_output the operation a fit also writes for the training rows (0 none), *inputs a MOJOLEARN_INPUT_* mask,
+ * *output a MOJOLEARN_OUTPUT_*, *output_dtype its MOJOLEARN_DTYPE_* (-1 for OUTPUT_SELF), *role a MOJOLEARN_ROLE_*.
+ * Every output pointer may be NULL. An unknown method is refused with Python's AttributeError words. */
+int64_t mojolearn_estimator_method(const char *estimator, const char *method, int64_t index, char *name_buf,
+                                   int64_t name_cap, int64_t *count, int64_t *op, int64_t *fit_output,
+                                   int64_t *inputs, int64_t *output, int64_t *output_dtype, int64_t *role);
+
+/* Fitted attribute `attribute` of `estimator` (by name; or by index as above): its name, *count the estimator's
+ * attribute count, *rank (0 a scalar, 1 a vector, 2 a matrix) and *dtype (MOJOLEARN_DTYPE_*). */
+int64_t mojolearn_estimator_attribute_info(const char *estimator, const char *attribute, int64_t index,
+                                           char *name_buf, int64_t name_cap, int64_t *count, int64_t *rank,
+                                           int64_t *dtype);
+
+/* READ fitted attribute `attribute` (e.g. "cluster_centers_", "coef_", "n_features_in_") of a fitted `state` of
+ * `estimator` (its family's state; of that estimator's own kind, else refused): *rows, *cols, *dtype receive its
+ * shape (a scalar is 1 x 1; a vector 1 x n); with dst != NULL it is COPIED into dst, dense row-major, which must
+ * hold dst_bytes >= rows * cols * element size (else refused, nothing written). Call with dst NULL to size, then
+ * again to copy (as mojolearn_member_export). An unfitted state is refused in the member's words. */
+int64_t mojolearn_estimator_attribute(const char *estimator, int64_t state, const char *attribute, void *dst,
+                                      int64_t dst_bytes, int64_t *rows, int64_t *cols, int64_t *dtype);
 
 #ifdef __cplusplus
 }

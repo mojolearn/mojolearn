@@ -26,8 +26,11 @@ test_that("the forest from the library's defaults matches the C smoke test's cas
 })
 
 test_that("RandomForest argument checks", {
-  expect_error(random_forest("classifier", criterion = "squared_error"), "criterion must be one of")
-  expect_error(random_forest(max_features = "all"), "max_features must be one of")
+  # criterion is checked by the constructor (as Python's), max_features at fit after the data (as Python's)
+  expect_error(random_forest("classifier", criterion = "squared_error"),
+               "criterion='squared_error' is not a classifier criterion here", fixed = TRUE)
+  expect_error(fit(random_forest(max_features = "all"), smoke_kmeans_x(), rep(c("a", "b"), each = 6L)),
+               "max_features='all' is not a recognised form", fixed = TRUE)
   # the class count is the library's to refuse (core/forest_member_run.mojo)
   expect_error(fit(random_forest(), smoke_kmeans_x(), rep(1, 12L)), "y has fewer than 2 classes")
   # a NaN in X: the library's admission, in the Python door's words

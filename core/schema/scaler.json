@@ -5,6 +5,17 @@
     {
       "name": "StandardScaler",
       "kind": 0,
+      "role": "transformer",
+      "python": "bindings/mojolearn/preprocessing.py",
+      "doc": "Standardize features by removing the mean and scaling to unit variance.",
+      "signature": [
+        "*",
+        "copy",
+        "with_mean",
+        "with_std",
+        "numeric_mode",
+        "device"
+      ],
       "words": 6,
       "fixed": {
         "0": 0.0,
@@ -24,7 +35,9 @@
             "copy, with_mean and with_std must be bools",
             "copy, with_mean and with_std must be bools"
           ],
-          "stage": "fit"
+          "stage": "fit",
+          "value": "bool",
+          "doc": "If False, transform in place when `X` is already a writable C-contiguous float32 buffer."
         },
         {
           "name": "with_mean",
@@ -40,7 +53,9 @@
             "copy, with_mean and with_std must be bools",
             "copy, with_mean and with_std must be bools"
           ],
-          "stage": "fit"
+          "stage": "fit",
+          "value": "bool",
+          "doc": "Center the data before scaling."
         },
         {
           "name": "with_std",
@@ -56,7 +71,9 @@
             "copy, with_mean and with_std must be bools",
             "copy, with_mean and with_std must be bools"
           ],
-          "stage": "fit"
+          "stage": "fit",
+          "value": "bool",
+          "doc": "Scale the data to unit variance."
         },
         {
           "name": "numeric_mode",
@@ -70,7 +87,9 @@
             ""
           ],
           "enum_text": "numeric_mode must be fast, identical or None",
-          "stage": "fit"
+          "stage": "fit",
+          "value": "str|None",
+          "doc": "Numeric mode; None uses the library default."
         },
         {
           "name": "device",
@@ -84,7 +103,9 @@
             ""
           ],
           "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
-          "stage": "construct"
+          "stage": "construct",
+          "value": "str|None",
+          "doc": "Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation."
         }
       ],
       "methods": [
@@ -136,31 +157,34 @@
       "attributes": [
         {
           "name": "n_features_in_",
-          "block": "SCALARS",
-          "at": 0,
+          "shape_query": "features",
           "shape": "scalar",
-          "dtype": "F64"
+          "dtype": "I64",
+          "doc": "Number of features seen during `fit`."
         },
         {
           "name": "mean_",
           "block": "FAMILY",
           "row": 0,
           "shape": "[d]",
-          "dtype": "F32"
+          "dtype": "F32",
+          "doc": "Per-feature mean; None when both `with_mean` and `with_std` are False."
         },
         {
           "name": "var_",
           "block": "FAMILY",
           "row": 1,
           "shape": "[d]",
-          "dtype": "F32"
+          "dtype": "F32",
+          "doc": "Per-feature variance; None when `with_std=False`."
         },
         {
           "name": "scale_",
           "block": "FAMILY",
           "row": 2,
           "shape": "[d]",
-          "dtype": "F32"
+          "dtype": "F32",
+          "doc": "Per-feature scale; None when `with_std=False`."
         }
       ]
     }

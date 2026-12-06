@@ -40,7 +40,10 @@ test_that("a data frame of numeric columns is taken; dimnames are kept", {
 })
 
 test_that("argument checks speak plainly", {
-  expect_error(standard_scaler(with_mean = NA), "with_mean must be TRUE or FALSE")
+  expect_error(standard_scaler(with_mean = NA), "with_mean is NA")
+  # a value of the wrong kind: the core's words, at fit (Python's StandardScaler checks its bools at fit)
+  expect_error(fit(standard_scaler(with_mean = 1L), smoke_scaler_x()), "copy, with_mean and with_std must be bools",
+               fixed = TRUE)
   expect_error(fit(standard_scaler(), letters), "numeric matrix")
   expect_error(fit(standard_scaler(), c(1, 2, 3)), "not a vector")
   expect_error(fit(standard_scaler(), data.frame(a = 1:3, b = letters[1:3])), "not numeric: b")

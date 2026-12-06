@@ -1,26 +1,46 @@
 # SPDX-License-Identifier: Apache-2.0
-# Shared pieces of the R adapter: argument checks, the native-state handle and
-# the generics. Every computation happens in the core, reached through
-# src/mojolearn_glue.c and the core's C API (mojolearn_core.h). Nothing here
-# comes from the Python adapter.
+# THE R ADAPTER'S RUNTIME (hand-written, generic; lane ADAPTER-GEN). Every estimator function and the
+# per-estimator data it reads are GENERATED from capi/mojolearn_api.json into R/estimators_generated.R
+# (python3 tools/ops/gen_adapters.py --lang r). This file names no estimator, parameter, default, choice or
+# attribute storage: the core makes each model BY NAME from named values (its defaults, checks, refusal texts and
+# stages: the R error carries the core's text), fits and calls it by operation, and reads its attributes by name,
+# through the generic glue src/mojolearn_glue.c. What stays here is R's idiom only: R values sorted into the core's
+# value kinds, matrices and data frames to row-major float32 (in the glue), labels to class codes and back
+# (factor levels), cluster numbers from 1, S3 dispatch, and the external-pointer lifetime.
 
 #' Fit a model
 #'
-#' @param model an unfitted model from `standard_scaler()`, `linear_regression()`,
-#'   `ridge()` or `random_forest()`.
+#' @param model an unfitted model from one of the estimator functions.
 #' @param ... the data: `X` (and `y`, `sample_weight` where the estimator takes them).
 #' @return a NEW fitted model; `model` itself is unchanged.
 fit <- function(model, ...) UseMethod("fit")
 
-#' Cluster centers of a fitted KMeans model
+#' Predict class probabilities
+predict_proba <- function(model, ...) UseMethod("predict_proba")
+
+#' Map transformed data back to the original space
+inverse_transform <- function(model, ...) UseMethod("inverse_transform")
+
+#' Fit, then predict the training rows in the same call
+fit_predict <- function(model, ...) UseMethod("fit_predict")
+
+#' Fit, then transform the training rows in the same call
+fit_transform <- function(model, ...) UseMethod("fit_transform")
+
+#' The estimator's default score on data
+score <- function(model, ...) UseMethod("score")
+
+#' Cluster centers of a fitted clustering model
 centers <- function(model, ...) UseMethod("centers")
 
-# ---- argument checks (shape and type only; no value policy) -----------------
+# ---- the core's ABI words (capi/mojolearn_core.h; generated into R/estimators_generated.R from the manifest) --
 
-# X is checked for TYPE and RANK only. NA / NaN / Inf are passed through to the
-# core unchanged (the core refuses or accepts them as it does for every
-# adapter); the column count is not compared with the fit here either: the
-# core's own refusal text is what the user sees.
+.ml_bit <- function(mask, bit) bitwAnd(as.integer(mask), as.integer(bit)) != 0L
+
+# ---- argument checks (R types and shapes only; no value policy: the core refuses values) -----------------
+
+# X is checked for TYPE and RANK only. NA / NaN / Inf are passed through to the core unchanged (the core refuses or
+# accepts them as it does for every adapter); the column count is the core's to compare.
 .check_x <- function(X, arg = "X") {
   if (is.data.frame(X)) {
     numeric_cols <- vapply(X, is.numeric, logical(1))
@@ -42,69 +62,96 @@ centers <- function(model, ...) UseMethod("centers")
     stop(sprintf("%s must be numeric (double or integer); got storage mode '%s'",
                  arg, storage.mode(X)), call. = FALSE)
   }
-  # integer and double are both taken by the C glue: the one boundary copy
-  # converts either (an integer NA becomes NaN there, as a double NA is).
+  # the core takes R's column-major doubles as they are (one cast in the core, ABI 5); an integer matrix becomes
+  # doubles here so that an NA stays NaN (R's integer NA is a number to every other reader)
+  if (is.integer(X)) storage.mode(X) <- "double"
   X
 }
 
-# A numeric vector (or one-column matrix): type only. Its length is not
-# compared with X here: the library refuses a mismatch in its own words.
+# A numeric vector (or one-column matrix): type only; its length is the core's to compare with X.
 .check_vector <- function(v, arg) {
   one_column <- is.null(dim(v)) || (length(dim(v)) == 2L && ncol(v) == 1L)
   if (!is.numeric(v) || !one_column) {
     stop(sprintf("%s must be a numeric vector", arg), call. = FALSE)
   }
-  as.vector(v)
+  as.double(as.vector(v))
 }
 
-.check_flag <- function(x, arg) {
-  if (!is.logical(x) || length(x) != 1L || is.na(x)) {
-    stop(sprintf("%s must be TRUE or FALSE", arg), call. = FALSE)
+# ---- R values -> the core's named values ---------------------------------------------------------------------
+
+# One R value per parameter becomes (kind, number, integer, text): NULL is None, TRUE / FALSE a bool, a string a
+# str, an R integer an int, a double an int when the parameter's manifest value type takes an int and no float and
+# the double is whole (R writes 8 for 8L), else a float. Anything else is not one value the core can take: a
+# vector, a matrix, a list or NA (a live R object the core cannot see: refused here).
+.ml_values <- function(estimator, params) {
+  types <- .ml_estimators[[estimator]]$values
+  keys <- names(params)
+  n <- length(params)
+  kinds <- integer(n)
+  numbers <- double(n)
+  integers <- double(n)
+  texts <- rep(NA_character_, n)
+  for (i in seq_len(n)) {
+    key <- keys[[i]]
+    v <- params[[i]]
+    if (is.null(v)) {
+      kinds[i] <- .ml_value_kinds[["None"]]
+      next
+    }
+    if (!is.atomic(v) || length(v) != 1L || !is.null(dim(v)) || !(is.logical(v) || is.numeric(v) || is.character(v))) {
+      stop(sprintf("%s: %s of length %d is not one parameter value (a number, a string, TRUE / FALSE or NULL)",
+                   key, paste(class(v), collapse = "/"), length(v)), call. = FALSE)
+    }
+    if (is.na(v)) {
+      stop(sprintf("%s is NA: give a value (NULL for None)", key), call. = FALSE)
+    }
+    if (is.logical(v)) {
+      kinds[i] <- .ml_value_kinds[["bool"]]
+      numbers[i] <- if (v) 1 else 0
+      integers[i] <- numbers[i]
+    } else if (is.character(v)) {
+      kinds[i] <- .ml_value_kinds[["str"]]
+      texts[i] <- v
+    } else if (is.integer(v)) {
+      kinds[i] <- .ml_value_kinds[["int"]]
+      numbers[i] <- as.double(v)
+      integers[i] <- as.double(v)
+    } else {
+      parts <- if (is.null(types) || is.na(types[key])) character(0) else strsplit(types[[key]], "|", fixed = TRUE)[[1L]]
+      if ("int" %in% parts && !("float" %in% parts) && is.finite(v) && v == round(v)) {
+        kinds[i] <- .ml_value_kinds[["int"]]
+        integers[i] <- v
+      } else {
+        kinds[i] <- .ml_value_kinds[["float"]]
+      }
+      numbers[i] <- v
+    }
   }
-  x
+  list(keys = keys, kinds = kinds, numbers = numbers, integers = integers, texts = texts)
 }
 
-.check_count <- function(x, arg, min = 1L) {
-  if (!is.numeric(x) || length(x) != 1L || is.na(x) || x != round(x) || x < min ||
-      x > .Machine$integer.max) {
-    stop(sprintf("%s must be one whole number >= %d", arg, min), call. = FALSE)
-  }
-  as.integer(x)
+# A new native state of the model's estimator from its named values (the core's NEW by name).
+.ml_state_new <- function(model) {
+  v <- .ml_values(model$estimator, model$params)
+  .Call(C_ml_new_named, model$estimator, v$keys, v$kinds, v$numbers, v$integers, v$texts)
 }
 
-.check_number <- function(x, arg, min = -Inf) {
-  if (!is.numeric(x) || length(x) != 1L || !is.finite(x) || x < min) {
-    stop(sprintf("%s must be one finite number >= %s", arg, format(min)), call. = FALSE)
-  }
-  as.double(x)
+# The unfitted model of a generated estimator function. The constructor's checks (the schema's construct stage)
+# run NOW, as the Python constructor's: the core makes a state from the named values and it is freed at once (one
+# NEW and one FREE per R construction; no data is read). Every other check runs at fit, as in Python.
+.ml_model <- function(estimator, params) {
+  model <- structure(list(estimator = estimator, params = params, state = NULL,
+                          n_features_in = NA_integer_, n_samples_fit = NA_integer_),
+                     class = c(.ml_estimators[[estimator]]$r_class, "mojolearn_model"))
+  .Call(C_ml_free, .ml_state_new(model))
+  model
 }
 
-.check_choice <- function(x, arg, choices) {
-  if (!is.character(x) || length(x) != 1L || !(x %in% choices)) {
-    stop(sprintf("%s must be one of: %s", arg, paste(sprintf("'%s'", choices), collapse = ", ")),
-         call. = FALSE)
-  }
-  x
-}
+# ---- the native state ----------------------------------------------------------------------------------------
 
-.check_seed <- function(x, arg = "random_state") {
-  if (is.null(x)) return(NULL)
-  # A seed travels to the core as an int64; R's numbers are doubles, so only
-  # whole values up to 2^53 are taken exactly.
-  if (!is.numeric(x) || length(x) != 1L || !is.finite(x) || x != round(x) ||
-      abs(x) > 2^53) {
-    stop(sprintf("%s must be NULL or one whole number (|value| <= 2^53)", arg), call. = FALSE)
-  }
-  as.double(x)
-}
-
-# ---- the native state -------------------------------------------------------
-
-# `model$state` is an R external pointer holding the core's member handle. The
-# glue registers a finalizer that frees the handle exactly once when the
-# pointer is garbage collected (or at R exit). A pointer restored by
-# readRDS() / load() has a NULL address: every glue entry refuses it with a
-# clear error instead of dereferencing it.
+# `model$state` is an R external pointer holding the core's member handle. The glue registers a finalizer that
+# frees the handle exactly once when the pointer is garbage collected (or at R exit). A pointer restored by
+# readRDS() / load() has a NULL address: every glue entry refuses it with a clear error.
 .state <- function(model) {
   s <- model$state
   if (is.null(s)) {
@@ -115,18 +162,184 @@ centers <- function(model, ...) UseMethod("centers")
 
 #' Is the model's native state usable in this session?
 #'
-#' FALSE for an unfitted model, and for a model restored with readRDS() or
-#' load(): the core's state lives in this process only and is not serialized.
+#' FALSE for an unfitted model, and for a model restored with readRDS() or load(): the core's state lives in this
+#' process only and is not serialized.
 is_live <- function(model) {
   if (!inherits(model, "mojolearn_model") || is.null(model$state)) return(FALSE)
   .Call(C_ml_is_live, model$state)
 }
 
-.new_model <- function(estimator, class, params) {
-  structure(list(estimator = estimator, params = params, state = NULL,
-                 n_features_in = NA_integer_, n_samples_fit = NA_integer_),
-            class = c(class, "mojolearn_model"))
+# Free the native state now instead of at garbage collection (tests use it; safe to call twice).
+.free_state <- function(model) {
+  if (!is.null(model$state)) .Call(C_ml_free, model$state)
+  invisible(NULL)
 }
+
+# ---- labels (R's idiom: factor levels to class codes 0 .. classes-1 and back) ---------------------------------
+
+.ml_encode_labels <- function(y) {
+  if (is.null(y)) stop("y is required: the class label of every row", call. = FALSE)
+  if (is.numeric(y) && any(y != round(y), na.rm = TRUE)) {
+    stop("y of a classifier must be a factor, character or whole-number vector", call. = FALSE)
+  }
+  f <- if (is.factor(y)) droplevels(y) else factor(y)
+  if (anyNA(f)) stop("y has NA labels: a label must be a class", call. = FALSE)
+  list(codes = as.integer(f) - 1L, levels = levels(f))
+}
+
+# The codes of `y` under the levels a fit saw (score of a classifier).
+.ml_codes_of <- function(model, y) {
+  codes <- match(as.character(y), model$classes) - 1L
+  if (anyNA(codes)) stop("y holds a label the fit did not see", call. = FALSE)
+  codes
+}
+
+# ---- fit and call (by the core's operation words; roles from the core) ---------------------------------------
+
+# c(op, fit_output, inputs, output, output_dtype, role) of `method`; the core refuses an unknown method with
+# Python's AttributeError words.
+.ml_method <- function(model, method) .Call(C_ml_method, model$estimator, method)
+
+# The training rows' output width of a fit method, from the manifest's shape rule: "[n]" one column, "[n,d]" the
+# columns of X, "[n,t]" the columns of y.
+.ml_fit_output_cols <- function(model, method, X, y) {
+  shape <- .ml_estimators[[model$estimator]]$methods[[method]]$shape
+  inner <- strsplit(gsub("[][]", "", shape), ",", fixed = TRUE)[[1L]]
+  if (length(inner) == 1L) return(1L)
+  switch(inner[[2L]], d = ncol(X), t = if (is.null(dim(y))) 1L else ncol(y),
+         stop(sprintf("%s.%s: cannot size an output of shape %s before the fit", model$estimator, method, shape),
+              call. = FALSE))
+}
+
+# An output matrix as R gives it, by the method's role and the manifest's shape rule: factor labels (class codes),
+# clusters from 1 (cluster labels), else numbers: a "[n]" output (and a one-target "[n,t]") -> a vector named by the
+# rows of X; a "[n,d]" output -> a matrix with the dimnames of X; any other -> a matrix with the rows' names.
+.ml_output <- function(model, method, role, out, X) {
+  if (role == .ml_roles[["class_codes"]]) {
+    return(factor(model$classes[as.vector(out) + 1L], levels = model$classes))
+  }
+  if (role == .ml_roles[["cluster_labels"]]) {
+    return(as.vector(out) + 1L)
+  }
+  shape <- .ml_estimators[[model$estimator]]$methods[[method]]$shape
+  dims <- strsplit(gsub("[][]", "", shape), ",", fixed = TRUE)[[1L]]
+  if (length(dims) == 1L || (dims[[2L]] == "t" && ncol(out) == 1L)) {
+    v <- as.vector(out)
+    names(v) <- rownames(X)
+    return(v)
+  }
+  if (dims[[2L]] == "d" && ncol(out) == ncol(X)) dimnames(out) <- dimnames(X) else rownames(out) <- rownames(X)
+  out
+}
+
+# FIT by method name ("fit", "fit_predict", "fit_transform"): a new native state from the named values (refusals
+# at the core's stages), the inputs the method takes (labels encoded when it takes class codes; a y given to an
+# estimator that takes none is ignored, scikit-learn's convention), and the training rows' output of a fit method.
+.ml_fit <- function(model, method, X, y, sample_weight) {
+  X <- .check_x(X)
+  m <- .ml_method(model, method)
+  inputs <- m[[3L]]
+  classes <- 0L
+  levels <- NULL
+  if (.ml_bit(inputs, .ml_inputs[["y"]])) {
+    if (.ml_bit(inputs, .ml_inputs[["y_codes"]])) {
+      enc <- .ml_encode_labels(y)
+      y <- enc$codes
+      levels <- enc$levels
+      classes <- length(levels)
+    } else if (!is.null(y)) {
+      y <- .check_vector(y, "y")
+    }
+  } else {
+    y <- NULL
+  }
+  if (!is.null(sample_weight)) sample_weight <- .check_vector(sample_weight, "sample_weight")
+  out_cols <- if (m[[2L]] != 0L) .ml_fit_output_cols(model, method, X, y) else 0L
+  state <- .ml_state_new(model)
+  out <- .Call(C_ml_fit, state, X, y, sample_weight, classes, m[[2L]], out_cols, m[[5L]])
+  model$state <- state
+  model$classes <- levels
+  model$n_samples_fit <- nrow(X)
+  model$n_features_in <- .Call(C_ml_shape, state)[[1L]]
+  model$feature_names <- colnames(X)
+  list(model = model, output = if (is.null(out)) NULL else .ml_output(model, method, m[[6L]], out, X))
+}
+
+# One method over a fitted model (predict, transform, inverse_transform, predict_proba, score).
+.ml_apply <- function(model, method, X, y = NULL) {
+  state <- .state(model)
+  X <- .check_x(X, "newdata")
+  m <- .ml_method(model, method)
+  if (m[[4L]] == .ml_outputs[["scalar"]]) {
+    classes <- 0L
+    if (.ml_bit(m[[3L]], .ml_inputs[["y_codes"]])) {
+      y <- .ml_codes_of(model, y)
+      classes <- length(model$classes)
+    } else if (!is.null(y)) {
+      y <- .check_vector(y, "y")
+    }
+    return(.Call(C_ml_call, state, m[[1L]], X, y, classes))
+  }
+  out <- .Call(C_ml_call, state, m[[1L]], X, NULL, 0L)
+  .ml_output(model, method, m[[6L]], out, X)
+}
+
+.ml_has <- function(model, method) method %in% names(.ml_estimators[[model$estimator]]$methods)
+
+fit.mojolearn_model <- function(model, X, y = NULL, sample_weight = NULL, ...) {
+  .ml_fit(model, "fit", X, y, sample_weight)$model
+}
+
+fit_predict.mojolearn_model <- function(model, X, y = NULL, sample_weight = NULL, ...) {
+  .ml_fit(model, "fit_predict", X, y, sample_weight)$output
+}
+
+fit_transform.mojolearn_model <- function(model, X, y = NULL, sample_weight = NULL, ...) {
+  .ml_fit(model, "fit_transform", X, y, sample_weight)$output
+}
+
+# predict() of a transformer is its transform (R's idiom: one verb for "apply the fitted model").
+predict.mojolearn_model <- function(object, newdata, ...) {
+  .ml_apply(object, if (.ml_has(object, "predict")) "predict" else "transform", newdata)
+}
+
+transform.mojolearn_model <- function(`_data`, X, ...) .ml_apply(`_data`, "transform", X)
+
+inverse_transform.mojolearn_model <- function(model, X, ...) .ml_apply(model, "inverse_transform", X)
+
+predict_proba.mojolearn_model <- function(model, X, ...) {
+  out <- .ml_apply(model, "predict_proba", X)
+  if (is.matrix(out) && !is.null(model$classes) && ncol(out) == length(model$classes)) colnames(out) <- model$classes
+  out
+}
+
+score.mojolearn_model <- function(model, X, y = NULL, ...) .ml_apply(model, "score", X, y)
+
+#' A fitted attribute by its name (as the Python attribute: "coef_", "cluster_centers_", "n_features_in_", ...)
+#'
+#' The core says where it is stored and refuses an unknown name.
+attribute <- function(model, name) .Call(C_ml_attribute, .state(model), name)
+
+# As stats::coef for lm: "(Intercept)" first, then one per feature (named by the fit's column names when it had
+# them); several targets: one row per target.
+.ml_coef_lm <- function(object, coef_name, intercept_name) {
+  b <- attribute(object, coef_name)
+  b0 <- attribute(object, intercept_name)
+  if (is.matrix(b) && nrow(b) == 1L) b <- as.vector(b)
+  nm <- object$feature_names
+  if (is.matrix(b)) {
+    if (is.null(nm) || length(nm) != ncol(b)) nm <- paste0("x", seq_len(ncol(b)))
+    out <- cbind(b0, b)
+    colnames(out) <- c("(Intercept)", nm)
+    return(out)
+  }
+  if (is.null(nm) || length(nm) != length(b)) nm <- paste0("x", seq_along(b))
+  out <- c(b0, b)
+  names(out) <- c("(Intercept)", nm)
+  out
+}
+
+# ---- printing ------------------------------------------------------------------------------------------------
 
 print.mojolearn_model <- function(x, ...) {
   p <- x$params
@@ -148,50 +361,29 @@ print.mojolearn_model <- function(x, ...) {
     cat(sprintf("  fitted on %d rows x %d features; %d output column%s%s\n", x$n_samples_fit,
                 shape[[1L]], shape[[2L]], if (shape[[2L]] == 1L) "" else "s",
                 if (shape[[3L]] > 0L) sprintf("; %d classes", shape[[3L]]) else ""))
-    extra <- x$fitted_shape
-    if (!is.null(extra)) cat(sprintf("  %s\n", extra))
   }
   invisible(x)
 }
 
-# The bookkeeping every fit method shares: rows seen, and the feature count
-# read back from the library (mojolearn_member_shape).
-.fitted <- function(model, X) {
-  model$n_samples_fit <- nrow(X)
-  model$n_features_in <- .Call(C_ml_shape, model$state)[[1L]]
-  model$feature_names <- colnames(X)
-  model
-}
-
-# Free the native state now instead of at garbage collection (tests use it;
-# safe to call twice: the glue clears the pointer after the first free).
-.free_state <- function(model) {
-  if (!is.null(model$state)) .Call(C_ml_free, model$state)
-  invisible(NULL)
-}
-
-# ---- load-time check ---------------------------------------------------------
+# ---- load-time check -----------------------------------------------------------------------------------------
 
 .onLoad <- function(libname, pkgname) {
-  # Refuses a libmojolearn_core of another C API version (its message names
-  # both versions) before any model is made.
-  .Call(C_ml_abi_check)
+  # Refuses a libmojolearn_core of another C API version or another estimator schema (its message names both)
+  # before any model is made.
+  .Call(C_ml_abi_check, .ml_schema_hash)
   invisible(NULL)
 }
 
-# ---- explicit save / restore -------------------------------------------------
+# ---- explicit save / restore ---------------------------------------------------------------------------------
 
 #' Save a fitted model's native state as plain R data
 #'
-#' saveRDS() of a model writes its external pointer without the address, so
-#' the restored model is refused. This pair is the supported way: every fitted
-#' block of the core's state is exported (mojolearn_member_export by index)
-#' into raw vectors that saveRDS() writes like any R data.
+#' saveRDS() of a model writes its external pointer without the address, so the restored model is refused. This
+#' pair is the supported way: every fitted block of the core's state is exported (mojolearn_member_export by
+#' index) into raw vectors that saveRDS() writes like any R data; the model's named values come back with it.
 #'
-#' @return a `mojolearn_saved_state`: the model's R fields and the core's blocks.
-#'   The block bytes are in this machine's byte order and the core's C API
-#'   version is recorded: restore on a machine of the same byte order, with a
-#'   library of the same C API version.
+#' @return a `mojolearn_saved_state`. The block bytes are in this machine's byte order and the core's C API version
+#'   is recorded: restore on a machine of the same byte order, with a library of the same C API version.
 mojolearn_save_state <- function(model) {
   if (!inherits(model, "mojolearn_model")) stop("model must be a mojolearn model", call. = FALSE)
   native <- .Call(C_ml_save, .state(model))
@@ -201,19 +393,22 @@ mojolearn_save_state <- function(model) {
 
 #' Bring back a model saved by mojolearn_save_state()
 #'
-#' A new core state is made with the saved hyperparameter words and every saved
-#' block is imported into it (mojolearn_member_import; the last block completes it).
+#' A new core state is made BY NAME from the saved model's named values and every saved block is imported into it
+#' (mojolearn_member_import; the last block completes it).
 mojolearn_restore_state <- function(saved) {
   if (!inherits(saved, "mojolearn_saved_state")) {
     stop("saved must come from mojolearn_save_state()", call. = FALSE)
   }
   n <- saved$native
-  if (!identical(as.integer(n$abi), as.integer(.Call(C_ml_abi_check)))) {
+  abi <- .Call(C_ml_abi_check, .ml_schema_hash)
+  if (!identical(as.integer(n$abi), as.integer(abi))) {
     stop(sprintf("this state was saved with C API version %d; the loaded library has version %d",
-                 as.integer(n$abi), as.integer(.Call(C_ml_abi_check))), call. = FALSE)
+                 as.integer(n$abi), as.integer(abi)), call. = FALSE)
   }
   model <- saved$model
-  model$state <- .Call(C_ml_restore, n$family, n$words, n$classes, n$blocks)
+  v <- .ml_values(model$estimator, model$params)
+  model$state <- .Call(C_ml_restore, model$estimator, v$keys, v$kinds, v$numbers, v$integers, v$texts,
+                       n$classes, n$blocks)
   model
 }
 

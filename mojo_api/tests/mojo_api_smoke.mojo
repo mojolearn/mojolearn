@@ -17,9 +17,10 @@ It prints `mojo_api_smoke: PASS` and exits 0, or raises with the failed claim.
 from std.math import sqrt, nan
 from core.member_families import MEMBER_FAMILY_GBDT
 from mojo_api.member import Member
-from mojo_api.estimators import (
-    StandardScaler, KMeans, LinearRegression, Ridge, RandomForestClassifier,
+from mojo_api.estimators_generated import (
+    StandardScaler, KMeans, LinearRegression, Ridge, RandomForestClassifier, MOJO_API_SCHEMA_HASH,
 )
+from core.member_schema_table import SCHEMA_HASH
 
 comptime _N = 8
 comptime _D = 3
@@ -105,6 +106,7 @@ def kmeans_case() raises:
              "KMeans predict: " + String(predicted[0]) + ", " + String(predicted[1]))
     var centers = model.cluster_centers_()
     _require(len(centers) == 2 * _D, "KMeans centers size " + String(len(centers)))
+    _require(model.n_features_in_() == _D, "KMeans n_features_in_ " + String(model.n_features_in_()))
     for g in range(2):  # small-loop(oracle groups)
         var label = Int(first if g == 0 else second)
         for j in range(_D):  # small-loop(oracle columns)
@@ -197,7 +199,32 @@ def unrouted_case() raises:
     _require(text.find("has no host route") >= 0, "unrouted family refusal text: " + text)
 
 
+def named_case() raises:
+    """The generated structs are made BY NAME (lane ADAPTER-GEN): the schema they came from is the core's; a fit
+    stage refusal arrives at fit with the core's text (Python's timing), an int above 2**53 is refused, never
+    rounded."""
+    _require(MOJO_API_SCHEMA_HASH == SCHEMA_HASH, "generated from schema " + String(MOJO_API_SCHEMA_HASH)
+             + ", core built from " + String(SCHEMA_HASH))
+    var x = List[Float32](length=12 * _D, fill=1.0)
+    var model = KMeans(n_clusters=0)
+    var text = String("")
+    try:
+        _ = model.fit_predict(x, 12, _D)
+    except error:
+        text = String(error)
+    _require(text == "ValueError: n_clusters must be at least 1, got 0", "KMeans(n_clusters=0).fit: " + text)
+    var big = KMeans(n_clusters=9007199254740993)
+    text = String("")
+    try:
+        _ = big.fit_predict(x, 12, _D)
+    except error:
+        text = String(error)
+    _require(text.find("n_clusters=9007199254740993 is not exactly representable") >= 0,
+             "KMeans(n_clusters=2**53+1).fit: " + text)
+
+
 def main() raises:
+    named_case()
     scaler_case()
     kmeans_case()
     linear_case()
