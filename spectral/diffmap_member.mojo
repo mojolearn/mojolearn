@@ -195,7 +195,10 @@ def diffmap_pseudotime(call: _Call, embedding: List[Float32], eigenvalues: List[
     if not call[].dst.dense_host(MEMBER_F32) or call[].dst.rows * call[].dst.cols != n:
         raise Error("TypeError: DiffusionMap.pseudotime writes a dense host float32 vector of " + String(n)
             + " pseudotimes")
-    var scale = List[Float32](length=1, fill=Float32(-1))
+    # zero-filled, as the door's `family_array(..., "<f4")` (bindings/cfb_spectral_door.mojo:668; lane F7's function
+    # form, spectral/fn_entry.mojo, fills 0 too): a kernel that leaves it unwritten answers the door's result, never a
+    # refusal the door does not make (was -1)
+    var scale = List[Float32](length=1, fill=Float32(0))
     var request = SpectralEmbeddingRequest(
         SpectralInput(Int(eigenvalues.unsafe_ptr()), 0, 0, Int(embedding.unsafe_ptr()), SPECTRAL_DPT, n, used, 0, 0,
                       Int(scale.unsafe_ptr())),
