@@ -34,6 +34,10 @@ from core.member_abi import (
 )
 from core.member_labels import member_labels_encode_unlabeled
 from core.member_result import member_result_array
+from core.member_schema_text import schema_float_g
+from core.member_notice_text import (
+    member_notice_texts, MEMBER_NOTICE_CATEGORY_RUNTIME, MEMBER_NOTICE_CATEGORY_USER,
+)
 
 
 def _require(ok: Bool, message: String) raises:
@@ -331,6 +335,43 @@ def need_mask_case() raises:
     _require(schema_need_mask(String("predict_log_proba")) == 0, "an unknown capability is 0")
 
 
+def notice_text_case() raises:
+    """The C notice text channel (lane RECONCILE, core/member_notice_text.mojo): Python's format(x, 'g') (its
+    documented 'g' rule: 6 significant digits, exponent form below 1e-4 or from 1e6, trailing zeros removed), and the
+    Python PACK's words, category and number per notice (bindings/member_fit_notices_pack.mojo: the GP ridge retries
+    :29-41 one RuntimeWarning per tenfold step, OneHotEncoder's consecutive columns :104-117 one warning, the forest's
+    bits :118-119 in the fit's order, UMAP's truncation :171-175 with umap/spectral_init_notice.mojo:34-38's words)."""
+    _require(schema_float_g(0.001) == "0.001", "g 0.001: " + schema_float_g(0.001))
+    _require(schema_float_g(1e-05) == "1e-05", "g 1e-05: " + schema_float_g(1e-05))
+    _require(schema_float_g(123456789.0) == "1.23457e+08", "g 123456789: " + schema_float_g(123456789.0))
+    _require(schema_float_g(100.0) == "100", "g 100: " + schema_float_g(100.0))
+    _require(schema_float_g(0.5) == "0.5", "g 0.5: " + schema_float_g(0.5))
+    _require(schema_float_g(999999.5) == "1e+06", "g 999999.5 (half to even): " + schema_float_g(999999.5))
+    _require(schema_float_g(-0.0) == "-0", "g -0.0: " + schema_float_g(-0.0))
+    var words: List[Float64] = [3.0, 0.01, 1.0, 13.0, 2.0, 1.0, 13.0, 5.0, 1.0, 1.0, 5.0, 0.0, 20.0, 8.0, 5.0]
+    var notes = member_notice_texts(words)
+    _require(notes.count() == 6, "six warnings, got " + String(notes.count()))
+    _require(notes.categories[0] == MEMBER_NOTICE_CATEGORY_RUNTIME and notes.texts[0] == String(
+        "mojolearn GaussianProcessRegressor: K + alpha*I is not positive definite in float32 with alpha=0.01; ")
+        + "refitting with alpha=0.1. Pass a larger alpha to skip this step.", "the first ridge step: " + notes.texts[0])
+    _require(notes.texts[1].endswith("with alpha=0.1; refitting with alpha=1. Pass a larger alpha to skip this step."),
+             "the second ridge step: " + notes.texts[1])
+    _require(notes.categories[2] == MEMBER_NOTICE_CATEGORY_USER and notes.texts[2] == String(
+        "Found unknown categories in columns [2, 5] during transform. These unknown categories will be encoded as ")
+        + "all zeros.", "one OneHotEncoder warning over the run: " + notes.texts[2])
+    _require(notes.texts[3].startswith("If bootstrap sampling is disabled") and notes.texts[4].startswith(
+        "Some inputs do not have OOB scores"), "the forest's two bits in the fit's order")
+    _require(notes.texts[5] == "n_neighbors is larger than the dataset size; truncating to 4 (n_neighbors=8, 5 samples)",
+             "UMAP's truncation: " + notes.texts[5])
+    var unknown: List[Float64] = [99.0, 0.0, 0.0]
+    var raised = String("")
+    try:
+        _ = member_notice_texts(unknown)
+    except error:
+        raised = String(error)
+    _require(raised == "member ABI: unknown fit notice code 99", "an unknown code: " + raised)
+
+
 def run_checks() raises:
     y_by_param_first_case()
     need_mask_case()
@@ -341,3 +382,4 @@ def run_checks() raises:
     function_case()
     unlabeled_case()
     result_case()
+    notice_text_case()
