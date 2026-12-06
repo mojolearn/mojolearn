@@ -22,8 +22,8 @@ digest, _ := km.Digest()   // 64 hex digits identifying the fitted model
 fmt.Println(labels.Data[:5], digest)
 ```
 
-The package documentation (`go doc mojolearn.org/go/mojolearn`, from `doc.go`) describes estimators, arrays,
-errors, `Close` and goroutines.
+The package documentation (`go doc mojolearn.org/go/mojolearn`, from `doc.go`) describes estimators, class labels
+(numbers or text), saving a model, arrays, errors, `Close` and goroutines.
 
 ## Building
 
@@ -71,16 +71,24 @@ first call returns an `ImportError` naming both.
   once on the Go side in its element type and written by the library. A function output whose size is known only
   after the call is copied once out of the library's result.
 - `NumberDict` copies its keys and values once into one list (the form the library reads).
+- Text class labels (`Labels`) are copied once per call into one buffer of NUL-ended UTF-8 values, the form the
+  library reads; the library sorts and encodes them. A model fitted on text reads its classes once after the fit,
+  and `Predict` maps the class index of each row to its label (`Labels`).
+- Each output's size comes from the library (it is asked before the call, with the call's own arguments); a fit's
+  training output (`FitTransform`, `FitPredict`) is sized by asking the model before the fit.
+- `Save` copies each fitted block (and a classifier's classes) once into Go bytes; `Restore<Estimator>` hands them
+  back where they are.
 
 ## Threads
 
-A model may be used from several goroutines: its calls run one at a time, since the library uses a model's state
-from one thread at a time. Models of an estimator family the library marks as free of a global lock run at the
-same time on different goroutines; the other families and every construction run one at a time in the process, as
-the library requires, and so does every function call, since the library does not yet say which functions may run
-at the same time. A model given as another estimator's parameter (`Nested`) is read during that one call, so it is
-not used by another goroutine meanwhile. The library's error text is kept per thread, so each call that may fail
-runs with its goroutine locked to one OS thread until its text is read.
+The package follows the library's thread rules. A model may be used from several goroutines: its calls run one at
+a time, since the library uses a model's state from one thread at a time. Models of an estimator family the library
+marks as free of a global lock run at the same time on different goroutines; the models of another family run one
+at a time within that family. Making and closing models take no lock. A function runs one call at a time in the
+process unless the library marks it free of a global lock. A model given as another estimator's parameter
+(`Nested`) is read during that one call, so it is not fitted or closed by another goroutine meanwhile. The
+library's error text is kept per thread, so each call that may fail runs with its goroutine locked to one OS
+thread until its text is read.
 
 ## Module path
 

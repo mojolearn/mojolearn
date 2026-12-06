@@ -29,9 +29,20 @@
 // SampleWeight gives a fit one weight per row. Any parameter or keyword can also be given by name with With or
 // Keyword.
 //
-// A classifier takes its labels as numbers of any of the four element types: it keeps them as classes, and
-// Predict returns them in the same kind (a *Matrix[float64] for float labels, a *Matrix[int64] for integer ones).
-// Text labels are mapped to integers by the program first.
+// A classifier takes its labels as numbers of any of the four element types, or as text (Labels, a []string):
+// it keeps them as classes, sorted as Python sorts them, and Predict returns them in the same kind (a
+// *Matrix[float64] for float labels, a *Matrix[int64] for integer ones, Labels for text). Score takes the labels
+// the same way.
+//
+//	y := mojolearn.Labels{"cat", "dog", "cat"} // one label per row of x
+//	err = forest.Fit(x, y)
+//	pred, err := forest.Predict(x) // Labels
+//
+// # Saving a model
+//
+// Save exports a fitted model as plain data (a SavedState: its fitted blocks, the options it was made with and its
+// class labels), and Restore<Estimator> (RestoreKMeans, ...) makes it again; the restored model predicts, scores and
+// digests as the saved one did. Param reads a parameter's value as scikit-learn's get_params does.
 //
 // # Arrays
 //
@@ -51,7 +62,8 @@
 // Close frees a model; it may be called twice, and every later call on the model returns an *Error. A model that
 // is no longer reachable is freed by the garbage collector too, but calling Close is the way to free it at a known
 // time. A model may be shared between goroutines: its calls run one at a time. Different models run at the same
-// time when their estimator family allows it, and one at a time otherwise.
+// time when their estimator family allows it, and one at a time within the family otherwise; models are made and
+// closed at any time on any goroutine.
 //
 // # Devices and numeric modes
 //

@@ -9,6 +9,7 @@
 #include "mojolearn/mojolearn.hpp"
 
 #include <cstdint>
+#include <string>
 #include <vector>
 
 template class mojolearn::Matrix<float>;
@@ -44,6 +45,15 @@ void mojolearn_cpp_header_check(mojolearn::Estimator &e, const std::vector<float
     (void)e.attribute<std::int64_t>("n_features_in_");
     const mojolearn::Output dst(out);
     (void)dst;
+    const std::vector<std::string> labels = {"a", "b"};
+    const mojolearn::Input text(labels);
+    const mojolearn::TextLabels packed(labels);
+    const mojolearn::Input viewed(packed);
+    (void)text;
+    (void)viewed;
+    (void)e.call_text("predict", in);
+    const mojolearn::SavedModel saved = e.save();
+    e.restore(saved);
 #if MOJOLEARN_CPP_HAS_SPAN
     const mojolearn::Input s{std::span<const float>(x)};
     (void)s;

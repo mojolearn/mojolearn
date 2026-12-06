@@ -87,7 +87,9 @@ from core.cast_in import CAST_KIND_SIGNED, CAST_KIND_FLOAT
 from core.host_finite_scan import host_all_finite_f32_strided, host_all_finite_f64
 from core.device_route import DEVICE_GPU, DEVICE_CPU, DEVICE_INSTALL
 from core.member_route_rule import member_route_device_refusal
-from core.member_schema import SchemaAt, schema_check_at, schema_words_staged_on
+from core.member_schema import (
+    SchemaAt, schema_check_at, schema_words_staged_on, SchemaGiven, schema_given, schema_check_given, schema_check_missing,
+)
 from core.member_schema_types import (
     SchemaEstimator, SchemaValue, SCHEMA_VALUE_TEXT, SCHEMA_DEVICE,
     SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT_X, SCHEMA_STAGE_FIT_XY, SCHEMA_STAGE_FIT_DATA,
@@ -996,6 +998,16 @@ def _scalar_word(raw: UInt64, dtype: Int) -> Float64:
     return Float64(bitcast[DType.int32](UInt32(raw & UInt64(0xFFFFFFFF))))
 
 
+def _read_once(mut read: SchemaGiven, mut done: Bool, e: SchemaEstimator, keys: List[String],
+               values: List[SchemaValue]) raises:
+    """The call's named values read against the params at the first stage check (lane LOOP-SPINE); later stages
+    reuse the reading. Refuses as `schema_check_at` refused at that point (an unknown name, a bad value kind)."""
+    if done:
+        return
+    read = schema_given(e, keys, values)
+    done = True
+
+
 def function_call_body(plan: FunctionPlan, keys: List[String], values: List[SchemaValue], array_keys: List[String],
                        arrays: List[FunctionView], dsts: List[FunctionView], values_out: Int,
                        n_values: Int) raises -> Int:
@@ -1025,10 +1037,17 @@ def function_call_body(plan: FunctionPlan, keys: List[String], values: List[Sche
     if device_refusal.byte_length() > 0:
         raise Error(device_refusal)
     var at = SchemaAt()
+    # the named values matched to the params ONCE per call, at the first stage that checks any (lane LOOP-SPINE:
+    # each `schema_check_at` matched every key and copied every value again, up to five times a call)
+    var read = SchemaGiven()
+    var read_done = False
     if (plan.stages & (1 << SCHEMA_STAGE_CONSTRUCT)) != 0:
-        schema_check_at(e, keys, values, SCHEMA_STAGE_CONSTRUCT, True, at)
+        _read_once(read, read_done, e, keys, values)
+        schema_check_missing(e, read)
+        schema_check_given(e, read, SCHEMA_STAGE_CONSTRUCT, True, at)
     if (plan.stages & (1 << SCHEMA_STAGE_FIT)) != 0:
-        schema_check_at(e, keys, values, SCHEMA_STAGE_FIT, True, at)
+        _read_once(read, read_done, e, keys, values)
+        schema_check_given(e, read, SCHEMA_STAGE_FIT, True, at)
     # 3. the shapes
     var dims = function_bind_dims(plan, view_of, arrays)
     for i in range(len(lay.arrays)):  # small-loop(the arrays: the first given one is the stages' X)
@@ -1037,13 +1056,16 @@ def function_call_body(plan: FunctionPlan, keys: List[String], values: List[Sche
             at.n_features = arrays[view_of[i]].cols if arrays[view_of[i]].cols > 0 else 1
             break
     if (plan.stages & (1 << SCHEMA_STAGE_FIT_X)) != 0:
-        schema_check_at(e, keys, values, SCHEMA_STAGE_FIT_X, True, at)
+        _read_once(read, read_done, e, keys, values)
+        schema_check_given(e, read, SCHEMA_STAGE_FIT_X, True, at)
     if (plan.stages & (1 << SCHEMA_STAGE_FIT_XY)) != 0:
-        schema_check_at(e, keys, values, SCHEMA_STAGE_FIT_XY, True, at)
+        _read_once(read, read_done, e, keys, values)
+        schema_check_given(e, read, SCHEMA_STAGE_FIT_XY, True, at)
     # 4. the contents
     var held = _admit_contents(plan, view_of, arrays)
     if (plan.stages & (1 << SCHEMA_STAGE_FIT_DATA)) != 0:
-        schema_check_at(e, keys, values, SCHEMA_STAGE_FIT_DATA, True, at)
+        _read_once(read, read_done, e, keys, values)
+        schema_check_given(e, read, SCHEMA_STAGE_FIT_DATA, True, at)
     # 5. the request: the packed words are the int and float spans (module note)
     var packed = schema_words_staged_on(e, keys, values)
     var spans = lay.ints + (lay.floats if lay.layout == FUNCTION_LAYOUT_DESCRIPTOR else 0)

@@ -4,8 +4,8 @@ A header-only C++17 library (it also builds as C++20 and C++23) over Mojolearn's
 Every estimator is a class with the scikit-learn names you know: its parameters, methods and fitted attributes. It
 depends on nothing but the standard library and the core library.
 
-In `identical` mode, Mojolearn returns the same bits on Apple M-series, NVIDIA and AMD GPUs and on Arm and x86-64 CPUs:
-`fitted_digest()` is the identity digest of a fitted model, the same string on every column.
+In `identical` mode, Mojolearn returns the same bits on Apple, NVIDIA and AMD GPUs. `fitted_digest()` is the identity
+digest of a fitted model, the same string on every column.
 
 ## Example
 
@@ -64,11 +64,18 @@ written into the program as run-time search paths.
   or column-major. Nothing is copied: a float32 row-major matrix is read as it is, and any other element type or
   layout is converted once inside the library.
 - **Results out.** `predict`, `transform` and the other methods return a `mojolearn::Matrix<T>`, one allocation, in
-  the element type you ask for (`km.transform<double>(X)`); by default the model's own. Or pass your own writable view
-  as the second argument (`scaler.transform(X, out)`): it is written in place, in its element type and layout, and it
-  may be `X`'s own buffer.
+  the element type you ask for (`km.transform<double>(X)`); by default the model's own. Its size is the library's
+  answer for the call. Or pass your own writable view of that size as the second argument (`scaler.transform(X, out)`):
+  it is written in place, in its element type and layout, and it may be `X`'s own buffer.
+- **Arguments in Python's order.** `km.fit(X)`, `km.fit(X, {}, weights)`: the positional arguments are Python's, so
+  KMeans' `y` (ignored, as in Python) comes before `sample_weight`.
 - **Labels.** A classifier takes numeric labels (`std::vector<double>`, `std::vector<int64_t>`, ...), predicts them
-  back and lists them in `classes_()`. Map text labels to numbers yourself.
+  back and lists them in `classes_()`. It takes text labels too (`std::vector<std::string>`, or a
+  `mojolearn::TextLabels` you pack once and reuse): `classes_text()` lists the classes in Python's order (sorted by
+  code point), `predict_text(X)` returns the predicted texts, `score(X, texts)` scores against texts, and `predict(X)`
+  returns each row's class index into `classes_text()`.
+- **Saving.** `mojolearn::SavedModel saved = model.save();` holds every fitted block and the classes; make a new model with the
+  same parameters and call `restore(saved)` on it.
 - **Keywords of a method** go by name: `forest.fit(X, y, {}, {{"feature_importances", true}})`.
 - **Fitted attributes** are methods of the same name (`km.cluster_centers_()`), and `attribute<T>("name")` reads any
   of them by name.
@@ -78,8 +85,10 @@ written into the program as run-time search paths.
   `mojolearn::set_warning_handler`.
 - **Lifetime.** A model owns its native state: it frees it when destroyed, it can be moved but not copied, and a
   moved-from model is empty. `reset()` frees it early.
-- **Threads.** Use a model from one thread at a time. Different models may run on different threads at once for the
-  estimators that allow it; the others run one call at a time per process.
+- **Threads.** Use a model from one thread at a time. Different models may run on different threads at once: the
+  estimators that allow it run in parallel, and the library makes the others take turns (one call at a time per
+  process for each such estimator family), as it does for functions. Do not fit, reset or destroy a model on one thread
+  while another thread is constructing a model that holds it as a parameter.
 - **Any estimator by name:** `mojolearn::Estimator m("Ridge", {{"alpha", 0.5}}); m.fit(X, y);
   m.call<double>("predict", X)`.
 - **Functions and constants** of a module are in its namespace: `mojolearn::astro::GM_EARTH`.

@@ -60,14 +60,7 @@
 //!   LocalOutlierFactor.predict: C path: AttributeError: predict is not available when novelty=False; use fit_predict
 //!   LabelPropagation: C path: NotImplementedError: mojolearn core C API: LabelPropagation is not served yet (the unlabeled -1 in y: the core's label encoding passes no -1 code and the member's NEW word 13 names the marker's code; the member reads 14 NEW words, the schema packs 8)
 //!   LabelSpreading: C path: NotImplementedError: mojolearn core C API: LabelSpreading is not served yet (the unlabeled -1 in y: the core's label encoding passes no -1 code and the member's NEW word 13 names the marker's code; the member reads 14 NEW words, the schema packs 8)
-//!   PCA.fit_transform: Rust: a training output of shape [n,c] cannot be sized before the fit
-//!   TruncatedSVD.fit_transform: Rust: a training output of shape [n,c] cannot be sized before the fit
-//!   LinearDiscriminantAnalysis.fit_transform: Rust: a training output of shape [n,c] cannot be sized before the fit
 //!   GaussianProcessClassifier.log_marginal_likelihood_value_: C path: AttributeError: mojolearn core C API: log_marginal_likelihood_value_ is not served yet (the mean of column 0 of block FAMILY+11 over the binary fits: column_mean)
-//!   Nystroem.fit_transform: Rust: a training output of shape [n,q] cannot be sized before the fit
-//!   RBFSampler.fit_transform: Rust: a training output of shape [n,q] cannot be sized before the fit
-//!   KMeans.fit_transform: Rust: a training output of shape [n,k] cannot be sized before the fit
-//!   UMAP.fit_transform: Rust: a training output of shape [n,c] cannot be sized before the fit
 //!   UMAP.input_copied_: C path: AttributeError: mojolearn core C API: input_copied_ is not served yet (a door record: whether the Python door copied X to C-order float32)
 //!   UMAP.graph_: C path: AttributeError: mojolearn core C API: graph_ is not served yet (a CSR tuple of three arrays: spec 4.1 attribute forms)
 //!   MLPRegressor.coefs_: C path: AttributeError: mojolearn core C API: coefs_ is not served yet (a list of per-layer weight matrices: block FAMILY split by the widths of FAMILY+1)
@@ -80,45 +73,12 @@
 //!   MLPClassifier.out_activation_: C path: AttributeError: mojolearn core C API: out_activation_ is not served yet (a name of SCALARS[4]: 0 identity, 1 logistic, 4 softmax)
 //!   CategoricalNB.category_count_: C path: AttributeError: mojolearn core C API: category_count_ is not served yet (a list of per-feature arrays: block FAMILY+8 split by FAMILY+11's category counts)
 //!   CategoricalNB.feature_log_prob_: C path: AttributeError: mojolearn core C API: feature_log_prob_ is not served yet (a list of per-feature arrays: block FAMILY+6 split by FAMILY+11's category counts)
-//!   PolynomialFeatures.fit_transform: Rust: a training output of shape [n,p] cannot be sized before the fit
-//!   SimpleImputer.fit_transform: Rust: a training output of shape [n,k] cannot be sized before the fit
-//!   KBinsDiscretizer.fit_transform: Rust: a training output of shape [n,k] cannot be sized before the fit
-//!   SplineTransformer.fit_transform: Rust: a training output of shape [n,p] cannot be sized before the fit
-//!   OneHotEncoder.fit_transform: Rust: a training output of shape [n,k] cannot be sized before the fit
 //!   RegressOut.transform: Rust: takes y for an output of rows: mojolearn_member_call reads y for SCORE only
-//!   HighlyVariableGenes.fit_transform: Rust: a training output of shape [n,k] cannot be sized before the fit
-//!   VarianceThreshold.fit_transform: Rust: a training output of shape [n,k] cannot be sized before the fit
-//!   SelectKBest.fit_transform: Rust: a training output of shape [n,k] cannot be sized before the fit
-//!   SpectralEmbedding.fit_transform: Rust: a training output of shape [n,c] cannot be sized before the fit
-//!   TSNE.fit_transform: Rust: a training output of shape [n,c] cannot be sized before the fit
-//!   MiniBatchKMeans.fit_transform: Rust: a training output of shape [n,k] cannot be sized before the fit
-//!   BisectingKMeans.fit_transform: Rust: a training output of shape [n,k] cannot be sized before the fit
-//!   IncrementalPCA.fit_transform: Rust: a training output of shape [n,c] cannot be sized before the fit
-//!   NMF.fit_transform: Rust: a training output of shape [n,c] cannot be sized before the fit
 //!   NMF.fit_loop_: C path: AttributeError: mojolearn core C API: fit_loop_ is not served yet (a tuple of the iteration count and the loop's milliseconds, measured by the Python door)
-//!   GaussianRandomProjection.fit_transform: Rust: a training output of shape [n,c] cannot be sized before the fit
-//!   SparseRandomProjection.fit_transform: Rust: a training output of shape [n,c] cannot be sized before the fit
-//!   FastICA.fit_transform: Rust: a training output of shape [n,c] cannot be sized before the fit
 //!   FastICA.fit_loop_: C path: AttributeError: mojolearn core C API: fit_loop_ is not served yet (a tuple of the iteration count and the loop's milliseconds, measured by the Python door)
-//!   FactorAnalysis.fit_transform: Rust: a training output of shape [n,c] cannot be sized before the fit
 //!   FactorAnalysis.fit_loop_: C path: AttributeError: mojolearn core C API: fit_loop_ is not served yet (a tuple of the iteration count and the loop's milliseconds, measured by the Python door)
-//!   DictionaryLearning.fit_transform: Rust: a training output of shape [n,c] cannot be sized before the fit
-//!   MiniBatchDictionaryLearning.fit_transform: Rust: a training output of shape [n,c] cannot be sized before the fit
-//!   SparseCoder.fit_transform: Rust: a training output of shape [n,c] cannot be sized before the fit
-//!   SparsePCA.fit_transform: Rust: a training output of shape [n,c] cannot be sized before the fit
-//!   MiniBatchSparsePCA.fit_transform: Rust: a training output of shape [n,c] cannot be sized before the fit
-//!   LatentDirichletAllocation.fit_transform: Rust: a training output of shape [n,c] cannot be sized before the fit
-//!   Isomap.fit_transform: Rust: a training output of shape [n,c] cannot be sized before the fit
-//!   LocallyLinearEmbedding.fit_transform: Rust: a training output of shape [n,c] cannot be sized before the fit
-//!   MDS.fit_transform: Rust: a training output of shape [n,c] cannot be sized before the fit
-//!   ClassicalMDS.fit_transform: Rust: a training output of shape [n,c] cannot be sized before the fit
 //!   AlternatingLeastSquares.fit_loop_: C path: AttributeError: mojolearn core C API: fit_loop_ is not served yet (a tuple of the iteration count and the loop's milliseconds, measured by the Python door)
 //!   LogisticRegressionCV.Cs_: C path: AttributeError: mojolearn core C API: Cs_ is not served yet (derived: the C grid the fit ran, the schema words 7..)
-//!   KernelPCA.fit_transform: Rust: a training output of shape [n,c] cannot be sized before the fit
-//!   PolynomialCountSketch.fit_transform: Rust: a training output of shape [n,c] cannot be sized before the fit
-//!   AdditiveChi2Sampler.fit_transform: Rust: a training output of shape [n,c] cannot be sized before the fit
-//!   SkewedChi2Sampler.fit_transform: Rust: a training output of shape [n,c] cannot be sized before the fit
-//!   KNNImputer.fit_transform: Rust: a training output of shape [n,c] cannot be sized before the fit
 #![forbid(unsafe_code)]
 // the naming rule keeps a Python class name as it is (PCA, TSNE)
 #![allow(clippy::upper_case_acronyms)]
@@ -127,13 +87,13 @@
 
 #[allow(unused_imports)]
 use crate::runtime::{
-    Element, Estimator, Labels, Matrix, MatrixViewMut, MethodCell, Options, Params, Result, Target, Value, View,
-    Warning, Width,
+    Element, Error, Estimator, Labels, Matrix, MatrixViewMut, MethodCell, Options, Params, Result, SavedState,
+    Target, Value, View, Warning,
 };
 
 /// The estimator schema these wrappers were generated from: the linked library must be of the same
 /// (`mojolearn_core_schema_hash`), else every construction is refused in words.
-pub const SCHEMA_HASH: i64 = 231369801489402573;
+pub const SCHEMA_HASH: i64 = 478723978998431777;
 
 /// Linear regression with a combined l1 and l2 penalty, fitted by coordinate descent.
 ///
@@ -240,7 +200,7 @@ impl ElasticNetBuilder {
     /// Makes the estimator: the core's constructor checks run now, in Python's words; every other check runs
     /// at fit, as in Python.
     pub fn build(self) -> Result<ElasticNet> {
-        Ok(ElasticNet { inner: Estimator::make_static(c"ElasticNet", &self.params)? })
+        Ok(ElasticNet { inner: Estimator::make_static(c"ElasticNet", self.params)? })
     }
 }
 
@@ -313,6 +273,20 @@ impl ElasticNet {
     /// The warnings the last fit left, in Python's words.
     pub fn warnings(&self) -> &[Warning] {
         self.inner.warnings()
+    }
+
+    /// The fitted state as plain data ([`Estimator::save_state`]).
+    pub fn save_state(&self) -> Result<SavedState> {
+        self.inner.save_state()
+    }
+
+    /// A fitted `ElasticNet` made again from a state it saved ([`Estimator::restore_state`]); a state of another
+    /// estimator is refused.
+    pub fn restore_state(saved: &SavedState) -> Result<Self> {
+        if saved.estimator() != "ElasticNet" {
+            return Err(Error::adapter("TypeError", format!("a saved {} state is no ElasticNet", saved.estimator())));
+        }
+        Ok(ElasticNet { inner: Estimator::restore_state(saved)? })
     }
 
     /// The devices its family has kernels for (the manifest's).
@@ -452,7 +426,7 @@ impl LassoBuilder {
     /// Makes the estimator: the core's constructor checks run now, in Python's words; every other check runs
     /// at fit, as in Python.
     pub fn build(self) -> Result<Lasso> {
-        Ok(Lasso { inner: Estimator::make_static(c"Lasso", &self.params)? })
+        Ok(Lasso { inner: Estimator::make_static(c"Lasso", self.params)? })
     }
 }
 
@@ -525,6 +499,20 @@ impl Lasso {
     /// The warnings the last fit left, in Python's words.
     pub fn warnings(&self) -> &[Warning] {
         self.inner.warnings()
+    }
+
+    /// The fitted state as plain data ([`Estimator::save_state`]).
+    pub fn save_state(&self) -> Result<SavedState> {
+        self.inner.save_state()
+    }
+
+    /// A fitted `Lasso` made again from a state it saved ([`Estimator::restore_state`]); a state of another
+    /// estimator is refused.
+    pub fn restore_state(saved: &SavedState) -> Result<Self> {
+        if saved.estimator() != "Lasso" {
+            return Err(Error::adapter("TypeError", format!("a saved {} state is no Lasso", saved.estimator())));
+        }
+        Ok(Lasso { inner: Estimator::restore_state(saved)? })
     }
 
     /// The devices its family has kernels for (the manifest's).
@@ -610,7 +598,7 @@ impl CholeskyBuilder {
     /// Makes the estimator: the core's constructor checks run now, in Python's words; every other check runs
     /// at fit, as in Python.
     pub fn build(self) -> Result<Cholesky> {
-        Ok(Cholesky { inner: Estimator::make_static(c"Cholesky", &self.params)? })
+        Ok(Cholesky { inner: Estimator::make_static(c"Cholesky", self.params)? })
     }
 }
 
@@ -680,6 +668,20 @@ impl Cholesky {
     /// The warnings the last fit left, in Python's words.
     pub fn warnings(&self) -> &[Warning] {
         self.inner.warnings()
+    }
+
+    /// The fitted state as plain data ([`Estimator::save_state`]).
+    pub fn save_state(&self) -> Result<SavedState> {
+        self.inner.save_state()
+    }
+
+    /// A fitted `Cholesky` made again from a state it saved ([`Estimator::restore_state`]); a state of another
+    /// estimator is refused.
+    pub fn restore_state(saved: &SavedState) -> Result<Self> {
+        if saved.estimator() != "Cholesky" {
+            return Err(Error::adapter("TypeError", format!("a saved {} state is no Cholesky", saved.estimator())));
+        }
+        Ok(Cholesky { inner: Estimator::restore_state(saved)? })
     }
 
     /// The devices its family has kernels for (the manifest's).
@@ -855,7 +857,7 @@ impl CNNClassifierBuilder {
     /// Makes the estimator: the core's constructor checks run now, in Python's words; every other check runs
     /// at fit, as in Python.
     pub fn build(self) -> Result<CNNClassifier> {
-        Ok(CNNClassifier { inner: Estimator::make_static(c"CNNClassifier", &self.params)? })
+        Ok(CNNClassifier { inner: Estimator::make_static(c"CNNClassifier", self.params)? })
     }
 }
 
@@ -926,6 +928,20 @@ impl CNNClassifier {
     /// The warnings the last fit left, in Python's words.
     pub fn warnings(&self) -> &[Warning] {
         self.inner.warnings()
+    }
+
+    /// The fitted state as plain data ([`Estimator::save_state`]).
+    pub fn save_state(&self) -> Result<SavedState> {
+        self.inner.save_state()
+    }
+
+    /// A fitted `CNNClassifier` made again from a state it saved ([`Estimator::restore_state`]); a state of another
+    /// estimator is refused.
+    pub fn restore_state(saved: &SavedState) -> Result<Self> {
+        if saved.estimator() != "CNNClassifier" {
+            return Err(Error::adapter("TypeError", format!("a saved {} state is no CNNClassifier", saved.estimator())));
+        }
+        Ok(CNNClassifier { inner: Estimator::restore_state(saved)? })
     }
 
     /// The devices its family has kernels for (the manifest's).
@@ -1131,7 +1147,7 @@ impl DARTRegressorBuilder {
     /// Makes the estimator: the core's constructor checks run now, in Python's words; every other check runs
     /// at fit, as in Python.
     pub fn build(self) -> Result<DARTRegressor> {
-        Ok(DARTRegressor { inner: Estimator::make_static(c"DARTRegressor", &self.params)? })
+        Ok(DARTRegressor { inner: Estimator::make_static(c"DARTRegressor", self.params)? })
     }
 }
 
@@ -1199,6 +1215,20 @@ impl DARTRegressor {
     /// The warnings the last fit left, in Python's words.
     pub fn warnings(&self) -> &[Warning] {
         self.inner.warnings()
+    }
+
+    /// The fitted state as plain data ([`Estimator::save_state`]).
+    pub fn save_state(&self) -> Result<SavedState> {
+        self.inner.save_state()
+    }
+
+    /// A fitted `DARTRegressor` made again from a state it saved ([`Estimator::restore_state`]); a state of another
+    /// estimator is refused.
+    pub fn restore_state(saved: &SavedState) -> Result<Self> {
+        if saved.estimator() != "DARTRegressor" {
+            return Err(Error::adapter("TypeError", format!("a saved {} state is no DARTRegressor", saved.estimator())));
+        }
+        Ok(DARTRegressor { inner: Estimator::restore_state(saved)? })
     }
 
     /// The devices its family has kernels for (the manifest's).
@@ -1404,7 +1434,7 @@ impl DARTClassifierBuilder {
     /// Makes the estimator: the core's constructor checks run now, in Python's words; every other check runs
     /// at fit, as in Python.
     pub fn build(self) -> Result<DARTClassifier> {
-        Ok(DARTClassifier { inner: Estimator::make_static(c"DARTClassifier", &self.params)? })
+        Ok(DARTClassifier { inner: Estimator::make_static(c"DARTClassifier", self.params)? })
     }
 }
 
@@ -1490,6 +1520,20 @@ impl DARTClassifier {
     /// The warnings the last fit left, in Python's words.
     pub fn warnings(&self) -> &[Warning] {
         self.inner.warnings()
+    }
+
+    /// The fitted state as plain data ([`Estimator::save_state`]).
+    pub fn save_state(&self) -> Result<SavedState> {
+        self.inner.save_state()
+    }
+
+    /// A fitted `DARTClassifier` made again from a state it saved ([`Estimator::restore_state`]); a state of another
+    /// estimator is refused.
+    pub fn restore_state(saved: &SavedState) -> Result<Self> {
+        if saved.estimator() != "DARTClassifier" {
+            return Err(Error::adapter("TypeError", format!("a saved {} state is no DARTClassifier", saved.estimator())));
+        }
+        Ok(DARTClassifier { inner: Estimator::restore_state(saved)? })
     }
 
     /// The devices its family has kernels for (the manifest's).
@@ -1623,12 +1667,13 @@ impl PCABuilder {
     /// Makes the estimator: the core's constructor checks run now, in Python's words; every other check runs
     /// at fit, as in Python.
     pub fn build(self) -> Result<PCA> {
-        Ok(PCA { inner: Estimator::make_static(c"PCA", &self.params)? })
+        Ok(PCA { inner: Estimator::make_static(c"PCA", self.params)? })
     }
 }
 
 static M_PCA__FIT: MethodCell = MethodCell::new(c"PCA", c"fit");
 static M_PCA__TRANSFORM: MethodCell = MethodCell::new(c"PCA", c"transform");
+static M_PCA__FIT_TRANSFORM: MethodCell = MethodCell::new(c"PCA", c"fit_transform");
 static M_PCA__INVERSE_TRANSFORM: MethodCell = MethodCell::new(c"PCA", c"inverse_transform");
 
 impl PCA {
@@ -1653,6 +1698,11 @@ impl PCA {
     /// allocation.
     pub fn transform_into<'a, T: Element>(&self, x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> Result<()> {
         self.inner.call_into(M_PCA__TRANSFORM.get()?, x.into(), dst, None)
+    }
+
+    /// `fit_transform` of the Python class: `X` -> `F32[n,c]`.
+    pub fn fit_transform<'a>(&mut self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
+        self.inner.fit_rows(M_PCA__FIT_TRANSFORM.get()?, x.into(), None, None)
     }
 
     /// `inverse_transform` of the Python class: `X` -> `F32[n,d]`.
@@ -1722,6 +1772,20 @@ impl PCA {
     /// The warnings the last fit left, in Python's words.
     pub fn warnings(&self) -> &[Warning] {
         self.inner.warnings()
+    }
+
+    /// The fitted state as plain data ([`Estimator::save_state`]).
+    pub fn save_state(&self) -> Result<SavedState> {
+        self.inner.save_state()
+    }
+
+    /// A fitted `PCA` made again from a state it saved ([`Estimator::restore_state`]); a state of another
+    /// estimator is refused.
+    pub fn restore_state(saved: &SavedState) -> Result<Self> {
+        if saved.estimator() != "PCA" {
+            return Err(Error::adapter("TypeError", format!("a saved {} state is no PCA", saved.estimator())));
+        }
+        Ok(PCA { inner: Estimator::restore_state(saved)? })
     }
 
     /// The devices its family has kernels for (the manifest's).
@@ -1843,12 +1907,13 @@ impl TruncatedSVDBuilder {
     /// Makes the estimator: the core's constructor checks run now, in Python's words; every other check runs
     /// at fit, as in Python.
     pub fn build(self) -> Result<TruncatedSVD> {
-        Ok(TruncatedSVD { inner: Estimator::make_static(c"TruncatedSVD", &self.params)? })
+        Ok(TruncatedSVD { inner: Estimator::make_static(c"TruncatedSVD", self.params)? })
     }
 }
 
 static M_TRUNCATEDSVD__FIT: MethodCell = MethodCell::new(c"TruncatedSVD", c"fit");
 static M_TRUNCATEDSVD__TRANSFORM: MethodCell = MethodCell::new(c"TruncatedSVD", c"transform");
+static M_TRUNCATEDSVD__FIT_TRANSFORM: MethodCell = MethodCell::new(c"TruncatedSVD", c"fit_transform");
 static M_TRUNCATEDSVD__INVERSE_TRANSFORM: MethodCell = MethodCell::new(c"TruncatedSVD", c"inverse_transform");
 
 impl TruncatedSVD {
@@ -1873,6 +1938,11 @@ impl TruncatedSVD {
     /// allocation.
     pub fn transform_into<'a, T: Element>(&self, x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> Result<()> {
         self.inner.call_into(M_TRUNCATEDSVD__TRANSFORM.get()?, x.into(), dst, None)
+    }
+
+    /// `fit_transform` of the Python class: `X` -> `F32[n,c]`.
+    pub fn fit_transform<'a>(&mut self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
+        self.inner.fit_rows(M_TRUNCATEDSVD__FIT_TRANSFORM.get()?, x.into(), None, None)
     }
 
     /// `inverse_transform` of the Python class: `X` -> `F32[n,d]`.
@@ -1927,6 +1997,20 @@ impl TruncatedSVD {
     /// The warnings the last fit left, in Python's words.
     pub fn warnings(&self) -> &[Warning] {
         self.inner.warnings()
+    }
+
+    /// The fitted state as plain data ([`Estimator::save_state`]).
+    pub fn save_state(&self) -> Result<SavedState> {
+        self.inner.save_state()
+    }
+
+    /// A fitted `TruncatedSVD` made again from a state it saved ([`Estimator::restore_state`]); a state of another
+    /// estimator is refused.
+    pub fn restore_state(saved: &SavedState) -> Result<Self> {
+        if saved.estimator() != "TruncatedSVD" {
+            return Err(Error::adapter("TypeError", format!("a saved {} state is no TruncatedSVD", saved.estimator())));
+        }
+        Ok(TruncatedSVD { inner: Estimator::restore_state(saved)? })
     }
 
     /// The devices its family has kernels for (the manifest's).
@@ -2060,7 +2144,7 @@ impl KernelDensityBuilder {
     /// Makes the estimator: the core's constructor checks run now, in Python's words; every other check runs
     /// at fit, as in Python.
     pub fn build(self) -> Result<KernelDensity> {
-        Ok(KernelDensity { inner: Estimator::make_static(c"KernelDensity", &self.params)? })
+        Ok(KernelDensity { inner: Estimator::make_static(c"KernelDensity", self.params)? })
     }
 }
 
@@ -2123,6 +2207,20 @@ impl KernelDensity {
     /// The warnings the last fit left, in Python's words.
     pub fn warnings(&self) -> &[Warning] {
         self.inner.warnings()
+    }
+
+    /// The fitted state as plain data ([`Estimator::save_state`]).
+    pub fn save_state(&self) -> Result<SavedState> {
+        self.inner.save_state()
+    }
+
+    /// A fitted `KernelDensity` made again from a state it saved ([`Estimator::restore_state`]); a state of another
+    /// estimator is refused.
+    pub fn restore_state(saved: &SavedState) -> Result<Self> {
+        if saved.estimator() != "KernelDensity" {
+            return Err(Error::adapter("TypeError", format!("a saved {} state is no KernelDensity", saved.estimator())));
+        }
+        Ok(KernelDensity { inner: Estimator::restore_state(saved)? })
     }
 
     /// The devices its family has kernels for (the manifest's).
@@ -2244,7 +2342,7 @@ impl DBSCANBuilder {
     /// Makes the estimator: the core's constructor checks run now, in Python's words; every other check runs
     /// at fit, as in Python.
     pub fn build(self) -> Result<DBSCAN> {
-        Ok(DBSCAN { inner: Estimator::make_static(c"DBSCAN", &self.params)? })
+        Ok(DBSCAN { inner: Estimator::make_static(c"DBSCAN", self.params)? })
     }
 }
 
@@ -2272,14 +2370,14 @@ impl DBSCAN {
 
     /// `fit_predict` of the Python class: `X`, `sample_weight` (optional) -> `I32[n]` (cluster numbers from 0).
     pub fn fit_predict<'a>(&mut self, x: impl Into<View<'a>>) -> Result<Matrix<i32>> {
-        self.inner.fit_rows(M_DBSCAN__FIT_PREDICT.get()?, x.into(), None, None, Width::One)
+        self.inner.fit_rows(M_DBSCAN__FIT_PREDICT.get()?, x.into(), None, None)
     }
 
     /// `fit_predict` of the Python class: `X`, `sample_weight` (optional) -> `I32[n]` (cluster numbers from 0).
     ///
     /// With [`Options`]: the sample weights.
     pub fn fit_predict_with<'a>(&mut self, x: impl Into<View<'a>>, options: &Options<'a>) -> Result<Matrix<i32>> {
-        self.inner.fit_rows(M_DBSCAN__FIT_PREDICT.get()?, x.into(), None, Some(options), Width::One)
+        self.inner.fit_rows(M_DBSCAN__FIT_PREDICT.get()?, x.into(), None, Some(options))
     }
 
     /// `predict` of the Python class: `X` -> `I32[n]` (cluster numbers from 0).
@@ -2324,6 +2422,20 @@ impl DBSCAN {
     /// The warnings the last fit left, in Python's words.
     pub fn warnings(&self) -> &[Warning] {
         self.inner.warnings()
+    }
+
+    /// The fitted state as plain data ([`Estimator::save_state`]).
+    pub fn save_state(&self) -> Result<SavedState> {
+        self.inner.save_state()
+    }
+
+    /// A fitted `DBSCAN` made again from a state it saved ([`Estimator::restore_state`]); a state of another
+    /// estimator is refused.
+    pub fn restore_state(saved: &SavedState) -> Result<Self> {
+        if saved.estimator() != "DBSCAN" {
+            return Err(Error::adapter("TypeError", format!("a saved {} state is no DBSCAN", saved.estimator())));
+        }
+        Ok(DBSCAN { inner: Estimator::restore_state(saved)? })
     }
 
     /// The devices its family has kernels for (the manifest's).
@@ -2435,7 +2547,7 @@ impl LinearDiscriminantAnalysisBuilder {
     /// Makes the estimator: the core's constructor checks run now, in Python's words; every other check runs
     /// at fit, as in Python.
     pub fn build(self) -> Result<LinearDiscriminantAnalysis> {
-        Ok(LinearDiscriminantAnalysis { inner: Estimator::make_static(c"LinearDiscriminantAnalysis", &self.params)? })
+        Ok(LinearDiscriminantAnalysis { inner: Estimator::make_static(c"LinearDiscriminantAnalysis", self.params)? })
     }
 }
 
@@ -2446,6 +2558,7 @@ static M_LINEARDISCRIMINANTANALYSIS__PREDICT_LOG_PROBA: MethodCell = MethodCell:
 static M_LINEARDISCRIMINANTANALYSIS__PREDICT_JOINT_LOG_PROBA: MethodCell = MethodCell::new(c"LinearDiscriminantAnalysis", c"predict_joint_log_proba");
 static M_LINEARDISCRIMINANTANALYSIS__DECISION_FUNCTION: MethodCell = MethodCell::new(c"LinearDiscriminantAnalysis", c"decision_function");
 static M_LINEARDISCRIMINANTANALYSIS__TRANSFORM: MethodCell = MethodCell::new(c"LinearDiscriminantAnalysis", c"transform");
+static M_LINEARDISCRIMINANTANALYSIS__FIT_TRANSFORM: MethodCell = MethodCell::new(c"LinearDiscriminantAnalysis", c"fit_transform");
 static M_LINEARDISCRIMINANTANALYSIS__SCORE: MethodCell = MethodCell::new(c"LinearDiscriminantAnalysis", c"score");
 
 impl LinearDiscriminantAnalysis {
@@ -2529,6 +2642,11 @@ impl LinearDiscriminantAnalysis {
         self.inner.call_into(M_LINEARDISCRIMINANTANALYSIS__TRANSFORM.get()?, x.into(), dst, None)
     }
 
+    /// `fit_transform` of the Python class: `X`, `y` -> `F32[n,c]`.
+    pub fn fit_transform<'a>(&mut self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<Matrix<f32>> {
+        self.inner.fit_rows(M_LINEARDISCRIMINANTANALYSIS__FIT_TRANSFORM.get()?, x.into(), Some(y.into()), None)
+    }
+
     /// `score` of the Python class: `X`, `y` -> one number.
     pub fn score<'a>(&self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<f64> {
         self.inner.call_scalar(M_LINEARDISCRIMINANTANALYSIS__SCORE.get()?, x.into(), Some(y.into()), None)
@@ -2593,6 +2711,20 @@ impl LinearDiscriminantAnalysis {
     /// The warnings the last fit left, in Python's words.
     pub fn warnings(&self) -> &[Warning] {
         self.inner.warnings()
+    }
+
+    /// The fitted state as plain data ([`Estimator::save_state`]).
+    pub fn save_state(&self) -> Result<SavedState> {
+        self.inner.save_state()
+    }
+
+    /// A fitted `LinearDiscriminantAnalysis` made again from a state it saved ([`Estimator::restore_state`]); a state of another
+    /// estimator is refused.
+    pub fn restore_state(saved: &SavedState) -> Result<Self> {
+        if saved.estimator() != "LinearDiscriminantAnalysis" {
+            return Err(Error::adapter("TypeError", format!("a saved {} state is no LinearDiscriminantAnalysis", saved.estimator())));
+        }
+        Ok(LinearDiscriminantAnalysis { inner: Estimator::restore_state(saved)? })
     }
 
     /// The devices its family has kernels for (the manifest's).
@@ -2704,7 +2836,7 @@ impl QuadraticDiscriminantAnalysisBuilder {
     /// Makes the estimator: the core's constructor checks run now, in Python's words; every other check runs
     /// at fit, as in Python.
     pub fn build(self) -> Result<QuadraticDiscriminantAnalysis> {
-        Ok(QuadraticDiscriminantAnalysis { inner: Estimator::make_static(c"QuadraticDiscriminantAnalysis", &self.params)? })
+        Ok(QuadraticDiscriminantAnalysis { inner: Estimator::make_static(c"QuadraticDiscriminantAnalysis", self.params)? })
     }
 }
 
@@ -2833,6 +2965,20 @@ impl QuadraticDiscriminantAnalysis {
     /// The warnings the last fit left, in Python's words.
     pub fn warnings(&self) -> &[Warning] {
         self.inner.warnings()
+    }
+
+    /// The fitted state as plain data ([`Estimator::save_state`]).
+    pub fn save_state(&self) -> Result<SavedState> {
+        self.inner.save_state()
+    }
+
+    /// A fitted `QuadraticDiscriminantAnalysis` made again from a state it saved ([`Estimator::restore_state`]); a state of another
+    /// estimator is refused.
+    pub fn restore_state(saved: &SavedState) -> Result<Self> {
+        if saved.estimator() != "QuadraticDiscriminantAnalysis" {
+            return Err(Error::adapter("TypeError", format!("a saved {} state is no QuadraticDiscriminantAnalysis", saved.estimator())));
+        }
+        Ok(QuadraticDiscriminantAnalysis { inner: Estimator::restore_state(saved)? })
     }
 
     /// The devices its family has kernels for (the manifest's).
@@ -3022,7 +3168,7 @@ impl ExtraTreesClassifierBuilder {
     /// Makes the estimator: the core's constructor checks run now, in Python's words; every other check runs
     /// at fit, as in Python.
     pub fn build(self) -> Result<ExtraTreesClassifier> {
-        Ok(ExtraTreesClassifier { inner: Estimator::make_static(c"ExtraTreesClassifier", &self.params)? })
+        Ok(ExtraTreesClassifier { inner: Estimator::make_static(c"ExtraTreesClassifier", self.params)? })
     }
 }
 
@@ -3096,6 +3242,20 @@ impl ExtraTreesClassifier {
     /// The warnings the last fit left, in Python's words.
     pub fn warnings(&self) -> &[Warning] {
         self.inner.warnings()
+    }
+
+    /// The fitted state as plain data ([`Estimator::save_state`]).
+    pub fn save_state(&self) -> Result<SavedState> {
+        self.inner.save_state()
+    }
+
+    /// A fitted `ExtraTreesClassifier` made again from a state it saved ([`Estimator::restore_state`]); a state of another
+    /// estimator is refused.
+    pub fn restore_state(saved: &SavedState) -> Result<Self> {
+        if saved.estimator() != "ExtraTreesClassifier" {
+            return Err(Error::adapter("TypeError", format!("a saved {} state is no ExtraTreesClassifier", saved.estimator())));
+        }
+        Ok(ExtraTreesClassifier { inner: Estimator::restore_state(saved)? })
     }
 
     /// The devices its family has kernels for (the manifest's).
@@ -3279,7 +3439,7 @@ impl ExtraTreesRegressorBuilder {
     /// Makes the estimator: the core's constructor checks run now, in Python's words; every other check runs
     /// at fit, as in Python.
     pub fn build(self) -> Result<ExtraTreesRegressor> {
-        Ok(ExtraTreesRegressor { inner: Estimator::make_static(c"ExtraTreesRegressor", &self.params)? })
+        Ok(ExtraTreesRegressor { inner: Estimator::make_static(c"ExtraTreesRegressor", self.params)? })
     }
 }
 
@@ -3344,6 +3504,20 @@ impl ExtraTreesRegressor {
     /// The warnings the last fit left, in Python's words.
     pub fn warnings(&self) -> &[Warning] {
         self.inner.warnings()
+    }
+
+    /// The fitted state as plain data ([`Estimator::save_state`]).
+    pub fn save_state(&self) -> Result<SavedState> {
+        self.inner.save_state()
+    }
+
+    /// A fitted `ExtraTreesRegressor` made again from a state it saved ([`Estimator::restore_state`]); a state of another
+    /// estimator is refused.
+    pub fn restore_state(saved: &SavedState) -> Result<Self> {
+        if saved.estimator() != "ExtraTreesRegressor" {
+            return Err(Error::adapter("TypeError", format!("a saved {} state is no ExtraTreesRegressor", saved.estimator())));
+        }
+        Ok(ExtraTreesRegressor { inner: Estimator::restore_state(saved)? })
     }
 
     /// The devices its family has kernels for (the manifest's).
@@ -3545,7 +3719,7 @@ impl RandomForestClassifierBuilder {
     /// Makes the estimator: the core's constructor checks run now, in Python's words; every other check runs
     /// at fit, as in Python.
     pub fn build(self) -> Result<RandomForestClassifier> {
-        Ok(RandomForestClassifier { inner: Estimator::make_static(c"RandomForestClassifier", &self.params)? })
+        Ok(RandomForestClassifier { inner: Estimator::make_static(c"RandomForestClassifier", self.params)? })
     }
 }
 
@@ -3637,6 +3811,20 @@ impl RandomForestClassifier {
     /// The warnings the last fit left, in Python's words.
     pub fn warnings(&self) -> &[Warning] {
         self.inner.warnings()
+    }
+
+    /// The fitted state as plain data ([`Estimator::save_state`]).
+    pub fn save_state(&self) -> Result<SavedState> {
+        self.inner.save_state()
+    }
+
+    /// A fitted `RandomForestClassifier` made again from a state it saved ([`Estimator::restore_state`]); a state of another
+    /// estimator is refused.
+    pub fn restore_state(saved: &SavedState) -> Result<Self> {
+        if saved.estimator() != "RandomForestClassifier" {
+            return Err(Error::adapter("TypeError", format!("a saved {} state is no RandomForestClassifier", saved.estimator())));
+        }
+        Ok(RandomForestClassifier { inner: Estimator::restore_state(saved)? })
     }
 
     /// The devices its family has kernels for (the manifest's).
@@ -3832,7 +4020,7 @@ impl RandomForestRegressorBuilder {
     /// Makes the estimator: the core's constructor checks run now, in Python's words; every other check runs
     /// at fit, as in Python.
     pub fn build(self) -> Result<RandomForestRegressor> {
-        Ok(RandomForestRegressor { inner: Estimator::make_static(c"RandomForestRegressor", &self.params)? })
+        Ok(RandomForestRegressor { inner: Estimator::make_static(c"RandomForestRegressor", self.params)? })
     }
 }
 
@@ -3915,6 +4103,20 @@ impl RandomForestRegressor {
     /// The warnings the last fit left, in Python's words.
     pub fn warnings(&self) -> &[Warning] {
         self.inner.warnings()
+    }
+
+    /// The fitted state as plain data ([`Estimator::save_state`]).
+    pub fn save_state(&self) -> Result<SavedState> {
+        self.inner.save_state()
+    }
+
+    /// A fitted `RandomForestRegressor` made again from a state it saved ([`Estimator::restore_state`]); a state of another
+    /// estimator is refused.
+    pub fn restore_state(saved: &SavedState) -> Result<Self> {
+        if saved.estimator() != "RandomForestRegressor" {
+            return Err(Error::adapter("TypeError", format!("a saved {} state is no RandomForestRegressor", saved.estimator())));
+        }
+        Ok(RandomForestRegressor { inner: Estimator::restore_state(saved)? })
     }
 
     /// The devices its family has kernels for (the manifest's).
@@ -4032,7 +4234,7 @@ impl GaussianProcessRegressorBuilder {
     /// Makes the estimator: the core's constructor checks run now, in Python's words; every other check runs
     /// at fit, as in Python.
     pub fn build(self) -> Result<GaussianProcessRegressor> {
-        Ok(GaussianProcessRegressor { inner: Estimator::make_static(c"GaussianProcessRegressor", &self.params)? })
+        Ok(GaussianProcessRegressor { inner: Estimator::make_static(c"GaussianProcessRegressor", self.params)? })
     }
 }
 
@@ -4137,6 +4339,20 @@ impl GaussianProcessRegressor {
     /// The warnings the last fit left, in Python's words.
     pub fn warnings(&self) -> &[Warning] {
         self.inner.warnings()
+    }
+
+    /// The fitted state as plain data ([`Estimator::save_state`]).
+    pub fn save_state(&self) -> Result<SavedState> {
+        self.inner.save_state()
+    }
+
+    /// A fitted `GaussianProcessRegressor` made again from a state it saved ([`Estimator::restore_state`]); a state of another
+    /// estimator is refused.
+    pub fn restore_state(saved: &SavedState) -> Result<Self> {
+        if saved.estimator() != "GaussianProcessRegressor" {
+            return Err(Error::adapter("TypeError", format!("a saved {} state is no GaussianProcessRegressor", saved.estimator())));
+        }
+        Ok(GaussianProcessRegressor { inner: Estimator::restore_state(saved)? })
     }
 
     /// The devices its family has kernels for (the manifest's).
@@ -4260,7 +4476,7 @@ impl GaussianProcessClassifierBuilder {
     /// Makes the estimator: the core's constructor checks run now, in Python's words; every other check runs
     /// at fit, as in Python.
     pub fn build(self) -> Result<GaussianProcessClassifier> {
-        Ok(GaussianProcessClassifier { inner: Estimator::make_static(c"GaussianProcessClassifier", &self.params)? })
+        Ok(GaussianProcessClassifier { inner: Estimator::make_static(c"GaussianProcessClassifier", self.params)? })
     }
 }
 
@@ -4337,6 +4553,20 @@ impl GaussianProcessClassifier {
     /// The warnings the last fit left, in Python's words.
     pub fn warnings(&self) -> &[Warning] {
         self.inner.warnings()
+    }
+
+    /// The fitted state as plain data ([`Estimator::save_state`]).
+    pub fn save_state(&self) -> Result<SavedState> {
+        self.inner.save_state()
+    }
+
+    /// A fitted `GaussianProcessClassifier` made again from a state it saved ([`Estimator::restore_state`]); a state of another
+    /// estimator is refused.
+    pub fn restore_state(saved: &SavedState) -> Result<Self> {
+        if saved.estimator() != "GaussianProcessClassifier" {
+            return Err(Error::adapter("TypeError", format!("a saved {} state is no GaussianProcessClassifier", saved.estimator())));
+        }
+        Ok(GaussianProcessClassifier { inner: Estimator::restore_state(saved)? })
     }
 
     /// The devices its family has kernels for (the manifest's).
@@ -4464,7 +4694,7 @@ impl AgglomerativeClusteringBuilder {
     /// Makes the estimator: the core's constructor checks run now, in Python's words; every other check runs
     /// at fit, as in Python.
     pub fn build(self) -> Result<AgglomerativeClustering> {
-        Ok(AgglomerativeClustering { inner: Estimator::make_static(c"AgglomerativeClustering", &self.params)? })
+        Ok(AgglomerativeClustering { inner: Estimator::make_static(c"AgglomerativeClustering", self.params)? })
     }
 }
 
@@ -4485,7 +4715,7 @@ impl AgglomerativeClustering {
 
     /// `fit_predict` of the Python class: `X` -> `I32[n]` (cluster numbers from 0).
     pub fn fit_predict<'a>(&mut self, x: impl Into<View<'a>>) -> Result<Matrix<i32>> {
-        self.inner.fit_rows(M_AGGLOMERATIVECLUSTERING__FIT_PREDICT.get()?, x.into(), None, None, Width::One)
+        self.inner.fit_rows(M_AGGLOMERATIVECLUSTERING__FIT_PREDICT.get()?, x.into(), None, None)
     }
 
     /// `predict` of the Python class: `X` -> `I32[n]` (cluster numbers from 0).
@@ -4545,6 +4775,20 @@ impl AgglomerativeClustering {
     /// The warnings the last fit left, in Python's words.
     pub fn warnings(&self) -> &[Warning] {
         self.inner.warnings()
+    }
+
+    /// The fitted state as plain data ([`Estimator::save_state`]).
+    pub fn save_state(&self) -> Result<SavedState> {
+        self.inner.save_state()
+    }
+
+    /// A fitted `AgglomerativeClustering` made again from a state it saved ([`Estimator::restore_state`]); a state of another
+    /// estimator is refused.
+    pub fn restore_state(saved: &SavedState) -> Result<Self> {
+        if saved.estimator() != "AgglomerativeClustering" {
+            return Err(Error::adapter("TypeError", format!("a saved {} state is no AgglomerativeClustering", saved.estimator())));
+        }
+        Ok(AgglomerativeClustering { inner: Estimator::restore_state(saved)? })
     }
 
     /// The devices its family has kernels for (the manifest's).
@@ -4680,7 +4924,7 @@ impl IsolationForestBuilder {
     /// Makes the estimator: the core's constructor checks run now, in Python's words; every other check runs
     /// at fit, as in Python.
     pub fn build(self) -> Result<IsolationForest> {
-        Ok(IsolationForest { inner: Estimator::make_static(c"IsolationForest", &self.params)? })
+        Ok(IsolationForest { inner: Estimator::make_static(c"IsolationForest", self.params)? })
     }
 }
 
@@ -4742,7 +4986,7 @@ impl IsolationForest {
 
     /// `fit_predict` of the Python class: `X` -> `I32[n]`.
     pub fn fit_predict<'a>(&mut self, x: impl Into<View<'a>>) -> Result<Matrix<i32>> {
-        self.inner.fit_rows(M_ISOLATIONFOREST__FIT_PREDICT.get()?, x.into(), None, None, Width::One)
+        self.inner.fit_rows(M_ISOLATIONFOREST__FIT_PREDICT.get()?, x.into(), None, None)
     }
 
     /// Shift used by `decision_function`: -0.5 for contamination='auto', otherwise the 100 * contamination percentile of the training scores (`scalar`, F64).
@@ -4769,6 +5013,20 @@ impl IsolationForest {
     /// The warnings the last fit left, in Python's words.
     pub fn warnings(&self) -> &[Warning] {
         self.inner.warnings()
+    }
+
+    /// The fitted state as plain data ([`Estimator::save_state`]).
+    pub fn save_state(&self) -> Result<SavedState> {
+        self.inner.save_state()
+    }
+
+    /// A fitted `IsolationForest` made again from a state it saved ([`Estimator::restore_state`]); a state of another
+    /// estimator is refused.
+    pub fn restore_state(saved: &SavedState) -> Result<Self> {
+        if saved.estimator() != "IsolationForest" {
+            return Err(Error::adapter("TypeError", format!("a saved {} state is no IsolationForest", saved.estimator())));
+        }
+        Ok(IsolationForest { inner: Estimator::restore_state(saved)? })
     }
 
     /// The devices its family has kernels for (the manifest's).
@@ -4884,12 +5142,13 @@ impl NystroemBuilder {
     /// Makes the estimator: the core's constructor checks run now, in Python's words; every other check runs
     /// at fit, as in Python.
     pub fn build(self) -> Result<Nystroem> {
-        Ok(Nystroem { inner: Estimator::make_static(c"Nystroem", &self.params)? })
+        Ok(Nystroem { inner: Estimator::make_static(c"Nystroem", self.params)? })
     }
 }
 
 static M_NYSTROEM__FIT: MethodCell = MethodCell::new(c"Nystroem", c"fit");
 static M_NYSTROEM__TRANSFORM: MethodCell = MethodCell::new(c"Nystroem", c"transform");
+static M_NYSTROEM__FIT_TRANSFORM: MethodCell = MethodCell::new(c"Nystroem", c"fit_transform");
 
 impl Nystroem {
     /// A builder with every parameter at the Python class's default.
@@ -4913,6 +5172,11 @@ impl Nystroem {
     /// allocation.
     pub fn transform_into<'a, T: Element>(&self, x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> Result<()> {
         self.inner.call_into(M_NYSTROEM__TRANSFORM.get()?, x.into(), dst, None)
+    }
+
+    /// `fit_transform` of the Python class: `X` -> `F32[n,q]`.
+    pub fn fit_transform<'a>(&mut self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
+        self.inner.fit_rows(M_NYSTROEM__FIT_TRANSFORM.get()?, x.into(), None, None)
     }
 
     /// The basis rows (`[q,d]`, F32).
@@ -4959,6 +5223,20 @@ impl Nystroem {
     /// The warnings the last fit left, in Python's words.
     pub fn warnings(&self) -> &[Warning] {
         self.inner.warnings()
+    }
+
+    /// The fitted state as plain data ([`Estimator::save_state`]).
+    pub fn save_state(&self) -> Result<SavedState> {
+        self.inner.save_state()
+    }
+
+    /// A fitted `Nystroem` made again from a state it saved ([`Estimator::restore_state`]); a state of another
+    /// estimator is refused.
+    pub fn restore_state(saved: &SavedState) -> Result<Self> {
+        if saved.estimator() != "Nystroem" {
+            return Err(Error::adapter("TypeError", format!("a saved {} state is no Nystroem", saved.estimator())));
+        }
+        Ok(Nystroem { inner: Estimator::restore_state(saved)? })
     }
 
     /// The devices its family has kernels for (the manifest's).
@@ -5050,12 +5328,13 @@ impl RBFSamplerBuilder {
     /// Makes the estimator: the core's constructor checks run now, in Python's words; every other check runs
     /// at fit, as in Python.
     pub fn build(self) -> Result<RBFSampler> {
-        Ok(RBFSampler { inner: Estimator::make_static(c"RBFSampler", &self.params)? })
+        Ok(RBFSampler { inner: Estimator::make_static(c"RBFSampler", self.params)? })
     }
 }
 
 static M_RBFSAMPLER__FIT: MethodCell = MethodCell::new(c"RBFSampler", c"fit");
 static M_RBFSAMPLER__TRANSFORM: MethodCell = MethodCell::new(c"RBFSampler", c"transform");
+static M_RBFSAMPLER__FIT_TRANSFORM: MethodCell = MethodCell::new(c"RBFSampler", c"fit_transform");
 
 impl RBFSampler {
     /// A builder with every parameter at the Python class's default.
@@ -5079,6 +5358,11 @@ impl RBFSampler {
     /// allocation.
     pub fn transform_into<'a, T: Element>(&self, x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> Result<()> {
         self.inner.call_into(M_RBFSAMPLER__TRANSFORM.get()?, x.into(), dst, None)
+    }
+
+    /// `fit_transform` of the Python class: `X` -> `F32[n,q]`.
+    pub fn fit_transform<'a>(&mut self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
+        self.inner.fit_rows(M_RBFSAMPLER__FIT_TRANSFORM.get()?, x.into(), None, None)
     }
 
     /// The random projection weights (`[d,q]`, F32).
@@ -5115,6 +5399,20 @@ impl RBFSampler {
     /// The warnings the last fit left, in Python's words.
     pub fn warnings(&self) -> &[Warning] {
         self.inner.warnings()
+    }
+
+    /// The fitted state as plain data ([`Estimator::save_state`]).
+    pub fn save_state(&self) -> Result<SavedState> {
+        self.inner.save_state()
+    }
+
+    /// A fitted `RBFSampler` made again from a state it saved ([`Estimator::restore_state`]); a state of another
+    /// estimator is refused.
+    pub fn restore_state(saved: &SavedState) -> Result<Self> {
+        if saved.estimator() != "RBFSampler" {
+            return Err(Error::adapter("TypeError", format!("a saved {} state is no RBFSampler", saved.estimator())));
+        }
+        Ok(RBFSampler { inner: Estimator::restore_state(saved)? })
     }
 
     /// The devices its family has kernels for (the manifest's).
@@ -5218,7 +5516,7 @@ impl KernelRidgeBuilder {
     /// Makes the estimator: the core's constructor checks run now, in Python's words; every other check runs
     /// at fit, as in Python.
     pub fn build(self) -> Result<KernelRidge> {
-        Ok(KernelRidge { inner: Estimator::make_static(c"KernelRidge", &self.params)? })
+        Ok(KernelRidge { inner: Estimator::make_static(c"KernelRidge", self.params)? })
     }
 }
 
@@ -5303,6 +5601,20 @@ impl KernelRidge {
     /// The warnings the last fit left, in Python's words.
     pub fn warnings(&self) -> &[Warning] {
         self.inner.warnings()
+    }
+
+    /// The fitted state as plain data ([`Estimator::save_state`]).
+    pub fn save_state(&self) -> Result<SavedState> {
+        self.inner.save_state()
+    }
+
+    /// A fitted `KernelRidge` made again from a state it saved ([`Estimator::restore_state`]); a state of another
+    /// estimator is refused.
+    pub fn restore_state(saved: &SavedState) -> Result<Self> {
+        if saved.estimator() != "KernelRidge" {
+            return Err(Error::adapter("TypeError", format!("a saved {} state is no KernelRidge", saved.estimator())));
+        }
+        Ok(KernelRidge { inner: Estimator::restore_state(saved)? })
     }
 
     /// The devices its family has kernels for (the manifest's).
@@ -5468,7 +5780,7 @@ impl SVCBuilder {
     /// Makes the estimator: the core's constructor checks run now, in Python's words; every other check runs
     /// at fit, as in Python.
     pub fn build(self) -> Result<SVC> {
-        Ok(SVC { inner: Estimator::make_static(c"SVC", &self.params)? })
+        Ok(SVC { inner: Estimator::make_static(c"SVC", self.params)? })
     }
 }
 
@@ -5596,6 +5908,20 @@ impl SVC {
     /// The warnings the last fit left, in Python's words.
     pub fn warnings(&self) -> &[Warning] {
         self.inner.warnings()
+    }
+
+    /// The fitted state as plain data ([`Estimator::save_state`]).
+    pub fn save_state(&self) -> Result<SavedState> {
+        self.inner.save_state()
+    }
+
+    /// A fitted `SVC` made again from a state it saved ([`Estimator::restore_state`]); a state of another
+    /// estimator is refused.
+    pub fn restore_state(saved: &SavedState) -> Result<Self> {
+        if saved.estimator() != "SVC" {
+            return Err(Error::adapter("TypeError", format!("a saved {} state is no SVC", saved.estimator())));
+        }
+        Ok(SVC { inner: Estimator::restore_state(saved)? })
     }
 
     /// The devices its family has kernels for (the manifest's).
@@ -5737,7 +6063,7 @@ impl SVRBuilder {
     /// Makes the estimator: the core's constructor checks run now, in Python's words; every other check runs
     /// at fit, as in Python.
     pub fn build(self) -> Result<SVR> {
-        Ok(SVR { inner: Estimator::make_static(c"SVR", &self.params)? })
+        Ok(SVR { inner: Estimator::make_static(c"SVR", self.params)? })
     }
 }
 
@@ -5830,6 +6156,20 @@ impl SVR {
     /// The warnings the last fit left, in Python's words.
     pub fn warnings(&self) -> &[Warning] {
         self.inner.warnings()
+    }
+
+    /// The fitted state as plain data ([`Estimator::save_state`]).
+    pub fn save_state(&self) -> Result<SavedState> {
+        self.inner.save_state()
+    }
+
+    /// A fitted `SVR` made again from a state it saved ([`Estimator::restore_state`]); a state of another
+    /// estimator is refused.
+    pub fn restore_state(saved: &SavedState) -> Result<Self> {
+        if saved.estimator() != "SVR" {
+            return Err(Error::adapter("TypeError", format!("a saved {} state is no SVR", saved.estimator())));
+        }
+        Ok(SVR { inner: Estimator::restore_state(saved)? })
     }
 
     /// The devices its family has kernels for (the manifest's).
@@ -5975,7 +6315,7 @@ impl KMeansBuilder {
     /// Makes the estimator: the core's constructor checks run now, in Python's words; every other check runs
     /// at fit, as in Python.
     pub fn build(self) -> Result<KMeans> {
-        Ok(KMeans { inner: Estimator::make_static(c"KMeans", &self.params)? })
+        Ok(KMeans { inner: Estimator::make_static(c"KMeans", self.params)? })
     }
 }
 
@@ -5983,6 +6323,7 @@ static M_KMEANS__FIT: MethodCell = MethodCell::new(c"KMeans", c"fit");
 static M_KMEANS__PREDICT: MethodCell = MethodCell::new(c"KMeans", c"predict");
 static M_KMEANS__FIT_PREDICT: MethodCell = MethodCell::new(c"KMeans", c"fit_predict");
 static M_KMEANS__TRANSFORM: MethodCell = MethodCell::new(c"KMeans", c"transform");
+static M_KMEANS__FIT_TRANSFORM: MethodCell = MethodCell::new(c"KMeans", c"fit_transform");
 static M_KMEANS__SCORE: MethodCell = MethodCell::new(c"KMeans", c"score");
 
 impl KMeans {
@@ -6018,14 +6359,14 @@ impl KMeans {
 
     /// `fit_predict` of the Python class: `X`, `sample_weight` (optional) -> `I32[n]` (cluster numbers from 0).
     pub fn fit_predict<'a>(&mut self, x: impl Into<View<'a>>) -> Result<Matrix<i32>> {
-        self.inner.fit_rows(M_KMEANS__FIT_PREDICT.get()?, x.into(), None, None, Width::One)
+        self.inner.fit_rows(M_KMEANS__FIT_PREDICT.get()?, x.into(), None, None)
     }
 
     /// `fit_predict` of the Python class: `X`, `sample_weight` (optional) -> `I32[n]` (cluster numbers from 0).
     ///
     /// With [`Options`]: the sample weights.
     pub fn fit_predict_with<'a>(&mut self, x: impl Into<View<'a>>, options: &Options<'a>) -> Result<Matrix<i32>> {
-        self.inner.fit_rows(M_KMEANS__FIT_PREDICT.get()?, x.into(), None, Some(options), Width::One)
+        self.inner.fit_rows(M_KMEANS__FIT_PREDICT.get()?, x.into(), None, Some(options))
     }
 
     /// `transform` of the Python class: `X` -> `F32[n,k]`.
@@ -6039,6 +6380,18 @@ impl KMeans {
     /// allocation.
     pub fn transform_into<'a, T: Element>(&self, x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> Result<()> {
         self.inner.call_into(M_KMEANS__TRANSFORM.get()?, x.into(), dst, None)
+    }
+
+    /// `fit_transform` of the Python class: `X`, `sample_weight` (optional) -> `F32[n,k]`.
+    pub fn fit_transform<'a>(&mut self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
+        self.inner.fit_rows(M_KMEANS__FIT_TRANSFORM.get()?, x.into(), None, None)
+    }
+
+    /// `fit_transform` of the Python class: `X`, `sample_weight` (optional) -> `F32[n,k]`.
+    ///
+    /// With [`Options`]: the sample weights.
+    pub fn fit_transform_with<'a>(&mut self, x: impl Into<View<'a>>, options: &Options<'a>) -> Result<Matrix<f32>> {
+        self.inner.fit_rows(M_KMEANS__FIT_TRANSFORM.get()?, x.into(), None, Some(options))
     }
 
     /// `score` of the Python class: `X` -> one number.
@@ -6080,6 +6433,20 @@ impl KMeans {
     /// The warnings the last fit left, in Python's words.
     pub fn warnings(&self) -> &[Warning] {
         self.inner.warnings()
+    }
+
+    /// The fitted state as plain data ([`Estimator::save_state`]).
+    pub fn save_state(&self) -> Result<SavedState> {
+        self.inner.save_state()
+    }
+
+    /// A fitted `KMeans` made again from a state it saved ([`Estimator::restore_state`]); a state of another
+    /// estimator is refused.
+    pub fn restore_state(saved: &SavedState) -> Result<Self> {
+        if saved.estimator() != "KMeans" {
+            return Err(Error::adapter("TypeError", format!("a saved {} state is no KMeans", saved.estimator())));
+        }
+        Ok(KMeans { inner: Estimator::restore_state(saved)? })
     }
 
     /// The devices its family has kernels for (the manifest's).
@@ -6165,7 +6532,7 @@ impl LinearRegressionBuilder {
     /// Makes the estimator: the core's constructor checks run now, in Python's words; every other check runs
     /// at fit, as in Python.
     pub fn build(self) -> Result<LinearRegression> {
-        Ok(LinearRegression { inner: Estimator::make_static(c"LinearRegression", &self.params)? })
+        Ok(LinearRegression { inner: Estimator::make_static(c"LinearRegression", self.params)? })
     }
 }
 
@@ -6227,6 +6594,20 @@ impl LinearRegression {
     /// The warnings the last fit left, in Python's words.
     pub fn warnings(&self) -> &[Warning] {
         self.inner.warnings()
+    }
+
+    /// The fitted state as plain data ([`Estimator::save_state`]).
+    pub fn save_state(&self) -> Result<SavedState> {
+        self.inner.save_state()
+    }
+
+    /// A fitted `LinearRegression` made again from a state it saved ([`Estimator::restore_state`]); a state of another
+    /// estimator is refused.
+    pub fn restore_state(saved: &SavedState) -> Result<Self> {
+        if saved.estimator() != "LinearRegression" {
+            return Err(Error::adapter("TypeError", format!("a saved {} state is no LinearRegression", saved.estimator())));
+        }
+        Ok(LinearRegression { inner: Estimator::restore_state(saved)? })
     }
 
     /// The devices its family has kernels for (the manifest's).
@@ -6330,7 +6711,7 @@ impl RidgeBuilder {
     /// Makes the estimator: the core's constructor checks run now, in Python's words; every other check runs
     /// at fit, as in Python.
     pub fn build(self) -> Result<Ridge> {
-        Ok(Ridge { inner: Estimator::make_static(c"Ridge", &self.params)? })
+        Ok(Ridge { inner: Estimator::make_static(c"Ridge", self.params)? })
     }
 }
 
@@ -6392,6 +6773,20 @@ impl Ridge {
     /// The warnings the last fit left, in Python's words.
     pub fn warnings(&self) -> &[Warning] {
         self.inner.warnings()
+    }
+
+    /// The fitted state as plain data ([`Estimator::save_state`]).
+    pub fn save_state(&self) -> Result<SavedState> {
+        self.inner.save_state()
+    }
+
+    /// A fitted `Ridge` made again from a state it saved ([`Estimator::restore_state`]); a state of another
+    /// estimator is refused.
+    pub fn restore_state(saved: &SavedState) -> Result<Self> {
+        if saved.estimator() != "Ridge" {
+            return Err(Error::adapter("TypeError", format!("a saved {} state is no Ridge", saved.estimator())));
+        }
+        Ok(Ridge { inner: Estimator::restore_state(saved)? })
     }
 
     /// The devices its family has kernels for (the manifest's).
@@ -6537,7 +6932,7 @@ impl LinearSVCBuilder {
     /// Makes the estimator: the core's constructor checks run now, in Python's words; every other check runs
     /// at fit, as in Python.
     pub fn build(self) -> Result<LinearSVC> {
-        Ok(LinearSVC { inner: Estimator::make_static(c"LinearSVC", &self.params)? })
+        Ok(LinearSVC { inner: Estimator::make_static(c"LinearSVC", self.params)? })
     }
 }
 
@@ -6631,6 +7026,20 @@ impl LinearSVC {
     /// The warnings the last fit left, in Python's words.
     pub fn warnings(&self) -> &[Warning] {
         self.inner.warnings()
+    }
+
+    /// The fitted state as plain data ([`Estimator::save_state`]).
+    pub fn save_state(&self) -> Result<SavedState> {
+        self.inner.save_state()
+    }
+
+    /// A fitted `LinearSVC` made again from a state it saved ([`Estimator::restore_state`]); a state of another
+    /// estimator is refused.
+    pub fn restore_state(saved: &SavedState) -> Result<Self> {
+        if saved.estimator() != "LinearSVC" {
+            return Err(Error::adapter("TypeError", format!("a saved {} state is no LinearSVC", saved.estimator())));
+        }
+        Ok(LinearSVC { inner: Estimator::restore_state(saved)? })
     }
 
     /// The devices its family has kernels for (the manifest's).
@@ -6770,7 +7179,7 @@ impl LinearSVRBuilder {
     /// Makes the estimator: the core's constructor checks run now, in Python's words; every other check runs
     /// at fit, as in Python.
     pub fn build(self) -> Result<LinearSVR> {
-        Ok(LinearSVR { inner: Estimator::make_static(c"LinearSVR", &self.params)? })
+        Ok(LinearSVR { inner: Estimator::make_static(c"LinearSVR", self.params)? })
     }
 }
 
@@ -6853,6 +7262,20 @@ impl LinearSVR {
     /// The warnings the last fit left, in Python's words.
     pub fn warnings(&self) -> &[Warning] {
         self.inner.warnings()
+    }
+
+    /// The fitted state as plain data ([`Estimator::save_state`]).
+    pub fn save_state(&self) -> Result<SavedState> {
+        self.inner.save_state()
+    }
+
+    /// A fitted `LinearSVR` made again from a state it saved ([`Estimator::restore_state`]); a state of another
+    /// estimator is refused.
+    pub fn restore_state(saved: &SavedState) -> Result<Self> {
+        if saved.estimator() != "LinearSVR" {
+            return Err(Error::adapter("TypeError", format!("a saved {} state is no LinearSVR", saved.estimator())));
+        }
+        Ok(LinearSVR { inner: Estimator::restore_state(saved)? })
     }
 
     /// The devices its family has kernels for (the manifest's).
@@ -6986,7 +7409,7 @@ impl LogisticRegressionBuilder {
     /// Makes the estimator: the core's constructor checks run now, in Python's words; every other check runs
     /// at fit, as in Python.
     pub fn build(self) -> Result<LogisticRegression> {
-        Ok(LogisticRegression { inner: Estimator::make_static(c"LogisticRegression", &self.params)? })
+        Ok(LogisticRegression { inner: Estimator::make_static(c"LogisticRegression", self.params)? })
     }
 }
 
@@ -7094,6 +7517,20 @@ impl LogisticRegression {
     /// The warnings the last fit left, in Python's words.
     pub fn warnings(&self) -> &[Warning] {
         self.inner.warnings()
+    }
+
+    /// The fitted state as plain data ([`Estimator::save_state`]).
+    pub fn save_state(&self) -> Result<SavedState> {
+        self.inner.save_state()
+    }
+
+    /// A fitted `LogisticRegression` made again from a state it saved ([`Estimator::restore_state`]); a state of another
+    /// estimator is refused.
+    pub fn restore_state(saved: &SavedState) -> Result<Self> {
+        if saved.estimator() != "LogisticRegression" {
+            return Err(Error::adapter("TypeError", format!("a saved {} state is no LogisticRegression", saved.estimator())));
+        }
+        Ok(LogisticRegression { inner: Estimator::restore_state(saved)? })
     }
 
     /// The devices its family has kernels for (the manifest's).
@@ -7239,7 +7676,7 @@ impl QNRegressorBuilder {
     /// Makes the estimator: the core's constructor checks run now, in Python's words; every other check runs
     /// at fit, as in Python.
     pub fn build(self) -> Result<QNRegressor> {
-        Ok(QNRegressor { inner: Estimator::make_static(c"QNRegressor", &self.params)? })
+        Ok(QNRegressor { inner: Estimator::make_static(c"QNRegressor", self.params)? })
     }
 }
 
@@ -7322,6 +7759,20 @@ impl QNRegressor {
     /// The warnings the last fit left, in Python's words.
     pub fn warnings(&self) -> &[Warning] {
         self.inner.warnings()
+    }
+
+    /// The fitted state as plain data ([`Estimator::save_state`]).
+    pub fn save_state(&self) -> Result<SavedState> {
+        self.inner.save_state()
+    }
+
+    /// A fitted `QNRegressor` made again from a state it saved ([`Estimator::restore_state`]); a state of another
+    /// estimator is refused.
+    pub fn restore_state(saved: &SavedState) -> Result<Self> {
+        if saved.estimator() != "QNRegressor" {
+            return Err(Error::adapter("TypeError", format!("a saved {} state is no QNRegressor", saved.estimator())));
+        }
+        Ok(QNRegressor { inner: Estimator::restore_state(saved)? })
     }
 
     /// The devices its family has kernels for (the manifest's).
@@ -7533,11 +7984,12 @@ impl UMAPBuilder {
     /// Makes the estimator: the core's constructor checks run now, in Python's words; every other check runs
     /// at fit, as in Python.
     pub fn build(self) -> Result<UMAP> {
-        Ok(UMAP { inner: Estimator::make_static(c"UMAP", &self.params)? })
+        Ok(UMAP { inner: Estimator::make_static(c"UMAP", self.params)? })
     }
 }
 
 static M_UMAP__FIT: MethodCell = MethodCell::new(c"UMAP", c"fit");
+static M_UMAP__FIT_TRANSFORM: MethodCell = MethodCell::new(c"UMAP", c"fit_transform");
 static M_UMAP__TRANSFORM: MethodCell = MethodCell::new(c"UMAP", c"transform");
 
 impl UMAP {
@@ -7559,6 +8011,11 @@ impl UMAP {
     /// - `graph` (array|None, default `None`): A precomputed n x n fuzzy graph to lay out instead of building one from X.
     pub fn fit_with<'a>(&mut self, x: impl Into<View<'a>>, y: Option<Target<'a>>, options: &Options<'a>) -> Result<()> {
         self.inner.fit_spec(M_UMAP__FIT.get()?, x.into(), y, Some(options))
+    }
+
+    /// `fit_transform` of the Python class: `X`, `y` (optional) -> `F32[n,c]`.
+    pub fn fit_transform<'a>(&mut self, x: impl Into<View<'a>>, y: Option<Target<'a>>) -> Result<Matrix<f32>> {
+        self.inner.fit_rows(M_UMAP__FIT_TRANSFORM.get()?, x.into(), y, None)
     }
 
     /// `transform` of the Python class: `X` -> `F32[n,c]`.
@@ -7608,6 +8065,20 @@ impl UMAP {
     /// The warnings the last fit left, in Python's words.
     pub fn warnings(&self) -> &[Warning] {
         self.inner.warnings()
+    }
+
+    /// The fitted state as plain data ([`Estimator::save_state`]).
+    pub fn save_state(&self) -> Result<SavedState> {
+        self.inner.save_state()
+    }
+
+    /// A fitted `UMAP` made again from a state it saved ([`Estimator::restore_state`]); a state of another
+    /// estimator is refused.
+    pub fn restore_state(saved: &SavedState) -> Result<Self> {
+        if saved.estimator() != "UMAP" {
+            return Err(Error::adapter("TypeError", format!("a saved {} state is no UMAP", saved.estimator())));
+        }
+        Ok(UMAP { inner: Estimator::restore_state(saved)? })
     }
 
     /// The devices its family has kernels for (the manifest's).
@@ -7759,7 +8230,7 @@ impl GaussianMixtureBuilder {
     /// Makes the estimator: the core's constructor checks run now, in Python's words; every other check runs
     /// at fit, as in Python.
     pub fn build(self) -> Result<GaussianMixture> {
-        Ok(GaussianMixture { inner: Estimator::make_static(c"GaussianMixture", &self.params)? })
+        Ok(GaussianMixture { inner: Estimator::make_static(c"GaussianMixture", self.params)? })
     }
 }
 
@@ -7783,7 +8254,7 @@ impl GaussianMixture {
 
     /// `fit_predict` of the Python class: `X` -> `I32[n]` (cluster numbers from 0).
     pub fn fit_predict<'a>(&mut self, x: impl Into<View<'a>>) -> Result<Matrix<i32>> {
-        self.inner.fit_rows(M_GAUSSIANMIXTURE__FIT_PREDICT.get()?, x.into(), None, None, Width::One)
+        self.inner.fit_rows(M_GAUSSIANMIXTURE__FIT_PREDICT.get()?, x.into(), None, None)
     }
 
     /// `predict` of the Python class: `X` -> `I32[n]` (cluster numbers from 0).
@@ -7884,6 +8355,20 @@ impl GaussianMixture {
     /// The warnings the last fit left, in Python's words.
     pub fn warnings(&self) -> &[Warning] {
         self.inner.warnings()
+    }
+
+    /// The fitted state as plain data ([`Estimator::save_state`]).
+    pub fn save_state(&self) -> Result<SavedState> {
+        self.inner.save_state()
+    }
+
+    /// A fitted `GaussianMixture` made again from a state it saved ([`Estimator::restore_state`]); a state of another
+    /// estimator is refused.
+    pub fn restore_state(saved: &SavedState) -> Result<Self> {
+        if saved.estimator() != "GaussianMixture" {
+            return Err(Error::adapter("TypeError", format!("a saved {} state is no GaussianMixture", saved.estimator())));
+        }
+        Ok(GaussianMixture { inner: Estimator::restore_state(saved)? })
     }
 
     /// The devices its family has kernels for (the manifest's).
@@ -8101,7 +8586,7 @@ impl MLPRegressorBuilder {
     /// Makes the estimator: the core's constructor checks run now, in Python's words; every other check runs
     /// at fit, as in Python.
     pub fn build(self) -> Result<MLPRegressor> {
-        Ok(MLPRegressor { inner: Estimator::make_static(c"MLPRegressor", &self.params)? })
+        Ok(MLPRegressor { inner: Estimator::make_static(c"MLPRegressor", self.params)? })
     }
 }
 
@@ -8200,6 +8685,20 @@ impl MLPRegressor {
     /// The warnings the last fit left, in Python's words.
     pub fn warnings(&self) -> &[Warning] {
         self.inner.warnings()
+    }
+
+    /// The fitted state as plain data ([`Estimator::save_state`]).
+    pub fn save_state(&self) -> Result<SavedState> {
+        self.inner.save_state()
+    }
+
+    /// A fitted `MLPRegressor` made again from a state it saved ([`Estimator::restore_state`]); a state of another
+    /// estimator is refused.
+    pub fn restore_state(saved: &SavedState) -> Result<Self> {
+        if saved.estimator() != "MLPRegressor" {
+            return Err(Error::adapter("TypeError", format!("a saved {} state is no MLPRegressor", saved.estimator())));
+        }
+        Ok(MLPRegressor { inner: Estimator::restore_state(saved)? })
     }
 
     /// The devices its family has kernels for (the manifest's).
@@ -8417,7 +8916,7 @@ impl MLPClassifierBuilder {
     /// Makes the estimator: the core's constructor checks run now, in Python's words; every other check runs
     /// at fit, as in Python.
     pub fn build(self) -> Result<MLPClassifier> {
-        Ok(MLPClassifier { inner: Estimator::make_static(c"MLPClassifier", &self.params)? })
+        Ok(MLPClassifier { inner: Estimator::make_static(c"MLPClassifier", self.params)? })
     }
 }
 
@@ -8523,6 +9022,20 @@ impl MLPClassifier {
         self.inner.warnings()
     }
 
+    /// The fitted state as plain data ([`Estimator::save_state`]).
+    pub fn save_state(&self) -> Result<SavedState> {
+        self.inner.save_state()
+    }
+
+    /// A fitted `MLPClassifier` made again from a state it saved ([`Estimator::restore_state`]); a state of another
+    /// estimator is refused.
+    pub fn restore_state(saved: &SavedState) -> Result<Self> {
+        if saved.estimator() != "MLPClassifier" {
+            return Err(Error::adapter("TypeError", format!("a saved {} state is no MLPClassifier", saved.estimator())));
+        }
+        Ok(MLPClassifier { inner: Estimator::restore_state(saved)? })
+    }
+
     /// The devices its family has kernels for (the manifest's).
     pub fn devices() -> &'static [&'static str] {
         &["cpu", "gpu"]
@@ -8612,7 +9125,7 @@ impl GaussianNBBuilder {
     /// Makes the estimator: the core's constructor checks run now, in Python's words; every other check runs
     /// at fit, as in Python.
     pub fn build(self) -> Result<GaussianNB> {
-        Ok(GaussianNB { inner: Estimator::make_static(c"GaussianNB", &self.params)? })
+        Ok(GaussianNB { inner: Estimator::make_static(c"GaussianNB", self.params)? })
     }
 }
 
@@ -8736,6 +9249,20 @@ impl GaussianNB {
         self.inner.warnings()
     }
 
+    /// The fitted state as plain data ([`Estimator::save_state`]).
+    pub fn save_state(&self) -> Result<SavedState> {
+        self.inner.save_state()
+    }
+
+    /// A fitted `GaussianNB` made again from a state it saved ([`Estimator::restore_state`]); a state of another
+    /// estimator is refused.
+    pub fn restore_state(saved: &SavedState) -> Result<Self> {
+        if saved.estimator() != "GaussianNB" {
+            return Err(Error::adapter("TypeError", format!("a saved {} state is no GaussianNB", saved.estimator())));
+        }
+        Ok(GaussianNB { inner: Estimator::restore_state(saved)? })
+    }
+
     /// The devices its family has kernels for (the manifest's).
     pub fn devices() -> &'static [&'static str] {
         &["cpu", "gpu"]
@@ -8831,7 +9358,7 @@ impl MultinomialNBBuilder {
     /// Makes the estimator: the core's constructor checks run now, in Python's words; every other check runs
     /// at fit, as in Python.
     pub fn build(self) -> Result<MultinomialNB> {
-        Ok(MultinomialNB { inner: Estimator::make_static(c"MultinomialNB", &self.params)? })
+        Ok(MultinomialNB { inner: Estimator::make_static(c"MultinomialNB", self.params)? })
     }
 }
 
@@ -8950,6 +9477,20 @@ impl MultinomialNB {
         self.inner.warnings()
     }
 
+    /// The fitted state as plain data ([`Estimator::save_state`]).
+    pub fn save_state(&self) -> Result<SavedState> {
+        self.inner.save_state()
+    }
+
+    /// A fitted `MultinomialNB` made again from a state it saved ([`Estimator::restore_state`]); a state of another
+    /// estimator is refused.
+    pub fn restore_state(saved: &SavedState) -> Result<Self> {
+        if saved.estimator() != "MultinomialNB" {
+            return Err(Error::adapter("TypeError", format!("a saved {} state is no MultinomialNB", saved.estimator())));
+        }
+        Ok(MultinomialNB { inner: Estimator::restore_state(saved)? })
+    }
+
     /// The devices its family has kernels for (the manifest's).
     pub fn devices() -> &'static [&'static str] {
         &["cpu", "gpu"]
@@ -9051,7 +9592,7 @@ impl BernoulliNBBuilder {
     /// Makes the estimator: the core's constructor checks run now, in Python's words; every other check runs
     /// at fit, as in Python.
     pub fn build(self) -> Result<BernoulliNB> {
-        Ok(BernoulliNB { inner: Estimator::make_static(c"BernoulliNB", &self.params)? })
+        Ok(BernoulliNB { inner: Estimator::make_static(c"BernoulliNB", self.params)? })
     }
 }
 
@@ -9170,6 +9711,20 @@ impl BernoulliNB {
         self.inner.warnings()
     }
 
+    /// The fitted state as plain data ([`Estimator::save_state`]).
+    pub fn save_state(&self) -> Result<SavedState> {
+        self.inner.save_state()
+    }
+
+    /// A fitted `BernoulliNB` made again from a state it saved ([`Estimator::restore_state`]); a state of another
+    /// estimator is refused.
+    pub fn restore_state(saved: &SavedState) -> Result<Self> {
+        if saved.estimator() != "BernoulliNB" {
+            return Err(Error::adapter("TypeError", format!("a saved {} state is no BernoulliNB", saved.estimator())));
+        }
+        Ok(BernoulliNB { inner: Estimator::restore_state(saved)? })
+    }
+
     /// The devices its family has kernels for (the manifest's).
     pub fn devices() -> &'static [&'static str] {
         &["cpu", "gpu"]
@@ -9271,7 +9826,7 @@ impl ComplementNBBuilder {
     /// Makes the estimator: the core's constructor checks run now, in Python's words; every other check runs
     /// at fit, as in Python.
     pub fn build(self) -> Result<ComplementNB> {
-        Ok(ComplementNB { inner: Estimator::make_static(c"ComplementNB", &self.params)? })
+        Ok(ComplementNB { inner: Estimator::make_static(c"ComplementNB", self.params)? })
     }
 }
 
@@ -9390,6 +9945,20 @@ impl ComplementNB {
         self.inner.warnings()
     }
 
+    /// The fitted state as plain data ([`Estimator::save_state`]).
+    pub fn save_state(&self) -> Result<SavedState> {
+        self.inner.save_state()
+    }
+
+    /// A fitted `ComplementNB` made again from a state it saved ([`Estimator::restore_state`]); a state of another
+    /// estimator is refused.
+    pub fn restore_state(saved: &SavedState) -> Result<Self> {
+        if saved.estimator() != "ComplementNB" {
+            return Err(Error::adapter("TypeError", format!("a saved {} state is no ComplementNB", saved.estimator())));
+        }
+        Ok(ComplementNB { inner: Estimator::restore_state(saved)? })
+    }
+
     /// The devices its family has kernels for (the manifest's).
     pub fn devices() -> &'static [&'static str] {
         &["cpu", "gpu"]
@@ -9491,7 +10060,7 @@ impl CategoricalNBBuilder {
     /// Makes the estimator: the core's constructor checks run now, in Python's words; every other check runs
     /// at fit, as in Python.
     pub fn build(self) -> Result<CategoricalNB> {
-        Ok(CategoricalNB { inner: Estimator::make_static(c"CategoricalNB", &self.params)? })
+        Ok(CategoricalNB { inner: Estimator::make_static(c"CategoricalNB", self.params)? })
     }
 }
 
@@ -9603,6 +10172,20 @@ impl CategoricalNB {
     /// The warnings the last fit left, in Python's words.
     pub fn warnings(&self) -> &[Warning] {
         self.inner.warnings()
+    }
+
+    /// The fitted state as plain data ([`Estimator::save_state`]).
+    pub fn save_state(&self) -> Result<SavedState> {
+        self.inner.save_state()
+    }
+
+    /// A fitted `CategoricalNB` made again from a state it saved ([`Estimator::restore_state`]); a state of another
+    /// estimator is refused.
+    pub fn restore_state(saved: &SavedState) -> Result<Self> {
+        if saved.estimator() != "CategoricalNB" {
+            return Err(Error::adapter("TypeError", format!("a saved {} state is no CategoricalNB", saved.estimator())));
+        }
+        Ok(CategoricalNB { inner: Estimator::restore_state(saved)? })
     }
 
     /// The devices its family has kernels for (the manifest's).
@@ -9724,7 +10307,7 @@ impl NearestNeighborsBuilder {
     /// Makes the estimator: the core's constructor checks run now, in Python's words; every other check runs
     /// at fit, as in Python.
     pub fn build(self) -> Result<NearestNeighbors> {
-        Ok(NearestNeighbors { inner: Estimator::make_static(c"NearestNeighbors", &self.params)? })
+        Ok(NearestNeighbors { inner: Estimator::make_static(c"NearestNeighbors", self.params)? })
     }
 }
 
@@ -9760,6 +10343,20 @@ impl NearestNeighbors {
     /// The warnings the last fit left, in Python's words.
     pub fn warnings(&self) -> &[Warning] {
         self.inner.warnings()
+    }
+
+    /// The fitted state as plain data ([`Estimator::save_state`]).
+    pub fn save_state(&self) -> Result<SavedState> {
+        self.inner.save_state()
+    }
+
+    /// A fitted `NearestNeighbors` made again from a state it saved ([`Estimator::restore_state`]); a state of another
+    /// estimator is refused.
+    pub fn restore_state(saved: &SavedState) -> Result<Self> {
+        if saved.estimator() != "NearestNeighbors" {
+            return Err(Error::adapter("TypeError", format!("a saved {} state is no NearestNeighbors", saved.estimator())));
+        }
+        Ok(NearestNeighbors { inner: Estimator::restore_state(saved)? })
     }
 
     /// The devices its family has kernels for (the manifest's).
@@ -9881,7 +10478,7 @@ impl KNeighborsClassifierBuilder {
     /// Makes the estimator: the core's constructor checks run now, in Python's words; every other check runs
     /// at fit, as in Python.
     pub fn build(self) -> Result<KNeighborsClassifier> {
-        Ok(KNeighborsClassifier { inner: Estimator::make_static(c"KNeighborsClassifier", &self.params)? })
+        Ok(KNeighborsClassifier { inner: Estimator::make_static(c"KNeighborsClassifier", self.params)? })
     }
 }
 
@@ -9955,6 +10552,20 @@ impl KNeighborsClassifier {
     /// The warnings the last fit left, in Python's words.
     pub fn warnings(&self) -> &[Warning] {
         self.inner.warnings()
+    }
+
+    /// The fitted state as plain data ([`Estimator::save_state`]).
+    pub fn save_state(&self) -> Result<SavedState> {
+        self.inner.save_state()
+    }
+
+    /// A fitted `KNeighborsClassifier` made again from a state it saved ([`Estimator::restore_state`]); a state of another
+    /// estimator is refused.
+    pub fn restore_state(saved: &SavedState) -> Result<Self> {
+        if saved.estimator() != "KNeighborsClassifier" {
+            return Err(Error::adapter("TypeError", format!("a saved {} state is no KNeighborsClassifier", saved.estimator())));
+        }
+        Ok(KNeighborsClassifier { inner: Estimator::restore_state(saved)? })
     }
 
     /// The devices its family has kernels for (the manifest's).
@@ -10076,7 +10687,7 @@ impl KNeighborsRegressorBuilder {
     /// Makes the estimator: the core's constructor checks run now, in Python's words; every other check runs
     /// at fit, as in Python.
     pub fn build(self) -> Result<KNeighborsRegressor> {
-        Ok(KNeighborsRegressor { inner: Estimator::make_static(c"KNeighborsRegressor", &self.params)? })
+        Ok(KNeighborsRegressor { inner: Estimator::make_static(c"KNeighborsRegressor", self.params)? })
     }
 }
 
@@ -10139,6 +10750,20 @@ impl KNeighborsRegressor {
     /// The warnings the last fit left, in Python's words.
     pub fn warnings(&self) -> &[Warning] {
         self.inner.warnings()
+    }
+
+    /// The fitted state as plain data ([`Estimator::save_state`]).
+    pub fn save_state(&self) -> Result<SavedState> {
+        self.inner.save_state()
+    }
+
+    /// A fitted `KNeighborsRegressor` made again from a state it saved ([`Estimator::restore_state`]); a state of another
+    /// estimator is refused.
+    pub fn restore_state(saved: &SavedState) -> Result<Self> {
+        if saved.estimator() != "KNeighborsRegressor" {
+            return Err(Error::adapter("TypeError", format!("a saved {} state is no KNeighborsRegressor", saved.estimator())));
+        }
+        Ok(KNeighborsRegressor { inner: Estimator::restore_state(saved)? })
     }
 
     /// The devices its family has kernels for (the manifest's).
@@ -10248,7 +10873,7 @@ impl PLSRegressionBuilder {
     /// Makes the estimator: the core's constructor checks run now, in Python's words; every other check runs
     /// at fit, as in Python.
     pub fn build(self) -> Result<PLSRegression> {
-        Ok(PLSRegression { inner: Estimator::make_static(c"PLSRegression", &self.params)? })
+        Ok(PLSRegression { inner: Estimator::make_static(c"PLSRegression", self.params)? })
     }
 }
 
@@ -10264,9 +10889,9 @@ impl PLSRegression {
         PLSRegressionBuilder::default()
     }
 
-    /// `fit` of the Python class: `X`, `y` -> the estimator, fitted in place.
-    pub fn fit<'a>(&mut self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<()> {
-        self.inner.fit_spec(M_PLSREGRESSION__FIT.get()?, x.into(), Some(y.into()), None)
+    /// `fit` of the Python class: `X`, `y` (optional) -> the estimator, fitted in place.
+    pub fn fit<'a>(&mut self, x: impl Into<View<'a>>, y: Option<Target<'a>>) -> Result<()> {
+        self.inner.fit_spec(M_PLSREGRESSION__FIT.get()?, x.into(), y, None)
     }
 
     /// `predict` of the Python class: `X` -> `F32[n,t]`.
@@ -10391,6 +11016,20 @@ impl PLSRegression {
         self.inner.warnings()
     }
 
+    /// The fitted state as plain data ([`Estimator::save_state`]).
+    pub fn save_state(&self) -> Result<SavedState> {
+        self.inner.save_state()
+    }
+
+    /// A fitted `PLSRegression` made again from a state it saved ([`Estimator::restore_state`]); a state of another
+    /// estimator is refused.
+    pub fn restore_state(saved: &SavedState) -> Result<Self> {
+        if saved.estimator() != "PLSRegression" {
+            return Err(Error::adapter("TypeError", format!("a saved {} state is no PLSRegression", saved.estimator())));
+        }
+        Ok(PLSRegression { inner: Estimator::restore_state(saved)? })
+    }
+
     /// The devices its family has kernels for (the manifest's).
     pub fn devices() -> &'static [&'static str] {
         &["cpu", "gpu"]
@@ -10504,7 +11143,7 @@ impl PLSCanonicalBuilder {
     /// Makes the estimator: the core's constructor checks run now, in Python's words; every other check runs
     /// at fit, as in Python.
     pub fn build(self) -> Result<PLSCanonical> {
-        Ok(PLSCanonical { inner: Estimator::make_static(c"PLSCanonical", &self.params)? })
+        Ok(PLSCanonical { inner: Estimator::make_static(c"PLSCanonical", self.params)? })
     }
 }
 
@@ -10637,6 +11276,20 @@ impl PLSCanonical {
         self.inner.warnings()
     }
 
+    /// The fitted state as plain data ([`Estimator::save_state`]).
+    pub fn save_state(&self) -> Result<SavedState> {
+        self.inner.save_state()
+    }
+
+    /// A fitted `PLSCanonical` made again from a state it saved ([`Estimator::restore_state`]); a state of another
+    /// estimator is refused.
+    pub fn restore_state(saved: &SavedState) -> Result<Self> {
+        if saved.estimator() != "PLSCanonical" {
+            return Err(Error::adapter("TypeError", format!("a saved {} state is no PLSCanonical", saved.estimator())));
+        }
+        Ok(PLSCanonical { inner: Estimator::restore_state(saved)? })
+    }
+
     /// The devices its family has kernels for (the manifest's).
     pub fn devices() -> &'static [&'static str] {
         &["cpu", "gpu"]
@@ -10744,7 +11397,7 @@ impl CCABuilder {
     /// Makes the estimator: the core's constructor checks run now, in Python's words; every other check runs
     /// at fit, as in Python.
     pub fn build(self) -> Result<CCA> {
-        Ok(CCA { inner: Estimator::make_static(c"CCA", &self.params)? })
+        Ok(CCA { inner: Estimator::make_static(c"CCA", self.params)? })
     }
 }
 
@@ -10877,6 +11530,20 @@ impl CCA {
         self.inner.warnings()
     }
 
+    /// The fitted state as plain data ([`Estimator::save_state`]).
+    pub fn save_state(&self) -> Result<SavedState> {
+        self.inner.save_state()
+    }
+
+    /// A fitted `CCA` made again from a state it saved ([`Estimator::restore_state`]); a state of another
+    /// estimator is refused.
+    pub fn restore_state(saved: &SavedState) -> Result<Self> {
+        if saved.estimator() != "CCA" {
+            return Err(Error::adapter("TypeError", format!("a saved {} state is no CCA", saved.estimator())));
+        }
+        Ok(CCA { inner: Estimator::restore_state(saved)? })
+    }
+
     /// The devices its family has kernels for (the manifest's).
     pub fn devices() -> &'static [&'static str] {
         &["cpu", "gpu"]
@@ -10984,7 +11651,7 @@ impl RobustScalerBuilder {
     /// Makes the estimator: the core's constructor checks run now, in Python's words; every other check runs
     /// at fit, as in Python.
     pub fn build(self) -> Result<RobustScaler> {
-        Ok(RobustScaler { inner: Estimator::make_static(c"RobustScaler", &self.params)? })
+        Ok(RobustScaler { inner: Estimator::make_static(c"RobustScaler", self.params)? })
     }
 }
 
@@ -11018,7 +11685,7 @@ impl RobustScaler {
 
     /// `fit_transform` of the Python class: `X` -> `F32[n,d]`.
     pub fn fit_transform<'a>(&mut self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
-        self.inner.fit_rows(M_ROBUSTSCALER__FIT_TRANSFORM.get()?, x.into(), None, None, Width::XCols)
+        self.inner.fit_rows(M_ROBUSTSCALER__FIT_TRANSFORM.get()?, x.into(), None, None)
     }
 
     /// Number of columns seen in fit (`scalar`, I64).
@@ -11045,6 +11712,20 @@ impl RobustScaler {
     /// The warnings the last fit left, in Python's words.
     pub fn warnings(&self) -> &[Warning] {
         self.inner.warnings()
+    }
+
+    /// The fitted state as plain data ([`Estimator::save_state`]).
+    pub fn save_state(&self) -> Result<SavedState> {
+        self.inner.save_state()
+    }
+
+    /// A fitted `RobustScaler` made again from a state it saved ([`Estimator::restore_state`]); a state of another
+    /// estimator is refused.
+    pub fn restore_state(saved: &SavedState) -> Result<Self> {
+        if saved.estimator() != "RobustScaler" {
+            return Err(Error::adapter("TypeError", format!("a saved {} state is no RobustScaler", saved.estimator())));
+        }
+        Ok(RobustScaler { inner: Estimator::restore_state(saved)? })
     }
 
     /// The devices its family has kernels for (the manifest's).
@@ -11130,7 +11811,7 @@ impl MaxAbsScalerBuilder {
     /// Makes the estimator: the core's constructor checks run now, in Python's words; every other check runs
     /// at fit, as in Python.
     pub fn build(self) -> Result<MaxAbsScaler> {
-        Ok(MaxAbsScaler { inner: Estimator::make_static(c"MaxAbsScaler", &self.params)? })
+        Ok(MaxAbsScaler { inner: Estimator::make_static(c"MaxAbsScaler", self.params)? })
     }
 }
 
@@ -11164,7 +11845,7 @@ impl MaxAbsScaler {
 
     /// `fit_transform` of the Python class: `X` -> `F32[n,d]`.
     pub fn fit_transform<'a>(&mut self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
-        self.inner.fit_rows(M_MAXABSSCALER__FIT_TRANSFORM.get()?, x.into(), None, None, Width::XCols)
+        self.inner.fit_rows(M_MAXABSSCALER__FIT_TRANSFORM.get()?, x.into(), None, None)
     }
 
     /// Number of columns seen in fit (`scalar`, I64).
@@ -11196,6 +11877,20 @@ impl MaxAbsScaler {
     /// The warnings the last fit left, in Python's words.
     pub fn warnings(&self) -> &[Warning] {
         self.inner.warnings()
+    }
+
+    /// The fitted state as plain data ([`Estimator::save_state`]).
+    pub fn save_state(&self) -> Result<SavedState> {
+        self.inner.save_state()
+    }
+
+    /// A fitted `MaxAbsScaler` made again from a state it saved ([`Estimator::restore_state`]); a state of another
+    /// estimator is refused.
+    pub fn restore_state(saved: &SavedState) -> Result<Self> {
+        if saved.estimator() != "MaxAbsScaler" {
+            return Err(Error::adapter("TypeError", format!("a saved {} state is no MaxAbsScaler", saved.estimator())));
+        }
+        Ok(MaxAbsScaler { inner: Estimator::restore_state(saved)? })
     }
 
     /// The devices its family has kernels for (the manifest's).
@@ -11281,7 +11976,7 @@ impl BinarizerBuilder {
     /// Makes the estimator: the core's constructor checks run now, in Python's words; every other check runs
     /// at fit, as in Python.
     pub fn build(self) -> Result<Binarizer> {
-        Ok(Binarizer { inner: Estimator::make_static(c"Binarizer", &self.params)? })
+        Ok(Binarizer { inner: Estimator::make_static(c"Binarizer", self.params)? })
     }
 }
 
@@ -11325,7 +12020,7 @@ impl Binarizer {
 
     /// `fit_transform` of the Python class: `X` -> `F32[n,d]`.
     pub fn fit_transform<'a>(&mut self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
-        self.inner.fit_rows(M_BINARIZER__FIT_TRANSFORM.get()?, x.into(), None, None, Width::XCols)
+        self.inner.fit_rows(M_BINARIZER__FIT_TRANSFORM.get()?, x.into(), None, None)
     }
 
     /// Number of columns seen in fit (`scalar`, I64).
@@ -11342,6 +12037,20 @@ impl Binarizer {
     /// The warnings the last fit left, in Python's words.
     pub fn warnings(&self) -> &[Warning] {
         self.inner.warnings()
+    }
+
+    /// The fitted state as plain data ([`Estimator::save_state`]).
+    pub fn save_state(&self) -> Result<SavedState> {
+        self.inner.save_state()
+    }
+
+    /// A fitted `Binarizer` made again from a state it saved ([`Estimator::restore_state`]); a state of another
+    /// estimator is refused.
+    pub fn restore_state(saved: &SavedState) -> Result<Self> {
+        if saved.estimator() != "Binarizer" {
+            return Err(Error::adapter("TypeError", format!("a saved {} state is no Binarizer", saved.estimator())));
+        }
+        Ok(Binarizer { inner: Estimator::restore_state(saved)? })
     }
 
     /// The devices its family has kernels for (the manifest's).
@@ -11427,7 +12136,7 @@ impl NormalizerBuilder {
     /// Makes the estimator: the core's constructor checks run now, in Python's words; every other check runs
     /// at fit, as in Python.
     pub fn build(self) -> Result<Normalizer> {
-        Ok(Normalizer { inner: Estimator::make_static(c"Normalizer", &self.params)? })
+        Ok(Normalizer { inner: Estimator::make_static(c"Normalizer", self.params)? })
     }
 }
 
@@ -11471,7 +12180,7 @@ impl Normalizer {
 
     /// `fit_transform` of the Python class: `X` -> `F32[n,d]`.
     pub fn fit_transform<'a>(&mut self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
-        self.inner.fit_rows(M_NORMALIZER__FIT_TRANSFORM.get()?, x.into(), None, None, Width::XCols)
+        self.inner.fit_rows(M_NORMALIZER__FIT_TRANSFORM.get()?, x.into(), None, None)
     }
 
     /// Number of columns seen in fit (`scalar`, I64).
@@ -11488,6 +12197,20 @@ impl Normalizer {
     /// The warnings the last fit left, in Python's words.
     pub fn warnings(&self) -> &[Warning] {
         self.inner.warnings()
+    }
+
+    /// The fitted state as plain data ([`Estimator::save_state`]).
+    pub fn save_state(&self) -> Result<SavedState> {
+        self.inner.save_state()
+    }
+
+    /// A fitted `Normalizer` made again from a state it saved ([`Estimator::restore_state`]); a state of another
+    /// estimator is refused.
+    pub fn restore_state(saved: &SavedState) -> Result<Self> {
+        if saved.estimator() != "Normalizer" {
+            return Err(Error::adapter("TypeError", format!("a saved {} state is no Normalizer", saved.estimator())));
+        }
+        Ok(Normalizer { inner: Estimator::restore_state(saved)? })
     }
 
     /// The devices its family has kernels for (the manifest's).
@@ -11585,12 +12308,13 @@ impl PolynomialFeaturesBuilder {
     /// Makes the estimator: the core's constructor checks run now, in Python's words; every other check runs
     /// at fit, as in Python.
     pub fn build(self) -> Result<PolynomialFeatures> {
-        Ok(PolynomialFeatures { inner: Estimator::make_static(c"PolynomialFeatures", &self.params)? })
+        Ok(PolynomialFeatures { inner: Estimator::make_static(c"PolynomialFeatures", self.params)? })
     }
 }
 
 static M_POLYNOMIALFEATURES__FIT: MethodCell = MethodCell::new(c"PolynomialFeatures", c"fit");
 static M_POLYNOMIALFEATURES__TRANSFORM: MethodCell = MethodCell::new(c"PolynomialFeatures", c"transform");
+static M_POLYNOMIALFEATURES__FIT_TRANSFORM: MethodCell = MethodCell::new(c"PolynomialFeatures", c"fit_transform");
 
 impl PolynomialFeatures {
     /// A builder with every parameter at the Python class's default.
@@ -11616,6 +12340,11 @@ impl PolynomialFeatures {
         self.inner.call_into(M_POLYNOMIALFEATURES__TRANSFORM.get()?, x.into(), dst, None)
     }
 
+    /// `fit_transform` of the Python class: `X` -> `F32[n,p]`.
+    pub fn fit_transform<'a>(&mut self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
+        self.inner.fit_rows(M_POLYNOMIALFEATURES__FIT_TRANSFORM.get()?, x.into(), None, None)
+    }
+
     /// Number of columns seen in fit (`scalar`, I64).
     pub fn n_features_in_(&self) -> Result<i64> {
         self.inner.attribute_i64(c"n_features_in_")
@@ -11635,6 +12364,20 @@ impl PolynomialFeatures {
     /// The warnings the last fit left, in Python's words.
     pub fn warnings(&self) -> &[Warning] {
         self.inner.warnings()
+    }
+
+    /// The fitted state as plain data ([`Estimator::save_state`]).
+    pub fn save_state(&self) -> Result<SavedState> {
+        self.inner.save_state()
+    }
+
+    /// A fitted `PolynomialFeatures` made again from a state it saved ([`Estimator::restore_state`]); a state of another
+    /// estimator is refused.
+    pub fn restore_state(saved: &SavedState) -> Result<Self> {
+        if saved.estimator() != "PolynomialFeatures" {
+            return Err(Error::adapter("TypeError", format!("a saved {} state is no PolynomialFeatures", saved.estimator())));
+        }
+        Ok(PolynomialFeatures { inner: Estimator::restore_state(saved)? })
     }
 
     /// The devices its family has kernels for (the manifest's).
@@ -11744,7 +12487,7 @@ impl QuantileTransformerBuilder {
     /// Makes the estimator: the core's constructor checks run now, in Python's words; every other check runs
     /// at fit, as in Python.
     pub fn build(self) -> Result<QuantileTransformer> {
-        Ok(QuantileTransformer { inner: Estimator::make_static(c"QuantileTransformer", &self.params)? })
+        Ok(QuantileTransformer { inner: Estimator::make_static(c"QuantileTransformer", self.params)? })
     }
 }
 
@@ -11779,7 +12522,7 @@ impl QuantileTransformer {
 
     /// `fit_transform` of the Python class: `X` -> `F32[n,d]`.
     pub fn fit_transform<'a>(&mut self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
-        self.inner.fit_rows(M_QUANTILETRANSFORMER__FIT_TRANSFORM.get()?, x.into(), None, None, Width::XCols)
+        self.inner.fit_rows(M_QUANTILETRANSFORMER__FIT_TRANSFORM.get()?, x.into(), None, None)
     }
 
     /// `inverse_transform` of the Python class: `X` -> `F32[n,d]`.
@@ -11824,6 +12567,20 @@ impl QuantileTransformer {
     /// The warnings the last fit left, in Python's words.
     pub fn warnings(&self) -> &[Warning] {
         self.inner.warnings()
+    }
+
+    /// The fitted state as plain data ([`Estimator::save_state`]).
+    pub fn save_state(&self) -> Result<SavedState> {
+        self.inner.save_state()
+    }
+
+    /// A fitted `QuantileTransformer` made again from a state it saved ([`Estimator::restore_state`]); a state of another
+    /// estimator is refused.
+    pub fn restore_state(saved: &SavedState) -> Result<Self> {
+        if saved.estimator() != "QuantileTransformer" {
+            return Err(Error::adapter("TypeError", format!("a saved {} state is no QuantileTransformer", saved.estimator())));
+        }
+        Ok(QuantileTransformer { inner: Estimator::restore_state(saved)? })
     }
 
     /// The devices its family has kernels for (the manifest's).
@@ -11915,7 +12672,7 @@ impl PowerTransformerBuilder {
     /// Makes the estimator: the core's constructor checks run now, in Python's words; every other check runs
     /// at fit, as in Python.
     pub fn build(self) -> Result<PowerTransformer> {
-        Ok(PowerTransformer { inner: Estimator::make_static(c"PowerTransformer", &self.params)? })
+        Ok(PowerTransformer { inner: Estimator::make_static(c"PowerTransformer", self.params)? })
     }
 }
 
@@ -11950,7 +12707,7 @@ impl PowerTransformer {
 
     /// `fit_transform` of the Python class: `X` -> `F32[n,d]`.
     pub fn fit_transform<'a>(&mut self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
-        self.inner.fit_rows(M_POWERTRANSFORMER__FIT_TRANSFORM.get()?, x.into(), None, None, Width::XCols)
+        self.inner.fit_rows(M_POWERTRANSFORMER__FIT_TRANSFORM.get()?, x.into(), None, None)
     }
 
     /// `inverse_transform` of the Python class: `X` -> `F32[n,d]`.
@@ -11985,6 +12742,20 @@ impl PowerTransformer {
     /// The warnings the last fit left, in Python's words.
     pub fn warnings(&self) -> &[Warning] {
         self.inner.warnings()
+    }
+
+    /// The fitted state as plain data ([`Estimator::save_state`]).
+    pub fn save_state(&self) -> Result<SavedState> {
+        self.inner.save_state()
+    }
+
+    /// A fitted `PowerTransformer` made again from a state it saved ([`Estimator::restore_state`]); a state of another
+    /// estimator is refused.
+    pub fn restore_state(saved: &SavedState) -> Result<Self> {
+        if saved.estimator() != "PowerTransformer" {
+            return Err(Error::adapter("TypeError", format!("a saved {} state is no PowerTransformer", saved.estimator())));
+        }
+        Ok(PowerTransformer { inner: Estimator::restore_state(saved)? })
     }
 
     /// The devices its family has kernels for (the manifest's).
@@ -12094,12 +12865,13 @@ impl SimpleImputerBuilder {
     /// Makes the estimator: the core's constructor checks run now, in Python's words; every other check runs
     /// at fit, as in Python.
     pub fn build(self) -> Result<SimpleImputer> {
-        Ok(SimpleImputer { inner: Estimator::make_static(c"SimpleImputer", &self.params)? })
+        Ok(SimpleImputer { inner: Estimator::make_static(c"SimpleImputer", self.params)? })
     }
 }
 
 static M_SIMPLEIMPUTER__FIT: MethodCell = MethodCell::new(c"SimpleImputer", c"fit");
 static M_SIMPLEIMPUTER__TRANSFORM: MethodCell = MethodCell::new(c"SimpleImputer", c"transform");
+static M_SIMPLEIMPUTER__FIT_TRANSFORM: MethodCell = MethodCell::new(c"SimpleImputer", c"fit_transform");
 
 impl SimpleImputer {
     /// A builder with every parameter at the Python class's default.
@@ -12125,6 +12897,11 @@ impl SimpleImputer {
         self.inner.call_into(M_SIMPLEIMPUTER__TRANSFORM.get()?, x.into(), dst, None)
     }
 
+    /// `fit_transform` of the Python class: `X` -> `F32[n,k]`.
+    pub fn fit_transform<'a>(&mut self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
+        self.inner.fit_rows(M_SIMPLEIMPUTER__FIT_TRANSFORM.get()?, x.into(), None, None)
+    }
+
     /// Number of columns seen in fit (`scalar`, I64).
     pub fn n_features_in_(&self) -> Result<i64> {
         self.inner.attribute_i64(c"n_features_in_")
@@ -12144,6 +12921,20 @@ impl SimpleImputer {
     /// The warnings the last fit left, in Python's words.
     pub fn warnings(&self) -> &[Warning] {
         self.inner.warnings()
+    }
+
+    /// The fitted state as plain data ([`Estimator::save_state`]).
+    pub fn save_state(&self) -> Result<SavedState> {
+        self.inner.save_state()
+    }
+
+    /// A fitted `SimpleImputer` made again from a state it saved ([`Estimator::restore_state`]); a state of another
+    /// estimator is refused.
+    pub fn restore_state(saved: &SavedState) -> Result<Self> {
+        if saved.estimator() != "SimpleImputer" {
+            return Err(Error::adapter("TypeError", format!("a saved {} state is no SimpleImputer", saved.estimator())));
+        }
+        Ok(SimpleImputer { inner: Estimator::restore_state(saved)? })
     }
 
     /// The devices its family has kernels for (the manifest's).
@@ -12259,12 +13050,13 @@ impl KBinsDiscretizerBuilder {
     /// Makes the estimator: the core's constructor checks run now, in Python's words; every other check runs
     /// at fit, as in Python.
     pub fn build(self) -> Result<KBinsDiscretizer> {
-        Ok(KBinsDiscretizer { inner: Estimator::make_static(c"KBinsDiscretizer", &self.params)? })
+        Ok(KBinsDiscretizer { inner: Estimator::make_static(c"KBinsDiscretizer", self.params)? })
     }
 }
 
 static M_KBINSDISCRETIZER__FIT: MethodCell = MethodCell::new(c"KBinsDiscretizer", c"fit");
 static M_KBINSDISCRETIZER__TRANSFORM: MethodCell = MethodCell::new(c"KBinsDiscretizer", c"transform");
+static M_KBINSDISCRETIZER__FIT_TRANSFORM: MethodCell = MethodCell::new(c"KBinsDiscretizer", c"fit_transform");
 static M_KBINSDISCRETIZER__INVERSE_TRANSFORM: MethodCell = MethodCell::new(c"KBinsDiscretizer", c"inverse_transform");
 
 impl KBinsDiscretizer {
@@ -12298,6 +13090,18 @@ impl KBinsDiscretizer {
         self.inner.call_into(M_KBINSDISCRETIZER__TRANSFORM.get()?, x.into(), dst, None)
     }
 
+    /// `fit_transform` of the Python class: `X`, `sample_weight` (optional) -> `F32[n,k]`.
+    pub fn fit_transform<'a>(&mut self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
+        self.inner.fit_rows(M_KBINSDISCRETIZER__FIT_TRANSFORM.get()?, x.into(), None, None)
+    }
+
+    /// `fit_transform` of the Python class: `X`, `sample_weight` (optional) -> `F32[n,k]`.
+    ///
+    /// With [`Options`]: the sample weights.
+    pub fn fit_transform_with<'a>(&mut self, x: impl Into<View<'a>>, options: &Options<'a>) -> Result<Matrix<f32>> {
+        self.inner.fit_rows(M_KBINSDISCRETIZER__FIT_TRANSFORM.get()?, x.into(), None, Some(options))
+    }
+
     /// `inverse_transform` of the Python class: `X` -> `F32[n,d]`.
     pub fn inverse_transform<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_KBINSDISCRETIZER__INVERSE_TRANSFORM.get()?, x.into(), None)
@@ -12325,6 +13129,20 @@ impl KBinsDiscretizer {
     /// The warnings the last fit left, in Python's words.
     pub fn warnings(&self) -> &[Warning] {
         self.inner.warnings()
+    }
+
+    /// The fitted state as plain data ([`Estimator::save_state`]).
+    pub fn save_state(&self) -> Result<SavedState> {
+        self.inner.save_state()
+    }
+
+    /// A fitted `KBinsDiscretizer` made again from a state it saved ([`Estimator::restore_state`]); a state of another
+    /// estimator is refused.
+    pub fn restore_state(saved: &SavedState) -> Result<Self> {
+        if saved.estimator() != "KBinsDiscretizer" {
+            return Err(Error::adapter("TypeError", format!("a saved {} state is no KBinsDiscretizer", saved.estimator())));
+        }
+        Ok(KBinsDiscretizer { inner: Estimator::restore_state(saved)? })
     }
 
     /// The devices its family has kernels for (the manifest's).
@@ -12446,12 +13264,13 @@ impl SplineTransformerBuilder {
     /// Makes the estimator: the core's constructor checks run now, in Python's words; every other check runs
     /// at fit, as in Python.
     pub fn build(self) -> Result<SplineTransformer> {
-        Ok(SplineTransformer { inner: Estimator::make_static(c"SplineTransformer", &self.params)? })
+        Ok(SplineTransformer { inner: Estimator::make_static(c"SplineTransformer", self.params)? })
     }
 }
 
 static M_SPLINETRANSFORMER__FIT: MethodCell = MethodCell::new(c"SplineTransformer", c"fit");
 static M_SPLINETRANSFORMER__TRANSFORM: MethodCell = MethodCell::new(c"SplineTransformer", c"transform");
+static M_SPLINETRANSFORMER__FIT_TRANSFORM: MethodCell = MethodCell::new(c"SplineTransformer", c"fit_transform");
 
 impl SplineTransformer {
     /// A builder with every parameter at the Python class's default.
@@ -12484,6 +13303,18 @@ impl SplineTransformer {
         self.inner.call_into(M_SPLINETRANSFORMER__TRANSFORM.get()?, x.into(), dst, None)
     }
 
+    /// `fit_transform` of the Python class: `X`, `sample_weight` (optional) -> `F32[n,p]`.
+    pub fn fit_transform<'a>(&mut self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
+        self.inner.fit_rows(M_SPLINETRANSFORMER__FIT_TRANSFORM.get()?, x.into(), None, None)
+    }
+
+    /// `fit_transform` of the Python class: `X`, `sample_weight` (optional) -> `F32[n,p]`.
+    ///
+    /// With [`Options`]: the sample weights.
+    pub fn fit_transform_with<'a>(&mut self, x: impl Into<View<'a>>, options: &Options<'a>) -> Result<Matrix<f32>> {
+        self.inner.fit_rows(M_SPLINETRANSFORMER__FIT_TRANSFORM.get()?, x.into(), None, Some(options))
+    }
+
     /// Number of columns seen in fit (`scalar`, I64).
     pub fn n_features_in_(&self) -> Result<i64> {
         self.inner.attribute_i64(c"n_features_in_")
@@ -12503,6 +13334,20 @@ impl SplineTransformer {
     /// The warnings the last fit left, in Python's words.
     pub fn warnings(&self) -> &[Warning] {
         self.inner.warnings()
+    }
+
+    /// The fitted state as plain data ([`Estimator::save_state`]).
+    pub fn save_state(&self) -> Result<SavedState> {
+        self.inner.save_state()
+    }
+
+    /// A fitted `SplineTransformer` made again from a state it saved ([`Estimator::restore_state`]); a state of another
+    /// estimator is refused.
+    pub fn restore_state(saved: &SavedState) -> Result<Self> {
+        if saved.estimator() != "SplineTransformer" {
+            return Err(Error::adapter("TypeError", format!("a saved {} state is no SplineTransformer", saved.estimator())));
+        }
+        Ok(SplineTransformer { inner: Estimator::restore_state(saved)? })
     }
 
     /// The devices its family has kernels for (the manifest's).
@@ -12618,7 +13463,7 @@ impl OrdinalEncoderBuilder {
     /// Makes the estimator: the core's constructor checks run now, in Python's words; every other check runs
     /// at fit, as in Python.
     pub fn build(self) -> Result<OrdinalEncoder> {
-        Ok(OrdinalEncoder { inner: Estimator::make_static(c"OrdinalEncoder", &self.params)? })
+        Ok(OrdinalEncoder { inner: Estimator::make_static(c"OrdinalEncoder", self.params)? })
     }
 }
 
@@ -12653,7 +13498,7 @@ impl OrdinalEncoder {
 
     /// `fit_transform` of the Python class: `X` -> `F32[n,d]`.
     pub fn fit_transform<'a>(&mut self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
-        self.inner.fit_rows(M_ORDINALENCODER__FIT_TRANSFORM.get()?, x.into(), None, None, Width::XCols)
+        self.inner.fit_rows(M_ORDINALENCODER__FIT_TRANSFORM.get()?, x.into(), None, None)
     }
 
     /// `inverse_transform` of the Python class: `X` -> `F32[n,d]`.
@@ -12683,6 +13528,20 @@ impl OrdinalEncoder {
     /// The warnings the last fit left, in Python's words.
     pub fn warnings(&self) -> &[Warning] {
         self.inner.warnings()
+    }
+
+    /// The fitted state as plain data ([`Estimator::save_state`]).
+    pub fn save_state(&self) -> Result<SavedState> {
+        self.inner.save_state()
+    }
+
+    /// A fitted `OrdinalEncoder` made again from a state it saved ([`Estimator::restore_state`]); a state of another
+    /// estimator is refused.
+    pub fn restore_state(saved: &SavedState) -> Result<Self> {
+        if saved.estimator() != "OrdinalEncoder" {
+            return Err(Error::adapter("TypeError", format!("a saved {} state is no OrdinalEncoder", saved.estimator())));
+        }
+        Ok(OrdinalEncoder { inner: Estimator::restore_state(saved)? })
     }
 
     /// The devices its family has kernels for (the manifest's).
@@ -12804,12 +13663,13 @@ impl OneHotEncoderBuilder {
     /// Makes the estimator: the core's constructor checks run now, in Python's words; every other check runs
     /// at fit, as in Python.
     pub fn build(self) -> Result<OneHotEncoder> {
-        Ok(OneHotEncoder { inner: Estimator::make_static(c"OneHotEncoder", &self.params)? })
+        Ok(OneHotEncoder { inner: Estimator::make_static(c"OneHotEncoder", self.params)? })
     }
 }
 
 static M_ONEHOTENCODER__FIT: MethodCell = MethodCell::new(c"OneHotEncoder", c"fit");
 static M_ONEHOTENCODER__TRANSFORM: MethodCell = MethodCell::new(c"OneHotEncoder", c"transform");
+static M_ONEHOTENCODER__FIT_TRANSFORM: MethodCell = MethodCell::new(c"OneHotEncoder", c"fit_transform");
 static M_ONEHOTENCODER__INVERSE_TRANSFORM: MethodCell = MethodCell::new(c"OneHotEncoder", c"inverse_transform");
 
 impl OneHotEncoder {
@@ -12834,6 +13694,11 @@ impl OneHotEncoder {
     /// allocation.
     pub fn transform_into<'a, T: Element>(&self, x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> Result<()> {
         self.inner.call_into(M_ONEHOTENCODER__TRANSFORM.get()?, x.into(), dst, None)
+    }
+
+    /// `fit_transform` of the Python class: `X` -> `F32[n,k]`.
+    pub fn fit_transform<'a>(&mut self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
+        self.inner.fit_rows(M_ONEHOTENCODER__FIT_TRANSFORM.get()?, x.into(), None, None)
     }
 
     /// `inverse_transform` of the Python class: `X` -> `F32[n,d]`.
@@ -12863,6 +13728,20 @@ impl OneHotEncoder {
     /// The warnings the last fit left, in Python's words.
     pub fn warnings(&self) -> &[Warning] {
         self.inner.warnings()
+    }
+
+    /// The fitted state as plain data ([`Estimator::save_state`]).
+    pub fn save_state(&self) -> Result<SavedState> {
+        self.inner.save_state()
+    }
+
+    /// A fitted `OneHotEncoder` made again from a state it saved ([`Estimator::restore_state`]); a state of another
+    /// estimator is refused.
+    pub fn restore_state(saved: &SavedState) -> Result<Self> {
+        if saved.estimator() != "OneHotEncoder" {
+            return Err(Error::adapter("TypeError", format!("a saved {} state is no OneHotEncoder", saved.estimator())));
+        }
+        Ok(OneHotEncoder { inner: Estimator::restore_state(saved)? })
     }
 
     /// The devices its family has kernels for (the manifest's).
@@ -12942,7 +13821,7 @@ impl Log1pTransformerBuilder {
     /// Makes the estimator: the core's constructor checks run now, in Python's words; every other check runs
     /// at fit, as in Python.
     pub fn build(self) -> Result<Log1pTransformer> {
-        Ok(Log1pTransformer { inner: Estimator::make_static(c"Log1pTransformer", &self.params)? })
+        Ok(Log1pTransformer { inner: Estimator::make_static(c"Log1pTransformer", self.params)? })
     }
 }
 
@@ -12976,7 +13855,7 @@ impl Log1pTransformer {
 
     /// `fit_transform` of the Python class: `X` -> `F32[n,d]`.
     pub fn fit_transform<'a>(&mut self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
-        self.inner.fit_rows(M_LOG1PTRANSFORMER__FIT_TRANSFORM.get()?, x.into(), None, None, Width::XCols)
+        self.inner.fit_rows(M_LOG1PTRANSFORMER__FIT_TRANSFORM.get()?, x.into(), None, None)
     }
 
     /// Number of columns seen in fit (`scalar`, I64).
@@ -12993,6 +13872,20 @@ impl Log1pTransformer {
     /// The warnings the last fit left, in Python's words.
     pub fn warnings(&self) -> &[Warning] {
         self.inner.warnings()
+    }
+
+    /// The fitted state as plain data ([`Estimator::save_state`]).
+    pub fn save_state(&self) -> Result<SavedState> {
+        self.inner.save_state()
+    }
+
+    /// A fitted `Log1pTransformer` made again from a state it saved ([`Estimator::restore_state`]); a state of another
+    /// estimator is refused.
+    pub fn restore_state(saved: &SavedState) -> Result<Self> {
+        if saved.estimator() != "Log1pTransformer" {
+            return Err(Error::adapter("TypeError", format!("a saved {} state is no Log1pTransformer", saved.estimator())));
+        }
+        Ok(Log1pTransformer { inner: Estimator::restore_state(saved)? })
     }
 
     /// The devices its family has kernels for (the manifest's).
@@ -13072,7 +13965,7 @@ impl ArcsinhTransformerBuilder {
     /// Makes the estimator: the core's constructor checks run now, in Python's words; every other check runs
     /// at fit, as in Python.
     pub fn build(self) -> Result<ArcsinhTransformer> {
-        Ok(ArcsinhTransformer { inner: Estimator::make_static(c"ArcsinhTransformer", &self.params)? })
+        Ok(ArcsinhTransformer { inner: Estimator::make_static(c"ArcsinhTransformer", self.params)? })
     }
 }
 
@@ -13107,7 +14000,7 @@ impl ArcsinhTransformer {
 
     /// `fit_transform` of the Python class: `X` -> `F32[n,d]`.
     pub fn fit_transform<'a>(&mut self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
-        self.inner.fit_rows(M_ARCSINHTRANSFORMER__FIT_TRANSFORM.get()?, x.into(), None, None, Width::XCols)
+        self.inner.fit_rows(M_ARCSINHTRANSFORMER__FIT_TRANSFORM.get()?, x.into(), None, None)
     }
 
     /// `inverse_transform` of the Python class: `X` -> `F32[n,d]`.
@@ -13137,6 +14030,20 @@ impl ArcsinhTransformer {
     /// The warnings the last fit left, in Python's words.
     pub fn warnings(&self) -> &[Warning] {
         self.inner.warnings()
+    }
+
+    /// The fitted state as plain data ([`Estimator::save_state`]).
+    pub fn save_state(&self) -> Result<SavedState> {
+        self.inner.save_state()
+    }
+
+    /// A fitted `ArcsinhTransformer` made again from a state it saved ([`Estimator::restore_state`]); a state of another
+    /// estimator is refused.
+    pub fn restore_state(saved: &SavedState) -> Result<Self> {
+        if saved.estimator() != "ArcsinhTransformer" {
+            return Err(Error::adapter("TypeError", format!("a saved {} state is no ArcsinhTransformer", saved.estimator())));
+        }
+        Ok(ArcsinhTransformer { inner: Estimator::restore_state(saved)? })
     }
 
     /// The devices its family has kernels for (the manifest's).
@@ -13234,7 +14141,7 @@ impl TotalCountNormalizerBuilder {
     /// Makes the estimator: the core's constructor checks run now, in Python's words; every other check runs
     /// at fit, as in Python.
     pub fn build(self) -> Result<TotalCountNormalizer> {
-        Ok(TotalCountNormalizer { inner: Estimator::make_static(c"TotalCountNormalizer", &self.params)? })
+        Ok(TotalCountNormalizer { inner: Estimator::make_static(c"TotalCountNormalizer", self.params)? })
     }
 }
 
@@ -13268,7 +14175,7 @@ impl TotalCountNormalizer {
 
     /// `fit_transform` of the Python class: `X` -> `F32[n,d]`.
     pub fn fit_transform<'a>(&mut self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
-        self.inner.fit_rows(M_TOTALCOUNTNORMALIZER__FIT_TRANSFORM.get()?, x.into(), None, None, Width::XCols)
+        self.inner.fit_rows(M_TOTALCOUNTNORMALIZER__FIT_TRANSFORM.get()?, x.into(), None, None)
     }
 
     /// Number of columns seen in fit (`scalar`, I64).
@@ -13295,6 +14202,20 @@ impl TotalCountNormalizer {
     /// The warnings the last fit left, in Python's words.
     pub fn warnings(&self) -> &[Warning] {
         self.inner.warnings()
+    }
+
+    /// The fitted state as plain data ([`Estimator::save_state`]).
+    pub fn save_state(&self) -> Result<SavedState> {
+        self.inner.save_state()
+    }
+
+    /// A fitted `TotalCountNormalizer` made again from a state it saved ([`Estimator::restore_state`]); a state of another
+    /// estimator is refused.
+    pub fn restore_state(saved: &SavedState) -> Result<Self> {
+        if saved.estimator() != "TotalCountNormalizer" {
+            return Err(Error::adapter("TypeError", format!("a saved {} state is no TotalCountNormalizer", saved.estimator())));
+        }
+        Ok(TotalCountNormalizer { inner: Estimator::restore_state(saved)? })
     }
 
     /// The devices its family has kernels for (the manifest's).
@@ -13380,7 +14301,7 @@ impl ClippedStandardScalerBuilder {
     /// Makes the estimator: the core's constructor checks run now, in Python's words; every other check runs
     /// at fit, as in Python.
     pub fn build(self) -> Result<ClippedStandardScaler> {
-        Ok(ClippedStandardScaler { inner: Estimator::make_static(c"ClippedStandardScaler", &self.params)? })
+        Ok(ClippedStandardScaler { inner: Estimator::make_static(c"ClippedStandardScaler", self.params)? })
     }
 }
 
@@ -13414,7 +14335,7 @@ impl ClippedStandardScaler {
 
     /// `fit_transform` of the Python class: `X` -> `F32[n,d]`.
     pub fn fit_transform<'a>(&mut self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
-        self.inner.fit_rows(M_CLIPPEDSTANDARDSCALER__FIT_TRANSFORM.get()?, x.into(), None, None, Width::XCols)
+        self.inner.fit_rows(M_CLIPPEDSTANDARDSCALER__FIT_TRANSFORM.get()?, x.into(), None, None)
     }
 
     /// Number of columns seen in fit (`scalar`, I64).
@@ -13456,6 +14377,20 @@ impl ClippedStandardScaler {
     /// The warnings the last fit left, in Python's words.
     pub fn warnings(&self) -> &[Warning] {
         self.inner.warnings()
+    }
+
+    /// The fitted state as plain data ([`Estimator::save_state`]).
+    pub fn save_state(&self) -> Result<SavedState> {
+        self.inner.save_state()
+    }
+
+    /// A fitted `ClippedStandardScaler` made again from a state it saved ([`Estimator::restore_state`]); a state of another
+    /// estimator is refused.
+    pub fn restore_state(saved: &SavedState) -> Result<Self> {
+        if saved.estimator() != "ClippedStandardScaler" {
+            return Err(Error::adapter("TypeError", format!("a saved {} state is no ClippedStandardScaler", saved.estimator())));
+        }
+        Ok(ClippedStandardScaler { inner: Estimator::restore_state(saved)? })
     }
 
     /// The devices its family has kernels for (the manifest's).
@@ -13529,7 +14464,7 @@ impl RegressOutBuilder {
     /// Makes the estimator: the core's constructor checks run now, in Python's words; every other check runs
     /// at fit, as in Python.
     pub fn build(self) -> Result<RegressOut> {
-        Ok(RegressOut { inner: Estimator::make_static(c"RegressOut", &self.params)? })
+        Ok(RegressOut { inner: Estimator::make_static(c"RegressOut", self.params)? })
     }
 }
 
@@ -13542,14 +14477,14 @@ impl RegressOut {
         RegressOutBuilder::default()
     }
 
-    /// `fit` of the Python class: `X`, `y` -> the estimator, fitted in place.
-    pub fn fit<'a>(&mut self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<()> {
-        self.inner.fit_spec(M_REGRESSOUT__FIT.get()?, x.into(), Some(y.into()), None)
+    /// `fit` of the Python class: `X`, `y` (optional) -> the estimator, fitted in place.
+    pub fn fit<'a>(&mut self, x: impl Into<View<'a>>, y: Option<Target<'a>>) -> Result<()> {
+        self.inner.fit_spec(M_REGRESSOUT__FIT.get()?, x.into(), y, None)
     }
 
-    /// `fit_transform` of the Python class: `X`, `y` -> `F32[n,d]`.
-    pub fn fit_transform<'a>(&mut self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<Matrix<f32>> {
-        self.inner.fit_rows(M_REGRESSOUT__FIT_TRANSFORM.get()?, x.into(), Some(y.into()), None, Width::XCols)
+    /// `fit_transform` of the Python class: `X`, `y` (optional) -> `F32[n,d]`.
+    pub fn fit_transform<'a>(&mut self, x: impl Into<View<'a>>, y: Option<Target<'a>>) -> Result<Matrix<f32>> {
+        self.inner.fit_rows(M_REGRESSOUT__FIT_TRANSFORM.get()?, x.into(), y, None)
     }
 
     /// Number of columns seen in fit (`scalar`, I64).
@@ -13591,6 +14526,20 @@ impl RegressOut {
     /// The warnings the last fit left, in Python's words.
     pub fn warnings(&self) -> &[Warning] {
         self.inner.warnings()
+    }
+
+    /// The fitted state as plain data ([`Estimator::save_state`]).
+    pub fn save_state(&self) -> Result<SavedState> {
+        self.inner.save_state()
+    }
+
+    /// A fitted `RegressOut` made again from a state it saved ([`Estimator::restore_state`]); a state of another
+    /// estimator is refused.
+    pub fn restore_state(saved: &SavedState) -> Result<Self> {
+        if saved.estimator() != "RegressOut" {
+            return Err(Error::adapter("TypeError", format!("a saved {} state is no RegressOut", saved.estimator())));
+        }
+        Ok(RegressOut { inner: Estimator::restore_state(saved)? })
     }
 
     /// The devices its family has kernels for (the manifest's).
@@ -13712,12 +14661,13 @@ impl HighlyVariableGenesBuilder {
     /// Makes the estimator: the core's constructor checks run now, in Python's words; every other check runs
     /// at fit, as in Python.
     pub fn build(self) -> Result<HighlyVariableGenes> {
-        Ok(HighlyVariableGenes { inner: Estimator::make_static(c"HighlyVariableGenes", &self.params)? })
+        Ok(HighlyVariableGenes { inner: Estimator::make_static(c"HighlyVariableGenes", self.params)? })
     }
 }
 
 static M_HIGHLYVARIABLEGENES__FIT: MethodCell = MethodCell::new(c"HighlyVariableGenes", c"fit");
 static M_HIGHLYVARIABLEGENES__TRANSFORM: MethodCell = MethodCell::new(c"HighlyVariableGenes", c"transform");
+static M_HIGHLYVARIABLEGENES__FIT_TRANSFORM: MethodCell = MethodCell::new(c"HighlyVariableGenes", c"fit_transform");
 
 impl HighlyVariableGenes {
     /// A builder with every parameter at the Python class's default.
@@ -13741,6 +14691,11 @@ impl HighlyVariableGenes {
     /// allocation.
     pub fn transform_into<'a, T: Element>(&self, x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> Result<()> {
         self.inner.call_into(M_HIGHLYVARIABLEGENES__TRANSFORM.get()?, x.into(), dst, None)
+    }
+
+    /// `fit_transform` of the Python class: `X`, `y` (optional) -> `F32[n,k]`.
+    pub fn fit_transform<'a>(&mut self, x: impl Into<View<'a>>, y: Option<Target<'a>>) -> Result<Matrix<f32>> {
+        self.inner.fit_rows(M_HIGHLYVARIABLEGENES__FIT_TRANSFORM.get()?, x.into(), y, None)
     }
 
     /// Number of columns seen in fit (`scalar`, I64).
@@ -13802,6 +14757,20 @@ impl HighlyVariableGenes {
     /// The warnings the last fit left, in Python's words.
     pub fn warnings(&self) -> &[Warning] {
         self.inner.warnings()
+    }
+
+    /// The fitted state as plain data ([`Estimator::save_state`]).
+    pub fn save_state(&self) -> Result<SavedState> {
+        self.inner.save_state()
+    }
+
+    /// A fitted `HighlyVariableGenes` made again from a state it saved ([`Estimator::restore_state`]); a state of another
+    /// estimator is refused.
+    pub fn restore_state(saved: &SavedState) -> Result<Self> {
+        if saved.estimator() != "HighlyVariableGenes" {
+            return Err(Error::adapter("TypeError", format!("a saved {} state is no HighlyVariableGenes", saved.estimator())));
+        }
+        Ok(HighlyVariableGenes { inner: Estimator::restore_state(saved)? })
     }
 
     /// The devices its family has kernels for (the manifest's).
@@ -13899,7 +14868,7 @@ impl StandardScalerBuilder {
     /// Makes the estimator: the core's constructor checks run now, in Python's words; every other check runs
     /// at fit, as in Python.
     pub fn build(self) -> Result<StandardScaler> {
-        Ok(StandardScaler { inner: Estimator::make_static(c"StandardScaler", &self.params)? })
+        Ok(StandardScaler { inner: Estimator::make_static(c"StandardScaler", self.params)? })
     }
 }
 
@@ -13952,14 +14921,14 @@ impl StandardScaler {
 
     /// `fit_transform` of the Python class: `X`, `sample_weight` (optional) -> `F32[n,d]`.
     pub fn fit_transform<'a>(&mut self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
-        self.inner.fit_rows(M_STANDARDSCALER__FIT_TRANSFORM.get()?, x.into(), None, None, Width::XCols)
+        self.inner.fit_rows(M_STANDARDSCALER__FIT_TRANSFORM.get()?, x.into(), None, None)
     }
 
     /// `fit_transform` of the Python class: `X`, `sample_weight` (optional) -> `F32[n,d]`.
     ///
     /// With [`Options`]: the sample weights.
     pub fn fit_transform_with<'a>(&mut self, x: impl Into<View<'a>>, options: &Options<'a>) -> Result<Matrix<f32>> {
-        self.inner.fit_rows(M_STANDARDSCALER__FIT_TRANSFORM.get()?, x.into(), None, Some(options), Width::XCols)
+        self.inner.fit_rows(M_STANDARDSCALER__FIT_TRANSFORM.get()?, x.into(), None, Some(options))
     }
 
     /// `inverse_transform` of the Python class: `X` -> `F32[n,d]`.
@@ -14026,6 +14995,20 @@ impl StandardScaler {
     /// The warnings the last fit left, in Python's words.
     pub fn warnings(&self) -> &[Warning] {
         self.inner.warnings()
+    }
+
+    /// The fitted state as plain data ([`Estimator::save_state`]).
+    pub fn save_state(&self) -> Result<SavedState> {
+        self.inner.save_state()
+    }
+
+    /// A fitted `StandardScaler` made again from a state it saved ([`Estimator::restore_state`]); a state of another
+    /// estimator is refused.
+    pub fn restore_state(saved: &SavedState) -> Result<Self> {
+        if saved.estimator() != "StandardScaler" {
+            return Err(Error::adapter("TypeError", format!("a saved {} state is no StandardScaler", saved.estimator())));
+        }
+        Ok(StandardScaler { inner: Estimator::restore_state(saved)? })
     }
 
     /// The devices its family has kernels for (the manifest's).
@@ -14123,7 +15106,7 @@ impl MinMaxScalerBuilder {
     /// Makes the estimator: the core's constructor checks run now, in Python's words; every other check runs
     /// at fit, as in Python.
     pub fn build(self) -> Result<MinMaxScaler> {
-        Ok(MinMaxScaler { inner: Estimator::make_static(c"MinMaxScaler", &self.params)? })
+        Ok(MinMaxScaler { inner: Estimator::make_static(c"MinMaxScaler", self.params)? })
     }
 }
 
@@ -14159,7 +15142,7 @@ impl MinMaxScaler {
 
     /// `fit_transform` of the Python class: `X` -> `F32[n,d]`.
     pub fn fit_transform<'a>(&mut self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
-        self.inner.fit_rows(M_MINMAXSCALER__FIT_TRANSFORM.get()?, x.into(), None, None, Width::XCols)
+        self.inner.fit_rows(M_MINMAXSCALER__FIT_TRANSFORM.get()?, x.into(), None, None)
     }
 
     /// `inverse_transform` of the Python class: `X` -> `F32[n,d]`.
@@ -14224,6 +15207,20 @@ impl MinMaxScaler {
     /// The warnings the last fit left, in Python's words.
     pub fn warnings(&self) -> &[Warning] {
         self.inner.warnings()
+    }
+
+    /// The fitted state as plain data ([`Estimator::save_state`]).
+    pub fn save_state(&self) -> Result<SavedState> {
+        self.inner.save_state()
+    }
+
+    /// A fitted `MinMaxScaler` made again from a state it saved ([`Estimator::restore_state`]); a state of another
+    /// estimator is refused.
+    pub fn restore_state(saved: &SavedState) -> Result<Self> {
+        if saved.estimator() != "MinMaxScaler" {
+            return Err(Error::adapter("TypeError", format!("a saved {} state is no MinMaxScaler", saved.estimator())));
+        }
+        Ok(MinMaxScaler { inner: Estimator::restore_state(saved)? })
     }
 
     /// The devices its family has kernels for (the manifest's).
@@ -14303,12 +15300,13 @@ impl VarianceThresholdBuilder {
     /// Makes the estimator: the core's constructor checks run now, in Python's words; every other check runs
     /// at fit, as in Python.
     pub fn build(self) -> Result<VarianceThreshold> {
-        Ok(VarianceThreshold { inner: Estimator::make_static(c"VarianceThreshold", &self.params)? })
+        Ok(VarianceThreshold { inner: Estimator::make_static(c"VarianceThreshold", self.params)? })
     }
 }
 
 static M_VARIANCETHRESHOLD__FIT: MethodCell = MethodCell::new(c"VarianceThreshold", c"fit");
 static M_VARIANCETHRESHOLD__TRANSFORM: MethodCell = MethodCell::new(c"VarianceThreshold", c"transform");
+static M_VARIANCETHRESHOLD__FIT_TRANSFORM: MethodCell = MethodCell::new(c"VarianceThreshold", c"fit_transform");
 
 impl VarianceThreshold {
     /// A builder with every parameter at the Python class's default.
@@ -14334,6 +15332,11 @@ impl VarianceThreshold {
         self.inner.call_into(M_VARIANCETHRESHOLD__TRANSFORM.get()?, x.into(), dst, None)
     }
 
+    /// `fit_transform` of the Python class: `X` -> `F32[n,k]`.
+    pub fn fit_transform<'a>(&mut self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
+        self.inner.fit_rows(M_VARIANCETHRESHOLD__FIT_TRANSFORM.get()?, x.into(), None, None)
+    }
+
     /// Number of columns seen in fit (`scalar`, I64).
     pub fn n_features_in_(&self) -> Result<i64> {
         self.inner.attribute_i64(c"n_features_in_")
@@ -14353,6 +15356,20 @@ impl VarianceThreshold {
     /// The warnings the last fit left, in Python's words.
     pub fn warnings(&self) -> &[Warning] {
         self.inner.warnings()
+    }
+
+    /// The fitted state as plain data ([`Estimator::save_state`]).
+    pub fn save_state(&self) -> Result<SavedState> {
+        self.inner.save_state()
+    }
+
+    /// A fitted `VarianceThreshold` made again from a state it saved ([`Estimator::restore_state`]); a state of another
+    /// estimator is refused.
+    pub fn restore_state(saved: &SavedState) -> Result<Self> {
+        if saved.estimator() != "VarianceThreshold" {
+            return Err(Error::adapter("TypeError", format!("a saved {} state is no VarianceThreshold", saved.estimator())));
+        }
+        Ok(VarianceThreshold { inner: Estimator::restore_state(saved)? })
     }
 
     /// The devices its family has kernels for (the manifest's).
@@ -14438,12 +15455,13 @@ impl SelectKBestBuilder {
     /// Makes the estimator: the core's constructor checks run now, in Python's words; every other check runs
     /// at fit, as in Python.
     pub fn build(self) -> Result<SelectKBest> {
-        Ok(SelectKBest { inner: Estimator::make_static(c"SelectKBest", &self.params)? })
+        Ok(SelectKBest { inner: Estimator::make_static(c"SelectKBest", self.params)? })
     }
 }
 
 static M_SELECTKBEST__FIT: MethodCell = MethodCell::new(c"SelectKBest", c"fit");
 static M_SELECTKBEST__TRANSFORM: MethodCell = MethodCell::new(c"SelectKBest", c"transform");
+static M_SELECTKBEST__FIT_TRANSFORM: MethodCell = MethodCell::new(c"SelectKBest", c"fit_transform");
 
 impl SelectKBest {
     /// A builder with every parameter at the Python class's default.
@@ -14451,9 +15469,9 @@ impl SelectKBest {
         SelectKBestBuilder::default()
     }
 
-    /// `fit` of the Python class: `X`, `y` -> the estimator, fitted in place.
-    pub fn fit<'a>(&mut self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<()> {
-        self.inner.fit_spec(M_SELECTKBEST__FIT.get()?, x.into(), Some(y.into()), None)
+    /// `fit` of the Python class: `X`, `y` (optional) -> the estimator, fitted in place.
+    pub fn fit<'a>(&mut self, x: impl Into<View<'a>>, y: Option<Target<'a>>) -> Result<()> {
+        self.inner.fit_spec(M_SELECTKBEST__FIT.get()?, x.into(), y, None)
     }
 
     /// `transform` of the Python class: `X` -> `F32[n,k]`.
@@ -14467,6 +15485,11 @@ impl SelectKBest {
     /// allocation.
     pub fn transform_into<'a, T: Element>(&self, x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> Result<()> {
         self.inner.call_into(M_SELECTKBEST__TRANSFORM.get()?, x.into(), dst, None)
+    }
+
+    /// `fit_transform` of the Python class: `X`, `y` (optional) -> `F32[n,k]`.
+    pub fn fit_transform<'a>(&mut self, x: impl Into<View<'a>>, y: Option<Target<'a>>) -> Result<Matrix<f32>> {
+        self.inner.fit_rows(M_SELECTKBEST__FIT_TRANSFORM.get()?, x.into(), y, None)
     }
 
     /// Number of columns seen in fit (`scalar`, I64).
@@ -14493,6 +15516,20 @@ impl SelectKBest {
     /// The warnings the last fit left, in Python's words.
     pub fn warnings(&self) -> &[Warning] {
         self.inner.warnings()
+    }
+
+    /// The fitted state as plain data ([`Estimator::save_state`]).
+    pub fn save_state(&self) -> Result<SavedState> {
+        self.inner.save_state()
+    }
+
+    /// A fitted `SelectKBest` made again from a state it saved ([`Estimator::restore_state`]); a state of another
+    /// estimator is refused.
+    pub fn restore_state(saved: &SavedState) -> Result<Self> {
+        if saved.estimator() != "SelectKBest" {
+            return Err(Error::adapter("TypeError", format!("a saved {} state is no SelectKBest", saved.estimator())));
+        }
+        Ok(SelectKBest { inner: Estimator::restore_state(saved)? })
     }
 
     /// The devices its family has kernels for (the manifest's).
@@ -14698,7 +15735,7 @@ impl SGDClassifierBuilder {
     /// Makes the estimator: the core's constructor checks run now, in Python's words; every other check runs
     /// at fit, as in Python.
     pub fn build(self) -> Result<SGDClassifier> {
-        Ok(SGDClassifier { inner: Estimator::make_static(c"SGDClassifier", &self.params)? })
+        Ok(SGDClassifier { inner: Estimator::make_static(c"SGDClassifier", self.params)? })
     }
 }
 
@@ -14806,6 +15843,20 @@ impl SGDClassifier {
     /// The warnings the last fit left, in Python's words.
     pub fn warnings(&self) -> &[Warning] {
         self.inner.warnings()
+    }
+
+    /// The fitted state as plain data ([`Estimator::save_state`]).
+    pub fn save_state(&self) -> Result<SavedState> {
+        self.inner.save_state()
+    }
+
+    /// A fitted `SGDClassifier` made again from a state it saved ([`Estimator::restore_state`]); a state of another
+    /// estimator is refused.
+    pub fn restore_state(saved: &SavedState) -> Result<Self> {
+        if saved.estimator() != "SGDClassifier" {
+            return Err(Error::adapter("TypeError", format!("a saved {} state is no SGDClassifier", saved.estimator())));
+        }
+        Ok(SGDClassifier { inner: Estimator::restore_state(saved)? })
     }
 
     /// The devices its family has kernels for (the manifest's).
@@ -14999,7 +16050,7 @@ impl SGDRegressorBuilder {
     /// Makes the estimator: the core's constructor checks run now, in Python's words; every other check runs
     /// at fit, as in Python.
     pub fn build(self) -> Result<SGDRegressor> {
-        Ok(SGDRegressor { inner: Estimator::make_static(c"SGDRegressor", &self.params)? })
+        Ok(SGDRegressor { inner: Estimator::make_static(c"SGDRegressor", self.params)? })
     }
 }
 
@@ -15082,6 +16133,20 @@ impl SGDRegressor {
     /// The warnings the last fit left, in Python's words.
     pub fn warnings(&self) -> &[Warning] {
         self.inner.warnings()
+    }
+
+    /// The fitted state as plain data ([`Estimator::save_state`]).
+    pub fn save_state(&self) -> Result<SavedState> {
+        self.inner.save_state()
+    }
+
+    /// A fitted `SGDRegressor` made again from a state it saved ([`Estimator::restore_state`]); a state of another
+    /// estimator is refused.
+    pub fn restore_state(saved: &SavedState) -> Result<Self> {
+        if saved.estimator() != "SGDRegressor" {
+            return Err(Error::adapter("TypeError", format!("a saved {} state is no SGDRegressor", saved.estimator())));
+        }
+        Ok(SGDRegressor { inner: Estimator::restore_state(saved)? })
     }
 
     /// The devices its family has kernels for (the manifest's).
@@ -15263,7 +16328,7 @@ impl PerceptronBuilder {
     /// Makes the estimator: the core's constructor checks run now, in Python's words; every other check runs
     /// at fit, as in Python.
     pub fn build(self) -> Result<Perceptron> {
-        Ok(Perceptron { inner: Estimator::make_static(c"Perceptron", &self.params)? })
+        Ok(Perceptron { inner: Estimator::make_static(c"Perceptron", self.params)? })
     }
 }
 
@@ -15357,6 +16422,20 @@ impl Perceptron {
     /// The warnings the last fit left, in Python's words.
     pub fn warnings(&self) -> &[Warning] {
         self.inner.warnings()
+    }
+
+    /// The fitted state as plain data ([`Estimator::save_state`]).
+    pub fn save_state(&self) -> Result<SavedState> {
+        self.inner.save_state()
+    }
+
+    /// A fitted `Perceptron` made again from a state it saved ([`Estimator::restore_state`]); a state of another
+    /// estimator is refused.
+    pub fn restore_state(saved: &SavedState) -> Result<Self> {
+        if saved.estimator() != "Perceptron" {
+            return Err(Error::adapter("TypeError", format!("a saved {} state is no Perceptron", saved.estimator())));
+        }
+        Ok(Perceptron { inner: Estimator::restore_state(saved)? })
     }
 
     /// The devices its family has kernels for (the manifest's).
@@ -15532,7 +16611,7 @@ impl PassiveAggressiveClassifierBuilder {
     /// Makes the estimator: the core's constructor checks run now, in Python's words; every other check runs
     /// at fit, as in Python.
     pub fn build(self) -> Result<PassiveAggressiveClassifier> {
-        Ok(PassiveAggressiveClassifier { inner: Estimator::make_static(c"PassiveAggressiveClassifier", &self.params)? })
+        Ok(PassiveAggressiveClassifier { inner: Estimator::make_static(c"PassiveAggressiveClassifier", self.params)? })
     }
 }
 
@@ -15619,6 +16698,20 @@ impl PassiveAggressiveClassifier {
     /// The warnings the last fit left, in Python's words.
     pub fn warnings(&self) -> &[Warning] {
         self.inner.warnings()
+    }
+
+    /// The fitted state as plain data ([`Estimator::save_state`]).
+    pub fn save_state(&self) -> Result<SavedState> {
+        self.inner.save_state()
+    }
+
+    /// A fitted `PassiveAggressiveClassifier` made again from a state it saved ([`Estimator::restore_state`]); a state of another
+    /// estimator is refused.
+    pub fn restore_state(saved: &SavedState) -> Result<Self> {
+        if saved.estimator() != "PassiveAggressiveClassifier" {
+            return Err(Error::adapter("TypeError", format!("a saved {} state is no PassiveAggressiveClassifier", saved.estimator())));
+        }
+        Ok(PassiveAggressiveClassifier { inner: Estimator::restore_state(saved)? })
     }
 
     /// The devices its family has kernels for (the manifest's).
@@ -15788,7 +16881,7 @@ impl PassiveAggressiveRegressorBuilder {
     /// Makes the estimator: the core's constructor checks run now, in Python's words; every other check runs
     /// at fit, as in Python.
     pub fn build(self) -> Result<PassiveAggressiveRegressor> {
-        Ok(PassiveAggressiveRegressor { inner: Estimator::make_static(c"PassiveAggressiveRegressor", &self.params)? })
+        Ok(PassiveAggressiveRegressor { inner: Estimator::make_static(c"PassiveAggressiveRegressor", self.params)? })
     }
 }
 
@@ -15864,6 +16957,20 @@ impl PassiveAggressiveRegressor {
     /// The warnings the last fit left, in Python's words.
     pub fn warnings(&self) -> &[Warning] {
         self.inner.warnings()
+    }
+
+    /// The fitted state as plain data ([`Estimator::save_state`]).
+    pub fn save_state(&self) -> Result<SavedState> {
+        self.inner.save_state()
+    }
+
+    /// A fitted `PassiveAggressiveRegressor` made again from a state it saved ([`Estimator::restore_state`]); a state of another
+    /// estimator is refused.
+    pub fn restore_state(saved: &SavedState) -> Result<Self> {
+        if saved.estimator() != "PassiveAggressiveRegressor" {
+            return Err(Error::adapter("TypeError", format!("a saved {} state is no PassiveAggressiveRegressor", saved.estimator())));
+        }
+        Ok(PassiveAggressiveRegressor { inner: Estimator::restore_state(saved)? })
     }
 
     /// The devices its family has kernels for (the manifest's).
@@ -16015,7 +17122,7 @@ impl SGDOneClassSVMBuilder {
     /// Makes the estimator: the core's constructor checks run now, in Python's words; every other check runs
     /// at fit, as in Python.
     pub fn build(self) -> Result<SGDOneClassSVM> {
-        Ok(SGDOneClassSVM { inner: Estimator::make_static(c"SGDOneClassSVM", &self.params)? })
+        Ok(SGDOneClassSVM { inner: Estimator::make_static(c"SGDOneClassSVM", self.params)? })
     }
 }
 
@@ -16120,6 +17227,20 @@ impl SGDOneClassSVM {
     /// The warnings the last fit left, in Python's words.
     pub fn warnings(&self) -> &[Warning] {
         self.inner.warnings()
+    }
+
+    /// The fitted state as plain data ([`Estimator::save_state`]).
+    pub fn save_state(&self) -> Result<SavedState> {
+        self.inner.save_state()
+    }
+
+    /// A fitted `SGDOneClassSVM` made again from a state it saved ([`Estimator::restore_state`]); a state of another
+    /// estimator is refused.
+    pub fn restore_state(saved: &SavedState) -> Result<Self> {
+        if saved.estimator() != "SGDOneClassSVM" {
+            return Err(Error::adapter("TypeError", format!("a saved {} state is no SGDOneClassSVM", saved.estimator())));
+        }
+        Ok(SGDOneClassSVM { inner: Estimator::restore_state(saved)? })
     }
 
     /// The devices its family has kernels for (the manifest's).
@@ -16283,7 +17404,7 @@ impl SpectralClusteringBuilder {
     /// Makes the estimator: the core's constructor checks run now, in Python's words; every other check runs
     /// at fit, as in Python.
     pub fn build(self) -> Result<SpectralClustering> {
-        Ok(SpectralClustering { inner: Estimator::make_static(c"SpectralClustering", &self.params)? })
+        Ok(SpectralClustering { inner: Estimator::make_static(c"SpectralClustering", self.params)? })
     }
 }
 
@@ -16304,7 +17425,7 @@ impl SpectralClustering {
 
     /// `fit_predict` of the Python class: `X` -> `I32[n]` (cluster numbers from 0).
     pub fn fit_predict<'a>(&mut self, x: impl Into<View<'a>>) -> Result<Matrix<i32>> {
-        self.inner.fit_rows(M_SPECTRALCLUSTERING__FIT_PREDICT.get()?, x.into(), None, None, Width::One)
+        self.inner.fit_rows(M_SPECTRALCLUSTERING__FIT_PREDICT.get()?, x.into(), None, None)
     }
 
     /// `predict` of the Python class: `X` -> `I32[n]` (cluster numbers from 0).
@@ -16344,6 +17465,20 @@ impl SpectralClustering {
     /// The warnings the last fit left, in Python's words.
     pub fn warnings(&self) -> &[Warning] {
         self.inner.warnings()
+    }
+
+    /// The fitted state as plain data ([`Estimator::save_state`]).
+    pub fn save_state(&self) -> Result<SavedState> {
+        self.inner.save_state()
+    }
+
+    /// A fitted `SpectralClustering` made again from a state it saved ([`Estimator::restore_state`]); a state of another
+    /// estimator is refused.
+    pub fn restore_state(saved: &SavedState) -> Result<Self> {
+        if saved.estimator() != "SpectralClustering" {
+            return Err(Error::adapter("TypeError", format!("a saved {} state is no SpectralClustering", saved.estimator())));
+        }
+        Ok(SpectralClustering { inner: Estimator::restore_state(saved)? })
     }
 
     /// The devices its family has kernels for (the manifest's).
@@ -16465,11 +17600,12 @@ impl SpectralEmbeddingBuilder {
     /// Makes the estimator: the core's constructor checks run now, in Python's words; every other check runs
     /// at fit, as in Python.
     pub fn build(self) -> Result<SpectralEmbedding> {
-        Ok(SpectralEmbedding { inner: Estimator::make_static(c"SpectralEmbedding", &self.params)? })
+        Ok(SpectralEmbedding { inner: Estimator::make_static(c"SpectralEmbedding", self.params)? })
     }
 }
 
 static M_SPECTRALEMBEDDING__FIT: MethodCell = MethodCell::new(c"SpectralEmbedding", c"fit");
+static M_SPECTRALEMBEDDING__FIT_TRANSFORM: MethodCell = MethodCell::new(c"SpectralEmbedding", c"fit_transform");
 
 impl SpectralEmbedding {
     /// A builder with every parameter at the Python class's default.
@@ -16480,6 +17616,11 @@ impl SpectralEmbedding {
     /// `fit` of the Python class: `X` -> the estimator, fitted in place.
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>) -> Result<()> {
         self.inner.fit_spec(M_SPECTRALEMBEDDING__FIT.get()?, x.into(), None, None)
+    }
+
+    /// `fit_transform` of the Python class: `X` -> `F32[n,c]`.
+    pub fn fit_transform<'a>(&mut self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
+        self.inner.fit_rows(M_SPECTRALEMBEDDING__FIT_TRANSFORM.get()?, x.into(), None, None)
     }
 
     /// The spectral embedding of the training rows (`[n,c]`, F32).
@@ -16501,6 +17642,20 @@ impl SpectralEmbedding {
     /// The warnings the last fit left, in Python's words.
     pub fn warnings(&self) -> &[Warning] {
         self.inner.warnings()
+    }
+
+    /// The fitted state as plain data ([`Estimator::save_state`]).
+    pub fn save_state(&self) -> Result<SavedState> {
+        self.inner.save_state()
+    }
+
+    /// A fitted `SpectralEmbedding` made again from a state it saved ([`Estimator::restore_state`]); a state of another
+    /// estimator is refused.
+    pub fn restore_state(saved: &SavedState) -> Result<Self> {
+        if saved.estimator() != "SpectralEmbedding" {
+            return Err(Error::adapter("TypeError", format!("a saved {} state is no SpectralEmbedding", saved.estimator())));
+        }
+        Ok(SpectralEmbedding { inner: Estimator::restore_state(saved)? })
     }
 
     /// The devices its family has kernels for (the manifest's).
@@ -16666,7 +17821,7 @@ impl DecisionTreeClassifierBuilder {
     /// Makes the estimator: the core's constructor checks run now, in Python's words; every other check runs
     /// at fit, as in Python.
     pub fn build(self) -> Result<DecisionTreeClassifier> {
-        Ok(DecisionTreeClassifier { inner: Estimator::make_static(c"DecisionTreeClassifier", &self.params)? })
+        Ok(DecisionTreeClassifier { inner: Estimator::make_static(c"DecisionTreeClassifier", self.params)? })
     }
 }
 
@@ -16740,6 +17895,20 @@ impl DecisionTreeClassifier {
     /// The warnings the last fit left, in Python's words.
     pub fn warnings(&self) -> &[Warning] {
         self.inner.warnings()
+    }
+
+    /// The fitted state as plain data ([`Estimator::save_state`]).
+    pub fn save_state(&self) -> Result<SavedState> {
+        self.inner.save_state()
+    }
+
+    /// A fitted `DecisionTreeClassifier` made again from a state it saved ([`Estimator::restore_state`]); a state of another
+    /// estimator is refused.
+    pub fn restore_state(saved: &SavedState) -> Result<Self> {
+        if saved.estimator() != "DecisionTreeClassifier" {
+            return Err(Error::adapter("TypeError", format!("a saved {} state is no DecisionTreeClassifier", saved.estimator())));
+        }
+        Ok(DecisionTreeClassifier { inner: Estimator::restore_state(saved)? })
     }
 
     /// The devices its family has kernels for (the manifest's).
@@ -16899,7 +18068,7 @@ impl DecisionTreeRegressorBuilder {
     /// Makes the estimator: the core's constructor checks run now, in Python's words; every other check runs
     /// at fit, as in Python.
     pub fn build(self) -> Result<DecisionTreeRegressor> {
-        Ok(DecisionTreeRegressor { inner: Estimator::make_static(c"DecisionTreeRegressor", &self.params)? })
+        Ok(DecisionTreeRegressor { inner: Estimator::make_static(c"DecisionTreeRegressor", self.params)? })
     }
 }
 
@@ -16964,6 +18133,20 @@ impl DecisionTreeRegressor {
     /// The warnings the last fit left, in Python's words.
     pub fn warnings(&self) -> &[Warning] {
         self.inner.warnings()
+    }
+
+    /// The fitted state as plain data ([`Estimator::save_state`]).
+    pub fn save_state(&self) -> Result<SavedState> {
+        self.inner.save_state()
+    }
+
+    /// A fitted `DecisionTreeRegressor` made again from a state it saved ([`Estimator::restore_state`]); a state of another
+    /// estimator is refused.
+    pub fn restore_state(saved: &SavedState) -> Result<Self> {
+        if saved.estimator() != "DecisionTreeRegressor" {
+            return Err(Error::adapter("TypeError", format!("a saved {} state is no DecisionTreeRegressor", saved.estimator())));
+        }
+        Ok(DecisionTreeRegressor { inner: Estimator::restore_state(saved)? })
     }
 
     /// The devices its family has kernels for (the manifest's).
@@ -17103,11 +18286,12 @@ impl TSNEBuilder {
     /// Makes the estimator: the core's constructor checks run now, in Python's words; every other check runs
     /// at fit, as in Python.
     pub fn build(self) -> Result<TSNE> {
-        Ok(TSNE { inner: Estimator::make_static(c"TSNE", &self.params)? })
+        Ok(TSNE { inner: Estimator::make_static(c"TSNE", self.params)? })
     }
 }
 
 static M_TSNE__FIT: MethodCell = MethodCell::new(c"TSNE", c"fit");
+static M_TSNE__FIT_TRANSFORM: MethodCell = MethodCell::new(c"TSNE", c"fit_transform");
 
 impl TSNE {
     /// A builder with every parameter at the Python class's default.
@@ -17118,6 +18302,11 @@ impl TSNE {
     /// `fit` of the Python class: `X` -> the estimator, fitted in place.
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>) -> Result<()> {
         self.inner.fit_spec(M_TSNE__FIT.get()?, x.into(), None, None)
+    }
+
+    /// `fit_transform` of the Python class: `X` -> `F32[n,c]`.
+    pub fn fit_transform<'a>(&mut self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
+        self.inner.fit_rows(M_TSNE__FIT_TRANSFORM.get()?, x.into(), None, None)
     }
 
     /// The embedding of the training rows (`[n,c]`, F32).
@@ -17154,6 +18343,20 @@ impl TSNE {
     /// The warnings the last fit left, in Python's words.
     pub fn warnings(&self) -> &[Warning] {
         self.inner.warnings()
+    }
+
+    /// The fitted state as plain data ([`Estimator::save_state`]).
+    pub fn save_state(&self) -> Result<SavedState> {
+        self.inner.save_state()
+    }
+
+    /// A fitted `TSNE` made again from a state it saved ([`Estimator::restore_state`]); a state of another
+    /// estimator is refused.
+    pub fn restore_state(saved: &SavedState) -> Result<Self> {
+        if saved.estimator() != "TSNE" {
+            return Err(Error::adapter("TypeError", format!("a saved {} state is no TSNE", saved.estimator())));
+        }
+        Ok(TSNE { inner: Estimator::restore_state(saved)? })
     }
 
     /// The devices its family has kernels for (the manifest's).
@@ -17305,12 +18508,13 @@ impl MiniBatchKMeansBuilder {
     /// Makes the estimator: the core's constructor checks run now, in Python's words; every other check runs
     /// at fit, as in Python.
     pub fn build(self) -> Result<MiniBatchKMeans> {
-        Ok(MiniBatchKMeans { inner: Estimator::make_static(c"MiniBatchKMeans", &self.params)? })
+        Ok(MiniBatchKMeans { inner: Estimator::make_static(c"MiniBatchKMeans", self.params)? })
     }
 }
 
 static M_MINIBATCHKMEANS__FIT: MethodCell = MethodCell::new(c"MiniBatchKMeans", c"fit");
 static M_MINIBATCHKMEANS__FIT_PREDICT: MethodCell = MethodCell::new(c"MiniBatchKMeans", c"fit_predict");
+static M_MINIBATCHKMEANS__FIT_TRANSFORM: MethodCell = MethodCell::new(c"MiniBatchKMeans", c"fit_transform");
 static M_MINIBATCHKMEANS__PREDICT: MethodCell = MethodCell::new(c"MiniBatchKMeans", c"predict");
 static M_MINIBATCHKMEANS__TRANSFORM: MethodCell = MethodCell::new(c"MiniBatchKMeans", c"transform");
 static M_MINIBATCHKMEANS__SCORE: MethodCell = MethodCell::new(c"MiniBatchKMeans", c"score");
@@ -17335,14 +18539,26 @@ impl MiniBatchKMeans {
 
     /// `fit_predict` of the Python class: `X`, `sample_weight` (optional) -> `I32[n]` (cluster numbers from 0).
     pub fn fit_predict<'a>(&mut self, x: impl Into<View<'a>>) -> Result<Matrix<i32>> {
-        self.inner.fit_rows(M_MINIBATCHKMEANS__FIT_PREDICT.get()?, x.into(), None, None, Width::One)
+        self.inner.fit_rows(M_MINIBATCHKMEANS__FIT_PREDICT.get()?, x.into(), None, None)
     }
 
     /// `fit_predict` of the Python class: `X`, `sample_weight` (optional) -> `I32[n]` (cluster numbers from 0).
     ///
     /// With [`Options`]: the sample weights.
     pub fn fit_predict_with<'a>(&mut self, x: impl Into<View<'a>>, options: &Options<'a>) -> Result<Matrix<i32>> {
-        self.inner.fit_rows(M_MINIBATCHKMEANS__FIT_PREDICT.get()?, x.into(), None, Some(options), Width::One)
+        self.inner.fit_rows(M_MINIBATCHKMEANS__FIT_PREDICT.get()?, x.into(), None, Some(options))
+    }
+
+    /// `fit_transform` of the Python class: `X`, `sample_weight` (optional) -> `F32[n,k]`.
+    pub fn fit_transform<'a>(&mut self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
+        self.inner.fit_rows(M_MINIBATCHKMEANS__FIT_TRANSFORM.get()?, x.into(), None, None)
+    }
+
+    /// `fit_transform` of the Python class: `X`, `sample_weight` (optional) -> `F32[n,k]`.
+    ///
+    /// With [`Options`]: the sample weights.
+    pub fn fit_transform_with<'a>(&mut self, x: impl Into<View<'a>>, options: &Options<'a>) -> Result<Matrix<f32>> {
+        self.inner.fit_rows(M_MINIBATCHKMEANS__FIT_TRANSFORM.get()?, x.into(), None, Some(options))
     }
 
     /// `predict` of the Python class: `X` -> `I32[n]` (cluster numbers from 0).
@@ -17427,6 +18643,20 @@ impl MiniBatchKMeans {
     /// The warnings the last fit left, in Python's words.
     pub fn warnings(&self) -> &[Warning] {
         self.inner.warnings()
+    }
+
+    /// The fitted state as plain data ([`Estimator::save_state`]).
+    pub fn save_state(&self) -> Result<SavedState> {
+        self.inner.save_state()
+    }
+
+    /// A fitted `MiniBatchKMeans` made again from a state it saved ([`Estimator::restore_state`]); a state of another
+    /// estimator is refused.
+    pub fn restore_state(saved: &SavedState) -> Result<Self> {
+        if saved.estimator() != "MiniBatchKMeans" {
+            return Err(Error::adapter("TypeError", format!("a saved {} state is no MiniBatchKMeans", saved.estimator())));
+        }
+        Ok(MiniBatchKMeans { inner: Estimator::restore_state(saved)? })
     }
 
     /// The devices its family has kernels for (the manifest's).
@@ -17566,12 +18796,13 @@ impl BisectingKMeansBuilder {
     /// Makes the estimator: the core's constructor checks run now, in Python's words; every other check runs
     /// at fit, as in Python.
     pub fn build(self) -> Result<BisectingKMeans> {
-        Ok(BisectingKMeans { inner: Estimator::make_static(c"BisectingKMeans", &self.params)? })
+        Ok(BisectingKMeans { inner: Estimator::make_static(c"BisectingKMeans", self.params)? })
     }
 }
 
 static M_BISECTINGKMEANS__FIT: MethodCell = MethodCell::new(c"BisectingKMeans", c"fit");
 static M_BISECTINGKMEANS__FIT_PREDICT: MethodCell = MethodCell::new(c"BisectingKMeans", c"fit_predict");
+static M_BISECTINGKMEANS__FIT_TRANSFORM: MethodCell = MethodCell::new(c"BisectingKMeans", c"fit_transform");
 static M_BISECTINGKMEANS__PREDICT: MethodCell = MethodCell::new(c"BisectingKMeans", c"predict");
 static M_BISECTINGKMEANS__TRANSFORM: MethodCell = MethodCell::new(c"BisectingKMeans", c"transform");
 static M_BISECTINGKMEANS__SCORE: MethodCell = MethodCell::new(c"BisectingKMeans", c"score");
@@ -17596,14 +18827,26 @@ impl BisectingKMeans {
 
     /// `fit_predict` of the Python class: `X`, `sample_weight` (optional) -> `I32[n]` (cluster numbers from 0).
     pub fn fit_predict<'a>(&mut self, x: impl Into<View<'a>>) -> Result<Matrix<i32>> {
-        self.inner.fit_rows(M_BISECTINGKMEANS__FIT_PREDICT.get()?, x.into(), None, None, Width::One)
+        self.inner.fit_rows(M_BISECTINGKMEANS__FIT_PREDICT.get()?, x.into(), None, None)
     }
 
     /// `fit_predict` of the Python class: `X`, `sample_weight` (optional) -> `I32[n]` (cluster numbers from 0).
     ///
     /// With [`Options`]: the sample weights.
     pub fn fit_predict_with<'a>(&mut self, x: impl Into<View<'a>>, options: &Options<'a>) -> Result<Matrix<i32>> {
-        self.inner.fit_rows(M_BISECTINGKMEANS__FIT_PREDICT.get()?, x.into(), None, Some(options), Width::One)
+        self.inner.fit_rows(M_BISECTINGKMEANS__FIT_PREDICT.get()?, x.into(), None, Some(options))
+    }
+
+    /// `fit_transform` of the Python class: `X`, `sample_weight` (optional) -> `F32[n,k]`.
+    pub fn fit_transform<'a>(&mut self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
+        self.inner.fit_rows(M_BISECTINGKMEANS__FIT_TRANSFORM.get()?, x.into(), None, None)
+    }
+
+    /// `fit_transform` of the Python class: `X`, `sample_weight` (optional) -> `F32[n,k]`.
+    ///
+    /// With [`Options`]: the sample weights.
+    pub fn fit_transform_with<'a>(&mut self, x: impl Into<View<'a>>, options: &Options<'a>) -> Result<Matrix<f32>> {
+        self.inner.fit_rows(M_BISECTINGKMEANS__FIT_TRANSFORM.get()?, x.into(), None, Some(options))
     }
 
     /// `predict` of the Python class: `X` -> `I32[n]` (cluster numbers from 0).
@@ -17673,6 +18916,20 @@ impl BisectingKMeans {
     /// The warnings the last fit left, in Python's words.
     pub fn warnings(&self) -> &[Warning] {
         self.inner.warnings()
+    }
+
+    /// The fitted state as plain data ([`Estimator::save_state`]).
+    pub fn save_state(&self) -> Result<SavedState> {
+        self.inner.save_state()
+    }
+
+    /// A fitted `BisectingKMeans` made again from a state it saved ([`Estimator::restore_state`]); a state of another
+    /// estimator is refused.
+    pub fn restore_state(saved: &SavedState) -> Result<Self> {
+        if saved.estimator() != "BisectingKMeans" {
+            return Err(Error::adapter("TypeError", format!("a saved {} state is no BisectingKMeans", saved.estimator())));
+        }
+        Ok(BisectingKMeans { inner: Estimator::restore_state(saved)? })
     }
 
     /// The devices its family has kernels for (the manifest's).
@@ -17794,7 +19051,7 @@ impl MeanShiftBuilder {
     /// Makes the estimator: the core's constructor checks run now, in Python's words; every other check runs
     /// at fit, as in Python.
     pub fn build(self) -> Result<MeanShift> {
-        Ok(MeanShift { inner: Estimator::make_static(c"MeanShift", &self.params)? })
+        Ok(MeanShift { inner: Estimator::make_static(c"MeanShift", self.params)? })
     }
 }
 
@@ -17815,7 +19072,7 @@ impl MeanShift {
 
     /// `fit_predict` of the Python class: `X` -> `I32[n]` (cluster numbers from 0).
     pub fn fit_predict<'a>(&mut self, x: impl Into<View<'a>>) -> Result<Matrix<i32>> {
-        self.inner.fit_rows(M_MEANSHIFT__FIT_PREDICT.get()?, x.into(), None, None, Width::One)
+        self.inner.fit_rows(M_MEANSHIFT__FIT_PREDICT.get()?, x.into(), None, None)
     }
 
     /// `predict` of the Python class: `X` -> `I32[n]` (cluster numbers from 0).
@@ -17860,6 +19117,20 @@ impl MeanShift {
     /// The warnings the last fit left, in Python's words.
     pub fn warnings(&self) -> &[Warning] {
         self.inner.warnings()
+    }
+
+    /// The fitted state as plain data ([`Estimator::save_state`]).
+    pub fn save_state(&self) -> Result<SavedState> {
+        self.inner.save_state()
+    }
+
+    /// A fitted `MeanShift` made again from a state it saved ([`Estimator::restore_state`]); a state of another
+    /// estimator is refused.
+    pub fn restore_state(saved: &SavedState) -> Result<Self> {
+        if saved.estimator() != "MeanShift" {
+            return Err(Error::adapter("TypeError", format!("a saved {} state is no MeanShift", saved.estimator())));
+        }
+        Ok(MeanShift { inner: Estimator::restore_state(saved)? })
     }
 
     /// The devices its family has kernels for (the manifest's).
@@ -18023,7 +19294,7 @@ impl OPTICSBuilder {
     /// Makes the estimator: the core's constructor checks run now, in Python's words; every other check runs
     /// at fit, as in Python.
     pub fn build(self) -> Result<OPTICS> {
-        Ok(OPTICS { inner: Estimator::make_static(c"OPTICS", &self.params)? })
+        Ok(OPTICS { inner: Estimator::make_static(c"OPTICS", self.params)? })
     }
 }
 
@@ -18043,7 +19314,7 @@ impl OPTICS {
 
     /// `fit_predict` of the Python class: `X` -> `I32[n]` (cluster numbers from 0).
     pub fn fit_predict<'a>(&mut self, x: impl Into<View<'a>>) -> Result<Matrix<i32>> {
-        self.inner.fit_rows(M_OPTICS__FIT_PREDICT.get()?, x.into(), None, None, Width::One)
+        self.inner.fit_rows(M_OPTICS__FIT_PREDICT.get()?, x.into(), None, None)
     }
 
     /// Cluster of each training row; -1 for noise (`[n]`, I32).
@@ -18090,6 +19361,20 @@ impl OPTICS {
     /// The warnings the last fit left, in Python's words.
     pub fn warnings(&self) -> &[Warning] {
         self.inner.warnings()
+    }
+
+    /// The fitted state as plain data ([`Estimator::save_state`]).
+    pub fn save_state(&self) -> Result<SavedState> {
+        self.inner.save_state()
+    }
+
+    /// A fitted `OPTICS` made again from a state it saved ([`Estimator::restore_state`]); a state of another
+    /// estimator is refused.
+    pub fn restore_state(saved: &SavedState) -> Result<Self> {
+        if saved.estimator() != "OPTICS" {
+            return Err(Error::adapter("TypeError", format!("a saved {} state is no OPTICS", saved.estimator())));
+        }
+        Ok(OPTICS { inner: Estimator::restore_state(saved)? })
     }
 
     /// The devices its family has kernels for (the manifest's).
@@ -18217,7 +19502,7 @@ impl AffinityPropagationBuilder {
     /// Makes the estimator: the core's constructor checks run now, in Python's words; every other check runs
     /// at fit, as in Python.
     pub fn build(self) -> Result<AffinityPropagation> {
-        Ok(AffinityPropagation { inner: Estimator::make_static(c"AffinityPropagation", &self.params)? })
+        Ok(AffinityPropagation { inner: Estimator::make_static(c"AffinityPropagation", self.params)? })
     }
 }
 
@@ -18238,7 +19523,7 @@ impl AffinityPropagation {
 
     /// `fit_predict` of the Python class: `X` -> `I32[n]` (cluster numbers from 0).
     pub fn fit_predict<'a>(&mut self, x: impl Into<View<'a>>) -> Result<Matrix<i32>> {
-        self.inner.fit_rows(M_AFFINITYPROPAGATION__FIT_PREDICT.get()?, x.into(), None, None, Width::One)
+        self.inner.fit_rows(M_AFFINITYPROPAGATION__FIT_PREDICT.get()?, x.into(), None, None)
     }
 
     /// `predict` of the Python class: `X` -> `I32[n]` (cluster numbers from 0).
@@ -18293,6 +19578,20 @@ impl AffinityPropagation {
     /// The warnings the last fit left, in Python's words.
     pub fn warnings(&self) -> &[Warning] {
         self.inner.warnings()
+    }
+
+    /// The fitted state as plain data ([`Estimator::save_state`]).
+    pub fn save_state(&self) -> Result<SavedState> {
+        self.inner.save_state()
+    }
+
+    /// A fitted `AffinityPropagation` made again from a state it saved ([`Estimator::restore_state`]); a state of another
+    /// estimator is refused.
+    pub fn restore_state(saved: &SavedState) -> Result<Self> {
+        if saved.estimator() != "AffinityPropagation" {
+            return Err(Error::adapter("TypeError", format!("a saved {} state is no AffinityPropagation", saved.estimator())));
+        }
+        Ok(AffinityPropagation { inner: Estimator::restore_state(saved)? })
     }
 
     /// The devices its family has kernels for (the manifest's).
@@ -18474,7 +19773,7 @@ impl BayesianGaussianMixtureBuilder {
     /// Makes the estimator: the core's constructor checks run now, in Python's words; every other check runs
     /// at fit, as in Python.
     pub fn build(self) -> Result<BayesianGaussianMixture> {
-        Ok(BayesianGaussianMixture { inner: Estimator::make_static(c"BayesianGaussianMixture", &self.params)? })
+        Ok(BayesianGaussianMixture { inner: Estimator::make_static(c"BayesianGaussianMixture", self.params)? })
     }
 }
 
@@ -18498,7 +19797,7 @@ impl BayesianGaussianMixture {
 
     /// `fit_predict` of the Python class: `X` -> `I32[n]` (cluster numbers from 0).
     pub fn fit_predict<'a>(&mut self, x: impl Into<View<'a>>) -> Result<Matrix<i32>> {
-        self.inner.fit_rows(M_BAYESIANGAUSSIANMIXTURE__FIT_PREDICT.get()?, x.into(), None, None, Width::One)
+        self.inner.fit_rows(M_BAYESIANGAUSSIANMIXTURE__FIT_PREDICT.get()?, x.into(), None, None)
     }
 
     /// `predict` of the Python class: `X` -> `I32[n]` (cluster numbers from 0).
@@ -18589,6 +19888,20 @@ impl BayesianGaussianMixture {
     /// The warnings the last fit left, in Python's words.
     pub fn warnings(&self) -> &[Warning] {
         self.inner.warnings()
+    }
+
+    /// The fitted state as plain data ([`Estimator::save_state`]).
+    pub fn save_state(&self) -> Result<SavedState> {
+        self.inner.save_state()
+    }
+
+    /// A fitted `BayesianGaussianMixture` made again from a state it saved ([`Estimator::restore_state`]); a state of another
+    /// estimator is refused.
+    pub fn restore_state(saved: &SavedState) -> Result<Self> {
+        if saved.estimator() != "BayesianGaussianMixture" {
+            return Err(Error::adapter("TypeError", format!("a saved {} state is no BayesianGaussianMixture", saved.estimator())));
+        }
+        Ok(BayesianGaussianMixture { inner: Estimator::restore_state(saved)? })
     }
 
     /// The devices its family has kernels for (the manifest's).
@@ -18692,13 +20005,14 @@ impl IncrementalPCABuilder {
     /// Makes the estimator: the core's constructor checks run now, in Python's words; every other check runs
     /// at fit, as in Python.
     pub fn build(self) -> Result<IncrementalPCA> {
-        Ok(IncrementalPCA { inner: Estimator::make_static(c"IncrementalPCA", &self.params)? })
+        Ok(IncrementalPCA { inner: Estimator::make_static(c"IncrementalPCA", self.params)? })
     }
 }
 
 static M_INCREMENTALPCA__FIT: MethodCell = MethodCell::new(c"IncrementalPCA", c"fit");
 static M_INCREMENTALPCA__PARTIAL_FIT: MethodCell = MethodCell::new(c"IncrementalPCA", c"partial_fit");
 static M_INCREMENTALPCA__TRANSFORM: MethodCell = MethodCell::new(c"IncrementalPCA", c"transform");
+static M_INCREMENTALPCA__FIT_TRANSFORM: MethodCell = MethodCell::new(c"IncrementalPCA", c"fit_transform");
 static M_INCREMENTALPCA__INVERSE_TRANSFORM: MethodCell = MethodCell::new(c"IncrementalPCA", c"inverse_transform");
 
 impl IncrementalPCA {
@@ -18728,6 +20042,11 @@ impl IncrementalPCA {
     /// allocation.
     pub fn transform_into<'a, T: Element>(&self, x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> Result<()> {
         self.inner.call_into(M_INCREMENTALPCA__TRANSFORM.get()?, x.into(), dst, None)
+    }
+
+    /// `fit_transform` of the Python class: `X` -> `F32[n,c]`.
+    pub fn fit_transform<'a>(&mut self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
+        self.inner.fit_rows(M_INCREMENTALPCA__FIT_TRANSFORM.get()?, x.into(), None, None)
     }
 
     /// `inverse_transform` of the Python class: `X` -> `F32[n,d]`.
@@ -18807,6 +20126,20 @@ impl IncrementalPCA {
     /// The warnings the last fit left, in Python's words.
     pub fn warnings(&self) -> &[Warning] {
         self.inner.warnings()
+    }
+
+    /// The fitted state as plain data ([`Estimator::save_state`]).
+    pub fn save_state(&self) -> Result<SavedState> {
+        self.inner.save_state()
+    }
+
+    /// A fitted `IncrementalPCA` made again from a state it saved ([`Estimator::restore_state`]); a state of another
+    /// estimator is refused.
+    pub fn restore_state(saved: &SavedState) -> Result<Self> {
+        if saved.estimator() != "IncrementalPCA" {
+            return Err(Error::adapter("TypeError", format!("a saved {} state is no IncrementalPCA", saved.estimator())));
+        }
+        Ok(IncrementalPCA { inner: Estimator::restore_state(saved)? })
     }
 
     /// The devices its family has kernels for (the manifest's).
@@ -18958,11 +20291,12 @@ impl NMFBuilder {
     /// Makes the estimator: the core's constructor checks run now, in Python's words; every other check runs
     /// at fit, as in Python.
     pub fn build(self) -> Result<NMF> {
-        Ok(NMF { inner: Estimator::make_static(c"NMF", &self.params)? })
+        Ok(NMF { inner: Estimator::make_static(c"NMF", self.params)? })
     }
 }
 
 static M_NMF__FIT: MethodCell = MethodCell::new(c"NMF", c"fit");
+static M_NMF__FIT_TRANSFORM: MethodCell = MethodCell::new(c"NMF", c"fit_transform");
 static M_NMF__TRANSFORM: MethodCell = MethodCell::new(c"NMF", c"transform");
 static M_NMF__INVERSE_TRANSFORM: MethodCell = MethodCell::new(c"NMF", c"inverse_transform");
 
@@ -18975,6 +20309,11 @@ impl NMF {
     /// `fit` of the Python class: `X` -> the estimator, fitted in place.
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>) -> Result<()> {
         self.inner.fit_spec(M_NMF__FIT.get()?, x.into(), None, None)
+    }
+
+    /// `fit_transform` of the Python class: `X` -> `F32[n,c]`.
+    pub fn fit_transform<'a>(&mut self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
+        self.inner.fit_rows(M_NMF__FIT_TRANSFORM.get()?, x.into(), None, None)
     }
 
     /// `transform` of the Python class: `X` -> `F32[n,c]`.
@@ -19037,6 +20376,20 @@ impl NMF {
     /// The warnings the last fit left, in Python's words.
     pub fn warnings(&self) -> &[Warning] {
         self.inner.warnings()
+    }
+
+    /// The fitted state as plain data ([`Estimator::save_state`]).
+    pub fn save_state(&self) -> Result<SavedState> {
+        self.inner.save_state()
+    }
+
+    /// A fitted `NMF` made again from a state it saved ([`Estimator::restore_state`]); a state of another
+    /// estimator is refused.
+    pub fn restore_state(saved: &SavedState) -> Result<Self> {
+        if saved.estimator() != "NMF" {
+            return Err(Error::adapter("TypeError", format!("a saved {} state is no NMF", saved.estimator())));
+        }
+        Ok(NMF { inner: Estimator::restore_state(saved)? })
     }
 
     /// The devices its family has kernels for (the manifest's).
@@ -19140,12 +20493,13 @@ impl GaussianRandomProjectionBuilder {
     /// Makes the estimator: the core's constructor checks run now, in Python's words; every other check runs
     /// at fit, as in Python.
     pub fn build(self) -> Result<GaussianRandomProjection> {
-        Ok(GaussianRandomProjection { inner: Estimator::make_static(c"GaussianRandomProjection", &self.params)? })
+        Ok(GaussianRandomProjection { inner: Estimator::make_static(c"GaussianRandomProjection", self.params)? })
     }
 }
 
 static M_GAUSSIANRANDOMPROJECTION__FIT: MethodCell = MethodCell::new(c"GaussianRandomProjection", c"fit");
 static M_GAUSSIANRANDOMPROJECTION__TRANSFORM: MethodCell = MethodCell::new(c"GaussianRandomProjection", c"transform");
+static M_GAUSSIANRANDOMPROJECTION__FIT_TRANSFORM: MethodCell = MethodCell::new(c"GaussianRandomProjection", c"fit_transform");
 static M_GAUSSIANRANDOMPROJECTION__INVERSE_TRANSFORM: MethodCell = MethodCell::new(c"GaussianRandomProjection", c"inverse_transform");
 
 impl GaussianRandomProjection {
@@ -19170,6 +20524,11 @@ impl GaussianRandomProjection {
     /// allocation.
     pub fn transform_into<'a, T: Element>(&self, x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> Result<()> {
         self.inner.call_into(M_GAUSSIANRANDOMPROJECTION__TRANSFORM.get()?, x.into(), dst, None)
+    }
+
+    /// `fit_transform` of the Python class: `X` -> `F32[n,c]`.
+    pub fn fit_transform<'a>(&mut self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
+        self.inner.fit_rows(M_GAUSSIANRANDOMPROJECTION__FIT_TRANSFORM.get()?, x.into(), None, None)
     }
 
     /// `inverse_transform` of the Python class: `X` -> `F32[n,d]`.
@@ -19214,6 +20573,20 @@ impl GaussianRandomProjection {
     /// The warnings the last fit left, in Python's words.
     pub fn warnings(&self) -> &[Warning] {
         self.inner.warnings()
+    }
+
+    /// The fitted state as plain data ([`Estimator::save_state`]).
+    pub fn save_state(&self) -> Result<SavedState> {
+        self.inner.save_state()
+    }
+
+    /// A fitted `GaussianRandomProjection` made again from a state it saved ([`Estimator::restore_state`]); a state of another
+    /// estimator is refused.
+    pub fn restore_state(saved: &SavedState) -> Result<Self> {
+        if saved.estimator() != "GaussianRandomProjection" {
+            return Err(Error::adapter("TypeError", format!("a saved {} state is no GaussianRandomProjection", saved.estimator())));
+        }
+        Ok(GaussianRandomProjection { inner: Estimator::restore_state(saved)? })
     }
 
     /// The devices its family has kernels for (the manifest's).
@@ -19329,12 +20702,13 @@ impl SparseRandomProjectionBuilder {
     /// Makes the estimator: the core's constructor checks run now, in Python's words; every other check runs
     /// at fit, as in Python.
     pub fn build(self) -> Result<SparseRandomProjection> {
-        Ok(SparseRandomProjection { inner: Estimator::make_static(c"SparseRandomProjection", &self.params)? })
+        Ok(SparseRandomProjection { inner: Estimator::make_static(c"SparseRandomProjection", self.params)? })
     }
 }
 
 static M_SPARSERANDOMPROJECTION__FIT: MethodCell = MethodCell::new(c"SparseRandomProjection", c"fit");
 static M_SPARSERANDOMPROJECTION__TRANSFORM: MethodCell = MethodCell::new(c"SparseRandomProjection", c"transform");
+static M_SPARSERANDOMPROJECTION__FIT_TRANSFORM: MethodCell = MethodCell::new(c"SparseRandomProjection", c"fit_transform");
 static M_SPARSERANDOMPROJECTION__INVERSE_TRANSFORM: MethodCell = MethodCell::new(c"SparseRandomProjection", c"inverse_transform");
 
 impl SparseRandomProjection {
@@ -19359,6 +20733,11 @@ impl SparseRandomProjection {
     /// allocation.
     pub fn transform_into<'a, T: Element>(&self, x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> Result<()> {
         self.inner.call_into(M_SPARSERANDOMPROJECTION__TRANSFORM.get()?, x.into(), dst, None)
+    }
+
+    /// `fit_transform` of the Python class: `X` -> `F32[n,c]`.
+    pub fn fit_transform<'a>(&mut self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
+        self.inner.fit_rows(M_SPARSERANDOMPROJECTION__FIT_TRANSFORM.get()?, x.into(), None, None)
     }
 
     /// `inverse_transform` of the Python class: `X` -> `F32[n,d]`.
@@ -19408,6 +20787,20 @@ impl SparseRandomProjection {
     /// The warnings the last fit left, in Python's words.
     pub fn warnings(&self) -> &[Warning] {
         self.inner.warnings()
+    }
+
+    /// The fitted state as plain data ([`Estimator::save_state`]).
+    pub fn save_state(&self) -> Result<SavedState> {
+        self.inner.save_state()
+    }
+
+    /// A fitted `SparseRandomProjection` made again from a state it saved ([`Estimator::restore_state`]); a state of another
+    /// estimator is refused.
+    pub fn restore_state(saved: &SavedState) -> Result<Self> {
+        if saved.estimator() != "SparseRandomProjection" {
+            return Err(Error::adapter("TypeError", format!("a saved {} state is no SparseRandomProjection", saved.estimator())));
+        }
+        Ok(SparseRandomProjection { inner: Estimator::restore_state(saved)? })
     }
 
     /// The devices its family has kernels for (the manifest's).
@@ -19547,11 +20940,12 @@ impl FastICABuilder {
     /// Makes the estimator: the core's constructor checks run now, in Python's words; every other check runs
     /// at fit, as in Python.
     pub fn build(self) -> Result<FastICA> {
-        Ok(FastICA { inner: Estimator::make_static(c"FastICA", &self.params)? })
+        Ok(FastICA { inner: Estimator::make_static(c"FastICA", self.params)? })
     }
 }
 
 static M_FASTICA__FIT: MethodCell = MethodCell::new(c"FastICA", c"fit");
+static M_FASTICA__FIT_TRANSFORM: MethodCell = MethodCell::new(c"FastICA", c"fit_transform");
 static M_FASTICA__TRANSFORM: MethodCell = MethodCell::new(c"FastICA", c"transform");
 static M_FASTICA__INVERSE_TRANSFORM: MethodCell = MethodCell::new(c"FastICA", c"inverse_transform");
 
@@ -19564,6 +20958,11 @@ impl FastICA {
     /// `fit` of the Python class: `X` -> the estimator, fitted in place.
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>) -> Result<()> {
         self.inner.fit_spec(M_FASTICA__FIT.get()?, x.into(), None, None)
+    }
+
+    /// `fit_transform` of the Python class: `X` -> `F32[n,c]`.
+    pub fn fit_transform<'a>(&mut self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
+        self.inner.fit_rows(M_FASTICA__FIT_TRANSFORM.get()?, x.into(), None, None)
     }
 
     /// `transform` of the Python class: `X` -> `F32[n,c]`.
@@ -19631,6 +21030,20 @@ impl FastICA {
     /// The warnings the last fit left, in Python's words.
     pub fn warnings(&self) -> &[Warning] {
         self.inner.warnings()
+    }
+
+    /// The fitted state as plain data ([`Estimator::save_state`]).
+    pub fn save_state(&self) -> Result<SavedState> {
+        self.inner.save_state()
+    }
+
+    /// A fitted `FastICA` made again from a state it saved ([`Estimator::restore_state`]); a state of another
+    /// estimator is refused.
+    pub fn restore_state(saved: &SavedState) -> Result<Self> {
+        if saved.estimator() != "FastICA" {
+            return Err(Error::adapter("TypeError", format!("a saved {} state is no FastICA", saved.estimator())));
+        }
+        Ok(FastICA { inner: Estimator::restore_state(saved)? })
     }
 
     /// The devices its family has kernels for (the manifest's).
@@ -19764,11 +21177,12 @@ impl FactorAnalysisBuilder {
     /// Makes the estimator: the core's constructor checks run now, in Python's words; every other check runs
     /// at fit, as in Python.
     pub fn build(self) -> Result<FactorAnalysis> {
-        Ok(FactorAnalysis { inner: Estimator::make_static(c"FactorAnalysis", &self.params)? })
+        Ok(FactorAnalysis { inner: Estimator::make_static(c"FactorAnalysis", self.params)? })
     }
 }
 
 static M_FACTORANALYSIS__FIT: MethodCell = MethodCell::new(c"FactorAnalysis", c"fit");
+static M_FACTORANALYSIS__FIT_TRANSFORM: MethodCell = MethodCell::new(c"FactorAnalysis", c"fit_transform");
 static M_FACTORANALYSIS__TRANSFORM: MethodCell = MethodCell::new(c"FactorAnalysis", c"transform");
 static M_FACTORANALYSIS__SCORE_SAMPLES: MethodCell = MethodCell::new(c"FactorAnalysis", c"score_samples");
 static M_FACTORANALYSIS__SCORE: MethodCell = MethodCell::new(c"FactorAnalysis", c"score");
@@ -19782,6 +21196,11 @@ impl FactorAnalysis {
     /// `fit` of the Python class: `X` -> the estimator, fitted in place.
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>) -> Result<()> {
         self.inner.fit_spec(M_FACTORANALYSIS__FIT.get()?, x.into(), None, None)
+    }
+
+    /// `fit_transform` of the Python class: `X` -> `F32[n,c]`.
+    pub fn fit_transform<'a>(&mut self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
+        self.inner.fit_rows(M_FACTORANALYSIS__FIT_TRANSFORM.get()?, x.into(), None, None)
     }
 
     /// `transform` of the Python class: `X` -> `F32[n,c]`.
@@ -19849,6 +21268,20 @@ impl FactorAnalysis {
     /// The warnings the last fit left, in Python's words.
     pub fn warnings(&self) -> &[Warning] {
         self.inner.warnings()
+    }
+
+    /// The fitted state as plain data ([`Estimator::save_state`]).
+    pub fn save_state(&self) -> Result<SavedState> {
+        self.inner.save_state()
+    }
+
+    /// A fitted `FactorAnalysis` made again from a state it saved ([`Estimator::restore_state`]); a state of another
+    /// estimator is refused.
+    pub fn restore_state(saved: &SavedState) -> Result<Self> {
+        if saved.estimator() != "FactorAnalysis" {
+            return Err(Error::adapter("TypeError", format!("a saved {} state is no FactorAnalysis", saved.estimator())));
+        }
+        Ok(FactorAnalysis { inner: Estimator::restore_state(saved)? })
     }
 
     /// The devices its family has kernels for (the manifest's).
@@ -20032,11 +21465,12 @@ impl DictionaryLearningBuilder {
     /// Makes the estimator: the core's constructor checks run now, in Python's words; every other check runs
     /// at fit, as in Python.
     pub fn build(self) -> Result<DictionaryLearning> {
-        Ok(DictionaryLearning { inner: Estimator::make_static(c"DictionaryLearning", &self.params)? })
+        Ok(DictionaryLearning { inner: Estimator::make_static(c"DictionaryLearning", self.params)? })
     }
 }
 
 static M_DICTIONARYLEARNING__FIT: MethodCell = MethodCell::new(c"DictionaryLearning", c"fit");
+static M_DICTIONARYLEARNING__FIT_TRANSFORM: MethodCell = MethodCell::new(c"DictionaryLearning", c"fit_transform");
 static M_DICTIONARYLEARNING__TRANSFORM: MethodCell = MethodCell::new(c"DictionaryLearning", c"transform");
 static M_DICTIONARYLEARNING__INVERSE_TRANSFORM: MethodCell = MethodCell::new(c"DictionaryLearning", c"inverse_transform");
 
@@ -20049,6 +21483,11 @@ impl DictionaryLearning {
     /// `fit` of the Python class: `X` -> the estimator, fitted in place.
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>) -> Result<()> {
         self.inner.fit_spec(M_DICTIONARYLEARNING__FIT.get()?, x.into(), None, None)
+    }
+
+    /// `fit_transform` of the Python class: `X` -> `F32[n,c]`.
+    pub fn fit_transform<'a>(&mut self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
+        self.inner.fit_rows(M_DICTIONARYLEARNING__FIT_TRANSFORM.get()?, x.into(), None, None)
     }
 
     /// `transform` of the Python class: `X` -> `F32[n,c]`.
@@ -20106,6 +21545,20 @@ impl DictionaryLearning {
     /// The warnings the last fit left, in Python's words.
     pub fn warnings(&self) -> &[Warning] {
         self.inner.warnings()
+    }
+
+    /// The fitted state as plain data ([`Estimator::save_state`]).
+    pub fn save_state(&self) -> Result<SavedState> {
+        self.inner.save_state()
+    }
+
+    /// A fitted `DictionaryLearning` made again from a state it saved ([`Estimator::restore_state`]); a state of another
+    /// estimator is refused.
+    pub fn restore_state(saved: &SavedState) -> Result<Self> {
+        if saved.estimator() != "DictionaryLearning" {
+            return Err(Error::adapter("TypeError", format!("a saved {} state is no DictionaryLearning", saved.estimator())));
+        }
+        Ok(DictionaryLearning { inner: Estimator::restore_state(saved)? })
     }
 
     /// The devices its family has kernels for (the manifest's).
@@ -20301,11 +21754,12 @@ impl MiniBatchDictionaryLearningBuilder {
     /// Makes the estimator: the core's constructor checks run now, in Python's words; every other check runs
     /// at fit, as in Python.
     pub fn build(self) -> Result<MiniBatchDictionaryLearning> {
-        Ok(MiniBatchDictionaryLearning { inner: Estimator::make_static(c"MiniBatchDictionaryLearning", &self.params)? })
+        Ok(MiniBatchDictionaryLearning { inner: Estimator::make_static(c"MiniBatchDictionaryLearning", self.params)? })
     }
 }
 
 static M_MINIBATCHDICTIONARYLEARNING__FIT: MethodCell = MethodCell::new(c"MiniBatchDictionaryLearning", c"fit");
+static M_MINIBATCHDICTIONARYLEARNING__FIT_TRANSFORM: MethodCell = MethodCell::new(c"MiniBatchDictionaryLearning", c"fit_transform");
 static M_MINIBATCHDICTIONARYLEARNING__TRANSFORM: MethodCell = MethodCell::new(c"MiniBatchDictionaryLearning", c"transform");
 static M_MINIBATCHDICTIONARYLEARNING__INVERSE_TRANSFORM: MethodCell = MethodCell::new(c"MiniBatchDictionaryLearning", c"inverse_transform");
 
@@ -20318,6 +21772,11 @@ impl MiniBatchDictionaryLearning {
     /// `fit` of the Python class: `X` -> the estimator, fitted in place.
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>) -> Result<()> {
         self.inner.fit_spec(M_MINIBATCHDICTIONARYLEARNING__FIT.get()?, x.into(), None, None)
+    }
+
+    /// `fit_transform` of the Python class: `X` -> `F32[n,c]`.
+    pub fn fit_transform<'a>(&mut self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
+        self.inner.fit_rows(M_MINIBATCHDICTIONARYLEARNING__FIT_TRANSFORM.get()?, x.into(), None, None)
     }
 
     /// `transform` of the Python class: `X` -> `F32[n,c]`.
@@ -20375,6 +21834,20 @@ impl MiniBatchDictionaryLearning {
     /// The warnings the last fit left, in Python's words.
     pub fn warnings(&self) -> &[Warning] {
         self.inner.warnings()
+    }
+
+    /// The fitted state as plain data ([`Estimator::save_state`]).
+    pub fn save_state(&self) -> Result<SavedState> {
+        self.inner.save_state()
+    }
+
+    /// A fitted `MiniBatchDictionaryLearning` made again from a state it saved ([`Estimator::restore_state`]); a state of another
+    /// estimator is refused.
+    pub fn restore_state(saved: &SavedState) -> Result<Self> {
+        if saved.estimator() != "MiniBatchDictionaryLearning" {
+            return Err(Error::adapter("TypeError", format!("a saved {} state is no MiniBatchDictionaryLearning", saved.estimator())));
+        }
+        Ok(MiniBatchDictionaryLearning { inner: Estimator::restore_state(saved)? })
     }
 
     /// The devices its family has kernels for (the manifest's).
@@ -20502,11 +21975,12 @@ impl SparseCoderBuilder {
     /// Makes the estimator: the core's constructor checks run now, in Python's words; every other check runs
     /// at fit, as in Python.
     pub fn build(self) -> Result<SparseCoder> {
-        Ok(SparseCoder { inner: Estimator::make_static(c"SparseCoder", &self.params)? })
+        Ok(SparseCoder { inner: Estimator::make_static(c"SparseCoder", self.params)? })
     }
 }
 
 static M_SPARSECODER__FIT: MethodCell = MethodCell::new(c"SparseCoder", c"fit");
+static M_SPARSECODER__FIT_TRANSFORM: MethodCell = MethodCell::new(c"SparseCoder", c"fit_transform");
 static M_SPARSECODER__TRANSFORM: MethodCell = MethodCell::new(c"SparseCoder", c"transform");
 static M_SPARSECODER__INVERSE_TRANSFORM: MethodCell = MethodCell::new(c"SparseCoder", c"inverse_transform");
 
@@ -20519,6 +21993,11 @@ impl SparseCoder {
     /// `fit` of the Python class: `X` -> the estimator, fitted in place.
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>) -> Result<()> {
         self.inner.fit_spec(M_SPARSECODER__FIT.get()?, x.into(), None, None)
+    }
+
+    /// `fit_transform` of the Python class: `X` -> `F32[n,c]`.
+    pub fn fit_transform<'a>(&mut self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
+        self.inner.fit_rows(M_SPARSECODER__FIT_TRANSFORM.get()?, x.into(), None, None)
     }
 
     /// `transform` of the Python class: `X` -> `F32[n,c]`.
@@ -20571,6 +22050,20 @@ impl SparseCoder {
     /// The warnings the last fit left, in Python's words.
     pub fn warnings(&self) -> &[Warning] {
         self.inner.warnings()
+    }
+
+    /// The fitted state as plain data ([`Estimator::save_state`]).
+    pub fn save_state(&self) -> Result<SavedState> {
+        self.inner.save_state()
+    }
+
+    /// A fitted `SparseCoder` made again from a state it saved ([`Estimator::restore_state`]); a state of another
+    /// estimator is refused.
+    pub fn restore_state(saved: &SavedState) -> Result<Self> {
+        if saved.estimator() != "SparseCoder" {
+            return Err(Error::adapter("TypeError", format!("a saved {} state is no SparseCoder", saved.estimator())));
+        }
+        Ok(SparseCoder { inner: Estimator::restore_state(saved)? })
     }
 
     /// The devices its family has kernels for (the manifest's).
@@ -20716,11 +22209,12 @@ impl SparsePCABuilder {
     /// Makes the estimator: the core's constructor checks run now, in Python's words; every other check runs
     /// at fit, as in Python.
     pub fn build(self) -> Result<SparsePCA> {
-        Ok(SparsePCA { inner: Estimator::make_static(c"SparsePCA", &self.params)? })
+        Ok(SparsePCA { inner: Estimator::make_static(c"SparsePCA", self.params)? })
     }
 }
 
 static M_SPARSEPCA__FIT: MethodCell = MethodCell::new(c"SparsePCA", c"fit");
+static M_SPARSEPCA__FIT_TRANSFORM: MethodCell = MethodCell::new(c"SparsePCA", c"fit_transform");
 static M_SPARSEPCA__TRANSFORM: MethodCell = MethodCell::new(c"SparsePCA", c"transform");
 static M_SPARSEPCA__INVERSE_TRANSFORM: MethodCell = MethodCell::new(c"SparsePCA", c"inverse_transform");
 
@@ -20733,6 +22227,11 @@ impl SparsePCA {
     /// `fit` of the Python class: `X` -> the estimator, fitted in place.
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>) -> Result<()> {
         self.inner.fit_spec(M_SPARSEPCA__FIT.get()?, x.into(), None, None)
+    }
+
+    /// `fit_transform` of the Python class: `X` -> `F32[n,c]`.
+    pub fn fit_transform<'a>(&mut self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
+        self.inner.fit_rows(M_SPARSEPCA__FIT_TRANSFORM.get()?, x.into(), None, None)
     }
 
     /// `transform` of the Python class: `X` -> `F32[n,c]`.
@@ -20800,6 +22299,20 @@ impl SparsePCA {
     /// The warnings the last fit left, in Python's words.
     pub fn warnings(&self) -> &[Warning] {
         self.inner.warnings()
+    }
+
+    /// The fitted state as plain data ([`Estimator::save_state`]).
+    pub fn save_state(&self) -> Result<SavedState> {
+        self.inner.save_state()
+    }
+
+    /// A fitted `SparsePCA` made again from a state it saved ([`Estimator::restore_state`]); a state of another
+    /// estimator is refused.
+    pub fn restore_state(saved: &SavedState) -> Result<Self> {
+        if saved.estimator() != "SparsePCA" {
+            return Err(Error::adapter("TypeError", format!("a saved {} state is no SparsePCA", saved.estimator())));
+        }
+        Ok(SparsePCA { inner: Estimator::restore_state(saved)? })
     }
 
     /// The devices its family has kernels for (the manifest's).
@@ -20953,11 +22466,12 @@ impl MiniBatchSparsePCABuilder {
     /// Makes the estimator: the core's constructor checks run now, in Python's words; every other check runs
     /// at fit, as in Python.
     pub fn build(self) -> Result<MiniBatchSparsePCA> {
-        Ok(MiniBatchSparsePCA { inner: Estimator::make_static(c"MiniBatchSparsePCA", &self.params)? })
+        Ok(MiniBatchSparsePCA { inner: Estimator::make_static(c"MiniBatchSparsePCA", self.params)? })
     }
 }
 
 static M_MINIBATCHSPARSEPCA__FIT: MethodCell = MethodCell::new(c"MiniBatchSparsePCA", c"fit");
+static M_MINIBATCHSPARSEPCA__FIT_TRANSFORM: MethodCell = MethodCell::new(c"MiniBatchSparsePCA", c"fit_transform");
 static M_MINIBATCHSPARSEPCA__TRANSFORM: MethodCell = MethodCell::new(c"MiniBatchSparsePCA", c"transform");
 static M_MINIBATCHSPARSEPCA__INVERSE_TRANSFORM: MethodCell = MethodCell::new(c"MiniBatchSparsePCA", c"inverse_transform");
 
@@ -20970,6 +22484,11 @@ impl MiniBatchSparsePCA {
     /// `fit` of the Python class: `X` -> the estimator, fitted in place.
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>) -> Result<()> {
         self.inner.fit_spec(M_MINIBATCHSPARSEPCA__FIT.get()?, x.into(), None, None)
+    }
+
+    /// `fit_transform` of the Python class: `X` -> `F32[n,c]`.
+    pub fn fit_transform<'a>(&mut self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
+        self.inner.fit_rows(M_MINIBATCHSPARSEPCA__FIT_TRANSFORM.get()?, x.into(), None, None)
     }
 
     /// `transform` of the Python class: `X` -> `F32[n,c]`.
@@ -21032,6 +22551,20 @@ impl MiniBatchSparsePCA {
     /// The warnings the last fit left, in Python's words.
     pub fn warnings(&self) -> &[Warning] {
         self.inner.warnings()
+    }
+
+    /// The fitted state as plain data ([`Estimator::save_state`]).
+    pub fn save_state(&self) -> Result<SavedState> {
+        self.inner.save_state()
+    }
+
+    /// A fitted `MiniBatchSparsePCA` made again from a state it saved ([`Estimator::restore_state`]); a state of another
+    /// estimator is refused.
+    pub fn restore_state(saved: &SavedState) -> Result<Self> {
+        if saved.estimator() != "MiniBatchSparsePCA" {
+            return Err(Error::adapter("TypeError", format!("a saved {} state is no MiniBatchSparsePCA", saved.estimator())));
+        }
+        Ok(MiniBatchSparsePCA { inner: Estimator::restore_state(saved)? })
     }
 
     /// The devices its family has kernels for (the manifest's).
@@ -21135,7 +22668,7 @@ impl MinCovDetBuilder {
     /// Makes the estimator: the core's constructor checks run now, in Python's words; every other check runs
     /// at fit, as in Python.
     pub fn build(self) -> Result<MinCovDet> {
-        Ok(MinCovDet { inner: Estimator::make_static(c"MinCovDet", &self.params)? })
+        Ok(MinCovDet { inner: Estimator::make_static(c"MinCovDet", self.params)? })
     }
 }
 
@@ -21212,6 +22745,20 @@ impl MinCovDet {
     /// The warnings the last fit left, in Python's words.
     pub fn warnings(&self) -> &[Warning] {
         self.inner.warnings()
+    }
+
+    /// The fitted state as plain data ([`Estimator::save_state`]).
+    pub fn save_state(&self) -> Result<SavedState> {
+        self.inner.save_state()
+    }
+
+    /// A fitted `MinCovDet` made again from a state it saved ([`Estimator::restore_state`]); a state of another
+    /// estimator is refused.
+    pub fn restore_state(saved: &SavedState) -> Result<Self> {
+        if saved.estimator() != "MinCovDet" {
+            return Err(Error::adapter("TypeError", format!("a saved {} state is no MinCovDet", saved.estimator())));
+        }
+        Ok(MinCovDet { inner: Estimator::restore_state(saved)? })
     }
 
     /// The devices its family has kernels for (the manifest's).
@@ -21321,7 +22868,7 @@ impl EllipticEnvelopeBuilder {
     /// Makes the estimator: the core's constructor checks run now, in Python's words; every other check runs
     /// at fit, as in Python.
     pub fn build(self) -> Result<EllipticEnvelope> {
-        Ok(EllipticEnvelope { inner: Estimator::make_static(c"EllipticEnvelope", &self.params)? })
+        Ok(EllipticEnvelope { inner: Estimator::make_static(c"EllipticEnvelope", self.params)? })
     }
 }
 
@@ -21358,7 +22905,7 @@ impl EllipticEnvelope {
 
     /// `fit_predict` of the Python class: `X` -> `I32[n]`.
     pub fn fit_predict<'a>(&mut self, x: impl Into<View<'a>>) -> Result<Matrix<i32>> {
-        self.inner.fit_rows(M_ELLIPTICENVELOPE__FIT_PREDICT.get()?, x.into(), None, None, Width::One)
+        self.inner.fit_rows(M_ELLIPTICENVELOPE__FIT_PREDICT.get()?, x.into(), None, None)
     }
 
     /// `decision_function` of the Python class: `X` -> `F32[n,o]`.
@@ -21451,6 +22998,20 @@ impl EllipticEnvelope {
     /// The warnings the last fit left, in Python's words.
     pub fn warnings(&self) -> &[Warning] {
         self.inner.warnings()
+    }
+
+    /// The fitted state as plain data ([`Estimator::save_state`]).
+    pub fn save_state(&self) -> Result<SavedState> {
+        self.inner.save_state()
+    }
+
+    /// A fitted `EllipticEnvelope` made again from a state it saved ([`Estimator::restore_state`]); a state of another
+    /// estimator is refused.
+    pub fn restore_state(saved: &SavedState) -> Result<Self> {
+        if saved.estimator() != "EllipticEnvelope" {
+            return Err(Error::adapter("TypeError", format!("a saved {} state is no EllipticEnvelope", saved.estimator())));
+        }
+        Ok(EllipticEnvelope { inner: Estimator::restore_state(saved)? })
     }
 
     /// The devices its family has kernels for (the manifest's).
@@ -21626,12 +23187,13 @@ impl LatentDirichletAllocationBuilder {
     /// Makes the estimator: the core's constructor checks run now, in Python's words; every other check runs
     /// at fit, as in Python.
     pub fn build(self) -> Result<LatentDirichletAllocation> {
-        Ok(LatentDirichletAllocation { inner: Estimator::make_static(c"LatentDirichletAllocation", &self.params)? })
+        Ok(LatentDirichletAllocation { inner: Estimator::make_static(c"LatentDirichletAllocation", self.params)? })
     }
 }
 
 static M_LATENTDIRICHLETALLOCATION__FIT: MethodCell = MethodCell::new(c"LatentDirichletAllocation", c"fit");
 static M_LATENTDIRICHLETALLOCATION__TRANSFORM: MethodCell = MethodCell::new(c"LatentDirichletAllocation", c"transform");
+static M_LATENTDIRICHLETALLOCATION__FIT_TRANSFORM: MethodCell = MethodCell::new(c"LatentDirichletAllocation", c"fit_transform");
 static M_LATENTDIRICHLETALLOCATION__SCORE: MethodCell = MethodCell::new(c"LatentDirichletAllocation", c"score");
 
 impl LatentDirichletAllocation {
@@ -21656,6 +23218,11 @@ impl LatentDirichletAllocation {
     /// allocation.
     pub fn transform_into<'a, T: Element>(&self, x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> Result<()> {
         self.inner.call_into(M_LATENTDIRICHLETALLOCATION__TRANSFORM.get()?, x.into(), dst, None)
+    }
+
+    /// `fit_transform` of the Python class: `X` -> `F32[n,c]`.
+    pub fn fit_transform<'a>(&mut self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
+        self.inner.fit_rows(M_LATENTDIRICHLETALLOCATION__FIT_TRANSFORM.get()?, x.into(), None, None)
     }
 
     /// `score` of the Python class: `X` -> one number.
@@ -21712,6 +23279,20 @@ impl LatentDirichletAllocation {
     /// The warnings the last fit left, in Python's words.
     pub fn warnings(&self) -> &[Warning] {
         self.inner.warnings()
+    }
+
+    /// The fitted state as plain data ([`Estimator::save_state`]).
+    pub fn save_state(&self) -> Result<SavedState> {
+        self.inner.save_state()
+    }
+
+    /// A fitted `LatentDirichletAllocation` made again from a state it saved ([`Estimator::restore_state`]); a state of another
+    /// estimator is refused.
+    pub fn restore_state(saved: &SavedState) -> Result<Self> {
+        if saved.estimator() != "LatentDirichletAllocation" {
+            return Err(Error::adapter("TypeError", format!("a saved {} state is no LatentDirichletAllocation", saved.estimator())));
+        }
+        Ok(LatentDirichletAllocation { inner: Estimator::restore_state(saved)? })
     }
 
     /// The devices its family has kernels for (the manifest's).
@@ -21863,11 +23444,12 @@ impl IsomapBuilder {
     /// Makes the estimator: the core's constructor checks run now, in Python's words; every other check runs
     /// at fit, as in Python.
     pub fn build(self) -> Result<Isomap> {
-        Ok(Isomap { inner: Estimator::make_static(c"Isomap", &self.params)? })
+        Ok(Isomap { inner: Estimator::make_static(c"Isomap", self.params)? })
     }
 }
 
 static M_ISOMAP__FIT: MethodCell = MethodCell::new(c"Isomap", c"fit");
+static M_ISOMAP__FIT_TRANSFORM: MethodCell = MethodCell::new(c"Isomap", c"fit_transform");
 static M_ISOMAP__TRANSFORM: MethodCell = MethodCell::new(c"Isomap", c"transform");
 
 impl Isomap {
@@ -21879,6 +23461,11 @@ impl Isomap {
     /// `fit` of the Python class: `X` -> the estimator, fitted in place.
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>) -> Result<()> {
         self.inner.fit_spec(M_ISOMAP__FIT.get()?, x.into(), None, None)
+    }
+
+    /// `fit_transform` of the Python class: `X` -> `F32[n,c]`.
+    pub fn fit_transform<'a>(&mut self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
+        self.inner.fit_rows(M_ISOMAP__FIT_TRANSFORM.get()?, x.into(), None, None)
     }
 
     /// `transform` of the Python class: `X` -> `F32[n,c]`.
@@ -21923,6 +23510,20 @@ impl Isomap {
     /// The warnings the last fit left, in Python's words.
     pub fn warnings(&self) -> &[Warning] {
         self.inner.warnings()
+    }
+
+    /// The fitted state as plain data ([`Estimator::save_state`]).
+    pub fn save_state(&self) -> Result<SavedState> {
+        self.inner.save_state()
+    }
+
+    /// A fitted `Isomap` made again from a state it saved ([`Estimator::restore_state`]); a state of another
+    /// estimator is refused.
+    pub fn restore_state(saved: &SavedState) -> Result<Self> {
+        if saved.estimator() != "Isomap" {
+            return Err(Error::adapter("TypeError", format!("a saved {} state is no Isomap", saved.estimator())));
+        }
+        Ok(Isomap { inner: Estimator::restore_state(saved)? })
     }
 
     /// The devices its family has kernels for (the manifest's).
@@ -22074,11 +23675,12 @@ impl LocallyLinearEmbeddingBuilder {
     /// Makes the estimator: the core's constructor checks run now, in Python's words; every other check runs
     /// at fit, as in Python.
     pub fn build(self) -> Result<LocallyLinearEmbedding> {
-        Ok(LocallyLinearEmbedding { inner: Estimator::make_static(c"LocallyLinearEmbedding", &self.params)? })
+        Ok(LocallyLinearEmbedding { inner: Estimator::make_static(c"LocallyLinearEmbedding", self.params)? })
     }
 }
 
 static M_LOCALLYLINEAREMBEDDING__FIT: MethodCell = MethodCell::new(c"LocallyLinearEmbedding", c"fit");
+static M_LOCALLYLINEAREMBEDDING__FIT_TRANSFORM: MethodCell = MethodCell::new(c"LocallyLinearEmbedding", c"fit_transform");
 static M_LOCALLYLINEAREMBEDDING__TRANSFORM: MethodCell = MethodCell::new(c"LocallyLinearEmbedding", c"transform");
 
 impl LocallyLinearEmbedding {
@@ -22090,6 +23692,11 @@ impl LocallyLinearEmbedding {
     /// `fit` of the Python class: `X` -> the estimator, fitted in place.
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>) -> Result<()> {
         self.inner.fit_spec(M_LOCALLYLINEAREMBEDDING__FIT.get()?, x.into(), None, None)
+    }
+
+    /// `fit_transform` of the Python class: `X` -> `F32[n,c]`.
+    pub fn fit_transform<'a>(&mut self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
+        self.inner.fit_rows(M_LOCALLYLINEAREMBEDDING__FIT_TRANSFORM.get()?, x.into(), None, None)
     }
 
     /// `transform` of the Python class: `X` -> `F32[n,c]`.
@@ -22129,6 +23736,20 @@ impl LocallyLinearEmbedding {
     /// The warnings the last fit left, in Python's words.
     pub fn warnings(&self) -> &[Warning] {
         self.inner.warnings()
+    }
+
+    /// The fitted state as plain data ([`Estimator::save_state`]).
+    pub fn save_state(&self) -> Result<SavedState> {
+        self.inner.save_state()
+    }
+
+    /// A fitted `LocallyLinearEmbedding` made again from a state it saved ([`Estimator::restore_state`]); a state of another
+    /// estimator is refused.
+    pub fn restore_state(saved: &SavedState) -> Result<Self> {
+        if saved.estimator() != "LocallyLinearEmbedding" {
+            return Err(Error::adapter("TypeError", format!("a saved {} state is no LocallyLinearEmbedding", saved.estimator())));
+        }
+        Ok(LocallyLinearEmbedding { inner: Estimator::restore_state(saved)? })
     }
 
     /// The devices its family has kernels for (the manifest's).
@@ -22280,11 +23901,12 @@ impl MDSBuilder {
     /// Makes the estimator: the core's constructor checks run now, in Python's words; every other check runs
     /// at fit, as in Python.
     pub fn build(self) -> Result<MDS> {
-        Ok(MDS { inner: Estimator::make_static(c"MDS", &self.params)? })
+        Ok(MDS { inner: Estimator::make_static(c"MDS", self.params)? })
     }
 }
 
 static M_MDS__FIT: MethodCell = MethodCell::new(c"MDS", c"fit");
+static M_MDS__FIT_TRANSFORM: MethodCell = MethodCell::new(c"MDS", c"fit_transform");
 
 impl MDS {
     /// A builder with every parameter at the Python class's default.
@@ -22295,6 +23917,11 @@ impl MDS {
     /// `fit` of the Python class: `X` -> the estimator, fitted in place.
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>) -> Result<()> {
         self.inner.fit_spec(M_MDS__FIT.get()?, x.into(), None, None)
+    }
+
+    /// `fit_transform` of the Python class: `X` -> `F32[n,c]`.
+    pub fn fit_transform<'a>(&mut self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
+        self.inner.fit_rows(M_MDS__FIT_TRANSFORM.get()?, x.into(), None, None)
     }
 
     /// Pairwise dissimilarities of the training rows (`[n,n]`, F32).
@@ -22326,6 +23953,20 @@ impl MDS {
     /// The warnings the last fit left, in Python's words.
     pub fn warnings(&self) -> &[Warning] {
         self.inner.warnings()
+    }
+
+    /// The fitted state as plain data ([`Estimator::save_state`]).
+    pub fn save_state(&self) -> Result<SavedState> {
+        self.inner.save_state()
+    }
+
+    /// A fitted `MDS` made again from a state it saved ([`Estimator::restore_state`]); a state of another
+    /// estimator is refused.
+    pub fn restore_state(saved: &SavedState) -> Result<Self> {
+        if saved.estimator() != "MDS" {
+            return Err(Error::adapter("TypeError", format!("a saved {} state is no MDS", saved.estimator())));
+        }
+        Ok(MDS { inner: Estimator::restore_state(saved)? })
     }
 
     /// The devices its family has kernels for (the manifest's).
@@ -22423,11 +24064,12 @@ impl ClassicalMDSBuilder {
     /// Makes the estimator: the core's constructor checks run now, in Python's words; every other check runs
     /// at fit, as in Python.
     pub fn build(self) -> Result<ClassicalMDS> {
-        Ok(ClassicalMDS { inner: Estimator::make_static(c"ClassicalMDS", &self.params)? })
+        Ok(ClassicalMDS { inner: Estimator::make_static(c"ClassicalMDS", self.params)? })
     }
 }
 
 static M_CLASSICALMDS__FIT: MethodCell = MethodCell::new(c"ClassicalMDS", c"fit");
+static M_CLASSICALMDS__FIT_TRANSFORM: MethodCell = MethodCell::new(c"ClassicalMDS", c"fit_transform");
 
 impl ClassicalMDS {
     /// A builder with every parameter at the Python class's default.
@@ -22438,6 +24080,11 @@ impl ClassicalMDS {
     /// `fit` of the Python class: `X` -> the estimator, fitted in place.
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>) -> Result<()> {
         self.inner.fit_spec(M_CLASSICALMDS__FIT.get()?, x.into(), None, None)
+    }
+
+    /// `fit_transform` of the Python class: `X` -> `F32[n,c]`.
+    pub fn fit_transform<'a>(&mut self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
+        self.inner.fit_rows(M_CLASSICALMDS__FIT_TRANSFORM.get()?, x.into(), None, None)
     }
 
     /// Pairwise dissimilarities of the training rows (`[n,n]`, F32).
@@ -22469,6 +24116,20 @@ impl ClassicalMDS {
     /// The warnings the last fit left, in Python's words.
     pub fn warnings(&self) -> &[Warning] {
         self.inner.warnings()
+    }
+
+    /// The fitted state as plain data ([`Estimator::save_state`]).
+    pub fn save_state(&self) -> Result<SavedState> {
+        self.inner.save_state()
+    }
+
+    /// A fitted `ClassicalMDS` made again from a state it saved ([`Estimator::restore_state`]); a state of another
+    /// estimator is refused.
+    pub fn restore_state(saved: &SavedState) -> Result<Self> {
+        if saved.estimator() != "ClassicalMDS" {
+            return Err(Error::adapter("TypeError", format!("a saved {} state is no ClassicalMDS", saved.estimator())));
+        }
+        Ok(ClassicalMDS { inner: Estimator::restore_state(saved)? })
     }
 
     /// The devices its family has kernels for (the manifest's).
@@ -22596,7 +24257,7 @@ impl AlternatingLeastSquaresBuilder {
     /// Makes the estimator: the core's constructor checks run now, in Python's words; every other check runs
     /// at fit, as in Python.
     pub fn build(self) -> Result<AlternatingLeastSquares> {
-        Ok(AlternatingLeastSquares { inner: Estimator::make_static(c"AlternatingLeastSquares", &self.params)? })
+        Ok(AlternatingLeastSquares { inner: Estimator::make_static(c"AlternatingLeastSquares", self.params)? })
     }
 }
 
@@ -22642,6 +24303,20 @@ impl AlternatingLeastSquares {
     /// The warnings the last fit left, in Python's words.
     pub fn warnings(&self) -> &[Warning] {
         self.inner.warnings()
+    }
+
+    /// The fitted state as plain data ([`Estimator::save_state`]).
+    pub fn save_state(&self) -> Result<SavedState> {
+        self.inner.save_state()
+    }
+
+    /// A fitted `AlternatingLeastSquares` made again from a state it saved ([`Estimator::restore_state`]); a state of another
+    /// estimator is refused.
+    pub fn restore_state(saved: &SavedState) -> Result<Self> {
+        if saved.estimator() != "AlternatingLeastSquares" {
+            return Err(Error::adapter("TypeError", format!("a saved {} state is no AlternatingLeastSquares", saved.estimator())));
+        }
+        Ok(AlternatingLeastSquares { inner: Estimator::restore_state(saved)? })
     }
 
     /// The devices its family has kernels for (the manifest's).
@@ -22763,7 +24438,7 @@ impl PoissonRegressorBuilder {
     /// Makes the estimator: the core's constructor checks run now, in Python's words; every other check runs
     /// at fit, as in Python.
     pub fn build(self) -> Result<PoissonRegressor> {
-        Ok(PoissonRegressor { inner: Estimator::make_static(c"PoissonRegressor", &self.params)? })
+        Ok(PoissonRegressor { inner: Estimator::make_static(c"PoissonRegressor", self.params)? })
     }
 }
 
@@ -22836,6 +24511,20 @@ impl PoissonRegressor {
     /// The warnings the last fit left, in Python's words.
     pub fn warnings(&self) -> &[Warning] {
         self.inner.warnings()
+    }
+
+    /// The fitted state as plain data ([`Estimator::save_state`]).
+    pub fn save_state(&self) -> Result<SavedState> {
+        self.inner.save_state()
+    }
+
+    /// A fitted `PoissonRegressor` made again from a state it saved ([`Estimator::restore_state`]); a state of another
+    /// estimator is refused.
+    pub fn restore_state(saved: &SavedState) -> Result<Self> {
+        if saved.estimator() != "PoissonRegressor" {
+            return Err(Error::adapter("TypeError", format!("a saved {} state is no PoissonRegressor", saved.estimator())));
+        }
+        Ok(PoissonRegressor { inner: Estimator::restore_state(saved)? })
     }
 
     /// The devices its family has kernels for (the manifest's).
@@ -22957,7 +24646,7 @@ impl GammaRegressorBuilder {
     /// Makes the estimator: the core's constructor checks run now, in Python's words; every other check runs
     /// at fit, as in Python.
     pub fn build(self) -> Result<GammaRegressor> {
-        Ok(GammaRegressor { inner: Estimator::make_static(c"GammaRegressor", &self.params)? })
+        Ok(GammaRegressor { inner: Estimator::make_static(c"GammaRegressor", self.params)? })
     }
 }
 
@@ -23030,6 +24719,20 @@ impl GammaRegressor {
     /// The warnings the last fit left, in Python's words.
     pub fn warnings(&self) -> &[Warning] {
         self.inner.warnings()
+    }
+
+    /// The fitted state as plain data ([`Estimator::save_state`]).
+    pub fn save_state(&self) -> Result<SavedState> {
+        self.inner.save_state()
+    }
+
+    /// A fitted `GammaRegressor` made again from a state it saved ([`Estimator::restore_state`]); a state of another
+    /// estimator is refused.
+    pub fn restore_state(saved: &SavedState) -> Result<Self> {
+        if saved.estimator() != "GammaRegressor" {
+            return Err(Error::adapter("TypeError", format!("a saved {} state is no GammaRegressor", saved.estimator())));
+        }
+        Ok(GammaRegressor { inner: Estimator::restore_state(saved)? })
     }
 
     /// The devices its family has kernels for (the manifest's).
@@ -23163,7 +24866,7 @@ impl TweedieRegressorBuilder {
     /// Makes the estimator: the core's constructor checks run now, in Python's words; every other check runs
     /// at fit, as in Python.
     pub fn build(self) -> Result<TweedieRegressor> {
-        Ok(TweedieRegressor { inner: Estimator::make_static(c"TweedieRegressor", &self.params)? })
+        Ok(TweedieRegressor { inner: Estimator::make_static(c"TweedieRegressor", self.params)? })
     }
 }
 
@@ -23236,6 +24939,20 @@ impl TweedieRegressor {
     /// The warnings the last fit left, in Python's words.
     pub fn warnings(&self) -> &[Warning] {
         self.inner.warnings()
+    }
+
+    /// The fitted state as plain data ([`Estimator::save_state`]).
+    pub fn save_state(&self) -> Result<SavedState> {
+        self.inner.save_state()
+    }
+
+    /// A fitted `TweedieRegressor` made again from a state it saved ([`Estimator::restore_state`]); a state of another
+    /// estimator is refused.
+    pub fn restore_state(saved: &SavedState) -> Result<Self> {
+        if saved.estimator() != "TweedieRegressor" {
+            return Err(Error::adapter("TypeError", format!("a saved {} state is no TweedieRegressor", saved.estimator())));
+        }
+        Ok(TweedieRegressor { inner: Estimator::restore_state(saved)? })
     }
 
     /// The devices its family has kernels for (the manifest's).
@@ -23351,7 +25068,7 @@ impl HuberRegressorBuilder {
     /// Makes the estimator: the core's constructor checks run now, in Python's words; every other check runs
     /// at fit, as in Python.
     pub fn build(self) -> Result<HuberRegressor> {
-        Ok(HuberRegressor { inner: Estimator::make_static(c"HuberRegressor", &self.params)? })
+        Ok(HuberRegressor { inner: Estimator::make_static(c"HuberRegressor", self.params)? })
     }
 }
 
@@ -23434,6 +25151,20 @@ impl HuberRegressor {
     /// The warnings the last fit left, in Python's words.
     pub fn warnings(&self) -> &[Warning] {
         self.inner.warnings()
+    }
+
+    /// The fitted state as plain data ([`Estimator::save_state`]).
+    pub fn save_state(&self) -> Result<SavedState> {
+        self.inner.save_state()
+    }
+
+    /// A fitted `HuberRegressor` made again from a state it saved ([`Estimator::restore_state`]); a state of another
+    /// estimator is refused.
+    pub fn restore_state(saved: &SavedState) -> Result<Self> {
+        if saved.estimator() != "HuberRegressor" {
+            return Err(Error::adapter("TypeError", format!("a saved {} state is no HuberRegressor", saved.estimator())));
+        }
+        Ok(HuberRegressor { inner: Estimator::restore_state(saved)? })
     }
 
     /// The devices its family has kernels for (the manifest's).
@@ -23585,7 +25316,7 @@ impl BayesianRidgeBuilder {
     /// Makes the estimator: the core's constructor checks run now, in Python's words; every other check runs
     /// at fit, as in Python.
     pub fn build(self) -> Result<BayesianRidge> {
-        Ok(BayesianRidge { inner: Estimator::make_static(c"BayesianRidge", &self.params)? })
+        Ok(BayesianRidge { inner: Estimator::make_static(c"BayesianRidge", self.params)? })
     }
 }
 
@@ -23673,6 +25404,20 @@ impl BayesianRidge {
     /// The warnings the last fit left, in Python's words.
     pub fn warnings(&self) -> &[Warning] {
         self.inner.warnings()
+    }
+
+    /// The fitted state as plain data ([`Estimator::save_state`]).
+    pub fn save_state(&self) -> Result<SavedState> {
+        self.inner.save_state()
+    }
+
+    /// A fitted `BayesianRidge` made again from a state it saved ([`Estimator::restore_state`]); a state of another
+    /// estimator is refused.
+    pub fn restore_state(saved: &SavedState) -> Result<Self> {
+        if saved.estimator() != "BayesianRidge" {
+            return Err(Error::adapter("TypeError", format!("a saved {} state is no BayesianRidge", saved.estimator())));
+        }
+        Ok(BayesianRidge { inner: Estimator::restore_state(saved)? })
     }
 
     /// The devices its family has kernels for (the manifest's).
@@ -23818,7 +25563,7 @@ impl ARDRegressionBuilder {
     /// Makes the estimator: the core's constructor checks run now, in Python's words; every other check runs
     /// at fit, as in Python.
     pub fn build(self) -> Result<ARDRegression> {
-        Ok(ARDRegression { inner: Estimator::make_static(c"ARDRegression", &self.params)? })
+        Ok(ARDRegression { inner: Estimator::make_static(c"ARDRegression", self.params)? })
     }
 }
 
@@ -23904,6 +25649,20 @@ impl ARDRegression {
     /// The warnings the last fit left, in Python's words.
     pub fn warnings(&self) -> &[Warning] {
         self.inner.warnings()
+    }
+
+    /// The fitted state as plain data ([`Estimator::save_state`]).
+    pub fn save_state(&self) -> Result<SavedState> {
+        self.inner.save_state()
+    }
+
+    /// A fitted `ARDRegression` made again from a state it saved ([`Estimator::restore_state`]); a state of another
+    /// estimator is refused.
+    pub fn restore_state(saved: &SavedState) -> Result<Self> {
+        if saved.estimator() != "ARDRegression" {
+            return Err(Error::adapter("TypeError", format!("a saved {} state is no ARDRegression", saved.estimator())));
+        }
+        Ok(ARDRegression { inner: Estimator::restore_state(saved)? })
     }
 
     /// The devices its family has kernels for (the manifest's).
@@ -24037,7 +25796,7 @@ impl LarsBuilder {
     /// Makes the estimator: the core's constructor checks run now, in Python's words; every other check runs
     /// at fit, as in Python.
     pub fn build(self) -> Result<Lars> {
-        Ok(Lars { inner: Estimator::make_static(c"Lars", &self.params)? })
+        Ok(Lars { inner: Estimator::make_static(c"Lars", self.params)? })
     }
 }
 
@@ -24113,6 +25872,20 @@ impl Lars {
     /// The warnings the last fit left, in Python's words.
     pub fn warnings(&self) -> &[Warning] {
         self.inner.warnings()
+    }
+
+    /// The fitted state as plain data ([`Estimator::save_state`]).
+    pub fn save_state(&self) -> Result<SavedState> {
+        self.inner.save_state()
+    }
+
+    /// A fitted `Lars` made again from a state it saved ([`Estimator::restore_state`]); a state of another
+    /// estimator is refused.
+    pub fn restore_state(saved: &SavedState) -> Result<Self> {
+        if saved.estimator() != "Lars" {
+            return Err(Error::adapter("TypeError", format!("a saved {} state is no Lars", saved.estimator())));
+        }
+        Ok(Lars { inner: Estimator::restore_state(saved)? })
     }
 
     /// The devices its family has kernels for (the manifest's).
@@ -24258,7 +26031,7 @@ impl LassoLarsBuilder {
     /// Makes the estimator: the core's constructor checks run now, in Python's words; every other check runs
     /// at fit, as in Python.
     pub fn build(self) -> Result<LassoLars> {
-        Ok(LassoLars { inner: Estimator::make_static(c"LassoLars", &self.params)? })
+        Ok(LassoLars { inner: Estimator::make_static(c"LassoLars", self.params)? })
     }
 }
 
@@ -24334,6 +26107,20 @@ impl LassoLars {
     /// The warnings the last fit left, in Python's words.
     pub fn warnings(&self) -> &[Warning] {
         self.inner.warnings()
+    }
+
+    /// The fitted state as plain data ([`Estimator::save_state`]).
+    pub fn save_state(&self) -> Result<SavedState> {
+        self.inner.save_state()
+    }
+
+    /// A fitted `LassoLars` made again from a state it saved ([`Estimator::restore_state`]); a state of another
+    /// estimator is refused.
+    pub fn restore_state(saved: &SavedState) -> Result<Self> {
+        if saved.estimator() != "LassoLars" {
+            return Err(Error::adapter("TypeError", format!("a saved {} state is no LassoLars", saved.estimator())));
+        }
+        Ok(LassoLars { inner: Estimator::restore_state(saved)? })
     }
 
     /// The devices its family has kernels for (the manifest's).
@@ -24455,7 +26242,7 @@ impl QuantileRegressorBuilder {
     /// Makes the estimator: the core's constructor checks run now, in Python's words; every other check runs
     /// at fit, as in Python.
     pub fn build(self) -> Result<QuantileRegressor> {
-        Ok(QuantileRegressor { inner: Estimator::make_static(c"QuantileRegressor", &self.params)? })
+        Ok(QuantileRegressor { inner: Estimator::make_static(c"QuantileRegressor", self.params)? })
     }
 }
 
@@ -24528,6 +26315,20 @@ impl QuantileRegressor {
     /// The warnings the last fit left, in Python's words.
     pub fn warnings(&self) -> &[Warning] {
         self.inner.warnings()
+    }
+
+    /// The fitted state as plain data ([`Estimator::save_state`]).
+    pub fn save_state(&self) -> Result<SavedState> {
+        self.inner.save_state()
+    }
+
+    /// A fitted `QuantileRegressor` made again from a state it saved ([`Estimator::restore_state`]); a state of another
+    /// estimator is refused.
+    pub fn restore_state(saved: &SavedState) -> Result<Self> {
+        if saved.estimator() != "QuantileRegressor" {
+            return Err(Error::adapter("TypeError", format!("a saved {} state is no QuantileRegressor", saved.estimator())));
+        }
+        Ok(QuantileRegressor { inner: Estimator::restore_state(saved)? })
     }
 
     /// The devices its family has kernels for (the manifest's).
@@ -24661,7 +26462,7 @@ impl RidgeClassifierBuilder {
     /// Makes the estimator: the core's constructor checks run now, in Python's words; every other check runs
     /// at fit, as in Python.
     pub fn build(self) -> Result<RidgeClassifier> {
-        Ok(RidgeClassifier { inner: Estimator::make_static(c"RidgeClassifier", &self.params)? })
+        Ok(RidgeClassifier { inner: Estimator::make_static(c"RidgeClassifier", self.params)? })
     }
 }
 
@@ -24740,6 +26541,20 @@ impl RidgeClassifier {
     /// The warnings the last fit left, in Python's words.
     pub fn warnings(&self) -> &[Warning] {
         self.inner.warnings()
+    }
+
+    /// The fitted state as plain data ([`Estimator::save_state`]).
+    pub fn save_state(&self) -> Result<SavedState> {
+        self.inner.save_state()
+    }
+
+    /// A fitted `RidgeClassifier` made again from a state it saved ([`Estimator::restore_state`]); a state of another
+    /// estimator is refused.
+    pub fn restore_state(saved: &SavedState) -> Result<Self> {
+        if saved.estimator() != "RidgeClassifier" {
+            return Err(Error::adapter("TypeError", format!("a saved {} state is no RidgeClassifier", saved.estimator())));
+        }
+        Ok(RidgeClassifier { inner: Estimator::restore_state(saved)? })
     }
 
     /// The devices its family has kernels for (the manifest's).
@@ -24861,7 +26676,7 @@ impl RidgeCVBuilder {
     /// Makes the estimator: the core's constructor checks run now, in Python's words; every other check runs
     /// at fit, as in Python.
     pub fn build(self) -> Result<RidgeCV> {
-        Ok(RidgeCV { inner: Estimator::make_static(c"RidgeCV", &self.params)? })
+        Ok(RidgeCV { inner: Estimator::make_static(c"RidgeCV", self.params)? })
     }
 }
 
@@ -24944,6 +26759,20 @@ impl RidgeCV {
     /// The warnings the last fit left, in Python's words.
     pub fn warnings(&self) -> &[Warning] {
         self.inner.warnings()
+    }
+
+    /// The fitted state as plain data ([`Estimator::save_state`]).
+    pub fn save_state(&self) -> Result<SavedState> {
+        self.inner.save_state()
+    }
+
+    /// A fitted `RidgeCV` made again from a state it saved ([`Estimator::restore_state`]); a state of another
+    /// estimator is refused.
+    pub fn restore_state(saved: &SavedState) -> Result<Self> {
+        if saved.estimator() != "RidgeCV" {
+            return Err(Error::adapter("TypeError", format!("a saved {} state is no RidgeCV", saved.estimator())));
+        }
+        Ok(RidgeCV { inner: Estimator::restore_state(saved)? })
     }
 
     /// The devices its family has kernels for (the manifest's).
@@ -25107,7 +26936,7 @@ impl LassoCVBuilder {
     /// Makes the estimator: the core's constructor checks run now, in Python's words; every other check runs
     /// at fit, as in Python.
     pub fn build(self) -> Result<LassoCV> {
-        Ok(LassoCV { inner: Estimator::make_static(c"LassoCV", &self.params)? })
+        Ok(LassoCV { inner: Estimator::make_static(c"LassoCV", self.params)? })
     }
 }
 
@@ -25195,6 +27024,20 @@ impl LassoCV {
     /// The warnings the last fit left, in Python's words.
     pub fn warnings(&self) -> &[Warning] {
         self.inner.warnings()
+    }
+
+    /// The fitted state as plain data ([`Estimator::save_state`]).
+    pub fn save_state(&self) -> Result<SavedState> {
+        self.inner.save_state()
+    }
+
+    /// A fitted `LassoCV` made again from a state it saved ([`Estimator::restore_state`]); a state of another
+    /// estimator is refused.
+    pub fn restore_state(saved: &SavedState) -> Result<Self> {
+        if saved.estimator() != "LassoCV" {
+            return Err(Error::adapter("TypeError", format!("a saved {} state is no LassoCV", saved.estimator())));
+        }
+        Ok(LassoCV { inner: Estimator::restore_state(saved)? })
     }
 
     /// The devices its family has kernels for (the manifest's).
@@ -25364,7 +27207,7 @@ impl ElasticNetCVBuilder {
     /// Makes the estimator: the core's constructor checks run now, in Python's words; every other check runs
     /// at fit, as in Python.
     pub fn build(self) -> Result<ElasticNetCV> {
-        Ok(ElasticNetCV { inner: Estimator::make_static(c"ElasticNetCV", &self.params)? })
+        Ok(ElasticNetCV { inner: Estimator::make_static(c"ElasticNetCV", self.params)? })
     }
 }
 
@@ -25457,6 +27300,20 @@ impl ElasticNetCV {
     /// The warnings the last fit left, in Python's words.
     pub fn warnings(&self) -> &[Warning] {
         self.inner.warnings()
+    }
+
+    /// The fitted state as plain data ([`Estimator::save_state`]).
+    pub fn save_state(&self) -> Result<SavedState> {
+        self.inner.save_state()
+    }
+
+    /// A fitted `ElasticNetCV` made again from a state it saved ([`Estimator::restore_state`]); a state of another
+    /// estimator is refused.
+    pub fn restore_state(saved: &SavedState) -> Result<Self> {
+        if saved.estimator() != "ElasticNetCV" {
+            return Err(Error::adapter("TypeError", format!("a saved {} state is no ElasticNetCV", saved.estimator())));
+        }
+        Ok(ElasticNetCV { inner: Estimator::restore_state(saved)? })
     }
 
     /// The devices its family has kernels for (the manifest's).
@@ -25632,7 +27489,7 @@ impl LogisticRegressionCVBuilder {
     /// Makes the estimator: the core's constructor checks run now, in Python's words; every other check runs
     /// at fit, as in Python.
     pub fn build(self) -> Result<LogisticRegressionCV> {
-        Ok(LogisticRegressionCV { inner: Estimator::make_static(c"LogisticRegressionCV", &self.params)? })
+        Ok(LogisticRegressionCV { inner: Estimator::make_static(c"LogisticRegressionCV", self.params)? })
     }
 }
 
@@ -25742,6 +27599,20 @@ impl LogisticRegressionCV {
         self.inner.warnings()
     }
 
+    /// The fitted state as plain data ([`Estimator::save_state`]).
+    pub fn save_state(&self) -> Result<SavedState> {
+        self.inner.save_state()
+    }
+
+    /// A fitted `LogisticRegressionCV` made again from a state it saved ([`Estimator::restore_state`]); a state of another
+    /// estimator is refused.
+    pub fn restore_state(saved: &SavedState) -> Result<Self> {
+        if saved.estimator() != "LogisticRegressionCV" {
+            return Err(Error::adapter("TypeError", format!("a saved {} state is no LogisticRegressionCV", saved.estimator())));
+        }
+        Ok(LogisticRegressionCV { inner: Estimator::restore_state(saved)? })
+    }
+
     /// The devices its family has kernels for (the manifest's).
     pub fn devices() -> &'static [&'static str] {
         &["cpu", "gpu"]
@@ -25837,7 +27708,7 @@ impl IsotonicRegressionBuilder {
     /// Makes the estimator: the core's constructor checks run now, in Python's words; every other check runs
     /// at fit, as in Python.
     pub fn build(self) -> Result<IsotonicRegression> {
-        Ok(IsotonicRegression { inner: Estimator::make_static(c"IsotonicRegression", &self.params)? })
+        Ok(IsotonicRegression { inner: Estimator::make_static(c"IsotonicRegression", self.params)? })
     }
 }
 
@@ -25893,14 +27764,14 @@ impl IsotonicRegression {
 
     /// `fit_transform` of the Python class: `X`, `y`, `sample_weight` (optional) -> `F32[n]`.
     pub fn fit_transform<'a>(&mut self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<Matrix<f32>> {
-        self.inner.fit_rows(M_ISOTONICREGRESSION__FIT_TRANSFORM.get()?, x.into(), Some(y.into()), None, Width::One)
+        self.inner.fit_rows(M_ISOTONICREGRESSION__FIT_TRANSFORM.get()?, x.into(), Some(y.into()), None)
     }
 
     /// `fit_transform` of the Python class: `X`, `y`, `sample_weight` (optional) -> `F32[n]`.
     ///
     /// With [`Options`]: the sample weights.
     pub fn fit_transform_with<'a>(&mut self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>, options: &Options<'a>) -> Result<Matrix<f32>> {
-        self.inner.fit_rows(M_ISOTONICREGRESSION__FIT_TRANSFORM.get()?, x.into(), Some(y.into()), Some(options), Width::One)
+        self.inner.fit_rows(M_ISOTONICREGRESSION__FIT_TRANSFORM.get()?, x.into(), Some(y.into()), Some(options))
     }
 
     /// `score` of the Python class: `X`, `y`, `sample_weight` (optional) -> one number.
@@ -25954,6 +27825,20 @@ impl IsotonicRegression {
     /// The warnings the last fit left, in Python's words.
     pub fn warnings(&self) -> &[Warning] {
         self.inner.warnings()
+    }
+
+    /// The fitted state as plain data ([`Estimator::save_state`]).
+    pub fn save_state(&self) -> Result<SavedState> {
+        self.inner.save_state()
+    }
+
+    /// A fitted `IsotonicRegression` made again from a state it saved ([`Estimator::restore_state`]); a state of another
+    /// estimator is refused.
+    pub fn restore_state(saved: &SavedState) -> Result<Self> {
+        if saved.estimator() != "IsotonicRegression" {
+            return Err(Error::adapter("TypeError", format!("a saved {} state is no IsotonicRegression", saved.estimator())));
+        }
+        Ok(IsotonicRegression { inner: Estimator::restore_state(saved)? })
     }
 
     /// The devices its family has kernels for (the manifest's).
@@ -26045,7 +27930,7 @@ impl NearestCentroidBuilder {
     /// Makes the estimator: the core's constructor checks run now, in Python's words; every other check runs
     /// at fit, as in Python.
     pub fn build(self) -> Result<NearestCentroid> {
-        Ok(NearestCentroid { inner: Estimator::make_static(c"NearestCentroid", &self.params)? })
+        Ok(NearestCentroid { inner: Estimator::make_static(c"NearestCentroid", self.params)? })
     }
 }
 
@@ -26148,6 +28033,20 @@ impl NearestCentroid {
     /// The warnings the last fit left, in Python's words.
     pub fn warnings(&self) -> &[Warning] {
         self.inner.warnings()
+    }
+
+    /// The fitted state as plain data ([`Estimator::save_state`]).
+    pub fn save_state(&self) -> Result<SavedState> {
+        self.inner.save_state()
+    }
+
+    /// A fitted `NearestCentroid` made again from a state it saved ([`Estimator::restore_state`]); a state of another
+    /// estimator is refused.
+    pub fn restore_state(saved: &SavedState) -> Result<Self> {
+        if saved.estimator() != "NearestCentroid" {
+            return Err(Error::adapter("TypeError", format!("a saved {} state is no NearestCentroid", saved.estimator())));
+        }
+        Ok(NearestCentroid { inner: Estimator::restore_state(saved)? })
     }
 
     /// The devices its family has kernels for (the manifest's).
@@ -26275,7 +28174,7 @@ impl LocalOutlierFactorBuilder {
     /// Makes the estimator: the core's constructor checks run now, in Python's words; every other check runs
     /// at fit, as in Python.
     pub fn build(self) -> Result<LocalOutlierFactor> {
-        Ok(LocalOutlierFactor { inner: Estimator::make_static(c"LocalOutlierFactor", &self.params)? })
+        Ok(LocalOutlierFactor { inner: Estimator::make_static(c"LocalOutlierFactor", self.params)? })
     }
 }
 
@@ -26354,6 +28253,20 @@ impl LocalOutlierFactor {
     /// The warnings the last fit left, in Python's words.
     pub fn warnings(&self) -> &[Warning] {
         self.inner.warnings()
+    }
+
+    /// The fitted state as plain data ([`Estimator::save_state`]).
+    pub fn save_state(&self) -> Result<SavedState> {
+        self.inner.save_state()
+    }
+
+    /// A fitted `LocalOutlierFactor` made again from a state it saved ([`Estimator::restore_state`]); a state of another
+    /// estimator is refused.
+    pub fn restore_state(saved: &SavedState) -> Result<Self> {
+        if saved.estimator() != "LocalOutlierFactor" {
+            return Err(Error::adapter("TypeError", format!("a saved {} state is no LocalOutlierFactor", saved.estimator())));
+        }
+        Ok(LocalOutlierFactor { inner: Estimator::restore_state(saved)? })
     }
 
     /// The devices its family has kernels for (the manifest's).
@@ -26487,7 +28400,7 @@ impl OneClassSVMBuilder {
     /// Makes the estimator: the core's constructor checks run now, in Python's words; every other check runs
     /// at fit, as in Python.
     pub fn build(self) -> Result<OneClassSVM> {
-        Ok(OneClassSVM { inner: Estimator::make_static(c"OneClassSVM", &self.params)? })
+        Ok(OneClassSVM { inner: Estimator::make_static(c"OneClassSVM", self.params)? })
     }
 }
 
@@ -26517,14 +28430,14 @@ impl OneClassSVM {
 
     /// `fit_predict` of the Python class: `X`, `sample_weight` (optional) -> `I64[n]`.
     pub fn fit_predict<'a>(&mut self, x: impl Into<View<'a>>) -> Result<Matrix<i64>> {
-        self.inner.fit_rows(M_ONECLASSSVM__FIT_PREDICT.get()?, x.into(), None, None, Width::One)
+        self.inner.fit_rows(M_ONECLASSSVM__FIT_PREDICT.get()?, x.into(), None, None)
     }
 
     /// `fit_predict` of the Python class: `X`, `sample_weight` (optional) -> `I64[n]`.
     ///
     /// With [`Options`]: the sample weights.
     pub fn fit_predict_with<'a>(&mut self, x: impl Into<View<'a>>, options: &Options<'a>) -> Result<Matrix<i64>> {
-        self.inner.fit_rows(M_ONECLASSSVM__FIT_PREDICT.get()?, x.into(), None, Some(options), Width::One)
+        self.inner.fit_rows(M_ONECLASSSVM__FIT_PREDICT.get()?, x.into(), None, Some(options))
     }
 
     /// `predict` of the Python class: `X` -> `I64[n]`.
@@ -26615,6 +28528,20 @@ impl OneClassSVM {
     /// The warnings the last fit left, in Python's words.
     pub fn warnings(&self) -> &[Warning] {
         self.inner.warnings()
+    }
+
+    /// The fitted state as plain data ([`Estimator::save_state`]).
+    pub fn save_state(&self) -> Result<SavedState> {
+        self.inner.save_state()
+    }
+
+    /// A fitted `OneClassSVM` made again from a state it saved ([`Estimator::restore_state`]); a state of another
+    /// estimator is refused.
+    pub fn restore_state(saved: &SavedState) -> Result<Self> {
+        if saved.estimator() != "OneClassSVM" {
+            return Err(Error::adapter("TypeError", format!("a saved {} state is no OneClassSVM", saved.estimator())));
+        }
+        Ok(OneClassSVM { inner: Estimator::restore_state(saved)? })
     }
 
     /// The devices its family has kernels for (the manifest's).
@@ -26784,11 +28711,12 @@ impl KernelPCABuilder {
     /// Makes the estimator: the core's constructor checks run now, in Python's words; every other check runs
     /// at fit, as in Python.
     pub fn build(self) -> Result<KernelPCA> {
-        Ok(KernelPCA { inner: Estimator::make_static(c"KernelPCA", &self.params)? })
+        Ok(KernelPCA { inner: Estimator::make_static(c"KernelPCA", self.params)? })
     }
 }
 
 static M_KERNELPCA__FIT: MethodCell = MethodCell::new(c"KernelPCA", c"fit");
+static M_KERNELPCA__FIT_TRANSFORM: MethodCell = MethodCell::new(c"KernelPCA", c"fit_transform");
 static M_KERNELPCA__TRANSFORM: MethodCell = MethodCell::new(c"KernelPCA", c"transform");
 
 impl KernelPCA {
@@ -26800,6 +28728,11 @@ impl KernelPCA {
     /// `fit` of the Python class: `X` -> the estimator, fitted in place.
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>) -> Result<()> {
         self.inner.fit_spec(M_KERNELPCA__FIT.get()?, x.into(), None, None)
+    }
+
+    /// `fit_transform` of the Python class: `X` -> `F32[n,c]`.
+    pub fn fit_transform<'a>(&mut self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
+        self.inner.fit_rows(M_KERNELPCA__FIT_TRANSFORM.get()?, x.into(), None, None)
     }
 
     /// `transform` of the Python class: `X` -> `F32[n,c]`.
@@ -26839,6 +28772,20 @@ impl KernelPCA {
     /// The warnings the last fit left, in Python's words.
     pub fn warnings(&self) -> &[Warning] {
         self.inner.warnings()
+    }
+
+    /// The fitted state as plain data ([`Estimator::save_state`]).
+    pub fn save_state(&self) -> Result<SavedState> {
+        self.inner.save_state()
+    }
+
+    /// A fitted `KernelPCA` made again from a state it saved ([`Estimator::restore_state`]); a state of another
+    /// estimator is refused.
+    pub fn restore_state(saved: &SavedState) -> Result<Self> {
+        if saved.estimator() != "KernelPCA" {
+            return Err(Error::adapter("TypeError", format!("a saved {} state is no KernelPCA", saved.estimator())));
+        }
+        Ok(KernelPCA { inner: Estimator::restore_state(saved)? })
     }
 
     /// The devices its family has kernels for (the manifest's).
@@ -26936,11 +28883,12 @@ impl PolynomialCountSketchBuilder {
     /// Makes the estimator: the core's constructor checks run now, in Python's words; every other check runs
     /// at fit, as in Python.
     pub fn build(self) -> Result<PolynomialCountSketch> {
-        Ok(PolynomialCountSketch { inner: Estimator::make_static(c"PolynomialCountSketch", &self.params)? })
+        Ok(PolynomialCountSketch { inner: Estimator::make_static(c"PolynomialCountSketch", self.params)? })
     }
 }
 
 static M_POLYNOMIALCOUNTSKETCH__FIT: MethodCell = MethodCell::new(c"PolynomialCountSketch", c"fit");
+static M_POLYNOMIALCOUNTSKETCH__FIT_TRANSFORM: MethodCell = MethodCell::new(c"PolynomialCountSketch", c"fit_transform");
 static M_POLYNOMIALCOUNTSKETCH__TRANSFORM: MethodCell = MethodCell::new(c"PolynomialCountSketch", c"transform");
 
 impl PolynomialCountSketch {
@@ -26952,6 +28900,11 @@ impl PolynomialCountSketch {
     /// `fit` of the Python class: `X` -> the estimator, fitted in place.
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>) -> Result<()> {
         self.inner.fit_spec(M_POLYNOMIALCOUNTSKETCH__FIT.get()?, x.into(), None, None)
+    }
+
+    /// `fit_transform` of the Python class: `X` -> `F32[n,c]`.
+    pub fn fit_transform<'a>(&mut self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
+        self.inner.fit_rows(M_POLYNOMIALCOUNTSKETCH__FIT_TRANSFORM.get()?, x.into(), None, None)
     }
 
     /// `transform` of the Python class: `X` -> `F32[n,c]`.
@@ -26991,6 +28944,20 @@ impl PolynomialCountSketch {
     /// The warnings the last fit left, in Python's words.
     pub fn warnings(&self) -> &[Warning] {
         self.inner.warnings()
+    }
+
+    /// The fitted state as plain data ([`Estimator::save_state`]).
+    pub fn save_state(&self) -> Result<SavedState> {
+        self.inner.save_state()
+    }
+
+    /// A fitted `PolynomialCountSketch` made again from a state it saved ([`Estimator::restore_state`]); a state of another
+    /// estimator is refused.
+    pub fn restore_state(saved: &SavedState) -> Result<Self> {
+        if saved.estimator() != "PolynomialCountSketch" {
+            return Err(Error::adapter("TypeError", format!("a saved {} state is no PolynomialCountSketch", saved.estimator())));
+        }
+        Ok(PolynomialCountSketch { inner: Estimator::restore_state(saved)? })
     }
 
     /// The devices its family has kernels for (the manifest's).
@@ -27082,11 +29049,12 @@ impl AdditiveChi2SamplerBuilder {
     /// Makes the estimator: the core's constructor checks run now, in Python's words; every other check runs
     /// at fit, as in Python.
     pub fn build(self) -> Result<AdditiveChi2Sampler> {
-        Ok(AdditiveChi2Sampler { inner: Estimator::make_static(c"AdditiveChi2Sampler", &self.params)? })
+        Ok(AdditiveChi2Sampler { inner: Estimator::make_static(c"AdditiveChi2Sampler", self.params)? })
     }
 }
 
 static M_ADDITIVECHI2SAMPLER__FIT: MethodCell = MethodCell::new(c"AdditiveChi2Sampler", c"fit");
+static M_ADDITIVECHI2SAMPLER__FIT_TRANSFORM: MethodCell = MethodCell::new(c"AdditiveChi2Sampler", c"fit_transform");
 static M_ADDITIVECHI2SAMPLER__TRANSFORM: MethodCell = MethodCell::new(c"AdditiveChi2Sampler", c"transform");
 
 impl AdditiveChi2Sampler {
@@ -27098,6 +29066,11 @@ impl AdditiveChi2Sampler {
     /// `fit` of the Python class: `X` -> the estimator, fitted in place.
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>) -> Result<()> {
         self.inner.fit_spec(M_ADDITIVECHI2SAMPLER__FIT.get()?, x.into(), None, None)
+    }
+
+    /// `fit_transform` of the Python class: `X` -> `F32[n,c]`.
+    pub fn fit_transform<'a>(&mut self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
+        self.inner.fit_rows(M_ADDITIVECHI2SAMPLER__FIT_TRANSFORM.get()?, x.into(), None, None)
     }
 
     /// `transform` of the Python class: `X` -> `F32[n,c]`.
@@ -27127,6 +29100,20 @@ impl AdditiveChi2Sampler {
     /// The warnings the last fit left, in Python's words.
     pub fn warnings(&self) -> &[Warning] {
         self.inner.warnings()
+    }
+
+    /// The fitted state as plain data ([`Estimator::save_state`]).
+    pub fn save_state(&self) -> Result<SavedState> {
+        self.inner.save_state()
+    }
+
+    /// A fitted `AdditiveChi2Sampler` made again from a state it saved ([`Estimator::restore_state`]); a state of another
+    /// estimator is refused.
+    pub fn restore_state(saved: &SavedState) -> Result<Self> {
+        if saved.estimator() != "AdditiveChi2Sampler" {
+            return Err(Error::adapter("TypeError", format!("a saved {} state is no AdditiveChi2Sampler", saved.estimator())));
+        }
+        Ok(AdditiveChi2Sampler { inner: Estimator::restore_state(saved)? })
     }
 
     /// The devices its family has kernels for (the manifest's).
@@ -27224,11 +29211,12 @@ impl SkewedChi2SamplerBuilder {
     /// Makes the estimator: the core's constructor checks run now, in Python's words; every other check runs
     /// at fit, as in Python.
     pub fn build(self) -> Result<SkewedChi2Sampler> {
-        Ok(SkewedChi2Sampler { inner: Estimator::make_static(c"SkewedChi2Sampler", &self.params)? })
+        Ok(SkewedChi2Sampler { inner: Estimator::make_static(c"SkewedChi2Sampler", self.params)? })
     }
 }
 
 static M_SKEWEDCHI2SAMPLER__FIT: MethodCell = MethodCell::new(c"SkewedChi2Sampler", c"fit");
+static M_SKEWEDCHI2SAMPLER__FIT_TRANSFORM: MethodCell = MethodCell::new(c"SkewedChi2Sampler", c"fit_transform");
 static M_SKEWEDCHI2SAMPLER__TRANSFORM: MethodCell = MethodCell::new(c"SkewedChi2Sampler", c"transform");
 
 impl SkewedChi2Sampler {
@@ -27240,6 +29228,11 @@ impl SkewedChi2Sampler {
     /// `fit` of the Python class: `X` -> the estimator, fitted in place.
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>) -> Result<()> {
         self.inner.fit_spec(M_SKEWEDCHI2SAMPLER__FIT.get()?, x.into(), None, None)
+    }
+
+    /// `fit_transform` of the Python class: `X` -> `F32[n,c]`.
+    pub fn fit_transform<'a>(&mut self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
+        self.inner.fit_rows(M_SKEWEDCHI2SAMPLER__FIT_TRANSFORM.get()?, x.into(), None, None)
     }
 
     /// `transform` of the Python class: `X` -> `F32[n,c]`.
@@ -27279,6 +29272,20 @@ impl SkewedChi2Sampler {
     /// The warnings the last fit left, in Python's words.
     pub fn warnings(&self) -> &[Warning] {
         self.inner.warnings()
+    }
+
+    /// The fitted state as plain data ([`Estimator::save_state`]).
+    pub fn save_state(&self) -> Result<SavedState> {
+        self.inner.save_state()
+    }
+
+    /// A fitted `SkewedChi2Sampler` made again from a state it saved ([`Estimator::restore_state`]); a state of another
+    /// estimator is refused.
+    pub fn restore_state(saved: &SavedState) -> Result<Self> {
+        if saved.estimator() != "SkewedChi2Sampler" {
+            return Err(Error::adapter("TypeError", format!("a saved {} state is no SkewedChi2Sampler", saved.estimator())));
+        }
+        Ok(SkewedChi2Sampler { inner: Estimator::restore_state(saved)? })
     }
 
     /// The devices its family has kernels for (the manifest's).
@@ -27394,11 +29401,12 @@ impl KNNImputerBuilder {
     /// Makes the estimator: the core's constructor checks run now, in Python's words; every other check runs
     /// at fit, as in Python.
     pub fn build(self) -> Result<KNNImputer> {
-        Ok(KNNImputer { inner: Estimator::make_static(c"KNNImputer", &self.params)? })
+        Ok(KNNImputer { inner: Estimator::make_static(c"KNNImputer", self.params)? })
     }
 }
 
 static M_KNNIMPUTER__FIT: MethodCell = MethodCell::new(c"KNNImputer", c"fit");
+static M_KNNIMPUTER__FIT_TRANSFORM: MethodCell = MethodCell::new(c"KNNImputer", c"fit_transform");
 static M_KNNIMPUTER__TRANSFORM: MethodCell = MethodCell::new(c"KNNImputer", c"transform");
 
 impl KNNImputer {
@@ -27410,6 +29418,11 @@ impl KNNImputer {
     /// `fit` of the Python class: `X` -> the estimator, fitted in place.
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>) -> Result<()> {
         self.inner.fit_spec(M_KNNIMPUTER__FIT.get()?, x.into(), None, None)
+    }
+
+    /// `fit_transform` of the Python class: `X` -> `F32[n,c]`.
+    pub fn fit_transform<'a>(&mut self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
+        self.inner.fit_rows(M_KNNIMPUTER__FIT_TRANSFORM.get()?, x.into(), None, None)
     }
 
     /// `transform` of the Python class: `X` -> `F32[n,c]`.
@@ -27439,6 +29452,20 @@ impl KNNImputer {
     /// The warnings the last fit left, in Python's words.
     pub fn warnings(&self) -> &[Warning] {
         self.inner.warnings()
+    }
+
+    /// The fitted state as plain data ([`Estimator::save_state`]).
+    pub fn save_state(&self) -> Result<SavedState> {
+        self.inner.save_state()
+    }
+
+    /// A fitted `KNNImputer` made again from a state it saved ([`Estimator::restore_state`]); a state of another
+    /// estimator is refused.
+    pub fn restore_state(saved: &SavedState) -> Result<Self> {
+        if saved.estimator() != "KNNImputer" {
+            return Err(Error::adapter("TypeError", format!("a saved {} state is no KNNImputer", saved.estimator())));
+        }
+        Ok(KNNImputer { inner: Estimator::restore_state(saved)? })
     }
 
     /// The devices its family has kernels for (the manifest's).
@@ -27554,7 +29581,7 @@ impl SVGPBuilder {
     /// Makes the estimator: the core's constructor checks run now, in Python's words; every other check runs
     /// at fit, as in Python.
     pub fn build(self) -> Result<SVGP> {
-        Ok(SVGP { inner: Estimator::make_static(c"SVGP", &self.params)? })
+        Ok(SVGP { inner: Estimator::make_static(c"SVGP", self.params)? })
     }
 }
 
@@ -27637,6 +29664,20 @@ impl SVGP {
     /// The warnings the last fit left, in Python's words.
     pub fn warnings(&self) -> &[Warning] {
         self.inner.warnings()
+    }
+
+    /// The fitted state as plain data ([`Estimator::save_state`]).
+    pub fn save_state(&self) -> Result<SavedState> {
+        self.inner.save_state()
+    }
+
+    /// A fitted `SVGP` made again from a state it saved ([`Estimator::restore_state`]); a state of another
+    /// estimator is refused.
+    pub fn restore_state(saved: &SavedState) -> Result<Self> {
+        if saved.estimator() != "SVGP" {
+            return Err(Error::adapter("TypeError", format!("a saved {} state is no SVGP", saved.estimator())));
+        }
+        Ok(SVGP { inner: Estimator::restore_state(saved)? })
     }
 
     /// The devices its family has kernels for (the manifest's).

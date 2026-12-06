@@ -2471,7 +2471,11 @@ def _model_fit_state[E: Exec, grouped: Bool, streamed: Bool, adafactor: Bool = F
     # instance keeps its caller's batch as it was (model_step_class_targets admits and expands one batch of rows).
     var expand = False
     comptime if not streamed and not stepped:
-        expand = cfg.target == TARGET_CODES and not _fused_codes(cfg) and not token and not ctc
+        # LOOP-NEURAL (2026-12-06): only when the whole fit's N x TW one-hot words pass the gather-epoch memory rule
+        # (gather_epoch_fits: over GATHER_EPOCH_MAX_BYTES, 1 GiB); below it they are made once a fit, as at
+        # f2ed0dbf1e, and no batch pays the extra launch. A memory rule, not a shape rule.
+        expand = (cfg.target == TARGET_CODES and not _fused_codes(cfg) and not token and not ctc
+                  and not gather_epoch_fits(N, TW))
     var SW = 1 if expand else TW
     var dY = dummy_ptr()
     var step_classes = False  # lane care-2-neural: a step's class indices are admitted on the device (flag word)
@@ -2724,7 +2728,9 @@ def _model_fit_state[E: Exec, grouped: Bool, streamed: Bool, adafactor: Bool = F
         vx = ex.alloc(nv * D)
         # THE STORED TARGET WIDTH (above) for the validation rows of every fit, streamed too: nv codes as float
         # values and one (bs, O) block expanded a validation batch, not nv x O words
-        if cfg.target == TARGET_CODES and not _fused_codes(cfg) and not token:
+        # (LOOP-NEURAL, 2026-12-06: only past the same memory rule as the training rows, so a validation batch of a
+        # fit whose nv x TW words fit pays no extra launch, as at f2ed0dbf1e)
+        if cfg.target == TARGET_CODES and not _fused_codes(cfg) and not token and not gather_epoch_fits(nv, TW):
             vexpand = True
             VW = 1
             vyb = ex.alloc(bs * TW)

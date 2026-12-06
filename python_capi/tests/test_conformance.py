@@ -1,0 +1,285 @@
+# SPDX-License-Identifier: Apache-2.0
+"""Replay of the language-neutral conformance cases (capi/tests/conformance.json and function_conformance.json, as
+Python data in conformance_generated.py, written by tools/ops/gen_adapters.py --lang python) for every served
+estimator and function: construction with the defaults, the generic refusal at its stage, the unknown fit keyword,
+labels (numeric and text) through the core, a target axis, the fitted digest, the device and numeric_mode rules.
+
+One test per case: independent, no shared state (pytest -n <cores>)."""
+import math
+
+import pytest
+
+import conformance_generated as C
+
+np = pytest.importorskip("numpy")  # the replay builds its fixtures with numpy (the no-numpy path: test_runtime.py)
+
+import mojolearn_capi as ml  # noqa: E402
+from mojolearn_capi import _generated_estimators as gen  # noqa: E402
+from mojolearn_capi import _runtime as rt  # noqa: E402
+
+COLUMN = ml.column()
+
+
+# ---- helpers
+
+
+def fixture_x(name):
+    fx = C.FIXTURES[name]
+    return np.asarray(fx["x"], dtype=np.float64).reshape(fx["rows"], fx["cols"])
+
+
+def estimator_class(name):
+    return getattr(gen, name)
+
+
+def case_y(name, fx):
+    """The y of a case's fit: the fixture's class numbers as numeric labels (the core encodes them) for a classifier,
+    the fixture's targets for a regressor, None for the others."""
+    slot = estimator_class(name)._FIT
+    if slot.inputs & rt._IN["y_codes"]:
+        return np.asarray(fx["y_codes"], dtype=np.int64)
+    if slot.inputs & rt._IN["y"]:
+        return np.asarray(fx["y"], dtype=np.float64)
+    return None
+
+
+def value_of(v):
+    """A case value as the user passes it: a list (an array value) as a numpy array, anything else as it is."""
+    return np.asarray(v, dtype=np.float64) if isinstance(v, list) else v
+
+
+def params_of(case, **extra):
+    params = {k: value_of(v) for k, v in case["construct"]}
+    params.update(extra)
+    return params
+
+
+def make(case, **extra):
+    return estimator_class(case["estimator"])(**params_of(case, **extra))
+
+
+def fit_case(model, X, y, **kw):
+    return model.fit(X, **kw) if y is None else model.fit(X, y, **kw)
+
+
+def slots_of(name):
+    key = name.encode("utf-8")
+    return [s for s in gen._METHODS if s.estimator == key]
+
+
+OP_FIT = 3  # capi/mojolearn_core.h MOJOLEARN_OP_FIT (fit, fit_predict, fit_transform)
+
+
+def first_call(model, X):
+    """The first offered call of a fitted estimator with a rows output (a call-stage refusal is raised there)."""
+    for s in slots_of(model._NAME):
+        if s.op in (OP_FIT, rt.OP_PARTIAL_FIT) or s.output != rt._OUT["rows"]:
+            continue
+        return getattr(model, s.name.decode())(X)
+    pytest.fail("%s offers no call" % model._NAME)
+
+
+def refuses(fn, text):
+    """fn() raises the core's refusal containing `text` (the class word and the message, unchanged)."""
+    with pytest.raises(Exception) as info:
+        fn()
+    got = rt.core_text(info.value)
+    assert text in got, "expected %r, got %r" % (text, got)
+
+
+IDS = [c["estimator"] for c in C.CASES]
+
+
+# ---- the cases
+
+
+def test_cases_are_of_the_package_schema():
+    from mojolearn_capi import _generated_constants as K
+    assert C.CONFORMANCE_SCHEMA_HASH == K.SCHEMA_HASH
+
+
+@pytest.mark.parametrize("case", C.CASES, ids=IDS)
+def test_constructs_and_refuses_as_the_core_does(case):
+    fx = C.FIXTURES[case["fixture"]]
+    X = fixture_x(case["fixture"])
+    y = case_y(case["estimator"], fx)
+    assert isinstance(make(case), rt._Estimator)
+    if case["param"] is None:
+        return  # a served estimator with no generic refusal: its other cases replay
+    bad = {case["param"]: value_of(case["value"])}
+    if case["stage"] == "construct":
+        refuses(lambda: make(case, **bad), case["text"])
+    elif case["stage"] == "call":
+        model = fit_case(make(case, **bad), X, y)
+        refuses(lambda: first_call(model, X), case["text"])
+    else:
+        refuses(lambda: fit_case(make(case, **bad), X, y), case["text"])
+
+
+@pytest.mark.parametrize("name,why", C.SKIPPED, ids=[n for n, _ in C.SKIPPED])
+def test_an_estimator_the_c_path_does_not_serve_is_refused_by_name(name, why):
+    if why not in ("c_pending", "unrouted"):
+        pytest.skip("not offered in Python: %s" % why)
+    with pytest.raises(Exception):
+        rt._construct_by_name(name)
+
+
+@pytest.mark.parametrize("case", C.CASES, ids=IDS)
+def test_unknown_fit_keyword(case):
+    X = fixture_x(case["fixture"])
+    y = case_y(case["estimator"], C.FIXTURES[case["fixture"]])
+    refuses(lambda: fit_case(make(case), X, y, bogus=True), case["unknown_keyword"])
+
+
+@pytest.mark.parametrize("case", [c for c in C.CASES if c["labels"]], ids=[c["estimator"] for c in C.CASES
+                                                                           if c["labels"]])
+def test_labels_go_to_the_core_as_they_are(case):
+    fx = C.FIXTURES[case["fixture"]]
+    X = fixture_x(case["fixture"])
+    codes = np.asarray(fx["y_codes"])
+    # numeric labels: the core encodes them, predicts them back in their dtype and keeps classes_
+    for labels in (codes.astype(np.float64) * 10, codes.astype(np.int32) * 10):
+        model = make(case).fit(X, labels)
+        assert model.classes_.tolist() == [0, 10]
+        assert model.classes_.dtype == labels.dtype
+        p = model.predict(X)
+        assert p.dtype == labels.dtype
+        assert set(np.unique(p).tolist()) <= {0, 10}
+        if hasattr(model, "score"):
+            assert model.score(X, labels) == pytest.approx(float(np.mean(p == labels)))
+    # another numeric dtype is copied once into int64 and encoded by the core
+    model = make(case).fit(X, codes.astype(np.int8))
+    assert model.classes_.tolist() == [0, 1]
+    # text labels: packed once, classes_ in code-point order, predict mapped through classes_
+    text = np.where(codes == 0, "zeta", "alpha")
+    model = make(case).fit(X, text)
+    assert list(model.classes_) == ["alpha", "zeta"]
+    p = model.predict(X)
+    assert set(p.tolist()) <= {"alpha", "zeta"}
+    if hasattr(model, "score"):
+        assert model.score(X, text) == pytest.approx(float(np.mean(p == text)))
+    # a list of str is the same labels
+    model = make(case).fit(X, text.tolist())
+    assert list(model.classes_) == ["alpha", "zeta"]
+
+
+@pytest.mark.parametrize("case", [c for c in C.CASES if c["targets"] > 0], ids=[c["estimator"] for c in C.CASES
+                                                                                if c["targets"] > 0])
+def test_a_target_axis(case):
+    fx = C.FIXTURES[case["fixture"]]
+    X = fixture_x(case["fixture"])
+    y = np.asarray(fx["y"], dtype=np.float64)
+    Y = np.stack([y, 2 * y], axis=1)
+    model = make(case).fit(X, Y)
+    if hasattr(model, "predict"):
+        assert model.predict(X).shape == (fx["rows"], 2)
+    if "intercept_" in model._ATTRIBUTE_NAMES:
+        assert np.asarray(model.intercept_).size == 2
+
+
+@pytest.mark.parametrize("case", C.CASES, ids=IDS)
+def test_digest_device_and_numeric_mode(case):
+    fx = C.FIXTURES[case["fixture"]]
+    X = fixture_x(case["fixture"])
+    y = case_y(case["estimator"], fx)
+    if case["digest"] and COLUMN["numeric_mode"] == "fast":
+        refuses(lambda: fit_case(make(case), X, y).fitted_digest(), "digest_ exists in identical mode only")
+    elif case["digest"]:
+        a = fit_case(make(case), X, y).fitted_digest()
+        b = fit_case(make(case), X, y).fitted_digest()
+        assert len(a) == 64 and all(ch in "0123456789abcdef" for ch in a)
+        assert a == b
+    dev = case["device"]
+    if dev is not None:
+        assert isinstance(make(case, **{dev["param"]: COLUMN["device"]}), rt._Estimator)
+        other = "gpu" if COLUMN["device"] == "cpu" else "cpu"
+        text = dev["on_cpu"] if COLUMN["device"] == "cpu" else dev["on_gpu"]
+        if dev["stage"] == "construct":
+            refuses(lambda: make(case, **{dev["param"]: other}), text)
+        else:
+            refuses(lambda: fit_case(make(case, **{dev["param"]: other}), X, y), text)
+    md = case["mode"]
+    if md is not None:
+        other = "identical" if COLUMN["numeric_mode"] == "fast" else "fast"
+        if COLUMN["numeric_mode"] == "fast" and md["stage"] == "call":
+            model = fit_case(make(case, **{md["param"]: other}), X, y)
+            refuses(lambda: first_call(model, X), md["on_fast"])
+        elif COLUMN["numeric_mode"] == "fast":
+            refuses(lambda: fit_case(make(case, **{md["param"]: other}), X, y), md["on_fast"])
+        else:
+            # an identical library answers `fast` with its identical kernels: the fit runs
+            assert isinstance(fit_case(make(case, **{md["param"]: other}), X, y), rt._Estimator)
+
+
+# ---- the function cases
+
+
+def function_of(path):
+    obj = ml
+    for part in path.split("."):
+        obj = getattr(obj, part, None)
+        if obj is None:
+            return None
+    return obj
+
+
+_NP_DTYPES = {"F32": np.float32, "F64": np.float64, "I32": np.int32, "I64": np.int64}
+
+
+def case_arrays(case):
+    out = {}
+    for a in case.get("arrays", []):
+        data = [float(x) if isinstance(x, str) else x for x in a["data"]]
+        arr = np.asarray(data, dtype=_NP_DTYPES[a["dtype"]])
+        out[a["key"]] = arr.reshape(a["rows"], a["cols"]) if a.get("cols", 0) else arr
+    return out
+
+
+def case_values(case):
+    out = {}
+    for v in case.get("values", []):
+        kind = v["kind"]
+        out[v["key"]] = (None if kind == "None" else v.get("integer") if kind == "int" else
+                         bool(v.get("number")) if kind == "bool" else v.get("text") if kind == "str" else
+                         tuple(v.get("tuple", ())) if kind == "numbers" else v.get("number"))
+    return out
+
+
+def same(got, want, tolerance):
+    got = np.ravel(np.asarray(got, dtype=np.float64))
+    want = np.asarray([float(x) for x in want], dtype=np.float64)
+    if got.shape != want.shape:
+        return False
+    if tolerance == 0:
+        return bool(np.array_equal(got, want, equal_nan=True))
+    return bool(np.allclose(got, want, rtol=tolerance, atol=tolerance, equal_nan=True))
+
+
+FUNCTION_CASES = [f for f in C.FUNCTION_CASES if not f.get("skip")]
+
+
+@pytest.mark.parametrize("entry", FUNCTION_CASES, ids=[f["function"] for f in FUNCTION_CASES])
+def test_function_cases(entry):
+    fn = function_of(entry["function"])
+    assert fn is not None, "%s is served by the core and not generated" % entry["function"]
+    if entry.get("owes_case") or not entry.get("cases"):
+        pytest.skip("the function's lane owes an inline case (capi/tests/function_conformance.json)")
+    for case in entry["cases"]:
+        kwargs = dict(case_arrays(case), **case_values(case))
+        if case.get("refusal"):
+            refuses(lambda: fn(**kwargs), case["refusal"])
+            continue
+        out = fn(**kwargs)
+        again = fn(**kwargs)
+        for expect in case.get("expect", []):
+            got = out if not isinstance(out, dict) else out[expect["name"]]
+            assert same(got, expect["values"], expect.get("tolerance", 0)), (entry["function"], expect["name"])
+        if entry.get("twice"):
+            if isinstance(out, dict):
+                for k in out:
+                    assert same(again[k], np.ravel(np.asarray(out[k], dtype=np.float64)).tolist(), 0)
+            elif out is not None and not (isinstance(out, float) and math.isnan(out)):
+                assert same(again, np.ravel(np.asarray(out, dtype=np.float64)).tolist(), 0)
+    first = entry["cases"][0]
+    kwargs = dict(case_arrays(first), **case_values(first))
+    refuses(lambda: fn(**kwargs, bogus=True), entry["unknown_keyword"])

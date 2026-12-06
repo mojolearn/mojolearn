@@ -58,7 +58,7 @@ from core.x_prep_native_owner_run import xprep_r3
 from bindings.prep_encode_words_unpack import enc_caps, _is_str, _float
 from bindings.prep_encode_cats_unpack import (
     _category_record, _index_list, _list_text, _check_width, _record_sizes, encode_record_owner, encode_record_kept,
-    encode_record_hold, encode_group_lists,
+    encode_record_hold, encode_group_lists, encode_held_plan_head,
 )
 from bindings.prep_encode_cats_pack import encode_member_fields, prep_block_export
 from core.prep_encode_cats_run import cat_grouped_sizes
@@ -162,7 +162,8 @@ def _hold(model: PythonObject, kind: Int, record: PythonObject, entries: PythonO
     if keeper is not None:
         var native = keeper.downcast_value_ptr[MemberHeldOwner]()
         if native[].plan_key is entries and native[].context is run:
-            return _EncHeld(native[].plan.copy(), native[].state, keeper, False)
+            # The kind's fixed words only (lane loop-prep): `_head` reads those, `_run` replaces them with the call's.
+            return _EncHeld(encode_held_plan_head(native[].plan, _fixed(kind)), native[].state, keeper, False)
     var plan = _serving_plan(model, kind, entries, run)
     var state = prep_encoder_serving_state(record, plan)
     var kept = False

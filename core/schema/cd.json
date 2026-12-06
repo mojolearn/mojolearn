@@ -109,6 +109,7 @@
     },
     {
       "name": "Lasso",
+      "fit_missing_y": "TypeError: ElasticNet.fit() missing 1 required positional argument: 'y'",
       "kind": 1,
       "role": "regressor",
       "python": "bindings/mojolearn/_solver_impl.py",

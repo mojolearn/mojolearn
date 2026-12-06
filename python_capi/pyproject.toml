@@ -1,0 +1,34 @@
+# SPDX-License-Identifier: Apache-2.0
+# The generated Python adapter over the C library (lane A-PYTHON). NOT PUBLISHED: built beside the existing `mojolearn`
+# package (bindings/pyproject.toml) for the comparison; it takes the name `mojolearn` only when Andrew retires the old
+# one. The version is the release's (bindings/mojolearn/_version.py), written by tools/ops/gen_adapters.py --lang python
+# into mojolearn_capi/_generated_constants.py and read from there.
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "mojolearn-capi"
+dynamic = ["version"]
+description = "Mojolearn for Python through the core's C library (libmojolearn_core)"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "Apache-2.0" }
+authors = [{ name = "Andrew Hendel" }]
+dependencies = []
+
+[project.optional-dependencies]
+numpy = ["numpy"]
+test = ["numpy", "pytest", "pytest-xdist"]
+
+[tool.setuptools]
+packages = ["mojolearn_capi"]
+
+[tool.setuptools.dynamic]
+version = { attr = "mojolearn_capi._generated_constants.__version__" }
+
+[tool.setuptools.package-data]
+mojolearn_capi = ["lib/*.so", "lib/*.dylib"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

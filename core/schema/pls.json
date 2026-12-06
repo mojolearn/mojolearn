@@ -61,7 +61,7 @@
         }
       ],
       "methods": [
-        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:F32[n,t]"], "output": "self"},
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:F32[n,t]?"], "output": "self", "note": "y optional: Python's PLSRegression.fit(X, y=None, Y=None) (bindings/mojolearn/_decomp_pls.py:240, Y its deprecated alias), so the core's missing-y refusal never refuses a fit Python binds; PLSCanonical and CCA take _PLS.fit(X, Y), Y required (lane AUDIT-W1B)"},
         {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "F32[n,t]"},
         {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]"},
         {"name": "inverse_transform", "op": "INVERSE_TRANSFORM", "inputs": ["X:F32[n,c]"], "output": "F32[n,d]"},
@@ -84,6 +84,7 @@
     },
     {
       "name": "PLSCanonical",
+      "fit_missing_y": "TypeError: _PLS.fit() missing 1 required positional argument: 'Y'",
       "conformance_construct": {"n_components": 1},
       "kind": 1,
       "role": "regressor",
@@ -168,6 +169,7 @@
     },
     {
       "name": "CCA",
+      "fit_missing_y": "TypeError: _PLS.fit() missing 1 required positional argument: 'Y'",
       "conformance_construct": {"n_components": 1},
       "kind": 2,
       "role": "regressor",

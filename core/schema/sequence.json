@@ -51,8 +51,8 @@
         {"name": "predict_chunk", "type": "number", "truncate": true, "default": 4096, "pack": {"call_option": 10}, "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"], "min": {"value": 1.0, "inclusive": true, "text": "rnn_predict: N, T and chunk must be >= 1 and N < 2^24"}, "stage": "call", "value": "int", "doc": "Rows processed per chunk at prediction time."}
       ],
       "methods": [
-        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,t,f]", "y:F32[n,o]"], "output": "self"},
-        {"name": "partial_fit", "op": "PARTIAL_FIT", "inputs": ["X:F32[n,t,f]", "y:F32[n,o]"], "output": "self"},
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,t,f]", "y:F32[n,o]?"], "output": "self"},
+        {"name": "partial_fit", "op": "PARTIAL_FIT", "inputs": ["X:F32[n,t,f]", "y:F32[n,o]?"], "output": "self"},
         {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,t,f]"], "output": "F32[n,o]"},
         {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,t,f]", "y:F32[n,o]", "sample_weight:F32[n]?"], "output": "F64"}
       ],
@@ -114,8 +114,8 @@
         {"name": "predict_chunk", "type": "number", "truncate": true, "default": 4096, "pack": {"call_option": 10}, "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"], "min": {"value": 1.0, "inclusive": true, "text": "rnn_predict: N, T and chunk must be >= 1 and N < 2^24"}, "stage": "call", "value": "int", "doc": "Rows processed per chunk at prediction time."}
       ],
       "methods": [
-        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,t,f]", "y:labels[n]"], "output": "self"},
-        {"name": "partial_fit", "op": "PARTIAL_FIT", "inputs": ["X:F32[n,t,f]", "y:labels[n]"], "output": "self", "c_pending": "NotImplementedError: mojolearn core C API: partial_fit of a recurrent classifier is not served yet (the classes every batch is coded against have no C form: a partial fit takes class codes only)"},
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,t,f]", "y:labels[n]?"], "output": "self"},
+        {"name": "partial_fit", "op": "PARTIAL_FIT", "inputs": ["X:F32[n,t,f]", "y:labels[n]?"], "output": "self", "c_pending": "NotImplementedError: mojolearn core C API: partial_fit of a recurrent classifier is not served yet (the classes every batch is coded against have no C form: a partial fit takes class codes only)"},
         {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,t,f]"], "output": "I32[n]", "role": "class_codes"},
         {"name": "predict_proba", "op": "PREDICT_PROBA", "inputs": ["X:F32[n,t,f]"], "output": "F32[n,c]"},
         {"name": "score", "op": "SCORE", "score": "accuracy", "inputs": ["X:F32[n,t,f]", "y:labels[n]", "sample_weight:F32[n]?"], "output": "F64"}
@@ -179,8 +179,8 @@
         {"name": "predict_chunk", "type": "number", "truncate": true, "default": 4096, "pack": {"call_option": 10}, "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"], "min": {"value": 1.0, "inclusive": true, "text": "rnn_predict: N, T and chunk must be >= 1 and N < 2^24"}, "stage": "call", "value": "int", "doc": "Rows processed per chunk at prediction time."}
       ],
       "methods": [
-        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,t,f]", "y:F32[n,o]"], "output": "self"},
-        {"name": "partial_fit", "op": "PARTIAL_FIT", "inputs": ["X:F32[n,t,f]", "y:F32[n,o]"], "output": "self"},
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,t,f]", "y:F32[n,o]?"], "output": "self"},
+        {"name": "partial_fit", "op": "PARTIAL_FIT", "inputs": ["X:F32[n,t,f]", "y:F32[n,o]?"], "output": "self"},
         {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,t,f]"], "output": "F32[n,o]"},
         {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,t,f]", "y:F32[n,o]", "sample_weight:F32[n]?"], "output": "F64"}
       ],
@@ -242,8 +242,8 @@
         {"name": "predict_chunk", "type": "number", "truncate": true, "default": 4096, "pack": {"call_option": 10}, "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"], "min": {"value": 1.0, "inclusive": true, "text": "rnn_predict: N, T and chunk must be >= 1 and N < 2^24"}, "stage": "call", "value": "int", "doc": "Rows processed per chunk at prediction time."}
       ],
       "methods": [
-        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,t,f]", "y:labels[n]"], "output": "self"},
-        {"name": "partial_fit", "op": "PARTIAL_FIT", "inputs": ["X:F32[n,t,f]", "y:labels[n]"], "output": "self", "c_pending": "NotImplementedError: mojolearn core C API: partial_fit of a recurrent classifier is not served yet (the classes every batch is coded against have no C form: a partial fit takes class codes only)"},
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,t,f]", "y:labels[n]?"], "output": "self"},
+        {"name": "partial_fit", "op": "PARTIAL_FIT", "inputs": ["X:F32[n,t,f]", "y:labels[n]?"], "output": "self", "c_pending": "NotImplementedError: mojolearn core C API: partial_fit of a recurrent classifier is not served yet (the classes every batch is coded against have no C form: a partial fit takes class codes only)"},
         {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,t,f]"], "output": "I32[n]", "role": "class_codes"},
         {"name": "predict_proba", "op": "PREDICT_PROBA", "inputs": ["X:F32[n,t,f]"], "output": "F32[n,c]"},
         {"name": "score", "op": "SCORE", "score": "accuracy", "inputs": ["X:F32[n,t,f]", "y:labels[n]", "sample_weight:F32[n]?"], "output": "F64"}
@@ -307,8 +307,8 @@
         {"name": "predict_chunk", "type": "number", "truncate": true, "default": 4096, "pack": {"call_option": 10}, "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"], "min": {"value": 1.0, "inclusive": true, "text": "rnn_predict: N, T and chunk must be >= 1 and N < 2^24"}, "stage": "call", "value": "int", "doc": "Rows processed per chunk at prediction time."}
       ],
       "methods": [
-        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,t,f]", "y:F32[n,o]"], "output": "self"},
-        {"name": "partial_fit", "op": "PARTIAL_FIT", "inputs": ["X:F32[n,t,f]", "y:F32[n,o]"], "output": "self"},
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,t,f]", "y:F32[n,o]?"], "output": "self"},
+        {"name": "partial_fit", "op": "PARTIAL_FIT", "inputs": ["X:F32[n,t,f]", "y:F32[n,o]?"], "output": "self"},
         {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,t,f]"], "output": "F32[n,o]"},
         {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,t,f]", "y:F32[n,o]", "sample_weight:F32[n]?"], "output": "F64"}
       ],
@@ -370,8 +370,8 @@
         {"name": "predict_chunk", "type": "number", "truncate": true, "default": 4096, "pack": {"call_option": 10}, "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"], "min": {"value": 1.0, "inclusive": true, "text": "rnn_predict: N, T and chunk must be >= 1 and N < 2^24"}, "stage": "call", "value": "int", "doc": "Rows processed per chunk at prediction time."}
       ],
       "methods": [
-        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,t,f]", "y:labels[n]"], "output": "self"},
-        {"name": "partial_fit", "op": "PARTIAL_FIT", "inputs": ["X:F32[n,t,f]", "y:labels[n]"], "output": "self", "c_pending": "NotImplementedError: mojolearn core C API: partial_fit of a recurrent classifier is not served yet (the classes every batch is coded against have no C form: a partial fit takes class codes only)"},
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,t,f]", "y:labels[n]?"], "output": "self"},
+        {"name": "partial_fit", "op": "PARTIAL_FIT", "inputs": ["X:F32[n,t,f]", "y:labels[n]?"], "output": "self", "c_pending": "NotImplementedError: mojolearn core C API: partial_fit of a recurrent classifier is not served yet (the classes every batch is coded against have no C form: a partial fit takes class codes only)"},
         {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,t,f]"], "output": "I32[n]", "role": "class_codes"},
         {"name": "predict_proba", "op": "PREDICT_PROBA", "inputs": ["X:F32[n,t,f]"], "output": "F32[n,c]"},
         {"name": "score", "op": "SCORE", "score": "accuracy", "inputs": ["X:F32[n,t,f]", "y:labels[n]", "sample_weight:F32[n]?"], "output": "F64"}

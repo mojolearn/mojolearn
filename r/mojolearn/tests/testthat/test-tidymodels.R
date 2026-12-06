@@ -48,8 +48,10 @@ test_that("factor outcome levels round-trip exactly, in the factor's own order",
   pf <- parsnip::fit_xy(spec, x = x, y = y)
   expect_identical(levels(predict(pf, x)$.pred_class), c("virginica", "setosa", "versicolor"))
   expect_identical(names(predict(pf, x, type = "prob")), c(".pred_virginica", ".pred_setosa", ".pred_versicolor"))
+  # the direct fit's classes are the core's (the labels sorted as Python sorts them; lane A2-R): parsnip's prob
+  # columns above are put in the outcome's level order by the engine (.ml_parsnip_prob)
   direct <- fit(random_forest_classifier(n_estimators = 10L, random_state = 1), x, y)
-  expect_identical(colnames(predict_proba(direct, x)), c("virginica", "setosa", "versicolor"))
+  expect_identical(colnames(predict_proba(direct, x)), c("setosa", "versicolor", "virginica"))
 })
 
 test_that("rand_forest and decision_tree regression: identical predictions", {
