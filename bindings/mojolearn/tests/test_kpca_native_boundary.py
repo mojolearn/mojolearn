@@ -229,8 +229,14 @@ def test_kpca_rebound_storage_and_borrowed_fit_source_remain_live(monkeypatch):
     model.eigenvectors_ = vectors
     model.eigenvalues_ = values
     np.testing.assert_array_equal(np.asarray(model.transform(query)), before)
+    # The query above imported the two assigned arrays ONCE and re-pointed the fields to views of the held state:
+    # an in-place write to the caller's original is no longer seen, a rebound array is (the member-state design
+    # accepted in TESTS_TO_UPDATE part (b), "a fitted field the user assigned imports it ONCE at the next call and
+    # re-points the field to a view"; the old door read `vectors` in place, and this seam asserted that).
     vectors *= 2
-    # Metamorphic public-storage seam: mutation must reach the next query.
+    np.testing.assert_array_equal(np.asarray(model.transform(query)), before)
+    # Metamorphic public-storage seam: a rebound field reaches the next query.
+    model.eigenvectors_ = vectors
     np.testing.assert_allclose(np.asarray(model.transform(query)), before * 2, rtol=2e-5, atol=2e-5)
 
 
