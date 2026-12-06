@@ -52,8 +52,14 @@ vector of other than one element is a tuple where the parameter takes one (`feat
 other vector or a matrix is refused in R (it is not one value the core takes).
 
 INPUT ADMISSION is the library's (capi/README.md "Admission", the Python doors' words). The R side checks R
-TYPES only (numeric matrix or data frame of numeric columns, numeric vectors) and turns a classifier's TEXT labels
-into codes (an NA label is refused in R because it has no code); numeric labels are the core's.
+TYPES only (numeric or logical matrix, or a data frame / tibble of double, integer or logical columns; any other
+column refused naming it; numeric vectors) and turns a classifier's TEXT labels into codes (an NA label is refused
+in R because it has no code); numeric labels are the core's. Tables (R/frames.R): a fit from named columns keeps
+the names in the R model (the core's schema has no feature names) and a later call with a named table is
+reordered to them by name, a missing / unseen / repeated name refused; outputs keep the input's row names; a core
+NaN refusal of an input holding R's NA says so. Articles: [Fitting from a data frame or tibble](articles/data_frames.md)
+and [Using Mojolearn with tidymodels](articles/tidymodels.md) (the parsnip engine "mojolearn", R/tidymodels.R:
+registered when parsnip loads; parsnip, generics, workflows, recipes, tibble and dplyr are Suggests only).
 
 ## What is copied at the boundary, and when
 
