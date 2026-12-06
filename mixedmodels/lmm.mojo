@@ -165,7 +165,7 @@ def lmm_observed_cov_host(d: LmmData, lw: List[Float64], best: LmmEval, xinv: Li
     var p = d.p
     var q = d.q
     var leaves = mm_leaf_count(d.groups)
-    var width = lmm_hess_width(p, q)
+    var width = lmm_hess_width(p, q, reml)
     var wsize = lmm_hess_work_width(p, q)
     var parts = List[Float64](length=leaves * width, fill=0.0)
     var work = List[Float64](length=leaves * wsize, fill=0.0)
@@ -187,7 +187,7 @@ def lmm_observed_cov_host(d: LmmData, lw: List[Float64], best: LmmEval, xinv: Li
 
     host_parallelize(task, units)
     mmw_tree_fold_host(pp, leaves, width)
-    var fwork = List[Float64](length=lmm_hess_finish_width(p, q), fill=0.0)
+    var fwork = List[Float64](length=lmm_hess_finish_width(p, q, reml), fill=0.0)
     if not lmm_hess_cov_w(pp, mm_wptr(best.xvx), xp, dw(best.rss), d.n, p, q, reml, mm_wptr(fwork), mm_wptr(cov_fe)):
         raise Error(lmm_info_singular_text())
     # the lists the pointers above read, named past their last read

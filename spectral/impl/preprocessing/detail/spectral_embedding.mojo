@@ -83,6 +83,8 @@ from spectral.impl.sparse.solver.detail.lanczos import (
     SAB_NCV,
     lanczos_compute_eigenpairs,
     lanczos_compute_eigenpairs_dev,
+    LANCZOS_LOCK_NORMALIZED,
+    LANCZOS_LOCK_PLAIN,
 )
 from spectral.impl.sparse.solver.lanczos_types import (
     LANCZOS_LA,
@@ -571,6 +573,10 @@ def compute_eigenpairs_status_device(
     var vecs_on_device = False
     comptime if IDN_SPECTRAL_VECS_DEVICE:
         vecs_on_device = not trace.enabled
+    # THE COMPONENTS RULE (spectral/impl/sparse/solver/detail/lanczos.mojo `lanczos_null_lock`; the host column's
+    # `host_null_lock`): a graph with several components has its null space locked; normalized: D^(1/2) 1_C
+    # (`diagonal`), plain: 1_C. A connected graph locks nothing.
+    var lock_mode = LANCZOS_LOCK_NORMALIZED if params.norm_laplacian else LANCZOS_LOCK_PLAIN
     var direct = k >= 1 and k == n_samples - 1
     var d_vecs = ctx.enqueue_create_buffer[DType.float32](k * n_samples if direct or vecs_on_device else 1)
     status = LanczosStatus(restarts=0, iterations=0, converged=True, residual=Float32(0.0))
@@ -582,12 +588,12 @@ def compute_eigenpairs_status_device(
     elif vecs_on_device:
         _ = lanczos_compute_eigenpairs_dev(
             ctx, config, laplacian, eigenvalues, d_vecs, trace, status, lanczos_tpb,
-            scratch_pad, scratch_poison,
+            scratch_pad, scratch_poison, lock_mode, Int(diagonal.unsafe_ptr()),
         )
     else:
         _ = lanczos_compute_eigenpairs(
             ctx, config, laplacian, no_v0, False, eigenvalues, eigenvectors, trace,
-            status, lanczos_tpb, scratch_pad, scratch_poison,
+            status, lanczos_tpb, scratch_pad, scratch_poison, lock_mode, Int(diagonal.unsafe_ptr()),
         )
         trace.record_list_f32("spectral.ritz", eigenvalues)
         trace.record_list_f32("spectral.ritz.vectors", eigenvectors)

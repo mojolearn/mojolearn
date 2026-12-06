@@ -307,11 +307,15 @@ def _pair_row(j: Int) -> Int:
 
 
 @always_inline
-def lmm_hess_width(p: Int, q: Int) -> Int:
-    """Words of one leaf's partial: H_fr acc (k p), B (k), D and R (k k each, lower triangles used), xtax (k p p), the
-    traces tr(Xi F) (k k, lower)."""
+def lmm_hess_width(p: Int, q: Int, reml: Bool) -> Int:
+    """Words of one leaf's partial: H_fr acc (k p), B (k), D and R (k k each, lower triangles used), then REML's
+    xtax (k p p) and traces tr(Xi F) (k k, lower). An ML fit reads neither (every access is under `reml`), so its
+    leaves, its tree and its device buffer carry k p p + k k words fewer (lane audit-o2: they were folded as zeros)."""
     var k = lmm_re_count(q)
-    return k * p + k + 3 * k * k + k * p * p
+    var w = k * p + k + 2 * k * k
+    if reml:
+        w += k * p * p + k * k
+    return w
 
 
 @always_inline
@@ -321,11 +325,12 @@ def lmm_hess_work_width(p: Int, q: Int) -> Int:
 
 
 @always_inline
-def lmm_hess_finish_width(p: Int, q: Int) -> Int:
-    """Words of the finishing thread's workspace: -H and its inverse ((p + k) squared each), Q (k p p)."""
+def lmm_hess_finish_width(p: Int, q: Int, reml: Bool) -> Int:
+    """Words of the finishing thread's workspace: -H and its inverse ((p + k) squared each), then REML's Q (k p p;
+    read only under `reml`)."""
     var k = lmm_re_count(q)
     var w = p + k
-    return 2 * w * w + k * p * p
+    return 2 * w * w + (k * p * p if reml else 0)
 
 
 @always_inline
@@ -465,7 +470,7 @@ def lmm_hess_leaf_w(leaf: Int, g_count: Int, st: WP, p: Int, q: Int, lw: WP, bet
                     parts: WP):
     """Leaf `leaf`'s partial of the observed information (lmm_hess_width words at parts[leaf width]): zeroed, then
     its groups ascending; its workspace is ws[leaf lmm_hess_work_width]."""
-    var width = lmm_hess_width(p, q)
+    var width = lmm_hess_width(p, q, reml)
     var at = leaf * width
     for k in range(width):  # small-loop
         parts[at + k] = D64_ZERO

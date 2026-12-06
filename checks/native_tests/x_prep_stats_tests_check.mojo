@@ -267,6 +267,8 @@ def test_ttest_one_and_paired() raises:
     var arena = p.run()
     _close(arena[plan.out], 2.3040755, 2e-5, "one-sample t")
     _close(arena[plan.out + 2], 4.0, 0.0, "one-sample df")
+    # SciPy's ttest_1samp: TtestResult(estimate=mean), 27.4 / 5 = 5.48 (not mean - popmean = 0.48)
+    _close(arena[plan.out + 4], 5.48, 1e-6, "one-sample estimate")
     var q = _Prog()
     var a: List[Float32] = [5.0, 6.0, 7.0, 9.0]
     var b: List[Float32] = [4.0, 6.5, 5.0, 7.0]

@@ -1619,8 +1619,8 @@ def _ks_pelz_good_cdf(n: Int, x: D64) -> D64:
 def _ks_smirnov(n: Int, x: D64) -> D64:
     """scipy.special.smirnov(n, x) = Pr(D+_n >= x): the Smirnov-Birnbaum-Tingey sum
     x sum_{j <= n (1 - x)} C(n, j) (x + j/n)^(j - 1) (1 - x - j/n)^(n - j), each term in logarithms (C(n, j) by its
-    running ratio), j ascending; it ends where a term is below 1e-17 of the sum and still falling (the terms past
-    the first few decay geometrically)."""
+    running ratio), j ascending; it ends once falling, where the terms left (each below the current one: the
+    terms are unimodal on this function's domain) sum to under 1e-17 of the sum."""
     if dge(x, D64_ONE):
         return D64_ZERO
     if dle(x, D64_ZERO):
@@ -1643,7 +1643,14 @@ def _ks_smirnov(n: Int, x: D64) -> D64:
             lt = dadd(lt, dmul(_kd(n - j), dlog(rest)))
         var term = dexp(lt)
         total = dadd(total, term)
-        if j > 0 and dlt(term, prev) and dlt(term, dmul(total, _KS_TINY)):
+        # THE EARLY STOP, BOUNDED (audit-o1, 2026-12-05): on every (n, x) this sum is called for (x >= 0.5;
+        # n <= 140 with n x^2 > 4; n > 140 with 2.2 <= n x^2 < 370) the terms are unimodal in j (checked in
+        # exact logarithms on 339,723 such points, n 2..100000, x on a 0.001 grid: no rise after a fall;
+        # logs/audit-o1/smirnov_unimodal.txt). Past the mode each later term is below this one, so the
+        # (last - j) terms left sum to less than term * (last - j): stopping when that is below 1e-17 of the
+        # sum bounds the dropped tail by 1e-17 relative for every n (the old test, term alone below 1e-17 of
+        # the sum, allowed n times that).
+        if j > 0 and dlt(term, prev) and dlt(dmul(term, _kd(last - j)), dmul(total, _KS_TINY)):
             break
         prev = term
     return total

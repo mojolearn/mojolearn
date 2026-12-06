@@ -202,24 +202,34 @@ struct KMeansParams(Copyable, ImplicitlyCopyable, Movable):
         Read the note at the metric codes above before lifting it: the
         blocker is the centroid update, not a missing kernel.
         """
-        if (
-            self.metric != METRIC_L2_EXPANDED
-            and self.metric != METRIC_L2_SQRT_EXPANDED
-        ):
-            raise Error(
-                "kmeans supports only the L2Expanded (0) and L2SqrtExpanded"
-                " (1) distance metrics; got metric="
-                + String(self.metric)
-            )
-        if self.n_clusters <= 0:
-            raise Error("invalid parameter (n_clusters<=0)")
-        # scikit-learn's KMeans takes tol >= 0 (Interval(Real, 0, None, closed="left")); cuVS's tol <= 0 refusal
-        # refused the reference's own KMeans(tol=0) (oracle-1, 2026-12-05). tol 0 never stops on the shift
-        # (`kmeans_shift_threshold` gives 0, no shift is below it): the fit runs max_iter steps.
-        if self.tol < 0.0:
-            raise Error("invalid parameter (tol<0)")
-        if self.oversampling_factor < 0.0:
-            raise Error("invalid parameter (oversampling_factor<0)")
+        kmeans_validate_params(self.metric, self.n_clusters, self.tol, self.oversampling_factor)
+
+
+def kmeans_validate_params(metric: Int, n_clusters: Int, tol: Float64, oversampling_factor: Float64) raises:
+    """THE one KMeans parameter check (`KMeansParams.validate` and the host
+    fit's `host_validate_params` both call it, so a CPU-only install refuses in
+    the words a GPU install does; audit-o1, 2026-12-05: the host kept its own
+    copy, held byte-equal by a test reading both files).
+
+    scikit-learn's KMeans takes tol >= 0 (Interval(Real, 0, None,
+    closed="left")); cuVS's tol <= 0 refusal refused the reference's own
+    KMeans(tol=0) (oracle-1, 2026-12-05). tol 0 never stops on the shift
+    (`kmeans_shift_threshold` gives 0, no shift is below it): the fit runs
+    max_iter steps. A NaN tol is refused with the negative one (the
+    Interval refuses it; `tol < 0` admitted it and the fit then never
+    stopped on the shift)."""
+    if metric != METRIC_L2_EXPANDED and metric != METRIC_L2_SQRT_EXPANDED:
+        raise Error(
+            "kmeans supports only the L2Expanded (0) and L2SqrtExpanded"
+            " (1) distance metrics; got metric="
+            + String(metric)
+        )
+    if n_clusters <= 0:
+        raise Error("invalid parameter (n_clusters<=0)")
+    if not (tol >= 0.0):
+        raise Error("invalid parameter (tol<0)")
+    if oversampling_factor < 0.0:
+        raise Error("invalid parameter (oversampling_factor<0)")
 
 
 def get_data_batch_size(batch_samples: Int, n_samples: Int) -> Int:

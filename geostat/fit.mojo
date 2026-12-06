@@ -26,8 +26,8 @@ PyKrige's in their last digits or where the objective is flat):
     step leaves the upper bound);
   * soft_l1 by iteratively reweighted least squares: each row of J and r weighted by (1 + r_i^2)^-1/4;
   * the step solves (J^T J + lambda D) delta = -J^T r by the tree-fold Cholesky (`small_chol`), D the largest
-    diag(J^T J) of every iteration so far (MINPACK's scaling: a column that vanishes at a bound, the range's when
-    the psill reaches 0, keeps its damping and the system stays solvable); a parameter on a bound whose descent
+    diag(J^T J) of every iteration so far, 1 while that is 0 (MINPACK's scaling: a column that vanishes at a bound,
+    the range's when the psill reaches 0, keeps its damping and the system stays solvable); a parameter on a bound whose descent
     direction leaves the box is held there for the step (its row and column of the system the identity, its
     right side 0), so the step is the free parameters' own; then theta + delta is clipped to the bounds;
   * ACCEPT when the new objective is strictly smaller (a tie rejects); lambda /10 on accept (floor 2^-20), x10 on
@@ -240,7 +240,13 @@ def fit_item(kind: Int, nu: Int, nl: Int, lags: FP, sv: FP, wgiven: FP, wmode: I
             var dq = a.unsafe_load(q * p + q)
             if dq > dmax.unsafe_load(q):
                 dmax.unsafe_store(q, dq)
-            a.unsafe_store(q * p + q, gfma(lam, dmax.unsafe_load(q), dq))
+            # MINPACK lmder: a scale still 0 (a column zero at every iterate so far: the range's when the fit starts
+            # at psill 0) is 1, so the damped system is solvable and that parameter's step is 0 (audit-o3: with 0
+            # the factor failed at every lambda and the fit stopped "converged" at lambda 2^30 without a step)
+            var dd = dmax.unsafe_load(q)
+            if dd == Float32(0.0):
+                dd = Float32(1.0)
+            a.unsafe_store(q * p + q, gfma(lam, dd, dq))
         for q in range(p):  # hold a parameter on a bound whose descent direction g leaves the box
             var j = _free(q, p)
             var tj = theta.unsafe_load(j)

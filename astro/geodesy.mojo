@@ -130,6 +130,30 @@ def enu_to_ecef_delta(e: Float32, n: Float32, u: Float32, lat0: Float32, lon0: F
 
 
 @always_inline
+def _deg_wrap180(x: Float32) -> Float32:
+    """x degrees reduced to [-180, 180). One turn is removed exactly (Sterbenz) for x in [-540, 540), the reach of a
+    sum or difference of two words in [-180, 360); a word beyond (an unnormalised input) is reduced by
+    x - 360 floor((x + 180) / 360), as `as_wrap_pi` reduces any radian word (audit-o3, 2026-12-05: the single turn
+    alone left such a word outside, where the radian route of the old Vincenty forms reduced it)."""
+    if x >= Float32(180.0):
+        var y = as_s(x, Float32(360.0))
+        if y < Float32(180.0):
+            return y
+    elif x < Float32(-180.0):
+        var y = as_a(x, Float32(360.0))
+        if y >= Float32(-180.0):
+            return y
+    else:
+        return x
+    var r = as_fma(Float32(-360.0), as_floor(as_q(as_a(x, Float32(180.0)), Float32(360.0))), x)
+    if r >= Float32(180.0):
+        r = as_s(r, Float32(360.0))
+    elif r < Float32(-180.0):
+        r = as_a(r, Float32(360.0))
+    return r
+
+
+@always_inline
 def _ang_diff(v: Float32, v0: Float32, deg: Bool, wrap: Bool) -> Float32:
     """v - v0 in radians, the difference taken on the input words BEFORE the unit change (exact for nearby angles,
     Sterbenz), so a nearby point's offset keeps its relative precision instead of the 6e-8 rad (0.4 m) rounding of
@@ -139,10 +163,7 @@ def _ang_diff(v: Float32, v0: Float32, deg: Bool, wrap: Bool) -> Float32:
     var d = as_s(v, v0)
     if deg:
         if wrap:
-            if d >= Float32(180.0):
-                d = as_s(d, Float32(360.0))
-            elif d < Float32(-180.0):
-                d = as_a(d, Float32(360.0))
+            d = _deg_wrap180(d)
         return as_m(d, AS_DEG)
     if wrap and (d >= AS_PI or d < -AS_PI):
         d = as_wrap_pi(d)
@@ -609,12 +630,5 @@ def vincenty_direct_item(a1: FPtr, o1: FPtr, z1: FPtr, ds: FPtr, a2: FPtr, o2: F
     # the end longitude: the start's word plus the difference in the call's unit, wrapped to [-180, 180) degrees
     # (exact, Sterbenz) or [-pi, pi) radians only when outside
     var lon2 = as_a(o1[i * _st(iw, 1)], _ang_out(big_l, deg))
-    if deg:
-        if lon2 >= Float32(180.0):
-            lon2 = as_s(lon2, Float32(360.0))
-        elif lon2 < Float32(-180.0):
-            lon2 = as_a(lon2, Float32(360.0))
-    else:
-        lon2 = as_wrap_pi(lon2)
-    o2[i] = lon2
+    o2[i] = _deg_wrap180(lon2) if deg else as_wrap_pi(lon2)
     z2[i] = _ang_out(az2, deg)

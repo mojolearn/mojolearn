@@ -8,7 +8,8 @@ unit ranges per core, both through the bodies below.
 THE PREPARED PARAMETERS (`copula_prepare`, ONCE per call on the host, the same words for both columns):
     Gaussian   [L (d x d, the lower Cholesky factor of R), R^-1 (d x d), log det R]
     Student t  the Gaussian words, then [df, lgamma((df + d) / 2) + (d - 1) lgamma(df / 2) - d lgamma((df + 1) / 2)]
-    Clayton    [theta]        Gumbel  [theta]        Frank  [theta, e^{-theta} - 1]
+    Clayton    [theta]        Gumbel  [theta]
+    Frank      [theta, e^{-theta} - 1, log(1 - e^{-|theta|}), log|theta| + log(1 - e^{-|theta|})]
 A correlation matrix that is not positive definite is refused (status 1). Every fold is ascending in its index.
 
 SAMPLING (Marshall and Olkin for the Archimedean families; draws: mcrisk/streams.mojo, unit = the sample index):
@@ -98,7 +99,7 @@ def cop_param_words(family: Int, d: Int) -> Int:
     if family == COP_T:
         return 2 * d * d + 3
     if family == COP_FRANK:
-        return 2
+        return 4
     return 1
 
 
@@ -111,6 +112,11 @@ def copula_prepare(family: Int, d: Int, corr: FPtr, theta: Float32, df: Float32,
     if family == COP_FRANK:
         prm[0] = theta
         prm[1] = mc_expm1(-theta)  # e^-theta - 1 without the cancellation of exp - 1 for a small theta
+        # the density's and the distribution function's constants (`_frank_bracket`), once per call: both are
+        # finite for every nonzero theta (e^{-theta} - 1 itself overflows float32 for theta below -88.7)
+        var t = abs(theta)
+        prm[2] = mc_log(-mc_expm1(-t))
+        prm[3] = mc_a(mc_log(t), prm[2])
         return 0
     var dd = d * d
     for j in range(d):  # small-loop(the factor's columns: d margins, once per call)
@@ -338,28 +344,41 @@ def copula_density_unit(family: Int, task: Int, d: Int, prm: FPtr, data: FPtr, w
             y_out = mc_a(y_out, mc_m(mc_s(mc_q(Float32(2), theta), Float32(2)), mc_log(s)))
             y_out = mc_a(y_out, mc_log(mc_a(Float32(1), mc_q(mc_s(theta, Float32(1)), a))))
     else:
+        # Frank through one scaled body for both tasks (audit-o3, 2026-12-05): with t = |theta|, w = 1 - v,
+        # A = 1 - e^{-t v}, B = 1 - e^{-t w} (by mc_expm1) and d = u - v (theta > 0) or u - w (theta < 0),
+        #   den = (1 - e^-th) - (1 - e^-th u)(1 - e^-th v) = sign(theta) e^{-th k} br,
+        #   br = A + e^{-t|d|} B when d <= 0 (theta > 0) or d >= 0 (theta < 0), else e^{-t|d|} A + B,
+        # k = min(u, v) for theta > 0; for theta < 0, |den| = e^{t (v + max(u, w))} br. Both terms of br are
+        # positive and in [0, 1], so nothing cancels, underflows or overflows: the old forms took e^{-theta u}
+        # unscaled (flushed to 0 for theta u above 87, inf for theta u below -88: logpdf inf / NaN once |theta|
+        # passes ~90, where statsmodels' float64 still answers), and the distribution function 1 + (e^-th u - 1)(e^-th v - 1) /
+        # (e^-th - 1) cancels to 0 for a large theta. Then
+        #   log c = log t + log(1 - e^-t) - t |d| - 2 log br,
+        #   C = min(u, v) - (log br - log(1 - e^-t)) / t (theta > 0), max(u - w, 0) + (log br - log(1 - e^-t)) / t
+        #   (theta < 0; the lower Frechet bound plus the same term). prm[2] = log(1 - e^-t), prm[3] = log t +
+        # prm[2] (`copula_prepare`). Bits change for Frank pdf / logpdf / cdf on every column.
         var theta = prm[0]
-        var em1 = prm[1]
+        var t = abs(theta)
         var u = data[at]
         var v = data[at + 1]
+        var w = mc_s(Float32(1), v)
+        var pos = theta > Float32(0)
+        var dd = mc_s(u, v) if pos else mc_s(u, w)
+        var first = (dd <= Float32(0)) if pos else (dd >= Float32(0))
+        var td = mc_m(t, abs(dd))
+        var g = mc_exp(-td)
+        var big_a = -mc_expm1(-mc_m(t, v))
+        var big_b = -mc_expm1(-mc_m(t, w))
+        var br = mc_a(big_a, mc_m(g, big_b)) if first else mc_a(mc_m(g, big_a), big_b)
+        var lbr = mc_log(br)
         if task == COP_CDF:
-            var gu = mc_s(mc_exp(-mc_m(theta, u)), Float32(1))
-            var gv = mc_s(mc_exp(-mc_m(theta, v)), Float32(1))
-            y_out = -mc_q(mc_log(mc_a(Float32(1), mc_q(mc_m(gu, gv), em1))), theta)
+            var tail = mc_q(mc_s(lbr, prm[2]), t)
+            if pos:
+                y_out = mc_s(u if first else v, tail)
+            else:
+                y_out = mc_a(dd if first else Float32(0), tail)
         else:
-            # den = (1 - e^-th) - (1 - e^-th u)(1 - e^-th v) = e^-th u (1 - e^-th v) + e^-th v (1 - e^-th (1 - v)):
-            # two terms of one sign (the sign of theta), so no cancellation. Lane oracle-3, 2026-12-05: the
-            # difference form lost most digits when both products are near 1 (theta 20, u and v above 0.4: the
-            # density 0.4 % off statsmodels' at u = 0.73, v = 0.60); bits change on every column.
-            var eu = mc_exp(-mc_m(theta, u))
-            var ev = mc_exp(-mc_m(theta, v))
-            var den = mc_a(mc_m(eu, -mc_expm1(-mc_m(theta, v))),
-                           mc_m(ev, -mc_expm1(-mc_m(theta, mc_s(Float32(1), v)))))
-            # log |theta| + log |e^-theta - 1|: theta (1 - e^-theta) > 0 for either sign of theta, so a negative
-            # theta (negative dependence, statsmodels' FrankCopula accepts it) has its density too (lane oracle-G7)
-            y_out = mc_a(mc_log(abs(theta)), mc_log(abs(em1)))
-            y_out = mc_s(y_out, mc_m(theta, mc_a(u, v)))
-            y_out = mc_s(y_out, mc_m(Float32(2), mc_log(abs(den))))
+            y_out = mc_s(mc_s(prm[3], td), mc_m(Float32(2), lbr))
     if task == COP_PDF:
         y_out = mc_exp(y_out)
     dst[i] = y_out

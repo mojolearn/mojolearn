@@ -247,8 +247,11 @@ def nn_optim_admit(
     elif sched == NN_SCHED_ONE_CYCLE:
         if not _whole(args[0]) or args[0] < 1.0:
             raise Error("ValueError: one_cycle needs total_steps, a whole number of steps >= 1")
-        if args[1] <= 0.0 or args[1] >= 1.0:
-            raise Error("ValueError: pct_start must be in (0, 1)")
+        # torch's OneCycleLR admits pct_start in [0, 1] (`pct_start < 0 or pct_start > 1` raises), as the
+        # OneCycleLR class does (training/optimizer_schedule_plan.mojo, the same text); this refused 0 and 1, and NaN
+        # passed it
+        if not (args[1] >= 0.0 and args[1] <= 1.0):
+            raise Error("ValueError: pct_start must lie in [0, 1]")
         if args[2] <= 0.0 or args[3] <= 0.0:
             raise Error("ValueError: div_factor and final_div_factor must be > 0")
         if (args[4] != 0.0 and args[4] != 1.0) or (args[5] != 0.0 and args[5] != 1.0):

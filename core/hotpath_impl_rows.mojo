@@ -450,6 +450,50 @@ def strat_alloc_i64(counts_addr: Int, kk: Int, K: Int, dst_addr: Int) raises -> 
     return 0
 
 
+def np_pairwise_sum_f64(a: List[Float64], lo: Int, n: Int) -> Float64:
+    """NumPy's float64 `add.reduce` over n contiguous values `a[lo : lo + n]` (numpy 2.5,
+    `_core/src/umath/loops_utils.h.src` `DOUBLE_pairwise_sum`, entered with the identity 0.0 as the
+    initial value: the -0.0 xfail of `_core/tests/test_ufunc.py` shows the identity is used): below 8
+    values one ascending chain from -0.0; up to 128 eight running sums r[j] over the blocks of 8, combined
+    ((r0 + r1) + (r2 + r3)) + ((r4 + r5) + (r6 + r7)), then the tail ascending; above 128 the halves at
+    n / 2 rounded down to a multiple of 8, each summed the same way. Every square and quotient that
+    scikit-learn sums along a CONTIGUOUS axis (np.std / np.mean over a row) is summed in this order; a
+    sum along a strided axis (axis 0 of a C-order table) is the plain ascending chain instead."""
+    if n < 8:
+        var res = Float64(-0.0)
+        for i in range(n):  # small-loop(numpy's chain below 8 values)
+            res += a[lo + i]
+        return res
+    if n <= 128:
+        var r0 = a[lo]
+        var r1 = a[lo + 1]
+        var r2 = a[lo + 2]
+        var r3 = a[lo + 3]
+        var r4 = a[lo + 4]
+        var r5 = a[lo + 5]
+        var r6 = a[lo + 6]
+        var r7 = a[lo + 7]
+        var i = 8
+        while i < n - (n % 8):
+            r0 += a[lo + i]
+            r1 += a[lo + i + 1]
+            r2 += a[lo + i + 2]
+            r3 += a[lo + i + 3]
+            r4 += a[lo + i + 4]
+            r5 += a[lo + i + 5]
+            r6 += a[lo + i + 6]
+            r7 += a[lo + i + 7]
+            i += 8
+        var res = ((r0 + r1) + (r2 + r3)) + ((r4 + r5) + (r6 + r7))
+        while i < n:
+            res += a[lo + i]
+            i += 1
+        return res
+    var n2 = n // 2
+    n2 -= n2 % 8
+    return np_pairwise_sum_f64(a, lo, n2) + np_pairwise_sum_f64(a, lo + n2, n - n2)
+
+
 def _stable_order_f64(keys: List[Float64]) -> List[Int]:
     """The indices 0 .. len(keys) - 1 sorted ascending by key, ties in index
     order (a bottom-up merge sort: stable, O(m log m))."""
@@ -538,8 +582,11 @@ def strat_group_plan_i32(
     dist_addr: Int, pa: Int, dst_addr: Int, sizes_addr: Int, kk: Int, mm: Int, K: Int,
 ) raises -> Int:
     """`strat_group_assign_i32` from the group x class table (int64
-    dist[g * k + c]): the same statements in the same order after its row
-    loop. Returns 1 when the largest class has fewer rows than n_folds."""
+    dist[g * k + c], the class columns in np.unique's sorted order: the
+    caller's `msel_plan_strat_group` puts them so): the same statements in the
+    same order after its row loop. Returns 1 when the largest class has fewer
+    rows than n_folds, 2 when there are fewer groups than n_folds
+    (scikit-learn 1.9.1 `_iter_test_indices`' two refusals, in its order)."""
     if kk < 1 or mm < 1 or K < 1:
         raise Error("strat_group_plan_i32: bad sizes")
     var tp = _ptr[DType.int64](dist_addr)
@@ -557,6 +604,8 @@ def strat_group_plan_i32(
         most = max(most, counts[c])
     if most < K:
         return 1
+    if K > mm:
+        return 2
     var order = List[Int](capacity=mm)
     if pa != 0:
         var pp = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=pa)
@@ -575,18 +624,27 @@ def strat_group_plan_i32(
     # 2026-12-05: a simulation of this plan matches scikit-learn without the
     # fma and differs with it). `_find_best_fold`'s tie is np.isclose
     # (rtol 1e-5, atol 1e-8 against the best so far), not equality.
+    # The sums ALONG THE CLASS AXIS (np.std(y_counts_per_group, axis=1)'s
+    # squares and np.mean(std_per_class)) are NumPy's contiguous reductions,
+    # summed in its pairwise order (`np_pairwise_sum_f64`; the ascending chain
+    # below 8 classes, so fewer than 8 classes keep their old words); the sums
+    # along the FOLD axis (np.std(..., axis=0)) are strided: the ascending
+    # chain (audit-o1, 2026-12-05). `row` holds a group's class terms and
+    # `per_class` a fold's per-class std, both allocated once per call.
     # -std per group in `order`'s positions, stably sorted ascending
+    var row = List[Float64](length=kk, fill=0)
+    var per_class = List[Float64](length=kk, fill=0)
     var keys = List[Float64](capacity=mm)
     for j in range(mm):
         var g = order[j]
-        var tot = Float64(0)
         for c in range(kk):
-            tot += Float64(dist[g * kk + c])
-        var mu = tot / Float64(kk)
-        var ss = Float64(0)
+            row[c] = Float64(dist[g * kk + c])
+        # integer counts: their sum is exact in any order
+        var mu = np_pairwise_sum_f64(row, 0, kk) / Float64(kk)
         for c in range(kk):
-            var dv = Float64(dist[g * kk + c]) - mu
-            ss = ss + pinned_mul_f64(dv, dv)
+            var dv = row[c] - mu
+            row[c] = pinned_mul_f64(dv, dv)
+        var ss = np_pairwise_sum_f64(row, 0, kk)
         keys.append(-sqrt(ss / Float64(kk)))
     var pos = _stable_order_f64(keys)
     var fold_dist = List[Int](length=K * kk, fill=0)
@@ -598,7 +656,6 @@ def strat_group_plan_i32(
         var best_score = Float64(0)
         var best_n = 0
         for f in range(K):
-            var score = Float64(0)
             for c in range(kk):
                 var mu = Float64(0)
                 for j in range(K):
@@ -610,8 +667,8 @@ def strat_group_plan_i32(
                 for j in range(K):
                     var dv = col[j] - mu
                     ss = ss + pinned_mul_f64(dv, dv)
-                score += sqrt(ss / Float64(K))
-            score = score / Float64(kk)
+                per_class[c] = sqrt(ss / Float64(K))
+            var score = np_pairwise_sum_f64(per_class, 0, kk) / Float64(kk)
             var close = best >= 0 and abs(score - best_score) <= 1e-8 + 1e-5 * abs(best_score)
             if best < 0 or score < best_score or (close and fold_n[f] < best_n):
                 best = f
