@@ -1,0 +1,20 @@
+{
+  "source": "lane P3-F5 FN-SCI (2026-12-06): the conformance cases of core/schema/functions/portfolio.json, inline. tools/oracle/endpoint_map.tsv names no oracle fixture for mojolearn.portfolio. Its C form takes cov as a (B, n, n) array, which the case format (rows and cols only) cannot carry, so every case here is a refusal made before the arrays are read (the docstring examples' values, portfolio.py:128 [0.8, 0.2], :177 [0.6, 0.4], :226 [0.667, 0.333], :268 [0.667, 0.333], are written out as owed cases in p3-f5-RESULT.md SHARED NEED S7, waiting for a case array with a shape).",
+  "cases": [
+    {"function": "portfolio.min_variance", "fixture": "bindings/optimize_door.mojo:99-104 _opt_int (a float is not an int)",
+     "values": [{"key": "max_iter", "kind": "float", "number": 10.5}],
+     "arrays": [{"key": "cov", "dtype": "F64", "rows": 2, "cols": 2, "data": [1.0, 0.0, 0.0, 4.0]}],
+     "refusal": "TypeError: mojolearn.portfolio.min_variance: max_iter must be an int, got float"},
+    {"function": "portfolio.mean_variance", "fixture": "bindings/optimize_door.mojo:107-112 _opt_real (a bool is not a real number)",
+     "values": [{"key": "risk_aversion", "kind": "bool", "integer": 1}],
+     "arrays": [{"key": "mu", "dtype": "F64", "rows": 1, "cols": 2, "data": [0.3, 0.1]}, {"key": "cov", "dtype": "F64", "rows": 2, "cols": 2, "data": [1.0, 0.0, 0.0, 1.0]}],
+     "refusal": "TypeError: mojolearn.portfolio.mean_variance: risk_aversion must be a real number, got bool"},
+    {"function": "portfolio.max_sharpe", "fixture": "bindings/optimize_door.mojo:107-112 _opt_real (a str is not a real number)",
+     "values": [{"key": "budget", "kind": "str", "text": "1"}],
+     "arrays": [{"key": "mu", "dtype": "F64", "rows": 1, "cols": 2, "data": [0.2, 0.1]}, {"key": "cov", "dtype": "F64", "rows": 2, "cols": 2, "data": [1.0, 0.0, 0.0, 1.0]}],
+     "refusal": "TypeError: mojolearn.portfolio.max_sharpe: budget must be a real number, got str"},
+    {"function": "portfolio.risk_parity", "fixture": "the C form (core/schema/functions/portfolio.json): cov carries its leading batch axis; a (n, n) matrix is refused in these words",
+     "arrays": [{"key": "cov", "dtype": "F64", "rows": 2, "cols": 2, "data": [1.0, 0.0, 0.0, 4.0]}],
+     "refusal": "ValueError: mojolearn.portfolio.risk_parity: cov is given to the C library as a (B, n, n) array, B = 1 for one portfolio (got 2 dimensions)"}
+  ]
+}

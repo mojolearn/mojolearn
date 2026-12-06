@@ -17,18 +17,23 @@ from astro.native import astro_native_v1 as astro_table_device_v1
 from core.pde_fn_entry import pde_fn_entry_v1, PDE_FN_ABI, PDE_FN_OPERATION_COUNT
 from pde.host.native_entry import pde_host_native_v1
 from pde.native_entry import pde_native_v1
+# portfolio (core/portfolio_fn_entry.mojo; the family tables portfolio/host/native.mojo and portfolio/native.mojo)
+from core.portfolio_fn_entry import portfolio_fn_entry_v1, PORTFOLIO_FN_ABI, PORTFOLIO_FN_OPERATION_COUNT
+from portfolio.host.native import portfolio_native_v1 as portfolio_table_host_v1
+from portfolio.native import portfolio_native_v1 as portfolio_table_device_v1
 
 #: the tables this file routes, for the refusal's words (one line)
-comptime FN_F5_ROUTE_TABLES = "mojolearn.astro.functions.v1, mojolearn.pde.functions.v1"
+comptime FN_F5_ROUTE_TABLES = "mojolearn.astro.functions.v1, mojolearn.pde.functions.v1, mojolearn.portfolio.functions.v1"
 
 #: the companion slot of each typed entry (its request's address of the column's family table)
 comptime _ASTRO_TABLE_SLOT = 12
 comptime _PDE_TABLE_SLOT = 7
+comptime _PORTFOLIO_TABLE_SLOT = 12
 
 
 def fn_f5_route_serves(table: String) -> Bool:
     """One compare per table; no state."""
-    return table == ASTRO_FN_ABI or table == PDE_FN_ABI
+    return table == ASTRO_FN_ABI or table == PDE_FN_ABI or table == PORTFOLIO_FN_ABI
 
 
 def fn_f5_route(table: String) raises -> FunctionRoute:
@@ -49,5 +54,13 @@ def fn_f5_route(table: String) raises -> FunctionRoute:
             route.companion(_PDE_TABLE_SLOT, pde_host_native_v1)
         else:
             route.companion(_PDE_TABLE_SLOT, pde_native_v1)
+        return route^
+    if table == PORTFOLIO_FN_ABI:
+        var route = FunctionRoute(EntryRef(portfolio_fn_entry_v1,
+                                           entry_ref_word(m, v, PORTFOLIO_FN_OPERATION_COUNT)))
+        comptime if MEMBER_ROUTE_COLUMN_HOST:
+            route.companion(_PORTFOLIO_TABLE_SLOT, portfolio_table_host_v1)
+        else:
+            route.companion(_PORTFOLIO_TABLE_SLOT, portfolio_table_device_v1)
         return route^
     raise Error("RuntimeError: mojolearn core: no P3-F5 row for table '" + table + "'")
