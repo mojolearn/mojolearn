@@ -265,7 +265,7 @@
       "doc": "Independent component analysis with the FastICA algorithm.",
       "signature": ["n_components", "*", "algorithm", "whiten", "fun", "fun_args", "max_iter", "tol", "w_init", "whiten_solver", "random_state", "numeric_mode", "device"],
       "words": 12,
-      "fixed": {"0": 7.0},
+      "fixed": {"0": 7.0, "5": 1.0},
       "params": [
         {"name": "numeric_mode", "type": "mode", "default": null,
          "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""],
@@ -299,7 +299,7 @@
          "read_when": {"param": "fun", "in": ["logcosh"]},
          "refuse_text": "AttributeError: '{type}' object has no attribute 'get'",
          "kind_texts": ["", "", "", "", "", "", "", "NotImplementedError: mojolearn core C API: fun_args (a dict: logcosh's alpha in [1, 2]) is not supported yet; alpha is 1.0"],
-         "note": "afam1-e2: read only for fun='logcosh' (bindings/member_xdecomp_boundary_door.mojo :430-433); a falsy value is the default, a truthy non-dict fails `.get` (refuse_text); a dict is Python's alpha, which the C path does not carry yet (the dict kind text).",
+         "note": "afam1-e2: read only for fun='logcosh' (bindings/member_xdecomp_boundary_door.mojo :430-433); a falsy value is the default, a truthy non-dict fails `.get` (refuse_text); a dict is Python's alpha, which the C path does not carry yet (the dict kind text). Word 5 (alpha) is therefore fixed at 1.0, the door's default (cfix-e: it was never packed, so the C path ran logcosh with alpha 0: g = tanh(0) = 0, W collapsed to 0 and every fit was refused 'the components are rank deficient').",
          "stage": "fit_data", "value": "dict|None", "doc": "Arguments of `fun`: {'alpha': a} with a in [1, 2] for 'logcosh'."},
         {"name": "w_init", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null,
          "refuse_text": "NotImplementedError: mojolearn core C API: w_init (an initial unmixing matrix) is not supported yet",

@@ -94,6 +94,11 @@ struct TsneMemberSlot(Copyable, Movable, Defaultable):
     var scalars: List[Float64]      # TSNE_SCALAR_COUNT words once fitted (or imported)
     var embedding: List[Float32]    # n x n_components
     var embedding_rows: Int         # rows of an imported embedding block (checked at DONE)
+    # THE SAVED SCALARS (lane cfix-e, 2026-12-06): the scalars as a save and the fitted digest read them
+    # (MEMBER_BLOCK_BY_INDEX), word [4] (the gradient loop's nanoseconds) zeroed: how long the fit ran is not the
+    # model, and in the block it made two equal fits two digests (capi_smoke 2026-12-05). Rebuilt at each by-index
+    # export of the scalars; the by-name export (the Python door's reads) is the live `scalars`.
+    var saved: List[Float64]
 
     def __init__(out self):
         self.generation = 0
@@ -103,6 +108,7 @@ struct TsneMemberSlot(Copyable, Movable, Defaultable):
         self.scalars = List[Float64]()
         self.embedding = List[Float32]()
         self.embedding_rows = 0
+        self.saved = List[Float64]()
 
 
 struct TsneMemberStore(Defaultable, Movable):
@@ -119,7 +125,7 @@ struct TsneMemberStore(Defaultable, Movable):
         self.count = 0
 
 
-comptime _STORE = SharedSlot[TsneMemberStore, "MojolearnTsneMemberStoreV1", 2]
+comptime _STORE = SharedSlot[TsneMemberStore, "MojolearnTsneMemberStoreV2", 3]  # V2: slot saved (lane cfix-e)
 comptime _SlotPtr = MutPointer[TsneMemberSlot, MutUntrackedOrigin]
 comptime _CallPtr = MutPointer[MemberCall, MutUntrackedOrigin]
 
@@ -179,6 +185,7 @@ def _lookup(handle: Int, release: Bool) raises -> Int:
             slot[].live = False
             slot[].fitted = False
             slot[].scalars = List[Float64]()
+            slot[].saved = List[Float64]()
             slot[].embedding = List[Float32]()
             slot[].params = List[Float64]()
             store[].free.append(index)
@@ -308,11 +315,17 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
     if not slot[].fitted:
         raise Error("NotFittedError: this TSNE member is not fitted yet")
     var block = call[].block
-    if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
+    var by_index = (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0
+    if by_index:
         if block < 0 or block > 1:
             raise Error("member ABI: a TSNE member has two fitted blocks")
         block = MEMBER_BLOCK_SCALARS if block == 0 else TSNE_BLOCK_EMBEDDING
-    if block == MEMBER_BLOCK_SCALARS:
+    if block == MEMBER_BLOCK_SCALARS and by_index:
+        # a save / the fitted digest: the seven words with the loop's nanoseconds [4] zeroed (THE SAVED SCALARS)
+        slot[].saved = slot[].scalars.copy()
+        slot[].saved[4] = 0.0
+        call[].dst = MemberMatrix(Int(slot[].saved.unsafe_ptr()), 1, TSNE_SCALAR_COUNT, MEMBER_F64)
+    elif block == MEMBER_BLOCK_SCALARS:
         call[].dst = MemberMatrix(Int(slot[].scalars.unsafe_ptr()), 1, TSNE_SCALAR_COUNT, MEMBER_F64)
     elif block == TSNE_BLOCK_EMBEDDING:
         call[].dst = MemberMatrix(Int(slot[].embedding.unsafe_ptr()), slot[].embedding_rows,

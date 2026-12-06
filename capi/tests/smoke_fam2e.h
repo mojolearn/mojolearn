@@ -36,7 +36,7 @@
 #include <string.h>
 
 #define FAM2E_MODE_TEXT "ValueError: numeric_mode must be fast, identical or None"
-#define FAM2E_MAX_PARAMS 5
+#define FAM2E_MAX_PARAMS 6 /* a case's own parameters (at most 5) plus the one bad parameter of its fit refusal */
 
 typedef struct {
     const char *estimator;
@@ -50,9 +50,12 @@ typedef struct {
     const char *bad_text;                      /* ... with this spelling ... */
     int bad_construct;                         /* ... refused at construction (1) or at fit (0) ... */
     const char *refusal;                       /* ... in these words */
+    int no_y;                                  /* 1: an optional y is not given (an unsupervised fit) */
 } fam2e_case;
 
 static int64_t fam2e_column_mode = -1;
+/* the running case's no_y (fam2e_run sets it, every fit of the case reads it through fam2e_fit_y) */
+static int fam2e_no_y = 0;
 
 static int fam2e_has(const char *text, const char *part) { return strstr(text, part) != NULL; }
 
@@ -84,6 +87,7 @@ static void fam2e_fit_y(const char *est, const void **y, int64_t *y_rows, int64_
     *y_rows = 0;
     *y_dtype = MOJOLEARN_DTYPE_F32;
     *classes = 0;
+    if (fam2e_no_y) return; /* an optional y left out: UMAP's unsupervised fit */
     if (inputs & MOJOLEARN_INPUT_Y_CODES) {
         *y = MOJOLEARN_CONFORMANCE_Y_CODES;
         *y_rows = MOJOLEARN_CONFORMANCE_ROWS;
@@ -245,6 +249,7 @@ static double fam2e_scalar(const char *est, int64_t state, const char *name) {
 static void fam2e_run(const fam2e_case *k, const double *const *tuples, const int64_t *integers, const float *x) {
     int64_t family = -1, state = 0;
     char first[65] = "", second[65] = "";
+    fam2e_no_y = k->no_y;
     for (int round = 0; round < 2; round++) {
         state = 0;
         OK(fam2e_new(k, tuples, integers, &family, &state));
@@ -302,6 +307,7 @@ static void fam2e_run(const fam2e_case *k, const double *const *tuples, const in
 #define FAM2E_I MOJOLEARN_VALUE_INT
 #define FAM2E_F MOJOLEARN_VALUE_FLOAT
 #define FAM2E_T MOJOLEARN_VALUE_TEXT
+#define FAM2E_B MOJOLEARN_VALUE_BOOL
 
 static void smoke_fam2e(void) {
     int64_t device = -1, vendor = -1;
@@ -337,10 +343,13 @@ static void smoke_fam2e(void) {
          "numeric_mode", "bogus", 0, FAM2E_MODE_TEXT},
         {"NMF", 3, {"n_components", "random_state", "max_iter"}, {FAM2E_I, FAM2E_I, FAM2E_I}, {2, 0, 50},
          {NULL, NULL, NULL}, 1, "numeric_mode", "bogus", 0, FAM2E_MODE_TEXT},
-        {"GaussianRandomProjection", 2, {"n_components", "random_state"}, {FAM2E_I, FAM2E_I}, {2, 5}, {NULL, NULL}, 0,
-         "numeric_mode", "bogus", 0, FAM2E_MODE_TEXT},
-        {"SparseRandomProjection", 2, {"n_components", "random_state"}, {FAM2E_I, FAM2E_I}, {2, 5}, {NULL, NULL}, 0,
-         "numeric_mode", "bogus", 0, FAM2E_MODE_TEXT},
+        /* compute_inverse_components=True: inverse_transform and inverse_components_ are served only with it (the
+         * Python door refuses inverse_transform without it: bindings/member_xdecomp_boundary_door.mojo, in the same
+         * words); the digest of a state without it (2 blocks) is the generic conformance digest's (lane cfix-e) */
+        {"GaussianRandomProjection", 3, {"n_components", "random_state", "compute_inverse_components"},
+         {FAM2E_I, FAM2E_I, FAM2E_B}, {2, 5, 1}, {NULL, NULL, NULL}, 0, "numeric_mode", "bogus", 0, FAM2E_MODE_TEXT},
+        {"SparseRandomProjection", 3, {"n_components", "random_state", "compute_inverse_components"},
+         {FAM2E_I, FAM2E_I, FAM2E_B}, {2, 5, 1}, {NULL, NULL, NULL}, 0, "numeric_mode", "bogus", 0, FAM2E_MODE_TEXT},
         {"FastICA", 2, {"n_components", "random_state"}, {FAM2E_I, FAM2E_I}, {2, 0}, {NULL, NULL}, 0,
          "algorithm", "bogus", 0, "algorithm must be 'parallel' or 'deflation'"},
         {"FactorAnalysis", 1, {"n_components"}, {FAM2E_I}, {1}, {NULL}, 0,
@@ -372,17 +381,22 @@ static void smoke_fam2e(void) {
         {"AlternatingLeastSquares", 3, {"factors", "iterations", "random_state"}, {FAM2E_I, FAM2E_I, FAM2E_I},
          {2, 3, 0}, {NULL, NULL, NULL}, 1, "numeric_mode", "bogus", 0, FAM2E_MODE_TEXT},
         /* UMAP init='random': the start runs on the route's x_decomp images (route.second / third, words 24 .. 29);
-         * n_components=40 is refused at construction (bindings/umap_parameters_native_door.mojo; fam1-e RESULT) */
-        {"UMAP", 4, {"n_neighbors", "n_epochs", "init", "random_state"}, {FAM2E_I, FAM2E_I, FAM2E_T, FAM2E_I},
-         {5, 10, 0, 0}, {NULL, NULL, "random", NULL}, 0, "numeric_mode", "bogus", 0, FAM2E_MODE_TEXT},
+         * n_components=40 is refused at construction (bindings/umap_parameters_native_door.mojo; fam1-e RESULT).
+         * UMAP's y is optional: this case fits SUPERVISED on the row numbers with target_metric='l2' (the C path
+         * serves an l2 / euclidean target; the default 'categorical' target stays with the Python door: lane
+         * cfix-e, the member's own refusal), the next one UNSUPERVISED (no y, the common use) */
+        {"UMAP", 5, {"n_neighbors", "n_epochs", "init", "random_state", "target_metric"},
+         {FAM2E_I, FAM2E_I, FAM2E_T, FAM2E_I, FAM2E_T}, {5, 10, 0, 0, 0}, {NULL, NULL, "random", NULL, "l2"}, 0,
+         "numeric_mode", "bogus", 0, FAM2E_MODE_TEXT},
         /* init='multi_component' (code -1): no x_decomp image is read although the route carries them (afam2-e) */
         {"UMAP", 4, {"n_neighbors", "n_epochs", "init", "random_state"}, {FAM2E_I, FAM2E_I, FAM2E_T, FAM2E_I},
-         {5, 10, 0, 0}, {NULL, NULL, "multi_component", NULL}, 0, "numeric_mode", "bogus", 0, FAM2E_MODE_TEXT},
+         {5, 10, 0, 0}, {NULL, NULL, "multi_component", NULL}, 0, "numeric_mode", "bogus", 0, FAM2E_MODE_TEXT, 1},
         {"TSNE", 3, {"perplexity", "max_iter", "init"}, {FAM2E_F, FAM2E_I, FAM2E_T}, {3.0, 250, 0},
          {NULL, NULL, "random"}, 0, "numeric_mode", "bogus", 0, FAM2E_MODE_TEXT},
     };
     for (size_t c = 0; c < sizeof cases / sizeof cases[0]; c++)
         fam2e_run(&cases[c], NULL, NULL, cases[c].counts ? cx : fx);
+    fam2e_no_y = 0;
 
     int64_t family = -1, state = 0;
     /* known values from the Python door (lane RESULT files): PCA(n_components=2).n_components_ 2 (fam1-e); TSNE's
