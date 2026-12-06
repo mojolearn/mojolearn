@@ -1,0 +1,187 @@
+{
+  "source": "lane P3-F4 FN-SIGNAL (2026-12-06): the conformance cases of mojolearn.signal through the generic C function call (core/schema/functions/signal.json). Expectations are scipy's / pywt's definitions on exact inputs, by hand (the oracle fixtures checks/oracle_fixtures/signal/*.oracle hold larger inputs than a case carries), refusals the door's text with file:line.",
+  "cases": [
+    {
+      "function": "signal.lfilter",
+      "fixture": "the definition of an FIR lfilter: y[n] = 0.5 x[n] + 0.5 x[n - 1], x[-1] = 0",
+      "arrays": [{"key": "b", "dtype": "F64", "rows": 2, "cols": 0, "data": [0.5, 0.5]}, {"key": "a", "dtype": "F64", "rows": 1, "cols": 0, "data": [1]}, {"key": "x", "dtype": "F32", "rows": 4, "cols": 0, "data": [1, 2, 3, 4]}],
+      "expect": [{"name": "y", "values": [0.5, 1.5, 2.5, 3.5], "tolerance": 0}]
+    },
+    {
+      "function": "signal.sosfilt",
+      "fixture": "the definition: the section [1, 0, 0, 1, 0, 0] is the identity",
+      "arrays": [{"key": "sos", "dtype": "F64", "rows": 1, "cols": 6, "data": [1, 0, 0, 1, 0, 0]}, {"key": "x", "dtype": "F32", "rows": 3, "cols": 0, "data": [1, 2, 3]}],
+      "expect": [{"name": "y", "values": [1, 2, 3], "tolerance": 0}]
+    },
+    {
+      "function": "signal.filtfilt",
+      "fixture": "bindings/signal_door.mojo:548-550 (method='gust')",
+      "values": [{"key": "method", "kind": "str", "text": "gust"}],
+      "arrays": [{"key": "b", "dtype": "F64", "rows": 2, "cols": 0, "data": [0.5, 0.5]}, {"key": "a", "dtype": "F64", "rows": 1, "cols": 0, "data": [1]}, {"key": "x", "dtype": "F32", "rows": 8, "cols": 0, "data": [1, 2, 3, 4, 5, 6, 7, 8]}],
+      "refusal": "ValueError: mojolearn.signal.filtfilt: method='gust' (Gustafsson's initial conditions) is not available; use method='pad'"
+    },
+    {
+      "function": "signal.sosfiltfilt",
+      "fixture": "bindings/signal_door.mojo:481-483 `_sos` (sos[:, 3] not all ones)",
+      "arrays": [{"key": "sos", "dtype": "F64", "rows": 1, "cols": 6, "data": [1, 0, 0, 2, 0, 0]}, {"key": "x", "dtype": "F32", "rows": 8, "cols": 0, "data": [1, 2, 3, 4, 5, 6, 7, 8]}],
+      "refusal": "ValueError: sos[:, 3] should be all ones"
+    },
+    {
+      "function": "signal.upfirdn",
+      "fixture": "scipy.signal.upfirdn([1], [1, 2, 3], 2) -> [1, 0, 2, 0, 3] (its docstring's upsampling example form)",
+      "values": [{"key": "up", "kind": "int", "integer": 2}],
+      "arrays": [{"key": "h", "dtype": "F64", "rows": 1, "cols": 0, "data": [1]}, {"key": "x", "dtype": "F32", "rows": 3, "cols": 0, "data": [1, 2, 3]}],
+      "expect": [{"name": "y", "values": [1, 0, 2, 0, 3], "tolerance": 0}]
+    },
+    {
+      "function": "signal.resample_poly",
+      "fixture": "the definition (scipy returns a copy when up / down reduce to 1 / 1; signal/sig_decide.mojo:126-129)",
+      "values": [{"key": "up", "kind": "int", "integer": 2}, {"key": "down", "kind": "int", "integer": 2}],
+      "arrays": [{"key": "x", "dtype": "F32", "rows": 3, "cols": 0, "data": [1, 2, 3]}],
+      "expect": [{"name": "y", "values": [1, 2, 3], "tolerance": 0}]
+    },
+    {
+      "function": "signal.get_window",
+      "fixture": "the definition: the boxcar of length 4 is ones",
+      "values": [{"key": "window", "kind": "str", "text": "boxcar"}, {"key": "Nx", "kind": "int", "integer": 4}],
+      "expect": [{"name": "out", "values": [1, 1, 1, 1], "tolerance": 0}]
+    },
+    {
+      "function": "signal.get_window",
+      "fixture": "the definition: Kaiser's window with beta 0 is I0(0) / I0(0) = 1 everywhere (the C text form 'kaiser,0.0' of Python's ('kaiser', 0.0))",
+      "values": [{"key": "window", "kind": "str", "text": "kaiser,0.0"}, {"key": "Nx", "kind": "int", "integer": 3}],
+      "expect": [{"name": "out", "values": [1, 1, 1], "tolerance": 1e-12}]
+    },
+    {
+      "function": "signal.get_window",
+      "fixture": "scipy.signal.get_window: a number is Kaiser's beta (bindings/signal_door.mojo:766-772); beta 0 gives ones",
+      "values": [{"key": "window", "kind": "float", "number": 0.0}, {"key": "Nx", "kind": "int", "integer": 3}],
+      "expect": [{"name": "out", "values": [1, 1, 1], "tolerance": 1e-12}]
+    },
+    {
+      "function": "signal.firwin",
+      "fixture": "bindings/signal_door.mojo:847-849 (pass_zero 'lowpass' with two cutoffs)",
+      "values": [{"key": "numtaps", "kind": "int", "integer": 5}, {"key": "cutoff", "kind": "numbers", "tuple": [0.2, 0.4]}, {"key": "pass_zero", "kind": "str", "text": "lowpass"}],
+      "refusal": "ValueError: cutoff must have one element if pass_zero==\"lowpass\", got 2"
+    },
+    {
+      "function": "signal.butter",
+      "fixture": "the definition (scipy.signal.butter, bilinear transform with prewarping): order 1 at half the Nyquist is H(z) = (1 + z^-1) / 2: b [0.5, 0.5], a [1, 0]",
+      "values": [{"key": "N", "kind": "int", "integer": 1}, {"key": "Wn", "kind": "float", "number": 0.5}],
+      "expect": [{"name": "b", "values": [0.5, 0.5], "tolerance": 1e-12}, {"name": "a", "values": [1, 0], "tolerance": 1e-12}]
+    },
+    {
+      "function": "signal.cheby1",
+      "fixture": "bindings/signal_door.mojo:916-917 (an unknown output form)",
+      "values": [{"key": "N", "kind": "int", "integer": 2}, {"key": "rp", "kind": "float", "number": 1.0}, {"key": "Wn", "kind": "float", "number": 0.5}, {"key": "output", "kind": "str", "text": "tf"}],
+      "refusal": "ValueError: 'tf' is not a valid output form."
+    },
+    {
+      "function": "signal.cheby2",
+      "fixture": "bindings/signal_door.mojo:918-920 (analog=True with output='sos')",
+      "values": [{"key": "N", "kind": "int", "integer": 2}, {"key": "rs", "kind": "float", "number": 20.0}, {"key": "Wn", "kind": "float", "number": 0.5}, {"key": "analog", "kind": "bool", "integer": 1}, {"key": "output", "kind": "str", "text": "sos"}],
+      "refusal": "ValueError: mojolearn.signal.cheby2: analog=True with output='sos' is not available; use output='zpk' or output='ba'"
+    },
+    {
+      "function": "signal.lfilter_zi",
+      "fixture": "scipy.signal.lfilter_zi's definition solve(I - companion(a).T, b[1:] - a[1:] b[0]) for b [0.5, 0.5], a [1, 0]: [0.5]",
+      "arrays": [{"key": "b", "dtype": "F64", "rows": 2, "cols": 0, "data": [0.5, 0.5]}, {"key": "a", "dtype": "F64", "rows": 2, "cols": 0, "data": [1, 0]}],
+      "expect": [{"name": "out", "values": [0.5], "tolerance": 1e-12}]
+    },
+    {
+      "function": "signal.sosfilt_zi",
+      "fixture": "scipy.signal.sosfilt_zi's definition: the one section's lfilter_zi of b [0.5, 0.5, 0], a [1, 0, 0]: solve([[1, -1], [0, 1]], [0.5, 0]) = [0.5, 0]",
+      "arrays": [{"key": "sos", "dtype": "F64", "rows": 1, "cols": 6, "data": [0.5, 0.5, 0, 1, 0, 0]}],
+      "expect": [{"name": "out", "values": [0.5, 0], "tolerance": 1e-12}]
+    },
+    {
+      "function": "signal.welch",
+      "fixture": "bindings/signal_door.mojo:1113-1118 `_average_mean` (average='median')",
+      "values": [{"key": "average", "kind": "str", "text": "median"}],
+      "arrays": [{"key": "x", "dtype": "F32", "rows": 8, "cols": 0, "data": [1, 2, 3, 4, 5, 6, 7, 8]}],
+      "refusal": "ValueError: mojolearn.signal.welch: average='median' is not available; use average='mean'"
+    },
+    {
+      "function": "signal.periodogram",
+      "fixture": "the definition (scipy.signal.periodogram, scaling 'spectrum', boxcar, no detrend): x = ones(4): rfftfreq(4) = [0, 0.25, 0.5]; |fft|^2 / (sum w)^2 = [1, 0, 0], the DC and Nyquist bins not doubled",
+      "values": [{"key": "detrend", "kind": "bool", "integer": 0}, {"key": "scaling", "kind": "str", "text": "spectrum"}],
+      "arrays": [{"key": "x", "dtype": "F32", "rows": 4, "cols": 0, "data": [1, 1, 1, 1]}],
+      "expect": [{"name": "f", "values": [0, 0.25, 0.5], "tolerance": 1e-12}, {"name": "Pxx", "values": [1, 0, 0], "tolerance": 1e-6}]
+    },
+    {
+      "function": "signal.stft",
+      "fixture": "bindings/signal_door.mojo:1247-1248 (detrend with a boundary extension)",
+      "values": [{"key": "detrend", "kind": "str", "text": "constant"}],
+      "arrays": [{"key": "x", "dtype": "F32", "rows": 8, "cols": 0, "data": [1, 2, 3, 4, 5, 6, 7, 8]}],
+      "refusal": "ValueError: mojolearn.signal.stft: detrend is available with boundary=None only"
+    },
+    {
+      "function": "signal.istft",
+      "fixture": "bindings/signal_door.mojo:1358-1360 (input_onesided=False)",
+      "values": [{"key": "input_onesided", "kind": "bool", "integer": 0}],
+      "arrays": [{"key": "Zxx", "dtype": "F32", "rows": 3, "cols": 2, "data": [1, 0, 1, 0, 1, 0]}],
+      "refusal": "ValueError: mojolearn.signal.istft: input_onesided=False is not available; pass the one-sided STFT of a real signal"
+    },
+    {
+      "function": "signal.spectrogram",
+      "fixture": "bindings/signal_door.mojo:1274-1277 (mode='complex')",
+      "values": [{"key": "mode", "kind": "str", "text": "complex"}],
+      "arrays": [{"key": "x", "dtype": "F32", "rows": 8, "cols": 0, "data": [1, 2, 3, 4, 5, 6, 7, 8]}],
+      "refusal": "ValueError: mojolearn.signal.spectrogram: mode='complex' is not available; use mode='psd' (or stft for the complex values)"
+    },
+    {
+      "function": "signal.csd",
+      "fixture": "bindings/signal_door.mojo:1314-1321 (x and y of different shapes)",
+      "arrays": [{"key": "x", "dtype": "F32", "rows": 4, "cols": 0, "data": [1, 2, 3, 4]}, {"key": "y", "dtype": "F32", "rows": 3, "cols": 0, "data": [1, 2, 3]}],
+      "refusal": "ValueError: mojolearn.signal.csd: x and y must have the same shape, got (4,) and (3,)"
+    },
+    {
+      "function": "signal.dwt",
+      "fixture": "pywt.dwt([1, 1], 'haar') -> (array([1.41421356]), array([0.])): (1 + 1) / sqrt(2) and (1 - 1) / sqrt(2)",
+      "values": [{"key": "wavelet", "kind": "str", "text": "haar"}],
+      "arrays": [{"key": "data", "dtype": "F32", "rows": 2, "cols": 0, "data": [1, 1]}],
+      "expect": [{"name": "cA", "values": [1.4142135623730951], "tolerance": 1e-6}, {"name": "cD", "values": [0], "tolerance": 1e-6}]
+    },
+    {
+      "function": "signal.idwt",
+      "fixture": "pywt.idwt([sqrt(2)], [0], 'haar') -> [1, 1] (the inverse of the dwt case)",
+      "values": [{"key": "wavelet", "kind": "str", "text": "haar"}],
+      "arrays": [{"key": "cA", "dtype": "F32", "rows": 1, "cols": 0, "data": [1.4142135623730951]}, {"key": "cD", "dtype": "F32", "rows": 1, "cols": 0, "data": [0]}],
+      "expect": [{"name": "y", "values": [1, 1], "tolerance": 1e-6}]
+    },
+    {
+      "function": "signal.wavedec",
+      "fixture": "pywt.wavedec([1, 1, 1, 1], 'haar', level=2) -> [array([2.]), array([0.]), array([0., 0.])]: one block [2, 0, 0, 0], lengths [1, 1, 2]",
+      "values": [{"key": "wavelet", "kind": "str", "text": "haar"}, {"key": "level", "kind": "int", "integer": 2}],
+      "arrays": [{"key": "data", "dtype": "F32", "rows": 4, "cols": 0, "data": [1, 1, 1, 1]}],
+      "expect": [{"name": "coeffs", "values": [2, 0, 0, 0], "tolerance": 1e-6}, {"name": "lengths", "values": [1, 1, 2], "tolerance": 0}]
+    },
+    {
+      "function": "signal.waverec",
+      "fixture": "pywt.waverec([[2.], [0.], [0., 0.]], 'haar') -> [1, 1, 1, 1] (the inverse of the wavedec case)",
+      "values": [{"key": "wavelet", "kind": "str", "text": "haar"}, {"key": "coeff_lengths", "kind": "numbers", "tuple": [1, 1, 2]}, {"key": "coeff_shape", "kind": "numbers", "tuple": [1]}],
+      "arrays": [{"key": "coeffs", "dtype": "F32", "rows": 4, "cols": 0, "data": [2, 0, 0, 0]}],
+      "expect": [{"name": "out", "values": [1, 1, 1, 1], "tolerance": 1e-6}]
+    },
+    {
+      "function": "signal.cwt",
+      "fixture": "bindings/signal_door.mojo:1916-1918 (a scale that is not positive)",
+      "values": [{"key": "scales", "kind": "numbers", "tuple": [1.0, 0.0]}, {"key": "wavelet", "kind": "str", "text": "morl"}],
+      "arrays": [{"key": "data", "dtype": "F32", "rows": 8, "cols": 0, "data": [1, 2, 3, 4, 5, 6, 7, 8]}],
+      "refusal": "ValueError: `scales` must only include positive values"
+    },
+    {
+      "function": "signal.cusum",
+      "fixture": "bindings/mojolearn/_signal_api.py:956-957: s_pos[t] = max(0, s_pos[t-1] + x[t] - target - k), s_neg[t] = max(0, s_neg[t-1] + target - x[t] - k)",
+      "arrays": [{"key": "x", "dtype": "F32", "rows": 3, "cols": 0, "data": [1, 2, 3]}],
+      "expect": [{"name": "s_pos", "values": [1, 3, 6], "tolerance": 0}, {"name": "s_neg", "values": [0, 0, 0], "tolerance": 0}]
+    },
+    {
+      "function": "signal.online_changepoint_detection",
+      "fixture": "bindings/signal_door.mojo:2079-2081 (lam below 1)",
+      "values": [{"key": "lam", "kind": "float", "number": 0.5}],
+      "arrays": [{"key": "data", "dtype": "F64", "rows": 4, "cols": 0, "data": [1, 2, 3, 4]}],
+      "refusal": "ValueError: mojolearn.signal.online_changepoint_detection: lam must be at least 1 and alpha, beta, kappa positive"
+    }
+  ]
+}
