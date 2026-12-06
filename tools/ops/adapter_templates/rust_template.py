@@ -593,6 +593,10 @@ def sys_text(manifest):
 # ---- what the Rust adapter offers -------------------------------------------------------------------------------
 
 ELEMENTS = {"F32": "f32", "F64": "f64", "I32": "i32", "I64": "i64"}
+#: the case array dtypes tests/conformance.rs hands as given (gen_function_schema.py CASE_C_TYPES less BF16, which the
+#: crate has no element type for); an expectation may name any of CASE_C_TYPES' words
+CASE_ARRAY_DTYPES = {"F32", "F64", "I32", "I64", "U8", "U32", "I8", "C64", "C128", "TEXT"}
+CASE_EXPECT_DTYPES = CASE_ARRAY_DTYPES | {"BF16"}
 
 
 def output_type(m):
@@ -1680,17 +1684,29 @@ def stated_rs(kind, value, cols, where):
 FIT_FORMS = {0: "xy", 1: "y_only", 2: "label_counts", 3: "y_column", 4: "y_pairs"}
 
 
-def case_rs(c):
+def before_fit_method(e, where):
+    """The method a case's "before_fit" ("PARTIAL_FIT": the schema's conformance_before_fit, an X-less, keyword-free
+    PARTIAL_FIT method) names: the estimator's one PARTIAL_FIT method without X (AUDIT-W2-GEN: tests/conformance.rs runs
+    it by name first). None found, or two, is refused in words (the caller skips the case with that reason)."""
+    found = [m["name"] for m in (e or {}).get("methods", [])
+             if m.get("op") == "PARTIAL_FIT" and "X" not in [i["name"] for i in m.get("inputs", [])]]
+    if len(found) != 1:
+        raise TemplateError("%s: before_fit names an X-less PARTIAL_FIT method; the manifest has %s" % (
+            where, ", ".join(found) or "none"))
+    return found[0]
+
+
+def case_rs(c, e=None):
     w = "conformance case %s" % c["name"]
-    # W2-GEN T-CR: what tests/conformance.rs (not a file of this sub-lane) does not replay is LEFT with its reason (the
-    # caller skips the case): a replay without them would fit another model than the case states
-    if c.get("fit_keywords") or c.get("before_fit"):
-        raise TemplateError("%s: its %s, which tests/conformance.rs does not replay" % (w, " and ".join(
-            k for k in ("fit_keywords", "before_fit") if c.get(k))))
+    # AUDIT-W2-GEN: tests/conformance.rs replays fit_keywords (the fit's Options), before_fit (the X-less PARTIAL_FIT
+    # method run first, by name) and the fit forms 3 y_column / 4 y_pairs (was LEFT by W2-GEN T-CR)
     form = c.get("fit_form", "xy")
     form = FIT_FORMS.get(form, form) if isinstance(form, int) else form
-    if form not in ("xy", "y_only", "label_counts"):
+    if form not in ("xy", "y_only", "label_counts", "y_column", "y_pairs"):
         raise TemplateError("%s: fit_form %r, which tests/conformance.rs does not replay" % (w, form))
+    before = "None" if not c.get("before_fit") else "Some(%s)" % rust_str(before_fit_method(e, w))
+    fit_keywords = "&[%s]" % ", ".join("(%s, %s)" % (rust_str(v["param"]), stated_rs(v["kind"], v["value"], v.get("cols"), w))
+                                       for v in c.get("fit_keywords", []))
     c = dict(c, fit_form=form)
     r = c.get("refusal")
     refusal = "None" if r is None else (
@@ -1707,12 +1723,13 @@ def case_rs(c):
         rust_str(md["param"]), rust_str(md["stage"]), rust_str(md["on_fast"]["text"]))
     return ("    Case {\n        estimator: %s,\n        fixture: %s,\n        construct: %s,\n        refusal: %s,\n"
             "        unknown_keyword: %s,\n        labels: %s,\n        targets: %d,\n        digest: %s,\n"
-            "        device: %s,\n        mode: %s,\n        fit_form: %s,\n        gpu_only: %s,\n    }" % (
+            "        device: %s,\n        mode: %s,\n        fit_form: %s,\n        gpu_only: %s,\n"
+            "        fit_keywords: %s,\n        before_fit: %s,\n    }" % (
                 rust_str(c["name"]), rust_str(c.get("fixture", "shared")), construct, refusal,
                 rust_str(str(c.get("unknown_keyword", ""))), "true" if c.get("labels") else "false",
                 int(c.get("targets", 0)),
                 "true" if c.get("digest") else "false", device, mode, rust_str(c.get("fit_form", "xy")),
-                "true" if c.get("gpu_only") else "false"))
+                "true" if c.get("gpu_only") else "false", fit_keywords, before))
 
 
 def number_word(v, where):
@@ -1733,6 +1750,12 @@ def number_words(values, where):
 #: carries number / integer / text / tuple as mojolearn_function_call takes them)
 def fn_case_value(v, where):
     kind = v.get("kind")
+    # W2-GEN case kinds (gen_function_schema.py CASE_KINDS): "texts" 12 (MOJOLEARN_VALUE_TEXTS) and "integers" 11
+    # (MOJOLEARN_VALUE_INTEGERS), each its own list (check_case validated them)
+    if kind == "texts":
+        return "CaseValue::Texts(&[%s])" % ", ".join(rust_str(s) for s in v.get("texts", []))
+    if kind == "integers":
+        return "CaseValue::Integers(&[%s])" % ", ".join(rust_i64(x, where) for x in v.get("integers", []))
     # each kind's own field, read as that kind (offer.py `stated_value`): a field of another JSON type (text where an
     # int is read) is the kind's value when it reads as one, else a TemplateError the caller turns into a LEFT line
     field = {"int": "integer", "float": "number", "bool": "integer", "str": "text", "numbers": "tuple"}.get(kind)
@@ -1755,25 +1778,32 @@ def fn_case_value(v, where):
 def fn_case_rs(c, where):
     """One inline case of a function (capi/tests/function_conformance.json `cases`, lane P3-W1B) as Rust data."""
     values = ", ".join("(%s, %s)" % (rust_str(v["key"]), fn_case_value(v, where)) for v in c.get("values", []))
+    # AUDIT-W2-GEN: the W2 case fields replayed by tests/conformance.rs (were LEFT by W2-GEN T-CR): an array's dtype of
+    # THE ONE table (U8 / U32 / I8 / C64 / C128 as numbers, complex as 2 x count (re, im) parts; TEXT as its strings),
+    # its "shape" (rank 0 .. 8; empty: the rows x cols view); an expectation's exact text, dtype and shape. BF16 stays
+    # LEFT: the crate has no bfloat16 element type (ArrayElement), so it cannot hand such an array as given.
     arrays = []
     for a in c.get("arrays", []):
-        if a.get("dtype") not in ELEMENTS:
-            raise TemplateError("%s: array %s has dtype %r (F32 / F64 / I32 / I64)" % (where, a.get("key"), a.get("dtype")))
-        arrays.append("FnArray { key: %s, dtype: %s, rows: %d, cols: %d, data: &[%s] }" % (
+        if a.get("dtype") not in CASE_ARRAY_DTYPES:
+            raise TemplateError("%s: array %s has dtype %r (the Rust case form takes %s)"
+                                % (where, a.get("key"), a.get("dtype"), " / ".join(sorted(CASE_ARRAY_DTYPES))))
+        text = a["dtype"] == "TEXT"
+        arrays.append("FnArray { key: %s, dtype: %s, rows: %d, cols: %d, data: &[%s], texts: &[%s], shape: &[%s] }" % (
             rust_str(a["key"]), rust_str(a["dtype"]), int(a["rows"]), int(a.get("cols", 0)),
-            number_words(a["data"], where)))
-    expect = ", ".join("FnExpect { name: %s, values: &[%s], tolerance: %s }" % (
-        rust_str(x["name"]), number_words(x["values"], where), number_word(x.get("tolerance", 0), where))
-        for x in c.get("expect", []))
+            "" if text else number_words(a["data"], where),
+            ", ".join(rust_str(s) for s in a["data"]) if text else "",
+            ", ".join("%d" % int(e) for e in (a.get("shape") or []))))
+    expect = []
     for x in c.get("expect", []):
-        if x.get("text") is not None or x.get("dtype") or (isinstance(x.get("shape"), list) and len(x["shape"]) > 2):
-            # W2-GEN T-CR: tests/conformance.rs's FnExpect is numbers (not a file of this sub-lane)
-            raise TemplateError("%s: expects %s as text, a dtype or a rank above 2, which FnExpect (numbers) does not "
-                                "carry" % (where, x.get("name")))
-    for a in c.get("arrays", []):
-        if isinstance(a.get("shape"), list) and len(a["shape"]) > 2:
-            raise TemplateError("%s: array %s has rank %d, which FnArray (rows x cols) does not carry"
-                                % (where, a.get("key"), len(a["shape"])))
+        if x.get("dtype") is not None and x["dtype"] not in CASE_EXPECT_DTYPES:
+            raise TemplateError("%s: expects %s of dtype %r, which the Rust case form does not name" % (
+                where, x.get("name"), x["dtype"]))
+        expect.append("FnExpect { name: %s, values: &[%s], tolerance: %s, text: %s, dtype: %s, shape: %s }" % (
+            rust_str(x["name"]), number_words(x.get("values", []), where), number_word(x.get("tolerance", 0), where),
+            "None" if x.get("text") is None else "Some(%s)" % rust_str(x["text"]),
+            "None" if x.get("dtype") is None else "Some(%s)" % rust_str(x["dtype"]),
+            "None" if x.get("shape") is None else "Some(&[%s])" % ", ".join("%d" % int(e) for e in x["shape"])))
+    expect = ", ".join(expect)
     refusal = "None" if not c.get("refusal") else "Some(%s)" % rust_str(c["refusal"])
     return ("FnCase { source: %s, values: &[%s], arrays: &[%s], expect: &[%s], refusal: %s }"
             % (rust_str(c.get("source") or ""), values, ", ".join(arrays), expect, refusal))
@@ -1838,6 +1868,10 @@ pub enum CaseValue {
     None,
     Numbers(&'static [f64]),
     Array { data: &'static [f64], cols: usize },
+    /// MOJOLEARN_VALUE_TEXTS (a function case's "texts")
+    Texts(&'static [&'static str]),
+    /// MOJOLEARN_VALUE_INTEGERS (a function case's "integers")
+    Integers(&'static [i64]),
 }
 
 /// A fixture: X row-major, y, class codes and their count.
@@ -1896,9 +1930,15 @@ pub struct Case {
     pub fit_form: &'static str,
     /// True when the fit needs a GPU kernel (IVFIndex): on a CPU library the fit is refused in words.
     pub gpu_only: bool,
+    /// The fit's keywords (conformance.json "fit_keywords": the schema's conformance_fit keywords).
+    pub fit_keywords: &'static [(&'static str, CaseValue)],
+    /// The X-less PARTIAL_FIT method every fit of the case runs first, by name (conformance.json "before_fit").
+    pub before_fit: Option<&'static str>,
 }
 
-/// An array of a function case: its key, dtype word (F32 / F64 / I32 / I64), rows, cols (0: a vector) and elements.
+/// An array of a function case: its key, dtype word (F32 / F64 / I32 / I64 / U8 / U32 / I8 / C64 / C128 / TEXT), rows,
+/// cols (0: a vector), elements (numbers; complex: 2 x count (re, im) parts; TEXT: `texts`) and extents (empty: the
+/// rows x cols view).
 #[derive(Debug)]
 pub struct FnArray {
     pub key: &'static str,
@@ -1906,14 +1946,20 @@ pub struct FnArray {
     pub rows: usize,
     pub cols: usize,
     pub data: &'static [f64],
+    pub texts: &'static [&'static str],
+    pub shape: &'static [usize],
 }
 
-/// An expected output: its name, values and tolerance (0: the same bits).
+/// An expected output: its name, values and tolerance (0: the same bits); a TEXT field's exact first value; the
+/// field's dtype word and extents where the case states them.
 #[derive(Debug)]
 pub struct FnExpect {
     pub name: &'static str,
     pub values: &'static [f64],
     pub tolerance: f64,
+    pub text: Option<&'static str>,
+    pub dtype: Option<&'static str>,
+    pub shape: Option<&'static [usize]>,
 }
 
 /// One inline case of a function: its values and arrays, then its expectations or its exact refusal text.
@@ -1946,6 +1992,7 @@ def cases_text(conformance, manifest, function_conformance):
     estimators, _ = rust_offered(manifest)
     fits = {e["name"] for e in estimators if any(k == "fit" for _, k, _ in e["rust_methods"])}
     reasons = {e["name"]: offer.estimator_reason(e) for e in manifest["estimators"]}
+    by_name = {e["name"]: e for e in manifest["estimators"]}
     fixtures = conformance.get("fixtures", {"shared": conformance.get("fixture")})
     # W2-GEN T-CR: a fixture the Rust Fixture cannot hold (no rows / cols, a non-numeric x: records, series_times) is
     # LEFT with its reason, and the cases naming it are skipped (never a raise)
@@ -1975,7 +2022,7 @@ def cases_text(conformance, manifest, function_conformance):
         else:
             # lane FIX-TEMPLATES: a case whose values have no Rust form is SKIPPED with its reason, never a raise
             try:
-                cases.append(case_rs(c))
+                cases.append(case_rs(c, by_name.get(c["name"])))
             except (ValueError, TypeError, KeyError) as why:
                 skipped.append((c["name"], "LEFT: the Rust case form: %s" % why))
     out = ["// SPDX-License-Identifier: Apache-2.0",
