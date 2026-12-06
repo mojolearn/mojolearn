@@ -25,7 +25,6 @@ from bindings.admitted_input_unpack import (
     admit_x_unrecorded, admit_f32, admit_weight_words, admitted_vector, classical_view,
 )
 from bindings.classical_arrays_door import classical_c_order, classical_is_f32
-from bindings.classical_attributes_door import classical_getattribute
 from bindings.classical_labels_door import labels_address, labels_shape_of
 from bindings.member_held_owner_unpack import member_held_type_ready
 from bindings.member_held_view_door import (
@@ -34,7 +33,7 @@ from bindings.member_held_view_door import (
 )
 from bindings.member_view_array_pack import member_view_native_array
 from bindings.py_balanced import py_call, py_type, py_contains, py_fields
-from bindings.x_linear_common_unpack import _b, _name
+from bindings.x_linear_common_unpack import _b, _name, _class_attr
 from bindings.x_linear_cd_unpack import _CD_SPARSE
 from bindings.x_linear_route_unpack import XLinearOps
 from core.member_abi import member_resolve_family, MEMBER_OP_FIT, MEMBER_OP_PREDICT, MEMBER_X_F_ORDER
@@ -215,7 +214,10 @@ def _cd_public_plan(model: PythonObject, entries: XLinearOps, context: PythonObj
         kind = Int(plan.params[0])
     else:
         try:
-            var mark = classical_getattribute(model, PythonObject("_mojolearn_member"), context)
+            # the class constant through getattr on the class: this door's context
+            # connects no public class layouts, so the classical attribute door
+            # refused and every Lasso was planned as kind ElasticNet (lane TFIX-B)
+            var mark = _class_attr(model, "_mojolearn_member")
             kind = Int(py=mark[1])
         except:
             kind = CD_MEMBER_ELASTIC_NET
