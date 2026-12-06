@@ -1,0 +1,1067 @@
+{
+  "family": "NEIGHBORS",
+  "devices": ["cpu", "gpu"],
+  "modes": ["identical", "fast"],
+  "source": "bindings/mojolearn/neighbors.py NearestNeighbors.__init__ (n_neighbors=5, query_tile=_DEFAULT_QUERY_TILE (0), *, radius=1.0, metric='euclidean', algorithm='brute', p=2, leaf_size=30, n_jobs=None, device=None), KNeighborsClassifier / KNeighborsRegressor.__init__ (n_neighbors=5, query_tile=0, *, weights='uniform', metric='euclidean', algorithm='brute', p=2, leaf_size=30, n_jobs=None, device=None), RadiusNeighbors.__init__ (radius=1.0, *, metric='euclidean', algorithm='auto', p=2, device=None), RadiusNeighborsClassifier.__init__ (radius=1.0, *, weights='uniform', algorithm='auto', leaf_size=30, p=2, metric='minkowski', outlier_label=None, metric_params=None, n_jobs=None, device=None), RadiusNeighborsRegressor (as _RadiusEstimatorBase: no outlier_label); bindings/mojolearn/_ivf_impl.py IVFIndex.__init__ (n_lists, n_probes, n_neighbors=8, kmeans_n_iters=20, metric='sqeuclidean', random_state=0, *, device=None). The fit checks: bindings/neighbors_knn_native_door.mojo:889 `_check_refusals` (the k-NN rbc vote, distance with inner_product, the algorithm, the metric through :838 `knn_resolve_metric`, p, then :870 `knn_resolve_weights`), texts in neighbors/neighbors_knn_run.mojo:62-331 (core); RadiusNeighbors bindings/radius_public_lifecycle_pyapi_door.mojo:306 `radius_fit_settings` (X admitted, then bindings/neighbors_metric_refusals_door.mojo:66 `host_archive_radius_refusals`: metric and p :14 `host_archive_rbc_metric_object`, algorithm, radius; then the X finite test); RadiusNeighborsClassifier / Regressor bindings/radius_estimators_door.mojo:82 `_rn_settings` (algorithm, metric_params, weights before X), then RadiusNeighbors' fit with algorithm 'auto' and the class name 'RadiusNeighbors' in its texts; IVFIndex bindings/neighbors_ann_native_door.mojo:414 `_ivf_fit` (:176 `_ann_int` n_lists, kmeans_n_iters, random_state; :355 `_ivf_metric`; x_ann/neighbors_ann_run.mojo:72 `ivf_check_n_lists`). NEW words: core/neighbors_member.mojo (6: kind, n_neighbors, metric code, metric argument, weights, query_tile; IVF: core/neighbors_ivf_words.mojo).",
+  "estimators": [
+    {
+      "name": "NearestNeighbors",
+      "kind": 2,
+      "role": "transformer",
+      "python": "bindings/mojolearn/neighbors.py",
+      "doc": "Exact k-nearest-neighbor search.",
+      "signature": ["n_neighbors", "query_tile", "*", "radius", "metric", "algorithm", "p", "leaf_size", "n_jobs", "device"],
+      "words": 6,
+      "fixed": {"0": 2.0},
+      "params": [
+        {
+          "name": "algorithm",
+          "type": "enum",
+          "default": "brute",
+          "spellings": {"brute": 0, "auto": 0, "rbc": 1},
+          "enum_text": "mojolearn NearestNeighbors: algorithm={repr} is refused. Three are accepted: 'brute' (exact brute force), 'auto' (which means 'brute' here), and 'rbc' (exact k-NN over a RANDOM BALL COVER, an index). 'kd_tree' and 'ball_tree' are refused, and it is an ENGINEERING refusal rather than an attribution one: a kd-tree query is a per-query stack walk with data-dependent branching and divergent memory access, which is the shape a GPU is worst at, and above roughly 15 dimensions the pruning bound stops firing and it degenerates to a full scan, so it would lose to 'brute' on exactly the workloads it claims to help. If what you want is an index instead of a full scan, that is 'rbc': it is EXACT, not approximate, it has no per-query stack, and it is the same structure RadiusNeighbors uses (neighbors/impl/ball_cover/knn.mojo).",
+          "kind_texts": [
+            "mojolearn NearestNeighbors: algorithm={repr} is refused. Three are accepted: 'brute' (exact brute force), 'auto' (which means 'brute' here), and 'rbc' (exact k-NN over a RANDOM BALL COVER, an index). 'kd_tree' and 'ball_tree' are refused, and it is an ENGINEERING refusal rather than an attribution one: a kd-tree query is a per-query stack walk with data-dependent branching and divergent memory access, which is the shape a GPU is worst at, and above roughly 15 dimensions the pruning bound stops firing and it degenerates to a full scan, so it would lose to 'brute' on exactly the workloads it claims to help. If what you want is an index instead of a full scan, that is 'rbc': it is EXACT, not approximate, it has no per-query stack, and it is the same structure RadiusNeighbors uses (neighbors/impl/ball_cover/knn.mojo).",
+            "mojolearn NearestNeighbors: algorithm={repr} is refused. Three are accepted: 'brute' (exact brute force), 'auto' (which means 'brute' here), and 'rbc' (exact k-NN over a RANDOM BALL COVER, an index). 'kd_tree' and 'ball_tree' are refused, and it is an ENGINEERING refusal rather than an attribution one: a kd-tree query is a per-query stack walk with data-dependent branching and divergent memory access, which is the shape a GPU is worst at, and above roughly 15 dimensions the pruning bound stops firing and it degenerates to a full scan, so it would lose to 'brute' on exactly the workloads it claims to help. If what you want is an index instead of a full scan, that is 'rbc': it is EXACT, not approximate, it has no per-query stack, and it is the same structure RadiusNeighbors uses (neighbors/impl/ball_cover/knn.mojo).",
+            "mojolearn NearestNeighbors: algorithm={repr} is refused. Three are accepted: 'brute' (exact brute force), 'auto' (which means 'brute' here), and 'rbc' (exact k-NN over a RANDOM BALL COVER, an index). 'kd_tree' and 'ball_tree' are refused, and it is an ENGINEERING refusal rather than an attribution one: a kd-tree query is a per-query stack walk with data-dependent branching and divergent memory access, which is the shape a GPU is worst at, and above roughly 15 dimensions the pruning bound stops firing and it degenerates to a full scan, so it would lose to 'brute' on exactly the workloads it claims to help. If what you want is an index instead of a full scan, that is 'rbc': it is EXACT, not approximate, it has no per-query stack, and it is the same structure RadiusNeighbors uses (neighbors/impl/ball_cover/knn.mojo).",
+            "",
+            "mojolearn NearestNeighbors: algorithm={repr} is refused. Three are accepted: 'brute' (exact brute force), 'auto' (which means 'brute' here), and 'rbc' (exact k-NN over a RANDOM BALL COVER, an index). 'kd_tree' and 'ball_tree' are refused, and it is an ENGINEERING refusal rather than an attribution one: a kd-tree query is a per-query stack walk with data-dependent branching and divergent memory access, which is the shape a GPU is worst at, and above roughly 15 dimensions the pruning bound stops firing and it degenerates to a full scan, so it would lose to 'brute' on exactly the workloads it claims to help. If what you want is an index instead of a full scan, that is 'rbc': it is EXACT, not approximate, it has no per-query stack, and it is the same structure RadiusNeighbors uses (neighbors/impl/ball_cover/knn.mojo)."
+          ],
+          "stage": "fit",
+          "value": "str",
+          "doc": "'brute' and 'auto' (which means 'brute') compare every pair; 'rbc' searches an exact random ball cover."
+        },
+        {
+          "name": "metric",
+          "type": "enum",
+          "fold_case": true,
+          "default": "euclidean",
+          "pack": {"word": 2},
+          "spellings": {"euclidean": 1, "l2": 1, "sqeuclidean": 0, "cityblock": 3, "l1": 3, "manhattan": 3, "taxicab": 3, "chebyshev": 7, "linf": 7, "cosine": 2, "minkowski": 9, "lp": 9, "canberra": 8, "braycurtis": 14, "correlation": 10, "jensenshannon": 15, "inner_product": 6, "tanimoto": 200, "jaccard": 200, "minmax": 201},
+          "refused": {"haversine": "mojolearn {estimator}: metric={repr} is in cuML's VALID_METRICS['brute'] but is NOT IMPLEMENTED (neighbors/NOT_IMPLEMENTED.tsv). Implemented: braycurtis, canberra, chebyshev, cityblock, correlation, cosine, euclidean, inner_product, jaccard, jensenshannon, l1, l2, linf, lp, manhattan, minkowski, minmax, sqeuclidean, tanimoto, taxicab"},
+          "enum_text": "mojolearn {estimator}: unknown metric {repr}. Implemented: braycurtis, canberra, chebyshev, cityblock, correlation, cosine, euclidean, inner_product, jaccard, jensenshannon, l1, l2, linf, lp, manhattan, minkowski, minmax, sqeuclidean, tanimoto, taxicab",
+          "algorithm_table": {"param": "algorithm", "code": 1, "table": "rbc"},
+          "kind_texts": [
+            "mojolearn {estimator}: metric must be a name, got {repr}. A callable metric is not implemented: it would have to run inside a GPU kernel.",
+            "mojolearn {estimator}: metric must be a name, got {repr}. A callable metric is not implemented: it would have to run inside a GPU kernel.",
+            "mojolearn {estimator}: metric must be a name, got {repr}. A callable metric is not implemented: it would have to run inside a GPU kernel.",
+            "",
+            "mojolearn {estimator}: metric must be a name, got {repr}. A callable metric is not implemented: it would have to run inside a GPU kernel."
+          ],
+          "stage": "fit",
+          "value": "str",
+          "doc": "Distance, by name."
+        },
+        {
+          "name": "p",
+          "type": "number",
+          "default": 2,
+          "pack": {"word": 3},
+          "read_when": {"param": "metric", "codes": [9]},
+          "inert_text": "mojolearn {estimator}: p is read only by metric='minkowski' (or 'lp'); metric={metric_repr} never reads it, so p={repr} would change nothing. Leave p at its default (2) or ask for metric='minkowski'.",
+          "kind_texts": [
+            "",
+            "",
+            "",
+            "ValueError: could not convert string to float: {repr}",
+            "TypeError: float() argument must be a string or a real number, not 'NoneType'"
+          ],
+          "min": {"value": 0, "inclusive": false, "text": "mojolearn {estimator}: metric='minkowski' needs a finite p > 0, got {repr}. p = 0 makes 1/p infinite, p < 0 is not a metric, and p = infinity is metric='chebyshev'."},
+          "max": {"value": 1.7976931348623157e308, "inclusive": true, "text": "mojolearn {estimator}: metric='minkowski' needs a finite p > 0, got {repr}. p = 0 makes 1/p infinite, p < 0 is not a metric, and p = infinity is metric='chebyshev'."},
+          "nan_refused": true,
+          "subnormal32_text": "mojolearn {estimator}: metric='minkowski' p={repr} is subnormal in float32; the flush policy differs by vendor so this cannot be one arithmetic (DEVIATION 552)",
+          "stage": "fit",
+          "value": "float",
+          "doc": "Minkowski exponent, read only by metric='minkowski' (or 'lp')."
+        },
+        {
+          "name": "n_neighbors",
+          "type": "number",
+          "default": 5,
+          "pack": {"word": 1},
+          "kind_texts": [
+            "",
+            "TypeError: 'float' object cannot be interpreted as an integer",
+            "",
+            "TypeError: 'str' object cannot be interpreted as an integer",
+            "TypeError: 'NoneType' object cannot be interpreted as an integer"
+          ],
+          "min": {"value": 1, "inclusive": true, "text": "mojolearn: n_neighbors must be in [1, {n_samples_fit}], got {str}"},
+          "max_fitted_rows": "mojolearn: n_neighbors must be in [1, {n_samples_fit}], got {str}",
+          "stage": "query",
+          "value": "int",
+          "doc": "Number of neighbors returned by `kneighbors`."
+        },
+        {
+          "name": "query_tile",
+          "type": "number",
+          "default": 0,
+          "pack": {"word": 5},
+          "kind_texts": [
+            "",
+            "TypeError: 'float' object cannot be interpreted as an integer",
+            "",
+            "TypeError: 'str' object cannot be interpreted as an integer",
+            "TypeError: 'NoneType' object cannot be interpreted as an integer"
+          ],
+          "stage": "query",
+          "value": "int",
+          "doc": "Queries processed per pass; it changes memory use only, never the answer (0 lets the library choose)."
+        },
+        {
+          "name": "radius",
+          "type": "ignored",
+          "default": 1.0,
+          "kind_texts": ["", "", "", "", ""],
+          "stage": "fit",
+          "value": "float",
+          "doc": "Default radius of `radius_neighbors` and `radius_neighbors_graph`."
+        },
+        {
+          "name": "leaf_size",
+          "type": "ignored",
+          "default": 30,
+          "kind_texts": ["", "", "", "", ""],
+          "stage": "fit",
+          "value": "int",
+          "doc": "Accepted for scikit-learn compatibility; ignored."
+        },
+        {
+          "name": "n_jobs",
+          "type": "ignored",
+          "default": null,
+          "kind_texts": ["", "", "", "", ""],
+          "stage": "fit",
+          "value": "int|None",
+          "doc": "Accepted for scikit-learn compatibility; ignored."
+        },
+        {
+          "name": "device",
+          "type": "device",
+          "default": null,
+          "kind_texts": [
+            "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+            "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+            "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+            "",
+            ""
+          ],
+          "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+          "stage": "construct",
+          "value": "str|None",
+          "doc": "Where the model is fitted and searched: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation."
+        }
+      ],
+      "methods": [
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]"], "output": "self"},
+        {"name": "kneighbors", "op": "KNEIGHBORS", "inputs": ["X:F32[n,d]"], "output": "F32[n,k]", "second_output": "I64[n,k]"}
+      ],
+      "attributes": [
+        {"name": "n_samples_fit_", "shape_query": "rows", "shape": "scalar", "dtype": "I64", "doc": "Number of fitted samples."},
+        {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen at `fit`."}
+      ]
+    },
+    {
+      "name": "KNeighborsClassifier",
+      "kind": 0,
+      "role": "classifier",
+      "python": "bindings/mojolearn/neighbors.py",
+      "doc": "Classifier that votes among the k nearest training points.",
+      "signature": ["n_neighbors", "query_tile", "*", "weights", "metric", "algorithm", "p", "leaf_size", "n_jobs", "device"],
+      "words": 6,
+      "fixed": {"0": 0.0},
+      "params": [
+        {
+          "name": "algorithm",
+          "type": "enum",
+          "default": "brute",
+          "spellings": {"brute": 0, "auto": 0},
+          "refused": {"rbc": "mojolearn {estimator}: algorithm='rbc' is refused. The ball cover's k-NN query is wired into NearestNeighbors.kneighbors only; this class runs cuML's knn_classify / knn_regress, which perform their own brute-force search inside one call and have no seam to hand an index to. Accepting 'rbc' here would be accepting a parameter that changes nothing. Use NearestNeighbors(algorithm='rbc').kneighbors and vote on the result, or leave this at 'brute'."},
+          "refused_first": true,
+          "enum_text": "mojolearn NearestNeighbors: algorithm={repr} is refused. Three are accepted: 'brute' (exact brute force), 'auto' (which means 'brute' here), and 'rbc' (exact k-NN over a RANDOM BALL COVER, an index). 'kd_tree' and 'ball_tree' are refused, and it is an ENGINEERING refusal rather than an attribution one: a kd-tree query is a per-query stack walk with data-dependent branching and divergent memory access, which is the shape a GPU is worst at, and above roughly 15 dimensions the pruning bound stops firing and it degenerates to a full scan, so it would lose to 'brute' on exactly the workloads it claims to help. If what you want is an index instead of a full scan, that is 'rbc': it is EXACT, not approximate, it has no per-query stack, and it is the same structure RadiusNeighbors uses (neighbors/impl/ball_cover/knn.mojo).",
+          "kind_texts": [
+            "mojolearn NearestNeighbors: algorithm={repr} is refused. Three are accepted: 'brute' (exact brute force), 'auto' (which means 'brute' here), and 'rbc' (exact k-NN over a RANDOM BALL COVER, an index). 'kd_tree' and 'ball_tree' are refused, and it is an ENGINEERING refusal rather than an attribution one: a kd-tree query is a per-query stack walk with data-dependent branching and divergent memory access, which is the shape a GPU is worst at, and above roughly 15 dimensions the pruning bound stops firing and it degenerates to a full scan, so it would lose to 'brute' on exactly the workloads it claims to help. If what you want is an index instead of a full scan, that is 'rbc': it is EXACT, not approximate, it has no per-query stack, and it is the same structure RadiusNeighbors uses (neighbors/impl/ball_cover/knn.mojo).",
+            "mojolearn NearestNeighbors: algorithm={repr} is refused. Three are accepted: 'brute' (exact brute force), 'auto' (which means 'brute' here), and 'rbc' (exact k-NN over a RANDOM BALL COVER, an index). 'kd_tree' and 'ball_tree' are refused, and it is an ENGINEERING refusal rather than an attribution one: a kd-tree query is a per-query stack walk with data-dependent branching and divergent memory access, which is the shape a GPU is worst at, and above roughly 15 dimensions the pruning bound stops firing and it degenerates to a full scan, so it would lose to 'brute' on exactly the workloads it claims to help. If what you want is an index instead of a full scan, that is 'rbc': it is EXACT, not approximate, it has no per-query stack, and it is the same structure RadiusNeighbors uses (neighbors/impl/ball_cover/knn.mojo).",
+            "mojolearn NearestNeighbors: algorithm={repr} is refused. Three are accepted: 'brute' (exact brute force), 'auto' (which means 'brute' here), and 'rbc' (exact k-NN over a RANDOM BALL COVER, an index). 'kd_tree' and 'ball_tree' are refused, and it is an ENGINEERING refusal rather than an attribution one: a kd-tree query is a per-query stack walk with data-dependent branching and divergent memory access, which is the shape a GPU is worst at, and above roughly 15 dimensions the pruning bound stops firing and it degenerates to a full scan, so it would lose to 'brute' on exactly the workloads it claims to help. If what you want is an index instead of a full scan, that is 'rbc': it is EXACT, not approximate, it has no per-query stack, and it is the same structure RadiusNeighbors uses (neighbors/impl/ball_cover/knn.mojo).",
+            "",
+            "mojolearn NearestNeighbors: algorithm={repr} is refused. Three are accepted: 'brute' (exact brute force), 'auto' (which means 'brute' here), and 'rbc' (exact k-NN over a RANDOM BALL COVER, an index). 'kd_tree' and 'ball_tree' are refused, and it is an ENGINEERING refusal rather than an attribution one: a kd-tree query is a per-query stack walk with data-dependent branching and divergent memory access, which is the shape a GPU is worst at, and above roughly 15 dimensions the pruning bound stops firing and it degenerates to a full scan, so it would lose to 'brute' on exactly the workloads it claims to help. If what you want is an index instead of a full scan, that is 'rbc': it is EXACT, not approximate, it has no per-query stack, and it is the same structure RadiusNeighbors uses (neighbors/impl/ball_cover/knn.mojo)."
+          ],
+          "stage": "fit",
+          "value": "str",
+          "doc": "'brute' and 'auto' (which means 'brute') compare every pair."
+        },
+        {
+          "name": "metric",
+          "type": "enum",
+          "fold_case": true,
+          "default": "euclidean",
+          "pack": {"word": 2},
+          "spellings": {"euclidean": 1, "l2": 1, "sqeuclidean": 0, "cityblock": 3, "l1": 3, "manhattan": 3, "taxicab": 3, "chebyshev": 7, "linf": 7, "cosine": 2, "minkowski": 9, "lp": 9, "canberra": 8, "braycurtis": 14, "correlation": 10, "jensenshannon": 15, "inner_product": 6, "tanimoto": 200, "jaccard": 200, "minmax": 201},
+          "refused": {"haversine": "mojolearn {estimator}: metric={repr} is in cuML's VALID_METRICS['brute'] but is NOT IMPLEMENTED (neighbors/NOT_IMPLEMENTED.tsv). Implemented: braycurtis, canberra, chebyshev, cityblock, correlation, cosine, euclidean, inner_product, jaccard, jensenshannon, l1, l2, linf, lp, manhattan, minkowski, minmax, sqeuclidean, tanimoto, taxicab"},
+          "enum_text": "mojolearn {estimator}: unknown metric {repr}. Implemented: braycurtis, canberra, chebyshev, cityblock, correlation, cosine, euclidean, inner_product, jaccard, jensenshannon, l1, l2, linf, lp, manhattan, minkowski, minmax, sqeuclidean, tanimoto, taxicab",
+          "pair_refused": {"param": "weights", "value": "distance", "this": "inner_product", "before": "algorithm_enum", "text": "mojolearn {estimator}: weights='distance' is refused with metric='inner_product': it weighs a neighbour by 1 / d, and an inner product is a similarity (larger is nearer, and it can be zero or negative), not a distance"},
+          "kind_texts": [
+            "mojolearn {estimator}: metric must be a name, got {repr}. A callable metric is not implemented: it would have to run inside a GPU kernel.",
+            "mojolearn {estimator}: metric must be a name, got {repr}. A callable metric is not implemented: it would have to run inside a GPU kernel.",
+            "mojolearn {estimator}: metric must be a name, got {repr}. A callable metric is not implemented: it would have to run inside a GPU kernel.",
+            "",
+            "mojolearn {estimator}: metric must be a name, got {repr}. A callable metric is not implemented: it would have to run inside a GPU kernel."
+          ],
+          "stage": "fit",
+          "value": "str",
+          "doc": "Distance, by name, as `NearestNeighbors` takes it."
+        },
+        {
+          "name": "p",
+          "type": "number",
+          "default": 2,
+          "pack": {"word": 3},
+          "read_when": {"param": "metric", "codes": [9]},
+          "inert_text": "mojolearn {estimator}: p is read only by metric='minkowski' (or 'lp'); metric={metric_repr} never reads it, so p={repr} would change nothing. Leave p at its default (2) or ask for metric='minkowski'.",
+          "kind_texts": [
+            "",
+            "",
+            "",
+            "ValueError: could not convert string to float: {repr}",
+            "TypeError: float() argument must be a string or a real number, not 'NoneType'"
+          ],
+          "min": {"value": 0, "inclusive": false, "text": "mojolearn {estimator}: metric='minkowski' needs a finite p > 0, got {repr}. p = 0 makes 1/p infinite, p < 0 is not a metric, and p = infinity is metric='chebyshev'."},
+          "max": {"value": 1.7976931348623157e308, "inclusive": true, "text": "mojolearn {estimator}: metric='minkowski' needs a finite p > 0, got {repr}. p = 0 makes 1/p infinite, p < 0 is not a metric, and p = infinity is metric='chebyshev'."},
+          "nan_refused": true,
+          "subnormal32_text": "mojolearn {estimator}: metric='minkowski' p={repr} is subnormal in float32; the flush policy differs by vendor so this cannot be one arithmetic (DEVIATION 552)",
+          "stage": "fit",
+          "value": "float",
+          "doc": "Minkowski exponent, read only by metric='minkowski' (or 'lp')."
+        },
+        {
+          "name": "weights",
+          "type": "enum",
+          "default": "uniform",
+          "pack": {"word": 4},
+          "spellings": {"uniform": 0, "distance": 1},
+          "none": 0,
+          "enum_text": "mojolearn {estimator}: weights={repr} is not a weighting; use 'uniform' or 'distance'",
+          "kind_texts": [
+            "mojolearn {estimator}: weights={repr} is not a weighting; use 'uniform' or 'distance'",
+            "mojolearn {estimator}: weights={repr} is not a weighting; use 'uniform' or 'distance'",
+            "mojolearn {estimator}: weights={repr} is not a weighting; use 'uniform' or 'distance'",
+            "",
+            ""
+          ],
+          "stage": "fit",
+          "value": "str|None",
+          "doc": "'uniform' (or None) gives every neighbor one vote; 'distance' weighs a neighbor by the inverse of its distance."
+        },
+        {
+          "name": "n_neighbors",
+          "type": "number",
+          "default": 5,
+          "pack": {"word": 1},
+          "kind_texts": [
+            "",
+            "TypeError: 'float' object cannot be interpreted as an integer",
+            "",
+            "TypeError: 'str' object cannot be interpreted as an integer",
+            "TypeError: 'NoneType' object cannot be interpreted as an integer"
+          ],
+          "min": {"value": 1, "inclusive": true, "text": "mojolearn: n_neighbors must be in [1, {n_samples_fit}], got {str}"},
+          "max_fitted_rows": "mojolearn: n_neighbors must be in [1, {n_samples_fit}], got {str}",
+          "stage": "query",
+          "value": "int",
+          "doc": "Number of neighbors that vote."
+        },
+        {
+          "name": "query_tile",
+          "type": "number",
+          "default": 0,
+          "pack": {"word": 5},
+          "kind_texts": [
+            "",
+            "TypeError: 'float' object cannot be interpreted as an integer",
+            "",
+            "TypeError: 'str' object cannot be interpreted as an integer",
+            "TypeError: 'NoneType' object cannot be interpreted as an integer"
+          ],
+          "stage": "query",
+          "value": "int",
+          "doc": "Queries processed per pass; it changes memory use only, never the answer (0 lets the library choose)."
+        },
+        {"name": "leaf_size", "type": "ignored", "default": 30, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "int", "doc": "Accepted for scikit-learn compatibility; ignored."},
+        {"name": "n_jobs", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "int|None", "doc": "Accepted for scikit-learn compatibility; ignored."},
+        {
+          "name": "device",
+          "type": "device",
+          "default": null,
+          "kind_texts": [
+            "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+            "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+            "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+            "",
+            ""
+          ],
+          "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+          "stage": "construct",
+          "value": "str|None",
+          "doc": "Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation."
+        }
+      ],
+      "methods": [
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:labels[n]"], "output": "self"},
+        {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "I32[n]", "role": "class_codes"},
+        {"name": "predict_proba", "op": "PREDICT_PROBA", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]"},
+        {"name": "kneighbors", "op": "KNEIGHBORS", "inputs": ["X:F32[n,d]"], "output": "F32[n,k]", "second_output": "I64[n,k]"}
+      ],
+      "attributes": [
+        {"name": "classes_", "labels": true, "shape": "[c]", "dtype": "labels", "doc": "Sorted unique labels (one list per output for a 2-D `y`)."},
+        {"name": "n_samples_fit_", "shape_query": "rows", "shape": "scalar", "dtype": "I64", "doc": "Number of training samples."},
+        {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen at `fit`."}
+      ]
+    },
+    {
+      "name": "KNeighborsRegressor",
+      "kind": 1,
+      "role": "regressor",
+      "python": "bindings/mojolearn/neighbors.py",
+      "doc": "Regressor that averages the targets of the k nearest training points.",
+      "signature": ["n_neighbors", "query_tile", "*", "weights", "metric", "algorithm", "p", "leaf_size", "n_jobs", "device"],
+      "words": 6,
+      "fixed": {"0": 1.0},
+      "params": [
+        {
+          "name": "algorithm",
+          "type": "enum",
+          "default": "brute",
+          "spellings": {"brute": 0, "auto": 0},
+          "refused": {"rbc": "mojolearn {estimator}: algorithm='rbc' is refused. The ball cover's k-NN query is wired into NearestNeighbors.kneighbors only; this class runs cuML's knn_classify / knn_regress, which perform their own brute-force search inside one call and have no seam to hand an index to. Accepting 'rbc' here would be accepting a parameter that changes nothing. Use NearestNeighbors(algorithm='rbc').kneighbors and vote on the result, or leave this at 'brute'."},
+          "refused_first": true,
+          "enum_text": "mojolearn NearestNeighbors: algorithm={repr} is refused. Three are accepted: 'brute' (exact brute force), 'auto' (which means 'brute' here), and 'rbc' (exact k-NN over a RANDOM BALL COVER, an index). 'kd_tree' and 'ball_tree' are refused, and it is an ENGINEERING refusal rather than an attribution one: a kd-tree query is a per-query stack walk with data-dependent branching and divergent memory access, which is the shape a GPU is worst at, and above roughly 15 dimensions the pruning bound stops firing and it degenerates to a full scan, so it would lose to 'brute' on exactly the workloads it claims to help. If what you want is an index instead of a full scan, that is 'rbc': it is EXACT, not approximate, it has no per-query stack, and it is the same structure RadiusNeighbors uses (neighbors/impl/ball_cover/knn.mojo).",
+          "kind_texts": [
+            "mojolearn NearestNeighbors: algorithm={repr} is refused. Three are accepted: 'brute' (exact brute force), 'auto' (which means 'brute' here), and 'rbc' (exact k-NN over a RANDOM BALL COVER, an index). 'kd_tree' and 'ball_tree' are refused, and it is an ENGINEERING refusal rather than an attribution one: a kd-tree query is a per-query stack walk with data-dependent branching and divergent memory access, which is the shape a GPU is worst at, and above roughly 15 dimensions the pruning bound stops firing and it degenerates to a full scan, so it would lose to 'brute' on exactly the workloads it claims to help. If what you want is an index instead of a full scan, that is 'rbc': it is EXACT, not approximate, it has no per-query stack, and it is the same structure RadiusNeighbors uses (neighbors/impl/ball_cover/knn.mojo).",
+            "mojolearn NearestNeighbors: algorithm={repr} is refused. Three are accepted: 'brute' (exact brute force), 'auto' (which means 'brute' here), and 'rbc' (exact k-NN over a RANDOM BALL COVER, an index). 'kd_tree' and 'ball_tree' are refused, and it is an ENGINEERING refusal rather than an attribution one: a kd-tree query is a per-query stack walk with data-dependent branching and divergent memory access, which is the shape a GPU is worst at, and above roughly 15 dimensions the pruning bound stops firing and it degenerates to a full scan, so it would lose to 'brute' on exactly the workloads it claims to help. If what you want is an index instead of a full scan, that is 'rbc': it is EXACT, not approximate, it has no per-query stack, and it is the same structure RadiusNeighbors uses (neighbors/impl/ball_cover/knn.mojo).",
+            "mojolearn NearestNeighbors: algorithm={repr} is refused. Three are accepted: 'brute' (exact brute force), 'auto' (which means 'brute' here), and 'rbc' (exact k-NN over a RANDOM BALL COVER, an index). 'kd_tree' and 'ball_tree' are refused, and it is an ENGINEERING refusal rather than an attribution one: a kd-tree query is a per-query stack walk with data-dependent branching and divergent memory access, which is the shape a GPU is worst at, and above roughly 15 dimensions the pruning bound stops firing and it degenerates to a full scan, so it would lose to 'brute' on exactly the workloads it claims to help. If what you want is an index instead of a full scan, that is 'rbc': it is EXACT, not approximate, it has no per-query stack, and it is the same structure RadiusNeighbors uses (neighbors/impl/ball_cover/knn.mojo).",
+            "",
+            "mojolearn NearestNeighbors: algorithm={repr} is refused. Three are accepted: 'brute' (exact brute force), 'auto' (which means 'brute' here), and 'rbc' (exact k-NN over a RANDOM BALL COVER, an index). 'kd_tree' and 'ball_tree' are refused, and it is an ENGINEERING refusal rather than an attribution one: a kd-tree query is a per-query stack walk with data-dependent branching and divergent memory access, which is the shape a GPU is worst at, and above roughly 15 dimensions the pruning bound stops firing and it degenerates to a full scan, so it would lose to 'brute' on exactly the workloads it claims to help. If what you want is an index instead of a full scan, that is 'rbc': it is EXACT, not approximate, it has no per-query stack, and it is the same structure RadiusNeighbors uses (neighbors/impl/ball_cover/knn.mojo)."
+          ],
+          "stage": "fit",
+          "value": "str",
+          "doc": "'brute' and 'auto' (which means 'brute') compare every pair."
+        },
+        {
+          "name": "metric",
+          "type": "enum",
+          "fold_case": true,
+          "default": "euclidean",
+          "pack": {"word": 2},
+          "spellings": {"euclidean": 1, "l2": 1, "sqeuclidean": 0, "cityblock": 3, "l1": 3, "manhattan": 3, "taxicab": 3, "chebyshev": 7, "linf": 7, "cosine": 2, "minkowski": 9, "lp": 9, "canberra": 8, "braycurtis": 14, "correlation": 10, "jensenshannon": 15, "inner_product": 6, "tanimoto": 200, "jaccard": 200, "minmax": 201},
+          "refused": {"haversine": "mojolearn {estimator}: metric={repr} is in cuML's VALID_METRICS['brute'] but is NOT IMPLEMENTED (neighbors/NOT_IMPLEMENTED.tsv). Implemented: braycurtis, canberra, chebyshev, cityblock, correlation, cosine, euclidean, inner_product, jaccard, jensenshannon, l1, l2, linf, lp, manhattan, minkowski, minmax, sqeuclidean, tanimoto, taxicab"},
+          "enum_text": "mojolearn {estimator}: unknown metric {repr}. Implemented: braycurtis, canberra, chebyshev, cityblock, correlation, cosine, euclidean, inner_product, jaccard, jensenshannon, l1, l2, linf, lp, manhattan, minkowski, minmax, sqeuclidean, tanimoto, taxicab",
+          "pair_refused": {"param": "weights", "value": "distance", "this": "inner_product", "before": "algorithm_enum", "text": "mojolearn {estimator}: weights='distance' is refused with metric='inner_product': it weighs a neighbour by 1 / d, and an inner product is a similarity (larger is nearer, and it can be zero or negative), not a distance"},
+          "kind_texts": [
+            "mojolearn {estimator}: metric must be a name, got {repr}. A callable metric is not implemented: it would have to run inside a GPU kernel.",
+            "mojolearn {estimator}: metric must be a name, got {repr}. A callable metric is not implemented: it would have to run inside a GPU kernel.",
+            "mojolearn {estimator}: metric must be a name, got {repr}. A callable metric is not implemented: it would have to run inside a GPU kernel.",
+            "",
+            "mojolearn {estimator}: metric must be a name, got {repr}. A callable metric is not implemented: it would have to run inside a GPU kernel."
+          ],
+          "stage": "fit",
+          "value": "str",
+          "doc": "Distance, by name, as `NearestNeighbors` takes it."
+        },
+        {
+          "name": "p",
+          "type": "number",
+          "default": 2,
+          "pack": {"word": 3},
+          "read_when": {"param": "metric", "codes": [9]},
+          "inert_text": "mojolearn {estimator}: p is read only by metric='minkowski' (or 'lp'); metric={metric_repr} never reads it, so p={repr} would change nothing. Leave p at its default (2) or ask for metric='minkowski'.",
+          "kind_texts": [
+            "",
+            "",
+            "",
+            "ValueError: could not convert string to float: {repr}",
+            "TypeError: float() argument must be a string or a real number, not 'NoneType'"
+          ],
+          "min": {"value": 0, "inclusive": false, "text": "mojolearn {estimator}: metric='minkowski' needs a finite p > 0, got {repr}. p = 0 makes 1/p infinite, p < 0 is not a metric, and p = infinity is metric='chebyshev'."},
+          "max": {"value": 1.7976931348623157e308, "inclusive": true, "text": "mojolearn {estimator}: metric='minkowski' needs a finite p > 0, got {repr}. p = 0 makes 1/p infinite, p < 0 is not a metric, and p = infinity is metric='chebyshev'."},
+          "nan_refused": true,
+          "subnormal32_text": "mojolearn {estimator}: metric='minkowski' p={repr} is subnormal in float32; the flush policy differs by vendor so this cannot be one arithmetic (DEVIATION 552)",
+          "stage": "fit",
+          "value": "float",
+          "doc": "Minkowski exponent, read only by metric='minkowski' (or 'lp')."
+        },
+        {
+          "name": "weights",
+          "type": "enum",
+          "default": "uniform",
+          "pack": {"word": 4},
+          "spellings": {"uniform": 0, "distance": 1},
+          "none": 0,
+          "enum_text": "mojolearn {estimator}: weights={repr} is not a weighting; use 'uniform' or 'distance'",
+          "kind_texts": [
+            "mojolearn {estimator}: weights={repr} is not a weighting; use 'uniform' or 'distance'",
+            "mojolearn {estimator}: weights={repr} is not a weighting; use 'uniform' or 'distance'",
+            "mojolearn {estimator}: weights={repr} is not a weighting; use 'uniform' or 'distance'",
+            "",
+            ""
+          ],
+          "stage": "fit",
+          "value": "str|None",
+          "doc": "'uniform' (or None) weighs every neighbor equally; 'distance' weighs a neighbor by the inverse of its distance."
+        },
+        {
+          "name": "n_neighbors",
+          "type": "number",
+          "default": 5,
+          "pack": {"word": 1},
+          "kind_texts": [
+            "",
+            "TypeError: 'float' object cannot be interpreted as an integer",
+            "",
+            "TypeError: 'str' object cannot be interpreted as an integer",
+            "TypeError: 'NoneType' object cannot be interpreted as an integer"
+          ],
+          "min": {"value": 1, "inclusive": true, "text": "mojolearn: n_neighbors must be in [1, {n_samples_fit}], got {str}"},
+          "max_fitted_rows": "mojolearn: n_neighbors must be in [1, {n_samples_fit}], got {str}",
+          "stage": "query",
+          "value": "int",
+          "doc": "Number of neighbors averaged."
+        },
+        {
+          "name": "query_tile",
+          "type": "number",
+          "default": 0,
+          "pack": {"word": 5},
+          "kind_texts": [
+            "",
+            "TypeError: 'float' object cannot be interpreted as an integer",
+            "",
+            "TypeError: 'str' object cannot be interpreted as an integer",
+            "TypeError: 'NoneType' object cannot be interpreted as an integer"
+          ],
+          "stage": "query",
+          "value": "int",
+          "doc": "Queries processed per pass; it changes memory use only, never the answer (0 lets the library choose)."
+        },
+        {"name": "leaf_size", "type": "ignored", "default": 30, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "int", "doc": "Accepted for scikit-learn compatibility; ignored."},
+        {"name": "n_jobs", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "int|None", "doc": "Accepted for scikit-learn compatibility; ignored."},
+        {
+          "name": "device",
+          "type": "device",
+          "default": null,
+          "kind_texts": [
+            "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+            "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+            "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+            "",
+            ""
+          ],
+          "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+          "stage": "construct",
+          "value": "str|None",
+          "doc": "Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation."
+        }
+      ],
+      "methods": [
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:F32[n,t]"], "output": "self"},
+        {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "F32[n,t]"},
+        {"name": "kneighbors", "op": "KNEIGHBORS", "inputs": ["X:F32[n,d]"], "output": "F32[n,k]", "second_output": "I64[n,k]"}
+      ],
+      "attributes": [
+        {"name": "n_samples_fit_", "shape_query": "rows", "shape": "scalar", "dtype": "I64", "doc": "Number of training samples."},
+        {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen at `fit`."}
+      ]
+    },
+    {
+      "name": "RadiusNeighbors",
+      "kind": 3,
+      "role": "transformer",
+      "python": "bindings/mojolearn/neighbors.py",
+      "doc": "Find every fitted point within a radius of each query.",
+      "signature": ["radius", "*", "metric", "algorithm", "p", "device"],
+      "words": 6,
+      "fixed": {"0": 3.0},
+      "params": [
+        {
+          "name": "metric",
+          "type": "enum",
+          "fold_case": true,
+          "default": "euclidean",
+          "pack": {"word": 2},
+          "spellings": {"euclidean": 5, "l2": 5, "cityblock": 3, "l1": 3, "manhattan": 3, "taxicab": 3, "chebyshev": 7, "linf": 7, "minkowski": 9, "lp": 9, "tanimoto": 200, "jaccard": 200, "minmax": 201},
+          "refused": {
+            "sqeuclidean": "mojolearn RadiusNeighbors: metric='sqeuclidean' is REFUSED on the random ball cover. The pruning here IS THE TRIANGLE INEQUALITY on the landmark radii (neighbors/impl/ball_cover/common.mojo, DEVIATION 565), and SQUARED Euclidean distance does not satisfy it even though Euclidean distance does: on three collinear points at unit spacing it gives 4 against 1 + 1. A cover built on it would prune away true neighbours silently. Ask for metric='euclidean' and square the returned distances, which is the same answer and is exact.",
+            "cosine": "mojolearn RadiusNeighbors: metric='cosine' is REFUSED on the random ball cover. The pruning here IS THE TRIANGLE INEQUALITY on the landmark radii, and `1 - cos` does not satisfy it: three unit vectors at 0, 60 and 120 degrees give 1.5 against 0.5 + 0.5. It also fails identity of indiscernibles, d(x, 2x) = 0, so a landmark radius stops bounding its ball. A cover built on it would prune away true neighbours silently rather than return them slowly. Use NearestNeighbors with algorithm='brute', which needs no inequality and honors every implemented metric.",
+            "haversine": "mojolearn RadiusNeighbors: metric={repr} is in cuML's VALID_METRICS['brute'] but is NOT IMPLEMENTED (neighbors/NOT_IMPLEMENTED.tsv)",
+            "canberra": "mojolearn RadiusNeighbors: metric={repr} is computed by brute force only (NearestNeighbors(algorithm='brute')). The random ball cover's pruning is the triangle inequality on its landmark radii and its kernels carry the Minkowski family; cuML's own VALID_METRICS['rbc'] is {euclidean, haversine, l2}",
+            "braycurtis": "mojolearn RadiusNeighbors: metric={repr} is computed by brute force only (NearestNeighbors(algorithm='brute')). The random ball cover's pruning is the triangle inequality on its landmark radii and its kernels carry the Minkowski family; cuML's own VALID_METRICS['rbc'] is {euclidean, haversine, l2}",
+            "correlation": "mojolearn RadiusNeighbors: metric={repr} is computed by brute force only (NearestNeighbors(algorithm='brute')). The random ball cover's pruning is the triangle inequality on its landmark radii and its kernels carry the Minkowski family; cuML's own VALID_METRICS['rbc'] is {euclidean, haversine, l2}",
+            "jensenshannon": "mojolearn RadiusNeighbors: metric={repr} is computed by brute force only (NearestNeighbors(algorithm='brute')). The random ball cover's pruning is the triangle inequality on its landmark radii and its kernels carry the Minkowski family; cuML's own VALID_METRICS['rbc'] is {euclidean, haversine, l2}",
+            "inner_product": "mojolearn RadiusNeighbors: metric={repr} is computed by brute force only (NearestNeighbors(algorithm='brute')). The random ball cover's pruning is the triangle inequality on its landmark radii and its kernels carry the Minkowski family; cuML's own VALID_METRICS['rbc'] is {euclidean, haversine, l2}"
+          },
+          "enum_text": "mojolearn RadiusNeighbors: unknown metric {repr}. The random ball cover admits: chebyshev, cityblock, euclidean, l1, l2, linf, lp, manhattan, minkowski, taxicab",
+          "kind_texts": [
+            "mojolearn RadiusNeighbors: metric must be a name, got {repr}",
+            "mojolearn RadiusNeighbors: metric must be a name, got {repr}",
+            "mojolearn RadiusNeighbors: metric must be a name, got {repr}",
+            "",
+            "mojolearn RadiusNeighbors: metric must be a name, got {repr}"
+          ],
+          "stage": "fit_xy",
+          "value": "str",
+          "doc": "Any distance that satisfies the triangle inequality, by name."
+        },
+        {
+          "name": "p",
+          "type": "number",
+          "default": 2,
+          "pack": {"word": 3},
+          "read_when": {"param": "metric", "codes": [9]},
+          "inert_text": "mojolearn RadiusNeighbors: p is read only by metric='minkowski' (or 'lp'); metric={metric_repr} never reads it, so p={repr} would change nothing. Leave p at its default (2) or ask for metric='minkowski'.",
+          "kind_texts": [
+            "",
+            "",
+            "",
+            "ValueError: could not convert string to float: {repr}",
+            "TypeError: float() argument must be a string or a real number, not 'NoneType'"
+          ],
+          "nan_text": "mojolearn RadiusNeighbors: metric='minkowski' needs a finite p >= 1, got {repr}. p = infinity is metric='chebyshev', which IS admitted here.",
+          "max": {"value": 1.7976931348623157e308, "inclusive": true, "text": "mojolearn RadiusNeighbors: metric='minkowski' needs a finite p >= 1, got {repr}. p = infinity is metric='chebyshev', which IS admitted here."},
+          "min": {"value": 1, "inclusive": true, "text": "mojolearn RadiusNeighbors: metric='minkowski' with p={repr} is REFUSED on the random ball cover. The pruning here IS THE TRIANGLE INEQUALITY on the landmark radii (neighbors/impl/ball_cover/common.mojo, DEVIATION 564), and |x|^p is not subadditive below p = 1, so Lp at p < 1 is not a metric at all: at p = 1/2 the points (0,0), (1,0), (1,1) give a direct distance of 4 against a two-leg path of 1 + 1. p >= 1 is admitted and p = 1 is Manhattan. Use NearestNeighbors with algorithm='brute' for p < 1, which is exact brute force and needs no inequality."},
+          "stage": "fit_xy",
+          "value": "float",
+          "doc": "Minkowski exponent, read only by metric='minkowski' (or 'lp'); it must be at least 1."
+        },
+        {
+          "name": "algorithm",
+          "type": "enum",
+          "default": "auto",
+          "spellings": {"auto": 0, "rbc": 0},
+          "enum_text": "mojolearn RadiusNeighbors: algorithm={repr} is refused. The index here is cuVS's RANDOM BALL COVER, which is none of scikit-learn's three: it is not 'brute' (there is an index and it prunes), and it is neither 'ball_tree' nor 'kd_tree' (it is a one-level cover over sqrt(n) landmarks, not a tree). Naming any of them would describe the wrong algorithm, so 'auto' and 'rbc' -- the algorithm's own name -- are the two accepted. The results are exact either way",
+          "kind_texts": [
+            "mojolearn RadiusNeighbors: algorithm={repr} is refused. The index here is cuVS's RANDOM BALL COVER, which is none of scikit-learn's three: it is not 'brute' (there is an index and it prunes), and it is neither 'ball_tree' nor 'kd_tree' (it is a one-level cover over sqrt(n) landmarks, not a tree). Naming any of them would describe the wrong algorithm, so 'auto' and 'rbc' -- the algorithm's own name -- are the two accepted. The results are exact either way",
+            "mojolearn RadiusNeighbors: algorithm={repr} is refused. The index here is cuVS's RANDOM BALL COVER, which is none of scikit-learn's three: it is not 'brute' (there is an index and it prunes), and it is neither 'ball_tree' nor 'kd_tree' (it is a one-level cover over sqrt(n) landmarks, not a tree). Naming any of them would describe the wrong algorithm, so 'auto' and 'rbc' -- the algorithm's own name -- are the two accepted. The results are exact either way",
+            "mojolearn RadiusNeighbors: algorithm={repr} is refused. The index here is cuVS's RANDOM BALL COVER, which is none of scikit-learn's three: it is not 'brute' (there is an index and it prunes), and it is neither 'ball_tree' nor 'kd_tree' (it is a one-level cover over sqrt(n) landmarks, not a tree). Naming any of them would describe the wrong algorithm, so 'auto' and 'rbc' -- the algorithm's own name -- are the two accepted. The results are exact either way",
+            "",
+            "mojolearn RadiusNeighbors: algorithm={repr} is refused. The index here is cuVS's RANDOM BALL COVER, which is none of scikit-learn's three: it is not 'brute' (there is an index and it prunes), and it is neither 'ball_tree' nor 'kd_tree' (it is a one-level cover over sqrt(n) landmarks, not a tree). Naming any of them would describe the wrong algorithm, so 'auto' and 'rbc' -- the algorithm's own name -- are the two accepted. The results are exact either way"
+          ],
+          "stage": "fit_xy",
+          "value": "str",
+          "doc": "'auto' and 'rbc' both search the exact random ball cover."
+        },
+        {
+          "name": "radius",
+          "type": "number",
+          "default": 1.0,
+          "kind_texts": [
+            "",
+            "",
+            "",
+            "ValueError: could not convert string to float: {repr}",
+            "TypeError: float() argument must be a string or a real number, not 'NoneType'"
+          ],
+          "min": {"value": 0, "inclusive": false, "text": "mojolearn RadiusNeighbors: radius={repr} is refused; it must be positive and finite"},
+          "max": {"value": 1.7976931348623157e308, "inclusive": true, "text": "mojolearn RadiusNeighbors: radius={repr} is refused; it must be positive and finite"},
+          "nan_refused": true,
+          "stage": "fit_xy",
+          "value": "float",
+          "doc": "Default search radius; must be positive and finite."
+        },
+        {
+          "name": "device",
+          "type": "device",
+          "default": null,
+          "kind_texts": [
+            "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+            "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+            "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+            "",
+            ""
+          ],
+          "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+          "stage": "construct",
+          "value": "str|None",
+          "doc": "Where the model is fitted and searched: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation."
+        }
+      ],
+      "methods": [
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]"], "output": "self"}
+      ],
+      "attributes": [
+        {"name": "n_samples_fit_", "shape_query": "rows", "shape": "scalar", "dtype": "I64", "doc": "Number of fitted samples."},
+        {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen at `fit`."}
+      ]
+    },
+    {
+      "name": "RadiusNeighborsClassifier",
+      "kind": 4,
+      "role": "classifier",
+      "python": "bindings/mojolearn/neighbors.py",
+      "doc": "Classifier that votes among the training points within a radius.",
+      "signature": ["radius", "*", "weights", "algorithm", "leaf_size", "p", "metric", "outlier_label", "metric_params", "n_jobs", "device"],
+      "words": 6,
+      "fixed": {"0": 4.0},
+      "params": [
+        {
+          "name": "algorithm",
+          "type": "enum",
+          "default": "auto",
+          "spellings": {"auto": 0, "ball_tree": 0, "kd_tree": 0, "brute": 0, "rbc": 0},
+          "enum_text": "ValueError: mojolearn {estimator}: algorithm={repr} is not one of 'auto', 'ball_tree', 'kd_tree', 'brute'",
+          "kind_texts": [
+            "ValueError: mojolearn {estimator}: algorithm={repr} is not one of 'auto', 'ball_tree', 'kd_tree', 'brute'",
+            "ValueError: mojolearn {estimator}: algorithm={repr} is not one of 'auto', 'ball_tree', 'kd_tree', 'brute'",
+            "ValueError: mojolearn {estimator}: algorithm={repr} is not one of 'auto', 'ball_tree', 'kd_tree', 'brute'",
+            "",
+            "ValueError: mojolearn {estimator}: algorithm={repr} is not one of 'auto', 'ball_tree', 'kd_tree', 'brute'"
+          ],
+          "stage": "fit",
+          "value": "str",
+          "doc": "Accepted for scikit-learn compatibility; every value runs the same exact search."
+        },
+        {
+          "name": "metric_params",
+          "type": "refuse_unless_default",
+          "refuse_if": "nonempty_dict",
+          "default": null,
+          "refuse_text": "ValueError: mojolearn {estimator}: metric_params={repr} is refused: no metric here takes extra keywords; pass Minkowski's exponent as p",
+          "kind_texts": [
+            "TypeError: mojolearn {estimator}: metric_params must be a dict or None, got {repr}",
+            "TypeError: mojolearn {estimator}: metric_params must be a dict or None, got {repr}",
+            "TypeError: mojolearn {estimator}: metric_params must be a dict or None, got {repr}",
+            "TypeError: mojolearn {estimator}: metric_params must be a dict or None, got {repr}",
+            ""
+          ],
+          "stage": "fit",
+          "value": "dict|None",
+          "doc": "Accepted for scikit-learn compatibility; no metric here takes extra keywords."
+        },
+        {
+          "name": "weights",
+          "type": "enum",
+          "default": "uniform",
+          "pack": {"word": 4},
+          "spellings": {"uniform": 0, "distance": 1},
+          "none": 0,
+          "enum_text": "mojolearn {estimator}: weights={repr} is not a weighting; use 'uniform' or 'distance'",
+          "kind_texts": [
+            "mojolearn {estimator}: weights={repr} is not a weighting; use 'uniform' or 'distance'",
+            "mojolearn {estimator}: weights={repr} is not a weighting; use 'uniform' or 'distance'",
+            "mojolearn {estimator}: weights={repr} is not a weighting; use 'uniform' or 'distance'",
+            "",
+            ""
+          ],
+          "stage": "fit",
+          "value": "str|None",
+          "doc": "'uniform' (or None) weighs every neighbor equally; 'distance' weighs a neighbor by the inverse of its distance."
+        },
+        {
+          "name": "metric",
+          "type": "enum",
+          "fold_case": true,
+          "default": "minkowski",
+          "pack": {"word": 2},
+          "spellings": {"euclidean": 5, "l2": 5, "cityblock": 3, "l1": 3, "manhattan": 3, "taxicab": 3, "chebyshev": 7, "linf": 7, "minkowski": 9, "lp": 9, "tanimoto": 200, "jaccard": 200, "minmax": 201},
+          "refused": {
+            "sqeuclidean": "mojolearn RadiusNeighbors: metric='sqeuclidean' is REFUSED on the random ball cover. The pruning here IS THE TRIANGLE INEQUALITY on the landmark radii (neighbors/impl/ball_cover/common.mojo, DEVIATION 565), and SQUARED Euclidean distance does not satisfy it even though Euclidean distance does: on three collinear points at unit spacing it gives 4 against 1 + 1. A cover built on it would prune away true neighbours silently. Ask for metric='euclidean' and square the returned distances, which is the same answer and is exact.",
+            "cosine": "mojolearn RadiusNeighbors: metric='cosine' is REFUSED on the random ball cover. The pruning here IS THE TRIANGLE INEQUALITY on the landmark radii, and `1 - cos` does not satisfy it: three unit vectors at 0, 60 and 120 degrees give 1.5 against 0.5 + 0.5. It also fails identity of indiscernibles, d(x, 2x) = 0, so a landmark radius stops bounding its ball. A cover built on it would prune away true neighbours silently rather than return them slowly. Use NearestNeighbors with algorithm='brute', which needs no inequality and honors every implemented metric.",
+            "haversine": "mojolearn RadiusNeighbors: metric={repr} is in cuML's VALID_METRICS['brute'] but is NOT IMPLEMENTED (neighbors/NOT_IMPLEMENTED.tsv)",
+            "canberra": "mojolearn RadiusNeighbors: metric={repr} is computed by brute force only (NearestNeighbors(algorithm='brute')). The random ball cover's pruning is the triangle inequality on its landmark radii and its kernels carry the Minkowski family; cuML's own VALID_METRICS['rbc'] is {euclidean, haversine, l2}",
+            "braycurtis": "mojolearn RadiusNeighbors: metric={repr} is computed by brute force only (NearestNeighbors(algorithm='brute')). The random ball cover's pruning is the triangle inequality on its landmark radii and its kernels carry the Minkowski family; cuML's own VALID_METRICS['rbc'] is {euclidean, haversine, l2}",
+            "correlation": "mojolearn RadiusNeighbors: metric={repr} is computed by brute force only (NearestNeighbors(algorithm='brute')). The random ball cover's pruning is the triangle inequality on its landmark radii and its kernels carry the Minkowski family; cuML's own VALID_METRICS['rbc'] is {euclidean, haversine, l2}",
+            "jensenshannon": "mojolearn RadiusNeighbors: metric={repr} is computed by brute force only (NearestNeighbors(algorithm='brute')). The random ball cover's pruning is the triangle inequality on its landmark radii and its kernels carry the Minkowski family; cuML's own VALID_METRICS['rbc'] is {euclidean, haversine, l2}",
+            "inner_product": "mojolearn RadiusNeighbors: metric={repr} is computed by brute force only (NearestNeighbors(algorithm='brute')). The random ball cover's pruning is the triangle inequality on its landmark radii and its kernels carry the Minkowski family; cuML's own VALID_METRICS['rbc'] is {euclidean, haversine, l2}"
+          },
+          "enum_text": "mojolearn RadiusNeighbors: unknown metric {repr}. The random ball cover admits: chebyshev, cityblock, euclidean, l1, l2, linf, lp, manhattan, minkowski, taxicab",
+          "kind_texts": [
+            "mojolearn RadiusNeighbors: metric must be a name, got {repr}",
+            "mojolearn RadiusNeighbors: metric must be a name, got {repr}",
+            "mojolearn RadiusNeighbors: metric must be a name, got {repr}",
+            "",
+            "mojolearn RadiusNeighbors: metric must be a name, got {repr}"
+          ],
+          "stage": "fit_xy",
+          "value": "str",
+          "doc": "A true metric, by name."
+        },
+        {
+          "name": "p",
+          "type": "number",
+          "default": 2,
+          "pack": {"word": 3},
+          "read_when": {"param": "metric", "codes": [9]},
+          "inert_text": "mojolearn RadiusNeighbors: p is read only by metric='minkowski' (or 'lp'); metric={metric_repr} never reads it, so p={repr} would change nothing. Leave p at its default (2) or ask for metric='minkowski'.",
+          "kind_texts": [
+            "",
+            "",
+            "",
+            "ValueError: could not convert string to float: {repr}",
+            "TypeError: float() argument must be a string or a real number, not 'NoneType'"
+          ],
+          "nan_text": "mojolearn RadiusNeighbors: metric='minkowski' needs a finite p >= 1, got {repr}. p = infinity is metric='chebyshev', which IS admitted here.",
+          "max": {"value": 1.7976931348623157e308, "inclusive": true, "text": "mojolearn RadiusNeighbors: metric='minkowski' needs a finite p >= 1, got {repr}. p = infinity is metric='chebyshev', which IS admitted here."},
+          "min": {"value": 1, "inclusive": true, "text": "mojolearn RadiusNeighbors: metric='minkowski' with p={repr} is REFUSED on the random ball cover. The pruning here IS THE TRIANGLE INEQUALITY on the landmark radii (neighbors/impl/ball_cover/common.mojo, DEVIATION 564), and |x|^p is not subadditive below p = 1, so Lp at p < 1 is not a metric at all: at p = 1/2 the points (0,0), (1,0), (1,1) give a direct distance of 4 against a two-leg path of 1 + 1. p >= 1 is admitted and p = 1 is Manhattan. Use NearestNeighbors with algorithm='brute' for p < 1, which is exact brute force and needs no inequality."},
+          "stage": "fit_xy",
+          "value": "float",
+          "doc": "Minkowski exponent, read by metric='minkowski' (or 'lp'); must be at least 1."
+        },
+        {
+          "name": "radius",
+          "type": "number",
+          "default": 1.0,
+          "kind_texts": [
+            "",
+            "",
+            "",
+            "ValueError: could not convert string to float: {repr}",
+            "TypeError: float() argument must be a string or a real number, not 'NoneType'"
+          ],
+          "min": {"value": 0, "inclusive": false, "text": "mojolearn RadiusNeighbors: radius={repr} is refused; it must be positive and finite"},
+          "max": {"value": 1.7976931348623157e308, "inclusive": true, "text": "mojolearn RadiusNeighbors: radius={repr} is refused; it must be positive and finite"},
+          "nan_refused": true,
+          "stage": "fit_xy",
+          "value": "float",
+          "doc": "Range of the neighbor search; must be positive and finite."
+        },
+        {
+          "name": "outlier_label",
+          "type": "outlier_label",
+          "default": null,
+          "kind_texts": ["", "", "", "", ""],
+          "stage": "fit_data",
+          "value": "int|str|array|None",
+          "doc": "The label of a query with no training point within `radius`."
+        },
+        {"name": "leaf_size", "type": "ignored", "default": 30, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "int", "doc": "Accepted for scikit-learn compatibility; no tree is built."},
+        {"name": "n_jobs", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "int|None", "doc": "Accepted for scikit-learn compatibility; not read."},
+        {
+          "name": "device",
+          "type": "device",
+          "default": null,
+          "kind_texts": [
+            "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+            "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+            "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+            "",
+            ""
+          ],
+          "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+          "stage": "construct",
+          "value": "str|None",
+          "doc": "Where the estimator runs: None uses this installation's device."
+        }
+      ],
+      "methods": [
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:labels[n]"], "output": "self"},
+        {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "I32[n]", "role": "class_codes"},
+        {"name": "predict_proba", "op": "PREDICT_PROBA", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]"}
+      ],
+      "attributes": [
+        {"name": "classes_", "labels": true, "shape": "[c]", "dtype": "labels", "doc": "Sorted unique labels (a list of lists for a 2-D `y`)."},
+        {"name": "n_samples_fit_", "shape_query": "rows", "shape": "scalar", "dtype": "I64", "doc": "Number of training samples."},
+        {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen at `fit`."}
+      ]
+    },
+    {
+      "name": "RadiusNeighborsRegressor",
+      "kind": 5,
+      "role": "regressor",
+      "python": "bindings/mojolearn/neighbors.py",
+      "doc": "Regressor that averages the targets of the training points within a radius.",
+      "signature": ["radius", "*", "weights", "algorithm", "leaf_size", "p", "metric", "metric_params", "n_jobs", "device"],
+      "inherits_init": "_RadiusEstimatorBase",
+      "words": 6,
+      "fixed": {"0": 5.0},
+      "params": [
+        {
+          "name": "algorithm",
+          "type": "enum",
+          "default": "auto",
+          "spellings": {"auto": 0, "ball_tree": 0, "kd_tree": 0, "brute": 0, "rbc": 0},
+          "enum_text": "ValueError: mojolearn {estimator}: algorithm={repr} is not one of 'auto', 'ball_tree', 'kd_tree', 'brute'",
+          "kind_texts": [
+            "ValueError: mojolearn {estimator}: algorithm={repr} is not one of 'auto', 'ball_tree', 'kd_tree', 'brute'",
+            "ValueError: mojolearn {estimator}: algorithm={repr} is not one of 'auto', 'ball_tree', 'kd_tree', 'brute'",
+            "ValueError: mojolearn {estimator}: algorithm={repr} is not one of 'auto', 'ball_tree', 'kd_tree', 'brute'",
+            "",
+            "ValueError: mojolearn {estimator}: algorithm={repr} is not one of 'auto', 'ball_tree', 'kd_tree', 'brute'"
+          ],
+          "stage": "fit",
+          "value": "str",
+          "doc": "Accepted for scikit-learn compatibility; every value runs the same exact search."
+        },
+        {
+          "name": "metric_params",
+          "type": "refuse_unless_default",
+          "refuse_if": "nonempty_dict",
+          "default": null,
+          "refuse_text": "ValueError: mojolearn {estimator}: metric_params={repr} is refused: no metric here takes extra keywords; pass Minkowski's exponent as p",
+          "kind_texts": [
+            "TypeError: mojolearn {estimator}: metric_params must be a dict or None, got {repr}",
+            "TypeError: mojolearn {estimator}: metric_params must be a dict or None, got {repr}",
+            "TypeError: mojolearn {estimator}: metric_params must be a dict or None, got {repr}",
+            "TypeError: mojolearn {estimator}: metric_params must be a dict or None, got {repr}",
+            ""
+          ],
+          "stage": "fit",
+          "value": "dict|None",
+          "doc": "Accepted for scikit-learn compatibility; no metric here takes extra keywords."
+        },
+        {
+          "name": "weights",
+          "type": "enum",
+          "default": "uniform",
+          "pack": {"word": 4},
+          "spellings": {"uniform": 0, "distance": 1},
+          "none": 0,
+          "enum_text": "mojolearn {estimator}: weights={repr} is not a weighting; use 'uniform' or 'distance'",
+          "kind_texts": [
+            "mojolearn {estimator}: weights={repr} is not a weighting; use 'uniform' or 'distance'",
+            "mojolearn {estimator}: weights={repr} is not a weighting; use 'uniform' or 'distance'",
+            "mojolearn {estimator}: weights={repr} is not a weighting; use 'uniform' or 'distance'",
+            "",
+            ""
+          ],
+          "stage": "fit",
+          "value": "str|None",
+          "doc": "'uniform' (or None) weighs every neighbor equally; 'distance' weighs a neighbor by the inverse of its distance."
+        },
+        {
+          "name": "metric",
+          "type": "enum",
+          "fold_case": true,
+          "default": "minkowski",
+          "pack": {"word": 2},
+          "spellings": {"euclidean": 5, "l2": 5, "cityblock": 3, "l1": 3, "manhattan": 3, "taxicab": 3, "chebyshev": 7, "linf": 7, "minkowski": 9, "lp": 9, "tanimoto": 200, "jaccard": 200, "minmax": 201},
+          "refused": {
+            "sqeuclidean": "mojolearn RadiusNeighbors: metric='sqeuclidean' is REFUSED on the random ball cover. The pruning here IS THE TRIANGLE INEQUALITY on the landmark radii (neighbors/impl/ball_cover/common.mojo, DEVIATION 565), and SQUARED Euclidean distance does not satisfy it even though Euclidean distance does: on three collinear points at unit spacing it gives 4 against 1 + 1. A cover built on it would prune away true neighbours silently. Ask for metric='euclidean' and square the returned distances, which is the same answer and is exact.",
+            "cosine": "mojolearn RadiusNeighbors: metric='cosine' is REFUSED on the random ball cover. The pruning here IS THE TRIANGLE INEQUALITY on the landmark radii, and `1 - cos` does not satisfy it: three unit vectors at 0, 60 and 120 degrees give 1.5 against 0.5 + 0.5. It also fails identity of indiscernibles, d(x, 2x) = 0, so a landmark radius stops bounding its ball. A cover built on it would prune away true neighbours silently rather than return them slowly. Use NearestNeighbors with algorithm='brute', which needs no inequality and honors every implemented metric.",
+            "haversine": "mojolearn RadiusNeighbors: metric={repr} is in cuML's VALID_METRICS['brute'] but is NOT IMPLEMENTED (neighbors/NOT_IMPLEMENTED.tsv)",
+            "canberra": "mojolearn RadiusNeighbors: metric={repr} is computed by brute force only (NearestNeighbors(algorithm='brute')). The random ball cover's pruning is the triangle inequality on its landmark radii and its kernels carry the Minkowski family; cuML's own VALID_METRICS['rbc'] is {euclidean, haversine, l2}",
+            "braycurtis": "mojolearn RadiusNeighbors: metric={repr} is computed by brute force only (NearestNeighbors(algorithm='brute')). The random ball cover's pruning is the triangle inequality on its landmark radii and its kernels carry the Minkowski family; cuML's own VALID_METRICS['rbc'] is {euclidean, haversine, l2}",
+            "correlation": "mojolearn RadiusNeighbors: metric={repr} is computed by brute force only (NearestNeighbors(algorithm='brute')). The random ball cover's pruning is the triangle inequality on its landmark radii and its kernels carry the Minkowski family; cuML's own VALID_METRICS['rbc'] is {euclidean, haversine, l2}",
+            "jensenshannon": "mojolearn RadiusNeighbors: metric={repr} is computed by brute force only (NearestNeighbors(algorithm='brute')). The random ball cover's pruning is the triangle inequality on its landmark radii and its kernels carry the Minkowski family; cuML's own VALID_METRICS['rbc'] is {euclidean, haversine, l2}",
+            "inner_product": "mojolearn RadiusNeighbors: metric={repr} is computed by brute force only (NearestNeighbors(algorithm='brute')). The random ball cover's pruning is the triangle inequality on its landmark radii and its kernels carry the Minkowski family; cuML's own VALID_METRICS['rbc'] is {euclidean, haversine, l2}"
+          },
+          "enum_text": "mojolearn RadiusNeighbors: unknown metric {repr}. The random ball cover admits: chebyshev, cityblock, euclidean, l1, l2, linf, lp, manhattan, minkowski, taxicab",
+          "kind_texts": [
+            "mojolearn RadiusNeighbors: metric must be a name, got {repr}",
+            "mojolearn RadiusNeighbors: metric must be a name, got {repr}",
+            "mojolearn RadiusNeighbors: metric must be a name, got {repr}",
+            "",
+            "mojolearn RadiusNeighbors: metric must be a name, got {repr}"
+          ],
+          "stage": "fit_xy",
+          "value": "str",
+          "doc": "A true metric, by name."
+        },
+        {
+          "name": "p",
+          "type": "number",
+          "default": 2,
+          "pack": {"word": 3},
+          "read_when": {"param": "metric", "codes": [9]},
+          "inert_text": "mojolearn RadiusNeighbors: p is read only by metric='minkowski' (or 'lp'); metric={metric_repr} never reads it, so p={repr} would change nothing. Leave p at its default (2) or ask for metric='minkowski'.",
+          "kind_texts": [
+            "",
+            "",
+            "",
+            "ValueError: could not convert string to float: {repr}",
+            "TypeError: float() argument must be a string or a real number, not 'NoneType'"
+          ],
+          "nan_text": "mojolearn RadiusNeighbors: metric='minkowski' needs a finite p >= 1, got {repr}. p = infinity is metric='chebyshev', which IS admitted here.",
+          "max": {"value": 1.7976931348623157e308, "inclusive": true, "text": "mojolearn RadiusNeighbors: metric='minkowski' needs a finite p >= 1, got {repr}. p = infinity is metric='chebyshev', which IS admitted here."},
+          "min": {"value": 1, "inclusive": true, "text": "mojolearn RadiusNeighbors: metric='minkowski' with p={repr} is REFUSED on the random ball cover. The pruning here IS THE TRIANGLE INEQUALITY on the landmark radii (neighbors/impl/ball_cover/common.mojo, DEVIATION 564), and |x|^p is not subadditive below p = 1, so Lp at p < 1 is not a metric at all: at p = 1/2 the points (0,0), (1,0), (1,1) give a direct distance of 4 against a two-leg path of 1 + 1. p >= 1 is admitted and p = 1 is Manhattan. Use NearestNeighbors with algorithm='brute' for p < 1, which is exact brute force and needs no inequality."},
+          "stage": "fit_xy",
+          "value": "float",
+          "doc": "Minkowski exponent, read by metric='minkowski' (or 'lp'); must be at least 1."
+        },
+        {
+          "name": "radius",
+          "type": "number",
+          "default": 1.0,
+          "kind_texts": [
+            "",
+            "",
+            "",
+            "ValueError: could not convert string to float: {repr}",
+            "TypeError: float() argument must be a string or a real number, not 'NoneType'"
+          ],
+          "min": {"value": 0, "inclusive": false, "text": "mojolearn RadiusNeighbors: radius={repr} is refused; it must be positive and finite"},
+          "max": {"value": 1.7976931348623157e308, "inclusive": true, "text": "mojolearn RadiusNeighbors: radius={repr} is refused; it must be positive and finite"},
+          "nan_refused": true,
+          "stage": "fit_xy",
+          "value": "float",
+          "doc": "Range of the neighbor search; must be positive and finite."
+        },
+        {"name": "leaf_size", "type": "ignored", "default": 30, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "int", "doc": "Accepted for scikit-learn compatibility; no tree is built."},
+        {"name": "n_jobs", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "int|None", "doc": "Accepted for scikit-learn compatibility; not read."},
+        {
+          "name": "device",
+          "type": "device",
+          "default": null,
+          "kind_texts": [
+            "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+            "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+            "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+            "",
+            ""
+          ],
+          "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+          "stage": "construct",
+          "value": "str|None",
+          "doc": "Where the estimator runs: None uses this installation's device."
+        }
+      ],
+      "methods": [
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:F32[n,t]"], "output": "self"},
+        {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "F32[n,t]"}
+      ],
+      "attributes": [
+        {"name": "n_samples_fit_", "shape_query": "rows", "shape": "scalar", "dtype": "I64", "doc": "Number of training samples."},
+        {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen at `fit`."}
+      ]
+    },
+    {
+      "name": "IVFIndex",
+      "kind": 6,
+      "role": "transformer",
+      "python": "bindings/mojolearn/_ivf_impl.py",
+      "doc": "Approximate nearest-neighbor index with inverted lists (IVF-Flat).",
+      "signature": ["n_lists", "n_probes", "n_neighbors", "kmeans_n_iters", "metric", "random_state", "*", "device"],
+      "devices": ["gpu"],
+      "words": 1,
+      "fixed": {"0": 6.0},
+      "params": [
+        {
+          "name": "n_lists",
+          "type": "number",
+          "required": true,
+          "default": null,
+          "pack": {"fit_option": 2},
+          "kind_texts": [
+            "",
+            "TypeError: mojolearn IVFIndex: n_lists must be an int, got {type}",
+            "TypeError: mojolearn IVFIndex: n_lists must be an int, got {type}",
+            "TypeError: mojolearn IVFIndex: n_lists must be an int, got {type}",
+            "TypeError: mojolearn IVFIndex: n_lists must be an int, got {type}"
+          ],
+          "min": {"value": 1, "inclusive": true, "text": "mojolearn IVFIndex: n_lists must be at least 1, got {str}"},
+          "range_after": "metric",
+          "stage": "fit_xy",
+          "value": "int",
+          "doc": "Number of inverted lists the coarse k-means quantizer splits the rows into."
+        },
+        {
+          "name": "kmeans_n_iters",
+          "type": "number",
+          "default": 20,
+          "pack": {"fit_option": 4},
+          "kind_texts": [
+            "",
+            "TypeError: mojolearn IVFIndex: kmeans_n_iters must be an int, got {type}",
+            "TypeError: mojolearn IVFIndex: kmeans_n_iters must be an int, got {type}",
+            "TypeError: mojolearn IVFIndex: kmeans_n_iters must be an int, got {type}",
+            "TypeError: mojolearn IVFIndex: kmeans_n_iters must be an int, got {type}"
+          ],
+          "stage": "fit_xy",
+          "value": "int",
+          "doc": "Iterations of the coarse quantizer's k-means."
+        },
+        {
+          "name": "random_state",
+          "type": "number",
+          "default": 0,
+          "pack": {"fit_option_bits": 5},
+          "kind_texts": [
+            "",
+            "TypeError: mojolearn IVFIndex: random_state must be an int, got {type}",
+            "TypeError: mojolearn IVFIndex: random_state must be an int, got {type}",
+            "TypeError: mojolearn IVFIndex: random_state must be an int, got {type}",
+            "TypeError: mojolearn IVFIndex: random_state must be an int, got {type}"
+          ],
+          "stage": "fit_xy",
+          "value": "int",
+          "doc": "Seed of the coarse quantizer."
+        },
+        {
+          "name": "metric",
+          "type": "enum",
+          "default": "sqeuclidean",
+          "pack": {"fit_option": 3},
+          "spellings": {"sqeuclidean": 0, "l2_expanded": 0, "euclidean": 1, "l2_sqrt_expanded": 1, "l2": 1},
+          "codes_only": [0, 1],
+          "codes_text": "mojolearn IVFIndex: the metric codes are 0 (L2Expanded) and 1 (L2SqrtExpanded), got {repr}",
+          "enum_text": "mojolearn IVFIndex: metric must be one of ['euclidean', 'l2', 'l2_expanded', 'l2_sqrt_expanded', 'sqeuclidean'], got {repr}",
+          "kind_texts": [
+            "",
+            "",
+            "mojolearn IVFIndex: the metric codes are 0 (L2Expanded) and 1 (L2SqrtExpanded), got {repr}",
+            "",
+            "TypeError: mojolearn IVFIndex: metric must be an exact native name or code"
+          ],
+          "stage": "fit_xy",
+          "value": "str|int",
+          "doc": "'sqeuclidean' (code 0) or 'euclidean' (code 1)."
+        },
+        {
+          "name": "n_probes",
+          "type": "number",
+          "required": true,
+          "default": null,
+          "pack": {"query_option": 1},
+          "kind_texts": [
+            "",
+            "TypeError: n_probes must be an int",
+            "TypeError: n_probes must be an int",
+            "TypeError: n_probes must be an int",
+            "TypeError: n_probes must be an int"
+          ],
+          "stage": "query",
+          "value": "int",
+          "doc": "Number of lists scanned per query."
+        },
+        {
+          "name": "n_neighbors",
+          "type": "number",
+          "default": 8,
+          "pack": {"query_option": 0},
+          "kind_texts": [
+            "",
+            "TypeError: n_neighbors must be an int",
+            "TypeError: n_neighbors must be an int",
+            "TypeError: n_neighbors must be an int",
+            "TypeError: n_neighbors must be an int"
+          ],
+          "min": {"value": 1, "inclusive": true, "text": "ValueError: n_neighbors must be positive"},
+          "stage": "query",
+          "value": "int",
+          "doc": "Neighbors returned per query."
+        },
+        {
+          "name": "device",
+          "type": "device",
+          "default": null,
+          "kind_texts": [
+            "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+            "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+            "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+            "",
+            ""
+          ],
+          "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+          "stage": "construct",
+          "value": "str|None",
+          "doc": "Where the index is built and searched: None uses this installation's device."
+        }
+      ],
+      "methods": [
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]"], "output": "self"},
+        {"name": "search", "op": "IVF_SEARCH", "inputs": ["X:F32[n,d]"], "output": "F32[n,k]", "second_output": "I32[n,k]"}
+      ],
+      "attributes": [
+        {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen at `fit`."}
+      ]
+    }
+  ],
+  "stages": "NearestNeighbors / KNeighbors*: every refusal at fit before X (`_check_refusals`, bindings/neighbors_knn_native_door.mojo:889, called first by `_nn_fit` :1011): the k-NN classes' algorithm='rbc' vote refusal first, then weights='distance' with metric 'inner_product' (case-folded), then the algorithm (an invalid one is refused before any metric read), the metric (non-str: the name text; lower-cased; the brute table, then the fingerprint names, then haversine's NOT IMPLEMENTED, else unknown), p (read only under minkowski / lp: float(p), finite and > 0, not float32-subnormal; under any other metric a p whose float() is not 2.0, or a bool, is refused as inert), the weights (None = uniform; callable refused by the door: a live object). n_neighbors and query_tile are read with Python int() at every QUERY (kneighbors / predict), never at fit; the query refuses n_neighbors outside [1, n_samples_fit_] (bindings/neighbors_knn_native_door.mojo:1362 `_query_checks`). The metric's input rule (jensenshannon needs X >= 0, neighbors/neighbors_knn_run.mojo:287) runs at fit after X (fit_data). RadiusNeighbors: X is admitted (shape, dtype) first, then metric, p, algorithm, radius (fit_xy), then X's finite test (fit_data). RadiusNeighborsClassifier / Regressor: algorithm (scikit-learn's names), metric_params, weights at fit before X; then RadiusNeighbors' fit (metric, p, radius at fit_xy, in RadiusNeighbors' words: the class name in those texts is 'RadiusNeighbors'); the classifier's outlier_label after the labels (fit_data). IVFIndex: X admitted, then n_lists, kmeans_n_iters, random_state (exact int), metric, then n_lists >= 1 (fit_xy); n_probes and n_neighbors at search."
+}
