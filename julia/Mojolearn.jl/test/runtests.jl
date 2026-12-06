@@ -4,6 +4,11 @@
 # Julia data in conformance_generated.jl, written by tools/ops/gen_adapters.py --lang julia), then the runtime's own
 # cases (handle release, error text, the copy rule, attributes, parameters, save / restore, nested estimators).
 # Needs the core library: MOJOLEARN_LIB_DIR and MOJOLEARN_RUNTIME_LIB_DIR (see the README).
+#
+# Serial by nature: the Test stdlib records results per task and is not safe to drive from several threads, and the
+# C library runs every family without MOJOLEARN_GIL_FREE one operation at a time per process anyway. Each case is a
+# fit of a 12-row fixture (seconds for the whole table); the parallel unit, where one is wanted, is one Julia
+# process per library column (CPU, a GPU column, fast), each its own `Pkg.test()`.
 
 using Test
 using Mojolearn
