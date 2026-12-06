@@ -182,7 +182,11 @@ n_iter, converged, weight_concentration_prior, mean_precision_prior,
 degrees_of_freedom_prior]; 17 `MEMBER_BLOCK_FAMILY + 1` int32 1 x rows, the
 training labels. An import needs f[1] (means, as n_components x features),
 f[3] (full precision factors), f[8] (log constants) and the scalars; the
-other blocks are empty after an import that did not give them.
+other blocks are empty after an import that did not give them. By name
+only (audit M-XCL; export only): `MEMBER_BLOCK_FAMILY + 59` covariances_,
++60 precisions_cholesky_, +61 covariance_prior_, +62 degrees_of_freedom_,
++63 weight_concentration_, in the door's shapes per covariance_type and
+weight prior type (`_bgmm_named_export`).
 kind 0 also keeps a step block `MEMBER_BLOCK_FAMILY + 45` float64 (not
 imported, not by index): after a fit [the fit loop's steps, its
 milliseconds] (`fit_loop_`), after a partial step [the random stream's high
@@ -331,6 +335,14 @@ comptime _BLOCK_METACLUSTERS = MEMBER_BLOCK_FAMILY + 55
 comptime _BLOCK_CONSENSUS = MEMBER_BLOCK_FAMILY + 56
 comptime _BLOCK_MST_EDGES = MEMBER_BLOCK_FAMILY + 57
 comptime _BLOCK_MST_LENGTHS = MEMBER_BLOCK_FAMILY + 58
+# BayesianGaussianMixture's attributes whose shape follows covariance_type / the prior type (audit M-XCL; by name only,
+# export only, never by index nor imported): views of the entry blocks f[13], f[14], f[15], f[7] and f[4] / f[5] in
+# the door's PACK shapes (bindings/member_xcluster_public_door.mojo:1283-1310)
+comptime _BLOCK_BGMM_COVARIANCES = MEMBER_BLOCK_FAMILY + 59
+comptime _BLOCK_BGMM_PCHOL = MEMBER_BLOCK_FAMILY + 60
+comptime _BLOCK_BGMM_COV_PRIOR = MEMBER_BLOCK_FAMILY + 61
+comptime _BLOCK_BGMM_DOF = MEMBER_BLOCK_FAMILY + 62
+comptime _BLOCK_BGMM_CONCENTRATION = MEMBER_BLOCK_FAMILY + 63
 # OPTICS (lane mf-member8): its five fitted arrays beside the labels.
 comptime _OPTICS_WORDS = 14
 comptime _BLOCK_OPTICS_CORE = MEMBER_BLOCK_FAMILY + 40
@@ -429,6 +441,9 @@ struct XClusterMemberSlot(Copyable, Movable, Defaultable):
     var edges: List[Int32]
     var lengths: List[Float32]
     var importance: List[Float32]
+    # BayesianGaussianMixture (kind 5; audit M-XCL): `weight_concentration_` of a 'dirichlet_process' fit as one 2 x k
+    # block (f[4] then f[5] end to end), laid out at its first by-name read (`_bgmm_named_export`); empty otherwise
+    var concentration: List[Float32]
 
     def __init__(out self):
         self.generation = 0
@@ -468,6 +483,7 @@ struct XClusterMemberSlot(Copyable, Movable, Defaultable):
         self.edges = List[Int32]()
         self.lengths = List[Float32]()
         self.importance = List[Float32]()
+        self.concentration = List[Float32]()
 
     def clear(mut self):
         self.fitted = False
@@ -500,6 +516,7 @@ struct XClusterMemberSlot(Copyable, Movable, Defaultable):
         self.edges = List[Int32]()
         self.lengths = List[Float32]()
         self.importance = List[Float32]()
+        self.concentration = List[Float32]()
         # `fit_loop` and `stream` are NOT cleared here: a fit or a partial step clears the fitted blocks but the
         # door keeps fit_loop_ across partial steps and _partial_state across a fit (module note); `forget` clears
         # them when the slot is minted or released.
@@ -1595,10 +1612,86 @@ def _bgmm_export(slot: _Slot, call: _Call, block: Int) raises:
     elif block == _BLOCK_BGMM_WARM:
         # Empty unless the state was fitted under MEMBER_SEEDS_LENT or with its own warm start (NEW word 17 = 2).
         call[].dst = _f32_view(slot[].warm, 1, len(slot[].warm))
+    elif block >= _BLOCK_BGMM_COVARIANCES and block <= _BLOCK_BGMM_CONCENTRATION:
+        _bgmm_named_export(slot, call, block)
     else:
         raise Error("member ABI: a BayesianGaussianMixture member has no fitted block " + String(block))
     call[].block = block
     call[].out_cols = _BGMM_BLOCKS + 2
+
+
+def _bgmm_named_export(slot: _Slot, call: _Call, block: Int) raises:
+    """The five attributes whose shape follows a setting (audit M-XCL; the door's PACK, bindings/
+    member_xcluster_public_door.mojo:1283-1310 and mixture/mixture_door_run.mojo `mixture_by_type_shape`), as views of
+    the state's entry blocks in rows x cols per covariance_type (NEW word 2: 0 full, 1 tied, 2 diag, 3 spherical) and
+    the weight prior type (word 4: 1 'dirichlet_process'):
+      covariances_ (f[13]) / precisions_cholesky_ (f[14]): full k x (d * d) (the door's (k, d, d) row-major),
+        tied d x d, diag k x d, spherical 1 x k (the door's (k,));
+      covariance_prior_ (f[15]): full / tied d x d, diag 1 x d, spherical 1 x 1 (the door's float);
+      degrees_of_freedom_ (f[7]): tied 1 x 1 (the door's float), else 1 x k;
+      weight_concentration_: 'dirichlet_process' 2 x k (the door's tuple (f[4], f[5]) as the rows of one block, laid
+        out once at the first read), 'dirichlet_distribution' 1 x k (f[4]).
+    A block whose length is not rows x cols is refused in words (never a shifted read). The static rank the schema
+    states is the full / process form; the per-state rank is SHARED NEED S1 (mojolearn_estimator_attribute_shape).
+    Once per read; no copy except the 2 x k concentration's one layout per fit."""
+    var w = slot[].words.unsafe_ptr()
+    var ct = Int(w[2])
+    var k = Int(w[1])
+    var d = slot[].features
+    var j = 13
+    var rows = 0
+    var cols = 0
+    if block == _BLOCK_BGMM_COVARIANCES or block == _BLOCK_BGMM_PCHOL:
+        j = 13 if block == _BLOCK_BGMM_COVARIANCES else 14
+        if ct == 0:
+            rows = k
+            cols = d * d
+        elif ct == 1:
+            rows = d
+            cols = d
+        elif ct == 2:
+            rows = k
+            cols = d
+        else:
+            rows = 1
+            cols = k
+    elif block == _BLOCK_BGMM_COV_PRIOR:
+        j = 15
+        if ct == 0 or ct == 1:
+            rows = d
+            cols = d
+        elif ct == 2:
+            rows = 1
+            cols = d
+        else:
+            rows = 1
+            cols = 1
+    elif block == _BLOCK_BGMM_DOF:
+        j = 7
+        rows = 1
+        cols = 1 if ct == 1 else k
+    else:
+        # weight_concentration_
+        if w[4] == 0.0:
+            j = 4
+            rows = 1
+            cols = k
+        else:
+            if len(slot[].concentration) != 2 * k:
+                if len(slot[].mixture[4]) != k or len(slot[].mixture[5]) != k:
+                    raise Error("member ABI: the BayesianGaussianMixture state holds no 'dirichlet_process' "
+                        + "weight concentration of " + String(k) + " components")
+                var both = List[Float32](unsafe_uninit_length=2 * k)
+                unsafe_memcpy(dest=both.unsafe_ptr(), src=slot[].mixture[4].unsafe_ptr(), count=k)
+                unsafe_memcpy(dest=both.unsafe_ptr() + k, src=slot[].mixture[5].unsafe_ptr(), count=k)
+                slot[].concentration = both^
+            call[].dst = _f32_view(slot[].concentration, 2, k)
+            return
+    if len(slot[].mixture[j]) != rows * cols:
+        raise Error("member ABI: the BayesianGaussianMixture block f[" + String(j) + "] holds "
+            + String(len(slot[].mixture[j])) + " values, not " + String(rows) + " x " + String(cols)
+            + " for its covariance_type")
+    call[].dst = _f32_view(slot[].mixture[j], rows, cols)
 
 
 def _bgmm_import(slot: _Slot, call: _Call) raises:
@@ -1614,6 +1707,7 @@ def _bgmm_import(slot: _Slot, call: _Call) raises:
         slot[].fitted = False
         var j = block - _BLOCK_BGMM
         slot[].mixture[j] = _take_f32(call, "mixture")
+        slot[].concentration = List[Float32]()  # laid out again from the imported f[4] / f[5] at its next read
         if j == 1:
             slot[].features = call[].x.cols
             slot[].labels = List[Int32]()
