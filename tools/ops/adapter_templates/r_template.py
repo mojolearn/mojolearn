@@ -846,7 +846,10 @@ def namespace(manifest):
            'useDynLib(mojolearn, .registration = TRUE, .fixes = "C_")', "importFrom(stats, predict, coef)", ""]
     estimators, _ = r_offered(manifest)
     extra = [r_method(name) for name in extra_methods(estimators)]
-    names = (list(RUNTIME_EXPORTS) + [r_name(e["name"]) for e in estimators] + list(FIT_NOW) + list(DISPATCH)
+    offered = {e["name"] for e in estimators}
+    # a FIT_NOW alias is written only where its estimator is offered (estimators_r): export only those
+    fit_now = [alias for alias, spec in FIT_NOW.items() if spec["estimator"] in offered]
+    names = (list(RUNTIME_EXPORTS) + [r_name(e["name"]) for e in estimators] + fit_now + list(DISPATCH)
              + extra + function_exports(manifest))
     out += ["export(%s)" % n for n in names]
     out.append("")
@@ -924,7 +927,7 @@ def conformance_r(conformance, manifest):
     estimators, _ = r_offered(manifest)
     served = {e["name"] for e in estimators}
     reasons = {e["name"]: offer.estimator_reason(e) for e in manifest["estimators"]}
-    fixtures = conformance.get("fixtures", {"shared": conformance["fixture"]})
+    fixtures = conformance.get("fixtures", {"shared": conformance.get("fixture", {})})
     skipped = []
     for e in conformance["estimators"]:
         if e.get("skip") in WHOLE_SKIPS:
@@ -1237,8 +1240,10 @@ def man_pages(manifest):
             e["doc"].rstrip("."), e["name"]), [(name, None, constructor_formals(e))], args,
             "the model, made from data." if data else "an unfitted model; fit() returns the fitted one.")
     for alias, spec in FIT_NOW.items():
-        e = by_name[spec["estimator"]]
-        args = [("X", "the training data.")] + [(p["name"], "%s (%s)." % (p["doc"].rstrip("."), default_doc(p)))
+        e = by_name.get(spec["estimator"])
+        if e is None:
+            continue  # (its estimator is not offered by this manifest: no alias, as estimators_r writes none)
+        args =[("X", "the training data.")] + [(p["name"], "%s (%s)." % (p["doc"].rstrip("."), default_doc(p)))
                                                for p in e["params"]]
         if has_dots(e["params"]):
             args.append(("...", "nothing positional: the parameters after it are given by name."))
