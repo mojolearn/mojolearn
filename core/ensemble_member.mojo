@@ -767,7 +767,7 @@ def _plan_clone_one(handle: Int) raises -> Int:
     var entry = MetaPlanSlot()
     shared_slot_lock(lock)
     try:
-        entry = _PlanSlotPtr(unsafe_from_address=_plan_live_address(handle))[].copy()
+        entry = _PlanSlotPtr(unsafe_from_address=_plan_live_address(handle, store[].count))[].copy()
     finally:
         shared_slot_unlock(lock)
     entry.owned = List[Int]()
@@ -782,7 +782,7 @@ def _plan_nested_meta(handle: Int) raises -> List[Int]:
     var pairs = List[Int]()
     shared_slot_lock(lock)
     try:
-        var entry = _PlanSlotPtr(unsafe_from_address=_plan_live_address(handle))
+        var entry = _PlanSlotPtr(unsafe_from_address=_plan_live_address(handle, store[].count))
         for u in range(len(entry[].plans)):  # small-loop(the entry's nested plans)
             if (entry[].plans[u].family == MEMBER_FAMILY_ENSEMBLE and len(entry[].plans[u].params) >= 2
                     and Int(entry[].plans[u].params[0]) != META_ITERIMP):
@@ -799,7 +799,7 @@ def _plan_own_nested(handle: Int, u: Int, copy: Int) raises:
     var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
     shared_slot_lock(lock)
     try:
-        var entry = _PlanSlotPtr(unsafe_from_address=_plan_live_address(handle))
+        var entry = _PlanSlotPtr(unsafe_from_address=_plan_live_address(handle, store[].count))
         entry[].plans[u].params[1] = Float64(copy)
         entry[].owned.append(copy)
     finally:
@@ -814,7 +814,7 @@ def meta_plan_adopt(handle: Int, owned: List[Int]) raises:
     var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
     shared_slot_lock(lock)
     try:
-        var entry = _PlanSlotPtr(unsafe_from_address=_plan_live_address(handle))
+        var entry = _PlanSlotPtr(unsafe_from_address=_plan_live_address(handle, store[].count))
         for i in range(len(owned)):  # small-loop(the nested META clones)
             entry[].owned.append(owned[i])
     finally:
@@ -1071,12 +1071,13 @@ def _plan_words(handle: Int) raises -> List[Float64]:
         shared_slot_unlock(lock)
 
 
-def _plan_live_address(handle: Int) raises -> Int:
+def _plan_live_address(handle: Int, count: Int) raises -> Int:
     """The slot address of the live entry `handle` names, refused in words for a released or made-up handle.
-    The caller holds the store's lock (`_plan_lookup`, `_plan_release`)."""
-    var store = _PLANS.get_or_create_ptr()
+    The caller holds the store's lock and passes the store's `count` (`_plan_lookup`, `_plan_release`): audit
+    p3-e0-audit, so the check fetches the named slot no more often than the old `_plan_lookup` did (one fetch by
+    the caller, one in `_plan_slot_address`)."""
     var index = handle % _INDEX_SPAN - 1
-    if handle <= 0 or index < 0 or index >= store[].count:
+    if handle <= 0 or index < 0 or index >= count:
         raise Error("RuntimeError: mojolearn: this meta member plan was released")
     var address = _plan_slot_address(index)
     var slot = _PlanSlotPtr(unsafe_from_address=address)
@@ -1090,7 +1091,7 @@ def _plan_lookup(handle: Int) raises -> Int:
     var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
     shared_slot_lock(lock)
     try:
-        return _plan_live_address(handle)
+        return _plan_live_address(handle, store[].count)
     finally:
         shared_slot_unlock(lock)
 
@@ -1103,7 +1104,7 @@ def _plan_release(handle: Int) raises -> List[Int]:
     var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
     shared_slot_lock(lock)
     try:
-        var address = _plan_live_address(handle)
+        var address = _plan_live_address(handle, store[].count)
         var slot = _PlanSlotPtr(unsafe_from_address=address)
         var owned = List[Int]()
         swap(owned, slot[].owned)
