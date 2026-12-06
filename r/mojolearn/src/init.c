@@ -22,7 +22,6 @@ SEXP ml_call_named(SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, S
 SEXP ml_attribute(SEXP, SEXP, SEXP);
 SEXP ml_attribute_states(SEXP, SEXP);
 SEXP ml_name_state(SEXP, SEXP);
-SEXP ml_describe(SEXP);
 SEXP ml_clone(SEXP);
 SEXP ml_set_params(SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP);
 SEXP ml_get_param(SEXP, SEXP);
@@ -39,7 +38,7 @@ SEXP ml_column(void);
 SEXP ml_digest(SEXP);
 SEXP ml_training_digest(SEXP);
 SEXP ml_used(SEXP);
-SEXP ml_class(SEXP);
+SEXP ml_estimator_class(SEXP);
 SEXP ml_estimator_model_format(SEXP);
 
 static const R_CallMethodDef call_methods[] = {
@@ -58,7 +57,6 @@ static const R_CallMethodDef call_methods[] = {
     {"ml_attribute", (DL_FUNC)&ml_attribute, 3},
     {"ml_attribute_states", (DL_FUNC)&ml_attribute_states, 2},
     {"ml_name_state", (DL_FUNC)&ml_name_state, 2},
-    {"ml_describe", (DL_FUNC)&ml_describe, 1},
     {"ml_clone", (DL_FUNC)&ml_clone, 1},
     {"ml_set_params", (DL_FUNC)&ml_set_params, 9},
     {"ml_get_param", (DL_FUNC)&ml_get_param, 2},
@@ -75,7 +73,7 @@ static const R_CallMethodDef call_methods[] = {
     {"ml_digest", (DL_FUNC)&ml_digest, 1},
     {"ml_training_digest", (DL_FUNC)&ml_training_digest, 1},
     {"ml_used", (DL_FUNC)&ml_used, 1},
-    {"ml_class", (DL_FUNC)&ml_class, 1},
+    {"ml_estimator_class", (DL_FUNC)&ml_estimator_class, 1},
     {"ml_estimator_model_format", (DL_FUNC)&ml_estimator_model_format, 1},
     {NULL, NULL, 0}};
 
