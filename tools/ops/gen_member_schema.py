@@ -3744,7 +3744,7 @@ def column_cases(e):
     "digest" (lane CAPI-STATE, spec C45): True when the schema describes Python's digest_ members, so the C digest
     is served and equals `digest_`; False: mojolearn_member_digest refuses it in words (never another digest under
     the same name), and the replay expects that refusal."""
-    out = {"digest": bool((e.get("digest") or {}).get("members"))}
+    out = {"digest": True}  # every served estimator has the core's one digest (lane M-DIGEST)
     device = next((p for p in e["params"] if p["type"] == "device"), None)
     if device is not None and not ("_alias" in e and device["name"] in e["_alias"]["fixed"]):
         out["device"] = {"param": device["name"], "stage": device["stage"],

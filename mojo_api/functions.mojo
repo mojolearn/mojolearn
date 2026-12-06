@@ -18,7 +18,6 @@ THREADS (capi/mojolearn_core.h "THREADS"): a function is called one call at a ti
 MOJOLEARN_GIL_FREE (no function does yet): the caller serializes calls of this module; the core's device lock covers
 the device. Serial by nature (one call); the function's body is parallel inside as its family is.
 """
-from std.memory import unsafe_memcpy
 from core.function_route import function_find, function_sizes, function_run, function_plan_at
 from core.function_call import FunctionView, FUNCTION_SIZE_WORDS, FUNCTION_OUTPUT_SCALAR
 from core.result_store import result_at, result_field, result_copy, result_release
@@ -28,55 +27,77 @@ from mojo_api.member import mojo_api_error
 
 
 struct FunctionArray(Copyable, Movable):
-    """One array argument: its elements' bytes (row-major), `rows` x `cols` (cols 0: a vector of `rows` elements) of
-    `dtype` (MEMBER_F32 / _F64 / _I32 / _I64). Made once from the caller's List (one copy into the byte buffer the
-    view points at, kept alive by this value for the call)."""
+    """One array argument: `rows` x `cols` (cols 0: a vector of `rows` elements) of `dtype` (MEMBER_F32 / _F64 / _I32 /
+    _I64), row-major, held in the one list of its dtype. The caller's List is MOVED in (`FunctionArray.f64(xs^, ...)`):
+    no copy of the elements (the Care rule: an adapter adds no copy of the data per call); a caller that keeps its list
+    passes `xs.copy()`, its own choice. The view points at the list this value owns, alive for the call (lane
+    AUDIT-A2-R: was one copy of every array into a byte buffer)."""
 
-    var bytes: List[UInt8]
+    var f32s: List[Float32]
+    var f64s: List[Float64]
+    var i32s: List[Int32]
+    var i64s: List[Int64]
     var rows: Int
     var cols: Int
     var dtype: Int
 
-    def __init__(out self, var bytes: List[UInt8], rows: Int, cols: Int, dtype: Int):
-        self.bytes = bytes^
+    def __init__(out self, rows: Int, cols: Int, dtype: Int):
+        self.f32s = List[Float32]()
+        self.f64s = List[Float64]()
+        self.i32s = List[Int32]()
+        self.i64s = List[Int64]()
         self.rows = rows
         self.cols = cols
         self.dtype = dtype
 
     @staticmethod
-    def _of[T: DType](values: List[Scalar[T]], rows: Int, cols: Int, dtype: Int) raises -> FunctionArray:
-        var count = rows * (cols if cols > 0 else 1)
-        if rows < 0 or cols < 0 or len(values) != count:
+    def _check(count: Int, rows: Int, cols: Int) raises:
+        var want = rows * (cols if cols > 0 else 1)
+        if rows < 0 or cols < 0 or count != want:
             raise mojo_api_error("an array of shape (" + String(rows) + ", " + String(cols) + ") holds "
-                + String(count) + " elements, got " + String(len(values)))
-        var size = count * (8 if dtype == MEMBER_F64 or dtype == MEMBER_I64 else 4)
-        var bytes = List[UInt8](length=size, fill=0)
-        if size > 0:
-            unsafe_memcpy(dest=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=Int(bytes.unsafe_ptr())),
-                          src=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=Int(values.unsafe_ptr())),
-                          count=size)
-        return FunctionArray(bytes^, rows, cols, dtype)
+                + String(want) + " elements, got " + String(count))
 
     @staticmethod
-    def f64(values: List[Float64], rows: Int, cols: Int) raises -> FunctionArray:
-        return FunctionArray._of[DType.float64](values, rows, cols, MEMBER_F64)
+    def f64(var values: List[Float64], rows: Int, cols: Int) raises -> FunctionArray:
+        FunctionArray._check(len(values), rows, cols)
+        var a = FunctionArray(rows, cols, MEMBER_F64)
+        a.f64s = values^
+        return a^
 
     @staticmethod
-    def f32(values: List[Float32], rows: Int, cols: Int) raises -> FunctionArray:
-        return FunctionArray._of[DType.float32](values, rows, cols, MEMBER_F32)
+    def f32(var values: List[Float32], rows: Int, cols: Int) raises -> FunctionArray:
+        FunctionArray._check(len(values), rows, cols)
+        var a = FunctionArray(rows, cols, MEMBER_F32)
+        a.f32s = values^
+        return a^
 
     @staticmethod
-    def i32(values: List[Int32], rows: Int, cols: Int) raises -> FunctionArray:
-        return FunctionArray._of[DType.int32](values, rows, cols, MEMBER_I32)
+    def i32(var values: List[Int32], rows: Int, cols: Int) raises -> FunctionArray:
+        FunctionArray._check(len(values), rows, cols)
+        var a = FunctionArray(rows, cols, MEMBER_I32)
+        a.i32s = values^
+        return a^
 
     @staticmethod
-    def i64(values: List[Int64], rows: Int, cols: Int) raises -> FunctionArray:
-        return FunctionArray._of[DType.int64](values, rows, cols, MEMBER_I64)
+    def i64(var values: List[Int64], rows: Int, cols: Int) raises -> FunctionArray:
+        FunctionArray._check(len(values), rows, cols)
+        var a = FunctionArray(rows, cols, MEMBER_I64)
+        a.i64s = values^
+        return a^
+
+    def _address(self) -> Int:
+        """The address of the elements (0 when there are none: a given array of no elements)."""
+        if self.dtype == MEMBER_F64:
+            return Int(self.f64s.unsafe_ptr()) if len(self.f64s) > 0 else 0
+        if self.dtype == MEMBER_I32:
+            return Int(self.i32s.unsafe_ptr()) if len(self.i32s) > 0 else 0
+        if self.dtype == MEMBER_I64:
+            return Int(self.i64s.unsafe_ptr()) if len(self.i64s) > 0 else 0
+        return Int(self.f32s.unsafe_ptr()) if len(self.f32s) > 0 else 0
 
     def view(self) -> FunctionView:
         """The core's view of it (no copy): valid while this value lives."""
-        return FunctionView(Int(self.bytes.unsafe_ptr()) if len(self.bytes) > 0 else 0, self.rows, self.cols,
-                            self.dtype)
+        return FunctionView(self._address(), self.rows, self.cols, self.dtype)
 
 
 struct FunctionOutputs(Movable):

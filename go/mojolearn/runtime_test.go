@@ -166,6 +166,18 @@ func TestAMatrixOfTheWrongLengthIsRefusedBeforeTheCore(t *testing.T) {
 	expectOwnRefusal(t, s.Fit(bad), "ValueError", "a 2 x 2 Matrix holds 3 elements")
 }
 
+// A text label holding a NUL byte cannot travel in the TEXT form (capi/mojolearn_core.h "THE LABELS RULE": "a label
+// containing a NUL byte cannot be passed"): refused before the core, naming the label.
+func TestALabelHoldingANULByteIsRefusedBeforeTheCore(t *testing.T) {
+	rf, err := NewRandomForestClassifier()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer rf.Close()
+	x := NewMatrix[float64](2, 1)
+	expectOwnRefusal(t, rf.Fit(x, Labels{"a", "b\x00c"}), "ValueError", "label 1 holds a NUL byte")
+}
+
 func TestNestedEstimatorValues(t *testing.T) {
 	closed, err := NewStandardScaler()
 	if err != nil {
@@ -382,6 +394,27 @@ func TestSaveAndRestore(t *testing.T) {
 	}
 	if _, err := RestoreStandardScaler(saved); err == nil {
 		t.Errorf("a KMeans state restored as a StandardScaler")
+	}
+	// the plain fields as another process reads them back, with the options given again (SavedState's doc)
+	if len(saved.Options) != 2 {
+		t.Errorf("Save kept %d options, want the 2 the model was made with", len(saved.Options))
+	}
+	plain := &SavedState{Estimator: saved.Estimator, ABI: saved.ABI, SchemaHash: saved.SchemaHash,
+		Classes: saved.Classes, Blocks: saved.Blocks, Labels: saved.Labels, LabelsDType: saved.LabelsDType,
+		LabelsCount: saved.LabelsCount, Options: []Option{KMeansNClusters(2), KMeansRandomState(7)}}
+	carried, err := RestoreKMeans(plain)
+	if err != nil {
+		t.Fatalf("RestoreKMeans of the plain fields with the options given again: %v", err)
+	}
+	defer carried.Close()
+	c, err := carried.Predict(fx.X())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i := range a.Data {
+		if a.Data[i] != c.Data[i] {
+			t.Fatalf("the KMeans restored from plain fields predicts %v, the saved one %v", c.Data, a.Data)
+		}
 	}
 
 	// a forest on numeric labels, then on text labels (R's fixture: two groups of ten rows)
