@@ -15,6 +15,9 @@ switches the door to this entry (bindings/stats_family_door.mojo `stats_call` ->
   STATS_FN_TTEST_1SAMP (5)    `stats_ttest_one(False)`
   STATS_FN_FDR (6)            `stats_fdr`              SC_OP_PADJUST of the column's corrections entry
   STATS_FN_MULTIPLETESTS (7)  `stats_multipletests`    SC_OP_MULTITEST of the column's corrections entry
+  STATS_FN_T_CI (8)           `stats_t_ci`             TtestResult.confidence_interval: `st_t_ci` over a t-test
+                                                       RESULT's df / standard_error / estimate / _alternative fields
+                                                       (audit-p3-f2a: the lane left the method Python-only)
 
 The tests' programs run on this library's x_prep transport (x_prep/fn_prog_run.mojo: the Select member's route row,
 the route the Python door's EncProg runs on for the same column: bits unchanged). A resampling `method` is a SPLIT
@@ -25,8 +28,9 @@ THE REQUEST (all words borrowed until return):
   addresses (STATS_FN_ADDRESSES):
     0 the first array: the tests' x / a (float32, row-major), the corrections' ps / pvals (float64)
     1 the second array: y / b / popmean (float32; 0: not given, wilcoxon's y=None)
-    2 out multipletests `reject` (int32 0 / 1, n)
-    3 out multipletests `pvals_corrected` (float64, n); false_discovery_control's `ps_adjusted` (float64, rows x cols)
+    2 out multipletests `reject` (uint8 0 / 1, n: the mask the corrections entry writes, Python's bool array; the
+      audit-p3-f2a form: the lane widened it to int32 in a second pass)
+    3 out multipletests `pvals_corrected` (float64, n)
     4 out multipletests `alphacSidak` (one float64)
     5 out multipletests `alphacBonf` (one float64)
     6 the column's corrections entry: the address of a `NativeDescriptorCall` (the route row's companion:
@@ -40,25 +44,28 @@ THE REQUEST (all words borrowed until return):
     false_discovery_control 0 'bh' / 1 'by'; multipletests its ADJ_* / MT_* word, core/padjust_words.mojo),
     11 use_continuity / correction / equal_var / is_sorted, 12 zero_method (STATS_FN_Z_*) / returnsorted,
     13 maxiter (STATS_FN_NONE: None)
-  floats (STATS_FN_FLOATS): 0 trim (ttest_ind) / alpha (multipletests)
-THE RESULT: the tests answer a RESULT handle the entry mints (core/result_store.mojo `result_mint`; SHARED NEED S10 of
-~/mojolearn-evidence/briefs-20261206/p3-f2a-RESULT.md: the call body returns it): the result object's fields
-`statistic`, `pvalue` (and `zstatistic` for method='asymptotic'; `df`, `standard_error`, `estimate` for the t-tests),
-float64, in the shape the Python door gives them (`_shape`: a scalar for one feature, (d,), keepdims' (1, d) / (d, 1)
-/ (1,) / (1, 1)); the corrections answer 0 (their arrays go to the caller's dsts).
+  floats (STATS_FN_FLOATS): 0 trim (ttest_ind) / alpha (multipletests) / confidence_level (STATS_FN_T_CI)
+  STATS_FN_T_CI reads int 0 as the t-test RESULT handle (its `result` value) and float 0; nothing else.
+THE RESULT: the tests answer a RESULT handle the entry mints (core/result_store.mojo `result_mint`; the call body
+returns it: "entry_result", SHARED NEED SN2 of ~/mojolearn-evidence/briefs-20261206/p3-f3b-RESULT.md, the canonical
+form, ~/mojolearn-evidence/briefs-20261206/audit-p3-f2a-RESULT.md): the result object's fields `statistic`, `pvalue`
+(and `zstatistic` for method='asymptotic'; `df`, `standard_error`, `estimate` and the private `_alternative` (int64,
+rank 0: the door's `py_setattr(result, "_alternative", ...)`, read by STATS_FN_T_CI) for the t-tests), float64, in
+the shape the Python door gives them (`_shape`: a scalar for one feature, (d,), keepdims' (1, d) / (d, 1) / (1,) /
+(1, 1)); false_discovery_control's `ps_adjusted` in Python's shape ((m * d,) for axis=None or a vector, else ps's
+(rows, cols)); STATS_FN_T_CI's `low` and `high` in df's shape; multipletests answers 0 (its arrays go to the
+caller's dsts).
 
 CARE: once per call: the door's UNPACK words (a few compares), ONE program and ONE run (the door's), the tails over
 the host's cores (the door's `st_*_tails`, chunks of features), the RESULT's copy of d words per field (the door's
-PACK made one Array per field). No row loop here; the conversions of multipletests' reject mask run over the host's
-workers. State: none.
+PACK made one Array per field). No row loop here; multipletests' reject mask is written by the corrections entry
+straight into the caller's uint8 output (no conversion pass). State: none.
 """
 from std.memory import bitcast, unsafe_memcpy
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
-from core.host_parallel import host_parallelize
-from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
-from core.result_store import ResultArray, result_mint
-from core.member_abi import MEMBER_F64
+from core.result_store import ResultArray, result_mint, result_at, FunctionResultPtr
+from core.member_abi import MEMBER_F64, MEMBER_I64
 from core.prep_encode_prog_run import EncProgram
 from core.x_prep_native_owner_run import xprep_r3
 from core.padjust64 import harmonic
@@ -69,7 +76,7 @@ from x_prep.fn_prog_run import FnProgRun, fn_prog_run, fn_select_plan
 from x_prep.stats_tests_run import (
     StOperand, StPlan, StResample, ttest_one_stage, st_rank_tails, st_t_tails, st_mwu_words, st_signed_rank_hw,
     st_trim_sizes, st_check_sets, st_multitest_levels, st_rank_sum_program, st_signed_rank_program,
-    st_ttest_ind_program,
+    st_ttest_ind_program, st_t_ci,
 )
 from x_prep.stats_tests import (
     ST_ALT_TWO, ST_ALT_LESS, ST_ALT_GREATER, ST_F_CONT, ST_F_OMIT, ST_F_MWU, ST_M_ASYMPTOTIC, ST_M_EXACT,
@@ -85,12 +92,13 @@ comptime STATS_FN_TTEST_REL = 4
 comptime STATS_FN_TTEST_1SAMP = 5
 comptime STATS_FN_FDR = 6
 comptime STATS_FN_MULTIPLETESTS = 7
-comptime STATS_FN_OPERATION_COUNT = 8
+comptime STATS_FN_T_CI = 8
+comptime STATS_FN_OPERATION_COUNT = 9
 comptime STATS_FN_ADDRESSES = 8
 comptime STATS_FN_INTS = 14
 comptime STATS_FN_FLOATS = 1
 #: The operation list a later tool reads (code, public name, the float word's parameter).
-comptime STATS_FN_OPERATIONS = "0 mannwhitneyu -;1 ranksums -;2 wilcoxon -;3 ttest_ind trim;4 ttest_rel -;5 ttest_1samp -;6 false_discovery_control -;7 multipletests alpha"
+comptime STATS_FN_OPERATIONS = "0 mannwhitneyu -;1 ranksums -;2 wilcoxon -;3 ttest_ind trim;4 ttest_rel -;5 ttest_1samp -;6 false_discovery_control -;7 multipletests alpha;8 ttest_confidence_interval confidence_level"
 #: None of an int word (axis, maxiter): the schema's union / number packs None as this Int64
 comptime STATS_FN_NONE = -9223372036854775808
 #: alternative (the schema's spellings; the door's `_alternative`)
@@ -270,6 +278,10 @@ def _t_fields[PERM: Bool = False](ran: FnProgRun, plan: StPlan, d: Int, alt: Int
     fields.append(_field(String("df"), vals, 2 * d, d, shape))
     fields.append(_field(String("standard_error"), vals, 3 * d, d, shape))
     fields.append(_field(String("estimate"), vals, 4 * d, d, shape))
+    # the door's `py_setattr(result, "_alternative", alt)`: the alternative word, read back by STATS_FN_T_CI
+    var alt_bytes = List[UInt8](length=8, fill=UInt8(0))
+    MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(alt_bytes.unsafe_ptr()))[] = Int64(alt)
+    fields.append(ResultArray(String("_alternative"), MEMBER_I64, 0, 1, 0, alt_bytes^))
     return result_mint(-1, fields^)
 
 
@@ -460,50 +472,52 @@ def _corrections(a: _IntP) raises -> NativeDescriptorCall:
 
 
 def _fdr(a: _IntP, q: _IntP) raises -> Int:
-    """`stats_fdr`: each set of p-values along `axis` adjusted (fdr_bh / fdr_by) by SC_OP_PADJUST; the adjusted
-    values in the caller's C order (address 3, rows x cols words)."""
+    """`stats_fdr`: each set of p-values along `axis` adjusted (fdr_bh / fdr_by) by SC_OP_PADJUST, written once into
+    the RESULT field `ps_adjusted` in the shape the door returns (audit-p3-f2a: the lane wrote a rows x cols dst, a
+    vector as n x 1, where Python returns (n,) and axis=None's flat (m * d,)): (m * d,) for axis=None or a vector,
+    ps's (rows, cols) otherwise; no p-values come back in ps's own shape."""
     var who = String("false_discovery_control")
     var ax = _axis(q[8])
+    var nd = _rank_of(q[4])
     var rows = q[0]
-    var cols = q[1]
-    var lay = _layout_of(rows, cols, _rank_of(q[4]), ax, who, "ps")
+    var cols = q[1] if nd == 2 else 1
+    var lay = _layout_of(rows, cols, nd, ax, who, "ps")
     var m = lay.n
-    if m < 1 or lay.d < 1:
-        # SciPy _morestats.py:5034-5035: no p-values come back as given (an empty array)
-        return 0
-    var src = _F64P(unsafe_from_address=a[0])
-    if not st_check_sets(src, m, lay.d, lay.si, lay.sc):
-        raise Error("ValueError: false_discovery_control: `ps` must include only numbers between 0 and 1.")
-    var by = q[10] == 1
-    var method = ADJ_BY if by else ADJ_BH
-    var cm = harmonic(m) if by else 1.0
-    var addresses: List[Int] = [a[0], a[3]]
-    var ints: List[Int] = [m, lay.d, lay.si, lay.sc, method, Int(bitcast[DType.int64](cm))]
-    var floats = List[Float64]()
-    _ = sc_call(_corrections(a), SC_OP_PADJUST, addresses, ints, floats)
-    return 0
+    var total = m * lay.d
+    # the door's PACK shape: flat for axis=None or a vector, else (rows, cols); an empty ps keeps its own shape
+    var rank = 1
+    var out_rows = total
+    var out_cols = 0
+    if m < 1:
+        if nd == 2:
+            rank = 2
+            out_rows = rows
+            out_cols = cols
+    elif not ax.flat and lay.nd == 2:
+        rank = 2
+        out_rows = rows
+        out_cols = cols
+    var data = List[UInt8](length=max(total * 8, 8), fill=UInt8(0))
+    if m >= 1 and lay.d >= 1:
+        var src = _F64P(unsafe_from_address=a[0])
+        if not st_check_sets(src, m, lay.d, lay.si, lay.sc):
+            raise Error("ValueError: false_discovery_control: `ps` must include only numbers between 0 and 1.")
+        var by = q[10] == 1
+        var method = ADJ_BY if by else ADJ_BH
+        var cm = harmonic(m) if by else 1.0
+        # the image writes the adjusted values in ps's C order straight into the field's bytes (the door's `vals`)
+        var addresses: List[Int] = [a[0], Int(data.unsafe_ptr())]
+        var ints: List[Int] = [m, lay.d, lay.si, lay.sc, method, Int(bitcast[DType.int64](cm))]
+        var floats = List[Float64]()
+        _ = sc_call(_corrections(a), SC_OP_PADJUST, addresses, ints, floats)
+    var fields = List[ResultArray]()
+    fields.append(ResultArray(String("ps_adjusted"), MEMBER_F64, rank, out_rows, out_cols, data^))
+    return result_mint(-1, fields^)
 
 
-def _widen_mask(mask: List[UInt8], dst: Int, m: Int):
-    """reject's byte mask as int32 0 / 1 words (the door's bool view), split over the host's workers (Care: never a
-    serial loop over the p-values)."""
-    var src = Int(mask.unsafe_ptr())
-    var tasks = host_predict_task_count_work(m, m)
-    var chunk = host_predict_chunk(m, tasks)
-
-    def _rows(t: Int) {imm src, imm dst, imm m, imm chunk}:
-        var bytes = _U8P(unsafe_from_address=src)
-        var words = _I32P(unsafe_from_address=dst)
-        var lo = t * chunk
-        var hi = min(lo + chunk, m)
-        for i in range(lo, hi):  # native output marshaling: this task's reject words
-            words[i] = Int32(1) if bytes[i] != 0 else Int32(0)
-
-    if tasks <= 1:
-        _rows(0)
-    else:
-        host_parallelize(_rows, tasks)
-    _ = len(mask)  # read through its address above
+# TOMBSTONE (audit-p3-f2a, 2026-12-06): `_widen_mask` (reject's byte mask widened to int32 words in a second pass
+# over the host's workers) deleted: reject is a uint8 output (statsmodels' bool array, one byte per test) and the
+# corrections entry writes its mask straight into it. Not an experiment (no define); code recoverable at 767c0b724d.
 
 
 def _multipletests(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
@@ -531,10 +545,10 @@ def _multipletests(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
     if m < 1:
         return 0
     var cm = harmonic(m) if method == ADJ_BY else 1.0
-    var mask = List[UInt8](length=m, fill=0)
     var status = List[Int64](length=1, fill=0)
     var flags = (1 if is_sorted else 0) | (2 if returnsorted else 0)
-    var addresses: List[Int] = [a[0], a[3], Int(mask.unsafe_ptr()), Int(status.unsafe_ptr())]
+    # reject (address 2) is the uint8 mask itself: the image writes it there (the door's `mask` bytes)
+    var addresses: List[Int] = [a[0], a[3], a[2], Int(status.unsafe_ptr())]
     var ints: List[Int] = [m, method, maxiter, flags, Int(bitcast[DType.int64](alpha)), Int(bitcast[DType.int64](cm)),
                            Int(bitcast[DType.int64](levels[0])), Int(bitcast[DType.int64](levels[1]))]
     var floats = List[Float64]()
@@ -542,9 +556,57 @@ def _multipletests(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
     if status[0] != 0:
         # statsmodels fdrcorrection_twostage's assertion (a later stage rejected fewer)
         raise Error("RuntimeError:  oops - should not be here")
-    _widen_mask(mask, a[2], m)
     _ = len(status)
     return 0
+
+
+# ---------------------------------------------------------------- TtestResult.confidence_interval
+
+
+def _t_ci(q: _IntP, f: _F64P) raises -> Int:
+    """`stats_t_ci` (bindings/stats_tests_native_door.mojo:667-703): the t-test RESULT's `df`, `standard_error`,
+    `estimate` and `_alternative` fields (the door reads the same four from the result's instance dictionary), the
+    bounds by `st_t_ci` (its host tasks), minted as a RESULT with fields `low` and `high` in df's shape. Refusals in
+    the door's words and order."""
+    var level = f[0]
+    if not (level >= 0.0 and level <= 1.0):
+        raise Error("ValueError: `confidence_level` must be a number between 0 and 1.")
+    var res = result_at(q[0])
+    var at_alt = -1
+    var at_df = -1
+    var at_se = -1
+    var at_est = -1
+    for i in range(len(res[].arrays)):  # small-loop(the fields of one result, once per call)
+        if res[].arrays[i].name == "_alternative":
+            at_alt = i
+        elif res[].arrays[i].name == "df":
+            at_df = i
+        elif res[].arrays[i].name == "standard_error":
+            at_se = i
+        elif res[].arrays[i].name == "estimate":
+            at_est = i
+    if at_alt < 0 or at_df < 0 or at_se < 0 or at_est < 0:
+        raise Error("TypeError: confidence_interval: not a result of a t-test")
+    ref df = res[].arrays[at_df]
+    var n = df.count()
+    if res[].arrays[at_se].count() != n or res[].arrays[at_est].count() != n:
+        raise Error("ValueError: confidence_interval: df, standard_error and estimate must have one shape")
+    var alt = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(res[].arrays[at_alt].data.unsafe_ptr()))[])
+    var low = List[UInt8](length=max(n * 8, 8), fill=UInt8(0))
+    var high = List[UInt8](length=max(n * 8, 8), fill=UInt8(0))
+    var vals = List[Float64](length=max(2 * n, 1), fill=0.0)
+    st_t_ci(_F64P(unsafe_from_address=Int(df.data.unsafe_ptr())),
+            _F64P(unsafe_from_address=Int(res[].arrays[at_se].data.unsafe_ptr())),
+            _F64P(unsafe_from_address=Int(res[].arrays[at_est].data.unsafe_ptr())), n, alt,
+            level, _F64P(unsafe_from_address=Int(vals.unsafe_ptr())))
+    if n > 0:
+        unsafe_memcpy(dest=low.unsafe_ptr(), src=vals.unsafe_ptr().bitcast[UInt8](), count=n * 8)
+        unsafe_memcpy(dest=high.unsafe_ptr(), src=(vals.unsafe_ptr() + n).bitcast[UInt8](), count=n * 8)
+    var fields = List[ResultArray]()
+    fields.append(ResultArray(String("low"), MEMBER_F64, df.rank, df.rows, df.cols, low^))
+    fields.append(ResultArray(String("high"), MEMBER_F64, df.rank, df.rows, df.cols, high^))
+    _ = len(vals)
+    return result_mint(-1, fields^)
 
 
 # ---------------------------------------------------------------- the entry
@@ -574,8 +636,10 @@ def stats_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
             word = _ttest_one(operation == STATS_FN_TTEST_REL, a, q)
         elif operation == STATS_FN_FDR:
             word = _fdr(a, q)
-        else:
+        elif operation == STATS_FN_MULTIPLETESTS:
             word = _multipletests(a, q, f)
+        else:
+            word = _t_ci(q, f)
         _IntP(unsafe_from_address=result)[] = word
         return 0
     except problem:
