@@ -7,6 +7,34 @@
 \usage{astro}
 \format{An environment holding:
 \itemize{
+\item quaternion_multiply(p, q, ..., scalar_first = FALSE, numeric_mode = NULL, device = NULL): The Hamilton product p q of quaternions (SciPy's composition of rotations), not normalised.
+\item quaternion_rotate(q, vectors, ..., inverse = FALSE, scalar_first = FALSE, numeric_mode = NULL, device = NULL): Rotate vectors by quaternions (SciPy Rotation.from_quat(q).apply(vectors, inverse)); each quaternion is normalised first.
+\item quaternion_slerp(q0, q1, t, ..., scalar_first = FALSE, numeric_mode = NULL, device = NULL): Spherical linear interpolation between rotations along the shorter arc.
+\item quaternion_to_matrix(q, ..., scalar_first = FALSE, numeric_mode = NULL, device = NULL): Rotation matrices of quaternions (SciPy Rotation.from_quat(q).as_matrix()).
+\item matrix_to_quaternion(matrix, ..., scalar_first = FALSE, numeric_mode = NULL, device = NULL): Unit quaternions of rotation matrices (SciPy Rotation.from_matrix(matrix).as_quat()).
+\item quaternion_to_euler(q, seq, degrees = FALSE, ..., scalar_first = FALSE, numeric_mode = NULL, device = NULL): Euler angles of rotations (SciPy Rotation.from_quat(q).as_euler(seq, degrees)).
+\item euler_to_quaternion(seq, angles, degrees = FALSE, ..., scalar_first = FALSE, numeric_mode = NULL, device = NULL): Quaternions of Euler-angle rotations (SciPy Rotation.from_euler(seq, angles, degrees).as_quat()).
+\item geodetic2ecef(lat, lon, alt, ell = NULL, deg = TRUE, ..., numeric_mode = NULL, device = NULL): Geodetic coordinates to Earth-centred Earth-fixed on WGS-84 (pymap3d geodetic2ecef).
+\item ecef2geodetic(x, y, z, ell = NULL, deg = TRUE, ..., numeric_mode = NULL, device = NULL): Earth-centred Earth-fixed to geodetic coordinates on WGS-84 (pymap3d ecef2geodetic).
+\item ecef2enu(x, y, z, lat0, lon0, h0, ell = NULL, deg = TRUE, ..., numeric_mode = NULL, device = NULL): ECEF to local East-North-Up about a geodetic origin (pymap3d ecef2enu).
+\item ecef2ned(x, y, z, lat0, lon0, h0, ell = NULL, deg = TRUE, ..., numeric_mode = NULL, device = NULL): ECEF to local North-East-Down about a geodetic origin (pymap3d ecef2ned).
+\item geodetic2enu(lat, lon, h, lat0, lon0, h0, ell = NULL, deg = TRUE, ..., numeric_mode = NULL, device = NULL): Geodetic point to local East-North-Up about a geodetic origin (pymap3d geodetic2enu).
+\item geodetic2ned(lat, lon, h, lat0, lon0, h0, ell = NULL, deg = TRUE, ..., numeric_mode = NULL, device = NULL): Geodetic point to local North-East-Down about a geodetic origin (pymap3d geodetic2ned).
+\item enu2ecef(e1, n1, u1, lat0, lon0, h0, ell = NULL, deg = TRUE, ..., numeric_mode = NULL, device = NULL): Local East-North-Up about a geodetic origin to ECEF (pymap3d enu2ecef).
+\item ned2ecef(n, e, d, lat0, lon0, h0, ell = NULL, deg = TRUE, ..., numeric_mode = NULL, device = NULL): Local North-East-Down about a geodetic origin to ECEF (pymap3d ned2ecef).
+\item enu2geodetic(e, n, u, lat0, lon0, h0, ell = NULL, deg = TRUE, ..., numeric_mode = NULL, device = NULL): Local East-North-Up about a geodetic origin to geodetic coordinates (pymap3d enu2geodetic).
+\item ned2geodetic(n, e, d, lat0, lon0, h0, ell = NULL, deg = TRUE, ..., numeric_mode = NULL, device = NULL): Local North-East-Down about a geodetic origin to geodetic coordinates (pymap3d ned2geodetic).
+\item eci_to_ecef(x, y, z, era, ..., numeric_mode = NULL, device = NULL): Inertial to Earth-fixed coordinates by the Earth rotation angle: r_ecef = R3(era) r_eci.
+\item ecef_to_eci(x, y, z, era, ..., numeric_mode = NULL, device = NULL): Earth-fixed to inertial coordinates by the Earth rotation angle (the transpose of eci_to_ecef).
+\item earth_rotation_angle(jd_day, jd_fraction, ..., numeric_mode = NULL, device = NULL): The IAU 2000 Earth rotation angle (rad) of a UT1 Julian date given as a day and a fraction.
+\item haversine_distance(lat1, lon1, lat2, lon2, radius = 6371008.8, deg = TRUE, ..., numeric_mode = NULL, device = NULL): The great-circle distance on a sphere of the given radius (the haversine formula).
+\item vincenty_inverse(lat1, lon1, lat2, lon2, deg = TRUE, tol = 1e-07, max_iter = 200, ..., numeric_mode = NULL, device = NULL): The geodesic distance and the forward azimuths between two points on WGS-84 (Vincenty's inverse method).
+\item vincenty_direct(lat1, lon1, azimuth1, distance, deg = TRUE, tol = 1e-07, max_iter = 200, ..., numeric_mode = NULL, device = NULL): The end point and its forward azimuth of a geodesic on WGS-84 (Vincenty's direct method).
+\item kepler_to_state(a, ecc, inc, raan, argp, nu, mu = 398600441800000.0, deg = FALSE, ..., numeric_mode = NULL, device = NULL): Classical orbital elements to position and velocity (Vallado's COE2RV).
+\item state_to_kepler(r, v, mu = 398600441800000.0, deg = FALSE, ..., numeric_mode = NULL, device = NULL): Position and velocity to classical orbital elements (poliastro's rv2coe).
+\item kepler_propagate(r0, v0, t, mu = 398600441800000.0, ..., newton_iterations = 12, numeric_mode = NULL, device = NULL): Two-body propagation in closed form: Kepler's equation by Newton's method, the state at each time.
+\item propagate_orbits(r0, v0, t_eval, ..., method = "RK45", force_model = "two_body", t0 = 0.0, dt = NULL, rtol = 0.001, atol = 1e-06, max_step = Inf, first_step = NULL, max_steps = 100000, mu = 398600441800000.0, j2 = 0.00108262668, r_eq = 6378137.0, ballistic_coefficient = 0.0, rho0 = 1.225, h0 = 0.0, scale_height = 8500.0, omega = 7.292115e-05, numeric_mode = NULL, device = NULL): Propagate an ensemble of bodies under two-body gravity, J2 and drag (RK45 with solve_ivp's step control, RK4, leapfrog, Yoshida 4).
+\item ballistic_trajectory(r0, v0, t_eval, ..., method = "RK45", t0 = 0.0, dt = NULL, rtol = 0.001, atol = 1e-06, max_step = Inf, first_step = NULL, max_steps = 100000, g = 9.80665, ballistic_coefficient = 0.0, rho0 = 1.225, h0 = 0.0, scale_height = 8500.0, numeric_mode = NULL, device = NULL): A projectile over a flat Earth: uniform gravity and drag in an exponential atmosphere, by the propagate_orbits methods.
 \item GM_EARTH: The Earth's gravitational parameter (m^3 / s^2, EGM96 / WGS-84).
 \item J2_EARTH: The Earth's second zonal harmonic (EGM96, unnormalised).
 \item R_EARTH: The WGS-84 equatorial radius (m).

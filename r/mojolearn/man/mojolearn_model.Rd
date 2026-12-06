@@ -9,7 +9,7 @@
 \description{predict() (a transformer's predict is its transform), transform(), coef() (as stats::coef of lm) and print() of any model.}
 \usage{
 \method{predict}{mojolearn_model}(object, newdata, ...)
-\method{transform}{mojolearn_model}(`_data`, X, ...)
+\method{transform}{mojolearn_model}(`_data`, X = NULL, y = NULL, ...)
 \method{coef}{mojolearn_model}(object, ...)
 \method{print}{mojolearn_model}(x, ...)
 }
@@ -18,7 +18,8 @@
 \item{newdata}{the data to predict.}
 \item{_data}{a fitted transformer.}
 \item{X}{the data to transform.}
+\item{y}{a label transformer's labels (with X NULL).}
 \item{x}{a model.}
-\item{...}{not used.}
+\item{...}{predict and transform: the method's keywords, by name; coef and print: not used.}
 }
 \value{predict: a vector (labels as a factor whose levels are the sorted classes when the fit took text or factor labels, TRUE / FALSE for logical labels, numbers for numeric labels) or a matrix; transform: a matrix; coef: a named vector or a matrix; print: the model, invisibly.}

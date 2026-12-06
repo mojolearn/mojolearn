@@ -6,8 +6,1202 @@
 #ifndef MOJOLEARN_FUNCTIONS_H
 #define MOJOLEARN_FUNCTIONS_H
 
-#define MOJOLEARN_FUNCTION_COUNT 16
-#define MOJOLEARN_FUNCTION_SCHEMA_HASH 729954317546039547LL
+#define MOJOLEARN_FUNCTION_COUNT 416
+#define MOJOLEARN_FUNCTION_SCHEMA_HASH 801068633305049757LL
+
+#define MOJOLEARN_FN_REFINE "refine"
+/* refine: Re-rank candidate neighbors by exact distance (cuVS refine): the k nearest of each query's candidates, ties by row id.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  dataset              x          F32 [n,d]
+ *   array  queries              queries    F32 [m,d]
+ *   array  candidates           ids        I32/I64/F32/F64 [c,k0]
+ *   value  k                    number                 fit_data  default null
+ *   value  numeric_mode         mode                   construct default null
+ *   value  metric               enum                   construct default "sqeuclidean"
+ *   value  device               device                 construct default null
+ *   output distances            array  F32 [m,k]
+ *   output indices              array  I32 [m,k]
+ */
+
+#define MOJOLEARN_FN_KNN_GRAPH "knn_graph"
+/* knn_graph: The k-nearest-neighbor graph of every row (the row itself excluded), exact or by the IVF approximation.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  X                    x          F32 [n,d]
+ *   value  method               enum                   construct default "exact"
+ *   value  metric               enum                   construct default "sqeuclidean"
+ *   value  n_neighbors          number                 fit_x     default 15
+ *   value  n_lists              number                 fit_x     default null
+ *   value  n_probes             number                 fit_x     default null
+ *   value  random_state         number                 fit_x     default 0
+ *   value  numeric_mode         mode                   construct default null
+ *   value  device               device                 construct default null
+ *   output distances            array  F32 [n,k]
+ *   output indices              array  I32 [n,k]
+ */
+
+#define MOJOLEARN_FN_NEIGHBORS_GRAPH "neighbors_graph"
+/* neighbors_graph: The k-nearest-neighbor distances and the UMAP connectivities of every row in one call (Scanpy's pp.neighbors graphs).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  X                    x          F32 [n,d]
+ *   value  method               enum                   construct default "exact"
+ *   value  n_neighbors          number                 fit_x     default 15
+ *   value  n_lists              number                 fit_x     default null
+ *   value  n_probes             number                 fit_x     default null
+ *   value  random_state         number                 fit_x     default 0
+ *   value  set_op_mix_ratio     number                 fit_x     default 1.0
+ *   value  local_connectivity   number                 fit_x     default 1.0
+ *   value  numeric_mode         mode                   construct default null
+ *   value  device               device                 construct default null
+ *   output distances            data   F32 [n,n]
+ *   output connectivities       data   F32 [n,n]
+ */
+
+#define MOJOLEARN_FN_ASTRO_QUATERNION_MULTIPLY "astro.quaternion_multiply"
+/* astro.quaternion_multiply: The Hamilton product p q of quaternions (SciPy's composition of rotations), not normalised.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  p                    data       F32 [...]
+ *   array  q                    data       F32 [...]
+ *   value  scalar_first         truthy                 construct default false
+ *   value  numeric_mode         mode                   fit_data  default null
+ *   value  device               device                 construct default null
+ *   output product              data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_ASTRO_QUATERNION_ROTATE "astro.quaternion_rotate"
+/* astro.quaternion_rotate: Rotate vectors by quaternions (SciPy Rotation.from_quat(q).apply(vectors, inverse)); each quaternion is normalised first.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  q                    data       F32 [...]
+ *   array  vectors              data       F32 [...]
+ *   value  inverse              truthy                 construct default false
+ *   value  scalar_first         truthy                 construct default false
+ *   value  numeric_mode         mode                   fit_data  default null
+ *   value  device               device                 construct default null
+ *   output rotated              data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_ASTRO_QUATERNION_SLERP "astro.quaternion_slerp"
+/* astro.quaternion_slerp: Spherical linear interpolation between rotations along the shorter arc.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  q0                   data       F32 [...]
+ *   array  q1                   data       F32 [...]
+ *   array  t                    data       F32 [...]
+ *   value  scalar_first         truthy                 construct default false
+ *   value  numeric_mode         mode                   fit_data  default null
+ *   value  device               device                 construct default null
+ *   output rotation             data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_ASTRO_QUATERNION_TO_MATRIX "astro.quaternion_to_matrix"
+/* astro.quaternion_to_matrix: Rotation matrices of quaternions (SciPy Rotation.from_quat(q).as_matrix()).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  q                    data       F32 [...]
+ *   value  scalar_first         truthy                 construct default false
+ *   value  numeric_mode         mode                   fit_data  default null
+ *   value  device               device                 construct default null
+ *   output matrix               data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_ASTRO_MATRIX_TO_QUATERNION "astro.matrix_to_quaternion"
+/* astro.matrix_to_quaternion: Unit quaternions of rotation matrices (SciPy Rotation.from_matrix(matrix).as_quat()).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  matrix               data       F32 [...]
+ *   value  scalar_first         truthy                 construct default false
+ *   value  numeric_mode         mode                   fit_data  default null
+ *   value  device               device                 construct default null
+ *   output quaternion           data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_ASTRO_QUATERNION_TO_EULER "astro.quaternion_to_euler"
+/* astro.quaternion_to_euler: Euler angles of rotations (SciPy Rotation.from_quat(q).as_euler(seq, degrees)).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  q                    data       F32 [...]
+ *   value  seq                  ignored                construct default null
+ *   value  degrees              truthy                 construct default false
+ *   value  scalar_first         truthy                 construct default false
+ *   value  numeric_mode         mode                   fit_data  default null
+ *   value  device               device                 construct default null
+ *   output angles               data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_ASTRO_EULER_TO_QUATERNION "astro.euler_to_quaternion"
+/* astro.euler_to_quaternion: Quaternions of Euler-angle rotations (SciPy Rotation.from_euler(seq, angles, degrees).as_quat()).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  angles               data       F32 [...]
+ *   value  seq                  ignored                construct default null
+ *   value  degrees              truthy                 construct default false
+ *   value  scalar_first         truthy                 construct default false
+ *   value  numeric_mode         mode                   fit_data  default null
+ *   value  device               device                 construct default null
+ *   output quaternion           data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_ASTRO_GEODETIC2ECEF "astro.geodetic2ecef"
+/* astro.geodetic2ecef: Geodetic coordinates to Earth-centred Earth-fixed on WGS-84 (pymap3d geodetic2ecef).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  lat                  data       F32 [...]
+ *   array  lon                  data       F32 [...]
+ *   array  alt                  data       F32 [...]
+ *   value  ell                  ignored                construct default null
+ *   value  deg                  truthy                 construct default true
+ *   value  numeric_mode         mode                   fit_data  default null
+ *   value  device               device                 construct default null
+ *   output x                    data   F32 [...]
+ *   output y                    data   F32 [...]
+ *   output z                    data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_ASTRO_ECEF2GEODETIC "astro.ecef2geodetic"
+/* astro.ecef2geodetic: Earth-centred Earth-fixed to geodetic coordinates on WGS-84 (pymap3d ecef2geodetic).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  x                    data       F32 [...]
+ *   array  y                    data       F32 [...]
+ *   array  z                    data       F32 [...]
+ *   value  ell                  ignored                construct default null
+ *   value  deg                  truthy                 construct default true
+ *   value  numeric_mode         mode                   fit_data  default null
+ *   value  device               device                 construct default null
+ *   output lat                  data   F32 [...]
+ *   output lon                  data   F32 [...]
+ *   output alt                  data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_ASTRO_ECEF2ENU "astro.ecef2enu"
+/* astro.ecef2enu: ECEF to local East-North-Up about a geodetic origin (pymap3d ecef2enu).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  x                    data       F32 [...]
+ *   array  y                    data       F32 [...]
+ *   array  z                    data       F32 [...]
+ *   array  lat0                 data       F32 [...]
+ *   array  lon0                 data       F32 [...]
+ *   array  h0                   data       F32 [...]
+ *   value  ell                  ignored                construct default null
+ *   value  deg                  truthy                 construct default true
+ *   value  numeric_mode         mode                   fit_data  default null
+ *   value  device               device                 construct default null
+ *   output e                    data   F32 [...]
+ *   output n                    data   F32 [...]
+ *   output u                    data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_ASTRO_ECEF2NED "astro.ecef2ned"
+/* astro.ecef2ned: ECEF to local North-East-Down about a geodetic origin (pymap3d ecef2ned).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  x                    data       F32 [...]
+ *   array  y                    data       F32 [...]
+ *   array  z                    data       F32 [...]
+ *   array  lat0                 data       F32 [...]
+ *   array  lon0                 data       F32 [...]
+ *   array  h0                   data       F32 [...]
+ *   value  ell                  ignored                construct default null
+ *   value  deg                  truthy                 construct default true
+ *   value  numeric_mode         mode                   fit_data  default null
+ *   value  device               device                 construct default null
+ *   output n                    data   F32 [...]
+ *   output e                    data   F32 [...]
+ *   output d                    data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_ASTRO_GEODETIC2ENU "astro.geodetic2enu"
+/* astro.geodetic2enu: Geodetic point to local East-North-Up about a geodetic origin (pymap3d geodetic2enu).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  lat                  data       F32 [...]
+ *   array  lon                  data       F32 [...]
+ *   array  h                    data       F32 [...]
+ *   array  lat0                 data       F32 [...]
+ *   array  lon0                 data       F32 [...]
+ *   array  h0                   data       F32 [...]
+ *   value  ell                  ignored                construct default null
+ *   value  deg                  truthy                 construct default true
+ *   value  numeric_mode         mode                   fit_data  default null
+ *   value  device               device                 construct default null
+ *   output e                    data   F32 [...]
+ *   output n                    data   F32 [...]
+ *   output u                    data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_ASTRO_GEODETIC2NED "astro.geodetic2ned"
+/* astro.geodetic2ned: Geodetic point to local North-East-Down about a geodetic origin (pymap3d geodetic2ned).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  lat                  data       F32 [...]
+ *   array  lon                  data       F32 [...]
+ *   array  h                    data       F32 [...]
+ *   array  lat0                 data       F32 [...]
+ *   array  lon0                 data       F32 [...]
+ *   array  h0                   data       F32 [...]
+ *   value  ell                  ignored                construct default null
+ *   value  deg                  truthy                 construct default true
+ *   value  numeric_mode         mode                   fit_data  default null
+ *   value  device               device                 construct default null
+ *   output n                    data   F32 [...]
+ *   output e                    data   F32 [...]
+ *   output d                    data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_ASTRO_ENU2ECEF "astro.enu2ecef"
+/* astro.enu2ecef: Local East-North-Up about a geodetic origin to ECEF (pymap3d enu2ecef).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  e1                   data       F32 [...]
+ *   array  n1                   data       F32 [...]
+ *   array  u1                   data       F32 [...]
+ *   array  lat0                 data       F32 [...]
+ *   array  lon0                 data       F32 [...]
+ *   array  h0                   data       F32 [...]
+ *   value  ell                  ignored                construct default null
+ *   value  deg                  truthy                 construct default true
+ *   value  numeric_mode         mode                   fit_data  default null
+ *   value  device               device                 construct default null
+ *   output x                    data   F32 [...]
+ *   output y                    data   F32 [...]
+ *   output z                    data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_ASTRO_NED2ECEF "astro.ned2ecef"
+/* astro.ned2ecef: Local North-East-Down about a geodetic origin to ECEF (pymap3d ned2ecef).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  n                    data       F32 [...]
+ *   array  e                    data       F32 [...]
+ *   array  d                    data       F32 [...]
+ *   array  lat0                 data       F32 [...]
+ *   array  lon0                 data       F32 [...]
+ *   array  h0                   data       F32 [...]
+ *   value  ell                  ignored                construct default null
+ *   value  deg                  truthy                 construct default true
+ *   value  numeric_mode         mode                   fit_data  default null
+ *   value  device               device                 construct default null
+ *   output x                    data   F32 [...]
+ *   output y                    data   F32 [...]
+ *   output z                    data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_ASTRO_ENU2GEODETIC "astro.enu2geodetic"
+/* astro.enu2geodetic: Local East-North-Up about a geodetic origin to geodetic coordinates (pymap3d enu2geodetic).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  e                    data       F32 [...]
+ *   array  n                    data       F32 [...]
+ *   array  u                    data       F32 [...]
+ *   array  lat0                 data       F32 [...]
+ *   array  lon0                 data       F32 [...]
+ *   array  h0                   data       F32 [...]
+ *   value  ell                  ignored                construct default null
+ *   value  deg                  truthy                 construct default true
+ *   value  numeric_mode         mode                   fit_data  default null
+ *   value  device               device                 construct default null
+ *   output lat                  data   F32 [...]
+ *   output lon                  data   F32 [...]
+ *   output alt                  data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_ASTRO_NED2GEODETIC "astro.ned2geodetic"
+/* astro.ned2geodetic: Local North-East-Down about a geodetic origin to geodetic coordinates (pymap3d ned2geodetic).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  n                    data       F32 [...]
+ *   array  e                    data       F32 [...]
+ *   array  d                    data       F32 [...]
+ *   array  lat0                 data       F32 [...]
+ *   array  lon0                 data       F32 [...]
+ *   array  h0                   data       F32 [...]
+ *   value  ell                  ignored                construct default null
+ *   value  deg                  truthy                 construct default true
+ *   value  numeric_mode         mode                   fit_data  default null
+ *   value  device               device                 construct default null
+ *   output lat                  data   F32 [...]
+ *   output lon                  data   F32 [...]
+ *   output alt                  data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_ASTRO_ECI_TO_ECEF "astro.eci_to_ecef"
+/* astro.eci_to_ecef: Inertial to Earth-fixed coordinates by the Earth rotation angle: r_ecef = R3(era) r_eci.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  x                    data       F32 [...]
+ *   array  y                    data       F32 [...]
+ *   array  z                    data       F32 [...]
+ *   array  era                  data       F32 [...]
+ *   value  numeric_mode         mode                   fit_data  default null
+ *   value  device               device                 construct default null
+ *   output x                    data   F32 [...]
+ *   output y                    data   F32 [...]
+ *   output z                    data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_ASTRO_ECEF_TO_ECI "astro.ecef_to_eci"
+/* astro.ecef_to_eci: Earth-fixed to inertial coordinates by the Earth rotation angle (the transpose of eci_to_ecef).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  x                    data       F32 [...]
+ *   array  y                    data       F32 [...]
+ *   array  z                    data       F32 [...]
+ *   array  era                  data       F32 [...]
+ *   value  numeric_mode         mode                   fit_data  default null
+ *   value  device               device                 construct default null
+ *   output x                    data   F32 [...]
+ *   output y                    data   F32 [...]
+ *   output z                    data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_ASTRO_EARTH_ROTATION_ANGLE "astro.earth_rotation_angle"
+/* astro.earth_rotation_angle: The IAU 2000 Earth rotation angle (rad) of a UT1 Julian date given as a day and a fraction.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  jd_day               data       F32 [...]
+ *   array  jd_fraction          data       F32 [...]
+ *   value  numeric_mode         mode                   fit_data  default null
+ *   value  device               device                 construct default null
+ *   output era                  data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_ASTRO_HAVERSINE_DISTANCE "astro.haversine_distance"
+/* astro.haversine_distance: The great-circle distance on a sphere of the given radius (the haversine formula).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  lat1                 data       F32 [...]
+ *   array  lon1                 data       F32 [...]
+ *   array  lat2                 data       F32 [...]
+ *   array  lon2                 data       F32 [...]
+ *   value  radius               number                 construct default 6371008.8
+ *   value  deg                  truthy                 construct default true
+ *   value  numeric_mode         mode                   fit_data  default null
+ *   value  device               device                 construct default null
+ *   output distance             data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_ASTRO_VINCENTY_INVERSE "astro.vincenty_inverse"
+/* astro.vincenty_inverse: The geodesic distance and the forward azimuths between two points on WGS-84 (Vincenty's inverse method).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  lat1                 data       F32 [...]
+ *   array  lon1                 data       F32 [...]
+ *   array  lat2                 data       F32 [...]
+ *   array  lon2                 data       F32 [...]
+ *   value  deg                  truthy                 construct default true
+ *   value  tol                  number                 construct default 1e-07
+ *   value  max_iter             number                 construct default 200
+ *   value  numeric_mode         mode                   fit_data  default null
+ *   value  device               device                 construct default null
+ *   output distance             data   F32 [...]
+ *   output azimuth1             data   F32 [...]
+ *   output azimuth2             data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_ASTRO_VINCENTY_DIRECT "astro.vincenty_direct"
+/* astro.vincenty_direct: The end point and its forward azimuth of a geodesic on WGS-84 (Vincenty's direct method).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  lat1                 data       F32 [...]
+ *   array  lon1                 data       F32 [...]
+ *   array  azimuth1             data       F32 [...]
+ *   array  distance             data       F32 [...]
+ *   value  deg                  truthy                 construct default true
+ *   value  tol                  number                 construct default 1e-07
+ *   value  max_iter             number                 construct default 200
+ *   value  numeric_mode         mode                   fit_data  default null
+ *   value  device               device                 construct default null
+ *   output lat2                 data   F32 [...]
+ *   output lon2                 data   F32 [...]
+ *   output azimuth2             data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_ASTRO_KEPLER_TO_STATE "astro.kepler_to_state"
+/* astro.kepler_to_state: Classical orbital elements to position and velocity (Vallado's COE2RV).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  a                    data       F32 [...]
+ *   array  ecc                  data       F32 [...]
+ *   array  inc                  data       F32 [...]
+ *   array  raan                 data       F32 [...]
+ *   array  argp                 data       F32 [...]
+ *   array  nu                   data       F32 [...]
+ *   value  mu                   number                 construct default 398600441800000.0
+ *   value  deg                  truthy                 construct default false
+ *   value  numeric_mode         mode                   fit_data  default null
+ *   value  device               device                 construct default null
+ *   output r                    data   F32 [...]
+ *   output v                    data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_ASTRO_STATE_TO_KEPLER "astro.state_to_kepler"
+/* astro.state_to_kepler: Position and velocity to classical orbital elements (poliastro's rv2coe).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  r                    data       F32 [...]
+ *   array  v                    data       F32 [...]
+ *   value  mu                   number                 construct default 398600441800000.0
+ *   value  deg                  truthy                 construct default false
+ *   value  numeric_mode         mode                   fit_data  default null
+ *   value  device               device                 construct default null
+ *   output a                    data   F32 [...]
+ *   output ecc                  data   F32 [...]
+ *   output inc                  data   F32 [...]
+ *   output raan                 data   F32 [...]
+ *   output argp                 data   F32 [...]
+ *   output nu                   data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_ASTRO_KEPLER_PROPAGATE "astro.kepler_propagate"
+/* astro.kepler_propagate: Two-body propagation in closed form: Kepler's equation by Newton's method, the state at each time.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  r0                   data       F32 [...]
+ *   array  v0                   data       F32 [...]
+ *   array  t                    times      F32 [...]
+ *   value  mu                   number                 construct default 398600441800000.0
+ *   value  newton_iterations    number                 construct default 12
+ *   value  numeric_mode         mode                   fit_data  default null
+ *   value  device               device                 construct default null
+ *   output r                    data   F32 [...]
+ *   output v                    data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_ASTRO_PROPAGATE_ORBITS "astro.propagate_orbits"
+/* astro.propagate_orbits: Propagate an ensemble of bodies under two-body gravity, J2 and drag (RK45 with solve_ivp's step control, RK4, leapfrog, Yoshida 4).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  r0                   data       F32 [...]
+ *   array  v0                   data       F32 [...]
+ *   array  t_eval               times      F32 [...]
+ *   value  method               ignored                construct default "RK45"
+ *   value  force_model          ignored                construct default "two_body"
+ *   value  t0                   number                 construct default 0.0
+ *   value  dt                   union                  construct default null
+ *   value  rtol                 number                 construct default 0.001
+ *   value  atol                 number                 construct default 1e-06
+ *   value  max_step             number                 construct default "inf"
+ *   value  first_step           union                  construct default null
+ *   value  max_steps            number                 construct default 100000
+ *   value  mu                   number                 construct default 398600441800000.0
+ *   value  j2                   number                 construct default 0.00108262668
+ *   value  r_eq                 number                 construct default 6378137.0
+ *   value  ballistic_coefficient number                 construct default 0.0
+ *   value  rho0                 number                 construct default 1.225
+ *   value  h0                   number                 construct default 0.0
+ *   value  scale_height         number                 construct default 8500.0
+ *   value  omega                number                 construct default 7.292115e-05
+ *   value  numeric_mode         mode                   fit_data  default null
+ *   value  device               device                 construct default null
+ *   output r                    data   F32 [...]
+ *   output v                    data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_ASTRO_BALLISTIC_TRAJECTORY "astro.ballistic_trajectory"
+/* astro.ballistic_trajectory: A projectile over a flat Earth: uniform gravity and drag in an exponential atmosphere, by the propagate_orbits methods.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  r0                   data       F32 [...]
+ *   array  v0                   data       F32 [...]
+ *   array  t_eval               times      F32 [...]
+ *   value  method               ignored                construct default "RK45"
+ *   value  t0                   number                 construct default 0.0
+ *   value  dt                   union                  construct default null
+ *   value  rtol                 number                 construct default 0.001
+ *   value  atol                 number                 construct default 1e-06
+ *   value  max_step             number                 construct default "inf"
+ *   value  first_step           union                  construct default null
+ *   value  max_steps            number                 construct default 100000
+ *   value  g                    number                 construct default 9.80665
+ *   value  ballistic_coefficient number                 construct default 0.0
+ *   value  rho0                 number                 construct default 1.225
+ *   value  h0                   number                 construct default 0.0
+ *   value  scale_height         number                 construct default 8500.0
+ *   value  numeric_mode         mode                   fit_data  default null
+ *   value  device               device                 construct default null
+ *   output r                    data   F32 [...]
+ *   output v                    data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_BAYES_RHAT "bayes.rhat"
+/* bayes.rhat: The potential scale reduction factor R-hat of each parameter (ArviZ's definitions).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  data                 data       F64 [m,n,k]
+ *   value  method               enum                   construct default "rank"
+ *   value  var_names            ignored                fit       default null
+ *   value  device               device                 construct default null
+ *   output rhat                 array  F64 [k]
+ */
+
+#define MOJOLEARN_FN_BAYES_ESS "bayes.ess"
+/* bayes.ess: The effective sample size of each parameter (ArviZ's definitions, Geyer's initial monotone sequence).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  data                 data       F64 [m,n,k]
+ *   value  method               enum                   construct default "bulk"
+ *   value  relative             truthy                 construct default false
+ *   value  prob                 union                  construct default null
+ *   value  var_names            ignored                fit       default null
+ *   value  device               device                 construct default null
+ *   output ess                  array  F64 [k]
+ */
+
+#define MOJOLEARN_FN_BAYES_MCSE "bayes.mcse"
+/* bayes.mcse: The Monte Carlo standard error of the mean or of the standard deviation of each parameter.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  data                 data       F64 [m,n,k]
+ *   value  method               enum                   construct default "mean"
+ *   value  var_names            ignored                fit       default null
+ *   value  device               device                 construct default null
+ *   output mcse                 array  F64 [k]
+ */
+
+#define MOJOLEARN_FN_BAYES_SUMMARY "bayes.summary"
+/* bayes.summary: ArviZ's summary columns of each parameter: mean, sd, mcse_mean, mcse_sd, ess_bulk, ess_tail and r_hat.
+ *   devices cpu, gpu, modes identical, fast; every output in the RESULT
+ *   array  data                 data       F64 [m,n,k]
+ *   value  var_names            ignored                fit       default null
+ *   value  device               device                 construct default null
+ *   output mean                 array  F64 [k]
+ *   output sd                   array  F64 [k]
+ *   output mcse_mean            array  F64 [k]
+ *   output mcse_sd              array  F64 [k]
+ *   output ess_bulk             array  F64 [k]
+ *   output ess_tail             array  F64 [k]
+ *   output r_hat                array  F64 [k]
+ */
+
+#define MOJOLEARN_FN_ECG_PAN_TOMPKINS_DETECT "ecg.pan_tompkins_detect"
+/* ecg.pan_tompkins_detect: QRS complexes of each ECG line by Pan-Tompkins: band-pass, derivative, squaring, moving-window integration, adaptive thresholds with a refractory period, T-wave discrimination and search-back; the R-peak sample of every beat.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  sig                  data       F32 [m,n]
+ *   value  fs                   number                 construct default null
+ *   value  lowcut               number                 construct default 5.0
+ *   value  highcut              number                 construct default 15.0
+ *   value  order                number                 construct default 3
+ *   output qrs_inds             array  I32 [m,n]
+ *   output counts               array  I32 [m]
+ */
+
+#define MOJOLEARN_FN_ECG_CORRECT_PEAKS "ecg.correct_peaks"
+/* ecg.correct_peaks: Each detected peak moved to the local extremum of the signal less its moving average (wfdb.processing.correct_peaks).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  sig                  data       F32 [m,n]
+ *   array  peak_inds            data       I32 [m,k]
+ *   value  search_radius        number                 construct default null
+ *   value  smooth_window_size   number                 construct default null
+ *   value  peak_dir             enum                   construct default "compare"
+ *   output corrected_peak_inds  array  I32 [m,k]
+ */
+
+#define MOJOLEARN_FN_ECG_COMPARE_ANNOTATIONS "ecg.compare_annotations"
+/* ecg.compare_annotations: Matches test beats to reference beats within a window and reports the detection statistics (wfdb.processing.compare_annotations), one line per recording.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  ref_sample           data       I32 [m,a]
+ *   array  test_sample          data       I32 [m,b]
+ *   value  window_width         number                 construct default null
+ *   value  signal               refuse_unless_default  construct default null
+ *   output matching_sample_nums array  I32 [m,a]
+ *   output tp                   array  F64 [m]
+ *   output fp                   array  F64 [m]
+ *   output fn                   array  F64 [m]
+ *   output sensitivity          array  F64 [m]
+ *   output positive_predictivity array  F64 [m]
+ *   output false_positive_rate  array  F64 [m]
+ *   output mean_abs_error       array  F64 [m]
+ *   output mean_error           array  F64 [m]
+ */
+
+#define MOJOLEARN_FN_ECG_CALC_RR "ecg.calc_rr"
+/* ecg.calc_rr: RR intervals of each line's beats, optionally bounded (wfdb.processing.calc_rr).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  qrs_locs             data       I32 [m,k]
+ *   value  fs                   number                 construct default null
+ *   value  min_rr               number                 construct default null
+ *   value  max_rr               number                 construct default null
+ *   value  qrs_units            enum                   construct default "samples"
+ *   value  rr_units             enum                   construct default "samples"
+ *   output rr                   array  F64 [m,k]
+ *   output counts               array  I32 [m]
+ */
+
+#define MOJOLEARN_FN_ECG_CALC_MEAN_HR "ecg.calc_mean_hr"
+/* ecg.calc_mean_hr: Mean heart rate of each line's RR intervals in beats per minute (wfdb.processing.calc_mean_hr).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  rr                   data       F64 [m,k]
+ *   value  fs                   number                 construct default null
+ *   value  min_rr               number                 construct default null
+ *   value  max_rr               number                 construct default null
+ *   value  rr_units             enum                   construct default "samples"
+ *   output mean_hr              array  F64 [m]
+ */
+
+#define MOJOLEARN_FN_ECG_HRV_TIME_DOMAIN "ecg.hrv_time_domain"
+/* ecg.hrv_time_domain: Time-domain heart-rate variability of each line's beats: mean NN, SDNN, RMSSD, SDSD (milliseconds), pNN50 (percent) and the mean heart rate (beats per minute).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  qrs_locs             data       I32 [m,k]
+ *   value  fs                   number                 construct default null
+ *   output mean_nn              array  F64 [m]
+ *   output sdnn                 array  F64 [m]
+ *   output rmssd                array  F64 [m]
+ *   output sdsd                 array  F64 [m]
+ *   output pnn50                array  F64 [m]
+ *   output mean_hr              array  F64 [m]
+ */
+
+#define MOJOLEARN_FN_SURVIVAL_TO_LONG_FORMAT "survival.to_long_format"
+/* survival.to_long_format: The (start, stop] columns of one interval per subject, (0, duration] (lifelines' to_long_format: the other columns of the table are unchanged).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  durations            data       F64 [n]
+ *   output start                array  F64 [n]
+ *   output stop                 array  F64 [n]
+ */
+
+#define MOJOLEARN_FN_SURVIVAL_ADD_COVARIATE_TO_TIMELINE "survival.add_covariate_to_timeline"
+/* survival.add_covariate_to_timeline: Each subject's (start, stop] intervals split at the times its covariates change (lifelines' add_covariate_to_timeline), the long table a time-varying Cox fit reads.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  long_form            data       F64 [n,c]
+ *   array  cv_id                data       F64 [m]
+ *   array  cv_time              data       F64 [m]
+ *   array  cv_values            data       F64 [m,q]
+ *   value  id_col               number                 construct default null
+ *   value  event_col            number                 construct default null
+ *   value  start_col            number                 construct default null
+ *   value  stop_col             number                 construct default null
+ *   value  add_enum             truthy                 construct default false
+ *   value  overwrite            truthy                 construct default true
+ *   value  cumulative_sum       truthy                 construct default false
+ *   value  cumulative_sum_prefix ignored                construct default "cumsum_"
+ *   value  delay                number                 construct default 0.0
+ *   output long_form            data   F64 [r,c]
+ *   output covariates           data   F64 [r,q]
+ *   output enum                 data   F64 [r]
+ */
+
+#define MOJOLEARN_FN_SURVIVAL_SCHOENFELD_RESIDUALS "survival.schoenfeld_residuals"
+/* survival.schoenfeld_residuals: Schoenfeld and scaled Schoenfeld residuals of a fitted Cox model on (start, stop] rows, one row per event in time order (R's residuals(fit, type = 'schoenfeld'), lifelines' 'scaled_schoenfeld').
+ *   devices cpu, modes identical, fast
+ *   array  X                    x          F64 [n,p]
+ *   array  start                data       F64 [n]
+ *   array  stop                 data       F64 [n]
+ *   array  event                data       F64 [n]
+ *   array  params               data       F64 [p]
+ *   array  variance_matrix      data       F64 [p,p]
+ *   array  norm_mean            data       F64 [p]
+ *   array  norm_std             data       F64 [p]
+ *   array  weights              weights    F64 [n] (optional)
+ *   array  strata               labels     F64 [n] (optional)
+ *   value  ties                 enum                   construct default "efron"
+ *   output residuals            data   F64 [e,p]
+ *   output scaled_residuals     data   F64 [e,p]
+ *   output rows                 data   F64 [e]
+ *   output times                data   F64 [e]
+ */
+
+#define MOJOLEARN_FN_SURVIVAL_PROPORTIONAL_HAZARD_TEST "survival.proportional_hazard_test"
+/* survival.proportional_hazard_test: The proportional-hazards test of each covariate of a fitted Cox model on (start, stop] rows: the scaled Schoenfeld residuals against a transform of time (lifelines' proportional_hazard_test statistic).
+ *   devices cpu, modes identical, fast
+ *   array  X                    x          F64 [n,p]
+ *   array  start                data       F64 [n]
+ *   array  stop                 data       F64 [n]
+ *   array  event                data       F64 [n]
+ *   array  params               data       F64 [p]
+ *   array  variance_matrix      data       F64 [p,p]
+ *   array  norm_mean            data       F64 [p]
+ *   array  norm_std             data       F64 [p]
+ *   array  standard_errors      data       F64 [p]
+ *   array  weights              weights    F64 [n] (optional)
+ *   array  strata               labels     F64 [n] (optional)
+ *   value  ties                 enum                   construct default "efron"
+ *   value  time_transform       enum                   construct default "rank"
+ *   output test_statistic       array  F64 [p]
+ *   output p_value              array  F64 [p]
+ */
+
+#define MOJOLEARN_FN_SURVIVAL_SURVIVAL_ALONG_PATH "survival.survival_along_path"
+/* survival.survival_along_path: The cumulative hazard and survival of subjects whose covariates change along a path of (start, stop] rows, under a fitted Cox model's baseline (R's survfit(coxph, newdata, id = ...)); subjects x times.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  path_id              labels     F64 [r]
+ *   array  start                data       F64 [r]
+ *   array  stop                 data       F64 [r]
+ *   array  X                    x          F64 [r,p]
+ *   array  norm_mean            data       F64 [p]
+ *   array  params               data       F64 [p]
+ *   array  baseline_timeline    data       F64 [b]
+ *   array  baseline_cumulative_hazard data       F64 [b,k]
+ *   array  times                data       F64 [t]
+ *   array  strata               labels     F64 [r] (optional)
+ *   output cumulative_hazard    data   F64 [s,t]
+ *   output survival_function    data   F64 [s,t]
+ */
+
+#define MOJOLEARN_FN_SURVIVAL_CONCORDANCE_INDEX_TIME_VARYING "survival.concordance_index_time_varying"
+/* survival.concordance_index_time_varying: Harrell's concordance of risk scores over the risk sets of (start, stop] data (R's concordance for counting-process data): each event row against every row at risk at its time.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  start                data       F64 [n]
+ *   array  stop                 data       F64 [n]
+ *   array  event                data       F64 [n]
+ *   array  predicted_scores     y_pred     F64 [n]
+ *   array  strata               labels     F64 [n] (optional)
+ *   output concordance_index    scalar F64 
+ */
+
+#define MOJOLEARN_FN_SURVIVAL_COX_ELASTIC_NET_PATH "survival.cox_elastic_net_path"
+/* survival.cox_elastic_net_path: Cox regression over a sequence of elastic-net penalty strengths with warm starts (the regularization path of the Cox model, as scikit-survival's CoxnetSurvivalAnalysis), one row per alpha; a coefficient is exactly 0 until it enters the model.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  X                    x          F64 [n,p]
+ *   array  durations            data       F64 [n]
+ *   array  event_observed       data       F64 [n] (optional)
+ *   array  alphas               data       F64 [g] (optional)
+ *   array  penalty_factor       weights    F64 [p] (optional)
+ *   array  weights              weights    F64 [n] (optional)
+ *   array  strata               labels     F64 [n] (optional)
+ *   array  entry                data       F64 [n] (optional)
+ *   value  n_alphas             number                 construct default 100
+ *   value  alpha_min_ratio      number                 construct default null
+ *   value  l1_ratio             number                 construct default 0.5
+ *   value  ties                 enum                   construct default "breslow"
+ *   value  normalize            truthy                 construct default false
+ *   value  tol                  number                 construct default 1e-07
+ *   value  max_iter             number                 construct default 100000
+ *   output alphas_              data   F64 [r]
+ *   output coef_path            data   F64 [r,p]
+ *   output deviance_ratio       data   F64 [r]
+ *   output log_likelihood       data   F64 [r]
+ *   output n_iter               data   F64 [r]
+ *   output n_nonzero            data   F64 [r]
+ *   output converged            data   F64 [r]
+ */
+
+#define MOJOLEARN_FN_CAUSAL_COMPUTE_PROPENSITY_SCORE "causal.compute_propensity_score"
+/* causal.compute_propensity_score: Propensity scores from a logistic regression of the treatment on the covariates (causalml's compute_propensity_score).
+ *   devices cpu, gpu, modes identical, fast; takes estimator handles; every output in the RESULT
+ *   array  X                    x          F32 [a,b]
+ *   array  treatment            treatment  F64 [t] or [t,tc]
+ *   array  X_pred               x          F32 [q,qc] (optional)
+ *   array  treatment_pred       treatment  F32/F64/I32/I64 [r] or [r,rc] (optional)
+ *   value  p_model              estimator              construct default null
+ *   value  calibrate_p          truthy                 construct default false
+ *   value  clip_bounds          numbers                fit_data  default [0.001, 0.999]
+ *   value  device               device                 construct default null
+ *   output p                    array  F64 [q]
+ *   output coef_                array  F32 [b]
+ *   output intercept_           scalar F64 
+ *   output n_iter_              scalar I64 
+ *   output n_features_in_       scalar I64 
+ */
+
+#define MOJOLEARN_FN_CAUSAL_TRIM_PROPENSITY "causal.trim_propensity"
+/* causal.trim_propensity: Rows whose propensity score lies inside a trimming band (Crump, Hotz, Imbens and Mitnik's rule, or fixed bounds).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  propensity           scores     F64 [p] or [p,pc]
+ *   value  method               enum                   fit_data  default "crump"
+ *   value  bounds               union                  fit_data  default [0.1, 0.9]
+ *   value  device               device                 construct default null
+ *   output keep                 array  U8 [p]
+ *   output band                 array  F64 [two]
+ */
+
+#define MOJOLEARN_FN_CAUSAL_OVERLAP_DIAGNOSTICS "causal.overlap_diagnostics"
+/* causal.overlap_diagnostics: Overlap and balance diagnostics of a propensity score (the fields of Python's OverlapResult).
+ *   devices cpu, gpu, modes identical, fast; every output in the RESULT
+ *   array  X                    x          F32 [a,b] (optional)
+ *   array  treatment            treatment  F64 [t] or [t,tc]
+ *   array  propensity           scores     F64 [p] or [p,pc]
+ *   value  device               device                 construct default null
+ *   output propensity_min       array  F64 [two]
+ *   output propensity_max       array  F64 [two]
+ *   output propensity_mean      array  F64 [two]
+ *   output common_support       array  F64 [two]
+ *   output n_outside_support    scalar I64 
+ *   output effective_sample_size array  F64 [two]
+ *   output smd_unweighted       data   F64 
+ *   output smd_weighted         data   F64 
+ */
+
+#define MOJOLEARN_FN_CAUSAL_UPLIFT_CURVE "causal.uplift_curve"
+/* causal.uplift_curve: The uplift curve of a ranking by predicted uplift (causalml's get_cumgain shape).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  y_true               y_true     F64 [yn] or [yn,yc]
+ *   array  uplift               scores     F64 [u] or [u,uc]
+ *   array  treatment            treatment  F64 [t] or [t,tc]
+ *   value  device               device                 construct default null
+ *   output x                    data   F64 
+ *   output y                    data   F64 
+ */
+
+#define MOJOLEARN_FN_CAUSAL_QINI_CURVE "causal.qini_curve"
+/* causal.qini_curve: The Qini curve of a ranking by predicted uplift (causalml's get_qini shape).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  y_true               y_true     F64 [yn] or [yn,yc]
+ *   array  uplift               scores     F64 [u] or [u,uc]
+ *   array  treatment            treatment  F64 [t] or [t,tc]
+ *   value  device               device                 construct default null
+ *   output x                    data   F64 
+ *   output y                    data   F64 
+ */
+
+#define MOJOLEARN_FN_CAUSAL_PERFECT_UPLIFT_CURVE "causal.perfect_uplift_curve"
+/* causal.perfect_uplift_curve: The uplift curve of the perfect ranking (the best achievable curve for these outcomes).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  y_true               y_true     F64 [yn] or [yn,yc]
+ *   array  treatment            treatment  F64 [t] or [t,tc]
+ *   value  device               device                 construct default null
+ *   output x                    data   F64 
+ *   output y                    data   F64 
+ */
+
+#define MOJOLEARN_FN_CAUSAL_PERFECT_QINI_CURVE "causal.perfect_qini_curve"
+/* causal.perfect_qini_curve: The Qini curve of the perfect ranking.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  y_true               y_true     F64 [yn] or [yn,yc]
+ *   array  treatment            treatment  F64 [t] or [t,tc]
+ *   value  negative_effect      truthy                 fit_data  default true
+ *   value  device               device                 construct default null
+ *   output x                    data   F64 
+ *   output y                    data   F64 
+ */
+
+#define MOJOLEARN_FN_CAUSAL_UPLIFT_AUC_SCORE "causal.uplift_auc_score"
+/* causal.uplift_auc_score: The area under the uplift curve, normalized by the perfect curve's.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  y_true               y_true     F64 [yn] or [yn,yc]
+ *   array  uplift               scores     F64 [u] or [u,uc]
+ *   array  treatment            treatment  F64 [t] or [t,tc]
+ *   value  device               device                 construct default null
+ *   output score                scalar F64 
+ */
+
+#define MOJOLEARN_FN_CAUSAL_QINI_AUC_SCORE "causal.qini_auc_score"
+/* causal.qini_auc_score: The area under the Qini curve, normalized by the perfect Qini curve's.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  y_true               y_true     F64 [yn] or [yn,yc]
+ *   array  uplift               scores     F64 [u] or [u,uc]
+ *   array  treatment            treatment  F64 [t] or [t,tc]
+ *   value  negative_effect      truthy                 fit_data  default true
+ *   value  device               device                 construct default null
+ *   output score                scalar F64 
+ */
+
+#define MOJOLEARN_FN_CHEM_READ_SMILES "chem.read_smiles"
+/* chem.read_smiles: Read SMILES strings into a batched molecular graph (the organic subset and bracket atoms; RDKit's bond type numbers).
+ *   devices cpu, gpu, modes identical, fast; every output in the RESULT
+ *   array  smiles               data       text [m,t]
+ *   output n_molecules          scalar I64 
+ *   output atom_ptr             array  I32 [m]
+ *   output atomic_num           data   I32 
+ *   output formal_charge        data   I32 
+ *   output is_aromatic          data   I32 
+ *   output num_hs               data   I32 
+ *   output isotope              data   I32 
+ *   output bond_ptr             array  I32 [m]
+ *   output bond_begin           data   I32 
+ *   output bond_end             data   I32 
+ *   output bond_type            data   I32 
+ */
+
+#define MOJOLEARN_FN_CHEM_MORGAN_FINGERPRINT "chem.morgan_fingerprint"
+/* chem.morgan_fingerprint: Morgan (ECFP-style circular) fingerprints: packed bits, or the counts per bit with count=True.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  molecules            data       text [m,t]
+ *   value  device               device                 construct default null
+ *   value  radius               number                 construct default 2
+ *   value  fp_size              number                 construct default 2048
+ *   value  count                number                 construct default false
+ *   value  include_chirality    number                 construct default false
+ *   value  include_redundant_environments number                 construct default false
+ *   output fingerprints         array  U8 [m,w]
+ *   output counts               array  U32 [m,f]
+ */
+
+#define MOJOLEARN_FN_CHEM_PATH_FINGERPRINT "chem.path_fingerprint"
+/* chem.path_fingerprint: Path (topological, Daylight-style) fingerprints of linear paths: packed bits, or the counts per bit with count=True.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  molecules            data       text [m,t]
+ *   value  device               device                 construct default null
+ *   value  min_path             number                 construct default 1
+ *   value  max_path             number                 construct default 7
+ *   value  fp_size              number                 construct default 2048
+ *   value  count                number                 construct default false
+ *   value  branched_paths       number                 construct default false
+ *   output fingerprints         array  U8 [m,w]
+ *   output counts               array  U32 [m,f]
+ */
+
+#define MOJOLEARN_FN_CHEM_MOLECULAR_DESCRIPTORS "chem.molecular_descriptors"
+/* chem.molecular_descriptors: QSAR descriptors, one float32 row per molecule, in the columns of DESCRIPTOR_NAMES or of names.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  molecules            data       text [m,t]
+ *   array  names                labels     text [q,u] (optional)
+ *   value  device               device                 construct default null
+ *   output values               array  F32 [m,c]
+ */
+
+#define MOJOLEARN_FN_CHEM_BUTINA_CLUSTERING "chem.butina_clustering"
+/* chem.butina_clustering: Butina (Taylor-Butina) clustering of fingerprints: the members of each cluster, its centroid first, the clusters in the order they open.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  fingerprints         x          labels/U8 [n,c]
+ *   value  device               device                 construct default null
+ *   value  metric               ignored                construct default "tanimoto"
+ *   value  dist_thresh          number                 construct default null
+ *   value  reordering           number                 construct default false
+ *   output members              array  I64 [n]
+ *   output offsets              data   I64 
+ */
+
+#define MOJOLEARN_FN_CHEM_MAXMIN_PICK "chem.maxmin_pick"
+/* chem.maxmin_pick: MaxMin diversity picking: each pick the fingerprint farthest from those picked so far.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  fingerprints         x          labels/U8 [n,c]
+ *   value  device               device                 construct default null
+ *   value  metric               ignored                construct default "tanimoto"
+ *   value  pick_size            number                 construct default null
+ *   value  first_picks          int_list               construct default null
+ *   value  seed                 number                 construct default null
+ *   output picks                array  I64 [p]
+ */
+
+#define MOJOLEARN_FN_CONFORMAL_SPLIT_CONFORMAL_INTERVAL "conformal.split_conformal_interval"
+/* conformal.split_conformal_interval: Split conformal prediction intervals for regression (MAPIE's split method).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  y_pred               y_pred     F64 [a] or [a,ac]
+ *   array  y_conformalize       y_true     F64 [b] or [b,bc]
+ *   array  y_pred_conformalize  y_pred     F64 [c] or [c,cc]
+ *   array  sigma                scale      F64 [d] or [d,dc] (optional)
+ *   array  sigma_conformalize   scale      F64 [e] or [e,ec] (optional)
+ *   value  confidence_level     number_list            fit_data  default 0.9
+ *   value  conformity_score     enum                   fit_data  default "absolute"
+ *   value  allow_infinite_bounds truthy                 fit_data  default false
+ *   value  device               device                 construct default null
+ *   output intervals            array  F64 [a,two,l]
+ */
+
+#define MOJOLEARN_FN_CONFORMAL_SPLIT_CONFORMAL_SET "conformal.split_conformal_set"
+/* conformal.split_conformal_set: Split conformal prediction sets for classification (LAC, APS, RAPS).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  y_pred_proba         probabilities F64 [a,ac]
+ *   array  y_conformalize       labels     F64 [b] or [b,bc]
+ *   array  y_pred_proba_conformalize probabilities F64 [c,cc]
+ *   value  confidence_level     number_list            fit_data  default 0.9
+ *   value  conformity_score     enum                   fit_data  default "lac"
+ *   value  include_last_label   union                  fit_data  default true
+ *   value  k_reg                number                 fit_data  default null
+ *   value  lambda_reg           number                 fit_data  default 0.01
+ *   value  random_state         number                 fit_data  default null
+ *   value  device               device                 construct default null
+ *   output sets                 array  U8 [a,ac,l]
+ */
+
+#define MOJOLEARN_FN_CONFORMAL_REGRESSION_COVERAGE_SCORE "conformal.regression_coverage_score"
+/* conformal.regression_coverage_score: Share of rows whose target lies inside its interval, per confidence level (MAPIE's metric).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  y_true               y_true     F64 [a] or [a,ac]
+ *   array  y_intervals          intervals  F64 [b,bc] or [b,bc,bx]
+ *   value  device               device                 construct default null
+ *   output coverage             array  F64 [bx]
+ */
+
+#define MOJOLEARN_FN_CONFORMAL_REGRESSION_MEAN_WIDTH_SCORE "conformal.regression_mean_width_score"
+/* conformal.regression_mean_width_score: Mean interval width (upper minus lower bound), per confidence level (MAPIE's metric).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  y_intervals          intervals  F64 [a,ac] or [a,ac,ax]
+ *   value  device               device                 construct default null
+ *   output width                array  F64 [ax]
+ */
+
+#define MOJOLEARN_FN_CONFORMAL_CLASSIFICATION_COVERAGE_SCORE "conformal.classification_coverage_score"
+/* conformal.classification_coverage_score: Share of rows whose true class is in its prediction set, per confidence level (MAPIE's metric).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  y_true               labels     F64 [a] or [a,ac]
+ *   array  y_pred_set           sets       U8 [b,bc] or [b,bc,bx]
+ *   value  device               device                 construct default null
+ *   output coverage             array  F64 [bx]
+ */
+
+#define MOJOLEARN_FN_CONFORMAL_CLASSIFICATION_MEAN_WIDTH_SCORE "conformal.classification_mean_width_score"
+/* conformal.classification_mean_width_score: Mean prediction-set size, per confidence level (MAPIE's metric).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  y_pred_set           sets       U8 [a,ac] or [a,ac,ax]
+ *   value  device               device                 construct default null
+ *   output width                array  F64 [ax]
+ */
+
+#define MOJOLEARN_FN_CONFORMAL_CONFORMAL_FOLDS "conformal.conformal_folds"
+/* conformal.conformal_folds: The fold of every row for cross-conformal prediction (KFold(shuffle=True) sizes, a counter-based shuffle).
+ *   devices cpu, gpu, modes identical, fast
+ *   value  n_samples            number                 fit       default null
+ *   value  n_splits             number                 fit       default 5
+ *   value  random_state         number                 fit       default null
+ *   value  device               device                 construct default null
+ *   output folds                array  I32 [n]
+ */
+
+#define MOJOLEARN_FN_CONFORMAL_CROSS_CONFORMAL_INTERVAL "conformal.cross_conformal_interval"
+/* conformal.cross_conformal_interval: Cross-conformal (CV+, jackknife+) prediction intervals from out-of-fold predictions.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  y_true               y_true     F64 [a] or [a,ac]
+ *   array  y_pred_oof           y_pred     F64 [b] or [b,bc]
+ *   array  folds                folds      F64 [c] or [c,cc]
+ *   array  y_pred_folds         y_pred     F64 [d,dc]
+ *   array  y_pred               y_pred     F64 [e] or [e,ec] (optional)
+ *   value  confidence_level     number_list            fit_data  default 0.9
+ *   value  method               enum                   fit_data  default "plus"
+ *   value  allow_infinite_bounds truthy                 fit_data  default false
+ *   value  device               device                 construct default null
+ *   output intervals            array  F64 [dc,two,l]
+ */
+
+#define MOJOLEARN_FN_CONFORMAL_CONFORMALIZED_QUANTILE_INTERVAL "conformal.conformalized_quantile_interval"
+/* conformal.conformalized_quantile_interval: Conformalized quantile regression (CQR) intervals from a lower and an upper quantile model's predictions.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  y_pred_low           y_pred     F64 [a] or [a,ac]
+ *   array  y_pred_high          y_pred     F64 [b] or [b,bc]
+ *   array  y_conformalize       y_true     F64 [c] or [c,cc]
+ *   array  y_pred_low_conformalize y_pred     F64 [d] or [d,dc]
+ *   array  y_pred_high_conformalize y_pred     F64 [e] or [e,ec]
+ *   value  confidence_level     number                 fit_data  default 0.9
+ *   value  symmetric_correction truthy                 fit_data  default false
+ *   value  allow_infinite_bounds truthy                 fit_data  default false
+ *   value  device               device                 construct default null
+ *   output intervals            array  F64 [a,two,one]
+ */
+
+#define MOJOLEARN_FN_CONFORMAL_ADAPTIVE_CONFORMAL_INTERVAL "conformal.adaptive_conformal_interval"
+/* conformal.adaptive_conformal_interval: Adaptive conformal inference (ACI) for a time series of predictions.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  y_true               y_true     F64 [a] or [a,ac]
+ *   array  y_pred               y_pred     F64 [b] or [b,bc]
+ *   value  confidence_level     number                 fit_data  default 0.9
+ *   value  gamma                number                 fit_data  default 0.005
+ *   value  window               number                 fit_data  default null
+ *   value  device               device                 construct default null
+ *   output y_pred_intervals     array  F64 [a,two,one]
+ *   output alpha                array  F64 [a]
+ */
+
+#define MOJOLEARN_FN_COVARIANCE_EMPIRICAL_COVARIANCE "covariance.empirical_covariance"
+/* covariance.empirical_covariance: Maximum likelihood covariance estimator: the covariance of X's rows with divisor n_samples.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  X                    x          F32 [n,d]
+ *   value  assume_centered      truthy                 fit       default false
+ *   output covariance           array  F32 [d,d]
+ */
+
+#define MOJOLEARN_FN_COVARIANCE_SHRUNK_COVARIANCE "covariance.shrunk_covariance"
+/* covariance.shrunk_covariance: Shrink a covariance towards a scaled identity: (1 - shrinkage) emp_cov + shrinkage trace(emp_cov) / d I.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  emp_cov              data       F32 [d,d]
+ *   value  shrinkage            number                 fit       default 0.1
+ *   output shrunk_cov           array  F32 [d,d]
+ */
+
+#define MOJOLEARN_FN_COVARIANCE_LEDOIT_WOLF "covariance.ledoit_wolf"
+/* covariance.ledoit_wolf: The Ledoit-Wolf shrunk covariance of X and its shrinkage coefficient.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  X                    x          F32 [n,d]
+ *   value  assume_centered      truthy                 fit       default false
+ *   value  block_size           number                 fit       default 1000
+ *   output shrunk_cov           array  F32 [d,d]
+ *   output shrinkage            scalar F64 
+ */
+
+#define MOJOLEARN_FN_COVARIANCE_LEDOIT_WOLF_SHRINKAGE "covariance.ledoit_wolf_shrinkage"
+/* covariance.ledoit_wolf_shrinkage: The Ledoit-Wolf shrinkage coefficient of X.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  X                    x          F32 [n,d]
+ *   value  assume_centered      truthy                 fit       default false
+ *   value  block_size           number                 fit       default 1000
+ *   output shrinkage            scalar F64 
+ */
+
+#define MOJOLEARN_FN_COVARIANCE_OAS "covariance.oas"
+/* covariance.oas: The Oracle Approximating Shrinkage covariance of X and its shrinkage coefficient.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  X                    x          F32 [n,d]
+ *   value  assume_centered      truthy                 fit       default false
+ *   output shrunk_cov           array  F32 [d,d]
+ *   output shrinkage            scalar F64 
+ */
+
+#define MOJOLEARN_FN_COVARIANCE_LOG_LIKELIHOOD "covariance.log_likelihood"
+/* covariance.log_likelihood: The Gaussian log-likelihood of an empirical covariance under a precision matrix.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  emp_cov              data       F32 [d,d]
+ *   array  precision            data       F32 [d,d]
+ *   output log_likelihood       scalar F64 
+ */
+
+#define MOJOLEARN_FN_LU_FACTOR "lu_factor"
+/* lu_factor: LU factorization of a square matrix with partial pivoting (scipy.linalg.lu_factor): lu holds the unit lower-triangular L (diagonal not stored) and U, piv the 0-based row interchanges. A zero pivot is kept; its diagonal number is the field singular (Python warns). The RESULT is Python's pair: pass its handle to lu_solve as lu_and_piv (it keeps what Python's pair keeps for lu_solve's refinement or device solve).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  a                    data       F32 [n,m]
+ *   value  numeric_mode         mode                   construct default null
+ *   value  device               device                 construct default null
+ *   output lu                   data   F32 [...]
+ *   output piv                  data   I32 [...]
+ *   output singular             data   I64 [...]
+ *   output pair                 data   I64 [...]
+ *   output a                    data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_LU_SOLVE "lu_solve"
+/* lu_solve: Solve a x = b (trans 0) or a^T x = b (trans 1 or 2) from lu_factor's pair (scipy.linalg.lu_solve): lu_and_piv is lu_factor's RESULT handle (the same refinement or device solve as Python's lu_factor -> lu_solve chain); a plain (lu, piv) tuple is given as the arrays lu and piv (Python's plain tuple: no refinement). A zero pivot gives 0 in that component of x.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  lu                   data       F32 [n,m] (optional)
+ *   array  piv                  labels     I32 [p] (optional)
+ *   array  b                    data       F32 [r] or [r,k]
+ *   value  trans                number                 construct default 0
+ *   value  lu_and_piv           number                 construct default null
+ *   value  numeric_mode         mode                   construct default null
+ *   value  device               device                 construct default null
+ *   output x                    data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_SOLVE "solve"
+/* solve: Solve the square system a x = b (numpy.linalg.solve) by LU factorization with partial pivoting; a singular matrix gives the singular diagonal number (Python warns) rather than a refusal.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  a                    data       F32 [n,m]
+ *   array  b                    data       F32 [r] or [r,k]
+ *   value  numeric_mode         mode                   construct default null
+ *   value  device               device                 construct default null
+ *   output x                    data   F32 [...]
+ *   output singular             data   I64 [...]
+ */
+
+#define MOJOLEARN_FN_LSTSQ "lstsq"
+/* lstsq: Least-squares solution of a x = b (numpy.linalg.lstsq) through the SVD of a; singular values at or below rcond * s.max() are zero. Returns x, residuals, rank and s.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  a                    data       F32 [m,n]
+ *   array  b                    data       F32 [r] or [r,k]
+ *   value  numeric_mode         mode                   construct default null
+ *   value  device               device                 construct default null
+ *   value  rcond                union                  fit_data  default null
+ *   output x                    data   F32 [...]
+ *   output residuals            data   F32 [...]
+ *   output rank                 data   I64 [...]
+ *   output s                    data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_RANDOMIZED_SVD "randomized_svd"
+/* randomized_svd: Truncated SVD by randomized range finding (scikit-learn's utils.extmath.randomized_svd, Halko et al.): every power iteration re-orthonormalizes by QR whatever power_iteration_normalizer says; the random test matrix is Mojolearn's own counter-based stream. Returns u, s, vt.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  M                    x          F32 [m,n]
+ *   value  numeric_mode         mode                   construct default null
+ *   value  device               device                 construct default null
+ *   value  power_iteration_normalizer enum                   fit_data  default "auto"
+ *   value  n_components         number                 fit_data  default null
+ *   value  n_oversamples        number                 fit_data  default 10
+ *   value  n_iter               union                  fit_data  default "auto"
+ *   value  transpose            enum                   fit_data  default "auto"
+ *   value  flip_sign            truthy                 fit_data  default true
+ *   value  random_state         number                 fit_data  default null
+ *   output u                    data   F32 [...]
+ *   output s                    data   F32 [...]
+ *   output vt                   data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_SPARSE_ENCODE "sparse_encode"
+/* sparse_encode: Sparse-code each row of X against a fixed dictionary (scikit-learn's sparse_encode): 'lasso_lars' and 'lasso_cd' solve the same Lasso problem by coordinate descent; 'lars', 'omp' and 'threshold' as scikit-learn. The six other scikit-learn keywords are accepted and ignored.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  init                 data       F32 [ni,ki] (optional)
+ *   array  X                    x          F32 [n,f]
+ *   array  dictionary           data       F32 [kc,g]
+ *   value  numeric_mode         mode                   construct default null
+ *   value  device               device                 construct default null
+ *   value  algorithm            enum                   fit_data  default "lasso_lars"
+ *   value  n_nonzero_coefs      number                 fit_data  default null
+ *   value  alpha                number                 fit_data  default null
+ *   value  max_iter             number                 fit_data  default 1000
+ *   value  positive             number                 fit_data  default false
+ *   value  gram                 ignored                construct default null
+ *   value  cov                  ignored                construct default null
+ *   value  copy_cov             ignored                construct default true
+ *   value  n_jobs               ignored                construct default null
+ *   value  check_input          ignored                construct default true
+ *   value  verbose              ignored                construct default 0
+ *   output code                 array  F32 [n,kc]
+ */
+
+#define MOJOLEARN_FN_JOHNSON_LINDENSTRAUSS_MIN_DIM "johnson_lindenstrauss_min_dim"
+/* johnson_lindenstrauss_min_dim: Minimum dimension of a random projection that keeps distances within eps (scikit-learn's johnson_lindenstrauss_min_dim for scalars): 4 log(n_samples) / (eps^2 / 2 - eps^3 / 3), truncated to an integer, with eps^3 correctly rounded and the pinned log.
+ *   devices cpu, gpu, modes identical, fast
+ *   value  eps                  number                 construct default 0.1
+ *   value  n_samples            number                 construct default null
+ *   output n_components         scalar F64 
+ */
 
 #define MOJOLEARN_FN_ENSEMBLE_CATBOOST_AUTO_LEARNING_RATE "ensemble.catboost_auto_learning_rate"
 /* ensemble.catboost_auto_learning_rate: The learning rate GradientBoosting picks when learning_rate is unset: CatBoost's automatic learning rate for its GPU learner, exp(A * log(n_rows) + B) scaled by the iteration count, capped at 0.5 and rounded to six decimals, for the 'RMSE', 'Logloss' and 'MultiClass' losses; has_rate is 0 (Python's None) when CatBoost has no rate for this loss and setting.
@@ -20,6 +1214,469 @@
  *   value  table                refuse_unless_default  construct default null
  *   output learning_rate        scalar F64 
  *   output has_rate             scalar I64 
+ */
+
+#define MOJOLEARN_FN_FFT_FFT "fft.fft"
+/* fft.fft: One-dimensional discrete Fourier transform (numpy.fft.fft): a cropped or zero-padded to n along axis, scaled by norm. The result is complex64 (float32 (re, im) pairs, a last axis of 2, with pairs=True).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  a                    data       F32/C64 [...]
+ *   array  out                  data       F32/C64 [...] (optional)
+ *   value  norm                 union                  construct default null
+ *   value  pairs                union                  construct default false
+ *   value  device               device                 construct default null
+ *   value  axis                 number                 fit_data  default -1
+ *   value  n                    number                 fit_data  default null
+ *   output result               data   C64 [...]
+ */
+
+#define MOJOLEARN_FN_FFT_IFFT "fft.ifft"
+/* fft.ifft: One-dimensional inverse discrete Fourier transform (numpy.fft.ifft); the default norm scales by 1/n, so ifft(fft(a)) returns a to float32 rounding.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  a                    data       F32/C64 [...]
+ *   array  out                  data       F32/C64 [...] (optional)
+ *   value  norm                 union                  construct default null
+ *   value  pairs                union                  construct default false
+ *   value  device               device                 construct default null
+ *   value  axis                 number                 fit_data  default -1
+ *   value  n                    number                 fit_data  default null
+ *   output result               data   C64 [...]
+ */
+
+#define MOJOLEARN_FN_FFT_RFFT "fft.rfft"
+/* fft.rfft: Discrete Fourier transform of real input (numpy.fft.rfft): the n // 2 + 1 non-negative frequency terms along axis, complex.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  a                    data       F32/C64 [...]
+ *   array  out                  data       F32/C64 [...] (optional)
+ *   value  norm                 union                  construct default null
+ *   value  pairs                union                  construct default false
+ *   value  device               device                 construct default null
+ *   value  axis                 number                 fit_data  default -1
+ *   value  n                    number                 fit_data  default null
+ *   output result               data   C64 [...]
+ */
+
+#define MOJOLEARN_FN_FFT_IRFFT "fft.irfft"
+/* fft.irfft: Inverse of rfft (numpy.fft.irfft): the real result of length n along axis (default 2 (m - 1) for m input terms).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  a                    data       F32/C64 [...]
+ *   array  out                  data       F32/C64 [...] (optional)
+ *   value  norm                 union                  construct default null
+ *   value  pairs                union                  construct default false
+ *   value  device               device                 construct default null
+ *   value  axis                 number                 fit_data  default -1
+ *   value  n                    number                 fit_data  default null
+ *   output result               data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_FFT_HFFT "fft.hfft"
+/* fft.hfft: Transform of a Hermitian-symmetric signal given by its first half (numpy.fft.hfft): irfft of conj(a) with the norm's direction swapped; real result.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  a                    data       F32/C64 [...]
+ *   array  out                  data       F32/C64 [...] (optional)
+ *   value  norm                 union                  construct default null
+ *   value  pairs                union                  construct default false
+ *   value  device               device                 construct default null
+ *   value  axis                 number                 fit_data  default -1
+ *   value  n                    number                 fit_data  default null
+ *   output result               data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_FFT_IHFFT "fft.ihfft"
+/* fft.ihfft: Inverse of hfft (numpy.fft.ihfft): conj(rfft(a, n)) with the norm's direction swapped; the n // 2 + 1 complex terms.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  a                    data       F32/C64 [...]
+ *   array  out                  data       F32/C64 [...] (optional)
+ *   value  norm                 union                  construct default null
+ *   value  pairs                union                  construct default false
+ *   value  device               device                 construct default null
+ *   value  axis                 number                 fit_data  default -1
+ *   value  n                    number                 fit_data  default null
+ *   output result               data   C64 [...]
+ */
+
+#define MOJOLEARN_FN_FFT_FFTN "fft.fftn"
+/* fft.fftn: N-dimensional discrete Fourier transform (numpy.fft.fftn): each of axes cropped or zero-padded to s; by default every axis.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  a                    data       F32/C64 [...]
+ *   array  out                  data       F32/C64 [...] (optional)
+ *   value  norm                 union                  construct default null
+ *   value  pairs                union                  construct default false
+ *   value  device               device                 construct default null
+ *   value  axes                 union                  fit_data  default null
+ *   value  s                    union                  fit_data  default null
+ *   output result               data   C64 [...]
+ */
+
+#define MOJOLEARN_FN_FFT_IFFTN "fft.ifftn"
+/* fft.ifftn: N-dimensional inverse discrete Fourier transform (numpy.fft.ifftn); takes the parameters of fftn.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  a                    data       F32/C64 [...]
+ *   array  out                  data       F32/C64 [...] (optional)
+ *   value  norm                 union                  construct default null
+ *   value  pairs                union                  construct default false
+ *   value  device               device                 construct default null
+ *   value  axes                 union                  fit_data  default null
+ *   value  s                    union                  fit_data  default null
+ *   output result               data   C64 [...]
+ */
+
+#define MOJOLEARN_FN_FFT_RFFTN "fft.rfftn"
+/* fft.rfftn: N-dimensional discrete Fourier transform of real input (numpy.fft.rfftn): the last of axes as rfft (s[-1] // 2 + 1 terms), the others as fft.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  a                    data       F32/C64 [...]
+ *   array  out                  data       F32/C64 [...] (optional)
+ *   value  norm                 union                  construct default null
+ *   value  pairs                union                  construct default false
+ *   value  device               device                 construct default null
+ *   value  axes                 union                  fit_data  default null
+ *   value  s                    union                  fit_data  default null
+ *   output result               data   C64 [...]
+ */
+
+#define MOJOLEARN_FN_FFT_IRFFTN "fft.irfftn"
+/* fft.irfftn: Inverse of rfftn (numpy.fft.irfftn): s gives the real output's lengths along axes; by default the input's, except the last, 2 (m - 1).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  a                    data       F32/C64 [...]
+ *   array  out                  data       F32/C64 [...] (optional)
+ *   value  norm                 union                  construct default null
+ *   value  pairs                union                  construct default false
+ *   value  device               device                 construct default null
+ *   value  axes                 union                  fit_data  default null
+ *   value  s                    union                  fit_data  default null
+ *   output result               data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_FFT_FFT2 "fft.fft2"
+/* fft.fft2: Two-dimensional discrete Fourier transform (numpy.fft.fft2): fftn over the last two axes by default.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  a                    data       F32/C64 [...]
+ *   array  out                  data       F32/C64 [...] (optional)
+ *   value  norm                 union                  construct default null
+ *   value  pairs                union                  construct default false
+ *   value  device               device                 construct default null
+ *   value  axes                 union                  fit_data  default [-2, -1]
+ *   value  s                    union                  fit_data  default null
+ *   output result               data   C64 [...]
+ */
+
+#define MOJOLEARN_FN_FFT_IFFT2 "fft.ifft2"
+/* fft.ifft2: Two-dimensional inverse discrete Fourier transform (numpy.fft.ifft2): ifftn over the last two axes by default.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  a                    data       F32/C64 [...]
+ *   array  out                  data       F32/C64 [...] (optional)
+ *   value  norm                 union                  construct default null
+ *   value  pairs                union                  construct default false
+ *   value  device               device                 construct default null
+ *   value  axes                 union                  fit_data  default [-2, -1]
+ *   value  s                    union                  fit_data  default null
+ *   output result               data   C64 [...]
+ */
+
+#define MOJOLEARN_FN_FFT_RFFT2 "fft.rfft2"
+/* fft.rfft2: Two-dimensional discrete Fourier transform of real input (numpy.fft.rfft2): rfftn over the last two axes by default.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  a                    data       F32/C64 [...]
+ *   array  out                  data       F32/C64 [...] (optional)
+ *   value  norm                 union                  construct default null
+ *   value  pairs                union                  construct default false
+ *   value  device               device                 construct default null
+ *   value  axes                 union                  fit_data  default [-2, -1]
+ *   value  s                    union                  fit_data  default null
+ *   output result               data   C64 [...]
+ */
+
+#define MOJOLEARN_FN_FFT_IRFFT2 "fft.irfft2"
+/* fft.irfft2: Inverse of rfft2 (numpy.fft.irfft2): irfftn over the last two axes by default.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  a                    data       F32/C64 [...]
+ *   array  out                  data       F32/C64 [...] (optional)
+ *   value  norm                 union                  construct default null
+ *   value  pairs                union                  construct default false
+ *   value  device               device                 construct default null
+ *   value  axes                 union                  fit_data  default [-2, -1]
+ *   value  s                    union                  fit_data  default null
+ *   output result               data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_FFT_FFTFREQ "fft.fftfreq"
+/* fft.fftfreq: Sample frequencies of fft (numpy.fft.fftfreq): [0, 1, ..., (n - 1) // 2, -(n // 2), ..., -1] / (d n), float32 of length n.
+ *   devices cpu, gpu, modes identical, fast
+ *   value  device               device                 construct default null
+ *   value  n                    number                 construct default null
+ *   value  d                    number                 construct default 1.0
+ *   output result               data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_FFT_RFFTFREQ "fft.rfftfreq"
+/* fft.rfftfreq: Sample frequencies of rfft (numpy.fft.rfftfreq): [0, 1, ..., n // 2] / (d n), float32 of length n // 2 + 1.
+ *   devices cpu, gpu, modes identical, fast
+ *   value  device               device                 construct default null
+ *   value  n                    number                 construct default null
+ *   value  d                    number                 construct default 1.0
+ *   output result               data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_FFT_FFTSHIFT "fft.fftshift"
+/* fft.fftshift: Shift the zero-frequency term to the centre (numpy.fft.fftshift): each of axes rolled by len // 2; by default every axis.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  x                    data       F32/C64 [...]
+ *   value  device               device                 construct default null
+ *   value  axes                 union                  fit_data  default null
+ *   output result               data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_FFT_IFFTSHIFT "fft.ifftshift"
+/* fft.ifftshift: Inverse of fftshift (numpy.fft.ifftshift): each of axes rolled by len - len // 2.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  x                    data       F32/C64 [...]
+ *   value  device               device                 construct default null
+ *   value  axes                 union                  fit_data  default null
+ *   output result               data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_VARIO_ESTIMATE "vario_estimate"
+/* vario_estimate: Estimate the empirical variogram of a field, as GSTools' vario_estimate (Matheron or Cressie-Hawkins, isotropic or directional).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  pos                  x          F32 [d,n]
+ *   array  field                y          F32 [f]
+ *   array  bin_edges            data       F32 [e] (optional)
+ *   array  direction            data       F32 [g,h] (optional)
+ *   array  angles               data       F32 [a] (optional)
+ *   value  sampling_size        ignored                construct default null
+ *   value  latlon               ignored                construct default false
+ *   value  no_data              number                 construct default "nan"
+ *   value  mask                 ignored                construct default null
+ *   value  mesh_type            ignored                construct default "unstructured"
+ *   value  mean                 ignored                construct default null
+ *   value  normalizer           ignored                construct default null
+ *   value  trend                ignored                construct default null
+ *   value  fit_normalizer       ignored                construct default false
+ *   value  estimator            enum                   construct default "matheron"
+ *   value  device               device                 construct default null
+ *   value  angles_tol           number                 construct default 0.39269908169872414
+ *   value  bandwidth            union                  construct default null
+ *   value  return_counts        truthy                 construct default false
+ *   value  sampling_seed        ignored                construct default null
+ *   output bin_center           array  F32 [b]
+ *   output gamma                array  F32 [r,b]
+ *   output counts               array  I64 [r,b]
+ */
+
+#define MOJOLEARN_FN_STANDARD_BINS "standard_bins"
+/* standard_bins: Standard bin edges for vario_estimate, as GSTools' standard_bins.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  pos                  x          F32 [d,n] (optional)
+ *   value  device               device                 construct default null
+ *   value  latlon               ignored                construct default false
+ *   value  mesh_type            ignored                construct default "unstructured"
+ *   value  field_shape          ignored                construct default null
+ *   value  max_dist             union                  construct default null
+ *   value  bin_no               number                 construct default null
+ *   value  dim                  ignored                construct default 2
+ *   output edges                array  F32 [e]
+ */
+
+#define MOJOLEARN_FN_CONNECTED_COMPONENTS "connected_components"
+/* connected_components: Connected components of a graph (scipy.sparse.csgraph.connected_components); weak connectivity.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  A                    adjacency  F32 [n,m]
+ *   value  directed             truthy                 construct default true
+ *   value  connection           enum                   construct default "weak"
+ *   value  return_labels        truthy                 construct default true
+ *   value  numeric_mode         mode                   construct default null
+ *   value  device               device                 construct default null
+ *   output n_components         scalar I64 
+ *   output labels               array  I32 [n]
+ */
+
+#define MOJOLEARN_FN_SHARED_NEIGHBORS_GRAPH "shared_neighbors_graph"
+/* shared_neighbors_graph: Shared-nearest-neighbor graph of a kNN graph (Seurat's FindNeighbors / ComputeSNN): Jaccard-weighted, pruned below prune_snn.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  knn                  neighbors  I32 [n,k]
+ *   value  prune_snn            number                 construct default 0.06666666666666667
+ *   value  numeric_mode         mode                   construct default null
+ *   value  device               device                 construct default null
+ *   output graph                data   F32 [n,n]
+ */
+
+#define MOJOLEARN_FN_TANIMOTO_SIMILARITY "tanimoto_similarity"
+/* tanimoto_similarity: Tanimoto (Jaccard) similarity of bit-packed fingerprints (RDKit TanimotoSimilarity).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  X                    x          U8/I32/I64/F32 [n,w]
+ *   array  Y                    y          U8/I32/I64/F32 [m,v] (optional)
+ *   value  numeric_mode         mode                   construct default null
+ *   value  device               device                 construct default null
+ *   output similarity           data   F32 [n,m]
+ */
+
+#define MOJOLEARN_FN_MINMAX_SIMILARITY "minmax_similarity"
+/* minmax_similarity: MinMax (generalised Tanimoto) similarity of count fingerprints: sum(min) / sum(max).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  X                    x          U8/I32/I64/F32 [n,w]
+ *   array  Y                    y          U8/I32/I64/F32 [m,v] (optional)
+ *   value  numeric_mode         mode                   construct default null
+ *   value  device               device                 construct default null
+ *   output similarity           data   F32 [n,m]
+ */
+
+#define MOJOLEARN_FN_FINGERPRINT_DISTANCES "fingerprint_distances"
+/* fingerprint_distances: Pairwise fingerprint distances: one minus the Tanimoto or MinMax index.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  X                    x          U8/I32/I64/F32 [n,w]
+ *   array  Y                    y          U8/I32/I64/F32 [m,v] (optional)
+ *   value  metric               enum                   construct default "tanimoto"
+ *   value  numeric_mode         mode                   construct default null
+ *   value  device               device                 construct default null
+ *   output distances            data   F32 [n,m]
+ */
+
+#define MOJOLEARN_FN_FINGERPRINT_KNEIGHBORS "fingerprint_kneighbors"
+/* fingerprint_kneighbors: Nearest fingerprints by Tanimoto or MinMax distance (NearestNeighbors.kneighbors semantics).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  X                    x          U8/I32/I64/F32 [n,w]
+ *   array  Y                    y          U8/I32/I64/F32 [m,v] (optional)
+ *   value  metric               enum                   construct default "tanimoto"
+ *   value  n_neighbors          number                 construct default 5
+ *   value  return_distance      truthy                 construct default true
+ *   value  numeric_mode         mode                   construct default null
+ *   value  device               device                 construct default null
+ *   output distances            array  F32 [n,k]
+ *   output indices              array  I64 [n,k]
+ */
+
+#define MOJOLEARN_FN_FINGERPRINT_RADIUS_NEIGHBORS_GRAPH "fingerprint_radius_neighbors_graph"
+/* fingerprint_radius_neighbors_graph: Fingerprints within a Tanimoto or MinMax distance, as a CSR graph (radius_neighbors_graph semantics).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  X                    x          U8/I32/I64/F32 [n,w]
+ *   array  Y                    y          U8/I32/I64/F32 [m,v] (optional)
+ *   value  radius               number                 construct default 0.3
+ *   value  metric               enum                   construct default "tanimoto"
+ *   value  numeric_mode         mode                   construct default null
+ *   value  device               device                 construct default null
+ *   output graph                data   F32 [n,m]
+ */
+
+#define MOJOLEARN_FN_SPATIAL_NEIGHBORS "spatial_neighbors"
+/* spatial_neighbors: Spatial neighbor graph of points in the plane or in space (Squidpy's gr.spatial_neighbors): Delaunay, kNN, radius or grid rings; the connectivities and the distances.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  coords               x          F32 [n,d]
+ *   value  coord_type           union                  construct default null
+ *   value  n_neighs             number                 construct default 6
+ *   value  delaunay             truthy                 construct default false
+ *   value  n_rings              number                 construct default 1
+ *   value  set_diag             truthy                 construct default false
+ *   value  transform            union                  construct default null
+ *   value  percentile           number                 construct default null
+ *   value  radius               number_list            construct default null
+ *   value  numeric_mode         mode                   construct default null
+ *   value  device               device                 construct default null
+ *   output connectivities       data   F32 [n,n]
+ *   output distances            data   F32 [n,n]
+ */
+
+#define MOJOLEARN_FN_SPATIAL_AUTOCORR "spatial_autocorr"
+/* spatial_autocorr: Global spatial autocorrelation of every feature, Moran's I or Geary's C (Squidpy's gr.spatial_autocorr), with normal, randomisation and permutation p-values.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  X                    x          F32 [n,f]
+ *   array  connectivities       graph      F32 [c,c2]
+ *   array  genes                columns    I32 [g] (optional)
+ *   value  mode                 enum                   construct default "moran"
+ *   value  transformation       truthy                 construct default true
+ *   value  n_perms              number                 construct default null
+ *   value  two_tailed           truthy                 construct default false
+ *   value  corr_method          union                  construct default "fdr_bh"
+ *   value  seed                 number                 construct default null
+ *   value  alternative          union                  construct default null
+ *   value  n_jobs               ignored                construct default null
+ *   value  backend              ignored                construct default "loky"
+ *   value  show_progress_bar    ignored                construct default true
+ *   value  numeric_mode         mode                   construct default null
+ *   value  device               device                 construct default null
+ *   output genes                data   I32 [g]
+ *   output I                    data   F32 [g]
+ *   output C                    data   F32 [g]
+ *   output pval_norm            data   F32 [g]
+ *   output var_norm             data   F32 [g]
+ *   output pval_z_sim           data   F32 [g]
+ *   output pval_sim             data   F32 [g]
+ *   output var_sim              data   F32 [g]
+ *   output pval_rand            data   F32 [g]
+ *   output var_rand             data   F32 [g]
+ *   output pval_norm_fdr_bh     data   F32 [g]
+ *   output pval_z_sim_fdr_bh    data   F32 [g]
+ *   output pval_sim_fdr_bh      data   F32 [g]
+ *   output pval_rand_fdr_bh     data   F32 [g]
+ *   output pval_norm_bonferroni data   F32 [g]
+ *   output pval_z_sim_bonferroni data   F32 [g]
+ *   output pval_sim_bonferroni  data   F32 [g]
+ *   output pval_rand_bonferroni data   F32 [g]
+ */
+
+#define MOJOLEARN_FN_RIPLEY "ripley"
+/* ripley: Ripley's F, G, K or L function of each cluster with simulations under complete spatial randomness (Squidpy's gr.ripley; spatstat's Kest corrections).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  coords               x          F32 [n,d]
+ *   array  clusters             labels     labels/text [nl] or [nl,t]
+ *   array  support              radii      F32 [s] (optional)
+ *   value  mode                 enum                   construct default "F"
+ *   value  metric               enum                   construct default "euclidean"
+ *   value  n_neigh              number                 construct default 2
+ *   value  n_simulations        number                 construct default 100
+ *   value  n_observations       number                 construct default 1000
+ *   value  max_dist             number                 construct default null
+ *   value  seed                 number                 construct default null
+ *   value  n_steps              number                 construct default 50
+ *   value  area                 number                 construct default null
+ *   value  edge_correction      union                  construct default null
+ *   value  window               union                  construct default null
+ *   value  numeric_mode         mode                   construct default null
+ *   value  device               device                 construct default null
+ *   output F_stat               data   F32 
+ *   output G_stat               data   F32 
+ *   output L_stat               data   F32 
+ *   output K_stat               data   F32 
+ *   output sims_stat            data   F32 
+ *   output bins                 data   F32 
+ *   output pvalues              data   F32 
+ *   output clusters             data   I64 
+ *   output area                 data   F64 
+ */
+
+#define MOJOLEARN_FN_NHOOD_ENRICHMENT "nhood_enrichment"
+/* nhood_enrichment: Neighbourhood enrichment of cluster pairs on a spatial graph (Squidpy's gr.nhood_enrichment): z-scores against label permutations and the edge counts.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  clusters             labels     labels/text [n] or [n,t]
+ *   array  connectivities       graph      F32 [c,c2]
+ *   array  libraries            labels     labels/text [l] or [l,lt] (optional)
+ *   value  normalization        enum                   construct default "none"
+ *   value  min_cell_count       number                 construct default 0
+ *   value  handle_nan           enum                   construct default "keep"
+ *   value  n_perms              number                 construct default 1000
+ *   value  numba_parallel       ignored                construct default false
+ *   value  seed                 number                 construct default null
+ *   value  n_jobs               ignored                construct default null
+ *   value  backend              ignored                construct default "loky"
+ *   value  show_progress_bar    ignored                construct default true
+ *   value  numeric_mode         mode                   construct default null
+ *   value  device               device                 construct default null
+ *   output zscore               data   F32 
+ *   output count                data   I32 
+ */
+
+#define MOJOLEARN_FN_CO_OCCURRENCE "co_occurrence"
+/* co_occurrence: Co-occurrence score of cluster pairs as a function of distance (Squidpy's gr.co_occurrence).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  coords               x          F32 [n,d]
+ *   array  clusters             labels     labels/text [nl] or [nl,t]
+ *   value  interval             union                  construct default 50
+ *   value  n_splits             number                 construct default null
+ *   value  n_jobs               ignored                construct default null
+ *   value  backend              ignored                construct default "loky"
+ *   value  show_progress_bar    ignored                construct default true
+ *   value  numeric_mode         mode                   construct default null
+ *   value  device               device                 construct default null
+ *   output occ                  data   F32 
+ *   output interval             data   F32 
  */
 
 #define MOJOLEARN_FN_HOST_MODEL "host_model"
@@ -46,6 +1703,3147 @@
  *   array  X                    x          F32 [n,k]
  *   value  path                 ignored                construct default null
  *   output value                data   U8 [m]
+ */
+
+#define MOJOLEARN_FN_IMAGE_RESIZE "image.resize"
+/* image.resize: Resize an image or a volume to output_shape (skimage.transform.resize; convention 'pil' Pillow's Image.resize, 'area' window means).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  image                image      labels [...]
+ *   value  output_shape         int_list               fit_x     default null
+ *   value  order                union                  fit_data  default null
+ *   value  mode                 union                  fit_data  default "reflect"
+ *   value  cval                 number                 fit_data  default 0.0
+ *   value  clip                 truthy                 fit_data  default true
+ *   value  preserve_range       truthy                 fit_data  default false
+ *   value  anti_aliasing        union                  fit_data  default null
+ *   value  anti_aliasing_sigma  union                  fit_data  default null
+ *   value  convention           enum                   construct default "skimage"
+ *   value  resample             union                  fit_data  default null
+ *   value  box                  union                  fit_data  default null
+ *   value  reducing_gap         union                  fit_data  default null
+ *   value  numeric_mode         mode                   fit_data  default null
+ *   value  device               device                 construct default null
+ *   output out                  data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_IMAGE_RESCALE "image.rescale"
+/* image.rescale: Scale an image or a volume by scale (skimage.transform.rescale).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  image                image      labels [...]
+ *   value  scale                union                  fit_x     default null
+ *   value  order                union                  fit_data  default null
+ *   value  mode                 union                  fit_data  default "reflect"
+ *   value  cval                 number                 fit_data  default 0.0
+ *   value  clip                 truthy                 fit_data  default true
+ *   value  preserve_range       truthy                 fit_data  default false
+ *   value  anti_aliasing        union                  fit_data  default null
+ *   value  anti_aliasing_sigma  union                  fit_data  default null
+ *   value  channel_axis         union                  fit_x     default null
+ *   value  numeric_mode         mode                   fit_data  default null
+ *   value  device               device                 construct default null
+ *   output out                  data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_IMAGE_ZOOM "image.zoom"
+/* image.zoom: Zoom an array with spline interpolation (scipy.ndimage.zoom).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  input                image      labels [...]
+ *   value  zoom                 union                  fit_x     default null
+ *   value  output               ignored                fit_x     default null
+ *   value  order                number                 construct default 3
+ *   value  mode                 enum                   fit_x     default "constant"
+ *   value  cval                 number                 fit_x     default 0.0
+ *   value  prefilter            truthy                 fit_x     default true
+ *   value  grid_mode            truthy                 fit_x     default false
+ *   value  numeric_mode         mode                   fit_data  default null
+ *   value  device               device                 construct default null
+ *   output out                  data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_IMAGE_MAP_COORDINATES "image.map_coordinates"
+/* image.map_coordinates: Interpolate an array at given coordinates (scipy.ndimage.map_coordinates).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  input                image      labels [...]
+ *   array  coordinates          coordinates labels [...]
+ *   value  output               ignored                fit_x     default null
+ *   value  order                number                 construct default 3
+ *   value  mode                 enum                   fit_x     default "constant"
+ *   value  cval                 number                 fit_x     default 0.0
+ *   value  prefilter            truthy                 fit_x     default true
+ *   value  numeric_mode         mode                   fit_data  default null
+ *   value  device               device                 construct default null
+ *   output out                  data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_IMAGE_SPLINE_FILTER "image.spline_filter"
+/* image.spline_filter: The multidimensional B-spline prefilter (scipy.ndimage.spline_filter).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  input                image      labels [...]
+ *   value  order                number                 construct default 3
+ *   value  output               ignored                fit_x     default null
+ *   value  mode                 enum                   fit_x     default "mirror"
+ *   value  numeric_mode         mode                   fit_data  default null
+ *   value  device               device                 construct default null
+ *   output out                  data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_IMAGE_SPLINE_FILTER1D "image.spline_filter1d"
+/* image.spline_filter1d: The B-spline prefilter along one axis (scipy.ndimage.spline_filter1d).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  input                image      labels [...]
+ *   value  order                number                 construct default 3
+ *   value  axis                 number                 fit_x     default -1
+ *   value  output               ignored                fit_x     default null
+ *   value  mode                 enum                   fit_x     default "mirror"
+ *   value  numeric_mode         mode                   fit_data  default null
+ *   value  device               device                 construct default null
+ *   output out                  data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_IMAGE_RESAMPLE_TO_SPACING "image.resample_to_spacing"
+/* image.resample_to_spacing: Resample a volume from current_spacing to new_spacing as nnU-Net does (separate out-of-plane axis, label mode).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  data                 image      labels [...]
+ *   value  current_spacing      union                  fit_x     default null
+ *   value  new_spacing          union                  fit_x     default null
+ *   value  is_seg               truthy                 fit_x     default false
+ *   value  order                number                 fit_x     default 3
+ *   value  order_z              number                 fit_x     default 0
+ *   value  force_separate_z     union                  fit_x     default null
+ *   value  separate_z_anisotropy_threshold number                 fit_x     default 3.0
+ *   value  channel_axis         union                  fit_x     default null
+ *   value  numeric_mode         mode                   fit_data  default null
+ *   value  device               device                 construct default null
+ *   output out                  data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_LINALG_MATMUL "linalg.matmul"
+/* linalg.matmul: Float32 matrix product op(a) @ op(b) under the profile mojolearn.identical.gemm.fp32.v1 (NN, NT, TN); by default the identical build is required.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  a                    x          F32/F64/I32/I64/BF16/I8 [ra,ca]
+ *   array  b                    x          F32/F64/I32/I64/BF16/I8 [rb,cb]
+ *   value  transpose_a          truthy                 construct default false
+ *   value  transpose_b          truthy                 construct default false
+ *   value  out                  refuse_unless_default  fit_data  default null
+ *   value  identical            truthy                 construct default true
+ *   value  device               device                 construct default null
+ *   output product              array  F32 [m,n]
+ */
+
+#define MOJOLEARN_FN_LINALG_NUMERIC_MODE "linalg.numeric_mode"
+/* linalg.numeric_mode: The numeric mode of this library's linalg kernels ('identical' or 'fast'), checked against its GEMM profile.
+ *   devices cpu, gpu, modes identical, fast
+ *   output numeric_mode         data   TEXT 
+ */
+
+#define MOJOLEARN_FN_LINALG_PROFILE "linalg.profile"
+/* linalg.profile: The matrix-product profile of this library: profile, profile_version, numeric_mode, identity_claimed, dtype, ops, contract, kernel, oracle, certified_shapes, certified_vendors, certification_source, binary.
+ *   devices cpu, gpu, modes identical, fast; every output in the RESULT
+ *   output profile              data   TEXT 
+ *   output profile_version      data   I64 
+ *   output numeric_mode         data   TEXT 
+ *   output identity_claimed     data   I64 
+ *   output dtype                data   TEXT 
+ *   output ops                  data   TEXT 
+ *   output contract             data   TEXT 
+ *   output kernel               data   TEXT 
+ *   output oracle               data   TEXT 
+ *   output certified_shapes     data   I64 
+ *   output certified_vendors    data   TEXT 
+ *   output certification_source data   TEXT 
+ *   output binary               data   TEXT 
+ *   output identity_required    data   I64 
+ *   output qualification        data   TEXT 
+ *   output experiment_source    data   TEXT 
+ */
+
+#define MOJOLEARN_FN_LINALG_REQUIRE_IDENTICAL "linalg.require_identical"
+/* linalg.require_identical: Refuse (RuntimeError) unless this library is the identical build.
+ *   devices cpu, gpu, modes identical, fast
+ */
+
+#define MOJOLEARN_FN_LINALG_TO_BF16 "linalg.to_bf16"
+/* linalg.to_bf16: Float32 to bfloat16 bits (subnormals flushed, then round to nearest even), the input format of matmul_bf16.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  x                    x          F32 [n]
+ *   value  device               device                 construct default null
+ *   output bits                 array  BF16 
+ */
+
+#define MOJOLEARN_FN_LINALG_FROM_BF16 "linalg.from_bf16"
+/* linalg.from_bf16: Bfloat16 bits to float32, exactly.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  bits                 bits       BF16 [n]
+ *   value  device               device                 construct default null
+ *   output values               array  F32 
+ */
+
+#define MOJOLEARN_FN_LINALG_QUANTIZE_INT8 "linalg.quantize_int8"
+/* linalg.quantize_int8: A 2-D float32 matrix to int8 codes with one power-of-two exponent per row (profile mojolearn.identical.gemm.int8i32.v1).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  x                    x          F32/F64/I32/I64/BF16/I8 [r,c]
+ *   value  device               device                 construct default null
+ *   output codes                array  I8 [r,c]
+ *   output exponents            array  I32 [r]
+ */
+
+#define MOJOLEARN_FN_LINALG_DEQUANTIZE_INT8 "linalg.dequantize_int8"
+/* linalg.dequantize_int8: Recover float32 values codes * 2**exponents[row] exactly from quantize_int8's output.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  codes                codes      I8 [r,c]
+ *   array  exponents            exponents  I32 [re]
+ *   value  device               device                 construct default null
+ *   output values               array  F32 [r,c]
+ */
+
+#define MOJOLEARN_FN_LINALG_MATMUL_BF16 "linalg.matmul_bf16"
+/* linalg.matmul_bf16: Matrix product with bfloat16 operands (b bf16 bits; a float32 or bf16 bits), float32 output, profile mojolearn.identical.gemm.bf16f32.v1.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  a                    x          F32/F64/I32/I64/BF16/I8 [ra,ca]
+ *   array  b                    bits       F32/F64/I32/I64/BF16/I8 [rb,cb]
+ *   value  transpose_a          truthy                 construct default false
+ *   value  transpose_b          truthy                 construct default false
+ *   value  out                  refuse_unless_default  fit_data  default null
+ *   value  device               device                 construct default null
+ *   output product              array  F32 [m,n]
+ */
+
+#define MOJOLEARN_FN_LINALG_MATMUL_INT8 "linalg.matmul_int8"
+/* linalg.matmul_int8: Matrix product a @ b.T with int8 operands (a float32 matrix quantized by the profile, or codes with exponents), float32 output, profile mojolearn.identical.gemm.int8i32.v1.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  a                    x          F32/F64/I32/I64/BF16/I8 [ma,ka]
+ *   array  a_exponents          exponents  I32 [mae] (optional)
+ *   array  b                    x          F32/F64/I32/I64/BF16/I8 [mb,kb]
+ *   array  b_exponents          exponents  I32 [mbe] (optional)
+ *   value  out                  refuse_unless_default  fit_data  default null
+ *   value  device               device                 construct default null
+ *   output product              array  F32 [ma,mb]
+ */
+
+#define MOJOLEARN_FN_LINALG_QUANTIZE_INT15 "linalg.quantize_int15"
+/* linalg.quantize_int15: A 2-D float32 matrix to fifteen-bit codes stored as two int8 planes (hi, lo) and one exponent per row (profile mojolearn.identical.gemm.int15i64.v1).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  x                    x          F32/F64/I32/I64/BF16/I8 [r,c]
+ *   value  device               device                 construct default null
+ *   output hi                   array  I8 [r,c]
+ *   output lo                   array  I8 [r,c]
+ *   output exponents            array  I32 [r]
+ */
+
+#define MOJOLEARN_FN_LINALG_DEQUANTIZE_INT15 "linalg.dequantize_int15"
+/* linalg.dequantize_int15: Recover float32 values (hi * 128 + lo) * 2**exponents[row] from quantize_int15's output.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  hi                   codes      I8 [r,c]
+ *   array  lo                   codes      I8 [rl,cl]
+ *   array  exponents            exponents  I32 [re]
+ *   value  device               device                 construct default null
+ *   output values               array  F32 [r,c]
+ */
+
+#define MOJOLEARN_FN_LINALG_MATMUL_INT15 "linalg.matmul_int15"
+/* linalg.matmul_int15: Matrix product a @ b.T with fifteen-bit operands (a float32 matrix quantized by the profile, or hi / lo planes with exponents), float32 output; k at most 65536.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  a                    x          F32/F64/I32/I64/BF16/I8 [ma,ka]
+ *   array  a_lo                 codes      I8 [mal,kal] (optional)
+ *   array  a_exponents          exponents  I32 [mae] (optional)
+ *   array  b                    x          F32/F64/I32/I64/BF16/I8 [mb,kb]
+ *   array  b_lo                 codes      I8 [mbl,kbl] (optional)
+ *   array  b_exponents          exponents  I32 [mbe] (optional)
+ *   value  out                  refuse_unless_default  fit_data  default null
+ *   value  device               device                 construct default null
+ *   output product              array  F32 [ma,mb]
+ */
+
+#define MOJOLEARN_FN_LINALG_QR "linalg.qr"
+/* linalg.qr: QR decomposition as numpy.linalg.qr; the default mode 'r' returns R only ('reduced' and 'complete' give Q and R, 'raw' h and tau).
+ *   devices cpu, gpu, modes identical, fast; every output in the RESULT
+ *   array  a                    x          F32/F64/I32/I64/BF16/I8 [r,c]
+ *   value  mode                 enum                   construct default "r"
+ *   value  device               device                 construct default null
+ *   output Q                    data   F32 
+ *   output R                    data   F32 
+ *   output h                    data   F32 
+ *   output tau                  data   F32 
+ */
+
+#define MOJOLEARN_FN_LINALG_EIGH "linalg.eigh"
+/* linalg.eigh: Eigenvalues (ascending) and unit eigenvectors of a symmetric matrix read from one triangle, as numpy.linalg.eigh (round-robin Jacobi; each vector's sign fixed by a deterministic rule).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  a                    x          F32/F64/I32/I64/BF16/I8 [r,c]
+ *   value  UPLO                 enum                   fit_data  default "L"
+ *   value  device               device                 construct default null
+ *   output w                    array  F32 [r]
+ *   output v                    array  F32 [r,c]
+ */
+
+#define MOJOLEARN_FN_LINALG_SVDVALS "linalg.svdvals"
+/* linalg.svdvals: Singular values in descending order, as numpy.linalg.svdvals (a wide matrix through its transpose).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  a                    x          F32/F64/I32/I64/BF16/I8 [r,c]
+ *   value  device               device                 construct default null
+ *   output values               data   F32 
+ */
+
+#define MOJOLEARN_FN_LINALG_SVD "linalg.svd"
+/* linalg.svd: Singular value decomposition as numpy.linalg.svd: U, S (descending), Vh with deterministic signs; compute_uv=False gives S only; hermitian=True goes through eigh.
+ *   devices cpu, gpu, modes identical, fast; every output in the RESULT
+ *   array  a                    x          F32/F64/I32/I64/BF16/I8 [r,c]
+ *   value  full_matrices        truthy                 construct default true
+ *   value  compute_uv           truthy                 construct default true
+ *   value  hermitian            truthy                 construct default false
+ *   value  device               device                 construct default null
+ *   output U                    data   F32 
+ *   output S                    data   F32 
+ *   output Vh                   data   F32 
+ */
+
+#define MOJOLEARN_FN_LINALG_EXPM "linalg.expm"
+/* linalg.expm: Matrix exponential (scipy.linalg.expm: scaling and squaring with a Pade approximant) of a matrix or a stack of matrices up to 17 x 17.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  A                    x          F32 [n]
+ *   value  numeric_mode         mode                   fit_data  default null
+ *   value  device               device                 construct default null
+ *   output expm                 data   F32 
+ */
+
+#define MOJOLEARN_FN_LINALG_EXPM_MULTIPLY "linalg.expm_multiply"
+/* linalg.expm_multiply: The action of the matrix exponential exp(t A) @ B (scipy.sparse.linalg.expm_multiply for a vector B), at one time, a 1-D array of times or a start / stop / num grid, with an optional constant input u.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  A                    x          F32 [n]
+ *   array  B                    x          F32 [nb]
+ *   array  u                    x          F32 [nu] (optional)
+ *   value  start                union                  fit_data  default null
+ *   value  stop                 union                  fit_data  default null
+ *   value  num                  union                  fit_data  default null
+ *   value  endpoint             union                  fit_data  default null
+ *   value  traceA               ignored                fit_data  default null
+ *   value  t                    union                  fit_data  default null
+ *   value  numeric_mode         mode                   fit_data  default null
+ *   value  device               device                 construct default null
+ *   output values               data   F32 
+ */
+
+#define MOJOLEARN_FN_LINALG_FAST_MATMUL_FUSED "linalg_fast.matmul_fused"
+/* linalg_fast.matmul_fused: C = epi(op(a) @ op(b)) on the Apple fast simdgroup kernel: bias, bias + residual, bias + SiLU or bias + GELU (refused on a build without the fused-epilogue arm).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  a                    x          F32/F64/I32/I64/BF16/I8 [ra,ca]
+ *   array  b                    x          F32/F64/I32/I64/BF16/I8 [rb,cb]
+ *   array  bias                 weights    F32/F64/I32/I64/BF16/I8 [nb] (optional)
+ *   array  residual             x          F32/F64/I32/I64/BF16/I8 [rr,cr] (optional)
+ *   value  activation           union                  fit_data  default null
+ *   value  transpose_a          truthy                 construct default false
+ *   value  transpose_b          truthy                 construct default false
+ *   value  out                  refuse_unless_default  fit_data  default null
+ *   value  device               device                 construct default null
+ *   output product              array  F32 [m,n]
+ */
+
+#define MOJOLEARN_FN_LINALG_FAST_HAS_FUSED "linalg_fast.has_fused"
+/* linalg_fast.has_fused: Whether this library carries the fused-epilogue GEMM (matmul_fused).
+ *   devices cpu, gpu, modes identical, fast
+ *   output available            scalar I64 
+ */
+
+#define MOJOLEARN_FN_LINALG_FAST_HAS_BF16 "linalg_fast.has_bf16"
+/* linalg_fast.has_bf16: Whether this library carries the Apple fast BF16 GEMM (linalg_fast.to_bf16, from_bf16, matmul_bf16).
+ *   devices cpu, gpu, modes identical, fast
+ *   output available            scalar I64 
+ */
+
+#define MOJOLEARN_FN_LINALG_FAST_TO_BF16 "linalg_fast.to_bf16"
+/* linalg_fast.to_bf16: Float32 to bfloat16 bits (round to nearest even) on the Apple fast GPU kernel; no identity claim (fast).
+ *   devices gpu, modes fast
+ *   array  x                    x          F32/F64/I32/I64/BF16/I8 [n]
+ *   output bits                 data   BF16 
+ */
+
+#define MOJOLEARN_FN_LINALG_FAST_FROM_BF16 "linalg_fast.from_bf16"
+/* linalg_fast.from_bf16: Bfloat16 bits to float32 on the Apple fast GPU kernel.
+ *   devices gpu, modes fast
+ *   array  bits                 bits       F32/F64/I32/I64/BF16/I8 [n]
+ *   output values               data   F32 
+ */
+
+#define MOJOLEARN_FN_LINALG_FAST_MATMUL_BF16 "linalg_fast.matmul_bf16"
+/* linalg_fast.matmul_bf16: Matrix product with bfloat16 b (and a float32 or bfloat16) on the Apple fast BF16 simdgroup kernel; float32 output, no identity claim.
+ *   devices gpu, modes fast
+ *   array  a                    x          F32/F64/I32/I64/BF16/I8 [ra,ca]
+ *   array  b                    bits       F32/F64/I32/I64/BF16/I8 [rb,cb]
+ *   value  transpose_a          truthy                 construct default false
+ *   value  transpose_b          truthy                 construct default false
+ *   value  out                  refuse_unless_default  fit_data  default null
+ *   output product              array  F32 [m,n]
+ */
+
+#define MOJOLEARN_FN_MATMUL "matmul"
+/* matmul: Float32 matrix product op(a) @ op(b) under the profile mojolearn.identical.gemm.fp32.v1 (NN, NT, TN); by default the identical build is required.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  a                    x          F32/F64/I32/I64/BF16/I8 [ra,ca]
+ *   array  b                    x          F32/F64/I32/I64/BF16/I8 [rb,cb]
+ *   value  transpose_a          truthy                 construct default false
+ *   value  transpose_b          truthy                 construct default false
+ *   value  out                  refuse_unless_default  fit_data  default null
+ *   value  identical            truthy                 construct default true
+ *   value  device               device                 construct default null
+ *   output product              array  F32 [m,n]
+ */
+
+#define MOJOLEARN_FN_LOWBIT_PACK "lowbit.pack"
+/* lowbit.pack: Pack every 2-D tensor of a weight dict to fmt ('float32', 'bfloat16', 'int8'); other tensors pass through unchanged.
+ *   devices cpu, gpu, modes identical, fast; every output in the RESULT
+ *   array  weights              tensors    F32/F64/I32/I64/U8/BF16/I8 [n] (optional)
+ *   value  fmt                  enum                   construct default null
+ *   value  device               device                 construct default null
+ *   output weights              data   as_item 
+ */
+
+#define MOJOLEARN_FN_LOWBIT_UNPACK "lowbit.unpack"
+/* lowbit.unpack: Every packed tensor of a weight dict converted to float32 exactly, and the format the weights were stored in.
+ *   devices cpu, gpu, modes identical, fast; every output in the RESULT
+ *   array  weights              tensors    F32/F64/I32/I64/U8/BF16/I8 [n] (optional)
+ *   value  what                 ignored                construct default "weights"
+ *   value  device               device                 construct default null
+ *   output weights              data   as_item 
+ *   output format               data   TEXT 
+ */
+
+#define MOJOLEARN_FN_LOWBIT_MATERIALIZE "lowbit.materialize"
+/* lowbit.materialize: lowbit.unpack under its other name (the same function).
+ *   devices cpu, gpu, modes identical, fast; every output in the RESULT
+ *   array  weights              tensors    F32/F64/I32/I64/U8/BF16/I8 [n] (optional)
+ *   value  what                 ignored                construct default "weights"
+ *   value  device               device                 construct default null
+ *   output weights              data   as_item 
+ *   output format               data   TEXT 
+ */
+
+#define MOJOLEARN_FN_LOWBIT_FORMAT_OF "lowbit.format_of"
+/* lowbit.format_of: The format shared by the packed tensors of a weight dict, or 'float32' when none is packed; mixed formats are refused.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  weights              tensors    F32/F64/I32/I64/U8/BF16/I8 [n] (optional)
+ *   output format               data   TEXT 
+ */
+
+#define MOJOLEARN_FN_LOWBIT_IS_PACKED "lowbit.is_packed"
+/* lowbit.is_packed: Whether a value is a packed weight: in C, bfloat16 bits (a BF16Weight) or int8 codes (an Int8Weight's).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  value                x          F32/F64/I32/I64/BF16/I8 [n]
+ *   output packed               scalar I64 
+ */
+
+#define MOJOLEARN_FN_LOWBIT_PACK_ONE "lowbit.pack_one"
+/* lowbit.pack_one: Pack one 2-D float32 tensor to fmt: 'float32' a copy, 'bfloat16' its bits (a BF16Weight), 'int8' codes and exponents (an Int8Weight).
+ *   devices cpu, gpu, modes identical, fast; every output in the RESULT
+ *   array  value                x          F32/F64/I32/I64/BF16/I8 [n]
+ *   value  fmt                  enum                   construct default null
+ *   value  name                 ignored                construct default "weight"
+ *   value  device               device                 construct default null
+ *   output values               data   F32 
+ *   output bits                 data   BF16 
+ *   output codes                data   I8 
+ *   output exponents            data   I32 
+ */
+
+#define MOJOLEARN_FN_LOWBIT_MATERIALIZE_ONE "lowbit.materialize_one"
+/* lowbit.materialize_one: A packed tensor converted to float32 exactly (bfloat16 bits widened, int8 codes with their exponents dequantized); any other value comes back as it is.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  value                x          F32/F64/I32/I64/BF16/I8 [n]
+ *   array  value_exponents      exponents  F32/F64/I32/I64/BF16/I8 [ne] (optional)
+ *   value  name                 ignored                construct default "weight"
+ *   value  device               device                 construct default null
+ *   output values               data   F32 
+ */
+
+#define MOJOLEARN_FN_LOWBIT_WIDEN_BF16 "lowbit.widen_bf16"
+/* lowbit.widen_bf16: Bfloat16 bits of any rank to float32, exactly.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  bits                 bits       BF16 [n]
+ *   value  device               device                 construct default null
+ *   output values               array  F32 
+ */
+
+#define MOJOLEARN_FN_LOWBIT_BF16WEIGHT "lowbit.BF16Weight"
+/* lowbit.BF16Weight: A 2-D weight stored as bfloat16 bits: the constructor's checks and the object's fields (bits, shape, format 'bfloat16', repr).
+ *   devices cpu, gpu, modes identical, fast; every output in the RESULT
+ *   array  bits                 bits       F32/F64/I32/I64/BF16/I8 [n]
+ *   output bits                 data   BF16 
+ *   output shape                data   I64 
+ *   output format               data   TEXT 
+ *   output repr                 data   TEXT 
+ */
+
+#define MOJOLEARN_FN_LOWBIT_INT8WEIGHT "lowbit.Int8Weight"
+/* lowbit.Int8Weight: A 2-D weight stored as int8 codes with one int32 exponent per row: the constructor's checks and the object's fields (codes, exponents, shape, format 'int8', repr).
+ *   devices cpu, gpu, modes identical, fast; every output in the RESULT
+ *   array  codes                codes      F32/F64/I32/I64/BF16/I8 [n]
+ *   array  exponents            exponents  F32/F64/I32/I64/BF16/I8 [ne]
+ *   output codes                data   I8 
+ *   output exponents            data   I32 
+ *   output shape                data   I64 
+ *   output format               data   TEXT 
+ *   output repr                 data   TEXT 
+ */
+
+#define MOJOLEARN_FN_MANIFOLD_SPECTRAL_EMBEDDING "manifold.spectral_embedding"
+/* manifold.spectral_embedding: Spectral embedding of a dataset or affinity matrix as a function (cuML's manifold.spectral_embedding; SpectralEmbedding(...).fit_transform(A) with the two switches the class fixes).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  A                    x          F32/F64 [n,d]
+ *   value  norm_laplacian       truthy                 construct default true
+ *   value  drop_first           truthy                 construct default true
+ *   value  affinity             enum                   fit       default "nearest_neighbors"
+ *   value  n_components         number                 fit       default 8
+ *   value  n_neighbors          number                 fit       default null
+ *   value  random_state         number                 fit       default null
+ *   value  device               device                 construct default null
+ *   output embedding            array  F32 [n,c]
+ */
+
+#define MOJOLEARN_FN_MANIFOLD_DIFFUSION_PSEUDOTIME "manifold.diffusion_pseudotime"
+/* manifold.diffusion_pseudotime: Diffusion pseudotime of every node of a fitted DiffusionMap relative to a root (Scanpy's tl.dpt without branching): 0 at the root, 1 at the farthest node.
+ *   devices cpu, gpu, modes identical, fast; takes estimator handles
+ *   value  diffmap              estimator              construct default null
+ *   value  n_branchings         number                 construct default 0
+ *   value  root                 number                 construct default null
+ *   value  n_dcs                number                 construct default null
+ *   value  device               device                 construct default null
+ *   output pseudotime           data   F32 
+ */
+
+#define MOJOLEARN_FN_MCRISK_BLACK_SCHOLES "mcrisk.black_scholes"
+/* mcrisk.black_scholes: The Black-Scholes price of a European call or put (py_vollib's black_scholes).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  S                    data       F32 [...]
+ *   array  K                    data       F32 [...]
+ *   array  t                    data       F32 [...]
+ *   array  r                    data       F32 [...]
+ *   array  sigma                data       F32 [...]
+ *   value  flag                 ignored                construct default null
+ *   value  numeric_mode         mode                   fit_data  default null
+ *   value  device               device                 construct default null
+ *   output price                data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_MCRISK_BLACK_SCHOLES_MERTON "mcrisk.black_scholes_merton"
+/* mcrisk.black_scholes_merton: The Black-Scholes-Merton price with a continuous dividend yield q (py_vollib's black_scholes_merton).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  S                    data       F32 [...]
+ *   array  K                    data       F32 [...]
+ *   array  t                    data       F32 [...]
+ *   array  r                    data       F32 [...]
+ *   array  sigma                data       F32 [...]
+ *   array  q                    data       F32 [...]
+ *   value  flag                 ignored                construct default null
+ *   value  numeric_mode         mode                   fit_data  default null
+ *   value  device               device                 construct default null
+ *   output price                data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_MCRISK_DELTA "mcrisk.delta"
+/* mcrisk.delta: The analytical delta (py_vollib's black_scholes_merton greeks).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  S                    data       F32 [...]
+ *   array  K                    data       F32 [...]
+ *   array  t                    data       F32 [...]
+ *   array  r                    data       F32 [...]
+ *   array  sigma                data       F32 [...]
+ *   array  q                    data       F32 [...] (optional)
+ *   value  flag                 ignored                construct default null
+ *   value  numeric_mode         mode                   fit_data  default null
+ *   value  device               device                 construct default null
+ *   output delta                data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_MCRISK_GAMMA "mcrisk.gamma"
+/* mcrisk.gamma: The analytical gamma (py_vollib's black_scholes_merton greeks).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  S                    data       F32 [...]
+ *   array  K                    data       F32 [...]
+ *   array  t                    data       F32 [...]
+ *   array  r                    data       F32 [...]
+ *   array  sigma                data       F32 [...]
+ *   array  q                    data       F32 [...] (optional)
+ *   value  flag                 ignored                construct default null
+ *   value  numeric_mode         mode                   fit_data  default null
+ *   value  device               device                 construct default null
+ *   output gamma                data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_MCRISK_VEGA "mcrisk.vega"
+/* mcrisk.vega: The analytical vega per one percentage point (py_vollib's units).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  S                    data       F32 [...]
+ *   array  K                    data       F32 [...]
+ *   array  t                    data       F32 [...]
+ *   array  r                    data       F32 [...]
+ *   array  sigma                data       F32 [...]
+ *   array  q                    data       F32 [...] (optional)
+ *   value  flag                 ignored                construct default null
+ *   value  numeric_mode         mode                   fit_data  default null
+ *   value  device               device                 construct default null
+ *   output vega                 data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_MCRISK_THETA "mcrisk.theta"
+/* mcrisk.theta: The analytical theta per calendar day (py_vollib's units).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  S                    data       F32 [...]
+ *   array  K                    data       F32 [...]
+ *   array  t                    data       F32 [...]
+ *   array  r                    data       F32 [...]
+ *   array  sigma                data       F32 [...]
+ *   array  q                    data       F32 [...] (optional)
+ *   value  flag                 ignored                construct default null
+ *   value  numeric_mode         mode                   fit_data  default null
+ *   value  device               device                 construct default null
+ *   output theta                data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_MCRISK_RHO "mcrisk.rho"
+/* mcrisk.rho: The analytical rho per one percentage point (py_vollib's units).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  S                    data       F32 [...]
+ *   array  K                    data       F32 [...]
+ *   array  t                    data       F32 [...]
+ *   array  r                    data       F32 [...]
+ *   array  sigma                data       F32 [...]
+ *   array  q                    data       F32 [...] (optional)
+ *   value  flag                 ignored                construct default null
+ *   value  numeric_mode         mode                   fit_data  default null
+ *   value  device               device                 construct default null
+ *   output rho                  data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_MCRISK_IMPLIED_VOLATILITY "mcrisk.implied_volatility"
+/* mcrisk.implied_volatility: The Black-Scholes(-Merton) volatility of a price (py_vollib's implied_volatility); NaN where no volatility fits.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  price                data       F32 [...]
+ *   array  S                    data       F32 [...]
+ *   array  K                    data       F32 [...]
+ *   array  t                    data       F32 [...]
+ *   array  r                    data       F32 [...]
+ *   array  q                    data       F32 [...] (optional)
+ *   value  flag                 ignored                construct default null
+ *   value  tol                  number                 construct default 1e-06
+ *   value  maxiter              number                 construct default 100
+ *   value  numeric_mode         mode                   fit_data  default null
+ *   value  device               device                 construct default null
+ *   output volatility           data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_MCRISK_SIMULATE_GBM "mcrisk.simulate_gbm"
+/* mcrisk.simulate_gbm: Paths of geometric Brownian motion by the Euler-Maruyama, Milstein or exact scheme.
+ *   devices cpu, gpu, modes identical, fast
+ *   value  S0                   number                 construct default null
+ *   value  mu                   number                 construct default null
+ *   value  sigma                number                 construct default null
+ *   value  T                    number                 construct default null
+ *   value  n_steps              number                 construct default null
+ *   value  n_paths              number                 construct default null
+ *   value  method               ignored                construct default "euler"
+ *   value  random_state         union                  construct default null
+ *   value  numeric_mode         mode                   fit_data  default null
+ *   value  device               device                 construct default null
+ *   output paths                data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_MCRISK_SIMULATE_OU "mcrisk.simulate_ou"
+/* mcrisk.simulate_ou: Paths of the Ornstein-Uhlenbeck process by the Euler-Maruyama, Milstein or exact scheme.
+ *   devices cpu, gpu, modes identical, fast
+ *   value  x0                   number                 construct default null
+ *   value  kappa                number                 construct default null
+ *   value  theta                number                 construct default null
+ *   value  sigma                number                 construct default null
+ *   value  T                    number                 construct default null
+ *   value  n_steps              number                 construct default null
+ *   value  n_paths              number                 construct default null
+ *   value  method               ignored                construct default "euler"
+ *   value  random_state         union                  construct default null
+ *   value  numeric_mode         mode                   fit_data  default null
+ *   value  device               device                 construct default null
+ *   output paths                data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_MCRISK_SIMULATE_HESTON "mcrisk.simulate_heston"
+/* mcrisk.simulate_heston: Paths of the Heston model (price and variance) by the Euler-Maruyama or Milstein scheme.
+ *   devices cpu, gpu, modes identical, fast
+ *   value  S0                   number                 construct default null
+ *   value  v0                   number                 construct default null
+ *   value  mu                   number                 construct default null
+ *   value  kappa                number                 construct default null
+ *   value  theta                number                 construct default null
+ *   value  xi                   number                 construct default null
+ *   value  rho                  number                 construct default null
+ *   value  T                    number                 construct default null
+ *   value  n_steps              number                 construct default null
+ *   value  n_paths              number                 construct default null
+ *   value  method               ignored                construct default "euler"
+ *   value  random_state         union                  construct default null
+ *   value  numeric_mode         mode                   fit_data  default null
+ *   value  device               device                 construct default null
+ *   output paths                data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_MCRISK_MC_EUROPEAN "mcrisk.mc_european"
+/* mcrisk.mc_european: The Monte Carlo price of a European option under geometric Brownian motion.
+ *   devices cpu, gpu, modes identical, fast; every output in the RESULT
+ *   value  flag                 ignored                construct default null
+ *   value  S                    number                 construct default null
+ *   value  K                    number                 construct default null
+ *   value  T                    number                 construct default null
+ *   value  r                    number                 construct default null
+ *   value  sigma                number                 construct default null
+ *   value  q                    number                 construct default 0.0
+ *   value  n_paths              number                 construct default 100000
+ *   value  antithetic           truthy                 construct default false
+ *   value  random_state         union                  construct default null
+ *   value  numeric_mode         mode                   fit_data  default null
+ *   value  device               device                 construct default null
+ *   output price                data   F64 []
+ *   output stderr               data   F64 []
+ *   output n_paths              data   I64 []
+ */
+
+#define MOJOLEARN_FN_MCRISK_MC_ASIAN "mcrisk.mc_asian"
+/* mcrisk.mc_asian: The Monte Carlo price of an Asian option (arithmetic or geometric average) under geometric Brownian motion.
+ *   devices cpu, gpu, modes identical, fast; every output in the RESULT
+ *   value  flag                 ignored                construct default null
+ *   value  S                    number                 construct default null
+ *   value  K                    number                 construct default null
+ *   value  T                    number                 construct default null
+ *   value  r                    number                 construct default null
+ *   value  sigma                number                 construct default null
+ *   value  q                    number                 construct default 0.0
+ *   value  average              ignored                construct default "arithmetic"
+ *   value  n_steps              number                 construct default 252
+ *   value  n_paths              number                 construct default 100000
+ *   value  antithetic           truthy                 construct default false
+ *   value  random_state         union                  construct default null
+ *   value  numeric_mode         mode                   fit_data  default null
+ *   value  device               device                 construct default null
+ *   output price                data   F64 []
+ *   output stderr               data   F64 []
+ *   output n_paths              data   I64 []
+ */
+
+#define MOJOLEARN_FN_MCRISK_MC_BARRIER "mcrisk.mc_barrier"
+/* mcrisk.mc_barrier: The Monte Carlo price of a barrier option (up/down, in/out, with a rebate) under geometric Brownian motion.
+ *   devices cpu, gpu, modes identical, fast; every output in the RESULT
+ *   value  flag                 ignored                construct default null
+ *   value  S                    number                 construct default null
+ *   value  K                    number                 construct default null
+ *   value  T                    number                 construct default null
+ *   value  r                    number                 construct default null
+ *   value  sigma                number                 construct default null
+ *   value  barrier              number                 construct default null
+ *   value  barrier_type         ignored                construct default null
+ *   value  q                    number                 construct default 0.0
+ *   value  rebate               number                 construct default 0.0
+ *   value  n_steps              number                 construct default 252
+ *   value  n_paths              number                 construct default 100000
+ *   value  antithetic           truthy                 construct default false
+ *   value  random_state         union                  construct default null
+ *   value  numeric_mode         mode                   fit_data  default null
+ *   value  device               device                 construct default null
+ *   output price                data   F64 []
+ *   output stderr               data   F64 []
+ *   output n_paths              data   I64 []
+ */
+
+#define MOJOLEARN_FN_MCRISK_MC_AMERICAN "mcrisk.mc_american"
+/* mcrisk.mc_american: The price of an American option by least-squares Monte Carlo (Longstaff-Schwartz) under geometric Brownian motion.
+ *   devices cpu, gpu, modes identical, fast; every output in the RESULT
+ *   value  flag                 ignored                construct default null
+ *   value  S                    number                 construct default null
+ *   value  K                    number                 construct default null
+ *   value  T                    number                 construct default null
+ *   value  r                    number                 construct default null
+ *   value  sigma                number                 construct default null
+ *   value  q                    number                 construct default 0.0
+ *   value  n_steps              number                 construct default 50
+ *   value  n_paths              number                 construct default 100000
+ *   value  antithetic           truthy                 construct default false
+ *   value  random_state         union                  construct default null
+ *   value  numeric_mode         mode                   fit_data  default null
+ *   value  device               device                 construct default null
+ *   output price                data   F64 []
+ *   output stderr               data   F64 []
+ *   output n_paths              data   I64 []
+ */
+
+#define MOJOLEARN_FN_MCRISK_VAR_ES "mcrisk.var_es"
+/* mcrisk.var_es: Historical value at risk and expected shortfall of a P&L sample (the k = max(1, floor(n (1 - confidence))) worst scenarios).
+ *   devices cpu, gpu, modes identical, fast; every output in the RESULT
+ *   array  pnl                  data       F32 [...]
+ *   value  confidence           number                 construct default 0.99
+ *   value  numeric_mode         mode                   fit_data  default null
+ *   value  device               device                 construct default null
+ *   output value_at_risk        data   F32 [...]
+ *   output expected_shortfall   data   F32 [...]
+ *   output k                    data   I64 []
+ */
+
+#define MOJOLEARN_FN_MCRISK_VALUE_AT_RISK "mcrisk.value_at_risk"
+/* mcrisk.value_at_risk: Historical value at risk of a P&L sample (see var_es).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  pnl                  data       F32 [...]
+ *   value  confidence           number                 construct default 0.99
+ *   value  numeric_mode         mode                   fit_data  default null
+ *   value  device               device                 construct default null
+ *   output value_at_risk        data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_MCRISK_EXPECTED_SHORTFALL "mcrisk.expected_shortfall"
+/* mcrisk.expected_shortfall: Historical expected shortfall of a P&L sample (see var_es).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  pnl                  data       F32 [...]
+ *   value  confidence           number                 construct default 0.99
+ *   value  numeric_mode         mode                   fit_data  default null
+ *   value  device               device                 construct default null
+ *   output expected_shortfall   data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_MCRISK_MONTE_CARLO_VAR "mcrisk.monte_carlo_var"
+/* mcrisk.monte_carlo_var: Monte Carlo value at risk and expected shortfall of a linear portfolio of normal or Student t risk factors.
+ *   devices cpu, gpu, modes identical, fast; every output in the RESULT
+ *   array  weights              data       F32 [...]
+ *   array  mean                 data       F32 [...]
+ *   array  cov                  data       F32 [...]
+ *   value  confidence           number                 construct default 0.99
+ *   value  n_scenarios          number                 construct default 100000
+ *   value  distribution         ignored                construct default "normal"
+ *   value  df                   number                 construct default null
+ *   value  random_state         union                  construct default null
+ *   value  return_pnl           truthy                 construct default false
+ *   value  numeric_mode         mode                   fit_data  default null
+ *   value  device               device                 construct default null
+ *   output value_at_risk        data   F64 []
+ *   output expected_shortfall   data   F64 []
+ *   output k                    data   I64 []
+ *   output pnl                  data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_MCRISK_STRESS_TEST "mcrisk.stress_test"
+/* mcrisk.stress_test: The P&L of each stress scenario: scenarios @ positions, summed in the order of the risk factors.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  positions            data       F32 [...]
+ *   array  scenarios            data       F32 [...]
+ *   value  numeric_mode         mode                   fit_data  default null
+ *   value  device               device                 construct default null
+ *   output pnl                  data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_MEDIMG_COMPUTE_DICE "medimg.compute_dice"
+/* medimg.compute_dice: Dice coefficient per batch item and class of one-hot segmentations (monai.metrics.compute_dice).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  y_pred               y_pred     F32 [...]
+ *   array  y                    y_true     F32 [...]
+ *   value  include_background   truthy                 fit       default true
+ *   value  ignore_empty         truthy                 fit       default true
+ *   value  num_classes          ignored                construct default null
+ *   value  numeric_mode         mode                   fit_data  default null
+ *   value  device               device                 construct default null
+ *   output out                  data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_MEDIMG_COMPUTE_IOU "medimg.compute_iou"
+/* medimg.compute_iou: Intersection over union per batch item and class (monai.metrics.compute_iou).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  y_pred               y_pred     F32 [...]
+ *   array  y                    y_true     F32 [...]
+ *   value  include_background   truthy                 fit       default true
+ *   value  ignore_empty         truthy                 fit       default true
+ *   value  numeric_mode         mode                   fit_data  default null
+ *   value  device               device                 construct default null
+ *   output out                  data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_MEDIMG_GET_CONFUSION_MATRIX "medimg.get_confusion_matrix"
+/* medimg.get_confusion_matrix: Per batch item and class [tp, fp, tn, fn] counts of one-hot segmentations (monai.metrics.get_confusion_matrix).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  y_pred               y_pred     F32 [...]
+ *   array  y                    y_true     F32 [...]
+ *   value  include_background   truthy                 fit       default true
+ *   value  numeric_mode         mode                   fit_data  default null
+ *   value  device               device                 construct default null
+ *   output out                  data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_MEDIMG_COMPUTE_CONFUSION_MATRIX_METRIC "medimg.compute_confusion_matrix_metric"
+/* medimg.compute_confusion_matrix_metric: A rate of a confusion matrix whose last axis is [tp, fp, tn, fn] (monai.metrics.compute_confusion_matrix_metric).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  confusion_matrix     counts     F32 [...]
+ *   value  metric_name          ignored                construct default null
+ *   value  numeric_mode         mode                   fit_data  default null
+ *   value  device               device                 construct default null
+ *   output out                  data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_MEDIMG_COMPUTE_VOLUME_SIMILARITY "medimg.compute_volume_similarity"
+/* medimg.compute_volume_similarity: Volume similarity per batch item and class (SimpleITK LabelOverlapMeasuresImageFilter's VolumeSimilarity, y_pred the source).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  y_pred               y_pred     F32 [...]
+ *   array  y                    y_true     F32 [...]
+ *   value  include_background   truthy                 fit       default true
+ *   value  numeric_mode         mode                   fit_data  default null
+ *   value  device               device                 construct default null
+ *   output out                  data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_MEDIMG_COMPUTE_HAUSDORFF_DISTANCE "medimg.compute_hausdorff_distance"
+/* medimg.compute_hausdorff_distance: Hausdorff distance between the surfaces of prediction and ground truth (monai.metrics.compute_hausdorff_distance).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  y_pred               y_pred     F32 [...]
+ *   array  y                    y_true     F32 [...]
+ *   value  include_background   truthy                 fit       default false
+ *   value  distance_metric      enum                   fit       default "euclidean"
+ *   value  percentile           union                  fit       default null
+ *   value  directed             truthy                 fit       default false
+ *   value  spacing              union                  fit_x     default null
+ *   value  numeric_mode         mode                   fit_data  default null
+ *   value  device               device                 construct default null
+ *   output out                  data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_MEDIMG_COMPUTE_AVERAGE_SURFACE_DISTANCE "medimg.compute_average_surface_distance"
+/* medimg.compute_average_surface_distance: Average surface distance from the prediction to the ground truth (monai.metrics.compute_average_surface_distance).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  y_pred               y_pred     F32 [...]
+ *   array  y                    y_true     F32 [...]
+ *   value  include_background   truthy                 fit       default false
+ *   value  symmetric            truthy                 fit       default false
+ *   value  distance_metric      enum                   fit       default "euclidean"
+ *   value  spacing              union                  fit_x     default null
+ *   value  numeric_mode         mode                   fit_data  default null
+ *   value  device               device                 construct default null
+ *   output out                  data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_MEDIMG_LABEL "medimg.label"
+/* medimg.label: Connected-component labelling (skimage.measure.label): int64 labels and the number of components.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  label_image          image      F32 [...]
+ *   value  background           union                  fit_x     default null
+ *   value  return_num           truthy                 fit_x     default false
+ *   value  connectivity         union                  fit_x     default null
+ *   value  numeric_mode         mode                   fit_data  default null
+ *   value  device               device                 construct default null
+ *   output labels               data   I64 [...]
+ *   output num                  data   I64 [...]
+ */
+
+#define MOJOLEARN_FN_MEDIMG_REGION_SIZES "medimg.region_sizes"
+/* medimg.region_sizes: The voxel count of every label 0 .. max of a label image.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  label_image          image      F32 [...]
+ *   value  numeric_mode         mode                   fit_data  default null
+ *   value  device               device                 construct default null
+ *   output out                  data   I64 [...]
+ */
+
+#define MOJOLEARN_FN_MEDIMG_GET_LARGEST_CONNECTED_COMPONENT_MASK "medimg.get_largest_connected_component_mask"
+/* medimg.get_largest_connected_component_mask: The mask of the largest connected component(s) (monai get_largest_connected_component_mask).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  img                  image      F32 [...]
+ *   value  connectivity         union                  fit_x     default null
+ *   value  num_components       number                 fit_x     default 1
+ *   value  numeric_mode         mode                   fit_data  default null
+ *   value  device               device                 construct default null
+ *   output out                  data   U8 [...]
+ */
+
+#define MOJOLEARN_FN_MEDIMG_BINARY_FILL_HOLES "medimg.binary_fill_holes"
+/* medimg.binary_fill_holes: Fill the holes of a binary image (scipy.ndimage.binary_fill_holes).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  input                image      F32 [...]
+ *   array  structure            structure  F32 [...] (optional)
+ *   value  output               ignored                fit_x     default null
+ *   value  origin               union                  fit_x     default 0
+ *   value  numeric_mode         mode                   fit_data  default null
+ *   value  device               device                 construct default null
+ *   output out                  data   U8 [...]
+ */
+
+#define MOJOLEARN_FN_MEDIMG_BINARY_EROSION "medimg.binary_erosion"
+/* medimg.binary_erosion: Binary erosion (scipy.ndimage.binary_erosion).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  input                image      F32 [...]
+ *   array  structure            structure  F32 [...] (optional)
+ *   value  iterations           number                 fit_x     default 1
+ *   value  mask                 ignored                fit_x     default null
+ *   value  output               ignored                fit_x     default null
+ *   value  border_value         truthy                 fit_x     default 0
+ *   value  origin               union                  fit_x     default 0
+ *   value  brute_force          truthy                 fit_x     default false
+ *   value  numeric_mode         mode                   fit_data  default null
+ *   value  device               device                 construct default null
+ *   output out                  data   U8 [...]
+ */
+
+#define MOJOLEARN_FN_MEDIMG_BINARY_DILATION "medimg.binary_dilation"
+/* medimg.binary_dilation: Binary dilation (scipy.ndimage.binary_dilation).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  input                image      F32 [...]
+ *   array  structure            structure  F32 [...] (optional)
+ *   value  iterations           number                 fit_x     default 1
+ *   value  mask                 ignored                fit_x     default null
+ *   value  output               ignored                fit_x     default null
+ *   value  border_value         truthy                 fit_x     default 0
+ *   value  origin               union                  fit_x     default 0
+ *   value  brute_force          truthy                 fit_x     default false
+ *   value  numeric_mode         mode                   fit_data  default null
+ *   value  device               device                 construct default null
+ *   output out                  data   U8 [...]
+ */
+
+#define MOJOLEARN_FN_MEDIMG_BINARY_OPENING "medimg.binary_opening"
+/* medimg.binary_opening: Binary opening (scipy.ndimage.binary_opening): iterations erosions, then as many dilations.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  input                image      F32 [...]
+ *   array  structure            structure  F32 [...] (optional)
+ *   value  iterations           number                 fit_x     default 1
+ *   value  output               ignored                fit_x     default null
+ *   value  origin               union                  fit_x     default 0
+ *   value  mask                 ignored                fit_x     default null
+ *   value  border_value         truthy                 fit_x     default 0
+ *   value  brute_force          truthy                 fit_x     default false
+ *   value  numeric_mode         mode                   fit_data  default null
+ *   value  device               device                 construct default null
+ *   output out                  data   U8 [...]
+ */
+
+#define MOJOLEARN_FN_MEDIMG_BINARY_CLOSING "medimg.binary_closing"
+/* medimg.binary_closing: Binary closing (scipy.ndimage.binary_closing): iterations dilations, then as many erosions.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  input                image      F32 [...]
+ *   array  structure            structure  F32 [...] (optional)
+ *   value  iterations           number                 fit_x     default 1
+ *   value  output               ignored                fit_x     default null
+ *   value  origin               union                  fit_x     default 0
+ *   value  mask                 ignored                fit_x     default null
+ *   value  border_value         truthy                 fit_x     default 0
+ *   value  brute_force          truthy                 fit_x     default false
+ *   value  numeric_mode         mode                   fit_data  default null
+ *   value  device               device                 construct default null
+ *   output out                  data   U8 [...]
+ */
+
+#define MOJOLEARN_FN_MEDIMG_REGISTER_RIGID "medimg.register_rigid"
+/* medimg.register_rigid: Rigid registration: the rotation and translation that best map fixed onto moving (multi-resolution gradient descent).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  fixed                image      F32 [...]
+ *   array  moving               image      F32 [...]
+ *   value  metric               enum                   fit_x     default "mean_squares"
+ *   value  learning_rate        number                 fit_x     default 1.0
+ *   value  number_of_iterations number                 fit_x     default 100
+ *   value  shrink_factors       int_list               fit_x     default [4, 2, 1]
+ *   value  smoothing_sigmas     number_list            fit_x     default [2.0, 1.0, 0.0]
+ *   value  numeric_mode         mode                   fit_data  default null
+ *   value  device               device                 construct default null
+ *   output matrix               data   F32 [...]
+ *   output offset               data   F32 [...]
+ *   output metric_values        data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_MEDIMG_REGISTER_AFFINE "medimg.register_affine"
+/* medimg.register_affine: Affine registration: the matrix and translation that best map fixed onto moving.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  fixed                image      F32 [...]
+ *   array  moving               image      F32 [...]
+ *   value  metric               enum                   fit_x     default "mean_squares"
+ *   value  learning_rate        number                 fit_x     default 1.0
+ *   value  number_of_iterations number                 fit_x     default 100
+ *   value  shrink_factors       int_list               fit_x     default [4, 2, 1]
+ *   value  smoothing_sigmas     number_list            fit_x     default [2.0, 1.0, 0.0]
+ *   value  numeric_mode         mode                   fit_data  default null
+ *   value  device               device                 construct default null
+ *   output matrix               data   F32 [...]
+ *   output offset               data   F32 [...]
+ *   output metric_values        data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_MEDIMG_DEMONS_REGISTRATION "medimg.demons_registration"
+/* medimg.demons_registration: Deformable registration by Thirion's demons (SimpleITK DemonsRegistrationFilter): the displacement field.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  fixed                image      F32 [...]
+ *   array  moving               image      F32 [...]
+ *   array  initial_displacement_field field      F32 [...] (optional)
+ *   value  number_of_iterations number                 fit_x     default 50
+ *   value  standard_deviations  number_list            fit_x     default 1.0
+ *   value  numeric_mode         mode                   fit_data  default null
+ *   value  device               device                 construct default null
+ *   output out                  data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_MEDIMG_AFFINE_TRANSFORM "medimg.affine_transform"
+/* medimg.affine_transform: Apply an affine transform (scipy.ndimage.affine_transform): output voxel o reads the input at matrix @ o + offset.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  input                image      F32 [...]
+ *   array  matrix               transform  F32 [...]
+ *   value  offset               union                  fit_x     default 0.0
+ *   value  output_shape         int_list               fit_x     default null
+ *   value  output               ignored                fit_x     default null
+ *   value  order                number                 fit_x     default 3
+ *   value  mode                 enum                   fit_x     default "constant"
+ *   value  cval                 number                 fit_x     default 0.0
+ *   value  prefilter            truthy                 fit_x     default true
+ *   value  numeric_mode         mode                   fit_data  default null
+ *   value  device               device                 construct default null
+ *   output out                  data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_MEDIMG_WARP "medimg.warp"
+/* medimg.warp: Resample an image along a displacement field (output voxel o reads the image at o + field[:, o]).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  image                image      F32 [...]
+ *   array  displacement_field   field      F32 [...]
+ *   value  order                number                 fit_x     default 1
+ *   value  mode                 enum                   fit_x     default "constant"
+ *   value  cval                 number                 fit_x     default 0.0
+ *   value  prefilter            truthy                 fit_x     default true
+ *   value  numeric_mode         mode                   fit_data  default null
+ *   value  device               device                 construct default null
+ *   output out                  data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_MEDIMG_COMPOSE_DISPLACEMENT_FIELDS "medimg.compose_displacement_fields"
+/* medimg.compose_displacement_fields: Compose two displacement fields: first, then second.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  first                field      F32 [...]
+ *   array  second               field      F32 [...]
+ *   value  numeric_mode         mode                   fit_data  default null
+ *   value  device               device                 construct default null
+ *   output out                  data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_METRICS_R2_SCORE "metrics.r2_score"
+/* metrics.r2_score: Coefficient of determination (R^2), computed in float32 (scikit-learn's r2_score).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  y_true               y_true     F32 [n] or [n,d]
+ *   array  y_pred               y_pred     F32 [np] or [np,dp]
+ *   array  sample_weight        weights    F32 [n] (optional)
+ *   value  multioutput          union                  fit_data  default "uniform_average"
+ *   value  force_finite         truthy                 fit_data  default true
+ *   value  numeric_mode         mode                   fit_data  default null
+ *   value  device               device                 construct default null
+ *   output score                data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_METRICS_MEAN_SQUARED_ERROR "metrics.mean_squared_error"
+/* metrics.mean_squared_error: Mean squared error, computed in float32 (scikit-learn's mean_squared_error).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  y_true               y_true     F32 [n] or [n,d]
+ *   array  y_pred               y_pred     F32 [np] or [np,dp]
+ *   array  sample_weight        weights    F32 [n] (optional)
+ *   value  multioutput          union                  fit_data  default "uniform_average"
+ *   value  numeric_mode         mode                   fit_data  default null
+ *   value  device               device                 construct default null
+ *   output loss                 data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_METRICS_MEAN_ABSOLUTE_ERROR "metrics.mean_absolute_error"
+/* metrics.mean_absolute_error: Mean absolute error, computed in float32 (scikit-learn's mean_absolute_error).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  y_true               y_true     F32 [n] or [n,d]
+ *   array  y_pred               y_pred     F32 [np] or [np,dp]
+ *   array  sample_weight        weights    F32 [n] (optional)
+ *   value  multioutput          union                  fit_data  default "uniform_average"
+ *   value  numeric_mode         mode                   fit_data  default null
+ *   value  device               device                 construct default null
+ *   output loss                 data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_METRICS_ROOT_MEAN_SQUARED_ERROR "metrics.root_mean_squared_error"
+/* metrics.root_mean_squared_error: Root mean squared error, computed in float32 (scikit-learn's root_mean_squared_error).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  y_true               y_true     F32 [n] or [n,d]
+ *   array  y_pred               y_pred     F32 [np] or [np,dp]
+ *   array  sample_weight        weights    F32 [n] (optional)
+ *   value  multioutput          union                  fit_data  default "uniform_average"
+ *   value  numeric_mode         mode                   fit_data  default null
+ *   value  device               device                 construct default null
+ *   output loss                 data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_METRICS_MEAN_SQUARED_LOG_ERROR "metrics.mean_squared_log_error"
+/* metrics.mean_squared_log_error: Mean squared logarithmic error (scikit-learn's mean_squared_log_error); values <= -1 are refused.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  y_true               y_true     F32 [n] or [n,d]
+ *   array  y_pred               y_pred     F32 [n] or [n,d]
+ *   array  sample_weight        weights    F32 [n] (optional)
+ *   value  multioutput          union                  fit_data  default "uniform_average"
+ *   value  numeric_mode         mode                   fit_data  default null
+ *   value  device               device                 construct default null
+ *   output loss                 scalar F64 
+ *   output losses               array  F64 [d]
+ */
+
+#define MOJOLEARN_FN_METRICS_ROOT_MEAN_SQUARED_LOG_ERROR "metrics.root_mean_squared_log_error"
+/* metrics.root_mean_squared_log_error: Root mean squared logarithmic error (scikit-learn's root_mean_squared_log_error).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  y_true               y_true     F32 [n] or [n,d]
+ *   array  y_pred               y_pred     F32 [n] or [n,d]
+ *   array  sample_weight        weights    F32 [n] (optional)
+ *   value  multioutput          union                  fit_data  default "uniform_average"
+ *   value  numeric_mode         mode                   fit_data  default null
+ *   value  device               device                 construct default null
+ *   output loss                 scalar F64 
+ *   output losses               array  F64 [d]
+ */
+
+#define MOJOLEARN_FN_METRICS_MEAN_ABSOLUTE_PERCENTAGE_ERROR "metrics.mean_absolute_percentage_error"
+/* metrics.mean_absolute_percentage_error: Mean absolute percentage error (scikit-learn's mean_absolute_percentage_error).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  y_true               y_true     F32 [n] or [n,d]
+ *   array  y_pred               y_pred     F32 [n] or [n,d]
+ *   array  sample_weight        weights    F32 [n] (optional)
+ *   value  multioutput          union                  fit_data  default "uniform_average"
+ *   value  numeric_mode         mode                   fit_data  default null
+ *   value  device               device                 construct default null
+ *   output loss                 scalar F64 
+ *   output losses               array  F64 [d]
+ */
+
+#define MOJOLEARN_FN_METRICS_MEDIAN_ABSOLUTE_ERROR "metrics.median_absolute_error"
+/* metrics.median_absolute_error: Median absolute error per output (scikit-learn's median_absolute_error).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  y_true               y_true     F32 [n] or [n,d]
+ *   array  y_pred               y_pred     F32 [n] or [n,d]
+ *   array  sample_weight        weights    F32 [n] (optional)
+ *   value  multioutput          union                  fit_data  default "uniform_average"
+ *   value  numeric_mode         mode                   fit_data  default null
+ *   value  device               device                 construct default null
+ *   output loss                 scalar F64 
+ *   output losses               array  F64 [d]
+ */
+
+#define MOJOLEARN_FN_METRICS_EXPLAINED_VARIANCE_SCORE "metrics.explained_variance_score"
+/* metrics.explained_variance_score: Explained variance, 1 - Var(y - p) / Var(y) (scikit-learn's explained_variance_score).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  y_true               y_true     F32 [n] or [n,d]
+ *   array  y_pred               y_pred     F32 [n] or [n,d]
+ *   array  sample_weight        weights    F32 [n] (optional)
+ *   value  multioutput          union                  fit_data  default "uniform_average"
+ *   value  force_finite         truthy                 fit_data  default true
+ *   value  numeric_mode         mode                   fit_data  default null
+ *   value  device               device                 construct default null
+ *   output score                scalar F64 
+ *   output scores               array  F64 [d]
+ */
+
+#define MOJOLEARN_FN_METRICS_MAX_ERROR "metrics.max_error"
+/* metrics.max_error: The largest absolute residual (scikit-learn's max_error; one output).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  y_true               y_true     F32 [n] or [n,d]
+ *   array  y_pred               y_pred     F32 [n] or [n,d]
+ *   value  numeric_mode         mode                   fit_data  default null
+ *   value  device               device                 construct default null
+ *   output loss                 scalar F64 
+ */
+
+#define MOJOLEARN_FN_METRICS_MEAN_POISSON_DEVIANCE "metrics.mean_poisson_deviance"
+/* metrics.mean_poisson_deviance: Mean Poisson deviance, the Tweedie deviance at power 1 (scikit-learn's mean_poisson_deviance).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  y_true               y_true     F32 [n] or [n,d]
+ *   array  y_pred               y_pred     F32 [n] or [n,d]
+ *   array  sample_weight        weights    F32 [n] (optional)
+ *   value  numeric_mode         mode                   fit_data  default null
+ *   value  device               device                 construct default null
+ *   output loss                 scalar F64 
+ */
+
+#define MOJOLEARN_FN_METRICS_MEAN_GAMMA_DEVIANCE "metrics.mean_gamma_deviance"
+/* metrics.mean_gamma_deviance: Mean Gamma deviance, the Tweedie deviance at power 2 (scikit-learn's mean_gamma_deviance).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  y_true               y_true     F32 [n] or [n,d]
+ *   array  y_pred               y_pred     F32 [n] or [n,d]
+ *   array  sample_weight        weights    F32 [n] (optional)
+ *   value  numeric_mode         mode                   fit_data  default null
+ *   value  device               device                 construct default null
+ *   output loss                 scalar F64 
+ */
+
+#define MOJOLEARN_FN_METRICS_D2_ABSOLUTE_ERROR_SCORE "metrics.d2_absolute_error_score"
+/* metrics.d2_absolute_error_score: D^2 of the absolute error, d2_pinball_score at alpha 0.5 (scikit-learn's d2_absolute_error_score).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  y_true               y_true     F32 [n] or [n,d]
+ *   array  y_pred               y_pred     F32 [n] or [n,d]
+ *   array  sample_weight        weights    F32 [n] (optional)
+ *   value  multioutput          union                  fit_data  default "uniform_average"
+ *   value  numeric_mode         mode                   fit_data  default null
+ *   value  device               device                 construct default null
+ *   output score                scalar F64 
+ *   output scores               array  F64 [d]
+ *   output warning              scalar I64 
+ */
+
+#define MOJOLEARN_FN_METRICS_MEAN_PINBALL_LOSS "metrics.mean_pinball_loss"
+/* metrics.mean_pinball_loss: Mean pinball (quantile) loss at alpha (scikit-learn's mean_pinball_loss; alpha rounded to float32).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  y_true               y_true     F32 [n] or [n,d]
+ *   array  y_pred               y_pred     F32 [n] or [n,d]
+ *   array  sample_weight        weights    F32 [n] (optional)
+ *   value  alpha                number                 fit       default 0.5
+ *   value  multioutput          union                  fit_data  default "uniform_average"
+ *   value  numeric_mode         mode                   fit_data  default null
+ *   value  device               device                 construct default null
+ *   output loss                 scalar F64 
+ *   output losses               array  F64 [d]
+ */
+
+#define MOJOLEARN_FN_METRICS_MEAN_TWEEDIE_DEVIANCE "metrics.mean_tweedie_deviance"
+/* metrics.mean_tweedie_deviance: Mean Tweedie deviance at a power (scikit-learn's mean_tweedie_deviance; one output; power rounded to float32).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  y_true               y_true     F32 [n] or [n,d]
+ *   array  y_pred               y_pred     F32 [n] or [n,d]
+ *   array  sample_weight        weights    F32 [n] (optional)
+ *   value  power                union                  fit       default 0
+ *   value  numeric_mode         mode                   fit_data  default null
+ *   value  device               device                 construct default null
+ *   output loss                 scalar F64 
+ */
+
+#define MOJOLEARN_FN_METRICS_D2_TWEEDIE_SCORE "metrics.d2_tweedie_score"
+/* metrics.d2_tweedie_score: D^2 of the Tweedie deviance, 1 - dev(y, p) / dev(y, mean y) (scikit-learn's d2_tweedie_score; one output).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  y_true               y_true     F32 [n] or [n,d]
+ *   array  y_pred               y_pred     F32 [n] or [n,d]
+ *   array  sample_weight        weights    F32 [n] (optional)
+ *   value  power                union                  fit       default 0
+ *   value  numeric_mode         mode                   fit_data  default null
+ *   value  device               device                 construct default null
+ *   output score                scalar F64 
+ *   output warning              scalar I64 
+ */
+
+#define MOJOLEARN_FN_METRICS_D2_PINBALL_SCORE "metrics.d2_pinball_score"
+/* metrics.d2_pinball_score: D^2 of the pinball loss against y_true's alpha-quantile (scikit-learn's d2_pinball_score).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  y_true               y_true     F32 [n] or [n,d]
+ *   array  y_pred               y_pred     F32 [n] or [n,d]
+ *   array  sample_weight        weights    F32 [n] (optional)
+ *   value  alpha                number                 fit       default 0.5
+ *   value  multioutput          union                  fit_data  default "uniform_average"
+ *   value  numeric_mode         mode                   fit_data  default null
+ *   value  device               device                 construct default null
+ *   output score                scalar F64 
+ *   output scores               array  F64 [d]
+ *   output warning              scalar I64 
+ */
+
+#define MOJOLEARN_FN_METRICS_DCG_SCORE "metrics.dcg_score"
+/* metrics.dcg_score: Discounted cumulative gain (scikit-learn's dcg_score).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  y_true               relevance  F32 [n,c]
+ *   array  y_score              scores     F32 [n,c]
+ *   array  sample_weight        weights    F32 [n] (optional)
+ *   value  k                    number                 fit_data  default null
+ *   value  log_base             number                 fit_data  default 2
+ *   value  ignore_ties          truthy                 fit_data  default false
+ *   value  numeric_mode         mode                   fit_data  default null
+ *   value  device               device                 construct default null
+ *   output score                scalar F64 
+ */
+
+#define MOJOLEARN_FN_METRICS_NDCG_SCORE "metrics.ndcg_score"
+/* metrics.ndcg_score: Normalized discounted cumulative gain (scikit-learn's ndcg_score).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  y_true               relevance  F32 [n,c]
+ *   array  y_score              scores     F32 [n,c]
+ *   array  sample_weight        weights    F32 [n] (optional)
+ *   value  k                    number                 fit_data  default null
+ *   value  ignore_ties          truthy                 fit_data  default false
+ *   value  numeric_mode         mode                   fit_data  default null
+ *   value  device               device                 construct default null
+ *   output score                scalar F64 
+ */
+
+#define MOJOLEARN_FN_METRICS_COVERAGE_ERROR "metrics.coverage_error"
+/* metrics.coverage_error: Coverage error of a ranking of labels (scikit-learn's coverage_error).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  y_true               relevance  F32 [n,c]
+ *   array  y_score              scores     F32 [n,c]
+ *   array  sample_weight        weights    F32 [n] (optional)
+ *   value  numeric_mode         mode                   fit_data  default null
+ *   value  device               device                 construct default null
+ *   output score                scalar F64 
+ */
+
+#define MOJOLEARN_FN_METRICS_LABEL_RANKING_AVERAGE_PRECISION_SCORE "metrics.label_ranking_average_precision_score"
+/* metrics.label_ranking_average_precision_score: Label ranking average precision (scikit-learn's label_ranking_average_precision_score).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  y_true               relevance  F32 [n,c]
+ *   array  y_score              scores     F32 [n,c]
+ *   array  sample_weight        weights    F32 [n] (optional)
+ *   value  numeric_mode         mode                   fit_data  default null
+ *   value  device               device                 construct default null
+ *   output score                scalar F64 
+ */
+
+#define MOJOLEARN_FN_METRICS_LABEL_RANKING_LOSS "metrics.label_ranking_loss"
+/* metrics.label_ranking_loss: Label ranking loss (scikit-learn's label_ranking_loss).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  y_true               relevance  F32 [n,c]
+ *   array  y_score              scores     F32 [n,c]
+ *   array  sample_weight        weights    F32 [n] (optional)
+ *   value  numeric_mode         mode                   fit_data  default null
+ *   value  device               device                 construct default null
+ *   output score                scalar F64 
+ */
+
+#define MOJOLEARN_FN_METRICS_AUC "metrics.auc"
+/* metrics.auc: Area under a curve by the trapezoid rule (scikit-learn's auc); x must be monotonic.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  x                    x          F64 [n]
+ *   array  y                    y          F64 [n]
+ *   value  device               device                 construct default null
+ *   output area                 scalar F64 
+ */
+
+#define MOJOLEARN_FN_METRICS_ROC_CURVE "metrics.roc_curve"
+/* metrics.roc_curve: Receiver operating characteristic curve of a binary target (scikit-learn's roc_curve): fpr, tpr, thresholds (the first +inf).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  y_true               labels     labels [n] or [n,ct]
+ *   array  y_score              scores     F32 [n] or [n,c]
+ *   array  sample_weight        weights    F32 [n] (optional)
+ *   value  pos_label            union                  fit_xy    default null
+ *   value  drop_intermediate    truthy                 fit_data  default true
+ *   value  numeric_mode         mode                   fit_data  default null
+ *   value  device               device                 construct default null
+ *   output fpr                  data   F64 [...]
+ *   output tpr                  data   F64 [...]
+ *   output thresholds           data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_METRICS_DET_CURVE "metrics.det_curve"
+/* metrics.det_curve: Detection error tradeoff curve of a binary target (scikit-learn's det_curve): fpr, fnr, thresholds.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  y_true               labels     labels [n] or [n,ct]
+ *   array  y_score              scores     F32 [n] or [n,c]
+ *   array  sample_weight        weights    F32 [n] (optional)
+ *   value  pos_label            union                  fit_xy    default null
+ *   value  drop_intermediate    truthy                 fit_data  default false
+ *   value  numeric_mode         mode                   fit_data  default null
+ *   value  device               device                 construct default null
+ *   output fpr                  data   F64 
+ *   output fnr                  data   F64 
+ *   output thresholds           data   F64 
+ */
+
+#define MOJOLEARN_FN_METRICS_LOG_LOSS "metrics.log_loss"
+/* metrics.log_loss: Log loss (cross-entropy) of predicted probabilities (scikit-learn's log_loss for single-label targets).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  y_true               labels     labels [n] or [n,ct]
+ *   array  y_pred               probabilities F32 [np] or [np,c]
+ *   array  labels               labels     labels [m] or [m,lt] (optional)
+ *   array  sample_weight        weights    F32 [n] (optional)
+ *   value  normalize            truthy                 construct default true
+ *   value  numeric_mode         mode                   fit_data  default null
+ *   value  device               device                 construct default null
+ *   output loss                 scalar F64 
+ */
+
+#define MOJOLEARN_FN_METRICS_ACCURACY_SCORE "metrics.accuracy_score"
+/* metrics.accuracy_score: Fraction (or count) of correct labels (scikit-learn's accuracy_score).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  y_true               labels     labels [n] or [n,ct]
+ *   array  y_pred               labels     labels [np] or [np,cp]
+ *   array  sample_weight        weights    F32 [n] (optional)
+ *   value  normalize            truthy                 construct default true
+ *   value  numeric_mode         mode                   fit_data  default null
+ *   value  device               device                 construct default null
+ *   output score                data   entry [...]
+ */
+
+#define MOJOLEARN_FN_METRICS_CONFUSION_MATRIX "metrics.confusion_matrix"
+/* metrics.confusion_matrix: Confusion matrix of the true and predicted labels (scikit-learn's confusion_matrix).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  y_true               labels     labels [n] or [n,ct]
+ *   array  y_pred               labels     labels [np] or [np,cp]
+ *   array  labels               labels     labels [m] or [m,lt] (optional)
+ *   array  sample_weight        weights    F32 [n] (optional)
+ *   value  normalize            union                  fit       default null
+ *   value  numeric_mode         mode                   fit_data  default null
+ *   value  device               device                 construct default null
+ *   output matrix               data   entry [...]
+ */
+
+#define MOJOLEARN_FN_METRICS_PRECISION_SCORE "metrics.precision_score"
+/* metrics.precision_score: Precision (scikit-learn's precision_score).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  y_true               labels     labels [n] or [n,ct]
+ *   array  y_pred               labels     labels [np] or [np,cp]
+ *   array  labels               labels     labels [m] or [m,lt] (optional)
+ *   array  sample_weight        weights    F32 [n] (optional)
+ *   value  pos_label            union                  fit_xy    default 1
+ *   value  average              union                  construct default "binary"
+ *   value  zero_division        union                  construct default "warn"
+ *   value  numeric_mode         mode                   fit_data  default null
+ *   value  device               device                 construct default null
+ *   output score                data   entry [...]
+ */
+
+#define MOJOLEARN_FN_METRICS_RECALL_SCORE "metrics.recall_score"
+/* metrics.recall_score: Recall (scikit-learn's recall_score).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  y_true               labels     labels [n] or [n,ct]
+ *   array  y_pred               labels     labels [np] or [np,cp]
+ *   array  labels               labels     labels [m] or [m,lt] (optional)
+ *   array  sample_weight        weights    F32 [n] (optional)
+ *   value  pos_label            union                  fit_xy    default 1
+ *   value  average              union                  construct default "binary"
+ *   value  zero_division        union                  construct default "warn"
+ *   value  numeric_mode         mode                   fit_data  default null
+ *   value  device               device                 construct default null
+ *   output score                data   entry [...]
+ */
+
+#define MOJOLEARN_FN_METRICS_F1_SCORE "metrics.f1_score"
+/* metrics.f1_score: F1 score (scikit-learn's f1_score).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  y_true               labels     labels [n] or [n,ct]
+ *   array  y_pred               labels     labels [np] or [np,cp]
+ *   array  labels               labels     labels [m] or [m,lt] (optional)
+ *   array  sample_weight        weights    F32 [n] (optional)
+ *   value  pos_label            union                  fit_xy    default 1
+ *   value  average              union                  construct default "binary"
+ *   value  zero_division        union                  construct default "warn"
+ *   value  numeric_mode         mode                   fit_data  default null
+ *   value  device               device                 construct default null
+ *   output score                data   entry [...]
+ */
+
+#define MOJOLEARN_FN_METRICS_ROC_AUC_SCORE "metrics.roc_auc_score"
+/* metrics.roc_auc_score: Area under the ROC curve (scikit-learn's roc_auc_score).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  y_true               labels     labels [n] or [n,ct]
+ *   array  y_score              scores     F32 [ns] or [ns,c]
+ *   array  labels               labels     labels [m] or [m,lt] (optional)
+ *   array  sample_weight        weights    F32 [n] (optional)
+ *   value  average              union                  fit       default "macro"
+ *   value  max_fpr              union                  fit       default null
+ *   value  multi_class          union                  fit       default "raise"
+ *   value  numeric_mode         mode                   fit_data  default null
+ *   value  device               device                 construct default null
+ *   output score                data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_METRICS_PRECISION_RECALL_CURVE "metrics.precision_recall_curve"
+/* metrics.precision_recall_curve: Precision-recall pairs over thresholds (scikit-learn's precision_recall_curve).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  y_true               labels     labels [n] or [n,ct]
+ *   array  y_score              scores     F32 [ns] or [ns,c]
+ *   array  sample_weight        weights    F32 [n] (optional)
+ *   value  pos_label            union                  fit_xy    default null
+ *   value  drop_intermediate    truthy                 construct default false
+ *   value  numeric_mode         mode                   fit_data  default null
+ *   value  device               device                 construct default null
+ *   output precision            data   entry [...]
+ *   output recall               data   entry [...]
+ *   output thresholds           data   entry [...]
+ */
+
+#define MOJOLEARN_FN_METRICS_ADJUSTED_RAND_SCORE "metrics.adjusted_rand_score"
+/* metrics.adjusted_rand_score: Rand index adjusted for chance (scikit-learn's adjusted_rand_score).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  labels_true          labels     labels [n] or [n,ct]
+ *   array  labels_pred          labels     labels [n] or [n,cp]
+ *   value  device               device                 construct default null
+ *   output score                scalar F64 
+ */
+
+#define MOJOLEARN_FN_METRICS_COMPLETENESS_SCORE "metrics.completeness_score"
+/* metrics.completeness_score: Completeness of a clustering (scikit-learn's completeness_score).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  labels_true          labels     labels [n] or [n,ct]
+ *   array  labels_pred          labels     labels [n] or [n,cp]
+ *   value  device               device                 construct default null
+ *   output score                scalar F64 
+ */
+
+#define MOJOLEARN_FN_METRICS_ENTROPY "metrics.entropy"
+/* metrics.entropy: Entropy of a labeling (cuML's cluster entropy), in nats unless base is given.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  clustering           labels     labels [n] or [n,ct]
+ *   value  base                 union                  fit       default null
+ *   value  device               device                 construct default null
+ *   output score                scalar F64 
+ */
+
+#define MOJOLEARN_FN_METRICS_FOWLKES_MALLOWS_SCORE "metrics.fowlkes_mallows_score"
+/* metrics.fowlkes_mallows_score: Fowlkes-Mallows index (scikit-learn's fowlkes_mallows_score).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  labels_true          labels     labels [n] or [n,ct]
+ *   array  labels_pred          labels     labels [n] or [n,cp]
+ *   value  sparse               refuse_unless_default  construct default "deprecated"
+ *   value  device               device                 construct default null
+ *   output score                scalar F64 
+ */
+
+#define MOJOLEARN_FN_METRICS_HOMOGENEITY_COMPLETENESS_V_MEASURE "metrics.homogeneity_completeness_v_measure"
+/* metrics.homogeneity_completeness_v_measure: Homogeneity, completeness and V-measure in one pass (scikit-learn's homogeneity_completeness_v_measure).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  labels_true          labels     labels [n] or [n,ct]
+ *   array  labels_pred          labels     labels [n] or [n,cp]
+ *   value  beta                 number                 fit_data  default 1.0
+ *   value  device               device                 construct default null
+ *   output homogeneity          scalar F64 
+ *   output completeness         scalar F64 
+ *   output v_measure            scalar F64 
+ */
+
+#define MOJOLEARN_FN_METRICS_HOMOGENEITY_SCORE "metrics.homogeneity_score"
+/* metrics.homogeneity_score: Homogeneity of a clustering (scikit-learn's homogeneity_score).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  labels_true          labels     labels [n] or [n,ct]
+ *   array  labels_pred          labels     labels [n] or [n,cp]
+ *   value  device               device                 construct default null
+ *   output score                scalar F64 
+ */
+
+#define MOJOLEARN_FN_METRICS_KL_DIVERGENCE "metrics.kl_divergence"
+/* metrics.kl_divergence: Kullback-Leibler divergence sum p (log p - log q), in float32 (cuML's kl_divergence).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  P                    values     F32 [n] or [n,c1]
+ *   array  Q                    values     F32 [n] or [n,c2]
+ *   value  device               device                 construct default null
+ *   output score                scalar F64 
+ */
+
+#define MOJOLEARN_FN_METRICS_MUTUAL_INFO_SCORE "metrics.mutual_info_score"
+/* metrics.mutual_info_score: Mutual information of two labelings, in nats (scikit-learn's mutual_info_score).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  labels_true          labels     labels [n] or [n,ct]
+ *   array  labels_pred          labels     labels [n] or [n,cp]
+ *   value  contingency          refuse_unless_default  construct default null
+ *   value  device               device                 construct default null
+ *   output score                scalar F64 
+ */
+
+#define MOJOLEARN_FN_METRICS_RAND_SCORE "metrics.rand_score"
+/* metrics.rand_score: Rand index (scikit-learn's rand_score).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  labels_true          labels     labels [n] or [n,ct]
+ *   array  labels_pred          labels     labels [n] or [n,cp]
+ *   value  device               device                 construct default null
+ *   output score                scalar F64 
+ */
+
+#define MOJOLEARN_FN_METRICS_SILHOUETTE_SAMPLES "metrics.silhouette_samples"
+/* metrics.silhouette_samples: Silhouette coefficient of each sample (scikit-learn's silhouette_samples).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  X                    x          F32 [n,c]
+ *   array  labels               labels     labels [n] or [n,cp]
+ *   value  metric               union                  construct default "euclidean"
+ *   value  chunksize            union                  fit_data  default null
+ *   value  device               device                 construct default null
+ *   output samples              array  F32 [n]
+ */
+
+#define MOJOLEARN_FN_METRICS_SILHOUETTE_SCORE "metrics.silhouette_score"
+/* metrics.silhouette_score: Mean silhouette coefficient (scikit-learn's silhouette_score).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  X                    x          F32 [n,c]
+ *   array  labels               labels     labels [n] or [n,cp]
+ *   value  metric               union                  construct default "euclidean"
+ *   value  sample_size          refuse_unless_default  construct default null
+ *   value  random_state         refuse_unless_default  construct default null
+ *   value  chunksize            union                  fit_data  default null
+ *   value  device               device                 construct default null
+ *   output score                scalar F64 
+ */
+
+#define MOJOLEARN_FN_METRICS_TRUSTWORTHINESS "metrics.trustworthiness"
+/* metrics.trustworthiness: How well an embedding keeps the local neighbourhoods (scikit-learn's manifold trustworthiness).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  X                    x          F32 [n,c]
+ *   array  X_embedded           x          F32 [n,d]
+ *   value  n_neighbors          number                 fit_data  default 5
+ *   value  metric               union                  construct default "euclidean"
+ *   value  batch_size           number                 fit_data  default 512
+ *   value  device               device                 construct default null
+ *   output score                scalar F64 
+ */
+
+#define MOJOLEARN_FN_METRICS_V_MEASURE_SCORE "metrics.v_measure_score"
+/* metrics.v_measure_score: V-measure of a clustering (scikit-learn's v_measure_score).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  labels_true          labels     labels [n] or [n,ct]
+ *   array  labels_pred          labels     labels [n] or [n,cp]
+ *   value  beta                 number                 fit_data  default 1.0
+ *   value  device               device                 construct default null
+ *   output score                scalar F64 
+ */
+
+#define MOJOLEARN_FN_METRICS_BALANCED_ACCURACY_SCORE "metrics.balanced_accuracy_score"
+/* metrics.balanced_accuracy_score: Balanced accuracy (scikit-learn's balanced_accuracy_score).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  y_true               labels     labels [n] or [n,ct]
+ *   array  y_pred               labels     labels [np] or [np,cp]
+ *   array  sample_weight        weights    F32 [n] (optional)
+ *   value  adjusted             truthy                 construct default false
+ *   value  numeric_mode         mode                   fit_data  default null
+ *   value  device               device                 construct default null
+ *   output score                data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_METRICS_CLASS_LIKELIHOOD_RATIOS "metrics.class_likelihood_ratios"
+/* metrics.class_likelihood_ratios: Positive and negative likelihood ratios of a binary target (scikit-learn's class_likelihood_ratios).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  y_true               labels     labels [n] or [n,ct]
+ *   array  y_pred               labels     labels [np] or [np,cp]
+ *   array  labels               labels     labels [m] or [m,lt] (optional)
+ *   array  sample_weight        weights    F32 [n] (optional)
+ *   value  replace_undefined_by number                 fit_data  default "nan"
+ *   value  numeric_mode         mode                   fit_data  default null
+ *   value  device               device                 construct default null
+ *   output positive_likelihood_ratio data   F64 [...]
+ *   output negative_likelihood_ratio data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_METRICS_CLASSIFICATION_REPORT "metrics.classification_report"
+/* metrics.classification_report: Per-class precision, recall, F1 and support: the formatted text report (Python's default) or, with output_dict=True, the dict's values as named fields (scikit-learn's classification_report).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  y_true               labels     labels [n] or [n,ct]
+ *   array  y_pred               labels     labels [np] or [np,cp]
+ *   array  labels               labels     labels [m] or [m,lt] (optional)
+ *   array  target_names         labels     labels [t] or [t,tt] (optional)
+ *   array  sample_weight        weights    F32 [n] (optional)
+ *   value  digits               number                 construct default 2
+ *   value  output_dict          truthy                 construct default false
+ *   value  zero_division        union                  fit_data  default "warn"
+ *   value  numeric_mode         mode                   fit_data  default null
+ *   value  device               device                 construct default null
+ *   output report               data   TEXT [...]
+ *   output precision            data   F64 [...]
+ *   output recall               data   F64 [...]
+ *   output f1_score             data   F64 [...]
+ *   output support              data   entry [...]
+ *   output row_names            data   TEXT [...]
+ *   output accuracy             data   F64 [...]
+ *   output micro_avg            data   F64 [...]
+ *   output macro_avg            data   F64 [...]
+ *   output weighted_avg         data   F64 [...]
+ *   output support_total        data   entry [...]
+ */
+
+#define MOJOLEARN_FN_METRICS_COHEN_KAPPA_SCORE "metrics.cohen_kappa_score"
+/* metrics.cohen_kappa_score: Cohen's kappa of two annotators (scikit-learn's cohen_kappa_score).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  y1                   labels     labels [n] or [n,ct]
+ *   array  y2                   labels     labels [np] or [np,cp]
+ *   array  labels               labels     labels [m] or [m,lt] (optional)
+ *   array  sample_weight        weights    F32 [n] (optional)
+ *   value  weights              union                  construct default null
+ *   value  replace_undefined_by number                 fit_data  default "nan"
+ *   value  numeric_mode         mode                   fit_data  default null
+ *   value  device               device                 construct default null
+ *   output score                data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_METRICS_FBETA_SCORE "metrics.fbeta_score"
+/* metrics.fbeta_score: F-beta score (scikit-learn's fbeta_score).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  y_true               labels     labels [n] or [n,ct]
+ *   array  y_pred               labels     labels [np] or [np,cp]
+ *   array  labels               labels     labels [m] or [m,lt] (optional)
+ *   array  sample_weight        weights    F32 [n] (optional)
+ *   value  beta                 number                 construct default null
+ *   value  pos_label            union                  fit_xy    default 1
+ *   value  average              union                  fit       default "binary"
+ *   value  zero_division        union                  construct default "warn"
+ *   value  numeric_mode         mode                   fit_data  default null
+ *   value  device               device                 construct default null
+ *   output score                data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_METRICS_HAMMING_LOSS "metrics.hamming_loss"
+/* metrics.hamming_loss: Fraction of wrong labels (scikit-learn's hamming_loss).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  y_true               labels     labels [n] or [n,ct]
+ *   array  y_pred               labels     labels [np] or [np,cp]
+ *   array  sample_weight        weights    F32 [n] (optional)
+ *   value  numeric_mode         mode                   fit_data  default null
+ *   value  device               device                 construct default null
+ *   output loss                 scalar F64 
+ */
+
+#define MOJOLEARN_FN_METRICS_JACCARD_SCORE "metrics.jaccard_score"
+/* metrics.jaccard_score: Jaccard similarity coefficient (scikit-learn's jaccard_score).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  y_true               labels     labels [n] or [n,ct]
+ *   array  y_pred               labels     labels [np] or [np,cp]
+ *   array  labels               labels     labels [m] or [m,lt] (optional)
+ *   array  sample_weight        weights    F32 [n] (optional)
+ *   value  pos_label            union                  fit_xy    default 1
+ *   value  average              union                  fit       default "binary"
+ *   value  zero_division        union                  construct default "warn"
+ *   value  numeric_mode         mode                   fit_data  default null
+ *   value  device               device                 construct default null
+ *   output score                data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_METRICS_MATTHEWS_CORRCOEF "metrics.matthews_corrcoef"
+/* metrics.matthews_corrcoef: Matthews correlation coefficient (scikit-learn's matthews_corrcoef).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  y_true               labels     labels [n] or [n,ct]
+ *   array  y_pred               labels     labels [np] or [np,cp]
+ *   array  sample_weight        weights    F32 [n] (optional)
+ *   value  numeric_mode         mode                   fit_data  default null
+ *   value  device               device                 construct default null
+ *   output score                scalar F64 
+ */
+
+#define MOJOLEARN_FN_METRICS_MULTILABEL_CONFUSION_MATRIX "metrics.multilabel_confusion_matrix"
+/* metrics.multilabel_confusion_matrix: Per-label one-vs-rest 2 x 2 confusion matrices (scikit-learn's multilabel_confusion_matrix, 1-D targets).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  y_true               labels     labels [n] or [n,ct]
+ *   array  y_pred               labels     labels [np] or [np,cp]
+ *   array  sample_weight        weights    F32 [n] (optional)
+ *   array  labels               labels     labels [m] or [m,lt] (optional)
+ *   value  samplewise           truthy                 construct default false
+ *   value  numeric_mode         mode                   fit_data  default null
+ *   value  device               device                 construct default null
+ *   output matrix               data   entry [...]
+ */
+
+#define MOJOLEARN_FN_METRICS_PRECISION_RECALL_FSCORE_SUPPORT "metrics.precision_recall_fscore_support"
+/* metrics.precision_recall_fscore_support: Precision, recall, F-beta and support (scikit-learn's precision_recall_fscore_support).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  y_true               labels     labels [n] or [n,ct]
+ *   array  y_pred               labels     labels [np] or [np,cp]
+ *   array  labels               labels     labels [m] or [m,lt] (optional)
+ *   array  sample_weight        weights    F32 [n] (optional)
+ *   value  beta                 number                 construct default 1.0
+ *   value  pos_label            union                  fit_xy    default 1
+ *   value  average              union                  fit       default null
+ *   value  warn_for             union                  construct default null
+ *   value  zero_division        union                  construct default "warn"
+ *   value  numeric_mode         mode                   fit_data  default null
+ *   value  device               device                 construct default null
+ *   output precision            data   F64 [...]
+ *   output recall               data   F64 [...]
+ *   output fbeta_score          data   F64 [...]
+ *   output support              data   entry [...]
+ */
+
+#define MOJOLEARN_FN_METRICS_ZERO_ONE_LOSS "metrics.zero_one_loss"
+/* metrics.zero_one_loss: Fraction (or count) of misclassifications (scikit-learn's zero_one_loss).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  y_true               labels     labels [n] or [n,ct]
+ *   array  y_pred               labels     labels [np] or [np,cp]
+ *   array  sample_weight        weights    F32 [n] (optional)
+ *   value  normalize            truthy                 construct default true
+ *   value  numeric_mode         mode                   fit_data  default null
+ *   value  device               device                 construct default null
+ *   output loss                 data   entry [...]
+ */
+
+#define MOJOLEARN_FN_METRICS_AVERAGE_PRECISION_SCORE "metrics.average_precision_score"
+/* metrics.average_precision_score: Average precision from prediction scores (scikit-learn's average_precision_score).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  y_true               labels     labels [n] or [n,ct]
+ *   array  y_score              scores     F32 [n] or [n,c]
+ *   array  sample_weight        weights    F32 [n] (optional)
+ *   value  average              union                  construct default "macro"
+ *   value  pos_label            union                  fit_xy    default 1
+ *   value  numeric_mode         mode                   fit_data  default null
+ *   value  device               device                 construct default null
+ *   output score                data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_METRICS_TOP_K_ACCURACY_SCORE "metrics.top_k_accuracy_score"
+/* metrics.top_k_accuracy_score: Fraction of samples whose true label is among the k best scores (scikit-learn's top_k_accuracy_score).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  y_true               labels     labels [n] or [n,ct]
+ *   array  y_score              scores     F32 [n] or [n,c]
+ *   array  sample_weight        weights    F32 [n] (optional)
+ *   array  labels               labels     labels [m] or [m,lt] (optional)
+ *   value  k                    number                 construct default 2
+ *   value  normalize            truthy                 construct default true
+ *   value  numeric_mode         mode                   fit_data  default null
+ *   value  device               device                 construct default null
+ *   output score                data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_METRICS_BRIER_SCORE_LOSS "metrics.brier_score_loss"
+/* metrics.brier_score_loss: Brier score of probabilistic predictions (scikit-learn's brier_score_loss).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  y_true               labels     labels [n] or [n,ct]
+ *   array  y_proba              probabilities F32 [np] or [np,c]
+ *   array  sample_weight        weights    F32 [n] (optional)
+ *   array  labels               labels     labels [m] or [m,lt] (optional)
+ *   value  pos_label            union                  fit_xy    default null
+ *   value  scale_by_half        union                  construct default "auto"
+ *   value  numeric_mode         mode                   fit_data  default null
+ *   value  device               device                 construct default null
+ *   output loss                 scalar F64 
+ */
+
+#define MOJOLEARN_FN_METRICS_D2_BRIER_SCORE "metrics.d2_brier_score"
+/* metrics.d2_brier_score: D^2 of the Brier score (scikit-learn's d2_brier_score).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  y_true               labels     labels [n] or [n,ct]
+ *   array  y_proba              probabilities F32 [np] or [np,c]
+ *   array  sample_weight        weights    F32 [n] (optional)
+ *   array  labels               labels     labels [m] or [m,lt] (optional)
+ *   value  pos_label            union                  fit_xy    default null
+ *   value  numeric_mode         mode                   fit_data  default null
+ *   value  device               device                 construct default null
+ *   output score                data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_METRICS_D2_LOG_LOSS_SCORE "metrics.d2_log_loss_score"
+/* metrics.d2_log_loss_score: D^2 of the log loss (scikit-learn's d2_log_loss_score).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  y_true               labels     labels [n] or [n,ct]
+ *   array  y_proba              probabilities F32 [np] or [np,c] (optional)
+ *   array  sample_weight        weights    F32 [n] (optional)
+ *   array  labels               labels     labels [m] or [m,lt] (optional)
+ *   value  numeric_mode         mode                   fit_data  default null
+ *   value  device               device                 construct default null
+ *   output score                data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_METRICS_HINGE_LOSS "metrics.hinge_loss"
+/* metrics.hinge_loss: Average hinge loss of decision values (scikit-learn's hinge_loss).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  y_true               labels     labels [n] or [n,ct]
+ *   array  pred_decision        scores     F32 [n] or [n,c]
+ *   array  labels               labels     labels [m] or [m,lt] (optional)
+ *   array  sample_weight        weights    F32 [n] (optional)
+ *   value  numeric_mode         mode                   fit_data  default null
+ *   value  device               device                 construct default null
+ *   output loss                 scalar F64 
+ */
+
+#define MOJOLEARN_FN_METRICS_ADJUSTED_MUTUAL_INFO_SCORE "metrics.adjusted_mutual_info_score"
+/* metrics.adjusted_mutual_info_score: Mutual information adjusted for chance (scikit-learn's adjusted_mutual_info_score).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  labels_true          labels     labels [n] or [n,ct]
+ *   array  labels_pred          labels     labels [np] or [np,cp]
+ *   value  average_method       union                  construct default "arithmetic"
+ *   value  numeric_mode         mode                   fit_data  default null
+ *   value  device               device                 construct default null
+ *   output score                scalar F64 
+ */
+
+#define MOJOLEARN_FN_METRICS_CALINSKI_HARABASZ_SCORE "metrics.calinski_harabasz_score"
+/* metrics.calinski_harabasz_score: Calinski-Harabasz index of a clustering (scikit-learn's calinski_harabasz_score).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  X                    x          F32 [n,c]
+ *   array  labels               labels     labels [np] or [np,cp]
+ *   value  numeric_mode         mode                   fit_data  default null
+ *   value  device               device                 construct default null
+ *   output score                scalar F64 
+ */
+
+#define MOJOLEARN_FN_METRICS_CONTINGENCY_MATRIX "metrics.contingency_matrix"
+/* metrics.contingency_matrix: Contingency matrix of two labelings (scikit-learn's contingency_matrix, dense).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  labels_true          labels     labels [n] or [n,ct]
+ *   array  labels_pred          labels     labels [np] or [np,cp]
+ *   value  eps                  union                  fit_data  default null
+ *   value  sparse               truthy                 construct default false
+ *   value  dtype                union                  construct default "int64"
+ *   value  numeric_mode         mode                   fit_data  default null
+ *   value  device               device                 construct default null
+ *   output matrix               data   entry [...]
+ */
+
+#define MOJOLEARN_FN_METRICS_DAVIES_BOULDIN_SCORE "metrics.davies_bouldin_score"
+/* metrics.davies_bouldin_score: Davies-Bouldin index of a clustering (scikit-learn's davies_bouldin_score).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  X                    x          F32 [n,c]
+ *   array  labels               labels     labels [np] or [np,cp]
+ *   value  numeric_mode         mode                   fit_data  default null
+ *   value  device               device                 construct default null
+ *   output score                scalar F64 
+ */
+
+#define MOJOLEARN_FN_METRICS_NORMALIZED_MUTUAL_INFO_SCORE "metrics.normalized_mutual_info_score"
+/* metrics.normalized_mutual_info_score: Normalized mutual information (scikit-learn's normalized_mutual_info_score).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  labels_true          labels     labels [n] or [n,ct]
+ *   array  labels_pred          labels     labels [np] or [np,cp]
+ *   value  average_method       union                  construct default "arithmetic"
+ *   value  numeric_mode         mode                   fit_data  default null
+ *   value  device               device                 construct default null
+ *   output score                scalar F64 
+ */
+
+#define MOJOLEARN_FN_METRICS_PAIR_CONFUSION_MATRIX "metrics.pair_confusion_matrix"
+/* metrics.pair_confusion_matrix: Pair confusion matrix of two clusterings (scikit-learn's pair_confusion_matrix).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  labels_true          labels     labels [n] or [n,ct]
+ *   array  labels_pred          labels     labels [np] or [np,cp]
+ *   value  numeric_mode         mode                   fit_data  default null
+ *   value  device               device                 construct default null
+ *   output matrix               data   I64 [...]
+ */
+
+#define MOJOLEARN_FN_MODEL_SELECTION_SPLIT_DESCRIPTOR "model_selection.split_descriptor"
+/* model_selection.split_descriptor: Describe a cross-validation split so a run can be reproduced: digests of X, y, groups (arrival order) and the fold assignment, the fold sizes, and a digest of the whole descriptor.
+ *   devices cpu, gpu, modes identical, fast; takes estimator handles; every output in the RESULT
+ *   array  X                    x          F32/F64/I32/I64 [n,d]
+ *   array  y                    y          F32/F64/I32/I64 [n]
+ *   array  groups               labels     F32/F64/I32/I64 [n] (optional)
+ *   value  estimator            estimator              construct default null
+ *   value  cv                   cv                     construct default null
+ *   value  device               device                 construct default null
+ *   output schema               data   TEXT 
+ *   output n_rows               scalar I64 
+ *   output n_features           scalar I64 
+ *   output X_sha256             data   TEXT 
+ *   output y_sha256             data   TEXT 
+ *   output groups_sha256        data   TEXT 
+ *   output fold_assignment_sha256 data   TEXT 
+ *   output n_folds              scalar I64 
+ *   output fold_sizes           data   I64 
+ *   output sha256               data   TEXT 
+ */
+
+#define MOJOLEARN_FN_MODEL_SELECTION_DEFAULT_FOLDS "model_selection.default_folds"
+/* model_selection.default_folds: The folds cross_val_score and cross_validate use for an integer cv: unshuffled, stratified by class for a classifier, contiguous blocks of rows otherwise.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  y                    y          labels [n]
+ *   value  n_splits             number                 fit_x     default 5
+ *   value  classifier           truthy                 construct default false
+ *   value  device               device                 construct default null
+ *   output train                data   I64 
+ *   output train_ends           data   I64 
+ *   output test                 data   I64 
+ *   output test_ends            data   I64 
+ */
+
+#define MOJOLEARN_FN_MODEL_SELECTION_CHECK_CV "model_selection.check_cv"
+/* model_selection.check_cv: Turn a cv argument into a splitter: an int (None: 5) makes KFold, or StratifiedKFold for a classifier with discrete y; a splitter is returned as is.
+ *   devices cpu, gpu, modes identical, fast; every output in the RESULT
+ *   array  y                    y          F32/F64/I32/I64/labels [n] or [n,k] (optional)
+ *   value  cv                   cv                     construct default 5
+ *   value  classifier           truthy                 construct default false
+ *   value  shuffle              union                  construct default false
+ *   value  random_state         union                  construct default null
+ *   value  device               device                 construct default null
+ *   output cv                   scalar I64 
+ */
+
+#define MOJOLEARN_FN_MODEL_SELECTION_TRAIN_TEST_SPLIT "model_selection.train_test_split"
+/* model_selection.train_test_split: Split arrays into random train and test subsets: one ShuffleSplit draw, or StratifiedShuffleSplit with stratify; with shuffle=False the leading rows train.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  arrays               data       F32/F64/I32/I64 [n] or [n,d]
+ *   array  stratify             labels     F32/F64/I32/I64/labels [n] (optional)
+ *   value  test_size            union                  fit_x     default null
+ *   value  train_size           union                  fit_x     default null
+ *   value  random_state         union                  construct default null
+ *   value  shuffle              truthy                 construct default true
+ *   value  device               device                 construct default null
+ *   output train                data   as_item 
+ *   output test                 data   as_item 
+ */
+
+#define MOJOLEARN_FN_MODEL_SELECTION_GET_SCORER_NAMES "model_selection.get_scorer_names"
+/* model_selection.get_scorer_names: The sorted scorer names get_scorer accepts (scikit-learn's names, computed with Mojolearn's metrics).
+ *   devices cpu, gpu, modes identical, fast
+ *   output names                data   TEXT 
+ */
+
+#define MOJOLEARN_FN_MODEL_SELECTION_GET_SCORER "model_selection.get_scorer"
+/* model_selection.get_scorer: The scorer for a scoring argument: a name from get_scorer_names (a make_scorer specification of that scorer), a make_scorer specification (returned as is), or None.
+ *   devices cpu, gpu, modes identical, fast; every output in the RESULT
+ *   value  scoring              scorer                 construct default null
+ *   output scorer               scalar I64 
+ */
+
+#define MOJOLEARN_FN_NEURALOPS_GCN_CONV "neuralops.gcn_conv"
+/* neuralops.gcn_conv: Graph convolution (PyTorch Geometric's GCNConv) as a function of its parameters.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  x                    features   F32 [...]
+ *   array  edge_index           edges      I32 [...]
+ *   array  weight               parameter  F32 [...]
+ *   array  bias                 parameter  F32 [...] (optional)
+ *   array  edge_weight          weights    F32 [...] (optional)
+ *   value  improved             truthy                 fit_x     default false
+ *   value  add_self_loops       truthy                 fit_x     default true
+ *   value  normalize            truthy                 fit_x     default true
+ *   value  device               device                 construct default null
+ *   output y                    data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_NEURALOPS_GCN_CONV_BACKWARD "neuralops.gcn_conv_backward"
+/* neuralops.gcn_conv_backward: The gradients of gcn_conv: grad_x, grad_weight, grad_bias (no field with bias=False: Python's None).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  grad_out             gradient   F32 [...]
+ *   array  x                    features   F32 [...]
+ *   array  edge_index           edges      I32 [...]
+ *   array  weight               parameter  F32 [...]
+ *   array  edge_weight          weights    F32 [...] (optional)
+ *   value  bias                 truthy                 fit_x     default true
+ *   value  improved             truthy                 fit_x     default false
+ *   value  add_self_loops       truthy                 fit_x     default true
+ *   value  normalize            truthy                 fit_x     default true
+ *   value  device               device                 construct default null
+ *   output grad_x               data   F32 [...]
+ *   output grad_weight          data   F32 [...]
+ *   output grad_bias            data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_NEURALOPS_SAGE_CONV "neuralops.sage_conv"
+/* neuralops.sage_conv: GraphSAGE with mean aggregation (PyTorch Geometric's SAGEConv) as a function of its parameters.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  x                    features   F32 [...]
+ *   array  edge_index           edges      I32 [...]
+ *   array  lin_l_weight         parameter  F32 [...]
+ *   array  lin_l_bias           parameter  F32 [...] (optional)
+ *   array  lin_r_weight         parameter  F32 [...]
+ *   value  device               device                 construct default null
+ *   output y                    data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_NEURALOPS_SAGE_CONV_BACKWARD "neuralops.sage_conv_backward"
+/* neuralops.sage_conv_backward: The gradients of sage_conv: grad_x, grad_lin_l_weight, grad_lin_l_bias (no field with bias=False), grad_lin_r_weight.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  grad_out             gradient   F32 [...]
+ *   array  x                    features   F32 [...]
+ *   array  edge_index           edges      I32 [...]
+ *   array  lin_l_weight         parameter  F32 [...]
+ *   array  lin_r_weight         parameter  F32 [...]
+ *   value  bias                 truthy                 fit_x     default true
+ *   value  device               device                 construct default null
+ *   output grad_x               data   F32 [...]
+ *   output grad_lin_l_weight    data   F32 [...]
+ *   output grad_lin_l_bias      data   F32 [...]
+ *   output grad_lin_r_weight    data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_NEURALOPS_GAT_CONV "neuralops.gat_conv"
+/* neuralops.gat_conv: Graph attention (PyTorch Geometric's GATConv), one or several heads, as a function of its parameters.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  x                    features   F32 [...]
+ *   array  edge_index           edges      I32 [...]
+ *   array  weight               parameter  F32 [...]
+ *   array  att_src              parameter  F32 [...]
+ *   array  att_dst              parameter  F32 [...]
+ *   array  bias                 parameter  F32 [...] (optional)
+ *   value  heads                number                 fit_x     default 1
+ *   value  concat               truthy                 fit_x     default true
+ *   value  negative_slope       number                 fit_x     default 0.2
+ *   value  add_self_loops       truthy                 fit_x     default true
+ *   value  device               device                 construct default null
+ *   output y                    data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_NEURALOPS_GAT_CONV_BACKWARD "neuralops.gat_conv_backward"
+/* neuralops.gat_conv_backward: The gradients of gat_conv: grad_x, grad_weight, grad_att_src, grad_att_dst (each (1, heads, out_channels)), grad_bias (no field with bias=False).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  grad_out             gradient   F32 [...]
+ *   array  x                    features   F32 [...]
+ *   array  edge_index           edges      I32 [...]
+ *   array  weight               parameter  F32 [...]
+ *   array  att_src              parameter  F32 [...]
+ *   array  att_dst              parameter  F32 [...]
+ *   value  bias                 truthy                 fit_x     default true
+ *   value  heads                number                 fit_x     default 1
+ *   value  concat               truthy                 fit_x     default true
+ *   value  negative_slope       number                 fit_x     default 0.2
+ *   value  add_self_loops       truthy                 fit_x     default true
+ *   value  device               device                 construct default null
+ *   output grad_x               data   F32 [...]
+ *   output grad_weight          data   F32 [...]
+ *   output grad_att_src         data   F32 [...]
+ *   output grad_att_dst         data   F32 [...]
+ *   output grad_bias            data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_NEURALOPS_GIN_CONV "neuralops.gin_conv"
+/* neuralops.gin_conv: The graph isomorphism network layer (PyTorch Geometric's GINConv with a two-layer perceptron).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  x                    features   F32 [...]
+ *   array  edge_index           edges      I32 [...]
+ *   array  weight1              parameter  F32 [...]
+ *   array  bias1                parameter  F32 [...]
+ *   array  weight2              parameter  F32 [...]
+ *   array  bias2                parameter  F32 [...]
+ *   value  eps                  number                 fit_x     default 0.0
+ *   value  device               device                 construct default null
+ *   output y                    data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_NEURALOPS_GIN_CONV_BACKWARD "neuralops.gin_conv_backward"
+/* neuralops.gin_conv_backward: The gradients of gin_conv: grad_x, grad_weight1, grad_bias1, grad_weight2, grad_bias2.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  grad_out             gradient   F32 [...]
+ *   array  x                    features   F32 [...]
+ *   array  edge_index           edges      I32 [...]
+ *   array  weight1              parameter  F32 [...]
+ *   array  bias1                parameter  F32 [...]
+ *   array  weight2              parameter  F32 [...]
+ *   value  eps                  number                 fit_x     default 0.0
+ *   value  device               device                 construct default null
+ *   output grad_x               data   F32 [...]
+ *   output grad_weight1         data   F32 [...]
+ *   output grad_bias1           data   F32 [...]
+ *   output grad_weight2         data   F32 [...]
+ *   output grad_bias2           data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_NEURALOPS_MPNN "neuralops.mpnn"
+/* neuralops.mpnn: The message-passing neural network of Gilmer et al. over molecular graphs (PyTorch Geometric's QM9 example: edge network, GRU update, Set2Set readout).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  graph                graph      I32/I64 [...]
+ *   array  params               parameter  F32/F64/I32/I64 [...]
+ *   value  steps                number                 construct default 3
+ *   value  processing_steps     number                 construct default 3
+ *   value  aggr                 enum                   construct default "mean"
+ *   value  device               device                 construct default null
+ *   output y                    data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_NEURALOPS_MPNN_BACKWARD "neuralops.mpnn_backward"
+/* neuralops.mpnn_backward: The gradients of mpnn with respect to its parameters: a field per parameter named by its state_dict key (Python's dict).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  grad_out             gradient   F32 [...]
+ *   array  graph                graph      I32/I64 [...]
+ *   array  params               parameter  F32/F64/I32/I64 [...]
+ *   value  steps                number                 construct default 3
+ *   value  processing_steps     number                 construct default 3
+ *   value  aggr                 enum                   construct default "mean"
+ *   value  device               device                 construct default null
+ *   output grads                data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_NEURALOPS_SPECTRAL_CONV1D "neuralops.spectral_conv1d"
+/* neuralops.spectral_conv1d: The Fourier neural operator's spectral convolution in one dimension (neuraloperator's SpectralConv).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  x                    features   F32 [...]
+ *   array  weight               parameter  F32 [...]
+ *   value  device               device                 construct default null
+ *   output y                    data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_NEURALOPS_SPECTRAL_CONV1D_BACKWARD "neuralops.spectral_conv1d_backward"
+/* neuralops.spectral_conv1d_backward: The gradients of spectral_conv1d: grad_x, grad_weight.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  grad_out             gradient   F32 [...]
+ *   array  x                    features   F32 [...]
+ *   array  weight               parameter  F32 [...]
+ *   value  device               device                 construct default null
+ *   output grad_x               data   F32 [...]
+ *   output grad_weight          data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_NEURALOPS_SPECTRAL_CONV2D "neuralops.spectral_conv2d"
+/* neuralops.spectral_conv2d: The Fourier neural operator's spectral convolution in two dimensions (neuraloperator's SpectralConv).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  x                    features   F32 [...]
+ *   array  weight               parameter  F32 [...]
+ *   value  device               device                 construct default null
+ *   output y                    data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_NEURALOPS_SPECTRAL_CONV2D_BACKWARD "neuralops.spectral_conv2d_backward"
+/* neuralops.spectral_conv2d_backward: The gradients of spectral_conv2d: grad_x, grad_weight.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  grad_out             gradient   F32 [...]
+ *   array  x                    features   F32 [...]
+ *   array  weight               parameter  F32 [...]
+ *   value  device               device                 construct default null
+ *   output grad_x               data   F32 [...]
+ *   output grad_weight          data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_NEURALOPS_DEEPONET "neuralops.deeponet"
+/* neuralops.deeponet: DeepONet (DeepXDE's unstacked DeepONet): the branch net on u, the trunk net on the query points y, their dot product plus a bias.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  u                    features   F32 [...]
+ *   array  y                    points     F32 [...]
+ *   array  branch_weights       parameter  F32/F64/I32/I64 [...]
+ *   array  branch_biases        parameter  F32/F64/I32/I64 [...]
+ *   array  trunk_weights        parameter  F32/F64/I32/I64 [...]
+ *   array  trunk_biases         parameter  F32/F64/I32/I64 [...]
+ *   value  bias                 number                 fit_x     default 0.0
+ *   value  activation           enum                   fit_x     default "relu"
+ *   value  device               device                 construct default null
+ *   output out                  data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_NEURALOPS_DEEPONET_BACKWARD "neuralops.deeponet_backward"
+/* neuralops.deeponet_backward: The gradients of deeponet: the four parameter lists (a field per layer) and the bias's gradient.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  grad_out             gradient   F32 [...]
+ *   array  u                    features   F32 [...]
+ *   array  y                    points     F32 [...]
+ *   array  branch_weights       parameter  F32/F64/I32/I64 [...]
+ *   array  branch_biases        parameter  F32/F64/I32/I64 [...]
+ *   array  trunk_weights        parameter  F32/F64/I32/I64 [...]
+ *   array  trunk_biases         parameter  F32/F64/I32/I64 [...]
+ *   value  bias                 number                 fit_x     default 0.0
+ *   value  activation           enum                   fit_x     default "relu"
+ *   value  device               device                 construct default null
+ *   output branch_weights       data   F32 [...]
+ *   output branch_biases        data   F32 [...]
+ *   output trunk_weights        data   F32 [...]
+ *   output trunk_biases         data   F32 [...]
+ *   output grad_bias            data   F32 []
+ */
+
+#define MOJOLEARN_FN_OPTIMIZE_SOLVE_QP "optimize.solve_qp"
+/* optimize.solve_qp: The quadratic program minimize 1/2 x'Px + q'x subject to l <= Ax <= u by OSQP's ADMM (osqp's settings and defaults).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  P                    data       F32 [...]
+ *   array  q                    data       F32 [...]
+ *   array  A                    data       F32 [...] (optional)
+ *   array  l                    data       F32 [...] (optional)
+ *   array  u                    data       F32 [...] (optional)
+ *   value  rho                  number                 construct default 0.1
+ *   value  sigma                number                 construct default 1e-06
+ *   value  alpha                number                 construct default 1.6
+ *   value  eps_abs              number                 construct default 0.001
+ *   value  eps_rel              number                 construct default 0.001
+ *   value  eps_prim_inf         number                 construct default 0.0001
+ *   value  eps_dual_inf         number                 construct default 0.0001
+ *   value  max_iter             number                 construct default 4000
+ *   value  scaling              number                 construct default 10
+ *   value  adaptive_rho         truthy                 construct default true
+ *   value  adaptive_rho_interval number                 construct default 25
+ *   value  adaptive_rho_tolerance number                 construct default 5.0
+ *   value  check_termination    number                 construct default 25
+ *   value  polish               truthy                 construct default false
+ *   value  verbose              truthy                 construct default false
+ *   value  numeric_mode         mode                   fit_data  default null
+ *   value  device               device                 construct default null
+ *   output x                    data   F32 [...]
+ *   output y                    data   F32 [...]
+ *   output status               data   TEXT [...]
+ *   output status_val           data   I32 [...]
+ *   output iter                 data   I32 [...]
+ *   output obj_val              data   F32 [...]
+ *   output pri_res              data   F32 [...]
+ *   output dua_res              data   F32 [...]
+ *   output rho_estimate         data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_OPTIMIZE_LINPROG "optimize.linprog"
+/* optimize.linprog: The linear program minimize c @ x subject to A_ub x <= b_ub, A_eq x == b_eq and the bounds (scipy's linprog; the revised simplex method with Bland's rule, or PDLP).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  c                    data       F64 [...]
+ *   array  A_ub                 data       F64 [...] (optional)
+ *   array  b_ub                 data       F64 [...] (optional)
+ *   array  A_eq                 data       F64 [...] (optional)
+ *   array  b_eq                 data       F64 [...] (optional)
+ *   array  bounds               bounds     F64 [...] (optional)
+ *   value  method               enum                   construct default "simplex"
+ *   value  callback             ignored                construct default null
+ *   value  options              dict                   construct default null
+ *   value  x0                   ignored                construct default null
+ *   value  integrality          union                  construct default null
+ *   value  numeric_mode         mode                   fit_data  default null
+ *   value  device               device                 construct default null
+ *   output x                    data   F64 [...]
+ *   output fun                  data   F64 [...]
+ *   output status               data   I32 [...]
+ *   output success              data   U8 [...]
+ *   output message              data   TEXT [...]
+ *   output nit                  data   I32 [...]
+ *   output slack                data   F64 [...]
+ *   output con                  data   F64 [...]
+ *   output ineqlin_marginals    data   F64 [...]
+ *   output eqlin_marginals      data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_OPTIMIZE_MINIMIZE "optimize.minimize"
+/* optimize.minimize: Minimize a built-in objective or a user objective (a saved mojolearn.ops program) from x0 by L-BFGS-B, Nelder-Mead or SLSQP (scipy's minimize).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  x0                   data       F32 [...]
+ *   array  args_0               data       F32 [...] (optional)
+ *   array  args_1               data       F32 [...] (optional)
+ *   array  constraints          constraints F32 [...] (optional)
+ *   array  bounds               bounds     F32 [...] (optional)
+ *   array  user_objective_int_words program    I64 [...] (optional)
+ *   array  user_objective_float_words program    F32 [...] (optional)
+ *   array  user_objective_parameters program    F32 [...] (optional)
+ *   value  user_objective       program                construct default null
+ *   value  args_2               number                 construct default null
+ *   value  fun                  union                  construct default null
+ *   value  method               enum                   construct default "L-BFGS-B"
+ *   value  jac                  union                  construct default null
+ *   value  tol                  union                  construct default null
+ *   value  options              dict                   construct default null
+ *   value  numeric_mode         mode                   fit_data  default null
+ *   value  device               device                 construct default null
+ *   output x                    data   F32 [...]
+ *   output jac                  data   F32 [...]
+ *   output fun                  data   F32 [...]
+ *   output status               data   I32 [...]
+ *   output success              data   U8 [...]
+ *   output message              data   TEXT [...]
+ *   output nit                  data   I32 [...]
+ *   output nfev                 data   I32 [...]
+ */
+
+#define MOJOLEARN_FN_PDE_HEAT "pde.heat"
+/* pde.heat: The heat equation u_t = diffusivity * laplacian(u) by finite differences (explicit, or implicit by Jacobi or conjugate-gradient iterations).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  u0                   field      F32 [...]
+ *   value  diffusivity          number                 construct default null
+ *   value  dt                   number                 construct default null
+ *   value  steps                number                 construct default null
+ *   value  dx                   union                  construct default 1.0
+ *   value  bc                   ignored                construct default "periodic"
+ *   value  bc_value             number                 construct default 0.0
+ *   value  method               ignored                construct default "explicit"
+ *   value  iterations           number                 construct default 20
+ *   value  device               device                 construct default null
+ *   output u                    data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_PDE_ADVECTION "pde.advection"
+/* pde.advection: The linear advection equation u_t + velocity . grad(u) = 0 by finite differences (upwind or Lax-Wendroff).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  u0                   field      F32 [...]
+ *   value  velocity             union                  construct default null
+ *   value  dt                   number                 construct default null
+ *   value  steps                number                 construct default null
+ *   value  dx                   union                  construct default 1.0
+ *   value  bc                   ignored                construct default "periodic"
+ *   value  bc_value             number                 construct default 0.0
+ *   value  scheme               ignored                construct default "upwind"
+ *   value  device               device                 construct default null
+ *   output u                    data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_PDE_WAVE "pde.wave"
+/* pde.wave: The wave equation u_tt = speed**2 * laplacian(u) by the leapfrog scheme.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  u0                   field      F32 [...]
+ *   array  v0                   field      F32 [...] (optional)
+ *   value  speed                number                 construct default null
+ *   value  dt                   number                 construct default null
+ *   value  steps                number                 construct default null
+ *   value  dx                   union                  construct default 1.0
+ *   value  bc                   ignored                construct default "periodic"
+ *   value  bc_value             number                 construct default 0.0
+ *   value  device               device                 construct default null
+ *   output u                    data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_PDE_SHALLOW_WATER "pde.shallow_water"
+/* pde.shallow_water: The 2-D shallow-water equations by a finite-volume scheme (Rusanov's flux), fixed or adaptive time step.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  h                    field      F32 [...]
+ *   array  hu                   field      F32 [...]
+ *   array  hv                   field      F32 [...]
+ *   value  steps                number                 construct default null
+ *   value  dt                   number                 construct default null
+ *   value  cfl                  number                 construct default 0.45
+ *   value  dx                   number                 construct default 1.0
+ *   value  dy                   number                 construct default 1.0
+ *   value  grav                 number                 construct default 9.81
+ *   value  bc                   ignored                construct default "periodic"
+ *   value  device               device                 construct default null
+ *   output h                    data   F32 [...]
+ *   output hu                   data   F32 [...]
+ *   output hv                   data   F32 [...]
+ *   output t                    data   F64 []
+ */
+
+#define MOJOLEARN_FN_PDE_SPECTRAL_POISSON "pde.spectral_poisson"
+/* pde.spectral_poisson: Poisson's equation laplacian(u) = f on the periodic box by the discrete Fourier transform (the zero-mean solution).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  f                    field      F32 [...]
+ *   value  length               union                  construct default 6.283185307179586
+ *   value  device               device                 construct default null
+ *   output u                    data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_PDE_SPECTRAL_HEAT "pde.spectral_heat"
+/* pde.spectral_heat: The heat equation on the periodic box, exact in time: each Fourier mode decays by exp(-diffusivity |k|^2 t).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  u0                   field      F32 [...]
+ *   value  diffusivity          number                 construct default null
+ *   value  t                    number                 construct default null
+ *   value  length               union                  construct default 6.283185307179586
+ *   value  device               device                 construct default null
+ *   output u                    data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_PDE_SPECTRAL_BURGERS "pde.spectral_burgers"
+/* pde.spectral_burgers: The viscous Burgers equation u_t + u u_x = viscosity u_xx on the periodic line, pseudo-spectral and dealiased by the two-thirds rule.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  u0                   field      F32 [...]
+ *   value  viscosity            number                 construct default null
+ *   value  dt                   number                 construct default null
+ *   value  steps                number                 construct default null
+ *   value  length               number                 construct default 6.283185307179586
+ *   value  device               device                 construct default null
+ *   output u                    data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_PHARMACOMETRICS_SIMULATE "pharmacometrics.simulate"
+/* pharmacometrics.simulate: Simulate compartment amounts from NONMEM-style dosing and observation records.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  time                 data       F32 [n]
+ *   array  amt                  data       F32 [n1] (optional)
+ *   array  id                   groups     I64 [n2] (optional)
+ *   array  evid                 data       I32 [n3] (optional)
+ *   array  cmt                  data       I32 [n4] (optional)
+ *   array  rate                 data       F32 [n5] (optional)
+ *   array  ii                   data       F32 [n6] (optional)
+ *   array  ss                   data       I32 [n7] (optional)
+ *   array  addl                 data       I32 [n8] (optional)
+ *   array  params               data       F32 [...] (optional)
+ *   array  rate_matrix          data       F32 [...] (optional)
+ *   array  bioavailability      data       F32 [...] (optional)
+ *   array  lag                  data       F32 [...] (optional)
+ *   array  modeled_rate         data       F32 [...] (optional)
+ *   array  modeled_duration     data       F32 [...] (optional)
+ *   array  initial              data       F32 [...] (optional)
+ *   array  term_shapes          data       I64 [k17,c17] (optional)
+ *   array  term_indices         data       I32 [n18] (optional)
+ *   array  term_values          data       F32 [n19] (optional)
+ *   value  model                ignored                construct default "linear"
+ *   value  route                ignored                construct default "iv"
+ *   value  terms                ignored                construct default null
+ *   value  method               ignored                construct default null
+ *   value  rtol                 number                 construct default 0.001
+ *   value  atol                 number                 construct default 1e-06
+ *   value  max_step             number                 construct default "inf"
+ *   value  first_step           union                  construct default null
+ *   value  dense_output         truthy                 construct default true
+ *   value  max_steps            number                 construct default 100000
+ *   value  ss_rtol              number                 construct default 1e-06
+ *   value  ss_atol              number                 construct default 1e-09
+ *   value  max_ss_iter          number                 construct default 1000
+ *   value  numeric_mode         mode                   fit_data  default null
+ *   value  device               device                 construct default null
+ *   output amounts              data   F32 [...]
+ *   output subject_starts       data   I32 [...]
+ *   output nfev                 data   I32 [...]
+ *   output njev                 data   I32 [...]
+ *   output nlu                  data   I32 [...]
+ *   output nsteps               data   I32 [...]
+ */
+
+#define MOJOLEARN_FN_PHARMACOMETRICS_VPC "pharmacometrics.vpc"
+/* pharmacometrics.vpc: Visual predictive check: observed and simulated percentiles by time bin.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  time                 data       F32 [n]
+ *   array  observed             data       F32 [n1]
+ *   array  simulated            data       F32 [k,n2]
+ *   array  stratify             groups     I32 [n3] (optional)
+ *   array  pred                 data       F32 [n4] (optional)
+ *   value  bins                 union                  construct default 10
+ *   value  pi                   union                  construct default null
+ *   value  ci                   union                  construct default null
+ *   value  pred_corr            truthy                 construct default false
+ *   value  pred_corr_lower_bnd  number                 construct default 0.0
+ *   value  lloq                 union                  construct default null
+ *   value  uloq                 union                  construct default null
+ *   value  bin_mid              ignored                construct default "mean"
+ *   value  numeric_mode         mode                   fit_data  default null
+ *   value  device               device                 construct default null
+ *   output bin_edges            data   F32 [...]
+ *   output bin_count            data   I32 [...]
+ *   output bin_mid              data   F32 [...]
+ *   output obs_quantiles        data   F32 [...]
+ *   output sim_quantiles        data   F32 [...]
+ *   output sim_quantiles_ci     data   F32 [...]
+ *   output obs_blq_fraction     data   F32 [...]
+ *   output sim_blq_fraction_ci  data   F32 [...]
+ *   output pred_bin_median      data   F32 [...]
+ *   output pi                   data   F32 [...]
+ *   output ci                   data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_PHARMACOMETRICS_NPDE "pharmacometrics.npde"
+/* pharmacometrics.npde: Normalised prediction distribution errors (NPDE) and discrepancies (NPD).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  observed             data       F32 [n]
+ *   array  simulated            data       F32 [k,n1]
+ *   array  ids                  groups     I32 [n2]
+ *   value  decorr_method        ignored                construct default "cholesky"
+ *   value  lloq                 union                  construct default null
+ *   value  cens_method          ignored                construct default "omit"
+ *   value  ties                 truthy                 construct default true
+ *   value  numeric_mode         mode                   fit_data  default null
+ *   value  device               device                 construct default null
+ *   output npde                 array  F32 [n]
+ *   output npd                  array  F32 [n]
+ *   output pde                  array  F32 [n]
+ *   output pd                   array  F32 [n]
+ *   output npde_tests           array  F32 [11]
+ *   output npd_tests            array  F32 [11]
+ */
+
+#define MOJOLEARN_FN_PHARMACOMETRICS_EXPM "pharmacometrics.expm"
+/* pharmacometrics.expm: Matrix exponential (scipy.linalg.expm: scaling and squaring with a Pade approximant) of a matrix or a stack of matrices up to 17 x 17.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  A                    x          F32 [n]
+ *   value  numeric_mode         mode                   fit_data  default null
+ *   value  device               device                 construct default null
+ *   output expm                 data   F32 
+ */
+
+#define MOJOLEARN_FN_PHARMACOMETRICS_EXPM_MULTIPLY "pharmacometrics.expm_multiply"
+/* pharmacometrics.expm_multiply: The action of the matrix exponential exp(t A) @ B (scipy.sparse.linalg.expm_multiply for a vector B), at one time, a 1-D array of times or a start / stop / num grid, with an optional constant input u.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  A                    x          F32 [n]
+ *   array  B                    x          F32 [nb]
+ *   array  u                    x          F32 [nu] (optional)
+ *   value  start                union                  fit_data  default null
+ *   value  stop                 union                  fit_data  default null
+ *   value  num                  union                  fit_data  default null
+ *   value  endpoint             union                  fit_data  default null
+ *   value  traceA               ignored                fit_data  default null
+ *   value  t                    union                  fit_data  default null
+ *   value  numeric_mode         mode                   fit_data  default null
+ *   value  device               device                 construct default null
+ *   output values               data   F32 
+ */
+
+#define MOJOLEARN_FN_PHARMACOMETRICS_READ_NMTRAN "pharmacometrics.read_nmtran"
+/* pharmacometrics.read_nmtran: Read a NONMEM control stream (NM-TRAN) into the estimator's model specification, returned as its JSON text.
+ *   devices cpu, gpu, modes identical, fast
+ *   value  control_stream       ignored                construct default null
+ *   output value                data   U8 
+ */
+
+#define MOJOLEARN_FN_PHARMADEV_NCA "pharmadev.nca"
+/* pharmadev.nca: Non-compartmental analysis of one or many concentration-time profiles (PKNCA's single-dose parameters).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  conc                 data       F32 [n]
+ *   array  time                 data       F32 [nt]
+ *   array  subject              groups     I64 [ns] (optional)
+ *   array  dose                 data       F32 [...] (optional)
+ *   array  duration             data       F32 [...] (optional)
+ *   value  route                ignored                construct default "extravascular"
+ *   value  auc_method           ignored                construct default "lin up/log down"
+ *   value  min_hl_points        number                 construct default 3
+ *   value  adj_r_squared_factor number                 construct default 0.0001
+ *   value  allow_tmax_in_half_life truthy                 construct default false
+ *   value  first_tmax           truthy                 construct default true
+ *   value  numeric_mode         mode                   fit_data  default null
+ *   value  device               device                 construct default null
+ *   output cmax                 data   F32 [...]
+ *   output tmax                 data   F32 [...]
+ *   output tlast                data   F32 [...]
+ *   output clast_obs            data   F32 [...]
+ *   output auclast              data   F32 [...]
+ *   output aumclast             data   F32 [...]
+ *   output lambda_z             data   F32 [...]
+ *   output r_squared            data   F32 [...]
+ *   output adj_r_squared        data   F32 [...]
+ *   output lambda_z_intercept   data   F32 [...]
+ *   output lambda_z_time_first  data   F32 [...]
+ *   output span_ratio           data   F32 [...]
+ *   output half_life            data   F32 [...]
+ *   output clast_pred           data   F32 [...]
+ *   output aucinf_obs           data   F32 [...]
+ *   output aucinf_pred          data   F32 [...]
+ *   output aucpext_obs          data   F32 [...]
+ *   output aucpext_pred         data   F32 [...]
+ *   output aumcinf_obs          data   F32 [...]
+ *   output aumcinf_pred         data   F32 [...]
+ *   output mrt_obs              data   F32 [...]
+ *   output cl_obs               data   F32 [...]
+ *   output vz_obs               data   F32 [...]
+ *   output vss_obs              data   F32 [...]
+ *   output lambda_z_n_points    data   I32 [...]
+ *   output subject              data   I64 [...]
+ */
+
+#define MOJOLEARN_FN_PHARMADEV_BIOEQUIVALENCE "pharmadev.bioequivalence"
+/* pharmadev.bioequivalence: Average bioequivalence by two one-sided tests on the log scale (2x2 crossover, paired or parallel).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  test                 data       F64 [nt] or [nt,mt]
+ *   array  reference            data       F64 [nr] or [nr,mr]
+ *   array  sequence             labels     I32 [ns] (optional)
+ *   value  design               ignored                construct default "2x2"
+ *   value  alpha                number                 construct default 0.05
+ *   value  theta1               number                 construct default 0.8
+ *   value  theta2               union                  construct default null
+ *   value  device               device                 construct default null
+ *   output point_estimate       data   F64 [...]
+ *   output ci_lower             data   F64 [...]
+ *   output ci_upper             data   F64 [...]
+ *   output p_lower              data   F64 [...]
+ *   output p_upper              data   F64 [...]
+ *   output p_value              data   F64 [...]
+ *   output log_difference       data   F64 [...]
+ *   output se                   data   F64 [...]
+ *   output df                   data   F64 [...]
+ *   output mse                  data   F64 [...]
+ *   output cv                   data   F64 [...]
+ *   output bioequivalent        data   U8 [...]
+ */
+
+#define MOJOLEARN_FN_PHARMADEV_DRM "pharmadev.drm"
+/* pharmadev.drm: Fit dose-response curves by nonlinear least squares (drc's LL.4 and LL.5, the Emax and sigmoid Emax models).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  dose                 data       F32 [n]
+ *   array  response             data       F32 [nr]
+ *   array  curveid              groups     I64 [nc] (optional)
+ *   array  weights              weights    F32 [nw] (optional)
+ *   array  start                start      F32 [sa] or [sa,sb] (optional)
+ *   value  fct                  ignored                construct default "LL.4"
+ *   value  max_it               number                 construct default 500
+ *   value  rel_tol              number                 construct default 1e-06
+ *   value  numeric_mode         mode                   fit_data  default null
+ *   value  device               device                 construct default null
+ *   output coefficients         data   F32 [...]
+ *   output standard_errors      data   F32 [...]
+ *   output rss                  data   F32 [...]
+ *   output sigma                data   F32 [...]
+ *   output status               data   I32 [...]
+ *   output n_iter               data   I32 [...]
+ *   output df                   data   I32 [...]
+ *   output converged            data   U8 [...]
+ *   output curveid              data   I64 [...]
+ */
+
+#define MOJOLEARN_FN_PHARMADEV_PBPK_SIMULATE "pharmadev.pbpk_simulate"
+/* pharmadev.pbpk_simulate: Simulate a flow-limited whole-body PBPK model from NONMEM-style dosing and observation records.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  time                 data       F32 [n]
+ *   array  amt                  data       F32 [n_amt] (optional)
+ *   array  id                   groups     I64 [n_id] (optional)
+ *   array  evid                 data       I32 [n_evid] (optional)
+ *   array  cmt                  data       I32 [n_cmt] (optional)
+ *   array  rate                 data       F32 [n_rate] (optional)
+ *   array  ii                   data       F32 [n_ii] (optional)
+ *   array  ss                   data       I32 [n_ss] (optional)
+ *   array  addl                 data       I32 [n_addl] (optional)
+ *   array  volumes              data       F32 [...] (optional)
+ *   array  flows                data       F32 [...] (optional)
+ *   array  partition_coefficients data       F32 [...] (optional)
+ *   array  blood_to_plasma      data       F32 [...] (optional)
+ *   array  fraction_unbound     data       F32 [...] (optional)
+ *   array  hepatic_clint        data       F32 [...] (optional)
+ *   array  renal_clearance      data       F32 [...] (optional)
+ *   array  ka                   data       F32 [...] (optional)
+ *   array  vmax                 data       F32 [...] (optional)
+ *   array  km                   data       F32 [...] (optional)
+ *   array  bioavailability      data       F32 [...] (optional)
+ *   array  lag                  data       F32 [...] (optional)
+ *   array  initial              data       F32 [...] (optional)
+ *   value  method               ignored                construct default "BDF"
+ *   value  rtol                 number                 construct default 0.001
+ *   value  atol                 number                 construct default 1e-06
+ *   value  max_step             number                 construct default "inf"
+ *   value  first_step           union                  construct default null
+ *   value  dense_output         truthy                 construct default true
+ *   value  max_steps            number                 construct default 100000
+ *   value  ss_rtol              number                 construct default 1e-06
+ *   value  ss_atol              number                 construct default 1e-09
+ *   value  max_ss_iter          number                 construct default 1000
+ *   value  numeric_mode         mode                   fit_data  default null
+ *   value  device               device                 construct default null
+ *   output amounts              data   F32 [...]
+ *   output concentrations       data   F32 [...]
+ *   output nfev                 data   I32 [...]
+ *   output njev                 data   I32 [...]
+ *   output nlu                  data   I32 [...]
+ *   output nsteps               data   I32 [...]
+ *   output subject              data   I64 [...]
+ */
+
+#define MOJOLEARN_FN_PORTFOLIO_MIN_VARIANCE "portfolio.min_variance"
+/* portfolio.min_variance: The minimum variance portfolio (PyPortfolioOpt's EfficientFrontier(mu, cov, weight_bounds).min_volatility()).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  cov                  covariance F32 [...]
+ *   array  mu                   returns    F32 [...] (optional)
+ *   array  weight_bounds_lower  bounds     F32 [...] (optional)
+ *   array  weight_bounds_upper  bounds     F32 [...] (optional)
+ *   value  budget               number                 construct default 1.0
+ *   value  risk_free_rate       number                 construct default 0.0
+ *   value  eps_abs              number                 construct default 1e-05
+ *   value  eps_rel              number                 construct default 1e-05
+ *   value  max_iter             number                 construct default 10000
+ *   value  numeric_mode         mode                   fit_data  default null
+ *   value  device               device                 construct default null
+ *   output weights              data   F32 [...]
+ *   output risk_contributions   data   F32 [...]
+ *   output status               data   TEXT [...]
+ *   output status_val           data   I32 [...]
+ *   output iterations           data   I32 [...]
+ *   output expected_return      data   F32 [...]
+ *   output variance             data   F32 [...]
+ *   output volatility           data   F32 [...]
+ *   output sharpe_ratio         data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_PORTFOLIO_MEAN_VARIANCE "portfolio.mean_variance"
+/* portfolio.mean_variance: The mean-variance portfolio: maximum quadratic utility, or the minimum variance one at a target return (PyPortfolioOpt's max_quadratic_utility / efficient_return).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  mu                   returns    F32 [...]
+ *   array  cov                  covariance F32 [...]
+ *   array  target_return        targets    F32 [...] (optional)
+ *   array  weight_bounds_lower  bounds     F32 [...] (optional)
+ *   array  weight_bounds_upper  bounds     F32 [...] (optional)
+ *   value  risk_aversion        number                 construct default 1.0
+ *   value  budget               number                 construct default 1.0
+ *   value  risk_free_rate       number                 construct default 0.0
+ *   value  eps_abs              number                 construct default 1e-05
+ *   value  eps_rel              number                 construct default 1e-05
+ *   value  max_iter             number                 construct default 10000
+ *   value  numeric_mode         mode                   fit_data  default null
+ *   value  device               device                 construct default null
+ *   output weights              data   F32 [...]
+ *   output risk_contributions   data   F32 [...]
+ *   output status               data   TEXT [...]
+ *   output status_val           data   I32 [...]
+ *   output iterations           data   I32 [...]
+ *   output expected_return      data   F32 [...]
+ *   output variance             data   F32 [...]
+ *   output volatility           data   F32 [...]
+ *   output sharpe_ratio         data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_PORTFOLIO_MAX_SHARPE "portfolio.max_sharpe"
+/* portfolio.max_sharpe: The maximum Sharpe ratio (tangency) portfolio, solved in homogenized variables as PyPortfolioOpt's max_sharpe.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  mu                   returns    F32 [...]
+ *   array  cov                  covariance F32 [...]
+ *   array  weight_bounds_lower  bounds     F32 [...] (optional)
+ *   array  weight_bounds_upper  bounds     F32 [...] (optional)
+ *   value  risk_free_rate       number                 construct default 0.0
+ *   value  budget               number                 construct default 1.0
+ *   value  eps_abs              number                 construct default 1e-05
+ *   value  eps_rel              number                 construct default 1e-05
+ *   value  max_iter             number                 construct default 10000
+ *   value  numeric_mode         mode                   fit_data  default null
+ *   value  device               device                 construct default null
+ *   output weights              data   F32 [...]
+ *   output risk_contributions   data   F32 [...]
+ *   output status               data   TEXT [...]
+ *   output status_val           data   I32 [...]
+ *   output iterations           data   I32 [...]
+ *   output expected_return      data   F32 [...]
+ *   output variance             data   F32 [...]
+ *   output volatility           data   F32 [...]
+ *   output sharpe_ratio         data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_PORTFOLIO_RISK_PARITY "portfolio.risk_parity"
+/* portfolio.risk_parity: The risk parity (risk budgeting) portfolio by cyclical coordinate descent on Spinu's convex form (riskParityPortfolio's cyclical-spinu).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  cov                  covariance F32 [...]
+ *   array  risk_budget          budgets    F32 [...] (optional)
+ *   array  mu                   returns    F32 [...] (optional)
+ *   value  risk_free_rate       number                 construct default 0.0
+ *   value  tol                  number                 construct default 1e-06
+ *   value  max_iter             number                 construct default 1000
+ *   value  numeric_mode         mode                   fit_data  default null
+ *   value  device               device                 construct default null
+ *   output weights              data   F32 [...]
+ *   output risk_contributions   data   F32 [...]
+ *   output status               data   TEXT [...]
+ *   output status_val           data   I32 [...]
+ *   output iterations           data   I32 [...]
+ *   output expected_return      data   F32 [...]
+ *   output variance             data   F32 [...]
+ *   output volatility           data   F32 [...]
+ *   output sharpe_ratio         data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_PORTFOLIO_MIN_CVAR "portfolio.min_cvar"
+/* portfolio.min_cvar: The minimum conditional value-at-risk (CVaR, expected shortfall) portfolio of a set of return scenarios.
+ *   devices cpu, gpu, modes identical, fast; every output in the RESULT
+ *   array  returns              data       F32 [t,n]
+ *   array  mu                   data       F32 [n] (optional)
+ *   array  A_ub                 data       F32 [k,n] (optional)
+ *   array  b_ub                 data       F32 [k] (optional)
+ *   value  beta                 number                 fit       default 0.95
+ *   value  weight_bounds        number_list            fit       default [0.0, 1.0]
+ *   value  budget               number                 fit       default 1.0
+ *   value  market_neutral       truthy                 fit       default false
+ *   value  eps_abs              number                 fit       default 0.0001
+ *   value  eps_rel              number                 fit       default 0.0001
+ *   value  max_iter             number                 fit       default 20000
+ *   output weights              array  F32 [n]
+ *   output expected_return      scalar F64 
+ *   output cvar                 scalar F64 
+ *   output var                  scalar F64 
+ *   output status_val           scalar I64 
+ *   output iterations           scalar I64 
+ *   output budget_residual      scalar F64 
+ *   output bound_residual       scalar F64 
+ *   output target_residual      scalar F64 
+ *   output linear_residual      scalar F64 
+ */
+
+#define MOJOLEARN_FN_PORTFOLIO_CVAR_EFFICIENT_RETURN "portfolio.cvar_efficient_return"
+/* portfolio.cvar_efficient_return: The minimum-CVaR portfolio whose expected return is at least a target (PyPortfolioOpt's EfficientCVaR.efficient_return).
+ *   devices cpu, gpu, modes identical, fast; every output in the RESULT
+ *   array  returns              data       F32 [t,n]
+ *   array  mu                   data       F32 [n]
+ *   array  A_ub                 data       F32 [k,n] (optional)
+ *   array  b_ub                 data       F32 [k] (optional)
+ *   value  target_return        number                 fit       default null
+ *   value  beta                 number                 fit       default 0.95
+ *   value  weight_bounds        number_list            fit       default [0.0, 1.0]
+ *   value  budget               number                 fit       default 1.0
+ *   value  market_neutral       truthy                 fit       default false
+ *   value  eps_abs              number                 fit       default 0.0001
+ *   value  eps_rel              number                 fit       default 0.0001
+ *   value  max_iter             number                 fit       default 20000
+ *   output weights              array  F32 [n]
+ *   output expected_return      scalar F64 
+ *   output cvar                 scalar F64 
+ *   output var                  scalar F64 
+ *   output status_val           scalar I64 
+ *   output iterations           scalar I64 
+ *   output budget_residual      scalar F64 
+ *   output bound_residual       scalar F64 
+ *   output target_residual      scalar F64 
+ *   output linear_residual      scalar F64 
+ */
+
+#define MOJOLEARN_FN_PORTFOLIO_CVAR_EFFICIENT_RISK "portfolio.cvar_efficient_risk"
+/* portfolio.cvar_efficient_risk: The maximum expected return portfolio whose CVaR is at most a target (PyPortfolioOpt's EfficientCVaR.efficient_risk).
+ *   devices cpu, gpu, modes identical, fast; every output in the RESULT
+ *   array  returns              data       F32 [t,n]
+ *   array  mu                   data       F32 [n]
+ *   array  A_ub                 data       F32 [k,n] (optional)
+ *   array  b_ub                 data       F32 [k] (optional)
+ *   value  target_cvar          number                 fit       default null
+ *   value  beta                 number                 fit       default 0.95
+ *   value  weight_bounds        number_list            fit       default [0.0, 1.0]
+ *   value  budget               number                 fit       default 1.0
+ *   value  market_neutral       truthy                 fit       default false
+ *   value  eps_abs              number                 fit       default 0.0001
+ *   value  eps_rel              number                 fit       default 0.0001
+ *   value  max_iter             number                 fit       default 20000
+ *   output weights              array  F32 [n]
+ *   output expected_return      scalar F64 
+ *   output cvar                 scalar F64 
+ *   output var                  scalar F64 
+ *   output status_val           scalar I64 
+ *   output iterations           scalar I64 
+ *   output budget_residual      scalar F64 
+ *   output bound_residual       scalar F64 
+ *   output target_residual      scalar F64 
+ *   output linear_residual      scalar F64 
+ */
+
+#define MOJOLEARN_FN_PORTFOLIO_CVAR_EFFICIENT_FRONTIER "portfolio.cvar_efficient_frontier"
+/* portfolio.cvar_efficient_frontier: The minimum-CVaR portfolio at each of several target returns (an efficient frontier), solved as one batch.
+ *   devices cpu, gpu, modes identical, fast; every output in the RESULT
+ *   array  returns              data       F32 [t,n]
+ *   array  mu                   data       F32 [n]
+ *   array  target_returns       data       F32 [m]
+ *   array  A_ub                 data       F32 [k,n] (optional)
+ *   array  b_ub                 data       F32 [k] (optional)
+ *   value  beta                 number                 fit       default 0.95
+ *   value  weight_bounds        number_list            fit       default [0.0, 1.0]
+ *   value  budget               number                 fit       default 1.0
+ *   value  market_neutral       truthy                 fit       default false
+ *   value  eps_abs              number                 fit       default 0.0001
+ *   value  eps_rel              number                 fit       default 0.0001
+ *   value  max_iter             number                 fit       default 20000
+ *   output weights              array  F32 [m,n]
+ *   output expected_return      array  F64 [m]
+ *   output cvar                 array  F64 [m]
+ *   output var                  array  F64 [m]
+ *   output status_val           array  I64 [m]
+ *   output iterations           array  I64 [m]
+ *   output budget_residual      array  F64 [m]
+ *   output bound_residual       array  F64 [m]
+ *   output target_residual      array  F64 [m]
+ *   output linear_residual      array  F64 [m]
+ */
+
+#define MOJOLEARN_FN_F_CLASSIF "f_classif"
+/* f_classif: ANOVA F-value of each feature against the class labels (scikit-learn's f_classif), float32.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  X                    x          F32 [n,d]
+ *   array  y                    labels     labels/text [m] or [m,t]
+ *   value  device               device                 construct default null
+ *   output f_statistic          array  F32 [d]
+ *   output p_values             array  F32 [d]
+ */
+
+#define MOJOLEARN_FN_CHI2 "chi2"
+/* chi2: Chi-squared statistic between each nonnegative feature and the class labels (scikit-learn's chi2), float32.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  X                    x          F32 [n,d]
+ *   array  y                    labels     labels/text [m] or [m,t]
+ *   value  device               device                 construct default null
+ *   output chi2                 array  F32 [d]
+ *   output p_values             array  F32 [d]
+ */
+
+#define MOJOLEARN_FN_F_REGRESSION "f_regression"
+/* f_regression: F-statistic of each feature's correlation with a continuous target (scikit-learn's f_regression), float32.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  X                    x          F32 [n,d]
+ *   array  y                    y          F32 [m]
+ *   value  device               device                 construct default null
+ *   value  center               truthy                 fit       default true
+ *   value  force_finite         truthy                 fit       default true
+ *   output f_statistic          array  F32 [d]
+ *   output p_values             array  F32 [d]
+ */
+
+#define MOJOLEARN_FN_R_REGRESSION "r_regression"
+/* r_regression: Pearson correlation of each feature with a continuous target (scikit-learn's r_regression), float32.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  X                    x          F32 [n,d]
+ *   array  y                    y          F32 [m]
+ *   value  device               device                 construct default null
+ *   value  center               truthy                 fit       default true
+ *   value  force_finite         truthy                 fit       default true
+ *   output correlation          array  F32 [d]
+ */
+
+#define MOJOLEARN_FN_MUTUAL_INFO_CLASSIF "mutual_info_classif"
+/* mutual_info_classif: Mutual information between each feature and a discrete target (scikit-learn's mutual_info_classif for dense X), float32, in nats.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  X                    x          F32 [n,d]
+ *   array  y                    labels     labels/text [m] or [m,t]
+ *   value  device               device                 construct default null
+ *   value  n_neighbors          number                 fit       default 3
+ *   value  discrete_features    union                  fit_x     default "auto"
+ *   value  copy                 ignored                fit       default true
+ *   value  random_state         number                 fit       default null
+ *   value  n_jobs               ignored                fit       default null
+ *   output mi                   array  F32 [d]
+ */
+
+#define MOJOLEARN_FN_MUTUAL_INFO_REGRESSION "mutual_info_regression"
+/* mutual_info_regression: Mutual information between each feature and a continuous target (scikit-learn's mutual_info_regression for dense X), float32, in nats.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  X                    x          F32 [n,d]
+ *   array  y                    y          F32 [m]
+ *   value  device               device                 construct default null
+ *   value  n_neighbors          number                 fit       default 3
+ *   value  discrete_features    union                  fit_x     default "auto"
+ *   value  copy                 ignored                fit       default true
+ *   value  random_state         number                 fit       default null
+ *   value  n_jobs               ignored                fit       default null
+ *   output mi                   array  F32 [d]
+ */
+
+#define MOJOLEARN_FN_RANKDATA "rankdata"
+/* rankdata: Ranks of data with ties handled (scipy.stats.rankdata), float32 ranks from 1.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  a                    x          F32 [r] or [r,c]
+ *   value  device               device                 construct default null
+ *   value  method               enum                   fit       default "average"
+ *   value  nan_policy           enum                   fit       default "propagate"
+ *   value  axis                 union                  fit_x     default null
+ *   output ranks                data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_RANK_GENES_GROUPS "rank_genes_groups"
+/* rank_genes_groups: Marker genes: each group tested against the rest or a reference group (Scanpy's tl.rank_genes_groups), on a dense cells x genes matrix.
+ *   devices cpu, gpu, modes identical, fast; every output in the RESULT
+ *   array  X                    x          F32 [n,g]
+ *   array  groupby              labels     labels/text [m] or [m,t]
+ *   value  device               device                 construct default null
+ *   value  method               enum                   fit       default "t-test"
+ *   value  corr_method          enum                   fit       default "benjamini-hochberg"
+ *   value  tie_correct          truthy                 fit       default false
+ *   value  reference            union                  fit       default "rest"
+ *   value  n_genes              number                 fit_data  default null
+ *   value  rankby_abs           truthy                 fit       default false
+ *   value  pts                  truthy                 fit       default false
+ *   value  groups               union                  fit       default "all"
+ *   output groups               data   F64 [...]
+ *   output names                data   I32 [...]
+ *   output scores               data   F32 [...]
+ *   output pvals                data   F64 [...]
+ *   output pvals_adj            data   F64 [...]
+ *   output logfoldchanges       data   F32 [...]
+ *   output pts                  data   F32 [...]
+ *   output pts_groups           data   F64 [...]
+ *   output pts_rest             data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_RESAMPLE_BOOTSTRAP "resample.bootstrap"
+/* resample.bootstrap: Bootstrap confidence interval of a statistic chosen by name (scipy.stats.bootstrap's parameters).
+ *   devices cpu, gpu, modes identical, fast; every output in the RESULT
+ *   array  data                 data       F32 [n] or [n,d]
+ *   value  statistic            union                  fit_data  default "mean"
+ *   value  n_resamples          number                 fit_data  default 9999
+ *   value  confidence_level     number                 fit_data  default 0.95
+ *   value  method               union                  fit_data  default "percentile"
+ *   value  alternative          union                  fit_data  default "two-sided"
+ *   value  random_state         number                 fit_data  default 0
+ *   value  q_or_prop            number                 fit_data  default 0.5
+ *   value  r_first              number                 fit_data  default 0
+ *   value  numeric_mode         mode                   fit_data  default null
+ *   value  paired               truthy                 fit_data  default true
+ *   value  device               device                 construct default null
+ *   output point_estimate       scalar F64 
+ *   output distribution         array  F32 [r]
+ *   output sorted_distribution  array  F32 [r]
+ *   output standard_error       scalar F64 
+ *   output confidence_interval  array  F64 [two]
+ *   output order_low            scalar I64 
+ *   output order_high           scalar I64 
+ */
+
+#define MOJOLEARN_FN_RESAMPLE_PERMUTATION_TEST "resample.permutation_test"
+/* resample.permutation_test: Permutation test of a statistic chosen by name (scipy.stats.permutation_test's parameters; the null is always sampled).
+ *   devices cpu, gpu, modes identical, fast; every output in the RESULT
+ *   array  x                    data       F32 [nx]
+ *   array  y                    data       F32 [ny] (optional)
+ *   value  statistic            union                  fit_data  default "diff_means"
+ *   value  n_resamples          number                 fit_data  default 9999
+ *   value  alternative          union                  fit_data  default "two-sided"
+ *   value  random_state         number                 fit_data  default 0
+ *   value  r_first              number                 fit_data  default 0
+ *   value  numeric_mode         mode                   fit_data  default null
+ *   value  permutation_type     enum                   fit       default "independent"
+ *   value  device               device                 construct default null
+ *   output statistic            scalar F64 
+ *   output null_distribution    array  F32 [r]
+ *   output pvalue               scalar F64 
+ *   output count_less           scalar I64 
+ *   output count_greater        scalar I64 
+ */
+
+#define MOJOLEARN_FN_RESAMPLE_MONTE_CARLO_INTEGRATE "resample.monte_carlo_integrate"
+/* resample.monte_carlo_integrate: Monte Carlo estimate of a 2-D integral over a box, with the exact value beside it.
+ *   devices cpu, gpu, modes identical, fast; every output in the RESULT
+ *   value  integrand            union                  fit_data  default null
+ *   value  lower                number_list            fit_data  default null
+ *   value  upper                number_list            fit_data  default null
+ *   value  n_samples            number                 fit_data  default null
+ *   value  random_state         number                 fit_data  default 0
+ *   value  i_first              number                 fit_data  default 0
+ *   value  numeric_mode         mode                   fit_data  default null
+ *   value  device               device                 construct default null
+ *   output integral             scalar F64 
+ *   output mean                 scalar F64 
+ *   output volume               scalar F64 
+ *   output closed_form          scalar F64 
+ */
+
+#define MOJOLEARN_FN_RESAMPLE_RESAMPLE_INDICES "resample.resample_indices"
+/* resample.resample_indices: Row indices of a scikit-learn style resample (with or without replacement; integer draws, the same on every device).
+ *   devices cpu, gpu, modes identical, fast
+ *   value  n                    number                 fit       default null
+ *   value  n_samples            number                 fit       default null
+ *   value  replace              truthy                 fit       default true
+ *   value  random_state         number                 fit       default 0
+ *   value  numeric_mode         mode                   fit       default null
+ *   value  device               device                 construct default null
+ *   output indices              array  I32 [m]
+ */
+
+#define MOJOLEARN_FN_RESAMPLE_RESAMPLE "resample.resample"
+/* resample.resample: Resample an array along its first axis (sklearn.utils.resample's parameters; one array a call: the same random_state gives every array the same rows).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  arrays               data       F32/F64/I32/I64 [n] or [n,c] (optional)
+ *   value  replace              truthy                 fit_data  default true
+ *   value  n_samples            number                 fit_data  default null
+ *   value  random_state         number                 fit_data  default 0
+ *   value  stratify             ignored                fit       default null
+ *   value  sample_weight        ignored                fit       default null
+ *   value  numeric_mode         mode                   fit       default null
+ *   value  device               device                 construct default null
+ *   output resampled            data   as_item 
  */
 
 #define MOJOLEARN_FN_NUMERIC_MODE "numeric_mode"
@@ -113,6 +4911,1054 @@
  *   devices cpu, gpu, modes identical, fast
  *   array  value                data       F32/F64/I32/I64 [n] or [n,k]
  *   output value                data   U8 [m]
+ */
+
+#define MOJOLEARN_FN_WOE_BINNING "woe_binning"
+/* woe_binning: Optimal weight-of-evidence binning of every feature against a binary target (optbinning's OptimalBinning per column).
+ *   devices cpu, gpu, modes identical, fast; every output in the RESULT
+ *   array  X                    x          F32 [n] or [n,d]
+ *   array  y                    labels     labels [ny]
+ *   array  special_codes        data       F32 [s] (optional)
+ *   value  dtype                union                  fit_data  default "numerical"
+ *   value  prebinning_method    enum                   fit_data  default "cart"
+ *   value  max_n_prebins        number                 fit_data  default 20
+ *   value  min_prebin_size      number                 fit_data  default 0.05
+ *   value  min_n_bins           number                 fit_data  default null
+ *   value  max_n_bins           number                 fit_data  default null
+ *   value  min_bin_size         number                 fit_data  default null
+ *   value  max_bin_size         number                 fit_data  default null
+ *   value  min_bin_n_nonevent   number                 fit_data  default null
+ *   value  max_bin_n_nonevent   number                 fit_data  default null
+ *   value  min_bin_n_event      number                 fit_data  default null
+ *   value  max_bin_n_event      number                 fit_data  default null
+ *   value  monotonic_trend      enum                   fit_data  default "auto"
+ *   value  min_event_rate_diff  number                 fit_data  default 0
+ *   value  cat_cutoff           number                 fit_data  default null
+ *   value  divergence           enum                   construct default "iv"
+ *   value  solver               enum                   construct default "cp"
+ *   value  max_pvalue           refuse_unless_default  construct default null
+ *   value  gamma                number                 construct default 0
+ *   value  user_splits          refuse_unless_default  construct default null
+ *   value  cat_unknown          refuse_unless_default  construct default null
+ *   value  class_weight         refuse_unless_default  construct default null
+ *   value  outlier_detector     refuse_unless_default  construct default null
+ *   value  split_digits         refuse_unless_default  construct default null
+ *   value  outlier_params       refuse_unless_default  construct default null
+ *   value  user_splits_fixed    refuse_unless_default  construct default null
+ *   value  max_pvalue_policy    enum                   construct default "consecutive"
+ *   value  mip_solver           ignored                construct default "bop"
+ *   value  time_limit           number                 construct default 100
+ *   value  verbose              truthy                 construct default false
+ *   value  device               device                 construct default null
+ *   output n_features           data   I64 []
+ *   output max_n_bins           data   I64 []
+ *   output dtype                data   TEXT [...]
+ *   output n_bins               data   I32 [...]
+ *   output n_prebins            data   I32 [...]
+ *   output n_valid              data   I32 [...]
+ *   output splits               data   F32 [...]
+ *   output n_splits             data   I32 [...]
+ *   output categories           data   F32 [...]
+ *   output category_bins        data   I32 [...]
+ *   output n_categories         data   I32 [...]
+ *   output status               data   TEXT [...]
+ *   output monotonic_trend      data   TEXT [...]
+ *   output count                data   I32 [...]
+ *   output event                data   I32 [...]
+ *   output non_event            data   I32 [...]
+ *   output event_rate           data   F32 [...]
+ *   output woe                  data   F32 [...]
+ *   output iv                   data   F32 [...]
+ *   output js                   data   F32 [...]
+ *   output total_iv             data   F32 [...]
+ *   output total_js             data   F32 [...]
+ *   output _binning             data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_WOE_TRANSFORM "woe_transform"
+/* woe_transform: Transform values to the WoE, event rate or bin index of their bin (optbinning's OptimalBinning.transform).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  X                    x          F32 [n] or [n,d]
+ *   array  binning              binning    F64 [w,d]
+ *   value  metric               enum                   fit       default "woe"
+ *   value  metric_special       union                  fit       default 0
+ *   value  metric_missing       union                  fit       default 0
+ *   value  show_digits          ignored                fit       default 2
+ *   value  check_input          truthy                 fit       default false
+ *   value  device               device                 construct default null
+ *   output transformed          data   F32 [...]
+ *   output indices              data   I32 [...]
+ */
+
+#define MOJOLEARN_FN_SELECT_FEATURES_BY_IV "select_features_by_iv"
+/* select_features_by_iv: The features whose information value is within bounds, highest first (optbinning's BinningProcess selection on iv).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  binning              binning    F64 [w,d]
+ *   value  min_iv               number                 fit       default 0.02
+ *   value  max_iv               number                 fit       default null
+ *   value  top                  number                 fit       default null
+ *   value  device               device                 construct default null
+ *   output indices              data   I32 
+ */
+
+#define MOJOLEARN_FN_SCORECARD_POINTS "scorecard_points"
+/* scorecard_points: The scorecard points of every bin, from a logistic regression fitted on the WoE values (optbinning's Scorecard).
+ *   devices cpu, gpu, modes identical, fast; every output in the RESULT
+ *   array  binning              binning    F64 [w,d]
+ *   array  coef                 coefficients F32 [r] or [r,c]
+ *   value  intercept            number_list            fit_data  default null
+ *   value  scaling_method       enum                   fit_data  default null
+ *   value  scaling_method_params dict                   fit_data  default null
+ *   value  intercept_based      truthy                 fit_data  default false
+ *   value  reverse_scorecard    truthy                 fit_data  default false
+ *   value  rounding             truthy                 fit_data  default false
+ *   value  device               device                 construct default null
+ *   output points               data   F32 [...]
+ *   output factor               data   F64 []
+ *   output offset               data   F64 []
+ *   output min_log_odds         data   F64 []
+ *   output max_log_odds         data   F64 []
+ *   output intercept_points     data   F64 []
+ *   output scaling_method       data   TEXT [...]
+ *   output _points              data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_SCORECARD_SCORE "scorecard_score"
+/* scorecard_score: The score of every row: the sum of its bins' points (plus the intercept's points when intercept_based).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  X                    x          F32 [n] or [n,d]
+ *   array  binning              binning    F64 [w,d]
+ *   array  points               points     F64 [p,e]
+ *   value  device               device                 construct default null
+ *   output score                array  F32 [n]
+ */
+
+#define MOJOLEARN_FN_POPULATION_STABILITY_INDEX "population_stability_index"
+/* population_stability_index: Population stability index (PSI) of one variable, the bins taken from the expected sample.
+ *   devices cpu, gpu, modes identical, fast; every output in the RESULT
+ *   array  expected             data       F32 [ne] or [ne,d]
+ *   array  actual               data       F32 [na] or [na,da]
+ *   value  bins                 union                  fit_data  default 10
+ *   value  strategy             enum                   fit_data  default "quantile"
+ *   value  eps                  number                 fit_data  default 0.0001
+ *   value  device               device                 construct default null
+ *   output psi                  data   F64 []
+ *   output edges                data   F32 [...]
+ *   output expected_count       data   I32 [...]
+ *   output actual_count         data   I32 [...]
+ *   output expected_pct         data   F32 [...]
+ *   output actual_pct           data   F32 [...]
+ *   output contribution         data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_CHARACTERISTIC_STABILITY_INDEX "characteristic_stability_index"
+/* characteristic_stability_index: Characteristic stability index (CSI) of every column: the PSI of each feature.
+ *   devices cpu, gpu, modes identical, fast; every output in the RESULT
+ *   array  expected             data       F32 [ne] or [ne,d]
+ *   array  actual               data       F32 [na] or [na,da]
+ *   value  bins                 union                  fit_data  default 10
+ *   value  strategy             enum                   fit_data  default "quantile"
+ *   value  eps                  number                 fit_data  default 0.0001
+ *   value  device               device                 construct default null
+ *   output csi                  data   F32 [...]
+ *   output n_bins               data   I32 [...]
+ *   output edges                data   F32 [...]
+ *   output expected_count       data   I32 [...]
+ *   output actual_count         data   I32 [...]
+ *   output expected_pct         data   F32 [...]
+ *   output actual_pct           data   F32 [...]
+ *   output contribution         data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_KS_2SAMP "ks_2samp"
+/* ks_2samp: Two-sample Kolmogorov-Smirnov test of goodness of fit (scipy.stats.ks_2samp), column by column for 2-D samples.
+ *   devices cpu, gpu, modes identical, fast; every output in the RESULT
+ *   array  data1                data       F32 [n1] or [n1,d]
+ *   array  data2                data       F32 [n2] or [n2,d2]
+ *   value  alternative          ignored                construct default "two-sided"
+ *   value  method               enum                   construct default "auto"
+ *   value  axis                 number                 construct default 0
+ *   value  nan_policy           enum                   construct default "propagate"
+ *   value  keepdims             truthy                 construct default false
+ *   value  device               device                 construct default null
+ *   output statistic            data   F64 [...]
+ *   output pvalue               data   F64 [...]
+ *   output statistic_location   data   F64 [...]
+ *   output statistic_sign       data   I64 [...]
+ */
+
+#define MOJOLEARN_FN_SCORECARD_KS "scorecard_ks"
+/* scorecard_ks: The Kolmogorov-Smirnov statistic of a score between the events (the larger label) and the non-events.
+ *   devices cpu, gpu, modes identical, fast; every output in the RESULT
+ *   array  y_true               labels     labels [ny]
+ *   array  y_score              scores     F32 [n]
+ *   value  device               device                 construct default null
+ *   output statistic            scalar F64 
+ *   output pvalue               scalar F64 
+ *   output threshold            scalar F64 
+ *   output n_event              scalar I64 
+ *   output n_non_event          scalar I64 
+ */
+
+#define MOJOLEARN_FN_LOGISTIC_INFERENCE "logistic_inference"
+/* logistic_inference: Statsmodels-style inference for a fitted binary LogisticRegression (nothing is refitted).
+ *   devices cpu, gpu, modes identical, fast; takes estimator handles; every output in the RESULT
+ *   array  X                    x          F32 [n] or [n,d]
+ *   array  y                    labels     labels [ny]
+ *   value  estimator            estimator              construct default null
+ *   value  cov_type             enum                   fit_data  default "nonrobust"
+ *   value  alpha                number                 fit_data  default 0.05
+ *   value  device               device                 construct default null
+ *   output params               data   F32 [...]
+ *   output bse                  data   F32 [...]
+ *   output tvalues              data   F32 [...]
+ *   output pvalues              data   F32 [...]
+ *   output _conf_int            data   F32 [...]
+ *   output _cov_params          data   F32 [...]
+ *   output _alpha               data   F64 []
+ *   output exog_names           data   TEXT [...]
+ *   output llf                  data   F64 []
+ *   output llnull               data   F64 []
+ *   output llr                  data   F64 []
+ *   output llr_pvalue           data   F64 []
+ *   output prsquared            data   F64 []
+ *   output aic                  data   F64 []
+ *   output bic                  data   F64 []
+ *   output df_model             data   I64 []
+ *   output df_resid             data   I64 []
+ *   output nobs                 data   I64 []
+ *   output k_constant           data   I64 []
+ *   output cov_type             data   TEXT [...]
+ *   output penalized            data   I64 []
+ */
+
+#define MOJOLEARN_FN_SIGNAL_LFILTER "signal.lfilter"
+/* signal.lfilter: Filter data along one axis with an IIR or FIR filter (scipy.signal.lfilter).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  b                    coefficients F64 [...]
+ *   array  a                    coefficients F64 [...]
+ *   array  x                    signal     F32 [...]
+ *   array  zi                   state      F32 [...] (optional)
+ *   value  axis                 number                 fit_x     default -1
+ *   value  device               device                 construct default null
+ *   output y                    data   F32 [...]
+ *   output zf                   data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_SIGNAL_SOSFILT "signal.sosfilt"
+/* signal.sosfilt: Filter data along one axis with cascaded second-order sections (scipy.signal.sosfilt).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  sos                  coefficients F64 [...]
+ *   array  x                    signal     F32 [...]
+ *   array  zi                   state      F32 [...] (optional)
+ *   value  axis                 number                 fit_x     default -1
+ *   value  device               device                 construct default null
+ *   output y                    data   F32 [...]
+ *   output zf                   data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_SIGNAL_FILTFILT "signal.filtfilt"
+/* signal.filtfilt: Apply a filter forward and backward, zero phase (scipy.signal.filtfilt, method 'pad').
+ *   devices cpu, gpu, modes identical, fast
+ *   array  b                    coefficients F64 [...]
+ *   array  a                    coefficients F64 [...]
+ *   array  x                    signal     F32 [...]
+ *   value  axis                 number                 fit_x     default -1
+ *   value  padtype              union                  fit_x     default "odd"
+ *   value  padlen               union                  fit_x     default null
+ *   value  method               enum                   construct default "pad"
+ *   value  irlen                ignored                fit       default null
+ *   value  device               device                 construct default null
+ *   output y                    data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_SIGNAL_SOSFILTFILT "signal.sosfiltfilt"
+/* signal.sosfiltfilt: Apply second-order sections forward and backward, zero phase (scipy.signal.sosfiltfilt).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  sos                  coefficients F64 [...]
+ *   array  x                    signal     F32 [...]
+ *   value  axis                 number                 fit_x     default -1
+ *   value  padtype              union                  fit_x     default "odd"
+ *   value  padlen               union                  fit_x     default null
+ *   value  device               device                 construct default null
+ *   output y                    data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_SIGNAL_UPFIRDN "signal.upfirdn"
+/* signal.upfirdn: Upsample, FIR filter and downsample (scipy.signal.upfirdn).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  h                    coefficients F64 [...]
+ *   array  x                    signal     F32 [...]
+ *   value  up                   number                 fit       default 1
+ *   value  down                 number                 fit       default 1
+ *   value  axis                 number                 fit_x     default -1
+ *   value  mode                 enum                   fit       default "constant"
+ *   value  cval                 union                  fit       default 0
+ *   value  device               device                 construct default null
+ *   output y                    data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_SIGNAL_RESAMPLE_POLY "signal.resample_poly"
+/* signal.resample_poly: Resample by the rational factor up / down with a polyphase FIR filter (scipy.signal.resample_poly).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  x                    signal     F32 [...]
+ *   value  up                   number                 fit       default null
+ *   value  down                 number                 fit       default null
+ *   value  axis                 number                 fit_x     default 0
+ *   value  window               union                  fit_x     default "kaiser\u001f5.0"
+ *   value  padtype              enum                   fit       default "constant"
+ *   value  cval                 union                  fit       default null
+ *   value  device               device                 construct default null
+ *   output y                    data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_SIGNAL_GET_WINDOW "signal.get_window"
+/* signal.get_window: A window of a given length and type, float64 (scipy.signal.get_window).
+ *   devices cpu, gpu, modes identical, fast
+ *   value  window               union                  construct default null
+ *   value  Nx                   number                 construct default null
+ *   value  fftbins              truthy                 construct default true
+ *   value  device               device                 construct default null
+ *   output out                  data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_SIGNAL_FIRWIN "signal.firwin"
+/* signal.firwin: Design an FIR filter by the window method, float64 (scipy.signal.firwin).
+ *   devices cpu, gpu, modes identical, fast
+ *   value  numtaps              number                 construct default null
+ *   value  cutoff               number_list            construct default null
+ *   value  width                union                  construct default null
+ *   value  window               union                  construct default "hamming"
+ *   value  pass_zero            union                  construct default true
+ *   value  scale                truthy                 construct default true
+ *   value  fs                   union                  construct default null
+ *   value  device               device                 construct default null
+ *   output out                  data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_SIGNAL_BUTTER "signal.butter"
+/* signal.butter: Butterworth digital or analog filter design (scipy.signal.butter): b, a | z, p, k | sos.
+ *   devices cpu, gpu, modes identical, fast
+ *   value  N                    number                 construct default null
+ *   value  Wn                   number_list            construct default null
+ *   value  btype                enum                   construct default "low"
+ *   value  analog               truthy                 construct default false
+ *   value  output               enum                   construct default "ba"
+ *   value  fs                   union                  construct default null
+ *   value  device               device                 construct default null
+ *   output b                    data   F64 [...]
+ *   output a                    data   F64 [...]
+ *   output z                    data   C128 [...]
+ *   output p                    data   C128 [...]
+ *   output k                    data   F64 [...]
+ *   output sos                  data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_SIGNAL_CHEBY1 "signal.cheby1"
+/* signal.cheby1: Chebyshev type I digital or analog filter design (scipy.signal.cheby1).
+ *   devices cpu, gpu, modes identical, fast
+ *   value  N                    number                 construct default null
+ *   value  rp                   number                 construct default null
+ *   value  Wn                   number_list            construct default null
+ *   value  btype                enum                   construct default "low"
+ *   value  analog               truthy                 construct default false
+ *   value  output               enum                   construct default "ba"
+ *   value  fs                   union                  construct default null
+ *   value  device               device                 construct default null
+ *   output b                    data   F64 [...]
+ *   output a                    data   F64 [...]
+ *   output z                    data   C128 [...]
+ *   output p                    data   C128 [...]
+ *   output k                    data   F64 [...]
+ *   output sos                  data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_SIGNAL_CHEBY2 "signal.cheby2"
+/* signal.cheby2: Chebyshev type II digital or analog filter design (scipy.signal.cheby2).
+ *   devices cpu, gpu, modes identical, fast
+ *   value  N                    number                 construct default null
+ *   value  rs                   number                 construct default null
+ *   value  Wn                   number_list            construct default null
+ *   value  btype                enum                   construct default "low"
+ *   value  analog               truthy                 construct default false
+ *   value  output               enum                   construct default "ba"
+ *   value  fs                   union                  construct default null
+ *   value  device               device                 construct default null
+ *   output b                    data   F64 [...]
+ *   output a                    data   F64 [...]
+ *   output z                    data   C128 [...]
+ *   output p                    data   C128 [...]
+ *   output k                    data   F64 [...]
+ *   output sos                  data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_SIGNAL_LFILTER_ZI "signal.lfilter_zi"
+/* signal.lfilter_zi: The initial states of lfilter for the steady state of a unit step, float64 (scipy.signal.lfilter_zi).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  b                    coefficients F64 [...]
+ *   array  a                    coefficients F64 [...]
+ *   value  device               device                 construct default null
+ *   output out                  data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_SIGNAL_SOSFILT_ZI "signal.sosfilt_zi"
+/* signal.sosfilt_zi: The initial states of sosfilt for the steady state of a unit step, float64 (scipy.signal.sosfilt_zi).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  sos                  coefficients F64 [...]
+ *   value  device               device                 construct default null
+ *   output out                  data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_SIGNAL_WELCH "signal.welch"
+/* signal.welch: Power spectral density by Welch's method (scipy.signal.welch): f, Pxx.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  x                    signal     F32 [...]
+ *   value  fs                   number                 fit_x     default 1.0
+ *   value  window               union                  fit_x     default "hann"
+ *   value  nperseg              union                  fit_x     default null
+ *   value  noverlap             union                  fit_x     default null
+ *   value  nfft                 union                  fit_x     default null
+ *   value  detrend              union                  fit_x     default "constant"
+ *   value  return_onesided      truthy                 fit_x     default true
+ *   value  scaling              enum                   fit_x     default "density"
+ *   value  axis                 number                 fit_x     default -1
+ *   value  average              enum                   construct default "mean"
+ *   value  device               device                 construct default null
+ *   output f                    data   F64 [...]
+ *   output Pxx                  data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_SIGNAL_PERIODOGRAM "signal.periodogram"
+/* signal.periodogram: Power spectral density by a periodogram (scipy.signal.periodogram): f, Pxx.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  x                    signal     F32 [...]
+ *   value  fs                   number                 fit_x     default 1.0
+ *   value  window               union                  fit_x     default "boxcar"
+ *   value  nfft                 union                  fit_x     default null
+ *   value  detrend              union                  fit_x     default "constant"
+ *   value  return_onesided      truthy                 fit_x     default true
+ *   value  scaling              enum                   fit_x     default "density"
+ *   value  axis                 number                 fit_x     default -1
+ *   value  device               device                 construct default null
+ *   output f                    data   F64 [...]
+ *   output Pxx                  data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_SIGNAL_STFT "signal.stft"
+/* signal.stft: Short-time Fourier transform (scipy.signal.stft): f, t, Zxx (complex64).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  x                    signal     F32 [...]
+ *   value  fs                   number                 fit_x     default 1.0
+ *   value  window               union                  fit_x     default "hann"
+ *   value  nperseg              union                  fit_x     default 256
+ *   value  noverlap             union                  fit_x     default null
+ *   value  nfft                 union                  fit_x     default null
+ *   value  detrend              union                  fit_x     default false
+ *   value  return_onesided      truthy                 fit_x     default true
+ *   value  boundary             union                  fit_x     default "zeros"
+ *   value  padded               truthy                 fit_x     default true
+ *   value  axis                 number                 fit_x     default -1
+ *   value  scaling              enum                   fit_x     default "spectrum"
+ *   value  device               device                 construct default null
+ *   output f                    data   F64 [...]
+ *   output t                    data   F64 [...]
+ *   output Zxx                  data   C64 [...]
+ */
+
+#define MOJOLEARN_FN_SIGNAL_ISTFT "signal.istft"
+/* signal.istft: Inverse short-time Fourier transform (scipy.signal.istft): t, x; Zxx complex64 (complex128 cast once).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  Zxx                  spectrum   F32/F64/I32/I64/C64 [...]
+ *   value  fs                   number                 fit_x     default 1.0
+ *   value  window               union                  fit_x     default "hann"
+ *   value  nperseg              union                  fit_x     default null
+ *   value  noverlap             union                  fit_x     default null
+ *   value  nfft                 union                  fit_x     default null
+ *   value  input_onesided       truthy                 fit_x     default true
+ *   value  boundary             truthy                 fit_x     default true
+ *   value  time_axis            number                 fit_x     default -1
+ *   value  freq_axis            number                 fit_x     default -2
+ *   value  scaling              enum                   fit_x     default "spectrum"
+ *   value  device               device                 construct default null
+ *   output t                    data   F64 [...]
+ *   output x                    data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_SIGNAL_SPECTROGRAM "signal.spectrogram"
+/* signal.spectrogram: A spectrogram by consecutive Fourier transforms (scipy.signal.spectrogram, mode 'psd'): f, t, Sxx.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  x                    signal     F32 [...]
+ *   value  fs                   number                 fit_x     default 1.0
+ *   value  window               union                  fit_x     default "tukey\u001f0.25"
+ *   value  nperseg              union                  fit_x     default null
+ *   value  noverlap             union                  fit_x     default null
+ *   value  nfft                 union                  fit_x     default null
+ *   value  detrend              union                  fit_x     default "constant"
+ *   value  return_onesided      truthy                 fit_x     default true
+ *   value  scaling              enum                   fit_x     default "density"
+ *   value  axis                 number                 fit_x     default -1
+ *   value  mode                 enum                   construct default "psd"
+ *   value  device               device                 construct default null
+ *   output f                    data   F64 [...]
+ *   output t                    data   F64 [...]
+ *   output Sxx                  data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_SIGNAL_CSD "signal.csd"
+/* signal.csd: Cross power spectral density by Welch's method (scipy.signal.csd): f, Pxy (complex64).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  x                    signal     F32 [...]
+ *   array  y                    signal     F32 [...]
+ *   value  fs                   number                 fit_x     default 1.0
+ *   value  window               union                  fit_x     default "hann"
+ *   value  nperseg              union                  fit_x     default null
+ *   value  noverlap             union                  fit_x     default null
+ *   value  nfft                 union                  fit_x     default null
+ *   value  detrend              union                  fit_x     default "constant"
+ *   value  return_onesided      truthy                 fit_x     default true
+ *   value  scaling              enum                   fit_x     default "density"
+ *   value  axis                 number                 fit_x     default -1
+ *   value  average              enum                   construct default "mean"
+ *   value  device               device                 construct default null
+ *   output f                    data   F64 [...]
+ *   output Pxy                  data   C64 [...]
+ */
+
+#define MOJOLEARN_FN_SIGNAL_DWT "signal.dwt"
+/* signal.dwt: Single-level discrete wavelet transform (pywt.dwt): cA, cD.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  data                 signal     F32 [...]
+ *   value  wavelet              ignored                construct default null
+ *   value  mode                 enum                   construct default "symmetric"
+ *   value  axis                 number                 fit_x     default -1
+ *   value  device               device                 construct default null
+ *   output cA                   data   F32 [...]
+ *   output cD                   data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_SIGNAL_IDWT "signal.idwt"
+/* signal.idwt: Single-level inverse discrete wavelet transform (pywt.idwt).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  cA                   coefficients F32 [...] (optional)
+ *   array  cD                   coefficients F32 [...] (optional)
+ *   value  wavelet              ignored                construct default null
+ *   value  mode                 enum                   construct default "symmetric"
+ *   value  axis                 number                 fit_x     default -1
+ *   value  device               device                 construct default null
+ *   output y                    data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_SIGNAL_WAVEDEC "signal.wavedec"
+/* signal.wavedec: Multilevel discrete wavelet decomposition (pywt.wavedec): the list [cA_n, cD_n, ..., cD_1].
+ *   devices cpu, gpu, modes identical, fast
+ *   array  data                 signal     F32 [...]
+ *   value  wavelet              ignored                construct default null
+ *   value  mode                 enum                   construct default "symmetric"
+ *   value  level                union                  fit_x     default null
+ *   value  axis                 number                 fit_x     default -1
+ *   value  device               device                 construct default null
+ *   output coeffs               data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_SIGNAL_WAVEREC "signal.waverec"
+/* signal.waverec: Multilevel discrete wavelet reconstruction (pywt.waverec) from the block wavedec returns.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  coeffs               coefficients F32/F64/I32/I64 [...]
+ *   value  wavelet              ignored                construct default null
+ *   value  mode                 enum                   construct default "symmetric"
+ *   value  axis                 number                 fit_x     default -1
+ *   value  device               device                 construct default null
+ *   output out                  data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_SIGNAL_CWT "signal.cwt"
+/* signal.cwt: Continuous wavelet transform (pywt.cwt, method 'conv'): coefs, frequencies.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  data                 signal     F32 [...]
+ *   value  scales               number_list            fit_x     default null
+ *   value  wavelet              ignored                construct default null
+ *   value  sampling_period      number                 fit_x     default 1.0
+ *   value  method               enum                   construct default "conv"
+ *   value  axis                 number                 fit_x     default -1
+ *   value  precision            number                 fit_x     default 12
+ *   value  device               device                 construct default null
+ *   output coefs                data   F32 [...]
+ *   output frequencies          data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_SIGNAL_CUSUM "signal.cusum"
+/* signal.cusum: Two-sided tabular CUSUM (Page's cumulative sums) along one axis: s_pos, s_neg.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  x                    signal     F32 [...]
+ *   value  target               number                 fit_x     default 0.0
+ *   value  k                    number                 fit_x     default 0.0
+ *   value  axis                 number                 fit_x     default -1
+ *   value  device               device                 construct default null
+ *   output s_pos                data   F32 [...]
+ *   output s_neg                data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_SIGNAL_ONLINE_CHANGEPOINT_DETECTION "signal.online_changepoint_detection"
+/* signal.online_changepoint_detection: Bayesian online change-point detection (Adams and MacKay 2007) with a constant hazard and a normal-gamma model: R, maxes.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  data                 signal     F64 [...]
+ *   value  lam                  number                 fit_x     default 250.0
+ *   value  alpha                number                 fit_x     default 0.1
+ *   value  beta                 number                 fit_x     default 0.01
+ *   value  kappa                number                 fit_x     default 1.0
+ *   value  mu                   number                 fit_x     default 0.0
+ *   value  device               device                 construct default null
+ *   output R                    data   F64 [...]
+ *   output maxes                data   I64 [...]
+ */
+
+#define MOJOLEARN_FN_SIGNAL_CSD_ARRAY_MULTITAPER "signal.csd_array_multitaper"
+/* signal.csd_array_multitaper: The cross-spectral density of epochs by the multitaper method, as mne.time_frequency.csd_array_multitaper: every channel pair's cross-spectrum S_ij(f) = 2 / sum(lambda) sum_k lambda_k X_ik(f) conj(X_jk(f)) / sfreq, averaged over the epochs, with psd_array_multitaper's DPSS tapers (bandwidth in Hz; None: a half-bandwidth of 4; low_bias keeps the tapers with a concentration above 0.9). X is (epochs, channels, times) sampled at sfreq with its first sample at time t0; tmin and tmax crop the time window; the frequencies above 0 Hz between fmin and fmax are kept. Returns the CSD as its real and imaginary parts, each (frequencies, channels, channels), and the frequencies. Example: re, im, freqs = csd_array_multitaper(epochs, 250.0, fmin=8.0, fmax=30.0).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  X                    data       F32 [e,c,t]
+ *   value  sfreq                number                 construct default null
+ *   value  t0                   number                 construct default 0.0
+ *   value  fmin                 number                 construct default 0.0
+ *   value  fmax                 number                 construct default "inf"
+ *   value  tmin                 number                 construct default null
+ *   value  tmax                 number                 construct default null
+ *   value  ch_names             ignored                construct default null
+ *   value  n_fft                number                 construct default null
+ *   value  bandwidth            number                 construct default null
+ *   value  adaptive             truthy                 construct default false
+ *   value  low_bias             truthy                 construct default true
+ *   value  projs                ignored                construct default null
+ *   value  n_jobs               ignored                construct default null
+ *   value  max_iter             number                 construct default 250
+ *   value  verbose              ignored                construct default null
+ *   output csd_real             data   F32 [f,c,c]
+ *   output csd_imag             data   F32 [f,c,c]
+ *   output freqs                data   F64 [f]
+ *   output warnings             scalar I64 
+ */
+
+#define MOJOLEARN_FN_SIGNAL_COHERENCE_MULTITAPER "signal.coherence_multitaper"
+/* signal.coherence_multitaper: The coherence |S_ij(f)| / sqrt(S_ii(f) S_jj(f)) between every pair of channels from their multitaper cross-spectral density over the epochs (csd_array_multitaper's estimate; mne-connectivity's 'coh' in multitaper mode), between 0 and 1, 1 on the diagonal. Returns (frequencies, channels, channels) and the frequencies. Example: coh, freqs = coherence_multitaper(epochs, 250.0, fmin=8.0, fmax=13.0).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  X                    data       F32 [e,c,t]
+ *   value  sfreq                number                 construct default null
+ *   value  t0                   number                 construct default 0.0
+ *   value  fmin                 number                 construct default 0.0
+ *   value  fmax                 number                 construct default 1e+308
+ *   value  tmin                 number                 construct default null
+ *   value  tmax                 number                 construct default null
+ *   value  bandwidth            number                 construct default null
+ *   value  low_bias             truthy                 construct default true
+ *   output coherence            data   F32 [f,c,c]
+ *   output freqs                data   F64 [f]
+ *   output warnings             scalar I64 
+ */
+
+#define MOJOLEARN_FN_SIGNAL_TFR_ARRAY_MULTITAPER "signal.tfr_array_multitaper"
+/* signal.tfr_array_multitaper: The multitaper time-frequency representation of epochs, as mne.time_frequency.tfr_array_multitaper: each signal is convolved with tapered complex wavelets (n_cycles / f seconds long, floor(time_bandwidth - 1) DPSS tapers) at every frequency in freqs, keeping every decim-th time point. output 'complex' (the default; complex64) and 'phase' give (epochs, channels, tapers, frequencies, times), 'power' (epochs, channels, frequencies, times), 'avg_power' and 'itc' (inter-trial coherence) (channels, frequencies, times), 'avg_power_itc' the complex64 (channels, frequencies, times) power + 1j * itc. Mojolearn convolves directly on every column, so use_fft changes nothing but rounding (and, as MNE, whether a wavelet longer than the signal is refused). Example: power = tfr_array_multitaper(epochs, 250.0, freqs, n_cycles=freqs / 2.0, output='power').
+ *   devices cpu, gpu, modes identical, fast
+ *   array  data                 data       F32 [e,c,t]
+ *   array  freqs                data       F64 [f]
+ *   value  sfreq                number                 construct default null
+ *   value  n_cycles             number_list            construct default 7.0
+ *   value  zero_mean            truthy                 construct default true
+ *   value  time_bandwidth       number                 construct default 4.0
+ *   value  use_fft              truthy                 construct default true
+ *   value  decim                number                 construct default 1
+ *   value  output               enum                   construct default "complex"
+ *   value  n_jobs               ignored                construct default null
+ *   value  verbose              ignored                construct default null
+ *   output complex              array  C64 [e,c,m,f,u]
+ *   output phase                array  F32 [e,c,m,f,u]
+ *   output power                array  F32 [e,c,f,u]
+ *   output avg_power            array  F32 [c,f,u]
+ *   output itc                  array  F32 [c,f,u]
+ *   output avg_power_itc        array  C64 [c,f,u]
+ */
+
+#define MOJOLEARN_FN_SIGNAL_MULTITAPER_JACKKNIFE "signal.multitaper_jackknife"
+/* signal.multitaper_jackknife: Jackknife variance and confidence interval of the multitaper PSD: psd_array_multitaper's estimate, the variance of its log from the K leave-one-taper-out estimates (nitime's jackknifed_sdf_variance: (K - 1)^2 / (K (K - 0.5)) sum_i (log S_i - mean)^2) and the interval PSD exp(-+ t sqrt(var)), t Student's quantile at 1 - alpha / 2 with K - 1 degrees of freedom (Thomson and Chave). Needs at least two tapers. Returns psd, the variance, the lower and upper bounds (signals, frequencies) and the frequencies. Example: psd, var, lo, hi, freqs = multitaper_jackknife(x, 250.0, bandwidth=4.0).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  x                    data       F32 [s,t]
+ *   value  sfreq                number                 construct default null
+ *   value  fmin                 number                 construct default 0.0
+ *   value  fmax                 number                 construct default 1e+308
+ *   value  bandwidth            number                 construct default null
+ *   value  low_bias             truthy                 construct default true
+ *   value  normalization        enum                   construct default "length"
+ *   value  alpha                number                 construct default 0.05
+ *   output psd                  array  F32 [s,f]
+ *   output variance             array  F32 [s,f]
+ *   output lower                array  F32 [s,f]
+ *   output upper                array  F32 [s,f]
+ *   output freqs                array  F64 [f]
+ */
+
+#define MOJOLEARN_FN_SIGNAL_COVARIANCES "signal.covariances"
+/* signal.covariances: The covariance matrix of every epoch, as pyriemann.utils.covariance.covariances: estimator 'cov' (numpy's np.cov: centred, divisor T - 1; the default), 'scm' (X X' / T, not centred), 'lwf' and 'oas' (scikit-learn's Ledoit-Wolf and OAS shrinkage of the centred epoch) or 'corr' (np.corrcoef). Returns (epochs, channels, channels). Example: covs = covariances(epochs, estimator='lwf').
+ *   devices cpu, gpu, modes identical, fast
+ *   array  X                    data       F32 [e,c,t]
+ *   value  estimator            enum                   construct default "cov"
+ *   output covmats              array  F32 [e,c,c]
+ */
+
+#define MOJOLEARN_FN_SIGNAL_DPSS "signal.dpss"
+/* signal.dpss: Discrete prolate spheroidal (Slepian) sequences, as scipy.signal.windows.dpss: the Kmax tapers of length M whose energy is most concentrated in the band [-NW/M, NW/M], most concentrated first. With Kmax None one taper is returned (a 1-D array). norm: 2 gives unit-energy tapers; 'approximate' and 'subsample' scale the largest value to about 1 (None: 'approximate' without Kmax, 2 with it). return_ratios also gives each taper's concentration ratio (with Kmax None, one ratio in a one-element array). sym=False gives the periodic form used for spectral analysis. Example: windows, ratios = dpss(512, 2.5, Kmax=4, return_ratios=True).
+ *   devices cpu, gpu, modes identical, fast
+ *   value  M                    number                 construct default null
+ *   value  NW                   number                 construct default null
+ *   value  Kmax                 number                 construct default null
+ *   value  sym                  truthy                 construct default true
+ *   value  norm                 enum                   construct default null
+ *   value  return_ratios        truthy                 construct default false
+ *   output window               array  F64 [m]
+ *   output windows              array  F64 [k,m]
+ *   output ratios               array  F64 [k]
+ */
+
+#define MOJOLEARN_FN_SIGNAL_LOMBSCARGLE "signal.lombscargle"
+/* signal.lombscargle: The generalized Lomb-Scargle periodogram of observations y at irregular times x, as scipy.signal.lombscargle, with optional weights and a fitted (floating) mean. FREQUENCY UNITS: freqs are ANGULAR frequencies by default (radians per unit of x, SciPy's convention: pass 2*pi*f for a frequency f in cycles per unit of x); frequency_unit='cycles' takes cycles per unit of x (astropy's convention). normalize: False or 'power' gives the power in SciPy's legacy units, True or 'normalize' the power divided by the weighted sum of squares (astropy's 'standard' normalization with floating_mean=True), 'amplitude' the complex amplitude (a + ib) exp(i tau) as (real, imaginary) columns. Example: pgram = lombscargle(t, y, 2 * pi * f, normalize=True, floating_mean=True).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  x                    data       F64 [n]
+ *   array  y                    data       F64 [n]
+ *   array  freqs                data       F64 [f]
+ *   array  weights              weights    F64 [n] (optional)
+ *   value  precenter            truthy                 construct default false
+ *   value  normalize            enum                   construct default "power"
+ *   value  floating_mean        truthy                 construct default false
+ *   value  frequency_unit       enum                   construct default "angular"
+ *   output pgram                array  F64 [f]
+ *   output amplitude            array  F64 [f]
+ */
+
+#define MOJOLEARN_FN_SIGNAL_LOMBSCARGLE_MODEL "signal.lombscargle_model"
+/* signal.lombscargle_model: The best-fit sinusoid (plus offset) of the Lomb-Scargle fit at one frequency, evaluated at the times x_fit, as astropy's LombScargle.model: a cos(w t - tau) + b sin(w t - tau) + c, with the offset c fitted when floating_mean is True and the mean of y added back when precenter is True. frequency is angular (radians per unit of x) unless frequency_unit='cycles'. Example: y_fit = lombscargle_model(t, y, 2 * pi * f_best, t_grid, floating_mean=True).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  x                    data       F64 [n]
+ *   array  y                    data       F64 [n]
+ *   array  x_fit                data       F64 [m]
+ *   array  weights              weights    F64 [n] (optional)
+ *   value  frequency            number                 construct default null
+ *   value  precenter            truthy                 construct default false
+ *   value  floating_mean        truthy                 construct default true
+ *   value  frequency_unit       enum                   construct default "angular"
+ *   output y_fit                array  F64 [m]
+ */
+
+#define MOJOLEARN_FN_SIGNAL_LOMBSCARGLE_FALSE_ALARM_PROBABILITY "signal.lombscargle_false_alarm_probability"
+/* signal.lombscargle_false_alarm_probability: The false-alarm probability of Lomb-Scargle peak heights, as astropy's LombScargle.false_alarm_probability with normalization 'standard' (lombscargle(..., normalize=True, floating_mean=True)): the probability that noise alone gives a peak this high anywhere up to fmax. method: 'baluev' (default, a tight upper bound), 'davies', 'naive' or 'single' (one frequency). fmax is angular unless frequency_unit='cycles'; dy are the observations' uncertainties (None: equal). Example: fap = lombscargle_false_alarm_probability(pgram.max(), t, 2 * pi * 5.0).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  power                data       F64 [p]
+ *   array  x                    data       F64 [n]
+ *   array  dy                   weights    F64 [n] (optional)
+ *   value  fmax                 number                 construct default null
+ *   value  method               enum                   construct default "baluev"
+ *   value  normalization        enum                   construct default "standard"
+ *   value  frequency_unit       enum                   construct default "angular"
+ *   output false_alarm_probability array  F64 [p]
+ */
+
+#define MOJOLEARN_FN_SIGNAL_PSD_ARRAY_MULTITAPER "signal.psd_array_multitaper"
+/* signal.psd_array_multitaper: The multitaper power spectral density of signals, as mne.time_frequency.psd_array_multitaper: several Slepian (DPSS) tapers give nearly independent estimates that are combined, which suits short, noisy segments such as EEG epochs. x is (signals, times) (epochs x channels flattened); bandwidth is the full frequency bandwidth in Hz (None: a half-bandwidth of 4); low_bias keeps the tapers with a concentration above 0.9; adaptive uses Thomson's adaptive weights (at least 3 tapers); normalization 'length' or 'full' (divided by sfreq); output 'power' or 'complex' (the tapered spectra and their weights). Returns the estimate and the frequencies between fmin and fmax. Example: psd, freqs = psd_array_multitaper(epochs, 250.0, fmin=1.0, fmax=40.0, bandwidth=2.0).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  x                    data       F32 [s,t]
+ *   value  sfreq                number                 construct default null
+ *   value  fmin                 number                 construct default 0.0
+ *   value  fmax                 number                 construct default "inf"
+ *   value  bandwidth            number                 construct default null
+ *   value  adaptive             truthy                 construct default false
+ *   value  low_bias             truthy                 construct default true
+ *   value  normalization        enum                   construct default "length"
+ *   value  remove_dc            truthy                 construct default true
+ *   value  output               enum                   construct default "power"
+ *   value  n_jobs               ignored                construct default null
+ *   value  max_iter             number                 construct default 150
+ *   value  verbose              ignored                construct default null
+ *   output psd                  array  F32 [s,f]
+ *   output spectra              array  C64 [s,k,f]
+ *   output freqs                array  F64 [f]
+ *   output weights              array  F64 [k]
+ *   output warnings             scalar I64 
+ */
+
+#define MOJOLEARN_FN_SIGNAL_MULTITAPER_FTEST "signal.multitaper_ftest"
+/* signal.multitaper_ftest: Thomson's harmonic F-test for line components (sinusoids in coloured noise) from the multitaper spectra, with psd_array_multitaper's tapers and frequency range: at each frequency the F statistic (2 and 2K-2 degrees of freedom; large values mark a line) and the line's complex amplitude as (real, imaginary). Example: fstat, amp, freqs = multitaper_ftest(x, 1000.0, bandwidth=4.0).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  x                    data       F32 [s,t]
+ *   value  sfreq                number                 construct default null
+ *   value  fmin                 number                 construct default 0.0
+ *   value  fmax                 number                 construct default "inf"
+ *   value  bandwidth            number                 construct default null
+ *   value  low_bias             truthy                 construct default true
+ *   value  remove_dc            truthy                 construct default true
+ *   output f_statistic          array  F32 [s,f]
+ *   output amplitude            array  C64 [s,f]
+ *   output freqs                array  F64 [f]
+ */
+
+#define MOJOLEARN_FN_MANNWHITNEYU "mannwhitneyu"
+/* mannwhitneyu: Mann-Whitney U rank test of two independent samples (scipy.stats.mannwhitneyu); statistic float32, p-value float64.
+ *   devices cpu, gpu, modes identical, fast; every output in the RESULT
+ *   array  x                    x          F32 [a] or [a,b]
+ *   array  y                    y          F32 [c] or [c,e]
+ *   value  device               device                 construct default null
+ *   value  use_continuity       number                 fit       default true
+ *   value  alternative          enum                   fit       default "two-sided"
+ *   value  axis                 union                  fit       default 0
+ *   value  method               cv                     fit       default "auto"
+ *   value  nan_policy           enum                   fit       default "propagate"
+ *   value  keepdims             number                 fit       default false
+ *   output statistic            data   F64 [...]
+ *   output pvalue               data   F64 [...]
+ *   output zstatistic           data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_RANKSUMS "ranksums"
+/* ranksums: Wilcoxon rank-sum statistic of two samples (scipy.stats.ranksums); statistic float32, p-value float64.
+ *   devices cpu, gpu, modes identical, fast; every output in the RESULT
+ *   array  x                    x          F32 [a] or [a,b]
+ *   array  y                    y          F32 [c] or [c,e]
+ *   value  device               device                 construct default null
+ *   value  alternative          enum                   fit       default "two-sided"
+ *   value  axis                 union                  fit       default 0
+ *   value  nan_policy           enum                   fit       default "propagate"
+ *   value  keepdims             number                 fit       default false
+ *   output statistic            data   F64 [...]
+ *   output pvalue               data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_WILCOXON "wilcoxon"
+/* wilcoxon: Wilcoxon signed-rank test (scipy.stats.wilcoxon); statistic float32, p-value float64.
+ *   devices cpu, gpu, modes identical, fast; every output in the RESULT
+ *   array  x                    x          F32 [a] or [a,b]
+ *   array  y                    y          F32 [c] or [c,e] (optional)
+ *   value  device               device                 construct default null
+ *   value  zero_method          enum                   fit       default "wilcox"
+ *   value  correction           number                 fit       default false
+ *   value  alternative          enum                   fit       default "two-sided"
+ *   value  method               cv                     fit       default "auto"
+ *   value  axis                 union                  fit       default 0
+ *   value  nan_policy           enum                   fit       default "propagate"
+ *   value  keepdims             number                 fit       default false
+ *   output statistic            data   F64 [...]
+ *   output pvalue               data   F64 [...]
+ *   output zstatistic           data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_TTEST_IND "ttest_ind"
+/* ttest_ind: t-test for the means of two independent samples: Student, Welch or Yuen's trimmed test (scipy.stats.ttest_ind).
+ *   devices cpu, gpu, modes identical, fast; every output in the RESULT
+ *   array  a                    x          F32 [a] or [a,b]
+ *   array  b                    y          F32 [c] or [c,e]
+ *   value  device               device                 construct default null
+ *   value  axis                 union                  fit       default 0
+ *   value  equal_var            number                 fit       default true
+ *   value  nan_policy           enum                   fit       default "propagate"
+ *   value  alternative          enum                   fit       default "two-sided"
+ *   value  trim                 number                 fit       default 0
+ *   value  method               cv                     fit       default null
+ *   value  keepdims             number                 fit       default false
+ *   output statistic            data   F64 [...]
+ *   output pvalue               data   F64 [...]
+ *   output df                   data   F64 [...]
+ *   output standard_error       data   F64 [...]
+ *   output estimate             data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_TTEST_REL "ttest_rel"
+/* ttest_rel: t-test on two related samples: the one-sample t-test of a - b (scipy.stats.ttest_rel).
+ *   devices cpu, gpu, modes identical, fast; every output in the RESULT
+ *   array  a                    x          F32 [a] or [a,b]
+ *   array  b                    y          F32 [c] or [c,e]
+ *   value  device               device                 construct default null
+ *   value  axis                 union                  fit       default 0
+ *   value  nan_policy           enum                   fit       default "propagate"
+ *   value  alternative          enum                   fit       default "two-sided"
+ *   value  keepdims             number                 fit       default false
+ *   output statistic            data   F64 [...]
+ *   output pvalue               data   F64 [...]
+ *   output df                   data   F64 [...]
+ *   output standard_error       data   F64 [...]
+ *   output estimate             data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_TTEST_1SAMP "ttest_1samp"
+/* ttest_1samp: t-test for the mean of one group of scores against popmean (scipy.stats.ttest_1samp).
+ *   devices cpu, gpu, modes identical, fast; every output in the RESULT
+ *   array  a                    x          F32 [a] or [a,b]
+ *   array  popmean              y          F32 [c] or [c,e]
+ *   value  device               device                 construct default null
+ *   value  axis                 union                  fit       default 0
+ *   value  nan_policy           enum                   fit       default "propagate"
+ *   value  alternative          enum                   fit       default "two-sided"
+ *   value  keepdims             number                 fit       default false
+ *   output statistic            data   F64 [...]
+ *   output pvalue               data   F64 [...]
+ *   output df                   data   F64 [...]
+ *   output standard_error       data   F64 [...]
+ *   output estimate             data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_FALSE_DISCOVERY_CONTROL "false_discovery_control"
+/* false_discovery_control: Benjamini-Hochberg / Benjamini-Yekutieli adjusted p-values, each set along axis on its own (scipy.stats.false_discovery_control), float64.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  ps                   pvalues    F64 [a] or [a,b]
+ *   value  device               device                 construct default null
+ *   value  axis                 union                  fit       default 0
+ *   value  method               enum                   fit       default "bh"
+ *   output ps_adjusted          data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_MULTIPLETESTS "multipletests"
+/* multipletests: Multiple-testing correction (statsmodels' multipletests): reject, the corrected p-values and the Sidak / Bonferroni levels, float64.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  pvals                pvalues    F64 [n]
+ *   value  device               device                 construct default null
+ *   value  alpha                number                 fit       default 0.05
+ *   value  method               enum                   fit       default "hs"
+ *   value  is_sorted            number                 fit       default false
+ *   value  returnsorted         number                 fit       default false
+ *   value  maxiter              number                 fit_data  default 1
+ *   output reject               array  U8 [n]
+ *   output pvals_corrected      array  F64 [n]
+ *   output alphac_sidak         scalar F64 
+ *   output alphac_bonf          scalar F64 
+ */
+
+#define MOJOLEARN_FN_TTEST_CONFIDENCE_INTERVAL "ttest_confidence_interval"
+/* ttest_confidence_interval: Confidence interval around a t-test's estimate (TtestResult.confidence_interval): Student's quantiles of its degrees of freedom at the level, two-sided or the test's one-sided bound, times the standard error, plus the estimate; float64.
+ *   devices cpu, gpu, modes identical, fast; every output in the RESULT
+ *   value  result               number                 fit       default null
+ *   value  confidence_level     number                 fit       default 0.95
+ *   output low                  data   F64 [...]
+ *   output high                 data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_LOGRANK_TEST "logrank_test"
+/* logrank_test: Log-rank test of whether two groups have the same survival function (lifelines' statistics.logrank_test).
+ *   devices cpu, gpu, modes identical, fast; every output in the RESULT
+ *   array  durations_A          data       F64 [na] or [na,ca]
+ *   array  durations_B          data       F64 [nb] or [nb,cb]
+ *   array  event_observed_A     events     F64 [na] or [na,cea] (optional)
+ *   array  event_observed_B     events     F64 [nb] or [nb,ceb] (optional)
+ *   array  weights_A            weights    F64 [na] or [na,cwa] (optional)
+ *   array  weights_B            weights    F64 [nb] or [nb,cwb] (optional)
+ *   value  t_0                  number                 fit_data  default -1
+ *   value  weightings           enum                   fit_data  default null
+ *   value  p                    number                 fit_data  default null
+ *   value  q                    number                 fit_data  default null
+ *   value  device               device                 construct default null
+ *   output test_statistic       data   F64 []
+ *   output p_value              data   F64 []
+ *   output degrees_of_freedom   data   I64 []
+ *   output t_0                  data   F64 []
+ *   output n_groups             data   I64 []
+ *   output test_name            data   TEXT [...]
+ *   output null_distribution    data   TEXT [...]
+ *   output weightings           data   TEXT [...]
+ *   output p                    data   F64 []
+ *   output q                    data   F64 []
+ */
+
+#define MOJOLEARN_FN_MULTIVARIATE_LOGRANK_TEST "multivariate_logrank_test"
+/* multivariate_logrank_test: Log-rank test of whether k groups have the same survival function (lifelines' statistics.multivariate_logrank_test).
+ *   devices cpu, gpu, modes identical, fast; every output in the RESULT
+ *   array  event_durations      data       F64 [n] or [n,cd]
+ *   array  groups               labels     labels [g]
+ *   array  event_observed       events     F64 [n] or [n,ce] (optional)
+ *   array  weights              weights    F64 [n] or [n,cw] (optional)
+ *   value  t_0                  number                 fit_data  default -1
+ *   value  weightings           enum                   fit_data  default null
+ *   value  p                    number                 fit_data  default null
+ *   value  q                    number                 fit_data  default null
+ *   value  device               device                 construct default null
+ *   output test_statistic       data   F64 []
+ *   output p_value              data   F64 []
+ *   output degrees_of_freedom   data   I64 []
+ *   output t_0                  data   F64 []
+ *   output n_groups             data   I64 []
+ *   output test_name            data   TEXT [...]
+ *   output null_distribution    data   TEXT [...]
+ *   output weightings           data   TEXT [...]
+ *   output p                    data   F64 []
+ *   output q                    data   F64 []
+ */
+
+#define MOJOLEARN_FN_CONCORDANCE_INDEX "concordance_index"
+/* concordance_index: Harrell's concordance index (lifelines' utils.concordance_index): the scores are predicted survival times.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  event_times          data       F64 [n] or [n,c0]
+ *   array  predicted_scores     scores     F64 [s] or [s,c1]
+ *   array  event_observed       events     F64 [n] or [n,c2] (optional)
+ *   value  device               device                 construct default null
+ *   output cindex               scalar F64 
+ */
+
+#define MOJOLEARN_FN_CONCORDANCE_INDEX_CENSORED "concordance_index_censored"
+/* concordance_index_censored: Harrell's concordance index (scikit-survival's metrics.concordance_index_censored): the estimate is a risk.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  event_indicator      events     F64 [e] or [e,c0]
+ *   array  event_time           data       F64 [n] or [n,c1]
+ *   array  estimate             scores     F64 [s] or [s,c2]
+ *   value  tied_tol             number                 fit_data  default 1e-08
+ *   value  device               device                 construct default null
+ *   output cindex               scalar F64 
+ *   output concordant           scalar I64 
+ *   output discordant           scalar I64 
+ *   output tied_risk            scalar I64 
+ *   output tied_time            scalar I64 
+ */
+
+#define MOJOLEARN_FN_CONCORDANCE_INDEX_IPCW "concordance_index_ipcw"
+/* concordance_index_ipcw: Uno's concordance index with inverse probability of censoring weights (scikit-survival's metrics.concordance_index_ipcw).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  survival_train       survival   F64 [ta,m]
+ *   array  survival_test        survival   F64 [tb,n]
+ *   array  estimate             scores     F64 [s] or [s,sc]
+ *   value  tau                  number                 fit_data  default null
+ *   value  tied_tol             number                 fit_data  default 1e-08
+ *   value  device               device                 construct default null
+ *   output cindex               scalar F64 
+ *   output concordant           scalar I64 
+ *   output discordant           scalar I64 
+ *   output tied_risk            scalar I64 
+ *   output tied_time            scalar I64 
+ */
+
+#define MOJOLEARN_FN_CUMULATIVE_DYNAMIC_AUC "cumulative_dynamic_auc"
+/* cumulative_dynamic_auc: The cumulative/dynamic AUC at each time and its mean (scikit-survival's metrics.cumulative_dynamic_auc).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  survival_train       survival   F64 [ta,m]
+ *   array  survival_test        survival   F64 [tb,n]
+ *   array  estimate             scores     F64 [s] or [s,c]
+ *   array  times                times      F64 [t] or [t,tc]
+ *   value  tied_tol             number                 fit_data  default 1e-08
+ *   value  device               device                 construct default null
+ *   output auc                  array  F64 [t]
+ *   output mean_auc             scalar F64 
+ */
+
+#define MOJOLEARN_FN_BRIER_SCORE "brier_score"
+/* brier_score: The time-dependent Brier score with censoring weights (scikit-survival's metrics.brier_score).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  survival_train       survival   F64 [ta,m]
+ *   array  survival_test        survival   F64 [tb,n]
+ *   array  estimate             probabilities F64 [s] or [s,c]
+ *   array  times                times      F64 [t] or [t,tc]
+ *   value  device               device                 construct default null
+ *   output times                array  F64 [t]
+ *   output brier_scores         array  F64 [t]
+ */
+
+#define MOJOLEARN_FN_INTEGRATED_BRIER_SCORE "integrated_brier_score"
+/* integrated_brier_score: The Brier score integrated over the times (trapezoid rule) and divided by their range (scikit-survival's metrics.integrated_brier_score).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  survival_train       survival   F64 [ta,m]
+ *   array  survival_test        survival   F64 [tb,n]
+ *   array  estimate             probabilities F64 [s] or [s,c]
+ *   array  times                times      F64 [t] or [t,tc]
+ *   value  device               device                 construct default null
+ *   output score                scalar F64 
  */
 
 #define MOJOLEARN_FN_KPSS_TEST "kpss_test"

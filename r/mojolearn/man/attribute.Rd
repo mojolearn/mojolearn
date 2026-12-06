@@ -2,7 +2,7 @@
 \name{attribute}
 \alias{attribute}
 \title{A fitted attribute by its name}
-\description{The fitted attribute of the Python estimator of the same name (coef_, cluster_centers_, n_features_in_, classes_, ...); the core says where it is stored and refuses an unknown name.}
+\description{The fitted attribute of the Python estimator of the same name (coef_, cluster_centers_, n_features_in_, classes_, ...); the core says where it is stored and refuses an unknown name. A list attribute (an MLP's coefs_) is an R list; an attribute shaped by a setting has the model's own rank (an R array for rank 3); an attribute holding fitted estimators (best_estimator_, estimators_) is a fitted model, or a list of them.}
 \usage{
 attribute(model, name)
 }
@@ -10,4 +10,4 @@ attribute(model, name)
 \item{model}{a fitted model.}
 \item{name}{the attribute's name, one string.}
 }
-\value{a number, a vector or a matrix.}
+\value{a number, a vector, a matrix, an array, a list or a model.}

@@ -34,8 +34,680 @@ NOT OFFERED IN THIS PASS:
   models.safetensors.DTYPES: a table (tuple / dict) has no comptime form here
 """
 
+#: Re-rank candidate neighbors by exact distance (cuVS refine): the k nearest of each query's candidates, ties by row id.
+comptime FN_REFINE = "refine"
+#: The k-nearest-neighbor graph of every row (the row itself excluded), exact or by the IVF approximation.
+comptime FN_KNN_GRAPH = "knn_graph"
+#: The k-nearest-neighbor distances and the UMAP connectivities of every row in one call (Scanpy's pp.neighbors graphs).
+comptime FN_NEIGHBORS_GRAPH = "neighbors_graph"
+#: The Hamilton product p q of quaternions (SciPy's composition of rotations), not normalised.
+comptime FN_ASTRO_QUATERNION_MULTIPLY = "astro.quaternion_multiply"
+#: Rotate vectors by quaternions (SciPy Rotation.from_quat(q).apply(vectors, inverse)); each quaternion is normalised first.
+comptime FN_ASTRO_QUATERNION_ROTATE = "astro.quaternion_rotate"
+#: Spherical linear interpolation between rotations along the shorter arc.
+comptime FN_ASTRO_QUATERNION_SLERP = "astro.quaternion_slerp"
+#: Rotation matrices of quaternions (SciPy Rotation.from_quat(q).as_matrix()).
+comptime FN_ASTRO_QUATERNION_TO_MATRIX = "astro.quaternion_to_matrix"
+#: Unit quaternions of rotation matrices (SciPy Rotation.from_matrix(matrix).as_quat()).
+comptime FN_ASTRO_MATRIX_TO_QUATERNION = "astro.matrix_to_quaternion"
+#: Euler angles of rotations (SciPy Rotation.from_quat(q).as_euler(seq, degrees)).
+comptime FN_ASTRO_QUATERNION_TO_EULER = "astro.quaternion_to_euler"
+#: Quaternions of Euler-angle rotations (SciPy Rotation.from_euler(seq, angles, degrees).as_quat()).
+comptime FN_ASTRO_EULER_TO_QUATERNION = "astro.euler_to_quaternion"
+#: Geodetic coordinates to Earth-centred Earth-fixed on WGS-84 (pymap3d geodetic2ecef).
+comptime FN_ASTRO_GEODETIC2ECEF = "astro.geodetic2ecef"
+#: Earth-centred Earth-fixed to geodetic coordinates on WGS-84 (pymap3d ecef2geodetic).
+comptime FN_ASTRO_ECEF2GEODETIC = "astro.ecef2geodetic"
+#: ECEF to local East-North-Up about a geodetic origin (pymap3d ecef2enu).
+comptime FN_ASTRO_ECEF2ENU = "astro.ecef2enu"
+#: ECEF to local North-East-Down about a geodetic origin (pymap3d ecef2ned).
+comptime FN_ASTRO_ECEF2NED = "astro.ecef2ned"
+#: Geodetic point to local East-North-Up about a geodetic origin (pymap3d geodetic2enu).
+comptime FN_ASTRO_GEODETIC2ENU = "astro.geodetic2enu"
+#: Geodetic point to local North-East-Down about a geodetic origin (pymap3d geodetic2ned).
+comptime FN_ASTRO_GEODETIC2NED = "astro.geodetic2ned"
+#: Local East-North-Up about a geodetic origin to ECEF (pymap3d enu2ecef).
+comptime FN_ASTRO_ENU2ECEF = "astro.enu2ecef"
+#: Local North-East-Down about a geodetic origin to ECEF (pymap3d ned2ecef).
+comptime FN_ASTRO_NED2ECEF = "astro.ned2ecef"
+#: Local East-North-Up about a geodetic origin to geodetic coordinates (pymap3d enu2geodetic).
+comptime FN_ASTRO_ENU2GEODETIC = "astro.enu2geodetic"
+#: Local North-East-Down about a geodetic origin to geodetic coordinates (pymap3d ned2geodetic).
+comptime FN_ASTRO_NED2GEODETIC = "astro.ned2geodetic"
+#: Inertial to Earth-fixed coordinates by the Earth rotation angle: r_ecef = R3(era) r_eci.
+comptime FN_ASTRO_ECI_TO_ECEF = "astro.eci_to_ecef"
+#: Earth-fixed to inertial coordinates by the Earth rotation angle (the transpose of eci_to_ecef).
+comptime FN_ASTRO_ECEF_TO_ECI = "astro.ecef_to_eci"
+#: The IAU 2000 Earth rotation angle (rad) of a UT1 Julian date given as a day and a fraction.
+comptime FN_ASTRO_EARTH_ROTATION_ANGLE = "astro.earth_rotation_angle"
+#: The great-circle distance on a sphere of the given radius (the haversine formula).
+comptime FN_ASTRO_HAVERSINE_DISTANCE = "astro.haversine_distance"
+#: The geodesic distance and the forward azimuths between two points on WGS-84 (Vincenty's inverse method).
+comptime FN_ASTRO_VINCENTY_INVERSE = "astro.vincenty_inverse"
+#: The end point and its forward azimuth of a geodesic on WGS-84 (Vincenty's direct method).
+comptime FN_ASTRO_VINCENTY_DIRECT = "astro.vincenty_direct"
+#: Classical orbital elements to position and velocity (Vallado's COE2RV).
+comptime FN_ASTRO_KEPLER_TO_STATE = "astro.kepler_to_state"
+#: Position and velocity to classical orbital elements (poliastro's rv2coe).
+comptime FN_ASTRO_STATE_TO_KEPLER = "astro.state_to_kepler"
+#: Two-body propagation in closed form: Kepler's equation by Newton's method, the state at each time.
+comptime FN_ASTRO_KEPLER_PROPAGATE = "astro.kepler_propagate"
+#: Propagate an ensemble of bodies under two-body gravity, J2 and drag (RK45 with solve_ivp's step control, RK4, leapfrog, Yoshida 4).
+comptime FN_ASTRO_PROPAGATE_ORBITS = "astro.propagate_orbits"
+#: A projectile over a flat Earth: uniform gravity and drag in an exponential atmosphere, by the propagate_orbits methods.
+comptime FN_ASTRO_BALLISTIC_TRAJECTORY = "astro.ballistic_trajectory"
+#: The potential scale reduction factor R-hat of each parameter (ArviZ's definitions).
+comptime FN_BAYES_RHAT = "bayes.rhat"
+#: The effective sample size of each parameter (ArviZ's definitions, Geyer's initial monotone sequence).
+comptime FN_BAYES_ESS = "bayes.ess"
+#: The Monte Carlo standard error of the mean or of the standard deviation of each parameter.
+comptime FN_BAYES_MCSE = "bayes.mcse"
+#: ArviZ's summary columns of each parameter: mean, sd, mcse_mean, mcse_sd, ess_bulk, ess_tail and r_hat.
+comptime FN_BAYES_SUMMARY = "bayes.summary"
+#: QRS complexes of each ECG line by Pan-Tompkins: band-pass, derivative, squaring, moving-window integration, adaptive thresholds with a refractory period, T-wave discrimination and search-back; the R-peak sample of every beat.
+comptime FN_ECG_PAN_TOMPKINS_DETECT = "ecg.pan_tompkins_detect"
+#: Each detected peak moved to the local extremum of the signal less its moving average (wfdb.processing.correct_peaks).
+comptime FN_ECG_CORRECT_PEAKS = "ecg.correct_peaks"
+#: Matches test beats to reference beats within a window and reports the detection statistics (wfdb.processing.compare_annotations), one line per recording.
+comptime FN_ECG_COMPARE_ANNOTATIONS = "ecg.compare_annotations"
+#: RR intervals of each line's beats, optionally bounded (wfdb.processing.calc_rr).
+comptime FN_ECG_CALC_RR = "ecg.calc_rr"
+#: Mean heart rate of each line's RR intervals in beats per minute (wfdb.processing.calc_mean_hr).
+comptime FN_ECG_CALC_MEAN_HR = "ecg.calc_mean_hr"
+#: Time-domain heart-rate variability of each line's beats: mean NN, SDNN, RMSSD, SDSD (milliseconds), pNN50 (percent) and the mean heart rate (beats per minute).
+comptime FN_ECG_HRV_TIME_DOMAIN = "ecg.hrv_time_domain"
+#: The (start, stop] columns of one interval per subject, (0, duration] (lifelines' to_long_format: the other columns of the table are unchanged).
+comptime FN_SURVIVAL_TO_LONG_FORMAT = "survival.to_long_format"
+#: Each subject's (start, stop] intervals split at the times its covariates change (lifelines' add_covariate_to_timeline), the long table a time-varying Cox fit reads.
+comptime FN_SURVIVAL_ADD_COVARIATE_TO_TIMELINE = "survival.add_covariate_to_timeline"
+#: Schoenfeld and scaled Schoenfeld residuals of a fitted Cox model on (start, stop] rows, one row per event in time order (R's residuals(fit, type = 'schoenfeld'), lifelines' 'scaled_schoenfeld').
+comptime FN_SURVIVAL_SCHOENFELD_RESIDUALS = "survival.schoenfeld_residuals"
+#: The proportional-hazards test of each covariate of a fitted Cox model on (start, stop] rows: the scaled Schoenfeld residuals against a transform of time (lifelines' proportional_hazard_test statistic).
+comptime FN_SURVIVAL_PROPORTIONAL_HAZARD_TEST = "survival.proportional_hazard_test"
+#: The cumulative hazard and survival of subjects whose covariates change along a path of (start, stop] rows, under a fitted Cox model's baseline (R's survfit(coxph, newdata, id = ...)); subjects x times.
+comptime FN_SURVIVAL_SURVIVAL_ALONG_PATH = "survival.survival_along_path"
+#: Harrell's concordance of risk scores over the risk sets of (start, stop] data (R's concordance for counting-process data): each event row against every row at risk at its time.
+comptime FN_SURVIVAL_CONCORDANCE_INDEX_TIME_VARYING = "survival.concordance_index_time_varying"
+#: Cox regression over a sequence of elastic-net penalty strengths with warm starts (the regularization path of the Cox model, as scikit-survival's CoxnetSurvivalAnalysis), one row per alpha; a coefficient is exactly 0 until it enters the model.
+comptime FN_SURVIVAL_COX_ELASTIC_NET_PATH = "survival.cox_elastic_net_path"
+#: Propensity scores from a logistic regression of the treatment on the covariates (causalml's compute_propensity_score).
+comptime FN_CAUSAL_COMPUTE_PROPENSITY_SCORE = "causal.compute_propensity_score"
+#: Rows whose propensity score lies inside a trimming band (Crump, Hotz, Imbens and Mitnik's rule, or fixed bounds).
+comptime FN_CAUSAL_TRIM_PROPENSITY = "causal.trim_propensity"
+#: Overlap and balance diagnostics of a propensity score (the fields of Python's OverlapResult).
+comptime FN_CAUSAL_OVERLAP_DIAGNOSTICS = "causal.overlap_diagnostics"
+#: The uplift curve of a ranking by predicted uplift (causalml's get_cumgain shape).
+comptime FN_CAUSAL_UPLIFT_CURVE = "causal.uplift_curve"
+#: The Qini curve of a ranking by predicted uplift (causalml's get_qini shape).
+comptime FN_CAUSAL_QINI_CURVE = "causal.qini_curve"
+#: The uplift curve of the perfect ranking (the best achievable curve for these outcomes).
+comptime FN_CAUSAL_PERFECT_UPLIFT_CURVE = "causal.perfect_uplift_curve"
+#: The Qini curve of the perfect ranking.
+comptime FN_CAUSAL_PERFECT_QINI_CURVE = "causal.perfect_qini_curve"
+#: The area under the uplift curve, normalized by the perfect curve's.
+comptime FN_CAUSAL_UPLIFT_AUC_SCORE = "causal.uplift_auc_score"
+#: The area under the Qini curve, normalized by the perfect Qini curve's.
+comptime FN_CAUSAL_QINI_AUC_SCORE = "causal.qini_auc_score"
+#: Read SMILES strings into a batched molecular graph (the organic subset and bracket atoms; RDKit's bond type numbers).
+comptime FN_CHEM_READ_SMILES = "chem.read_smiles"
+#: Morgan (ECFP-style circular) fingerprints: packed bits, or the counts per bit with count=True.
+comptime FN_CHEM_MORGAN_FINGERPRINT = "chem.morgan_fingerprint"
+#: Path (topological, Daylight-style) fingerprints of linear paths: packed bits, or the counts per bit with count=True.
+comptime FN_CHEM_PATH_FINGERPRINT = "chem.path_fingerprint"
+#: QSAR descriptors, one float32 row per molecule, in the columns of DESCRIPTOR_NAMES or of names.
+comptime FN_CHEM_MOLECULAR_DESCRIPTORS = "chem.molecular_descriptors"
+#: Butina (Taylor-Butina) clustering of fingerprints: the members of each cluster, its centroid first, the clusters in the order they open.
+comptime FN_CHEM_BUTINA_CLUSTERING = "chem.butina_clustering"
+#: MaxMin diversity picking: each pick the fingerprint farthest from those picked so far.
+comptime FN_CHEM_MAXMIN_PICK = "chem.maxmin_pick"
+#: Split conformal prediction intervals for regression (MAPIE's split method).
+comptime FN_CONFORMAL_SPLIT_CONFORMAL_INTERVAL = "conformal.split_conformal_interval"
+#: Split conformal prediction sets for classification (LAC, APS, RAPS).
+comptime FN_CONFORMAL_SPLIT_CONFORMAL_SET = "conformal.split_conformal_set"
+#: Share of rows whose target lies inside its interval, per confidence level (MAPIE's metric).
+comptime FN_CONFORMAL_REGRESSION_COVERAGE_SCORE = "conformal.regression_coverage_score"
+#: Mean interval width (upper minus lower bound), per confidence level (MAPIE's metric).
+comptime FN_CONFORMAL_REGRESSION_MEAN_WIDTH_SCORE = "conformal.regression_mean_width_score"
+#: Share of rows whose true class is in its prediction set, per confidence level (MAPIE's metric).
+comptime FN_CONFORMAL_CLASSIFICATION_COVERAGE_SCORE = "conformal.classification_coverage_score"
+#: Mean prediction-set size, per confidence level (MAPIE's metric).
+comptime FN_CONFORMAL_CLASSIFICATION_MEAN_WIDTH_SCORE = "conformal.classification_mean_width_score"
+#: The fold of every row for cross-conformal prediction (KFold(shuffle=True) sizes, a counter-based shuffle).
+comptime FN_CONFORMAL_CONFORMAL_FOLDS = "conformal.conformal_folds"
+#: Cross-conformal (CV+, jackknife+) prediction intervals from out-of-fold predictions.
+comptime FN_CONFORMAL_CROSS_CONFORMAL_INTERVAL = "conformal.cross_conformal_interval"
+#: Conformalized quantile regression (CQR) intervals from a lower and an upper quantile model's predictions.
+comptime FN_CONFORMAL_CONFORMALIZED_QUANTILE_INTERVAL = "conformal.conformalized_quantile_interval"
+#: Adaptive conformal inference (ACI) for a time series of predictions.
+comptime FN_CONFORMAL_ADAPTIVE_CONFORMAL_INTERVAL = "conformal.adaptive_conformal_interval"
+#: Maximum likelihood covariance estimator: the covariance of X's rows with divisor n_samples.
+comptime FN_COVARIANCE_EMPIRICAL_COVARIANCE = "covariance.empirical_covariance"
+#: Shrink a covariance towards a scaled identity: (1 - shrinkage) emp_cov + shrinkage trace(emp_cov) / d I.
+comptime FN_COVARIANCE_SHRUNK_COVARIANCE = "covariance.shrunk_covariance"
+#: The Ledoit-Wolf shrunk covariance of X and its shrinkage coefficient.
+comptime FN_COVARIANCE_LEDOIT_WOLF = "covariance.ledoit_wolf"
+#: The Ledoit-Wolf shrinkage coefficient of X.
+comptime FN_COVARIANCE_LEDOIT_WOLF_SHRINKAGE = "covariance.ledoit_wolf_shrinkage"
+#: The Oracle Approximating Shrinkage covariance of X and its shrinkage coefficient.
+comptime FN_COVARIANCE_OAS = "covariance.oas"
+#: The Gaussian log-likelihood of an empirical covariance under a precision matrix.
+comptime FN_COVARIANCE_LOG_LIKELIHOOD = "covariance.log_likelihood"
+#: LU factorization of a square matrix with partial pivoting (scipy.linalg.lu_factor): lu holds the unit lower-triangular L (diagonal not stored) and U, piv the 0-based row interchanges. A zero pivot is kept; its diagonal number is the field singular (Python warns). The RESULT is Python's pair: pass its handle to lu_solve as lu_and_piv (it keeps what Python's pair keeps for lu_solve's refinement or device solve).
+comptime FN_LU_FACTOR = "lu_factor"
+#: Solve a x = b (trans 0) or a^T x = b (trans 1 or 2) from lu_factor's pair (scipy.linalg.lu_solve): lu_and_piv is lu_factor's RESULT handle (the same refinement or device solve as Python's lu_factor -> lu_solve chain); a plain (lu, piv) tuple is given as the arrays lu and piv (Python's plain tuple: no refinement). A zero pivot gives 0 in that component of x.
+comptime FN_LU_SOLVE = "lu_solve"
+#: Solve the square system a x = b (numpy.linalg.solve) by LU factorization with partial pivoting; a singular matrix gives the singular diagonal number (Python warns) rather than a refusal.
+comptime FN_SOLVE = "solve"
+#: Least-squares solution of a x = b (numpy.linalg.lstsq) through the SVD of a; singular values at or below rcond * s.max() are zero. Returns x, residuals, rank and s.
+comptime FN_LSTSQ = "lstsq"
+#: Truncated SVD by randomized range finding (scikit-learn's utils.extmath.randomized_svd, Halko et al.): every power iteration re-orthonormalizes by QR whatever power_iteration_normalizer says; the random test matrix is Mojolearn's own counter-based stream. Returns u, s, vt.
+comptime FN_RANDOMIZED_SVD = "randomized_svd"
+#: Sparse-code each row of X against a fixed dictionary (scikit-learn's sparse_encode): 'lasso_lars' and 'lasso_cd' solve the same Lasso problem by coordinate descent; 'lars', 'omp' and 'threshold' as scikit-learn. The six other scikit-learn keywords are accepted and ignored.
+comptime FN_SPARSE_ENCODE = "sparse_encode"
+#: Minimum dimension of a random projection that keeps distances within eps (scikit-learn's johnson_lindenstrauss_min_dim for scalars): 4 log(n_samples) / (eps^2 / 2 - eps^3 / 3), truncated to an integer, with eps^3 correctly rounded and the pinned log.
+comptime FN_JOHNSON_LINDENSTRAUSS_MIN_DIM = "johnson_lindenstrauss_min_dim"
 #: The learning rate GradientBoosting picks when learning_rate is unset: CatBoost's automatic learning rate for its GPU learner, exp(A * log(n_rows) + B) scaled by the iteration count, capped at 0.5 and rounded to six decimals, for the 'RMSE', 'Logloss' and 'MultiClass' losses; has_rate is 0 (Python's None) when CatBoost has no rate for this loss and setting.
 comptime FN_ENSEMBLE_CATBOOST_AUTO_LEARNING_RATE = "ensemble.catboost_auto_learning_rate"
+#: One-dimensional discrete Fourier transform (numpy.fft.fft): a cropped or zero-padded to n along axis, scaled by norm. The result is complex64 (float32 (re, im) pairs, a last axis of 2, with pairs=True).
+comptime FN_FFT_FFT = "fft.fft"
+#: One-dimensional inverse discrete Fourier transform (numpy.fft.ifft); the default norm scales by 1/n, so ifft(fft(a)) returns a to float32 rounding.
+comptime FN_FFT_IFFT = "fft.ifft"
+#: Discrete Fourier transform of real input (numpy.fft.rfft): the n // 2 + 1 non-negative frequency terms along axis, complex.
+comptime FN_FFT_RFFT = "fft.rfft"
+#: Inverse of rfft (numpy.fft.irfft): the real result of length n along axis (default 2 (m - 1) for m input terms).
+comptime FN_FFT_IRFFT = "fft.irfft"
+#: Transform of a Hermitian-symmetric signal given by its first half (numpy.fft.hfft): irfft of conj(a) with the norm's direction swapped; real result.
+comptime FN_FFT_HFFT = "fft.hfft"
+#: Inverse of hfft (numpy.fft.ihfft): conj(rfft(a, n)) with the norm's direction swapped; the n // 2 + 1 complex terms.
+comptime FN_FFT_IHFFT = "fft.ihfft"
+#: N-dimensional discrete Fourier transform (numpy.fft.fftn): each of axes cropped or zero-padded to s; by default every axis.
+comptime FN_FFT_FFTN = "fft.fftn"
+#: N-dimensional inverse discrete Fourier transform (numpy.fft.ifftn); takes the parameters of fftn.
+comptime FN_FFT_IFFTN = "fft.ifftn"
+#: N-dimensional discrete Fourier transform of real input (numpy.fft.rfftn): the last of axes as rfft (s[-1] // 2 + 1 terms), the others as fft.
+comptime FN_FFT_RFFTN = "fft.rfftn"
+#: Inverse of rfftn (numpy.fft.irfftn): s gives the real output's lengths along axes; by default the input's, except the last, 2 (m - 1).
+comptime FN_FFT_IRFFTN = "fft.irfftn"
+#: Two-dimensional discrete Fourier transform (numpy.fft.fft2): fftn over the last two axes by default.
+comptime FN_FFT_FFT2 = "fft.fft2"
+#: Two-dimensional inverse discrete Fourier transform (numpy.fft.ifft2): ifftn over the last two axes by default.
+comptime FN_FFT_IFFT2 = "fft.ifft2"
+#: Two-dimensional discrete Fourier transform of real input (numpy.fft.rfft2): rfftn over the last two axes by default.
+comptime FN_FFT_RFFT2 = "fft.rfft2"
+#: Inverse of rfft2 (numpy.fft.irfft2): irfftn over the last two axes by default.
+comptime FN_FFT_IRFFT2 = "fft.irfft2"
+#: Sample frequencies of fft (numpy.fft.fftfreq): [0, 1, ..., (n - 1) // 2, -(n // 2), ..., -1] / (d n), float32 of length n.
+comptime FN_FFT_FFTFREQ = "fft.fftfreq"
+#: Sample frequencies of rfft (numpy.fft.rfftfreq): [0, 1, ..., n // 2] / (d n), float32 of length n // 2 + 1.
+comptime FN_FFT_RFFTFREQ = "fft.rfftfreq"
+#: Shift the zero-frequency term to the centre (numpy.fft.fftshift): each of axes rolled by len // 2; by default every axis.
+comptime FN_FFT_FFTSHIFT = "fft.fftshift"
+#: Inverse of fftshift (numpy.fft.ifftshift): each of axes rolled by len - len // 2.
+comptime FN_FFT_IFFTSHIFT = "fft.ifftshift"
+#: Estimate the empirical variogram of a field, as GSTools' vario_estimate (Matheron or Cressie-Hawkins, isotropic or directional).
+comptime FN_VARIO_ESTIMATE = "vario_estimate"
+#: Standard bin edges for vario_estimate, as GSTools' standard_bins.
+comptime FN_STANDARD_BINS = "standard_bins"
+#: Connected components of a graph (scipy.sparse.csgraph.connected_components); weak connectivity.
+comptime FN_CONNECTED_COMPONENTS = "connected_components"
+#: Shared-nearest-neighbor graph of a kNN graph (Seurat's FindNeighbors / ComputeSNN): Jaccard-weighted, pruned below prune_snn.
+comptime FN_SHARED_NEIGHBORS_GRAPH = "shared_neighbors_graph"
+#: Tanimoto (Jaccard) similarity of bit-packed fingerprints (RDKit TanimotoSimilarity).
+comptime FN_TANIMOTO_SIMILARITY = "tanimoto_similarity"
+#: MinMax (generalised Tanimoto) similarity of count fingerprints: sum(min) / sum(max).
+comptime FN_MINMAX_SIMILARITY = "minmax_similarity"
+#: Pairwise fingerprint distances: one minus the Tanimoto or MinMax index.
+comptime FN_FINGERPRINT_DISTANCES = "fingerprint_distances"
+#: Nearest fingerprints by Tanimoto or MinMax distance (NearestNeighbors.kneighbors semantics).
+comptime FN_FINGERPRINT_KNEIGHBORS = "fingerprint_kneighbors"
+#: Fingerprints within a Tanimoto or MinMax distance, as a CSR graph (radius_neighbors_graph semantics).
+comptime FN_FINGERPRINT_RADIUS_NEIGHBORS_GRAPH = "fingerprint_radius_neighbors_graph"
+#: Spatial neighbor graph of points in the plane or in space (Squidpy's gr.spatial_neighbors): Delaunay, kNN, radius or grid rings; the connectivities and the distances.
+comptime FN_SPATIAL_NEIGHBORS = "spatial_neighbors"
+#: Global spatial autocorrelation of every feature, Moran's I or Geary's C (Squidpy's gr.spatial_autocorr), with normal, randomisation and permutation p-values.
+comptime FN_SPATIAL_AUTOCORR = "spatial_autocorr"
+#: Ripley's F, G, K or L function of each cluster with simulations under complete spatial randomness (Squidpy's gr.ripley; spatstat's Kest corrections).
+comptime FN_RIPLEY = "ripley"
+#: Neighbourhood enrichment of cluster pairs on a spatial graph (Squidpy's gr.nhood_enrichment): z-scores against label permutations and the edge counts.
+comptime FN_NHOOD_ENRICHMENT = "nhood_enrichment"
+#: Co-occurrence score of cluster pairs as a function of distance (Squidpy's gr.co_occurrence).
+comptime FN_CO_OCCURRENCE = "co_occurrence"
+#: Resize an image or a volume to output_shape (skimage.transform.resize; convention 'pil' Pillow's Image.resize, 'area' window means).
+comptime FN_IMAGE_RESIZE = "image.resize"
+#: Scale an image or a volume by scale (skimage.transform.rescale).
+comptime FN_IMAGE_RESCALE = "image.rescale"
+#: Zoom an array with spline interpolation (scipy.ndimage.zoom).
+comptime FN_IMAGE_ZOOM = "image.zoom"
+#: Interpolate an array at given coordinates (scipy.ndimage.map_coordinates).
+comptime FN_IMAGE_MAP_COORDINATES = "image.map_coordinates"
+#: The multidimensional B-spline prefilter (scipy.ndimage.spline_filter).
+comptime FN_IMAGE_SPLINE_FILTER = "image.spline_filter"
+#: The B-spline prefilter along one axis (scipy.ndimage.spline_filter1d).
+comptime FN_IMAGE_SPLINE_FILTER1D = "image.spline_filter1d"
+#: Resample a volume from current_spacing to new_spacing as nnU-Net does (separate out-of-plane axis, label mode).
+comptime FN_IMAGE_RESAMPLE_TO_SPACING = "image.resample_to_spacing"
+#: Float32 matrix product op(a) @ op(b) under the profile mojolearn.identical.gemm.fp32.v1 (NN, NT, TN); by default the identical build is required.
+comptime FN_LINALG_MATMUL = "linalg.matmul"
+#: The numeric mode of this library's linalg kernels ('identical' or 'fast'), checked against its GEMM profile.
+comptime FN_LINALG_NUMERIC_MODE = "linalg.numeric_mode"
+#: The matrix-product profile of this library: profile, profile_version, numeric_mode, identity_claimed, dtype, ops, contract, kernel, oracle, certified_shapes, certified_vendors, certification_source, binary.
+comptime FN_LINALG_PROFILE = "linalg.profile"
+#: Refuse (RuntimeError) unless this library is the identical build.
+comptime FN_LINALG_REQUIRE_IDENTICAL = "linalg.require_identical"
+#: Float32 to bfloat16 bits (subnormals flushed, then round to nearest even), the input format of matmul_bf16.
+comptime FN_LINALG_TO_BF16 = "linalg.to_bf16"
+#: Bfloat16 bits to float32, exactly.
+comptime FN_LINALG_FROM_BF16 = "linalg.from_bf16"
+#: A 2-D float32 matrix to int8 codes with one power-of-two exponent per row (profile mojolearn.identical.gemm.int8i32.v1).
+comptime FN_LINALG_QUANTIZE_INT8 = "linalg.quantize_int8"
+#: Recover float32 values codes * 2**exponents[row] exactly from quantize_int8's output.
+comptime FN_LINALG_DEQUANTIZE_INT8 = "linalg.dequantize_int8"
+#: Matrix product with bfloat16 operands (b bf16 bits; a float32 or bf16 bits), float32 output, profile mojolearn.identical.gemm.bf16f32.v1.
+comptime FN_LINALG_MATMUL_BF16 = "linalg.matmul_bf16"
+#: Matrix product a @ b.T with int8 operands (a float32 matrix quantized by the profile, or codes with exponents), float32 output, profile mojolearn.identical.gemm.int8i32.v1.
+comptime FN_LINALG_MATMUL_INT8 = "linalg.matmul_int8"
+#: A 2-D float32 matrix to fifteen-bit codes stored as two int8 planes (hi, lo) and one exponent per row (profile mojolearn.identical.gemm.int15i64.v1).
+comptime FN_LINALG_QUANTIZE_INT15 = "linalg.quantize_int15"
+#: Recover float32 values (hi * 128 + lo) * 2**exponents[row] from quantize_int15's output.
+comptime FN_LINALG_DEQUANTIZE_INT15 = "linalg.dequantize_int15"
+#: Matrix product a @ b.T with fifteen-bit operands (a float32 matrix quantized by the profile, or hi / lo planes with exponents), float32 output; k at most 65536.
+comptime FN_LINALG_MATMUL_INT15 = "linalg.matmul_int15"
+#: QR decomposition as numpy.linalg.qr; the default mode 'r' returns R only ('reduced' and 'complete' give Q and R, 'raw' h and tau).
+comptime FN_LINALG_QR = "linalg.qr"
+#: Eigenvalues (ascending) and unit eigenvectors of a symmetric matrix read from one triangle, as numpy.linalg.eigh (round-robin Jacobi; each vector's sign fixed by a deterministic rule).
+comptime FN_LINALG_EIGH = "linalg.eigh"
+#: Singular values in descending order, as numpy.linalg.svdvals (a wide matrix through its transpose).
+comptime FN_LINALG_SVDVALS = "linalg.svdvals"
+#: Singular value decomposition as numpy.linalg.svd: U, S (descending), Vh with deterministic signs; compute_uv=False gives S only; hermitian=True goes through eigh.
+comptime FN_LINALG_SVD = "linalg.svd"
+#: Matrix exponential (scipy.linalg.expm: scaling and squaring with a Pade approximant) of a matrix or a stack of matrices up to 17 x 17.
+comptime FN_LINALG_EXPM = "linalg.expm"
+#: The action of the matrix exponential exp(t A) @ B (scipy.sparse.linalg.expm_multiply for a vector B), at one time, a 1-D array of times or a start / stop / num grid, with an optional constant input u.
+comptime FN_LINALG_EXPM_MULTIPLY = "linalg.expm_multiply"
+#: C = epi(op(a) @ op(b)) on the Apple fast simdgroup kernel: bias, bias + residual, bias + SiLU or bias + GELU (refused on a build without the fused-epilogue arm).
+comptime FN_LINALG_FAST_MATMUL_FUSED = "linalg_fast.matmul_fused"
+#: Whether this library carries the fused-epilogue GEMM (matmul_fused).
+comptime FN_LINALG_FAST_HAS_FUSED = "linalg_fast.has_fused"
+#: Whether this library carries the Apple fast BF16 GEMM (linalg_fast.to_bf16, from_bf16, matmul_bf16).
+comptime FN_LINALG_FAST_HAS_BF16 = "linalg_fast.has_bf16"
+#: Float32 to bfloat16 bits (round to nearest even) on the Apple fast GPU kernel; no identity claim (fast).
+comptime FN_LINALG_FAST_TO_BF16 = "linalg_fast.to_bf16"
+#: Bfloat16 bits to float32 on the Apple fast GPU kernel.
+comptime FN_LINALG_FAST_FROM_BF16 = "linalg_fast.from_bf16"
+#: Matrix product with bfloat16 b (and a float32 or bfloat16) on the Apple fast BF16 simdgroup kernel; float32 output, no identity claim.
+comptime FN_LINALG_FAST_MATMUL_BF16 = "linalg_fast.matmul_bf16"
+#: Float32 matrix product op(a) @ op(b) under the profile mojolearn.identical.gemm.fp32.v1 (NN, NT, TN); by default the identical build is required.
+comptime FN_MATMUL = "matmul"
+#: Pack every 2-D tensor of a weight dict to fmt ('float32', 'bfloat16', 'int8'); other tensors pass through unchanged.
+comptime FN_LOWBIT_PACK = "lowbit.pack"
+#: Every packed tensor of a weight dict converted to float32 exactly, and the format the weights were stored in.
+comptime FN_LOWBIT_UNPACK = "lowbit.unpack"
+#: lowbit.unpack under its other name (the same function).
+comptime FN_LOWBIT_MATERIALIZE = "lowbit.materialize"
+#: The format shared by the packed tensors of a weight dict, or 'float32' when none is packed; mixed formats are refused.
+comptime FN_LOWBIT_FORMAT_OF = "lowbit.format_of"
+#: Whether a value is a packed weight: in C, bfloat16 bits (a BF16Weight) or int8 codes (an Int8Weight's).
+comptime FN_LOWBIT_IS_PACKED = "lowbit.is_packed"
+#: Pack one 2-D float32 tensor to fmt: 'float32' a copy, 'bfloat16' its bits (a BF16Weight), 'int8' codes and exponents (an Int8Weight).
+comptime FN_LOWBIT_PACK_ONE = "lowbit.pack_one"
+#: A packed tensor converted to float32 exactly (bfloat16 bits widened, int8 codes with their exponents dequantized); any other value comes back as it is.
+comptime FN_LOWBIT_MATERIALIZE_ONE = "lowbit.materialize_one"
+#: Bfloat16 bits of any rank to float32, exactly.
+comptime FN_LOWBIT_WIDEN_BF16 = "lowbit.widen_bf16"
+#: A 2-D weight stored as bfloat16 bits: the constructor's checks and the object's fields (bits, shape, format 'bfloat16', repr).
+comptime FN_LOWBIT_BF16WEIGHT = "lowbit.BF16Weight"
+#: A 2-D weight stored as int8 codes with one int32 exponent per row: the constructor's checks and the object's fields (codes, exponents, shape, format 'int8', repr).
+comptime FN_LOWBIT_INT8WEIGHT = "lowbit.Int8Weight"
+#: Spectral embedding of a dataset or affinity matrix as a function (cuML's manifold.spectral_embedding; SpectralEmbedding(...).fit_transform(A) with the two switches the class fixes).
+comptime FN_MANIFOLD_SPECTRAL_EMBEDDING = "manifold.spectral_embedding"
+#: Diffusion pseudotime of every node of a fitted DiffusionMap relative to a root (Scanpy's tl.dpt without branching): 0 at the root, 1 at the farthest node.
+comptime FN_MANIFOLD_DIFFUSION_PSEUDOTIME = "manifold.diffusion_pseudotime"
+#: The Black-Scholes price of a European call or put (py_vollib's black_scholes).
+comptime FN_MCRISK_BLACK_SCHOLES = "mcrisk.black_scholes"
+#: The Black-Scholes-Merton price with a continuous dividend yield q (py_vollib's black_scholes_merton).
+comptime FN_MCRISK_BLACK_SCHOLES_MERTON = "mcrisk.black_scholes_merton"
+#: The analytical delta (py_vollib's black_scholes_merton greeks).
+comptime FN_MCRISK_DELTA = "mcrisk.delta"
+#: The analytical gamma (py_vollib's black_scholes_merton greeks).
+comptime FN_MCRISK_GAMMA = "mcrisk.gamma"
+#: The analytical vega per one percentage point (py_vollib's units).
+comptime FN_MCRISK_VEGA = "mcrisk.vega"
+#: The analytical theta per calendar day (py_vollib's units).
+comptime FN_MCRISK_THETA = "mcrisk.theta"
+#: The analytical rho per one percentage point (py_vollib's units).
+comptime FN_MCRISK_RHO = "mcrisk.rho"
+#: The Black-Scholes(-Merton) volatility of a price (py_vollib's implied_volatility); NaN where no volatility fits.
+comptime FN_MCRISK_IMPLIED_VOLATILITY = "mcrisk.implied_volatility"
+#: Paths of geometric Brownian motion by the Euler-Maruyama, Milstein or exact scheme.
+comptime FN_MCRISK_SIMULATE_GBM = "mcrisk.simulate_gbm"
+#: Paths of the Ornstein-Uhlenbeck process by the Euler-Maruyama, Milstein or exact scheme.
+comptime FN_MCRISK_SIMULATE_OU = "mcrisk.simulate_ou"
+#: Paths of the Heston model (price and variance) by the Euler-Maruyama or Milstein scheme.
+comptime FN_MCRISK_SIMULATE_HESTON = "mcrisk.simulate_heston"
+#: The Monte Carlo price of a European option under geometric Brownian motion.
+comptime FN_MCRISK_MC_EUROPEAN = "mcrisk.mc_european"
+#: The Monte Carlo price of an Asian option (arithmetic or geometric average) under geometric Brownian motion.
+comptime FN_MCRISK_MC_ASIAN = "mcrisk.mc_asian"
+#: The Monte Carlo price of a barrier option (up/down, in/out, with a rebate) under geometric Brownian motion.
+comptime FN_MCRISK_MC_BARRIER = "mcrisk.mc_barrier"
+#: The price of an American option by least-squares Monte Carlo (Longstaff-Schwartz) under geometric Brownian motion.
+comptime FN_MCRISK_MC_AMERICAN = "mcrisk.mc_american"
+#: Historical value at risk and expected shortfall of a P&L sample (the k = max(1, floor(n (1 - confidence))) worst scenarios).
+comptime FN_MCRISK_VAR_ES = "mcrisk.var_es"
+#: Historical value at risk of a P&L sample (see var_es).
+comptime FN_MCRISK_VALUE_AT_RISK = "mcrisk.value_at_risk"
+#: Historical expected shortfall of a P&L sample (see var_es).
+comptime FN_MCRISK_EXPECTED_SHORTFALL = "mcrisk.expected_shortfall"
+#: Monte Carlo value at risk and expected shortfall of a linear portfolio of normal or Student t risk factors.
+comptime FN_MCRISK_MONTE_CARLO_VAR = "mcrisk.monte_carlo_var"
+#: The P&L of each stress scenario: scenarios @ positions, summed in the order of the risk factors.
+comptime FN_MCRISK_STRESS_TEST = "mcrisk.stress_test"
+#: Dice coefficient per batch item and class of one-hot segmentations (monai.metrics.compute_dice).
+comptime FN_MEDIMG_COMPUTE_DICE = "medimg.compute_dice"
+#: Intersection over union per batch item and class (monai.metrics.compute_iou).
+comptime FN_MEDIMG_COMPUTE_IOU = "medimg.compute_iou"
+#: Per batch item and class [tp, fp, tn, fn] counts of one-hot segmentations (monai.metrics.get_confusion_matrix).
+comptime FN_MEDIMG_GET_CONFUSION_MATRIX = "medimg.get_confusion_matrix"
+#: A rate of a confusion matrix whose last axis is [tp, fp, tn, fn] (monai.metrics.compute_confusion_matrix_metric).
+comptime FN_MEDIMG_COMPUTE_CONFUSION_MATRIX_METRIC = "medimg.compute_confusion_matrix_metric"
+#: Volume similarity per batch item and class (SimpleITK LabelOverlapMeasuresImageFilter's VolumeSimilarity, y_pred the source).
+comptime FN_MEDIMG_COMPUTE_VOLUME_SIMILARITY = "medimg.compute_volume_similarity"
+#: Hausdorff distance between the surfaces of prediction and ground truth (monai.metrics.compute_hausdorff_distance).
+comptime FN_MEDIMG_COMPUTE_HAUSDORFF_DISTANCE = "medimg.compute_hausdorff_distance"
+#: Average surface distance from the prediction to the ground truth (monai.metrics.compute_average_surface_distance).
+comptime FN_MEDIMG_COMPUTE_AVERAGE_SURFACE_DISTANCE = "medimg.compute_average_surface_distance"
+#: Connected-component labelling (skimage.measure.label): int64 labels and the number of components.
+comptime FN_MEDIMG_LABEL = "medimg.label"
+#: The voxel count of every label 0 .. max of a label image.
+comptime FN_MEDIMG_REGION_SIZES = "medimg.region_sizes"
+#: The mask of the largest connected component(s) (monai get_largest_connected_component_mask).
+comptime FN_MEDIMG_GET_LARGEST_CONNECTED_COMPONENT_MASK = "medimg.get_largest_connected_component_mask"
+#: Fill the holes of a binary image (scipy.ndimage.binary_fill_holes).
+comptime FN_MEDIMG_BINARY_FILL_HOLES = "medimg.binary_fill_holes"
+#: Binary erosion (scipy.ndimage.binary_erosion).
+comptime FN_MEDIMG_BINARY_EROSION = "medimg.binary_erosion"
+#: Binary dilation (scipy.ndimage.binary_dilation).
+comptime FN_MEDIMG_BINARY_DILATION = "medimg.binary_dilation"
+#: Binary opening (scipy.ndimage.binary_opening): iterations erosions, then as many dilations.
+comptime FN_MEDIMG_BINARY_OPENING = "medimg.binary_opening"
+#: Binary closing (scipy.ndimage.binary_closing): iterations dilations, then as many erosions.
+comptime FN_MEDIMG_BINARY_CLOSING = "medimg.binary_closing"
+#: Rigid registration: the rotation and translation that best map fixed onto moving (multi-resolution gradient descent).
+comptime FN_MEDIMG_REGISTER_RIGID = "medimg.register_rigid"
+#: Affine registration: the matrix and translation that best map fixed onto moving.
+comptime FN_MEDIMG_REGISTER_AFFINE = "medimg.register_affine"
+#: Deformable registration by Thirion's demons (SimpleITK DemonsRegistrationFilter): the displacement field.
+comptime FN_MEDIMG_DEMONS_REGISTRATION = "medimg.demons_registration"
+#: Apply an affine transform (scipy.ndimage.affine_transform): output voxel o reads the input at matrix @ o + offset.
+comptime FN_MEDIMG_AFFINE_TRANSFORM = "medimg.affine_transform"
+#: Resample an image along a displacement field (output voxel o reads the image at o + field[:, o]).
+comptime FN_MEDIMG_WARP = "medimg.warp"
+#: Compose two displacement fields: first, then second.
+comptime FN_MEDIMG_COMPOSE_DISPLACEMENT_FIELDS = "medimg.compose_displacement_fields"
+#: Coefficient of determination (R^2), computed in float32 (scikit-learn's r2_score).
+comptime FN_METRICS_R2_SCORE = "metrics.r2_score"
+#: Mean squared error, computed in float32 (scikit-learn's mean_squared_error).
+comptime FN_METRICS_MEAN_SQUARED_ERROR = "metrics.mean_squared_error"
+#: Mean absolute error, computed in float32 (scikit-learn's mean_absolute_error).
+comptime FN_METRICS_MEAN_ABSOLUTE_ERROR = "metrics.mean_absolute_error"
+#: Root mean squared error, computed in float32 (scikit-learn's root_mean_squared_error).
+comptime FN_METRICS_ROOT_MEAN_SQUARED_ERROR = "metrics.root_mean_squared_error"
+#: Mean squared logarithmic error (scikit-learn's mean_squared_log_error); values <= -1 are refused.
+comptime FN_METRICS_MEAN_SQUARED_LOG_ERROR = "metrics.mean_squared_log_error"
+#: Root mean squared logarithmic error (scikit-learn's root_mean_squared_log_error).
+comptime FN_METRICS_ROOT_MEAN_SQUARED_LOG_ERROR = "metrics.root_mean_squared_log_error"
+#: Mean absolute percentage error (scikit-learn's mean_absolute_percentage_error).
+comptime FN_METRICS_MEAN_ABSOLUTE_PERCENTAGE_ERROR = "metrics.mean_absolute_percentage_error"
+#: Median absolute error per output (scikit-learn's median_absolute_error).
+comptime FN_METRICS_MEDIAN_ABSOLUTE_ERROR = "metrics.median_absolute_error"
+#: Explained variance, 1 - Var(y - p) / Var(y) (scikit-learn's explained_variance_score).
+comptime FN_METRICS_EXPLAINED_VARIANCE_SCORE = "metrics.explained_variance_score"
+#: The largest absolute residual (scikit-learn's max_error; one output).
+comptime FN_METRICS_MAX_ERROR = "metrics.max_error"
+#: Mean Poisson deviance, the Tweedie deviance at power 1 (scikit-learn's mean_poisson_deviance).
+comptime FN_METRICS_MEAN_POISSON_DEVIANCE = "metrics.mean_poisson_deviance"
+#: Mean Gamma deviance, the Tweedie deviance at power 2 (scikit-learn's mean_gamma_deviance).
+comptime FN_METRICS_MEAN_GAMMA_DEVIANCE = "metrics.mean_gamma_deviance"
+#: D^2 of the absolute error, d2_pinball_score at alpha 0.5 (scikit-learn's d2_absolute_error_score).
+comptime FN_METRICS_D2_ABSOLUTE_ERROR_SCORE = "metrics.d2_absolute_error_score"
+#: Mean pinball (quantile) loss at alpha (scikit-learn's mean_pinball_loss; alpha rounded to float32).
+comptime FN_METRICS_MEAN_PINBALL_LOSS = "metrics.mean_pinball_loss"
+#: Mean Tweedie deviance at a power (scikit-learn's mean_tweedie_deviance; one output; power rounded to float32).
+comptime FN_METRICS_MEAN_TWEEDIE_DEVIANCE = "metrics.mean_tweedie_deviance"
+#: D^2 of the Tweedie deviance, 1 - dev(y, p) / dev(y, mean y) (scikit-learn's d2_tweedie_score; one output).
+comptime FN_METRICS_D2_TWEEDIE_SCORE = "metrics.d2_tweedie_score"
+#: D^2 of the pinball loss against y_true's alpha-quantile (scikit-learn's d2_pinball_score).
+comptime FN_METRICS_D2_PINBALL_SCORE = "metrics.d2_pinball_score"
+#: Discounted cumulative gain (scikit-learn's dcg_score).
+comptime FN_METRICS_DCG_SCORE = "metrics.dcg_score"
+#: Normalized discounted cumulative gain (scikit-learn's ndcg_score).
+comptime FN_METRICS_NDCG_SCORE = "metrics.ndcg_score"
+#: Coverage error of a ranking of labels (scikit-learn's coverage_error).
+comptime FN_METRICS_COVERAGE_ERROR = "metrics.coverage_error"
+#: Label ranking average precision (scikit-learn's label_ranking_average_precision_score).
+comptime FN_METRICS_LABEL_RANKING_AVERAGE_PRECISION_SCORE = "metrics.label_ranking_average_precision_score"
+#: Label ranking loss (scikit-learn's label_ranking_loss).
+comptime FN_METRICS_LABEL_RANKING_LOSS = "metrics.label_ranking_loss"
+#: Area under a curve by the trapezoid rule (scikit-learn's auc); x must be monotonic.
+comptime FN_METRICS_AUC = "metrics.auc"
+#: Receiver operating characteristic curve of a binary target (scikit-learn's roc_curve): fpr, tpr, thresholds (the first +inf).
+comptime FN_METRICS_ROC_CURVE = "metrics.roc_curve"
+#: Detection error tradeoff curve of a binary target (scikit-learn's det_curve): fpr, fnr, thresholds.
+comptime FN_METRICS_DET_CURVE = "metrics.det_curve"
+#: Log loss (cross-entropy) of predicted probabilities (scikit-learn's log_loss for single-label targets).
+comptime FN_METRICS_LOG_LOSS = "metrics.log_loss"
+#: Fraction (or count) of correct labels (scikit-learn's accuracy_score).
+comptime FN_METRICS_ACCURACY_SCORE = "metrics.accuracy_score"
+#: Confusion matrix of the true and predicted labels (scikit-learn's confusion_matrix).
+comptime FN_METRICS_CONFUSION_MATRIX = "metrics.confusion_matrix"
+#: Precision (scikit-learn's precision_score).
+comptime FN_METRICS_PRECISION_SCORE = "metrics.precision_score"
+#: Recall (scikit-learn's recall_score).
+comptime FN_METRICS_RECALL_SCORE = "metrics.recall_score"
+#: F1 score (scikit-learn's f1_score).
+comptime FN_METRICS_F1_SCORE = "metrics.f1_score"
+#: Area under the ROC curve (scikit-learn's roc_auc_score).
+comptime FN_METRICS_ROC_AUC_SCORE = "metrics.roc_auc_score"
+#: Precision-recall pairs over thresholds (scikit-learn's precision_recall_curve).
+comptime FN_METRICS_PRECISION_RECALL_CURVE = "metrics.precision_recall_curve"
+#: Rand index adjusted for chance (scikit-learn's adjusted_rand_score).
+comptime FN_METRICS_ADJUSTED_RAND_SCORE = "metrics.adjusted_rand_score"
+#: Completeness of a clustering (scikit-learn's completeness_score).
+comptime FN_METRICS_COMPLETENESS_SCORE = "metrics.completeness_score"
+#: Entropy of a labeling (cuML's cluster entropy), in nats unless base is given.
+comptime FN_METRICS_ENTROPY = "metrics.entropy"
+#: Fowlkes-Mallows index (scikit-learn's fowlkes_mallows_score).
+comptime FN_METRICS_FOWLKES_MALLOWS_SCORE = "metrics.fowlkes_mallows_score"
+#: Homogeneity, completeness and V-measure in one pass (scikit-learn's homogeneity_completeness_v_measure).
+comptime FN_METRICS_HOMOGENEITY_COMPLETENESS_V_MEASURE = "metrics.homogeneity_completeness_v_measure"
+#: Homogeneity of a clustering (scikit-learn's homogeneity_score).
+comptime FN_METRICS_HOMOGENEITY_SCORE = "metrics.homogeneity_score"
+#: Kullback-Leibler divergence sum p (log p - log q), in float32 (cuML's kl_divergence).
+comptime FN_METRICS_KL_DIVERGENCE = "metrics.kl_divergence"
+#: Mutual information of two labelings, in nats (scikit-learn's mutual_info_score).
+comptime FN_METRICS_MUTUAL_INFO_SCORE = "metrics.mutual_info_score"
+#: Rand index (scikit-learn's rand_score).
+comptime FN_METRICS_RAND_SCORE = "metrics.rand_score"
+#: Silhouette coefficient of each sample (scikit-learn's silhouette_samples).
+comptime FN_METRICS_SILHOUETTE_SAMPLES = "metrics.silhouette_samples"
+#: Mean silhouette coefficient (scikit-learn's silhouette_score).
+comptime FN_METRICS_SILHOUETTE_SCORE = "metrics.silhouette_score"
+#: How well an embedding keeps the local neighbourhoods (scikit-learn's manifold trustworthiness).
+comptime FN_METRICS_TRUSTWORTHINESS = "metrics.trustworthiness"
+#: V-measure of a clustering (scikit-learn's v_measure_score).
+comptime FN_METRICS_V_MEASURE_SCORE = "metrics.v_measure_score"
+#: Balanced accuracy (scikit-learn's balanced_accuracy_score).
+comptime FN_METRICS_BALANCED_ACCURACY_SCORE = "metrics.balanced_accuracy_score"
+#: Positive and negative likelihood ratios of a binary target (scikit-learn's class_likelihood_ratios).
+comptime FN_METRICS_CLASS_LIKELIHOOD_RATIOS = "metrics.class_likelihood_ratios"
+#: Per-class precision, recall, F1 and support: the formatted text report (Python's default) or, with output_dict=True, the dict's values as named fields (scikit-learn's classification_report).
+comptime FN_METRICS_CLASSIFICATION_REPORT = "metrics.classification_report"
+#: Cohen's kappa of two annotators (scikit-learn's cohen_kappa_score).
+comptime FN_METRICS_COHEN_KAPPA_SCORE = "metrics.cohen_kappa_score"
+#: F-beta score (scikit-learn's fbeta_score).
+comptime FN_METRICS_FBETA_SCORE = "metrics.fbeta_score"
+#: Fraction of wrong labels (scikit-learn's hamming_loss).
+comptime FN_METRICS_HAMMING_LOSS = "metrics.hamming_loss"
+#: Jaccard similarity coefficient (scikit-learn's jaccard_score).
+comptime FN_METRICS_JACCARD_SCORE = "metrics.jaccard_score"
+#: Matthews correlation coefficient (scikit-learn's matthews_corrcoef).
+comptime FN_METRICS_MATTHEWS_CORRCOEF = "metrics.matthews_corrcoef"
+#: Per-label one-vs-rest 2 x 2 confusion matrices (scikit-learn's multilabel_confusion_matrix, 1-D targets).
+comptime FN_METRICS_MULTILABEL_CONFUSION_MATRIX = "metrics.multilabel_confusion_matrix"
+#: Precision, recall, F-beta and support (scikit-learn's precision_recall_fscore_support).
+comptime FN_METRICS_PRECISION_RECALL_FSCORE_SUPPORT = "metrics.precision_recall_fscore_support"
+#: Fraction (or count) of misclassifications (scikit-learn's zero_one_loss).
+comptime FN_METRICS_ZERO_ONE_LOSS = "metrics.zero_one_loss"
+#: Average precision from prediction scores (scikit-learn's average_precision_score).
+comptime FN_METRICS_AVERAGE_PRECISION_SCORE = "metrics.average_precision_score"
+#: Fraction of samples whose true label is among the k best scores (scikit-learn's top_k_accuracy_score).
+comptime FN_METRICS_TOP_K_ACCURACY_SCORE = "metrics.top_k_accuracy_score"
+#: Brier score of probabilistic predictions (scikit-learn's brier_score_loss).
+comptime FN_METRICS_BRIER_SCORE_LOSS = "metrics.brier_score_loss"
+#: D^2 of the Brier score (scikit-learn's d2_brier_score).
+comptime FN_METRICS_D2_BRIER_SCORE = "metrics.d2_brier_score"
+#: D^2 of the log loss (scikit-learn's d2_log_loss_score).
+comptime FN_METRICS_D2_LOG_LOSS_SCORE = "metrics.d2_log_loss_score"
+#: Average hinge loss of decision values (scikit-learn's hinge_loss).
+comptime FN_METRICS_HINGE_LOSS = "metrics.hinge_loss"
+#: Mutual information adjusted for chance (scikit-learn's adjusted_mutual_info_score).
+comptime FN_METRICS_ADJUSTED_MUTUAL_INFO_SCORE = "metrics.adjusted_mutual_info_score"
+#: Calinski-Harabasz index of a clustering (scikit-learn's calinski_harabasz_score).
+comptime FN_METRICS_CALINSKI_HARABASZ_SCORE = "metrics.calinski_harabasz_score"
+#: Contingency matrix of two labelings (scikit-learn's contingency_matrix, dense).
+comptime FN_METRICS_CONTINGENCY_MATRIX = "metrics.contingency_matrix"
+#: Davies-Bouldin index of a clustering (scikit-learn's davies_bouldin_score).
+comptime FN_METRICS_DAVIES_BOULDIN_SCORE = "metrics.davies_bouldin_score"
+#: Normalized mutual information (scikit-learn's normalized_mutual_info_score).
+comptime FN_METRICS_NORMALIZED_MUTUAL_INFO_SCORE = "metrics.normalized_mutual_info_score"
+#: Pair confusion matrix of two clusterings (scikit-learn's pair_confusion_matrix).
+comptime FN_METRICS_PAIR_CONFUSION_MATRIX = "metrics.pair_confusion_matrix"
+#: Describe a cross-validation split so a run can be reproduced: digests of X, y, groups (arrival order) and the fold assignment, the fold sizes, and a digest of the whole descriptor.
+comptime FN_MODEL_SELECTION_SPLIT_DESCRIPTOR = "model_selection.split_descriptor"
+#: The folds cross_val_score and cross_validate use for an integer cv: unshuffled, stratified by class for a classifier, contiguous blocks of rows otherwise.
+comptime FN_MODEL_SELECTION_DEFAULT_FOLDS = "model_selection.default_folds"
+#: Turn a cv argument into a splitter: an int (None: 5) makes KFold, or StratifiedKFold for a classifier with discrete y; a splitter is returned as is.
+comptime FN_MODEL_SELECTION_CHECK_CV = "model_selection.check_cv"
+#: Split arrays into random train and test subsets: one ShuffleSplit draw, or StratifiedShuffleSplit with stratify; with shuffle=False the leading rows train.
+comptime FN_MODEL_SELECTION_TRAIN_TEST_SPLIT = "model_selection.train_test_split"
+#: The sorted scorer names get_scorer accepts (scikit-learn's names, computed with Mojolearn's metrics).
+comptime FN_MODEL_SELECTION_GET_SCORER_NAMES = "model_selection.get_scorer_names"
+#: The scorer for a scoring argument: a name from get_scorer_names (a make_scorer specification of that scorer), a make_scorer specification (returned as is), or None.
+comptime FN_MODEL_SELECTION_GET_SCORER = "model_selection.get_scorer"
+#: Graph convolution (PyTorch Geometric's GCNConv) as a function of its parameters.
+comptime FN_NEURALOPS_GCN_CONV = "neuralops.gcn_conv"
+#: The gradients of gcn_conv: grad_x, grad_weight, grad_bias (no field with bias=False: Python's None).
+comptime FN_NEURALOPS_GCN_CONV_BACKWARD = "neuralops.gcn_conv_backward"
+#: GraphSAGE with mean aggregation (PyTorch Geometric's SAGEConv) as a function of its parameters.
+comptime FN_NEURALOPS_SAGE_CONV = "neuralops.sage_conv"
+#: The gradients of sage_conv: grad_x, grad_lin_l_weight, grad_lin_l_bias (no field with bias=False), grad_lin_r_weight.
+comptime FN_NEURALOPS_SAGE_CONV_BACKWARD = "neuralops.sage_conv_backward"
+#: Graph attention (PyTorch Geometric's GATConv), one or several heads, as a function of its parameters.
+comptime FN_NEURALOPS_GAT_CONV = "neuralops.gat_conv"
+#: The gradients of gat_conv: grad_x, grad_weight, grad_att_src, grad_att_dst (each (1, heads, out_channels)), grad_bias (no field with bias=False).
+comptime FN_NEURALOPS_GAT_CONV_BACKWARD = "neuralops.gat_conv_backward"
+#: The graph isomorphism network layer (PyTorch Geometric's GINConv with a two-layer perceptron).
+comptime FN_NEURALOPS_GIN_CONV = "neuralops.gin_conv"
+#: The gradients of gin_conv: grad_x, grad_weight1, grad_bias1, grad_weight2, grad_bias2.
+comptime FN_NEURALOPS_GIN_CONV_BACKWARD = "neuralops.gin_conv_backward"
+#: The message-passing neural network of Gilmer et al. over molecular graphs (PyTorch Geometric's QM9 example: edge network, GRU update, Set2Set readout).
+comptime FN_NEURALOPS_MPNN = "neuralops.mpnn"
+#: The gradients of mpnn with respect to its parameters: a field per parameter named by its state_dict key (Python's dict).
+comptime FN_NEURALOPS_MPNN_BACKWARD = "neuralops.mpnn_backward"
+#: The Fourier neural operator's spectral convolution in one dimension (neuraloperator's SpectralConv).
+comptime FN_NEURALOPS_SPECTRAL_CONV1D = "neuralops.spectral_conv1d"
+#: The gradients of spectral_conv1d: grad_x, grad_weight.
+comptime FN_NEURALOPS_SPECTRAL_CONV1D_BACKWARD = "neuralops.spectral_conv1d_backward"
+#: The Fourier neural operator's spectral convolution in two dimensions (neuraloperator's SpectralConv).
+comptime FN_NEURALOPS_SPECTRAL_CONV2D = "neuralops.spectral_conv2d"
+#: The gradients of spectral_conv2d: grad_x, grad_weight.
+comptime FN_NEURALOPS_SPECTRAL_CONV2D_BACKWARD = "neuralops.spectral_conv2d_backward"
+#: DeepONet (DeepXDE's unstacked DeepONet): the branch net on u, the trunk net on the query points y, their dot product plus a bias.
+comptime FN_NEURALOPS_DEEPONET = "neuralops.deeponet"
+#: The gradients of deeponet: the four parameter lists (a field per layer) and the bias's gradient.
+comptime FN_NEURALOPS_DEEPONET_BACKWARD = "neuralops.deeponet_backward"
+#: The quadratic program minimize 1/2 x'Px + q'x subject to l <= Ax <= u by OSQP's ADMM (osqp's settings and defaults).
+comptime FN_OPTIMIZE_SOLVE_QP = "optimize.solve_qp"
+#: The linear program minimize c @ x subject to A_ub x <= b_ub, A_eq x == b_eq and the bounds (scipy's linprog; the revised simplex method with Bland's rule, or PDLP).
+comptime FN_OPTIMIZE_LINPROG = "optimize.linprog"
+#: Minimize a built-in objective or a user objective (a saved mojolearn.ops program) from x0 by L-BFGS-B, Nelder-Mead or SLSQP (scipy's minimize).
+comptime FN_OPTIMIZE_MINIMIZE = "optimize.minimize"
+#: The heat equation u_t = diffusivity * laplacian(u) by finite differences (explicit, or implicit by Jacobi or conjugate-gradient iterations).
+comptime FN_PDE_HEAT = "pde.heat"
+#: The linear advection equation u_t + velocity . grad(u) = 0 by finite differences (upwind or Lax-Wendroff).
+comptime FN_PDE_ADVECTION = "pde.advection"
+#: The wave equation u_tt = speed**2 * laplacian(u) by the leapfrog scheme.
+comptime FN_PDE_WAVE = "pde.wave"
+#: The 2-D shallow-water equations by a finite-volume scheme (Rusanov's flux), fixed or adaptive time step.
+comptime FN_PDE_SHALLOW_WATER = "pde.shallow_water"
+#: Poisson's equation laplacian(u) = f on the periodic box by the discrete Fourier transform (the zero-mean solution).
+comptime FN_PDE_SPECTRAL_POISSON = "pde.spectral_poisson"
+#: The heat equation on the periodic box, exact in time: each Fourier mode decays by exp(-diffusivity |k|^2 t).
+comptime FN_PDE_SPECTRAL_HEAT = "pde.spectral_heat"
+#: The viscous Burgers equation u_t + u u_x = viscosity u_xx on the periodic line, pseudo-spectral and dealiased by the two-thirds rule.
+comptime FN_PDE_SPECTRAL_BURGERS = "pde.spectral_burgers"
+#: Simulate compartment amounts from NONMEM-style dosing and observation records.
+comptime FN_PHARMACOMETRICS_SIMULATE = "pharmacometrics.simulate"
+#: Visual predictive check: observed and simulated percentiles by time bin.
+comptime FN_PHARMACOMETRICS_VPC = "pharmacometrics.vpc"
+#: Normalised prediction distribution errors (NPDE) and discrepancies (NPD).
+comptime FN_PHARMACOMETRICS_NPDE = "pharmacometrics.npde"
+#: Matrix exponential (scipy.linalg.expm: scaling and squaring with a Pade approximant) of a matrix or a stack of matrices up to 17 x 17.
+comptime FN_PHARMACOMETRICS_EXPM = "pharmacometrics.expm"
+#: The action of the matrix exponential exp(t A) @ B (scipy.sparse.linalg.expm_multiply for a vector B), at one time, a 1-D array of times or a start / stop / num grid, with an optional constant input u.
+comptime FN_PHARMACOMETRICS_EXPM_MULTIPLY = "pharmacometrics.expm_multiply"
+#: Read a NONMEM control stream (NM-TRAN) into the estimator's model specification, returned as its JSON text.
+comptime FN_PHARMACOMETRICS_READ_NMTRAN = "pharmacometrics.read_nmtran"
+#: Non-compartmental analysis of one or many concentration-time profiles (PKNCA's single-dose parameters).
+comptime FN_PHARMADEV_NCA = "pharmadev.nca"
+#: Average bioequivalence by two one-sided tests on the log scale (2x2 crossover, paired or parallel).
+comptime FN_PHARMADEV_BIOEQUIVALENCE = "pharmadev.bioequivalence"
+#: Fit dose-response curves by nonlinear least squares (drc's LL.4 and LL.5, the Emax and sigmoid Emax models).
+comptime FN_PHARMADEV_DRM = "pharmadev.drm"
+#: Simulate a flow-limited whole-body PBPK model from NONMEM-style dosing and observation records.
+comptime FN_PHARMADEV_PBPK_SIMULATE = "pharmadev.pbpk_simulate"
+#: The minimum variance portfolio (PyPortfolioOpt's EfficientFrontier(mu, cov, weight_bounds).min_volatility()).
+comptime FN_PORTFOLIO_MIN_VARIANCE = "portfolio.min_variance"
+#: The mean-variance portfolio: maximum quadratic utility, or the minimum variance one at a target return (PyPortfolioOpt's max_quadratic_utility / efficient_return).
+comptime FN_PORTFOLIO_MEAN_VARIANCE = "portfolio.mean_variance"
+#: The maximum Sharpe ratio (tangency) portfolio, solved in homogenized variables as PyPortfolioOpt's max_sharpe.
+comptime FN_PORTFOLIO_MAX_SHARPE = "portfolio.max_sharpe"
+#: The risk parity (risk budgeting) portfolio by cyclical coordinate descent on Spinu's convex form (riskParityPortfolio's cyclical-spinu).
+comptime FN_PORTFOLIO_RISK_PARITY = "portfolio.risk_parity"
+#: The minimum conditional value-at-risk (CVaR, expected shortfall) portfolio of a set of return scenarios.
+comptime FN_PORTFOLIO_MIN_CVAR = "portfolio.min_cvar"
+#: The minimum-CVaR portfolio whose expected return is at least a target (PyPortfolioOpt's EfficientCVaR.efficient_return).
+comptime FN_PORTFOLIO_CVAR_EFFICIENT_RETURN = "portfolio.cvar_efficient_return"
+#: The maximum expected return portfolio whose CVaR is at most a target (PyPortfolioOpt's EfficientCVaR.efficient_risk).
+comptime FN_PORTFOLIO_CVAR_EFFICIENT_RISK = "portfolio.cvar_efficient_risk"
+#: The minimum-CVaR portfolio at each of several target returns (an efficient frontier), solved as one batch.
+comptime FN_PORTFOLIO_CVAR_EFFICIENT_FRONTIER = "portfolio.cvar_efficient_frontier"
+#: ANOVA F-value of each feature against the class labels (scikit-learn's f_classif), float32.
+comptime FN_F_CLASSIF = "f_classif"
+#: Chi-squared statistic between each nonnegative feature and the class labels (scikit-learn's chi2), float32.
+comptime FN_CHI2 = "chi2"
+#: F-statistic of each feature's correlation with a continuous target (scikit-learn's f_regression), float32.
+comptime FN_F_REGRESSION = "f_regression"
+#: Pearson correlation of each feature with a continuous target (scikit-learn's r_regression), float32.
+comptime FN_R_REGRESSION = "r_regression"
+#: Mutual information between each feature and a discrete target (scikit-learn's mutual_info_classif for dense X), float32, in nats.
+comptime FN_MUTUAL_INFO_CLASSIF = "mutual_info_classif"
+#: Mutual information between each feature and a continuous target (scikit-learn's mutual_info_regression for dense X), float32, in nats.
+comptime FN_MUTUAL_INFO_REGRESSION = "mutual_info_regression"
+#: Ranks of data with ties handled (scipy.stats.rankdata), float32 ranks from 1.
+comptime FN_RANKDATA = "rankdata"
+#: Marker genes: each group tested against the rest or a reference group (Scanpy's tl.rank_genes_groups), on a dense cells x genes matrix.
+comptime FN_RANK_GENES_GROUPS = "rank_genes_groups"
+#: Bootstrap confidence interval of a statistic chosen by name (scipy.stats.bootstrap's parameters).
+comptime FN_RESAMPLE_BOOTSTRAP = "resample.bootstrap"
+#: Permutation test of a statistic chosen by name (scipy.stats.permutation_test's parameters; the null is always sampled).
+comptime FN_RESAMPLE_PERMUTATION_TEST = "resample.permutation_test"
+#: Monte Carlo estimate of a 2-D integral over a box, with the exact value beside it.
+comptime FN_RESAMPLE_MONTE_CARLO_INTEGRATE = "resample.monte_carlo_integrate"
+#: Row indices of a scikit-learn style resample (with or without replacement; integer draws, the same on every device).
+comptime FN_RESAMPLE_RESAMPLE_INDICES = "resample.resample_indices"
+#: Resample an array along its first axis (sklearn.utils.resample's parameters; one array a call: the same random_state gives every array the same rows).
+comptime FN_RESAMPLE_RESAMPLE = "resample.resample"
 #: The numeric mode of this core library ('identical' or 'fast'), as JSON text. A C library is one column and one mode, so this is also the mode every estimator of it runs in.
 comptime FN_NUMERIC_MODE = "numeric_mode"
 #: The GPU programming interface this core library was compiled for ('metal', 'cuda', 'hip', or 'cpu' for the CPU column), as JSON text.
@@ -54,6 +726,134 @@ comptime FN_SET_NUMERIC_PROFILE = "set_numeric_profile"
 comptime FN_NUMERIC_PROFILES = "numeric_profiles"
 #: Measured speed of a numeric profile relative to 'fp32_v1': with vendor None an object from vendor to its row; with a vendor ('metal', 'cuda' or 'hip') that vendor's row, or null when it was not measured. A row's 'over' is the range of the profile's time over fp32_v1's on the same shapes. JSON text.
 comptime FN_NUMERIC_PROFILE_MEASURED = "numeric_profile_measured"
+#: Optimal weight-of-evidence binning of every feature against a binary target (optbinning's OptimalBinning per column).
+comptime FN_WOE_BINNING = "woe_binning"
+#: Transform values to the WoE, event rate or bin index of their bin (optbinning's OptimalBinning.transform).
+comptime FN_WOE_TRANSFORM = "woe_transform"
+#: The features whose information value is within bounds, highest first (optbinning's BinningProcess selection on iv).
+comptime FN_SELECT_FEATURES_BY_IV = "select_features_by_iv"
+#: The scorecard points of every bin, from a logistic regression fitted on the WoE values (optbinning's Scorecard).
+comptime FN_SCORECARD_POINTS = "scorecard_points"
+#: The score of every row: the sum of its bins' points (plus the intercept's points when intercept_based).
+comptime FN_SCORECARD_SCORE = "scorecard_score"
+#: Population stability index (PSI) of one variable, the bins taken from the expected sample.
+comptime FN_POPULATION_STABILITY_INDEX = "population_stability_index"
+#: Characteristic stability index (CSI) of every column: the PSI of each feature.
+comptime FN_CHARACTERISTIC_STABILITY_INDEX = "characteristic_stability_index"
+#: Two-sample Kolmogorov-Smirnov test of goodness of fit (scipy.stats.ks_2samp), column by column for 2-D samples.
+comptime FN_KS_2SAMP = "ks_2samp"
+#: The Kolmogorov-Smirnov statistic of a score between the events (the larger label) and the non-events.
+comptime FN_SCORECARD_KS = "scorecard_ks"
+#: Statsmodels-style inference for a fitted binary LogisticRegression (nothing is refitted).
+comptime FN_LOGISTIC_INFERENCE = "logistic_inference"
+#: Filter data along one axis with an IIR or FIR filter (scipy.signal.lfilter).
+comptime FN_SIGNAL_LFILTER = "signal.lfilter"
+#: Filter data along one axis with cascaded second-order sections (scipy.signal.sosfilt).
+comptime FN_SIGNAL_SOSFILT = "signal.sosfilt"
+#: Apply a filter forward and backward, zero phase (scipy.signal.filtfilt, method 'pad').
+comptime FN_SIGNAL_FILTFILT = "signal.filtfilt"
+#: Apply second-order sections forward and backward, zero phase (scipy.signal.sosfiltfilt).
+comptime FN_SIGNAL_SOSFILTFILT = "signal.sosfiltfilt"
+#: Upsample, FIR filter and downsample (scipy.signal.upfirdn).
+comptime FN_SIGNAL_UPFIRDN = "signal.upfirdn"
+#: Resample by the rational factor up / down with a polyphase FIR filter (scipy.signal.resample_poly).
+comptime FN_SIGNAL_RESAMPLE_POLY = "signal.resample_poly"
+#: A window of a given length and type, float64 (scipy.signal.get_window).
+comptime FN_SIGNAL_GET_WINDOW = "signal.get_window"
+#: Design an FIR filter by the window method, float64 (scipy.signal.firwin).
+comptime FN_SIGNAL_FIRWIN = "signal.firwin"
+#: Butterworth digital or analog filter design (scipy.signal.butter): b, a | z, p, k | sos.
+comptime FN_SIGNAL_BUTTER = "signal.butter"
+#: Chebyshev type I digital or analog filter design (scipy.signal.cheby1).
+comptime FN_SIGNAL_CHEBY1 = "signal.cheby1"
+#: Chebyshev type II digital or analog filter design (scipy.signal.cheby2).
+comptime FN_SIGNAL_CHEBY2 = "signal.cheby2"
+#: The initial states of lfilter for the steady state of a unit step, float64 (scipy.signal.lfilter_zi).
+comptime FN_SIGNAL_LFILTER_ZI = "signal.lfilter_zi"
+#: The initial states of sosfilt for the steady state of a unit step, float64 (scipy.signal.sosfilt_zi).
+comptime FN_SIGNAL_SOSFILT_ZI = "signal.sosfilt_zi"
+#: Power spectral density by Welch's method (scipy.signal.welch): f, Pxx.
+comptime FN_SIGNAL_WELCH = "signal.welch"
+#: Power spectral density by a periodogram (scipy.signal.periodogram): f, Pxx.
+comptime FN_SIGNAL_PERIODOGRAM = "signal.periodogram"
+#: Short-time Fourier transform (scipy.signal.stft): f, t, Zxx (complex64).
+comptime FN_SIGNAL_STFT = "signal.stft"
+#: Inverse short-time Fourier transform (scipy.signal.istft): t, x; Zxx complex64 (complex128 cast once).
+comptime FN_SIGNAL_ISTFT = "signal.istft"
+#: A spectrogram by consecutive Fourier transforms (scipy.signal.spectrogram, mode 'psd'): f, t, Sxx.
+comptime FN_SIGNAL_SPECTROGRAM = "signal.spectrogram"
+#: Cross power spectral density by Welch's method (scipy.signal.csd): f, Pxy (complex64).
+comptime FN_SIGNAL_CSD = "signal.csd"
+#: Single-level discrete wavelet transform (pywt.dwt): cA, cD.
+comptime FN_SIGNAL_DWT = "signal.dwt"
+#: Single-level inverse discrete wavelet transform (pywt.idwt).
+comptime FN_SIGNAL_IDWT = "signal.idwt"
+#: Multilevel discrete wavelet decomposition (pywt.wavedec): the list [cA_n, cD_n, ..., cD_1].
+comptime FN_SIGNAL_WAVEDEC = "signal.wavedec"
+#: Multilevel discrete wavelet reconstruction (pywt.waverec) from the block wavedec returns.
+comptime FN_SIGNAL_WAVEREC = "signal.waverec"
+#: Continuous wavelet transform (pywt.cwt, method 'conv'): coefs, frequencies.
+comptime FN_SIGNAL_CWT = "signal.cwt"
+#: Two-sided tabular CUSUM (Page's cumulative sums) along one axis: s_pos, s_neg.
+comptime FN_SIGNAL_CUSUM = "signal.cusum"
+#: Bayesian online change-point detection (Adams and MacKay 2007) with a constant hazard and a normal-gamma model: R, maxes.
+comptime FN_SIGNAL_ONLINE_CHANGEPOINT_DETECTION = "signal.online_changepoint_detection"
+#: The cross-spectral density of epochs by the multitaper method, as mne.time_frequency.csd_array_multitaper: every channel pair's cross-spectrum S_ij(f) = 2 / sum(lambda) sum_k lambda_k X_ik(f) conj(X_jk(f)) / sfreq, averaged over the epochs, with psd_array_multitaper's DPSS tapers (bandwidth in Hz; None: a half-bandwidth of 4; low_bias keeps the tapers with a concentration above 0.9). X is (epochs, channels, times) sampled at sfreq with its first sample at time t0; tmin and tmax crop the time window; the frequencies above 0 Hz between fmin and fmax are kept. Returns the CSD as its real and imaginary parts, each (frequencies, channels, channels), and the frequencies. Example: re, im, freqs = csd_array_multitaper(epochs, 250.0, fmin=8.0, fmax=30.0).
+comptime FN_SIGNAL_CSD_ARRAY_MULTITAPER = "signal.csd_array_multitaper"
+#: The coherence |S_ij(f)| / sqrt(S_ii(f) S_jj(f)) between every pair of channels from their multitaper cross-spectral density over the epochs (csd_array_multitaper's estimate; mne-connectivity's 'coh' in multitaper mode), between 0 and 1, 1 on the diagonal. Returns (frequencies, channels, channels) and the frequencies. Example: coh, freqs = coherence_multitaper(epochs, 250.0, fmin=8.0, fmax=13.0).
+comptime FN_SIGNAL_COHERENCE_MULTITAPER = "signal.coherence_multitaper"
+#: The multitaper time-frequency representation of epochs, as mne.time_frequency.tfr_array_multitaper: each signal is convolved with tapered complex wavelets (n_cycles / f seconds long, floor(time_bandwidth - 1) DPSS tapers) at every frequency in freqs, keeping every decim-th time point. output 'complex' (the default; complex64) and 'phase' give (epochs, channels, tapers, frequencies, times), 'power' (epochs, channels, frequencies, times), 'avg_power' and 'itc' (inter-trial coherence) (channels, frequencies, times), 'avg_power_itc' the complex64 (channels, frequencies, times) power + 1j * itc. Mojolearn convolves directly on every column, so use_fft changes nothing but rounding (and, as MNE, whether a wavelet longer than the signal is refused). Example: power = tfr_array_multitaper(epochs, 250.0, freqs, n_cycles=freqs / 2.0, output='power').
+comptime FN_SIGNAL_TFR_ARRAY_MULTITAPER = "signal.tfr_array_multitaper"
+#: Jackknife variance and confidence interval of the multitaper PSD: psd_array_multitaper's estimate, the variance of its log from the K leave-one-taper-out estimates (nitime's jackknifed_sdf_variance: (K - 1)^2 / (K (K - 0.5)) sum_i (log S_i - mean)^2) and the interval PSD exp(-+ t sqrt(var)), t Student's quantile at 1 - alpha / 2 with K - 1 degrees of freedom (Thomson and Chave). Needs at least two tapers. Returns psd, the variance, the lower and upper bounds (signals, frequencies) and the frequencies. Example: psd, var, lo, hi, freqs = multitaper_jackknife(x, 250.0, bandwidth=4.0).
+comptime FN_SIGNAL_MULTITAPER_JACKKNIFE = "signal.multitaper_jackknife"
+#: The covariance matrix of every epoch, as pyriemann.utils.covariance.covariances: estimator 'cov' (numpy's np.cov: centred, divisor T - 1; the default), 'scm' (X X' / T, not centred), 'lwf' and 'oas' (scikit-learn's Ledoit-Wolf and OAS shrinkage of the centred epoch) or 'corr' (np.corrcoef). Returns (epochs, channels, channels). Example: covs = covariances(epochs, estimator='lwf').
+comptime FN_SIGNAL_COVARIANCES = "signal.covariances"
+#: Discrete prolate spheroidal (Slepian) sequences, as scipy.signal.windows.dpss: the Kmax tapers of length M whose energy is most concentrated in the band [-NW/M, NW/M], most concentrated first. With Kmax None one taper is returned (a 1-D array). norm: 2 gives unit-energy tapers; 'approximate' and 'subsample' scale the largest value to about 1 (None: 'approximate' without Kmax, 2 with it). return_ratios also gives each taper's concentration ratio (with Kmax None, one ratio in a one-element array). sym=False gives the periodic form used for spectral analysis. Example: windows, ratios = dpss(512, 2.5, Kmax=4, return_ratios=True).
+comptime FN_SIGNAL_DPSS = "signal.dpss"
+#: The generalized Lomb-Scargle periodogram of observations y at irregular times x, as scipy.signal.lombscargle, with optional weights and a fitted (floating) mean. FREQUENCY UNITS: freqs are ANGULAR frequencies by default (radians per unit of x, SciPy's convention: pass 2*pi*f for a frequency f in cycles per unit of x); frequency_unit='cycles' takes cycles per unit of x (astropy's convention). normalize: False or 'power' gives the power in SciPy's legacy units, True or 'normalize' the power divided by the weighted sum of squares (astropy's 'standard' normalization with floating_mean=True), 'amplitude' the complex amplitude (a + ib) exp(i tau) as (real, imaginary) columns. Example: pgram = lombscargle(t, y, 2 * pi * f, normalize=True, floating_mean=True).
+comptime FN_SIGNAL_LOMBSCARGLE = "signal.lombscargle"
+#: The best-fit sinusoid (plus offset) of the Lomb-Scargle fit at one frequency, evaluated at the times x_fit, as astropy's LombScargle.model: a cos(w t - tau) + b sin(w t - tau) + c, with the offset c fitted when floating_mean is True and the mean of y added back when precenter is True. frequency is angular (radians per unit of x) unless frequency_unit='cycles'. Example: y_fit = lombscargle_model(t, y, 2 * pi * f_best, t_grid, floating_mean=True).
+comptime FN_SIGNAL_LOMBSCARGLE_MODEL = "signal.lombscargle_model"
+#: The false-alarm probability of Lomb-Scargle peak heights, as astropy's LombScargle.false_alarm_probability with normalization 'standard' (lombscargle(..., normalize=True, floating_mean=True)): the probability that noise alone gives a peak this high anywhere up to fmax. method: 'baluev' (default, a tight upper bound), 'davies', 'naive' or 'single' (one frequency). fmax is angular unless frequency_unit='cycles'; dy are the observations' uncertainties (None: equal). Example: fap = lombscargle_false_alarm_probability(pgram.max(), t, 2 * pi * 5.0).
+comptime FN_SIGNAL_LOMBSCARGLE_FALSE_ALARM_PROBABILITY = "signal.lombscargle_false_alarm_probability"
+#: The multitaper power spectral density of signals, as mne.time_frequency.psd_array_multitaper: several Slepian (DPSS) tapers give nearly independent estimates that are combined, which suits short, noisy segments such as EEG epochs. x is (signals, times) (epochs x channels flattened); bandwidth is the full frequency bandwidth in Hz (None: a half-bandwidth of 4); low_bias keeps the tapers with a concentration above 0.9; adaptive uses Thomson's adaptive weights (at least 3 tapers); normalization 'length' or 'full' (divided by sfreq); output 'power' or 'complex' (the tapered spectra and their weights). Returns the estimate and the frequencies between fmin and fmax. Example: psd, freqs = psd_array_multitaper(epochs, 250.0, fmin=1.0, fmax=40.0, bandwidth=2.0).
+comptime FN_SIGNAL_PSD_ARRAY_MULTITAPER = "signal.psd_array_multitaper"
+#: Thomson's harmonic F-test for line components (sinusoids in coloured noise) from the multitaper spectra, with psd_array_multitaper's tapers and frequency range: at each frequency the F statistic (2 and 2K-2 degrees of freedom; large values mark a line) and the line's complex amplitude as (real, imaginary). Example: fstat, amp, freqs = multitaper_ftest(x, 1000.0, bandwidth=4.0).
+comptime FN_SIGNAL_MULTITAPER_FTEST = "signal.multitaper_ftest"
+#: Mann-Whitney U rank test of two independent samples (scipy.stats.mannwhitneyu); statistic float32, p-value float64.
+comptime FN_MANNWHITNEYU = "mannwhitneyu"
+#: Wilcoxon rank-sum statistic of two samples (scipy.stats.ranksums); statistic float32, p-value float64.
+comptime FN_RANKSUMS = "ranksums"
+#: Wilcoxon signed-rank test (scipy.stats.wilcoxon); statistic float32, p-value float64.
+comptime FN_WILCOXON = "wilcoxon"
+#: t-test for the means of two independent samples: Student, Welch or Yuen's trimmed test (scipy.stats.ttest_ind).
+comptime FN_TTEST_IND = "ttest_ind"
+#: t-test on two related samples: the one-sample t-test of a - b (scipy.stats.ttest_rel).
+comptime FN_TTEST_REL = "ttest_rel"
+#: t-test for the mean of one group of scores against popmean (scipy.stats.ttest_1samp).
+comptime FN_TTEST_1SAMP = "ttest_1samp"
+#: Benjamini-Hochberg / Benjamini-Yekutieli adjusted p-values, each set along axis on its own (scipy.stats.false_discovery_control), float64.
+comptime FN_FALSE_DISCOVERY_CONTROL = "false_discovery_control"
+#: Multiple-testing correction (statsmodels' multipletests): reject, the corrected p-values and the Sidak / Bonferroni levels, float64.
+comptime FN_MULTIPLETESTS = "multipletests"
+#: Confidence interval around a t-test's estimate (TtestResult.confidence_interval): Student's quantiles of its degrees of freedom at the level, two-sided or the test's one-sided bound, times the standard error, plus the estimate; float64.
+comptime FN_TTEST_CONFIDENCE_INTERVAL = "ttest_confidence_interval"
+#: Log-rank test of whether two groups have the same survival function (lifelines' statistics.logrank_test).
+comptime FN_LOGRANK_TEST = "logrank_test"
+#: Log-rank test of whether k groups have the same survival function (lifelines' statistics.multivariate_logrank_test).
+comptime FN_MULTIVARIATE_LOGRANK_TEST = "multivariate_logrank_test"
+#: Harrell's concordance index (lifelines' utils.concordance_index): the scores are predicted survival times.
+comptime FN_CONCORDANCE_INDEX = "concordance_index"
+#: Harrell's concordance index (scikit-survival's metrics.concordance_index_censored): the estimate is a risk.
+comptime FN_CONCORDANCE_INDEX_CENSORED = "concordance_index_censored"
+#: Uno's concordance index with inverse probability of censoring weights (scikit-survival's metrics.concordance_index_ipcw).
+comptime FN_CONCORDANCE_INDEX_IPCW = "concordance_index_ipcw"
+#: The cumulative/dynamic AUC at each time and its mean (scikit-survival's metrics.cumulative_dynamic_auc).
+comptime FN_CUMULATIVE_DYNAMIC_AUC = "cumulative_dynamic_auc"
+#: The time-dependent Brier score with censoring weights (scikit-survival's metrics.brier_score).
+comptime FN_BRIER_SCORE = "brier_score"
+#: The Brier score integrated over the times (trapezoid rule) and divided by their range (scikit-survival's metrics.integrated_brier_score).
+comptime FN_INTEGRATED_BRIER_SCORE = "integrated_brier_score"
 #: KPSS stationarity test for a batch of series, one per column (a 1-D y is one series), after d simple and D seasonal differences (cuml.tsa.stationarity.kpss_test). Computation is float32. Returns the stationarity flags (1 stationary, 0 not) and, with return_statistic=True, the KPSS statistics.
 comptime FN_KPSS_TEST = "kpss_test"
 #: Choose the differencing order d of each series (one per column) by the KPSS test: the first d in 0 .. d_max - 1 at which it tests stationary, else d_max (the d step of cuML's AutoARIMA.search). D is not chosen: pass the one you want.

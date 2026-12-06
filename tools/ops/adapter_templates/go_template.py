@@ -1216,8 +1216,13 @@ def constants_go(manifest, names):
         if decl is None:
             left.append((where, None, "Go: no constant form for its value"))
             continue
-        go = names.take(pascal(c["module"]) + pascal(c["name"].lower()) if c.get("module") else
-                        pascal(c["name"].lower()), "constant %s" % where)
+        stem = pascal(c["module"]) + pascal(c["name"].lower()) if c.get("module") else pascal(c["name"].lower())
+        # naming rule: Go has one name space per package, and Pascal case drops the case that tells Python's
+        # linalg.PROFILE (the constant) from linalg.profile (the function): the constant takes "Value"
+        # (LinalgProfile the function, LinalgProfileValue the constant); its doc line states its Python name
+        if stem in names.seen:
+            stem += "Value"
+        go = names.take(stem, "constant %s" % where)
         body.append("// %s is %s: %s" % (go, where, sentence(c.get("doc"))))
         body.append("%s %s = %s" % (decl[0], go, decl[1]))
         body.append("")
