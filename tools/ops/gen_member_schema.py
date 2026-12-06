@@ -1627,8 +1627,183 @@ def parse_json(path):
         return None
 
 
+# ---- pass 3: THE CONSTANTS (C_LIBRARY_PASS3_SPEC.md 5.5, Q14): core/schema/constants/*.json, manifest data only
+
+CONSTANTS_DIR = SCHEMA_DIR / "constants"
+CONSTANT_FILE_KEYS = {"source", "constants"}
+CONSTANT_KEYS = {"module", "name", "python", "doc", "value", "form", "omitted", "note"}
+#: "value" (the default): the JSON value as Python has it (a tuple a list); "pairs": a dict whose keys JSON cannot
+#: hold (None), as a list of [key, value]
+CONSTANT_FORMS = ("value", "pairs")
+
+
+def load_constants():
+    """Every constant of core/schema/constants/*.json, rule zero applied (problems collected): [{module, name,
+    python, doc, value, form, ...}] in file order, each (module, name) once."""
+    out = []
+    for path in sorted(CONSTANTS_DIR.glob("*.json")) if CONSTANTS_DIR.exists() else []:
+        doc = parse_json(path)
+        where = "constants/" + path.name
+        if doc is None or not _keys(doc, CONSTANT_FILE_KEYS, where):
+            continue
+        if not isinstance(doc.get("constants"), list):
+            problem(where, "constants is a list")
+            continue
+        for k, c in enumerate(doc["constants"]):
+            w = "%s constant %s" % (where, c.get("name", k) if isinstance(c, dict) else k)
+            if check_constant(c, w):
+                out.append(dict(c, _file=path.name))
+    seen = set()
+    for c in out:
+        key = (c["module"], c["name"])
+        if key in seen:
+            problem("core/schema/constants", "%s.%s is given twice" % key)
+        seen.add(key)
+    return out
+
+
+def check_constant(c, w):
+    """Rule zero of one constant; True when it may be used."""
+    if not _keys(c, CONSTANT_KEYS, w):
+        return False
+    ok = True
+    if not isinstance(c.get("module"), str) or not re.match(r"^([a-z_][a-z0-9_]*(\.[a-z_][a-z0-9_]*)*)?$",
+                                                             c["module"]):
+        problem(w, "module is the public module path (\"\" the top level)")
+        ok = False
+    if not isinstance(c.get("name"), str) or not re.match(r"^[A-Za-z_][A-Za-z0-9_]*$", c["name"]):
+        problem(w, "name is the public name")
+        ok = False
+    if not isinstance(c.get("python"), str) or not c["python"].startswith("bindings/mojolearn/") \
+            or not c["python"].endswith(".py"):
+        problem(w, "python is the defining file, bindings/mojolearn/<path>.py")
+        ok = False
+    if not isinstance(c.get("doc"), str) or not c["doc"]:
+        problem(w, "a doc line is required")
+    if "value" not in c:
+        problem(w, "no value")
+        ok = False
+    if c.get("form", "value") not in CONSTANT_FORMS:
+        problem(w, "form %r (%s)" % (c.get("form"), " | ".join(CONSTANT_FORMS)))
+        ok = False
+    elif c.get("form") == "pairs" and not (isinstance(c.get("value"), list)
+                                           and all(isinstance(x, list) and len(x) == 2 for x in c["value"])):
+        problem(w, "a \"pairs\" value is a list of [key, value]")
+        ok = False
+    for key in ("omitted", "note"):
+        if key in c and not isinstance(c[key], str):
+            problem(w, "%s is text" % key)
+    return ok
+
+
+#: an element of a Python constant that no JSON value can hold (a callable, a name not bound to a literal): left out
+#: of the value when the constant says what it omits ("omitted")
+_UNHELD = object()
+
+
+def _python_value(node, consts):
+    """The value of a constant Python expression: literals, tuples, lists, dicts, module names bound earlier and
+    f-strings of them; `_UNHELD` for a name bound to no literal (raises ValueError for anything else)."""
+    if isinstance(node, ast.Constant):
+        return node.value
+    if isinstance(node, ast.Name):
+        return consts.get(node.id, _UNHELD)
+    if isinstance(node, (ast.Tuple, ast.List)):
+        return tuple(_python_value(x, consts) for x in node.elts)
+    if isinstance(node, ast.Dict):
+        return {_python_value(k, consts): _python_value(v, consts) for k, v in zip(node.keys, node.values)}
+    if isinstance(node, ast.JoinedStr):
+        parts = []
+        for v in node.values:
+            x = _python_value(v.value, consts) if isinstance(v, ast.FormattedValue) else _python_value(v, consts)
+            if x is _UNHELD:
+                raise ValueError("an f-string of an unbound name")
+            parts.append(str(x))
+        return "".join(parts)
+    if isinstance(node, ast.UnaryOp) and isinstance(node.op, ast.USub):
+        return -_python_value(node.operand, consts)
+    raise ValueError("not a constant expression: %s" % ast.unparse(node))
+
+
+def _module_values(tree):
+    """{name: value} of every module-level `NAME = <constant expression>` in order (a later one sees the earlier)."""
+    consts = {}
+    for node in tree.body:
+        if isinstance(node, ast.Assign) and len(node.targets) == 1 and isinstance(node.targets[0], ast.Name):
+            try:
+                consts[node.targets[0].id] = _python_value(node.value, consts)
+            except (ValueError, TypeError):
+                pass
+    return consts
+
+
+def _as_json(value, omit):
+    """A Python constant as the JSON the schema states: tuples as lists; with `omit`, the unheld elements left out."""
+    if isinstance(value, tuple):
+        return [_as_json(x, omit) for x in value if not (omit and x is _UNHELD)]
+    if isinstance(value, dict):
+        return {k: _as_json(v, omit) for k, v in value.items()}
+    return value
+
+
+def _same_json(a, b):
+    """Equal as values AND types (1 is not 1.0, True is not 1)."""
+    if isinstance(a, list) and isinstance(b, list):
+        return len(a) == len(b) and all(_same_json(x, y) for x, y in zip(a, b))
+    if isinstance(a, dict) and isinstance(b, dict):
+        return list(a) == list(b) and all(_same_json(a[k], b[k]) for k in a)
+    return type(a) is type(b) and a == b
+
+
+def constant_problems(constants):
+    """Each constant's JSON value against its Python definition (read with ast, never imported): one text per
+    difference (as `signature_problems`: the value cannot drift)."""
+    problems = []
+    trees = {}
+    for c in constants:
+        path = REPO / c["python"]
+        if c["python"] not in trees:
+            if not path.exists():
+                problems.append("%s.%s: python module %s does not exist" % (c["module"], c["name"], c["python"]))
+                continue
+            trees[c["python"]] = _module_values(ast.parse(path.read_text()))
+        values = trees[c["python"]]
+        if c["name"] not in values:
+            problems.append("%s.%s: %s binds no module-level %s to a constant expression" % (
+                c["module"], c["name"], c["python"], c["name"]))
+            continue
+        python = values[c["name"]]
+        if c.get("form") == "pairs":
+            if not isinstance(python, dict):
+                problems.append("%s.%s: form pairs, Python's is not a dict" % (c["module"], c["name"]))
+                continue
+            python = [[k, v] for k, v in python.items()]
+        shown = _as_json(python, "omitted" in c)
+        if not _same_json(shown, c["value"]):
+            problems.append("%s.%s: Python %r, schema %r" % (c["module"], c["name"], shown, c["value"]))
+    return problems
+
+
+def manifest_constants(constants):
+    """The manifest's "constants" (C_LIBRARY_PASS3_SPEC.md 5.5): name, module, value, doc (and form)."""
+    out = []
+    for c in constants:
+        entry = {"module": c["module"], "name": c["name"], "value": c["value"], "doc": c["doc"]}
+        if c.get("form", "value") != "value":
+            entry["form"] = c["form"]
+        out.append(entry)
+    return out
+
+
 def load():
     """Every file and estimator, every rule-zero problem collected; raises SchemaError listing them all."""
+    estimators, _functions, _constants, digest = load_all()
+    return estimators, digest
+
+
+def load_all():
+    """`load`, with the function schemas (tools/ops/gen_function_schema.py) and the constants: (estimators,
+    functions, constants, schema hash); the hash covers all three (the manifest body)."""
     del _PROBLEMS[:]
     core_words_agree()
     families = family_numbers()
@@ -1660,7 +1835,9 @@ def load():
     for e in estimators:
         check_estimator(e, e.pop("_file_doc", {"devices": e.get("_devices", [])}))
         e["_routed"] = e.get("_family") in routed
-    check_estimator_refs(estimators)
+    functions = []
+    check_estimator_refs(estimators, functions)
+    constants = load_constants()
     if not _PROBLEMS:
         for e in estimators:
             e["_methods"] = [method_words(m, abi) for m in e["methods"]]
@@ -1672,7 +1849,7 @@ def load():
         problem("core/schema", "an estimator name appears twice: %s" % sorted(n for n in names if names.count(n) > 1))
     if _PROBLEMS:
         raise SchemaError("%d rule-zero problems:\n" % len(_PROBLEMS) + "\n".join("RULE ZERO " + x for x in _PROBLEMS))
-    return estimators, schema_hash(manifest_body(estimators))
+    return estimators, functions, constants, schema_hash(manifest_body(estimators, functions, constants))
 
 
 # ---- methods and attributes as table words
@@ -2964,16 +3141,30 @@ def manifest_method(m):
     return out
 
 
-def manifest_text(estimators, digest):
+def manifest_text(estimators, digest, functions=(), constants=()):
     out = {"generated": "tools/ops/gen_member_schema.py from core/schema/*.json; do not edit",
            "abi_version": abi_version(), "schema_hash": digest}
-    out.update(manifest_body(estimators))
+    out.update(manifest_body(estimators, functions, constants))
     return json.dumps(out, indent=2, ensure_ascii=False) + "\n"
 
 
-def manifest_body(estimators):
+def manifest_body(estimators, functions=(), constants=()):
     """The manifest's adapter-visible body (everything but "generated", "abi_version" and "schema_hash"): what the
-    schema hash is computed from."""
+    schema hash is computed from. Pass 3 (C_LIBRARY_PASS3_SPEC.md 4.5, 5.5): "functions" (the function schemas,
+    tools/ops/gen_function_schema.py `manifest_functions`) and "constants" after "estimators"."""
+    out = manifest_estimators(estimators)
+    out["functions"] = list(functions_manifest(functions))
+    out["constants"] = manifest_constants(constants)
+    return out
+
+
+def functions_manifest(functions):
+    """The function schemas' manifest entries (tools/ops/gen_function_schema.py builds each: `_manifest`)."""
+    return [f["_manifest"] for f in functions]
+
+
+def manifest_estimators(estimators):
+    """The manifest body up to and with "estimators"."""
     out = {"value_kinds": {"int": 0, "float": 1, "bool": 2, "str": 3, "None": 4, "tuple": 5, "list": 5, "array": 6,
                            "dict": 7, "estimator": 8, "estimator_list": 9},
            # C_LIBRARY_PASS3_SPEC.md 3.3: an ESTIMATOR_LIST's handle words for 'drop' and 'passthrough'
@@ -3668,9 +3859,10 @@ def main():
     ap.add_argument("--check", action="store_true")
     args = ap.parse_args()
     try:
-        estimators, digest = load()
+        estimators, functions, constants, digest = load_all()
         outputs = {MOJO_OUT: mojo_text(estimators, digest), C_OUT: c_text(estimators, digest),
-                   API_OUT: manifest_text(estimators, digest), CONFORMANCE_OUT: conformance_text(estimators, digest),
+                   API_OUT: manifest_text(estimators, digest, functions, constants),
+                   CONFORMANCE_OUT: conformance_text(estimators, digest),
                    CONFORMANCE_C_OUT: conformance_c_text(estimators, digest)}
     except (SchemaError, ValueError, KeyError, StopIteration) as e:
         print("gen_member_schema: %s" % e)
@@ -3678,6 +3870,10 @@ def main():
     drift = signature_problems(estimators)
     for problem_text in drift:
         print("SIGNATURE %s" % problem_text)
+    # pass 3: the constants' values against their Python definitions (C_LIBRARY_PASS3_SPEC.md 5.5)
+    for problem_text in constant_problems(constants):
+        print("CONSTANT %s" % problem_text)
+        drift.append(problem_text)
     differ = 0
     for path, text in outputs.items():
         old = path.read_text() if path.exists() else None
@@ -3689,8 +3885,8 @@ def main():
         elif old != text:
             path.write_text(text)
             print("gen_member_schema: wrote %s" % path.relative_to(REPO))
-    print("gen_member_schema: %d estimators, %d files differ, %d signature problems" % (len(estimators), differ,
-                                                                                      len(drift)))
+    print("gen_member_schema: %d estimators, %d functions, %d constants, %d files differ, %d signature / constant "
+          "problems" % (len(estimators), len(functions), len(constants), differ, len(drift)))
     return 1 if differ or drift else 0
 
 

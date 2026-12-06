@@ -1121,6 +1121,45 @@ def test_pass3_list_and_text_attributes():
     assert any("not ['row', 'list']" in x for x in gen._PROBLEMS)
 
 
+def test_pass3_constant_rule_zero():
+    del gen._PROBLEMS[:]
+    good = {"module": "astro", "name": "GM_EARTH", "python": "bindings/mojolearn/astro.py", "doc": "G.", "value": 1.0}
+    assert gen.check_constant(good, "c") and gen._PROBLEMS == []
+    for bad, want in ((dict(good, unit="m"), "unknown key 'unit'"), (dict(good, form="map"), "form 'map'"),
+                      (dict(good, form="pairs", value=[[1]]), "list of [key, value]"),
+                      (dict(good, python="astro.py"), "bindings/mojolearn/<path>.py"),
+                      (dict(good, module="Astro"), "module is the public module path")):
+        del gen._PROBLEMS[:]
+        gen.check_constant(bad, "c")
+        assert any(want in x for x in gen._PROBLEMS), (want, gen._PROBLEMS)
+
+
+def test_pass3_constant_values_against_python(tmp_path, monkeypatch):
+    (tmp_path / "bindings" / "mojolearn").mkdir(parents=True)
+    (tmp_path / "bindings" / "mojolearn" / "x.py").write_text(
+        'A = 3\nB = f"v{A}"\nC = {None: 0, "x": 1}\n\n\ndef f():\n    pass\n\n\nD = {"k": (f, "t", 2)}\nE = (1.0, 2)\n')
+    monkeypatch.setattr(gen, "REPO", tmp_path)
+    py = "bindings/mojolearn/x.py"
+
+    def c(name, value, **kw):
+        return dict({"module": "x", "name": name, "python": py, "doc": "d.", "value": value}, **kw)
+    good = [c("A", 3), c("B", "v3"), c("C", [[None, 0], ["x", 1]], form="pairs"),
+            c("D", {"k": ["t", 2]}, omitted="the callable"), c("E", [1.0, 2])]
+    assert gen.constant_problems(good) == []
+    bad = gen.constant_problems([c("A", 3.0), c("D", {"k": ["t", 2]}), c("E", [1, 2]), c("Z", 1)])
+    assert len(bad) == 4 and "x.Z: bindings/mojolearn/x.py binds no module-level Z" in bad[3]
+    assert gen.manifest_constants([good[2]]) == [{"module": "x", "name": "C", "value": [[None, 0], ["x", 1]],
+                                                  "doc": "d.", "form": "pairs"}]
+
+
+def test_pass3_repository_constants():
+    # the 48 public constants of C_LIBRARY_PASS3_SPEC.md 1.6 (CONST 49 less __version__, W1's) equal their Python
+    del gen._PROBLEMS[:]
+    constants = gen.load_constants()
+    assert gen._PROBLEMS == [] and len(constants) == 48
+    assert gen.constant_problems(constants) == []
+
+
 # ---- the repository's own schema (the deciding test: every file obeys rule zero and the generator's checks)
 
 def test_repository_schema_loads():
