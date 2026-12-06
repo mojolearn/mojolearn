@@ -10,7 +10,8 @@ external oracle.
      every margin's mean is within 0.02 of 1/2.
   2. Densities and distribution functions at fixed points against the closed forms written here in float64:
      Gaussian and t log densities at (1/2, 1/2) (-log(1 - rho^2) / 2, and the t constant), Clayton (2-D and 3-D),
-     Gumbel and Frank log densities and Clayton, Gumbel and Frank distribution functions, within 2e-4 absolute.
+     Gumbel and Frank log densities and Clayton, Gumbel and Frank distribution functions, within 2e-4 absolute;
+     Frank also at theta = +-120 (past float32's unscaled e^{-theta u}) against its two-term float64 form.
   3. A correlation matrix that is not positive definite answers 1.
   4. THE COLUMNS: every call above gives the same words on the host table and (on a GPU build) the device table.
 """
@@ -133,6 +134,43 @@ def _frank_log(u: Float64, v: Float64, theta: Float64) -> Float64:
     return log(theta) + log(em) - theta * (u + v) - 2.0 * log(abs(den))
 
 
+def _frank_den_two_terms(u: Float64, v: Float64, theta: Float64) -> Float64:
+    """(1 - e^-th) - (1 - e^-th u)(1 - e^-th v) as two terms of one sign (exact algebra; float64 holds e^{+-120})."""
+    return exp(-theta * u) * (1.0 - exp(-theta * v)) + exp(-theta * v) * (1.0 - exp(-theta * (1.0 - v)))
+
+
+def _frank_log_wide(u: Float64, v: Float64, theta: Float64) -> Float64:
+    var den = _frank_den_two_terms(u, v, theta)
+    return log(abs(theta)) + log(abs(1.0 - exp(-theta))) - theta * (u + v) - 2.0 * log(abs(den))
+
+
+def _frank_cdf_wide(u: Float64, v: Float64, theta: Float64) -> Float64:
+    """C = -log(1 + (e^-th u - 1)(e^-th v - 1) / (e^-th - 1)) / theta, and 1 + that ratio = den / (1 - e^-th)."""
+    return -log(_frank_den_two_terms(u, v, theta) / (1.0 - exp(-theta))) / theta
+
+
+def check_frank_wide() raises:
+    """Frank at |theta| = 120 (audit-o3, 2026-12-05): e^{-theta u} unscaled underflows or overflows float32 past
+    |theta| ~ 90, where statsmodels' float64 answers; the log density and C within 2e-4 of the float64 forms above
+    at a point off and a point near the (anti-)diagonal, host and device words equal."""
+    # (theta, u, v): off the diagonal and near it for theta > 0, off and near the anti-diagonal for theta < 0
+    var cases: List[Float32] = [120.0, 0.3, 0.6, 120.0, 0.4, 0.62, -120.0, 0.3, 0.6, -120.0, 0.62, 0.4]
+    for k in range(4):  # small-loop(the four cases)
+        var raw: List[Float32] = [cases[3 * k]]
+        var p: List[Float32] = [cases[3 * k + 1], cases[3 * k + 2]]
+        var th = Float64(cases[3 * k])
+        var u = Float64(p[0])
+        var v = Float64(p[1])
+        var name = "frank theta " + String(th) + " at (" + String(u) + ", " + String(v) + ")"
+        var fl = _call(COP_FRANK, COP_LOGPDF, 1, 2, raw, p, 1, False)
+        mc_close(_S, name + " logpdf", Float64(fl[1][0]), _frank_log_wide(u, v, th), 2e-4, 0.0)
+        var fc = _call(COP_FRANK, COP_CDF, 1, 2, raw, p, 1, False)
+        mc_close(_S, name + " cdf", Float64(fc[1][0]), _frank_cdf_wide(u, v, th), 2e-4, 0.0)
+        comptime if not CPU_COLUMN_BUILD:
+            mc_same_words(_S, name + " logpdf", fl[1], _call(COP_FRANK, COP_LOGPDF, 1, 2, raw, p, 1, True)[1])
+            mc_same_words(_S, name + " cdf", fc[1], _call(COP_FRANK, COP_CDF, 1, 2, raw, p, 1, True)[1])
+
+
 def check_densities(mut words: List[Float32]) raises:
     var pt: List[Float32] = [0.3, 0.6]
     var mid: List[Float32] = [0.5, 0.5]
@@ -186,5 +224,6 @@ def run_checks() raises:
     var words = List[Float32]()
     check_fit_back(words)
     check_densities(words)
+    check_frank_wide()
     print("MCRISK_COPULA digest", mc_digest(words))
     print("PASS mcrisk copula_check")
