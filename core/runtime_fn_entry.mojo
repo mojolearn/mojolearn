@@ -64,13 +64,19 @@ comptime RUNTIME_OP_SET_PROFILE = 6
 comptime RUNTIME_OP_PROFILES = 7
 comptime RUNTIME_OP_MEASURED = 8
 comptime RUNTIME_OP_DIGEST = 9
-comptime RUNTIME_OPERATION_COUNT = 10
+#: host_model / host_predict / host_predict_proba (bindings/mojolearn/_host_common.py): owed to lane S1's archive load
+#: body (core/schema/functions/host.json `c_pending`); the entry refuses them in the same words if ever reached.
+comptime RUNTIME_OP_HOST_MODEL = 10
+comptime RUNTIME_OP_HOST_PREDICT = 11
+comptime RUNTIME_OP_HOST_PREDICT_PROBA = 12
+comptime RUNTIME_OPERATION_COUNT = 13
+comptime RUNTIME_HOST_PENDING_TEXT = "NotImplementedError: mojolearn core C API: host_model, host_predict and host_predict_proba read a saved model file through the core's archive load (mojolearn_model_load, lane S1), which this library does not serve yet; a C caller loads the file's bytes with mojolearn_model_load(bytes, length, MOJOLEARN_DEVICE_CPU, ...) on the CPU library once it does"
 comptime RUNTIME_ADDRESSES = 4
 comptime RUNTIME_INTS = 8
 comptime RUNTIME_FLOATS = 0
 
 #: The operation list a later tool reads to generate adapters (code, public name, the float word's parameter).
-comptime RUNTIME_OPERATIONS_TEXT = "0 numeric_mode -; 1 vendor -; 2 gpu_arch -; 3 gpu_arch_how -; 4 runtime_report -; 5 numeric_profile -; 6 set_numeric_profile -; 7 numeric_profiles -; 8 numeric_profile_measured -; 9 digest -"
+comptime RUNTIME_OPERATIONS_TEXT = "0 numeric_mode -; 1 vendor -; 2 gpu_arch -; 3 gpu_arch_how -; 4 runtime_report -; 5 numeric_profile -; 6 set_numeric_profile -; 7 numeric_profiles -; 8 numeric_profile_measured -; 9 digest -; 10 host_model -; 11 host_predict -; 12 host_predict_proba -"
 
 #: Python's gpu_arch_how of a CPU-only install (bindings/backend_public_native_door.mojo `_gpu_arch`): the CPU column's
 #: library is that install's case.
@@ -232,6 +238,9 @@ def runtime_answer(operation: Int, a: _IntP, q: _IntP) raises -> String:
         if q[4] > 0 and not a[3]:
             raise Error("RuntimeError: runtime entry: digest's array is not lent")
         return np_json_text(runtime_digest_array(a[3], q[4], q[5], q[6], q[7]))
+    if (operation == RUNTIME_OP_HOST_MODEL or operation == RUNTIME_OP_HOST_PREDICT
+            or operation == RUNTIME_OP_HOST_PREDICT_PROBA):
+        raise Error(String(RUNTIME_HOST_PENDING_TEXT))
     raise Error("RuntimeError: unknown runtime operation " + String(operation))
 
 
