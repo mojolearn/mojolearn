@@ -16,6 +16,7 @@
       "words": 11,
       "fixed": {"0": 0.0},
       "fit_flag": "x_ann/tsne_member.mojo TSNE_FIT_RESOLVE",
+      "aux_lent": true,
       "params": [
         {"name": "numeric_mode", "type": "mode", "default": null,
          "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""],
@@ -55,10 +56,14 @@
          "nan_refused": true,
          "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"],
          "stage": "fit_data", "value": "float", "doc": "Learning-rate factor after the early exaggeration."},
-        {"name": "init", "type": "enum", "default": "pca", "pack": {"word": 8},
-         "spellings": {"random": 1, "pca": 2},
+        {"name": "init", "type": "union", "default": "pca", "pack": {"aux": 0},
+         "forms": [
+           {"accept": "spelling", "spellings": {"random": 1, "pca": 2}, "enum_text": "mojolearn TSNE: init must be 'pca', 'random' or an array, got {repr}", "words": {"8": "code"}},
+           {"accept": "array", "words": {"8": 0}}
+         ],
+         "note": "pass 3, lane M-MANI (the MiniBatchKMeans init form, xcluster.json): a spelling is its code in word 8; an array is code 0 (x_ann/mani_tsne_run.mojo TSNE_INIT_ARRAY) and is lent to the member as auxiliary buffer 0 (\"aux_lent\": the state's own float32 copy, made at construction, lent in call.y at every fit), its shape refused at the fit in the door's words (x_ann/tsne_member.mojo `_fit`, `tsne_init_shape_refusal`). Was refused on the C path.",
          "enum_text": "mojolearn TSNE: init must be 'pca', 'random' or an array, got {repr}",
-         "kind_texts": ["NotImplementedError: mojolearn core C API: init as an array (an initial embedding) is not supported yet", "NotImplementedError: mojolearn core C API: init as an array (an initial embedding) is not supported yet", "NotImplementedError: mojolearn core C API: init as an array (an initial embedding) is not supported yet", "", "NotImplementedError: mojolearn core C API: init as an array (an initial embedding) is not supported yet", "NotImplementedError: mojolearn core C API: init as an array (an initial embedding) is not supported yet", "NotImplementedError: mojolearn core C API: init as an array (an initial embedding) is not supported yet"],
+         "kind_texts": ["mojolearn TSNE: init must be 'pca', 'random' or an array, got {repr}", "mojolearn TSNE: init must be 'pca', 'random' or an array, got {repr}", "mojolearn TSNE: init must be 'pca', 'random' or an array, got {repr}", "", "mojolearn TSNE: init must be 'pca', 'random' or an array, got {repr}", "mojolearn TSNE: init must be 'pca', 'random' or an array, got {repr}", ""],
          "stage": "fit_data", "value": "str|array", "doc": "Start of the embedding: 'pca', 'random' or an array of shape (n_samples, n_components)."},
         {"name": "verbose", "type": "ignored", "default": 0, "kind_texts": ["", "", "", "", ""],
          "stage": "fit", "value": "int", "doc": "Accepted for scikit-learn compatibility; ignored."},
@@ -78,6 +83,7 @@
         {"name": "kl_divergence_", "block": "SCALARS", "at": 3, "shape": "scalar", "dtype": "F64", "doc": "Kullback-Leibler divergence after optimization."},
         {"name": "learning_rate_", "block": "SCALARS", "at": 5, "shape": "scalar", "dtype": "F64", "doc": "The learning rate used, after resolving 'auto'."},
         {"name": "n_iter_", "block": "SCALARS", "at": 6, "shape": "scalar", "dtype": "F64", "doc": "Number of iterations run (always `max_iter`)."},
+        {"name": "fit_loop_", "block": "FAMILY+1", "shape": "[2]", "dtype": "F64", "note": "pass 3, lane M-MANI: the member's float64 (iterations, milliseconds) block x_ann/tsne_member.mojo TSNE_BLOCK_FIT_LOOP, built from the fit's scalars [6] and [4] (the Python door's FitLoop tuple, bindings/mani_tsne_native_unpack.mojo :265-267); an imported state is refused in Python's AttributeError words.", "doc": "The number of iterations the last fit ran (gradient steps, n_iter_) and the time in milliseconds its iteration loop took, from the start of the first iteration to the end of the last."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen during `fit`."}
       ]
     }
