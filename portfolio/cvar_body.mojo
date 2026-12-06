@@ -28,8 +28,9 @@ ADMM body its formed quadratic program. NO NEW SOLVER.
 
 THE OUTPUTS (the info row CI_*): the status (PS_SOLVED when PDLP's test holds, PS_MAX_ITER at its iteration limit,
 PS_INVALID for a bound pair lo > hi or a NaN input: weights NaN), the iterations, mu . w (NaN without mu), the CVaR
-and the VaR, both evaluated from the scenarios at the solution's w and alpha (alpha + kappa sum max(0, L_t -
-alpha): the program's objective with u_t at their least feasible values, PyPortfolioOpt's `portfolio_performance`),
+and the VaR of the returned weights BY THE DEFINITION (`pf_cvar_by_definition`: the sorted scenario losses, VaR the
+ceil(beta T)-th, CVaR = VaR + kappa sum max(0, L_t - VaR); audit-new-finance: never the program's alpha, which is
+one minimiser among several and only to the solver's tolerance),
 and the constraint residuals: |sum(w) - budget|, the largest bound violation, the target's violation (return below
 target, or CVaR above the ceiling) and the largest violation of A w <= b. Every fold ascending from +0.
 
@@ -154,6 +155,81 @@ def pf_cvar_value(R: PF, n: Int, T: Int, w: PF, alpha: Float32, kappa: Float32) 
 
 
 @always_inline
+def pf_var_rank(beta: Float32, T: Int) -> Int:
+    """The rank m (1-based) of the value-at-risk among the T ascending losses: the smallest m with m >= beta T
+    (m = ceil(beta T), clamped to [1, T]). L_(m) minimises F(alpha) = alpha + kappa sum_t max(0, L_t - alpha):
+    F's right slope at L_(m) is 1 - #(L_t > L_(m)) / ((1 - beta) T) >= 0 because #(L_t > L_(m)) <= T - m <=
+    (1 - beta) T, and its left slope 1 - #(L_t >= L_(m)) / ((1 - beta) T) <= 0 because T - m + 1 >= (1 - beta) T.
+    beta T is formed in float64 from the float32 beta the column holds, less 1e-6, so a product that is an integer
+    up to rounding (0.95 x 100) takes that integer (the lower end of the minimisers when beta T is an integer: the
+    CVaR is the same at every minimiser)."""
+    var bt = Float64(beta) * Float64(T) - 1e-6
+    var m = Int(bt)
+    if Float64(m) < bt:
+        m += 1
+    if m < 1:
+        m = 1
+    if m > T:
+        m = T
+    return m
+
+
+@always_inline
+def _pf_sift(v: PF, start: Int, end: Int):
+    """Heap sift-down of v[start] within v[0 .. end] (a max-heap)."""
+    var root = start
+    while 2 * root + 1 <= end:  # small-loop(down one heap path: at most log2 T levels)
+        var child = 2 * root + 1
+        if child + 1 <= end and v[child] < v[child + 1]:
+            child += 1
+        if v[root] < v[child]:
+            var tmp = v[root]
+            v[root] = v[child]
+            v[child] = tmp
+            root = child
+        else:
+            return
+
+
+@always_inline
+def pf_sort_ascending(v: PF, count: Int):
+    """Heapsort of `count` finite float32 words in place, ascending (O(T log T), no scratch). The sorted sequence of
+    values is unique, so every column writes the same words whatever order equal values are met in. Serial by
+    nature: it runs inside one portfolio's thread / task, after its solve."""
+    if count < 2:
+        return
+    var start = (count - 2) // 2
+    while start >= 0:  # small-loop(over the heap's inner nodes, once)
+        _pf_sift(v, start, count - 1)
+        start -= 1
+    var end = count - 1
+    while end > 0:  # small-loop(over the sorted tail, once per word)
+        var tmp = v[0]
+        v[0] = v[end]
+        v[end] = tmp
+        end -= 1
+        _pf_sift(v, 0, end)
+
+
+@always_inline
+def pf_cvar_by_definition(R: PF, n: Int, T: Int, w: PF, beta: Float32, kappa: Float32,
+                          losses: PF) -> Tuple[Float32, Float32]:
+    """(CVaR, VaR) of weights w over the T scenarios BY THE DEFINITION, never from the program's alpha (which is one
+    point of the minimiser set, and only to the solver's tolerance): the losses L_t = -r_t . w into `losses` (T words
+    of scratch), sorted ascending, VaR = L_(m) with m = `pf_var_rank(beta, T)`, CVaR = VaR + kappa sum_t max(0, L_t -
+    VaR) folded over the sorted losses ascending from +0 (kappa = 1 / ((1 - beta) T)). This is min over alpha of
+    Rockafellar and Uryasev's F(w, alpha): the CVaR of w itself, at or below what the program's objective reports."""
+    for t in range(T):  # small-loop(over the scenarios of one portfolio)
+        losses[t] = -opt_dot(R + t * n, w, n)
+    pf_sort_ascending(losses, T)
+    var var_ = losses[pf_var_rank(beta, T) - 1]
+    var s = Float32(0)
+    for t in range(T):  # small-loop(over the sorted losses)
+        s = _nd_add(s, opt_max(_nd_sub(losses[t], var_), Float32(0)))
+    return (_nd_add(var_, _nd_mul(kappa, s)), var_)
+
+
+@always_inline
 def _invalid(wo: PF, ib: PF, n: Int):
     for j in range(n):  # small-loop(over the assets)
         wo[j] = _nd_nan()
@@ -269,10 +345,14 @@ def pf_cvar_problem(bidx: Int, R: PF, mu: PF, lo: PF, hi: PF, tgt: PF, A: PF, bv
     if has_mu:
         ret = opt_dot(mub, wob, n)
     ib[CI_RETURN] = ret
-    var alpha = x[n]
-    var cvar = pf_cvar_value(Rb, n, T, wob, alpha, kappa)
+    # CVaR and VaR of the returned weights by the definition (audit-new-finance: they were read at the program's
+    # alpha, which is one point of the minimiser set and only to the solver's tolerance, so the CVaR was an upper
+    # bound and the VaR any point of [L_(m), L_(m+1)]). The formed program's inequality block is dead after the
+    # solve: its first T words hold the losses.
+    var by_def = pf_cvar_by_definition(Rb, n, T, wob, beta, kappa, aub)
+    var cvar = by_def[0]
     ib[CI_CVAR] = cvar
-    ib[CI_VAR] = alpha
+    ib[CI_VAR] = by_def[1]
     # the residuals on the caller's data
     var total = Float32(0)
     var bound = Float32(0)

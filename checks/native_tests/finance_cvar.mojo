@@ -24,7 +24,7 @@ from checks.native_tests.testsuite_cases import require
 from portfolio.words import (
     PF_OP_CVAR, CW_N, CW_BATCH, CW_METHOD, CW_T, CW_HAS_MU, CW_HAS_TARGET, CW_K, CW_SR, CW_SMU, CW_SLO, CW_SHI,
     CW_STARGET, CW_SA, CW_SB, CW_MAX_ITER, CW_LEN, CF_BETA, CF_BUDGET, CF_EPS_ABS, CF_EPS_REL, CF_LEN, CM_MIN_CVAR,
-    CM_MAX_RETURN, CI_STATUS, CI_RETURN, CI_CVAR, CI_BUDGET_RES, CI_BOUND_RES, CI_TARGET_RES, CI_LINEAR_RES, CI_LEN,
+    CM_MAX_RETURN, CI_STATUS, CI_RETURN, CI_CVAR, CI_VAR, CI_BUDGET_RES, CI_BOUND_RES, CI_TARGET_RES, CI_LINEAR_RES, CI_LEN,
     PS_SOLVED, PS_INVALID,
 )
 from portfolio.host.native import portfolio_native_operation as host_operation
@@ -166,6 +166,27 @@ def test_definition_oracle() raises:
     # the grid's resolution (0.0005 in a, returns below 0.05: 2.5e-5 in CVaR) and the solver's tolerance
     require(achieved <= best + 1e-3, "achieved CVaR " + String(achieved) + " above the grid's least " + String(best))
     _close(Float64(info[CI_CVAR]), achieved, 1e-3, "reported CVaR against the definition")
+    # audit-new-finance: the reported VaR and CVaR are those OF THE RETURNED WEIGHTS by the definition (never the
+    # program's alpha): VaR the ceil(beta T) = 36th smallest of the 40 losses, i.e. the 5th largest (selected here
+    # independently, float64); the CVaR then agrees with the definition at the returned weights to float32 rounding
+    var losses = List[Float64](capacity=T)
+    for t in range(T):  # small-loop(over the scenarios)
+        losses.append(-(Float64(w[0]) * Float64(R[2 * t]) + Float64(w[1]) * Float64(R[2 * t + 1])))
+    var picked = List[Bool](length=T, fill=False)
+    var fifth = 0.0
+    for _ in range(5):  # small-loop(the five largest losses, by repeated selection)
+        var at = -1
+        for t in range(T):  # small-loop(over the scenarios)
+            if not picked[t] and (at < 0 or losses[t] > losses[at]):
+                at = t
+        picked[at] = True
+        fifth = losses[at]
+    _close(Float64(info[CI_VAR]), fifth, 1e-5, "reported VaR: the ceil(beta T)-th loss of the returned weights")
+    var at_w = 0.0
+    for t in range(T):  # small-loop(over the scenarios)
+        at_w += max(0.0, losses[t] - fifth)
+    _close(Float64(info[CI_CVAR]), fifth + at_w / ((1.0 - beta) * Float64(T)), 1e-5,
+           "reported CVaR: the definition at the returned weights")
     _ = len(R)
 
 
