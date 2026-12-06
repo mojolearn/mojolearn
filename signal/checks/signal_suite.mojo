@@ -422,12 +422,13 @@ def check_upfirdn() raises:
     var x: List[Float32] = [1.0, 2.0, 3.0, 4.0]
     var h1: List[Float32] = [1.0]
     var zf = List[Float32]()
-    # up 2, h = [1]: scipy's output length (_output_len) is 8
-    var c = _Call(SIG_OP_UPFIRDN, x.copy(), h1.copy(), List[Float32](), 1, 4, 8, 1)
+    # up 2, h = [1]: scipy's output length (_output_len) is (4 - 1) 2 + 1 = 7 (SciPy's docstring: upfirdn([1],
+    # [1, 2, 3], 3) is [1, 0, 0, 2, 0, 0, 3]); this case said 8, the pre-1.4 padded-filter length (lane oracle-3)
+    var c = _Call(SIG_OP_UPFIRDN, x.copy(), h1.copy(), List[Float32](), 1, 4, 7, 1)
     c.words[12] = Int64(2)
     c.words[13] = Int64(1)
-    var y = _run(c, 8, 0, zf)
-    var want: List[Float32] = [1.0, 0.0, 2.0, 0.0, 3.0, 0.0, 4.0, 0.0]
+    var y = _run(c, 7, 0, zf)
+    var want: List[Float32] = [1.0, 0.0, 2.0, 0.0, 3.0, 0.0, 4.0]
     assert_same_words[DType.float32](y, want, "zero insertion")
     var h2: List[Float32] = [1.0, 1.0]
     var c2 = _Call(SIG_OP_UPFIRDN, x.copy(), h2^, List[Float32](), 1, 4, 8, 2)
