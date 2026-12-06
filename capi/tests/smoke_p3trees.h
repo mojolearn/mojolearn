@@ -99,6 +99,35 @@ static void p3trees_balanced_case(const char *est, int64_t n, const char *const 
     OK(p3trees_call(family, a, MOJOLEARN_OP_PREDICT_PROBA, -1, pa, 2, MOJOLEARN_DTYPE_F64));
     OK(p3trees_call(family, b, MOJOLEARN_OP_PREDICT_PROBA, -1, pb, 2, MOJOLEARN_DTYPE_F64));
     CHECK(memcmp(pa, pb, sizeof pa) == 0, "%s(class_weight='balanced') predicts as the fit given its row weights", est);
+    /* (2) audit of lane M-TREES: with sample_weight 2.0 on every row the door multiplies, one float32 product a row
+     * (bindings/trees_public_inputs_door.mojo `trees_weighted_rows` :395, LABEL_WEIGHTS_MULTIPLY): 2 * 1.5 = 3 and
+     * 2 * 0.75 = 1.5, exact, so the fit equals one given 3.0 / 1.5 as sample_weight */
+    float twos[P3TREES_N], products[P3TREES_N];
+    for (int i = 0; i < P3TREES_N; i++) {
+        twos[i] = 2.0f;
+        products[i] = 2.0f * weights[i];
+    }
+    OK(p3trees_fit(family, a, labels, MOJOLEARN_DTYPE_F64, MOJOLEARN_CLASSES_LABELS, twos));
+    OK(p3trees_fit(family, b, labels, MOJOLEARN_DTYPE_F64, MOJOLEARN_CLASSES_LABELS, products));
+    OK(p3trees_call(family, a, MOJOLEARN_OP_PREDICT_PROBA, -1, pa, 2, MOJOLEARN_DTYPE_F64));
+    OK(p3trees_call(family, b, MOJOLEARN_OP_PREDICT_PROBA, -1, pb, 2, MOJOLEARN_DTYPE_F64));
+    CHECK(memcmp(pa, pb, sizeof pa) == 0,
+          "%s(class_weight='balanced') with sample_weight predicts as the fit given their products", est);
+    /* (3) audit of lane M-TREES: labels of 6 and 6 rows: every 'balanced' weight is 12 / (2 * 6) = 1, so the door hands
+     * no class rows (`class_weight_rows_admitted` answers None): the RF layout fits unweighted, the ExtraTrees layout
+     * on n ones (`trees_weighted_rows` with sample_weight None, bindings/member_tree_boundary_door.mojo :389-391) */
+    int et = strncmp(est, "ExtraTrees", 10) == 0;
+    float ones[P3TREES_N];
+    for (int i = 0; i < P3TREES_N; i++) {
+        labels[i] = i < P3TREES_N / 2 ? 0.0 : 1.0;
+        ones[i] = 1.0f;
+    }
+    OK(p3trees_fit(family, a, labels, MOJOLEARN_DTYPE_F64, MOJOLEARN_CLASSES_LABELS, NULL));
+    OK(p3trees_fit(family, b, labels, MOJOLEARN_DTYPE_F64, MOJOLEARN_CLASSES_LABELS, et ? ones : NULL));
+    OK(p3trees_call(family, a, MOJOLEARN_OP_PREDICT_PROBA, -1, pa, 2, MOJOLEARN_DTYPE_F64));
+    OK(p3trees_call(family, b, MOJOLEARN_OP_PREDICT_PROBA, -1, pb, 2, MOJOLEARN_DTYPE_F64));
+    CHECK(memcmp(pa, pb, sizeof pa) == 0, "%s(class_weight='balanced') on balanced labels predicts as the door's "
+          "all-one fit", est);
     OK(mojolearn_member_free(family, a));
     OK(mojolearn_member_free(family, b));
 }
