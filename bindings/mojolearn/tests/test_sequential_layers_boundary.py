@@ -12,7 +12,7 @@ import numpy as np
 import pytest
 
 import mojolearn
-from mojolearn._verify_api_neural import SEQUENTIAL_LAYER_FIXTURES
+from mojolearn._verify_api_neural import SEQUENTIAL_GRAPH_FIXTURE, SEQUENTIAL_GRAPH_LAYERS, SEQUENTIAL_LAYER_FIXTURES
 from mojolearn._x_sequence_model import _LAYER, _SEQUENTIAL_CONTEXT
 
 LAYER_NAMES = _SEQUENTIAL_CONTEXT["layer_names"]
@@ -42,8 +42,20 @@ def test_every_layer_code_has_a_constructor():
     assert all(n in _LAYER for n in SEQUENTIAL_LAYER_FIXTURES), sorted(set(SEQUENTIAL_LAYER_FIXTURES) - set(_LAYER))
 
 
+def _graph(method):
+    """The per-call keywords of a fixture: a graph layer (gcn / sage / gat / gin conv, 282818b5a9) takes one graph
+    a batch, given on fit and predict as `graph=` (the verify fixture's form, _verify_api_neural.
+    _sequential_layer_fixture); lane tfix2-misc: this test, older than those layers, fitted every fixture on two
+    samples and was refused 'takes one graph a batch'."""
+    if method in SEQUENTIAL_GRAPH_LAYERS:
+        return dict(graph=np.array(SEQUENTIAL_GRAPH_FIXTURE, np.int64))
+    return {}
+
+
 def _inputs(method, shape):
     size = int(np.prod(shape))
+    if method in SEQUENTIAL_GRAPH_LAYERS:
+        return ((np.arange(size, dtype=np.float32) % 7) - 3).reshape((1,) + shape) / 8
     if method in ("embedding", "lm_head"):
         return (np.arange(2 * size, dtype=np.float32) % 5).reshape((2,) + shape)
     return ((np.arange(2 * size, dtype=np.float32) % 7) - 3).reshape((2,) + shape) / 8
@@ -59,14 +71,14 @@ def _built(method):
         y = ((np.arange(2 * int(np.prod(shape)), dtype=np.int32) + 1) % 5).reshape(2, -1)
         m.compile(loss="token_cross_entropy", optimizer="sgd", lr=0.125)
     else:
-        y = np.array([0.25, -0.5], np.float32)
+        y = np.array([0.25, -0.5], np.float32)[:len(x)]
         m.flatten().linear(1).compile(optimizer="sgd", lr=0.125)
     return m, x, y
 
 
 def _fitted(method):
     m, x, y = _built(method)
-    m.fit(x, y, epochs=1, batch_size=2, shuffle=False, seed=7)
+    m.fit(x, y, epochs=1, batch_size=len(x), shuffle=False, seed=7, **_graph(method))
     return m, x
 
 
@@ -95,7 +107,7 @@ def test_every_layer_code_round_trips(code, tmp_path):
         pytest.fail(f"layer code {code} has no constructor in SEQUENTIAL_LAYER_FIXTURES")
     for method in FIXTURES_OF[code]:
         m, x = _fitted(method)
-        want = np.asarray(m.predict(x))
+        want = np.asarray(m.predict(x, **_graph(method)))
         assert np.isfinite(want).all(), (method, want)
         params = np.asarray(m.params_).tobytes()
         state = m.state_dict()
@@ -103,7 +115,7 @@ def test_every_layer_code_round_trips(code, tmp_path):
         fresh, _, _ = _built(method)
         fresh.load_state_dict(state)                  # strict: every tensor the model has is named and used
         assert np.asarray(fresh.params_).tobytes() == params, method
-        assert np.asarray(fresh.predict(x)).tobytes() == want.tobytes(), method
+        assert np.asarray(fresh.predict(x, **_graph(method))).tobytes() == want.tobytes(), method
         again = fresh.state_dict()
         assert sorted(again) == sorted(state), method
         assert all(np.asarray(again[k]).tobytes() == np.asarray(state[k]).tobytes() for k in state), method
@@ -112,13 +124,13 @@ def test_every_layer_code_round_trips(code, tmp_path):
         assert [l[0] for l in back.layers] == [l[0] for l in m.layers], method
         assert back.layers == m.layers, method     # every argument, and the sample shape (lane nn-integrate)
         assert np.asarray(back.params_).tobytes() == params, method
-        assert np.asarray(back.predict(x)).tobytes() == want.tobytes(), method
+        assert np.asarray(back.predict(x, **_graph(method))).tobytes() == want.tobytes(), method
         assert back.digest_ == m.digest_, method
         m.export(str(tmp_path / f"{method}.mlx"))
         loaded = mojolearn.Sequential.load(str(tmp_path / f"{method}.mlx"))
         assert loaded.layers == m.layers, method
         assert np.asarray(loaded.params_).tobytes() == params, method
-        assert np.asarray(loaded.predict(x)).tobytes() == want.tobytes(), method
+        assert np.asarray(loaded.predict(x, **_graph(method))).tobytes() == want.tobytes(), method
         assert loaded.digest_ == m.digest_, method
 
 

@@ -54,7 +54,11 @@ def test_parameters_carry_moe_block_names_and_shapes():
 
 def test_moe_block_weights_load_into_the_layer():
     block = mojolearn.MoEBlock(hidden_size=16, intermediate_size=32, num_experts=4, top_k=2)
-    m = _model(num_experts=4)
+    # Parameters exist once a fit made them (Sequential.state_dict since 98234a70a3, 2026-11-21: "fit it or
+    # load_state_dict first"); this test, written 2026-12-01 without a run, read them from an unfitted model. One
+    # epoch makes them, and the MoEBlock's weights then replace them (lane tfix2-misc).
+    x, y = _rows(4, (8, 16))
+    m = _model(num_experts=4).fit(x, y, epochs=1, batch_size=4, shuffle=False, seed=0)
     sd = m.state_dict()
     sd["0.router"] = np.asarray(block.router)
     sd["0.gate_up_proj"] = np.asarray(block.gate_up_proj)
