@@ -371,6 +371,11 @@ struct SchemaParam(Copyable, Movable):
     var also_cond: List[Int]   #     (-1 always): Python's int() of it (also_int[k]) or its truth 1 / 0
     var also_int: List[Bool]
     var refuse_first: List[Bool]  # C40: refuse_when entry k is checked BEFORE the kind texts (default: after them)
+    var req_param: Int         # C34 requires_range (C44: its own fields, not a refuse_when): -1, or the NUMBERS param
+    var req_low: Float64       #     whose every element must be inside the OPEN range (req_low, req_high), and
+    var req_high: Float64      #     strictly increasing with req_increasing, while this param is truthy; else req_text
+    var req_increasing: Bool
+    var req_text: String
 
     def __init__(out self, var name: String, reads: Int):
         self.name = name^
@@ -487,6 +492,11 @@ struct SchemaParam(Copyable, Movable):
         self.also_cond = List[Int]()
         self.also_int = List[Bool]()
         self.refuse_first = List[Bool]()
+        self.req_param = -1
+        self.req_low = 0.0
+        self.req_high = 0.0
+        self.req_increasing = False
+        self.req_text = String("")
 
 
 struct SchemaCheck(Copyable, Movable):

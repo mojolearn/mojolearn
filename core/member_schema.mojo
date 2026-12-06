@@ -1194,6 +1194,8 @@ def _value_phase(e: SchemaEstimator, j: Int, value: SchemaValue, finals: List[Sc
             + " has reading " + String(p.reads))
     if refused:
         return True
+    if validate and _requires_range(e, p, value, finals, at, validate):
+        return True
     # the "when" gates (C10): checks, a refusal, extra words, each only while its cond holds
     if _gates(e, p, value, finals, at, sink, validate):
         return True
@@ -1203,6 +1205,27 @@ def _value_phase(e: SchemaEstimator, j: Int, value: SchemaValue, finals: List[Sc
     if c_path and validate and p.c_refuse_default_text.byte_length() > 0 and _differs(value, p.default_value):
         return _refuse(validate, schema_format_at(p.c_refuse_default_text, value, e, finals, at))
     _put_modifiers(p, sink, value)
+    return False
+
+
+def _requires_range(e: SchemaEstimator, p: SchemaParam, value: SchemaValue, finals: List[SchemaValue], at: SchemaAt,
+                    validate: Bool) raises -> Bool:
+    """C34 / C44 requires_range: while this param is truthy, every element of param `req_param`'s tuple must lie in
+    the OPEN range (req_low, req_high), strictly increasing with `req_increasing` (RobustScaler(unit_variance=True)
+    with quantile_range: 0 < q_min < q_max < 100, bindings/member_prep_boundary_door.mojo:118 `prep_robust_fill`).
+    True when refused."""
+    if p.req_param < 0 or p.req_param >= len(finals) or not _truthy(value):
+        return False
+    ref other = finals[p.req_param]
+    if other.kind != SCHEMA_VALUE_NUMBERS and other.kind != SCHEMA_VALUE_ARRAY:
+        return False
+    for k in range(len(other.numbers)):  # small-loop(the elements of one tuple value)
+        var v = other.numbers[k]
+        var bad = not (v > p.req_low and v < p.req_high)
+        if p.req_increasing and k > 0 and not (other.numbers[k - 1] < v):
+            bad = True
+        if bad:
+            return _refuse(validate, schema_format_at(p.req_text, value, e, finals, at))
     return False
 
 
