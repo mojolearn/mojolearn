@@ -55,7 +55,15 @@ MOJOLEARN_CAPI_DIR=$(cd "$MOJOLEARN_CAPI_DIR" && pwd)
 MOJOLEARN_LIB_DIR=$(cd "$MOJOLEARN_LIB_DIR" && pwd)
 MOJOLEARN_RUNTIME_LIB_DIR=$(cd "$MOJOLEARN_RUNTIME_LIB_DIR" && pwd)
 
+# Linux: old-style DT_RPATH, so the core library's own dependencies (the Mojo runtime libraries) are found through
+# the package's rpaths (src/Makevars.in; the C++ and Go adapters do the same); no flag elsewhere
+MOJOLEARN_DTAGS=""
+if [ "$(uname -s)" = "Linux" ]; then
+  MOJOLEARN_DTAGS="-Wl,--disable-new-dtags"
+fi
+
 sed -e "s|@MOJOLEARN_CAPI_DIR@|$MOJOLEARN_CAPI_DIR|g" \
+    -e "s|@MOJOLEARN_DTAGS@|$MOJOLEARN_DTAGS|g" \
     -e "s|@MOJOLEARN_LIB_DIR@|$MOJOLEARN_LIB_DIR|g" \
     -e "s|@MOJOLEARN_RUNTIME_LIB_DIR@|$MOJOLEARN_RUNTIME_LIB_DIR|g" \
     -e "s|@MOJOLEARN_LIB_NAME@|$MOJOLEARN_LIB_NAME|g" \

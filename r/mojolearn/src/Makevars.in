@@ -3,5 +3,10 @@
 # @rpath/libKGENCompilerRTShared and @rpath/libAsyncRTMojoBindings, resolved against the loading image's rpaths).
 # MOJOLEARN_LIB_NAME (ABI 7, lane CAPI-DEVICES): the column and mode the package runs on, one core library per
 # column and mode (mojolearn_core: the CPU; mojolearn_core_<target>_<mode>: a GPU column).
+# The DTAGS word: on Linux "-Wl,--disable-new-dtags" before the rpaths (configure; empty elsewhere): the Mojo
+# runtime libraries are a dependency of libmojolearn_core, not of the package's shared object, and a DT_RUNPATH (what
+# GNU linkers write by default) is not searched for a library's own dependencies, a DT_RPATH is (the C++ adapter's
+# cpp/CMakeLists.txt and the Go adapter's go/mojolearn/mojolearn_env.sh do the same). macOS resolves the core
+# library's @rpath entries against the loading image's rpaths and its linker has no such flag.
 PKG_CPPFLAGS = -I"@MOJOLEARN_CAPI_DIR@"
-PKG_LIBS = -L"@MOJOLEARN_LIB_DIR@" -Wl,-rpath,"@MOJOLEARN_LIB_DIR@" -Wl,-rpath,"@MOJOLEARN_RUNTIME_LIB_DIR@" -l@MOJOLEARN_LIB_NAME@
+PKG_LIBS = -L"@MOJOLEARN_LIB_DIR@" @MOJOLEARN_DTAGS@ -Wl,-rpath,"@MOJOLEARN_LIB_DIR@" -Wl,-rpath,"@MOJOLEARN_RUNTIME_LIB_DIR@" -l@MOJOLEARN_LIB_NAME@
