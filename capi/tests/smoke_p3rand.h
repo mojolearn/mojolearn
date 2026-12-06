@@ -437,7 +437,7 @@ static void p3r_qmc(void) {
 
 static void p3r_copulas(void) {
     int64_t family = -1, state = 0, result = 0;
-    float u[P3R_CAP], dst[P3R_CAP];
+    float u[P3R_CAP] = {0}, dst[P3R_CAP] = {0};
 
     /* GaussianCopula.oracle "logpdf_d2" (corr 0.6): 3e-4 absolute plus 1e-4 relative */
     {
