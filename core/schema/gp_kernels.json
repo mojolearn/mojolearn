@@ -2,7 +2,7 @@
   "family": "GP",
   "devices": ["cpu", "gpu"],
   "modes": ["identical", "fast"],
-  "source": "lane M-GP (pass 3, C_LIBRARY_PASS3_SPEC.md 5.1 \"SPEC values\"): the Gaussian process kernels as kernel SPECIFICATIONS of the GP family (kinds 2-9; role \"spec\": made by name, never fitted, passed to GaussianProcessRegressor / GaussianProcessClassifier `kernel` as an ESTIMATOR value). bindings/mojolearn/_gp_impl.py ConstantKernel.__init__ (constant_value=1.0, constant_value_bounds=(1e-5, 1e5)), WhiteKernel (noise_level=1.0, noise_level_bounds=(1e-5, 1e5)), RBF (length_scale=1.0, length_scale_bounds=(1e-5, 1e5)), Matern (length_scale=1.0, length_scale_bounds=(1e-5, 1e5), nu=1.5), TanimotoKernel / MinMaxKernel (variance=1.0, variance_bounds=(1e-5, 1e5)), and Kernel.__add__ / __mul__ (`k1 + k2`, `k1 * k2`: _Combined), here scikit-learn's Sum(k1, k2) and Product(k1, k2). The constructors' checks are bindings/gp_kernel_public_native_door.mojo `_kernel_construct` and `_kernel_bounds_input` (every refusal text below is theirs); the hyperparameters' values are not judged at construction (the module's docstring: the Mojo constructors refuse them at fit). The canonical words each state keeps: core/gp_schema.mojo `gp_kernel_schema_finish`; read by the estimators' finish `gp_schema_finish`.",
+  "source": "lane M-GP (pass 3, C_LIBRARY_PASS3_SPEC.md 5.1 \"SPEC values\"): the Gaussian process kernels as kernel SPECIFICATIONS of the GP family (kinds 2-9; role \"spec\": made by name, never fitted, passed to GaussianProcessRegressor / GaussianProcessClassifier `kernel` as an ESTIMATOR value). bindings/mojolearn/_gp_impl.py ConstantKernel.__init__ (constant_value=1.0, constant_value_bounds=(1e-5, 1e5)), WhiteKernel (noise_level=1.0, noise_level_bounds=(1e-5, 1e5)), RBF (length_scale=1.0, length_scale_bounds=(1e-5, 1e5)), Matern (length_scale=1.0, length_scale_bounds=(1e-5, 1e5), nu=1.5), TanimotoKernel / MinMaxKernel (variance=1.0, variance_bounds=(1e-5, 1e5)), and Kernel.__add__ / __mul__ (`k1 + k2`, `k1 * k2`: _Combined), here scikit-learn's Sum(k1, k2) and Product(k1, k2). The constructors' checks are bindings/gp_kernel_public_native_door.mojo `_kernel_construct` and `_kernel_bounds_input` (every refusal text below is theirs); the hyperparameters' values are not judged at construction (the module's docstring: the Mojo constructors refuse them at fit). The canonical words each state keeps: core/gp_schema.mojo `gp_kernel_schema_finish`; read by the estimators' finish `gp_schema_finish`. Audit-p3-m-gp (traced, not run): a None scalar, length scale or bounds reaches the door's `_kernel_input`, which hands it to `native_buffer_view` (bindings/native_buffer_owner_pack.mojo:11, CPython's PyMemoryView_FromObject), whose TypeError is \"memoryview: a bytes-like object is required, not 'NoneType'\" (was \"float() argument ...\", not the door's); the bounds default is the module constant `_DEFAULT_BOUNDS` (the signature check reads its value; a default_python \"(1e-5, 1e5)\" did not unparse equal to the Name). Python's kernels have no set_params / get_params (class Kernel, _gp_impl.py:111-166): a kernel's values are fixed at construction, so the estimators copying a specification's words at their construction is Python's behaviour for every public call (SHARED NEED S2: the C set_params refuses a specification in Python's AttributeError words).",
   "estimators": [
     {
       "name": "ConstantKernel",
@@ -16,10 +16,10 @@
       "finish": "core/gp_schema.mojo gp_kernel_schema_finish",
       "params": [
         {"name": "constant_value", "type": "number", "default": 1.0, "pack": {"word": 1}, "text_read": "float",
-         "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'", "TypeError: GP scalar kernel parameter must be a native scalar", "TypeError: GP scalar kernel parameter must be a native scalar"],
+         "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: memoryview: a bytes-like object is required, not 'NoneType'", "TypeError: GP scalar kernel parameter must be a native scalar", "TypeError: GP scalar kernel parameter must be a native scalar"],
          "stage": "construct", "value": "float", "doc": "The constant."},
-        {"name": "constant_value_bounds", "type": "hook", "hook": "core/gp_schema.mojo gp_kernel_bounds_hook", "default": [1e-05, 100000.0], "default_python": "(1e-5, 1e5)",
-         "kind_texts": ["", "", "", "", "", "", ""],
+        {"name": "constant_value_bounds", "type": "hook", "hook": "core/gp_schema.mojo gp_kernel_bounds_hook", "default": [1e-05, 100000.0],
+         "kind_texts": ["", "", "", "", "TypeError: memoryview: a bytes-like object is required, not 'NoneType'", "", ""],
          "stage": "construct", "value": "tuple|list|str", "doc": "Bounds for the optimizer, or \"fixed\" to keep the value fixed; both bounds finite and positive with low <= high."}
       ],
       "methods": [],
@@ -41,10 +41,10 @@
       "finish": "core/gp_schema.mojo gp_kernel_schema_finish",
       "params": [
         {"name": "noise_level", "type": "number", "default": 1.0, "pack": {"word": 1}, "text_read": "float",
-         "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'", "TypeError: GP scalar kernel parameter must be a native scalar", "TypeError: GP scalar kernel parameter must be a native scalar"],
+         "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: memoryview: a bytes-like object is required, not 'NoneType'", "TypeError: GP scalar kernel parameter must be a native scalar", "TypeError: GP scalar kernel parameter must be a native scalar"],
          "stage": "construct", "value": "float", "doc": "The noise variance."},
-        {"name": "noise_level_bounds", "type": "hook", "hook": "core/gp_schema.mojo gp_kernel_bounds_hook", "default": [1e-05, 100000.0], "default_python": "(1e-5, 1e5)",
-         "kind_texts": ["", "", "", "", "", "", ""],
+        {"name": "noise_level_bounds", "type": "hook", "hook": "core/gp_schema.mojo gp_kernel_bounds_hook", "default": [1e-05, 100000.0],
+         "kind_texts": ["", "", "", "", "TypeError: memoryview: a bytes-like object is required, not 'NoneType'", "", ""],
          "stage": "construct", "value": "tuple|list|str", "doc": "Bounds for the optimizer, or \"fixed\" to keep the value fixed; both bounds finite and positive with low <= high."}
       ],
       "methods": [],
@@ -67,10 +67,10 @@
       "params": [
         {"name": "length_scale", "type": "number_list", "default": 1.0, "scalar_as_list": "all", "pack": {"count_tail": 2}, "text_read": "float",
          "empty_text": "ValueError: GP kernel length_scale is an empty sequence",
-         "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"],
+         "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: memoryview: a bytes-like object is required, not 'NoneType'"],
          "stage": "construct", "value": "float|list", "doc": "A scalar gives an isotropic kernel; a sequence of n_features values one length scale per feature."},
-        {"name": "length_scale_bounds", "type": "hook", "hook": "core/gp_schema.mojo gp_kernel_bounds_hook", "default": [1e-05, 100000.0], "default_python": "(1e-5, 1e5)",
-         "kind_texts": ["", "", "", "", "", "", ""],
+        {"name": "length_scale_bounds", "type": "hook", "hook": "core/gp_schema.mojo gp_kernel_bounds_hook", "default": [1e-05, 100000.0],
+         "kind_texts": ["", "", "", "", "TypeError: memoryview: a bytes-like object is required, not 'NoneType'", "", ""],
          "stage": "construct", "value": "tuple|list|str", "doc": "One pair for every length scale, one pair per length scale (rows x 2), or \"fixed\"."}
       ],
       "methods": [],
@@ -93,15 +93,15 @@
       "params": [
         {"name": "length_scale", "type": "number_list", "default": 1.0, "scalar_as_list": "all", "pack": {"count_tail": 2}, "text_read": "float",
          "empty_text": "ValueError: GP kernel length_scale is an empty sequence",
-         "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"],
+         "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: memoryview: a bytes-like object is required, not 'NoneType'"],
          "stage": "construct", "value": "float|list", "doc": "A scalar gives an isotropic kernel; a sequence of n_features values one length scale per feature."},
-        {"name": "length_scale_bounds", "type": "hook", "hook": "core/gp_schema.mojo gp_kernel_bounds_hook", "default": [1e-05, 100000.0], "default_python": "(1e-5, 1e5)",
-         "kind_texts": ["", "", "", "", "", "", ""],
-         "stage": "construct", "value": "tuple|list|str", "doc": "One pair for every length scale, one pair per length scale (rows x 2), or \"fixed\"."},
         {"name": "nu", "type": "number", "default": 1.5, "pack": {"word": 1}, "text_read": "float",
-         "note": "not judged here: the Mojo constructor refuses a nu outside {0.5, 1.5, 2.5} at fit (the class's docstring)",
-         "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'", "TypeError: Matern nu must be a native scalar", "TypeError: Matern nu must be a native scalar"],
-         "stage": "construct", "value": "float", "doc": "Smoothness: 0.5, 1.5 or 2.5."}
+         "note": "not judged here: the Mojo constructor refuses a nu outside {0.5, 1.5, 2.5} at fit (the class's docstring). Checked BEFORE length_scale_bounds, as the door checks it (bindings/gp_kernel_public_native_door.mojo `_kernel_construct`: args[0] length_scale, then args[2] nu, then args[1] the bounds; audit-p3-m-gp: params were in the signature's order)",
+         "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: memoryview: a bytes-like object is required, not 'NoneType'", "TypeError: Matern nu must be a native scalar", "TypeError: Matern nu must be a native scalar"],
+         "stage": "construct", "value": "float", "doc": "Smoothness: 0.5, 1.5 or 2.5."},
+        {"name": "length_scale_bounds", "type": "hook", "hook": "core/gp_schema.mojo gp_kernel_bounds_hook", "default": [1e-05, 100000.0],
+         "kind_texts": ["", "", "", "", "TypeError: memoryview: a bytes-like object is required, not 'NoneType'", "", ""],
+         "stage": "construct", "value": "tuple|list|str", "doc": "One pair for every length scale, one pair per length scale (rows x 2), or \"fixed\"."}
       ],
       "methods": [],
       "attributes": [
@@ -122,10 +122,10 @@
       "finish": "core/gp_schema.mojo gp_kernel_schema_finish",
       "params": [
         {"name": "variance", "type": "number", "default": 1.0, "pack": {"word": 1}, "text_read": "float",
-         "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'", "TypeError: GP scalar kernel parameter must be a native scalar", "TypeError: GP scalar kernel parameter must be a native scalar"],
+         "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: memoryview: a bytes-like object is required, not 'NoneType'", "TypeError: GP scalar kernel parameter must be a native scalar", "TypeError: GP scalar kernel parameter must be a native scalar"],
          "stage": "construct", "value": "float", "doc": "The kernel's scale; NaN and negative values are refused when the model is fitted."},
-        {"name": "variance_bounds", "type": "hook", "hook": "core/gp_schema.mojo gp_kernel_bounds_hook", "default": [1e-05, 100000.0], "default_python": "(1e-5, 1e5)",
-         "kind_texts": ["", "", "", "", "", "", ""],
+        {"name": "variance_bounds", "type": "hook", "hook": "core/gp_schema.mojo gp_kernel_bounds_hook", "default": [1e-05, 100000.0],
+         "kind_texts": ["", "", "", "", "TypeError: memoryview: a bytes-like object is required, not 'NoneType'", "", ""],
          "stage": "construct", "value": "tuple|list|str", "doc": "Bounds for the optimizer, or \"fixed\" to keep the value fixed; both bounds finite and positive with low <= high."}
       ],
       "methods": [],
@@ -147,10 +147,10 @@
       "finish": "core/gp_schema.mojo gp_kernel_schema_finish",
       "params": [
         {"name": "variance", "type": "number", "default": 1.0, "pack": {"word": 1}, "text_read": "float",
-         "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'", "TypeError: GP scalar kernel parameter must be a native scalar", "TypeError: GP scalar kernel parameter must be a native scalar"],
+         "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: memoryview: a bytes-like object is required, not 'NoneType'", "TypeError: GP scalar kernel parameter must be a native scalar", "TypeError: GP scalar kernel parameter must be a native scalar"],
          "stage": "construct", "value": "float", "doc": "The kernel's scale; NaN and negative values are refused when the model is fitted."},
-        {"name": "variance_bounds", "type": "hook", "hook": "core/gp_schema.mojo gp_kernel_bounds_hook", "default": [1e-05, 100000.0], "default_python": "(1e-5, 1e5)",
-         "kind_texts": ["", "", "", "", "", "", ""],
+        {"name": "variance_bounds", "type": "hook", "hook": "core/gp_schema.mojo gp_kernel_bounds_hook", "default": [1e-05, 100000.0],
+         "kind_texts": ["", "", "", "", "TypeError: memoryview: a bytes-like object is required, not 'NoneType'", "", ""],
          "stage": "construct", "value": "tuple|list|str", "doc": "Bounds for the optimizer, or \"fixed\" to keep the value fixed; both bounds finite and positive with low <= high."}
       ],
       "methods": [],
@@ -171,6 +171,7 @@
       "fixed": {"0": 8.0},
       "finish": "core/gp_schema.mojo gp_kernel_schema_finish",
       "note": "scikit-learn's Sum(k1, k2); Mojolearn's Python spells it `k1 + k2` (Kernel.__add__, a _Combined with op 4)",
+      "python_operator": "Kernel.__add__",
       "params": [
         {"name": "k1", "type": "estimator", "default": null, "required": true, "roles": ["spec"],
          "role_text": "TypeError: native GP kernels require a connected built-in kernel without Python subclass protocols",
@@ -201,6 +202,7 @@
       "fixed": {"0": 9.0},
       "finish": "core/gp_schema.mojo gp_kernel_schema_finish",
       "note": "scikit-learn's Product(k1, k2); Mojolearn's Python spells it `k1 * k2` (Kernel.__mul__, a _Combined with op 5)",
+      "python_operator": "Kernel.__mul__",
       "params": [
         {"name": "k1", "type": "estimator", "default": null, "required": true, "roles": ["spec"],
          "role_text": "TypeError: native GP kernels require a connected built-in kernel without Python subclass protocols",
@@ -221,5 +223,5 @@
       ]
     }
   ],
-  "stages": "Every parameter at construction, in the signature's order (the Python constructors' `_kernel_construct`). The hyperparameter values themselves are judged by the Mojo constructors when an estimator using the kernel is fitted (gaussian_process/checks/kernels.mojo), as in Python."
+  "stages": "Every parameter at construction, in the order the Python constructors' `_kernel_construct` checks them: the signature's, except Matern's nu before length_scale_bounds (the params lists give that order). The hyperparameter values themselves are judged by the Mojo constructors when an estimator using the kernel is fitted (gaussian_process/checks/kernels.mojo), as in Python."
 }
