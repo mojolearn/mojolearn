@@ -25,6 +25,9 @@ skips it). Builds were lost on 2026-11-15 to defects these catch:
               outside a comptime branch that excludes it; tools/host_launch_allow.txt) and tools/f32_cancel_lint.py
               (CANCEL32: a float32 difference of two large quantities of one transform, closed form or pair of
               running sums; tools/f32_cancel_allow.txt). Seconds.
+              Then the commit's tools/entry_publish_audit.py (PUBLISH: one process-wide native entry table published
+              by two images of one column, which aborts the process that loads both, as the mixture member table did
+              on 2026-12-05; tools/entry_publish_allow.txt). Seconds.
               Then the commit's tools/python_free_dirs.sh over the commit (no Mojo kernel, RUN module or non-boundary
               binding imports Python), as the pre-push hook runs it, so a commit pushed past the hook cannot build.
               Then the commit's tools/native_caller_audit.py over the commit's blobs (a registered native export or
@@ -221,11 +224,12 @@ def run_audits(tree, commit, workdir, git_root=ROOT):
     f64lint = metal_float64_audit(tree, commit, git_root)
     hostguard = _child_tool(tree, commit, git_root, "tools/host_launch_audit.py", "HOSTGUARD")
     cancel32 = _child_tool(tree, commit, git_root, "tools/f32_cancel_lint.py", "CANCEL32")
+    publish = _child_tool(tree, commit, git_root, "tools/entry_publish_audit.py", "PUBLISH")
     tables = block_tables_audit(tree, commit, git_root)
     gil = gil_region_audit(tree, commit, git_root)
     sabpatch = sabotage_patches_audit(tree, commit, git_root)
-    return 1 if (errors or lastuse or pyfree or nativecall or mathlint or f64lint or hostguard or cancel32 or tables
-                 or gil or sabpatch) else 0
+    return 1 if (errors or lastuse or pyfree or nativecall or mathlint or f64lint or hostguard or cancel32 or publish
+                 or tables or gil or sabpatch) else 0
 
 
 def _child_tool(tree, commit, git_root, rel, tag):
@@ -233,7 +237,8 @@ def _child_tool(tree, commit, git_root, rel, tag):
     files across a process pool. Returns its exit code (0 when the commit predates the tool).
     HOSTGUARD (lane scanners, 2026-12-04): the mamba host rounds 2-3 and the bayes/survival checks put a GPU launch
     in the host column behind a runtime `if` or an early `return`. CANCEL32 (same lane): the astro ECEF difference
-    and the mcrisk in-the-money price lost their digits in float32."""
+    and the mcrisk in-the-money price lost their digits in float32. PUBLISH (lane PYFIX-E, 2026-12-05): two host
+    images published the GaussianMixture member table and the process that loaded both aborted."""
     tool = Path(tree) / rel
     if not tool.is_file():
         print(f"{tag} SKIP {commit[:12]} has no {rel}")
