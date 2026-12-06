@@ -1,0 +1,355 @@
+{
+  "family": "NAIVE_BAYES",
+  "devices": ["cpu", "gpu"],
+  "modes": ["identical", "fast"],
+  "source": "bindings/mojolearn/_prep_classify.py GaussianNB.__init__ (*, priors=None, var_smoothing=1e-9, numeric_mode=None, device=None), MultinomialNB.__init__ (*, alpha=1.0, force_alpha=True, fit_prior=True, class_prior=None, device=None), BernoulliNB.__init__ (*, alpha=1.0, force_alpha=True, binarize=0.0, fit_prior=True, class_prior=None, device=None), ComplementNB.__init__ (*, alpha=1.0, force_alpha=True, fit_prior=True, class_prior=None, norm=False, device=None), CategoricalNB.__init__ (*, alpha=1.0, force_alpha=True, fit_prior=True, class_prior=None, min_categories=None, device=None); bindings/gnb_member_public_door.mojo:469 `gnb_public_fit` (var_smoothing, X, y, numeric_mode, weights, priors) and :165 `_gnb_words`; bindings/dnb_member_public_door.mojo:268 `dnb_public_fit` and bindings/cat_member_public_door.mojo:228 `cat_public_fit` (alpha, X, y, weights, then the words); bindings/member_naive_bayes_boundary_door.mojo:145 `naive_bayes_discrete_words` (binarize, class_prior, min_categories, fit_prior, norm); bindings/prep_classify_common_door.mojo:420 `gnb_refuse`, :470 `nb_alpha`, :83 `cls_requested_mode`, :397 `given_priors`; bindings/prep_classify_native_door.mojo:393-398 (device read by the first data operation's route); core/naive_bayes_member.mojo (NEW words, blocks)",
+  "estimators": [
+    {
+      "name": "GaussianNB",
+      "kind": 0,
+      "role": "classifier",
+      "python": "bindings/mojolearn/_prep_classify.py",
+      "doc": "Gaussian naive Bayes classifier.",
+      "signature": ["*", "priors", "var_smoothing", "numeric_mode", "device"],
+      "words": 5,
+      "fixed": {"0": 0.0, "2": 1.0, "3": 1.0},
+      "params": [
+        {
+          "name": "device", "type": "device", "default": null,
+          "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""],
+          "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+          "stage": "fit", "value": "str|None",
+          "doc": "Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation."
+        },
+        {
+          "name": "var_smoothing", "type": "number", "default": 1e-09, "pack": {"word": 1},
+          "kind_texts": ["", "", "The 'var_smoothing' parameter of GaussianNB must be a float in the range [0.0, inf). Got {repr} instead.", "The 'var_smoothing' parameter of GaussianNB must be a float in the range [0.0, inf). Got {repr} instead.", "The 'var_smoothing' parameter of GaussianNB must be a float in the range [0.0, inf). Got {repr} instead."],
+          "min": {"value": 0.0, "inclusive": true, "text": "The 'var_smoothing' parameter of GaussianNB must be a float in the range [0.0, inf). Got {repr} instead."},
+          "nan_refused": true,
+          "stage": "fit", "value": "float",
+          "doc": "Fraction of the largest feature variance added to every variance."
+        },
+        {
+          "name": "numeric_mode", "type": "mode", "default": null, "fold": "strip_lower",
+          "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""],
+          "enum_text": "ValueError: numeric_mode must be fast, identical or None",
+          "stage": "fit_xy", "value": "str|None",
+          "doc": "Numeric mode; None uses the library default."
+        },
+        {
+          "name": "priors", "type": "number_list", "default": null, "length_rule": "classes",
+          "length_text": "mojolearn: GaussianNB: number of priors must match number of classes",
+          "nonnegative_text": "mojolearn: GaussianNB: priors must be non-negative",
+          "sum_one_text": "mojolearn: GaussianNB: the sum of the priors should be 1",
+          "pack": {"count_word": 4, "tail": true},
+          "kind_texts": ["TypeError: mojolearn core C API: priors is a list of numbers or None, got {repr}", "TypeError: mojolearn core C API: priors is a list of numbers or None, got {repr}", "TypeError: mojolearn core C API: priors is a list of numbers or None, got {repr}", "TypeError: mojolearn core C API: priors is a list of numbers or None, got {repr}", "", ""],
+          "stage": "fit_data", "value": "array|None",
+          "doc": "Class prior probabilities; nonnegative and summing to one. None uses the class frequencies in the training data."
+        }
+      ],
+      "methods": [
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:labels[n]", "sample_weight:F32[n]?"], "output": "self"},
+        {"name": "partial_fit", "op": "PARTIAL_FIT", "inputs": ["X:F32[n,d]", "y:labels[n]", "classes:labels[k]?", "sample_weight:F32[n]?"], "output": "self"},
+        {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "I32[n]", "role": "class_codes"},
+        {"name": "predict_proba", "op": "PREDICT_PROBA", "inputs": ["X:F32[n,d]"], "output": "F32[n,k]"},
+        {"name": "predict_log_proba", "op": "PREDICT_LOG_PROBA", "query": 1, "inputs": ["X:F32[n,d]"], "output": "F32[n,k]"},
+        {"name": "predict_joint_log_proba", "op": "PREDICT_JOINT_LOG_PROBA", "query": 2, "inputs": ["X:F32[n,d]"], "output": "F32[n,k]"},
+        {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]", "y:labels[n]"], "output": "F64"}
+      ],
+      "attributes": [
+        {"name": "classes_", "labels": true, "shape": "[k]", "dtype": "labels", "doc": "Class labels."},
+        {"name": "class_count_", "block": "FAMILY+3", "row": 0, "shape": "[k]", "dtype": "F32", "doc": "Number (or weighted number) of training rows per class."},
+        {"name": "class_prior_", "block": "FAMILY+4", "row": 0, "shape": "[k]", "dtype": "F32", "doc": "Probability of each class."},
+        {"name": "theta_", "block": "FAMILY", "shape": "[k,d]", "dtype": "F32", "doc": "Mean of each feature per class."},
+        {"name": "var_", "block": "FAMILY+1", "shape": "[k,d]", "dtype": "F32", "doc": "Smoothed variance of each feature per class."},
+        {"name": "epsilon_", "block": "SCALARS", "at": 2, "shape": "scalar", "dtype": "F64", "doc": "Value added to the variances."},
+        {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of columns seen in fit."}
+      ]
+    },
+    {
+      "name": "MultinomialNB",
+      "kind": 1,
+      "role": "classifier",
+      "python": "bindings/mojolearn/_prep_classify.py",
+      "doc": "Naive Bayes classifier for multinomial (count) features.",
+      "signature": ["*", "alpha", "force_alpha", "fit_prior", "class_prior", "device"],
+      "words": 9,
+      "fixed": {"0": 1.0, "2": 1.0, "3": 1.0},
+      "params": [
+        {
+          "name": "device", "type": "device", "default": null,
+          "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""],
+          "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+          "stage": "fit", "value": "str|None",
+          "doc": "Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation."
+        },
+        {
+          "name": "alpha", "type": "number", "default": 1.0, "pack": {"word": 1},
+          "kind_texts": ["", "", "", "NotImplementedError: mojolearn: {estimator} needs alpha > 0 (alpha = 0 makes log(0) terms)", "NotImplementedError: mojolearn: {estimator} needs alpha > 0 (alpha = 0 makes log(0) terms)"],
+          "min": {"value": 0.0, "inclusive": false, "text": "NotImplementedError: mojolearn: {estimator} needs alpha > 0 (alpha = 0 makes log(0) terms)"},
+          "nan_refused": true,
+          "relaxed_by": {"param": "force_alpha", "when": "falsy", "min_inclusive": true, "floor": 1e-10},
+          "stage": "fit", "value": "float",
+          "doc": "Additive smoothing, at least 0; a negative alpha, or alpha = 0 with force_alpha=True, is refused."
+        },
+        {
+          "name": "force_alpha", "type": "truthy", "default": true,
+          "kind_texts": ["", "", "", "", ""],
+          "stage": "fit", "value": "bool",
+          "doc": "When False, an alpha below 1e-10 is replaced by 1e-10; when True, alpha is used as given."
+        },
+        {
+          "name": "class_prior", "type": "number_list", "default": null, "length_rule": "classes",
+          "length_text": "mojolearn: MultinomialNB: number of priors must match number of classes",
+          "nonnegative_text": "mojolearn: MultinomialNB: priors must be non-negative",
+          "pack": {"count_word": 4, "tail": true},
+          "kind_texts": ["TypeError: mojolearn core C API: class_prior is a list of numbers or None, got {repr}", "TypeError: mojolearn core C API: class_prior is a list of numbers or None, got {repr}", "TypeError: mojolearn core C API: class_prior is a list of numbers or None, got {repr}", "TypeError: mojolearn core C API: class_prior is a list of numbers or None, got {repr}", "", ""],
+          "stage": "fit_data", "value": "array|None",
+          "doc": "Given class priors (nonnegative); overrides fit_prior."
+        },
+        {
+          "name": "fit_prior", "type": "truthy", "default": true, "pack": {"word": 5},
+          "kind_texts": ["", "", "", "", ""],
+          "stage": "fit_data", "value": "bool",
+          "doc": "Learn class priors from the data; when False, use a uniform prior."
+        }
+      ],
+      "methods": [
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:labels[n]", "sample_weight:F32[n]?"], "output": "self"},
+        {"name": "partial_fit", "op": "PARTIAL_FIT", "inputs": ["X:F32[n,d]", "y:labels[n]", "classes:labels[k]?", "sample_weight:F32[n]?"], "output": "self"},
+        {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "I32[n]", "role": "class_codes"},
+        {"name": "predict_proba", "op": "PREDICT_PROBA", "inputs": ["X:F32[n,d]"], "output": "F32[n,k]"},
+        {"name": "predict_log_proba", "op": "PREDICT_LOG_PROBA", "query": 1, "inputs": ["X:F32[n,d]"], "output": "F32[n,k]"},
+        {"name": "predict_joint_log_proba", "op": "PREDICT_JOINT_LOG_PROBA", "query": 2, "inputs": ["X:F32[n,d]"], "output": "F32[n,k]"},
+        {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]", "y:labels[n]"], "output": "F64"}
+      ],
+      "attributes": [
+        {"name": "classes_", "labels": true, "shape": "[k]", "dtype": "labels", "doc": "Class labels."},
+        {"name": "class_count_", "block": "FAMILY+3", "row": 0, "shape": "[k]", "dtype": "F32", "doc": "Number (or weighted number) of training rows per class."},
+        {"name": "class_log_prior_", "block": "FAMILY+7", "row": 0, "shape": "[k]", "dtype": "F32", "doc": "Log prior of each class."},
+        {"name": "feature_count_", "block": "FAMILY+8", "shape": "[k,d]", "dtype": "F32", "doc": "Sum of each feature per class."},
+        {"name": "feature_log_prob_", "block": "FAMILY+6", "shape": "[k,d]", "dtype": "F32", "doc": "Smoothed log probability of each feature given the class."},
+        {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of columns seen in fit."}
+      ]
+    },
+    {
+      "name": "BernoulliNB",
+      "kind": 2,
+      "role": "classifier",
+      "python": "bindings/mojolearn/_prep_classify.py",
+      "doc": "Naive Bayes classifier for binary features.",
+      "signature": ["*", "alpha", "force_alpha", "binarize", "fit_prior", "class_prior", "device"],
+      "words": 9,
+      "fixed": {"0": 2.0, "2": 1.0, "3": 1.0},
+      "params": [
+        {
+          "name": "device", "type": "device", "default": null,
+          "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""],
+          "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+          "stage": "fit", "value": "str|None",
+          "doc": "Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation."
+        },
+        {
+          "name": "alpha", "type": "number", "default": 1.0, "pack": {"word": 1},
+          "kind_texts": ["", "", "", "NotImplementedError: mojolearn: {estimator} needs alpha > 0 (alpha = 0 makes log(0) terms)", "NotImplementedError: mojolearn: {estimator} needs alpha > 0 (alpha = 0 makes log(0) terms)"],
+          "min": {"value": 0.0, "inclusive": false, "text": "NotImplementedError: mojolearn: {estimator} needs alpha > 0 (alpha = 0 makes log(0) terms)"},
+          "nan_refused": true,
+          "relaxed_by": {"param": "force_alpha", "when": "falsy", "min_inclusive": true, "floor": 1e-10},
+          "stage": "fit", "value": "float",
+          "doc": "Additive smoothing, at least 0; a negative alpha, or alpha = 0 with force_alpha=True, is refused."
+        },
+        {
+          "name": "force_alpha", "type": "truthy", "default": true,
+          "kind_texts": ["", "", "", "", ""],
+          "stage": "fit", "value": "bool",
+          "doc": "When False, an alpha below 1e-10 is replaced by 1e-10; when True, alpha is used as given."
+        },
+        {
+          "name": "binarize", "type": "number_or_spelling", "default": 0.0, "given_word": 6, "pack": {"word": 7},
+          "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", ""],
+          "stage": "fit_data", "value": "float|None",
+          "doc": "Threshold for binarizing X; None means X is already binary."
+        },
+        {
+          "name": "class_prior", "type": "number_list", "default": null, "length_rule": "classes",
+          "length_text": "mojolearn: BernoulliNB: number of priors must match number of classes",
+          "nonnegative_text": "mojolearn: BernoulliNB: priors must be non-negative",
+          "pack": {"count_word": 4, "tail": true},
+          "kind_texts": ["TypeError: mojolearn core C API: class_prior is a list of numbers or None, got {repr}", "TypeError: mojolearn core C API: class_prior is a list of numbers or None, got {repr}", "TypeError: mojolearn core C API: class_prior is a list of numbers or None, got {repr}", "TypeError: mojolearn core C API: class_prior is a list of numbers or None, got {repr}", "", ""],
+          "stage": "fit_data", "value": "array|None",
+          "doc": "Given class priors (nonnegative); overrides fit_prior."
+        },
+        {
+          "name": "fit_prior", "type": "truthy", "default": true, "pack": {"word": 5},
+          "kind_texts": ["", "", "", "", ""],
+          "stage": "fit_data", "value": "bool",
+          "doc": "Learn class priors from the data; when False, use a uniform prior."
+        }
+      ],
+      "methods": [
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:labels[n]", "sample_weight:F32[n]?"], "output": "self"},
+        {"name": "partial_fit", "op": "PARTIAL_FIT", "inputs": ["X:F32[n,d]", "y:labels[n]", "classes:labels[k]?", "sample_weight:F32[n]?"], "output": "self"},
+        {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "I32[n]", "role": "class_codes"},
+        {"name": "predict_proba", "op": "PREDICT_PROBA", "inputs": ["X:F32[n,d]"], "output": "F32[n,k]"},
+        {"name": "predict_log_proba", "op": "PREDICT_LOG_PROBA", "query": 1, "inputs": ["X:F32[n,d]"], "output": "F32[n,k]"},
+        {"name": "predict_joint_log_proba", "op": "PREDICT_JOINT_LOG_PROBA", "query": 2, "inputs": ["X:F32[n,d]"], "output": "F32[n,k]"},
+        {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]", "y:labels[n]"], "output": "F64"}
+      ],
+      "attributes": [
+        {"name": "classes_", "labels": true, "shape": "[k]", "dtype": "labels", "doc": "Class labels."},
+        {"name": "class_count_", "block": "FAMILY+3", "row": 0, "shape": "[k]", "dtype": "F32", "doc": "Number (or weighted number) of training rows per class."},
+        {"name": "class_log_prior_", "block": "FAMILY+7", "row": 0, "shape": "[k]", "dtype": "F32", "doc": "Log prior of each class."},
+        {"name": "feature_count_", "block": "FAMILY+8", "shape": "[k,d]", "dtype": "F32", "doc": "Number of rows per class in which each feature is 1."},
+        {"name": "feature_log_prob_", "block": "FAMILY+6", "shape": "[k,d]", "dtype": "F32", "doc": "Smoothed log probability that each feature is 1 given the class."},
+        {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of columns seen in fit."}
+      ]
+    },
+    {
+      "name": "ComplementNB",
+      "kind": 3,
+      "role": "classifier",
+      "python": "bindings/mojolearn/_prep_classify.py",
+      "doc": "Complement naive Bayes classifier, suited to imbalanced text data.",
+      "signature": ["*", "alpha", "force_alpha", "fit_prior", "class_prior", "norm", "device"],
+      "words": 9,
+      "fixed": {"0": 3.0, "2": 1.0, "3": 1.0},
+      "params": [
+        {
+          "name": "device", "type": "device", "default": null,
+          "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""],
+          "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+          "stage": "fit", "value": "str|None",
+          "doc": "Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation."
+        },
+        {
+          "name": "alpha", "type": "number", "default": 1.0, "pack": {"word": 1},
+          "kind_texts": ["", "", "", "NotImplementedError: mojolearn: {estimator} needs alpha > 0 (alpha = 0 makes log(0) terms)", "NotImplementedError: mojolearn: {estimator} needs alpha > 0 (alpha = 0 makes log(0) terms)"],
+          "min": {"value": 0.0, "inclusive": false, "text": "NotImplementedError: mojolearn: {estimator} needs alpha > 0 (alpha = 0 makes log(0) terms)"},
+          "nan_refused": true,
+          "relaxed_by": {"param": "force_alpha", "when": "falsy", "min_inclusive": true, "floor": 1e-10},
+          "stage": "fit", "value": "float",
+          "doc": "Additive smoothing, at least 0; a negative alpha, or alpha = 0 with force_alpha=True, is refused."
+        },
+        {
+          "name": "force_alpha", "type": "truthy", "default": true,
+          "kind_texts": ["", "", "", "", ""],
+          "stage": "fit", "value": "bool",
+          "doc": "When False, an alpha below 1e-10 is replaced by 1e-10; when True, alpha is used as given."
+        },
+        {
+          "name": "class_prior", "type": "number_list", "default": null, "length_rule": "classes",
+          "length_text": "mojolearn: ComplementNB: number of priors must match number of classes",
+          "nonnegative_text": "mojolearn: ComplementNB: priors must be non-negative",
+          "pack": {"count_word": 4, "tail": true},
+          "kind_texts": ["TypeError: mojolearn core C API: class_prior is a list of numbers or None, got {repr}", "TypeError: mojolearn core C API: class_prior is a list of numbers or None, got {repr}", "TypeError: mojolearn core C API: class_prior is a list of numbers or None, got {repr}", "TypeError: mojolearn core C API: class_prior is a list of numbers or None, got {repr}", "", ""],
+          "stage": "fit_data", "value": "array|None",
+          "doc": "Given class priors (nonnegative); overrides fit_prior."
+        },
+        {
+          "name": "fit_prior", "type": "truthy", "default": true, "pack": {"word": 5},
+          "kind_texts": ["", "", "", "", ""],
+          "stage": "fit_data", "value": "bool",
+          "doc": "Learn class priors from the data; when False, use a uniform prior."
+        },
+        {
+          "name": "norm", "type": "truthy", "default": false, "pack": {"word": 8},
+          "kind_texts": ["", "", "", "", ""],
+          "stage": "fit_data", "value": "bool",
+          "doc": "Normalize the weights of each class."
+        }
+      ],
+      "methods": [
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:labels[n]", "sample_weight:F32[n]?"], "output": "self"},
+        {"name": "partial_fit", "op": "PARTIAL_FIT", "inputs": ["X:F32[n,d]", "y:labels[n]", "classes:labels[k]?", "sample_weight:F32[n]?"], "output": "self"},
+        {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "I32[n]", "role": "class_codes"},
+        {"name": "predict_proba", "op": "PREDICT_PROBA", "inputs": ["X:F32[n,d]"], "output": "F32[n,k]"},
+        {"name": "predict_log_proba", "op": "PREDICT_LOG_PROBA", "query": 1, "inputs": ["X:F32[n,d]"], "output": "F32[n,k]"},
+        {"name": "predict_joint_log_proba", "op": "PREDICT_JOINT_LOG_PROBA", "query": 2, "inputs": ["X:F32[n,d]"], "output": "F32[n,k]"},
+        {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]", "y:labels[n]"], "output": "F64"}
+      ],
+      "attributes": [
+        {"name": "classes_", "labels": true, "shape": "[k]", "dtype": "labels", "doc": "Class labels."},
+        {"name": "class_count_", "block": "FAMILY+3", "row": 0, "shape": "[k]", "dtype": "F32", "doc": "Number (or weighted number) of training rows per class."},
+        {"name": "class_log_prior_", "block": "FAMILY+7", "row": 0, "shape": "[k]", "dtype": "F32", "doc": "Log prior of each class."},
+        {"name": "feature_count_", "block": "FAMILY+8", "shape": "[k,d]", "dtype": "F32", "doc": "Sum of each feature per class."},
+        {"name": "feature_log_prob_", "block": "FAMILY+6", "shape": "[k,d]", "dtype": "F32", "doc": "Class weights computed from the complement counts."},
+        {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of columns seen in fit."}
+      ]
+    },
+    {
+      "name": "CategoricalNB",
+      "kind": 4,
+      "role": "classifier",
+      "python": "bindings/mojolearn/_prep_classify.py",
+      "doc": "Naive Bayes classifier for categorical features.",
+      "signature": ["*", "alpha", "force_alpha", "fit_prior", "class_prior", "min_categories", "device"],
+      "words": 9,
+      "fixed": {"0": 4.0, "2": 1.0, "3": 1.0},
+      "params": [
+        {
+          "name": "device", "type": "device", "default": null,
+          "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""],
+          "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+          "stage": "fit", "value": "str|None",
+          "doc": "Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation."
+        },
+        {
+          "name": "alpha", "type": "number", "default": 1.0, "pack": {"word": 1},
+          "kind_texts": ["", "", "", "NotImplementedError: mojolearn: {estimator} needs alpha > 0 (alpha = 0 makes log(0) terms)", "NotImplementedError: mojolearn: {estimator} needs alpha > 0 (alpha = 0 makes log(0) terms)"],
+          "min": {"value": 0.0, "inclusive": false, "text": "NotImplementedError: mojolearn: {estimator} needs alpha > 0 (alpha = 0 makes log(0) terms)"},
+          "nan_refused": true,
+          "relaxed_by": {"param": "force_alpha", "when": "falsy", "min_inclusive": true, "floor": 1e-10},
+          "stage": "fit", "value": "float",
+          "doc": "Additive smoothing, at least 0; a negative alpha, or alpha = 0 with force_alpha=True, is refused."
+        },
+        {
+          "name": "force_alpha", "type": "truthy", "default": true,
+          "kind_texts": ["", "", "", "", ""],
+          "stage": "fit", "value": "bool",
+          "doc": "When False, an alpha below 1e-10 is replaced by 1e-10; when True, alpha is used as given."
+        },
+        {
+          "name": "class_prior", "type": "number_list", "default": null, "length_rule": "classes",
+          "length_text": "mojolearn: CategoricalNB: number of priors must match number of classes",
+          "nonnegative_text": "mojolearn: CategoricalNB: priors must be non-negative",
+          "pack": {"count_word": 4, "tail": true},
+          "kind_texts": ["TypeError: mojolearn core C API: class_prior is a list of numbers or None, got {repr}", "TypeError: mojolearn core C API: class_prior is a list of numbers or None, got {repr}", "TypeError: mojolearn core C API: class_prior is a list of numbers or None, got {repr}", "TypeError: mojolearn core C API: class_prior is a list of numbers or None, got {repr}", "", ""],
+          "stage": "fit_data", "value": "array|None",
+          "doc": "Given class priors (nonnegative); overrides fit_prior."
+        },
+        {
+          "name": "min_categories", "type": "int_or_number_list", "default": null,
+          "pack": {"mode_word": 6, "value_word": 7, "count_word": 8, "tail": true},
+          "kind_texts": ["", "TypeError: mojolearn core C API: min_categories is an int, a list of ints or None, got {repr}", "", "TypeError: mojolearn core C API: min_categories is an int, a list of ints or None, got {repr}", "", ""],
+          "stage": "fit_data", "value": "int|array|None",
+          "doc": "Minimum number of categories per feature; the count of categories is the larger of this and the largest index seen plus one."
+        },
+        {
+          "name": "fit_prior", "type": "truthy", "default": true, "pack": {"word": 5},
+          "kind_texts": ["", "", "", "", ""],
+          "stage": "fit_data", "value": "bool",
+          "doc": "Learn class priors from the data; when False, use a uniform prior."
+        }
+      ],
+      "methods": [
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:labels[n]", "sample_weight:F32[n]?"], "output": "self"},
+        {"name": "partial_fit", "op": "PARTIAL_FIT", "inputs": ["X:F32[n,d]", "y:labels[n]", "classes:labels[k]?", "sample_weight:F32[n]?"], "output": "self"},
+        {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "I32[n]", "role": "class_codes"},
+        {"name": "predict_proba", "op": "PREDICT_PROBA", "inputs": ["X:F32[n,d]"], "output": "F32[n,k]"},
+        {"name": "predict_log_proba", "op": "PREDICT_LOG_PROBA", "query": 1, "inputs": ["X:F32[n,d]"], "output": "F32[n,k]"},
+        {"name": "predict_joint_log_proba", "op": "PREDICT_JOINT_LOG_PROBA", "query": 2, "inputs": ["X:F32[n,d]"], "output": "F32[n,k]"},
+        {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]", "y:labels[n]"], "output": "F64"}
+      ],
+      "attributes": [
+        {"name": "classes_", "labels": true, "shape": "[k]", "dtype": "labels", "doc": "Class labels."},
+        {"name": "class_count_", "block": "FAMILY+3", "row": 0, "shape": "[k]", "dtype": "F32", "doc": "Number (or weighted number) of training rows per class."},
+        {"name": "class_log_prior_", "block": "FAMILY+7", "row": 0, "shape": "[k]", "dtype": "F32", "doc": "Log prior of each class."},
+        {"name": "category_count_", "block": "FAMILY+8", "per_feature": "FAMILY+11", "shape": "[d,k,c]", "dtype": "F32", "doc": "Per feature, the (n_classes, n_categories) category counts."},
+        {"name": "feature_log_prob_", "block": "FAMILY+6", "per_feature": "FAMILY+11", "shape": "[d,k,c]", "dtype": "F32", "doc": "Per feature, the (n_classes, n_categories) smoothed log probabilities."},
+        {"name": "n_categories_", "block": "FAMILY+11", "row": 0, "as": "I64", "shape": "[d]", "dtype": "F64", "doc": "Number of categories of each feature."},
+        {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of columns seen in fit."}
+      ]
+    }
+  ],
+  "stages": "device: fit (the first data operation's route, bindings/prep_classify_native_door.mojo:393; the constructors store it unchecked). GaussianNB: var_smoothing at fit before X (`gnb_refuse`); X, y; numeric_mode after y (`cls_requested_mode`: fit_xy); the weights; priors after the weights (`_gnb_words`: count, values, sum: fit_data). Discrete kinds: alpha at fit before X (`nb_alpha`, reading force_alpha); X, y, the weights; then binarize, class_prior (count, values), min_categories, fit_prior, norm (`naive_bayes_discrete_words`: fit_data)."
+}
