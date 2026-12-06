@@ -46,8 +46,8 @@
          "note": "X is data (n x k_dim, any margins): Kendall's tau-b per pair of columns, then the family's tau relation."}
       ],
       "attributes": [
-        {"name": "theta", "c_pending": "AttributeError: mojolearn core C API: GaussianCopula.theta is always None (the Gaussian copula has no theta); the C library reads no None attribute", "shape": "scalar", "dtype": "F64", "doc": "None (Python's attribute of every copula)."},
-        {"name": "df", "c_pending": "AttributeError: mojolearn core C API: GaussianCopula.df is always None (the Gaussian copula has no df); the C library reads no None attribute", "shape": "scalar", "dtype": "F64", "doc": "None (Python's attribute of every copula)."}
+        {"name": "theta", "none": true, "shape": "scalar", "dtype": "F64", "doc": "None (Python's attribute of every copula)."},
+        {"name": "df", "none": true, "shape": "scalar", "dtype": "F64", "doc": "None (Python's attribute of every copula)."}
       ]
     },
     {
@@ -92,7 +92,7 @@
          ]}
       ],
       "attributes": [
-        {"name": "theta", "c_pending": "AttributeError: mojolearn core C API: StudentTCopula.theta is always None (the t copula has no theta); the C library reads no None attribute", "shape": "scalar", "dtype": "F64", "doc": "None (Python's attribute of every copula)."}
+        {"name": "theta", "none": true, "shape": "scalar", "dtype": "F64", "doc": "None (Python's attribute of every copula)."}
       ]
     },
     {
@@ -142,8 +142,8 @@
          ]}
       ],
       "attributes": [
-        {"name": "corr", "c_pending": "AttributeError: mojolearn core C API: ClaytonCopula.corr is always None (an Archimedean copula has no corr); the C library reads no None attribute", "shape": "scalar", "dtype": "F64", "doc": "None (Python's attribute of every copula)."},
-        {"name": "df", "c_pending": "AttributeError: mojolearn core C API: ClaytonCopula.df is always None (an Archimedean copula has no df); the C library reads no None attribute", "shape": "scalar", "dtype": "F64", "doc": "None (Python's attribute of every copula)."}
+        {"name": "corr", "none": true, "shape": "scalar", "dtype": "F64", "doc": "None (Python's attribute of every copula)."},
+        {"name": "df", "none": true, "shape": "scalar", "dtype": "F64", "doc": "None (Python's attribute of every copula)."}
       ]
     },
     {
@@ -193,8 +193,8 @@
          ]}
       ],
       "attributes": [
-        {"name": "corr", "c_pending": "AttributeError: mojolearn core C API: GumbelCopula.corr is always None (an Archimedean copula has no corr); the C library reads no None attribute", "shape": "scalar", "dtype": "F64", "doc": "None (Python's attribute of every copula)."},
-        {"name": "df", "c_pending": "AttributeError: mojolearn core C API: GumbelCopula.df is always None (an Archimedean copula has no df); the C library reads no None attribute", "shape": "scalar", "dtype": "F64", "doc": "None (Python's attribute of every copula)."}
+        {"name": "corr", "none": true, "shape": "scalar", "dtype": "F64", "doc": "None (Python's attribute of every copula)."},
+        {"name": "df", "none": true, "shape": "scalar", "dtype": "F64", "doc": "None (Python's attribute of every copula)."}
       ]
     },
     {
@@ -244,8 +244,8 @@
          ]}
       ],
       "attributes": [
-        {"name": "corr", "c_pending": "AttributeError: mojolearn core C API: FrankCopula.corr is always None (an Archimedean copula has no corr); the C library reads no None attribute", "shape": "scalar", "dtype": "F64", "doc": "None (Python's attribute of every copula)."},
-        {"name": "df", "c_pending": "AttributeError: mojolearn core C API: FrankCopula.df is always None (an Archimedean copula has no df); the C library reads no None attribute", "shape": "scalar", "dtype": "F64", "doc": "None (Python's attribute of every copula)."}
+        {"name": "corr", "none": true, "shape": "scalar", "dtype": "F64", "doc": "None (Python's attribute of every copula)."},
+        {"name": "df", "none": true, "shape": "scalar", "dtype": "F64", "doc": "None (Python's attribute of every copula)."}
       ]
     }
   ]
