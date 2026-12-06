@@ -941,6 +941,9 @@ struct Nested {
 
     std::string name;
     std::int64_t handle = 0;
+    // the buffers the nested model lent to the core (ABI 11, decision (q)): the outer model's nested clone borrows the
+    // same buffers, so the outer model holds them too (shared, never copied), whatever becomes of the nested model
+    std::vector<std::shared_ptr<const void>> lent;
 };
 
 /// One parameter value, as Python has it: None, a bool, an int (exact int64), a float, a str, a tuple or list of numbers,
@@ -1123,6 +1126,7 @@ public:
         v.handles_.reserve(items.size());
         for (std::size_t k = 0; k < items.size(); ++k) {
             v.handles_.push_back(items[k].handle);
+            v.nested_lent_.insert(v.nested_lent_.end(), items[k].lent.begin(), items[k].lent.end());
             if (v.has_text_) {
                 if (k > 0) v.text_ += '\x1f';
                 v.text_ += items[k].name;
@@ -1176,6 +1180,9 @@ private:
     bool has_text_ = false;
     std::vector<double> numbers_;  // a NUMBERS or DICT value's numbers
     std::vector<std::int64_t> handles_;
+    // an ESTIMATOR / ESTIMATOR_LIST value's nested models' lent buffers (ABI 11, decision (q): a meta-estimator's nested
+    // clone borrows them): a lending pack holds them for the outer model
+    std::vector<std::shared_ptr<const void>> nested_lent_;
     // an ARRAY's and an INTEGERS value's elements, SHARED (ABI 11, decision (q)): a constructor or set_params lends them
     // to the core, and the model keeps this buffer (not a copy) for its state's life; a copied Value shares it too
     std::shared_ptr<const std::vector<double>> array_;
@@ -1265,6 +1272,10 @@ public:
         kinds_.push_back(kind);
         handles_.push_back(v.kind_ == MOJOLEARN_VALUE_ESTIMATOR_LIST && !v.handles_.empty() ? v.handles_.data()
                                                                                              : nullptr);
+        if (lend_) {
+            // a nested model's lent buffers, borrowed by the outer state's clone of it (none for most values)
+            for (const std::shared_ptr<const void> &held : v.nested_lent_) lent_.emplace_back(key, held);
+        }
     }
 
     void add_all(const Keywords &keywords) {
@@ -1763,6 +1774,10 @@ struct SavedModel {
 /// reset() model is empty, frees nothing and refuses every call. The generated estimator classes (estimators.hpp)
 /// derive from it; Estimator makes any estimator by its name.
 class Model {
+    // a nested-estimator value shares the buffers this model lent (ABI 11, decision (q))
+    friend class Value;
+    friend struct Nested;
+
 public:
     Model(const Model &) = delete;
     Model &operator=(const Model &) = delete;
@@ -2844,12 +2859,18 @@ private:
     detail::Lent lent_;  // ABI 11: the buffers lent to this state (shared, no copy), released after its free
 };
 
-inline Value::Value(const Model &model) : kind_(MOJOLEARN_VALUE_ESTIMATOR), integer_(model.handle()) {}
+inline Value::Value(const Model &model) : kind_(MOJOLEARN_VALUE_ESTIMATOR), integer_(model.handle()) {
+    for (const auto &held : model.lent_) nested_lent_.push_back(held.second);
+}
 
-inline Nested::Nested(const Model &model) : handle(model.handle()) {}
+inline Nested::Nested(const Model &model) : handle(model.handle()) {
+    for (const auto &held : model.lent_) lent.push_back(held.second);
+}
 
 inline Nested::Nested(std::string item_name, const Model &model)
-    : name(std::move(item_name)), handle(model.handle()) {}
+    : name(std::move(item_name)), handle(model.handle()) {
+    for (const auto &held : model.lent_) lent.push_back(held.second);
+}
 
 /// Any estimator by its Python class name, with its parameters by name: the dynamic form of the generated classes
 /// (estimators.hpp). Its methods are found by name per call (mojolearn_estimator_method).
@@ -2953,6 +2974,9 @@ inline std::vector<Estimator> Model::estimators_attribute(const char *name) {
             for (detail::Adopted &a : states) a.estimator = detail::state_class(a.state);
         }
     }
+    // ABI 11 (decision (q)): a handed-out state is a clone of a nested state, which may borrow the buffers lent to this
+    // model (its own and its nested models'): each holds a share of them (shared pointers, once per item)
+    for (detail::Adopted &a : states) a.lent = lent_;
     std::vector<Estimator> out;
     out.reserve(states.size());
     for (std::size_t k = 0; k < states.size(); ++k) out.emplace_back(std::move(states[k]));
