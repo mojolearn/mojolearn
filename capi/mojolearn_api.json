@@ -1,7 +1,7 @@
 {
   "generated": "tools/ops/gen_member_schema.py from core/schema/*.json; do not edit",
   "abi_version": 8,
-  "schema_hash": 45256146062337634,
+  "schema_hash": 944799813528532527,
   "value_kinds": {
     "int": 0,
     "float": 1,
@@ -21723,6 +21723,22 @@
           "rank": 1,
           "dtype": "F32",
           "doc": "The median rank over batches (``'seurat_v3'``)."
+        },
+        {
+          "name": "highly_variable_",
+          "shape": "[d]",
+          "rank": 1,
+          "dtype": "F32",
+          "doc": "1 for a selected gene, 0 otherwise.",
+          "as": "I32"
+        },
+        {
+          "name": "highly_variable_nbatches_",
+          "shape": "[d]",
+          "rank": 1,
+          "dtype": "F32",
+          "doc": "The number of batches that selected each gene (several batches, or ``'seurat_v3'``); empty when there is none.",
+          "as": "I32"
         }
       ]
     },

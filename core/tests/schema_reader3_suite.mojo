@@ -253,6 +253,10 @@ def unlabeled_case() raises:
     _require(codes[0] == -1 and codes[1] == 0 and codes[2] == 1 and codes[3] == -1 and codes[4] == 1,
              "the codes [-1, 0, 1, -1, 1]")
     _ = len(y)
+    # `classes` points into `labels.words`: name `labels` after the last read through it, or Mojo frees the list at
+    # its last named use (the `address()` call) and the reads above see freed storage (AGENTS.md part 6; this case
+    # failed on its first run with exactly that).
+    _ = labels.count()
 
 
 def result_case() raises:

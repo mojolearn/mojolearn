@@ -147,7 +147,7 @@ from mojo_api.member import (
 )
 
 #: The schema these structs were generated from (mojolearn_core_schema_hash of the core built with them).
-comptime MOJO_API_SCHEMA_HASH = 45256146062337634
+comptime MOJO_API_SCHEMA_HASH = 944799813528532527
 
 
 struct ElasticNet(Movable):
@@ -6054,6 +6054,14 @@ struct HighlyVariableGenes(Movable):
     def highly_variable_rank_(self) raises -> List[Float32]:
         """The median rank over batches (``'seurat_v3'``) (shape [d], F32)."""
         return self.member.attribute_f32(String("highly_variable_rank_"))
+
+    def highly_variable_(self) raises -> List[Float64]:
+        """1 for a selected gene, 0 otherwise (shape [d], I32)."""
+        return self.member.attribute_as_f64(String("highly_variable_"))
+
+    def highly_variable_nbatches_(self) raises -> List[Float64]:
+        """The number of batches that selected each gene (several batches, or ``'seurat_v3'``); empty when there is none (shape [d], I32)."""
+        return self.member.attribute_as_f64(String("highly_variable_nbatches_"))
 
     def digest(self) raises -> String:
         """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""

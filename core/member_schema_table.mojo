@@ -57,7 +57,7 @@ from core.xlinear_schema import xlinear_schema_finish
 
 comptime SCHEMA_ESTIMATOR_COUNT = 160
 # The schema hash (tools/ops/gen_member_schema.py `schema_hash`; capi mojolearn_core_schema_hash).
-comptime SCHEMA_HASH = 45256146062337634
+comptime SCHEMA_HASH = 944799813528532527
 # The fit flags an estimator or a union form ORs into a staged fit's call.flags (C19), read from the
 # files the JSON names.
 comptime SCHEMA_FIT_FLAG_MANIFOLD_FIT_CURVE = 4503599627370496
@@ -31002,15 +31002,33 @@ def _estimator_83() -> SchemaEstimator:
     var a2 = SchemaAttribute("means_", 0, 64, 0, 1, 0)
     e.attributes.append(a2^)
     var a3 = SchemaAttribute("dispersions_", 0, 65, 0, 1, 0)
+    a3.when_at = 1
+    a3.when_in.append(0)
+    a3.when_in.append(1)
     e.attributes.append(a3^)
     var a4 = SchemaAttribute("dispersions_norm_", 0, 66, 0, 1, 0)
+    a4.when_at = 1
+    a4.when_in.append(0)
+    a4.when_in.append(1)
     e.attributes.append(a4^)
     var a5 = SchemaAttribute("variances_", 0, 65, 0, 1, 0)
+    a5.when_at = 1
+    a5.when_in.append(2)
     e.attributes.append(a5^)
     var a6 = SchemaAttribute("variances_norm_", 0, 66, 0, 1, 0)
+    a6.when_at = 1
+    a6.when_in.append(2)
     e.attributes.append(a6^)
     var a7 = SchemaAttribute("highly_variable_rank_", 0, 67, 0, 1, 0)
+    a7.when_at = 1
+    a7.when_in.append(2)
     e.attributes.append(a7^)
+    var a8 = SchemaAttribute("highly_variable_", 0, 68, 0, 1, 0)
+    a8.as_dtype = 2
+    e.attributes.append(a8^)
+    var a9 = SchemaAttribute("highly_variable_nbatches_", 0, 69, 0, 1, 0)
+    a9.as_dtype = 2
+    e.attributes.append(a9^)
     return e^
 
 

@@ -10,7 +10,7 @@
 
 #define MOJOLEARN_ESTIMATOR_COUNT 160
 /* the schema hash (mojolearn_core_schema_hash() of a library built from the same schema) */
-#define MOJOLEARN_SCHEMA_HASH 45256146062337634LL
+#define MOJOLEARN_SCHEMA_HASH 944799813528532527LL
 
 /* the fit notices of a state (core/member_notices.mojo): the codes of MOJOLEARN_BLOCK_NOTICES' triples
  * [code, a, b]; mojolearn_estimator_notice gives each warning's category and text (core/member_notice_text
@@ -2618,6 +2618,8 @@
  *   variances_             MOJOLEARN_BLOCK_FAMILY+1 [d] F32
  *   variances_norm_        MOJOLEARN_BLOCK_FAMILY+2 [d] F32
  *   highly_variable_rank_  MOJOLEARN_BLOCK_FAMILY+3 [d] F32
+ *   highly_variable_       MOJOLEARN_BLOCK_FAMILY+4 [d] F32
+ *   highly_variable_nbatches_ MOJOLEARN_BLOCK_FAMILY+5 [d] F32
  */
 
 #define MOJOLEARN_EST_LABELENCODER "LabelEncoder"
