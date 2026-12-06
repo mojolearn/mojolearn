@@ -9,13 +9,13 @@ every word is the device's (signal/device/mt_device.mojo).
   means       one task unit per signal (`welch_stat_point`, constant detrend), skipped without remove_dc
   rows        one unit per (signal, taper, sample) word (`welch_seg_point`: the demeaned, tapered sample)
   spectra     the FFT family's real pass over every row at once (x_fft/host/fft_host.mojo `fft_host_pass`)
-  output      power: one unit per (signal, frequency); adaptive: one unit per signal (serial by nature over its
-              iterations: multitaper.mojo ADAPTIVE); complex: one per (signal, taper, frequency); F-test: one per
+  output      power: one unit per (signal, frequency); adaptive: one unit per (signal, kept frequency) per stage,
+              the iterations a driver loop (serial by nature) joined once per stage, the convergence test a max
+              (multitaper.mojo THE ADAPTIVE UNITS); complex: one per (signal, taper, frequency); F-test: one per
               (signal, frequency)
 No accelerator import. No module state."""
 from std.math import sqrt
 from core.host_parallel import host_parallelize
-from core.hostptr import f32_ptr
 from core.soft_f64 import sf64_to_f32
 from core.d64_words import dw, dv
 from signal.design_words import DW
@@ -24,8 +24,10 @@ from signal.host.dpss_host import dpss_host
 from signal.sig_body import SigPtr, PAD_NONE, SIG_DETREND_NONE, SIG_DETREND_CONSTANT, welch_stat_point, welch_seg_point
 from signal.sig_plan import welch_centre, welch_sxx
 from signal.multitaper import (
-    MT_OUTPUT_POWER, MT_OUTPUT_COMPLEX, MT_WARN_ADAPTIVE_FEW_TAPERS, MT_WARN_NOT_CONVERGED, mt_adaptive_ws_words,
-    mt_power_point, mt_complex_point, mt_adaptive_line, mt_ftest_point, mt_low_bias, mt_weights,
+    MT_OUTPUT_POWER, MT_OUTPUT_COMPLEX, MT_WARN_ADAPTIVE_FEW_TAPERS, MT_WARN_NOT_CONVERGED, MT_ADAPTIVE_TOL,
+    mt_adaptive_ws_words, mt_power_point, mt_complex_point, mt_start_scale, mt_adaptive_grid_point, mt_adaptive_sigma,
+    mt_adaptive_start_point, mt_adaptive_weights_point, mt_adaptive_update_point, mt_adaptive_out_point,
+    mt_ftest_point, mt_low_bias, mt_weights,
 )
 from x_fft.fft_plan import FftPass
 from x_fft.host.fft_host import fft_host_pass
@@ -34,6 +36,8 @@ from x_fft.host.fft_host import fft_host_pass
 comptime MT_CHUNK = 4096
 #: signals per host task of the per-signal stages
 comptime MT_LINE_CHUNK = 4
+#: kept frequencies per host task of an adaptive iteration's stages
+comptime MT_FREQ_CHUNK = 256
 #: output='ftest' (lane new-signal's addition: Thomson's harmonic F-test)
 comptime MT_OUTPUT_FTEST = 2
 
@@ -44,8 +48,10 @@ def _chunks(total: Int, per: Int) -> Int:
 
 
 @always_inline
-def _sp(addr: Int) raises -> SigPtr:
-    return f32_ptr(addr).unsafe_origin_cast[MutAnyOrigin]()
+def _sp(addr: Int) -> SigPtr:
+    """An output's words (written only for a positive count: an empty output's NULL is never read; AUDIT FIX,
+    audit-new-signal: f32_ptr refused NULL before the count was known)."""
+    return SigPtr(unsafe_from_address=addr)
 
 
 struct MtRequest(Copyable, Movable):
@@ -93,11 +99,15 @@ struct MtRequest(Copyable, Movable):
 
 
 def mt_select(mut req: MtRequest, ratios: List[Float64], mut kept: List[Int], mut lam32: List[Float32],
-              mut rt32: List[Float32]) -> Float32:
+              mut rt32: List[Float32]) raises -> Float32:
     """The low_bias choice, MNE's adaptive rule (fewer than 3 tapers: not adaptive, with its warning), the weights
-    output; 2 / sum lambda. Once per call, both columns."""
+    output; 2 / sum lambda. Once per call, both columns. The F-test needs two tapers (its F(2, 2K' - 2) statistic
+    has no degrees of freedom with one: AUDIT FIX, audit-new-signal, was a silent 0 / residual)."""
     req.warn |= mt_low_bias(ratios, req.low_bias, kept)
     req.kk = len(kept)
+    if req.output == MT_OUTPUT_FTEST and req.kk < 2:
+        raise Error("ValueError: multitaper_ftest: the F-test needs at least 2 tapers (its statistic has 2 and "
+                    + "2K-2 degrees of freedom), got " + String(req.kk) + "; use a wider bandwidth or low_bias=False")
     if req.adaptive and req.kk < 3:
         req.warn |= MT_WARN_ADAPTIVE_FEW_TAPERS
         req.adaptive = False
@@ -214,25 +224,102 @@ def mt_run_host(mut req: MtRequest) raises:
         host_parallelize(f_task, _chunks(outs, MT_CHUNK))
         _ = len(u0l)
     elif req.adaptive:
-        var per = mt_adaptive_ws_words(kk, nf)
+        # THE ADAPTIVE UNITS (signal/multitaper.mojo): (signal, frequency) units joined once per iteration; the
+        # device runs the same units in one block per signal
+        var per = mt_adaptive_ws_words(kk, nf, keep)
         var ws = List[Float32](length=max(S * per, 1), fill=Float32(0))
         var wsp = ws.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-        var flags = List[Int](length=max(S, 1), fill=0)
-        var fp = flags.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-        var max_iter = req.max_iter
+        var two_over2 = mt_start_scale(lam)
+        var grid_units = S * keep
 
-        def ad_task(c: Int) {imm spp, imm y, imm nf, imm f_lo, imm kk, imm keep, imm T, imm lam, imm rt, imm two_over,
-                             imm max_iter, imm wsp, imm per, imm sd, imm fp, imm S}:
+        def grid_task(c: Int) {imm spp, imm wsp, imm per, imm kk, imm nf, imm keep, imm T, imm lam, imm two_over,
+                               imm grid_units}:
+            for e in range(c * MT_CHUNK, min((c + 1) * MT_CHUNK, grid_units)):  # the task's (signal, grid f) units
+                var s = e // keep
+                mt_adaptive_grid_point(spp, wsp + s * per, s, e - s * keep, kk, nf, keep, T, lam, two_over)
+
+        host_parallelize(grid_task, _chunks(grid_units, MT_CHUNK))
+        var sig2 = List[Float32](length=max(S, 1), fill=Float32(0))
+        var sgv = sig2.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+
+        def sigma_task(c: Int) {imm wsp, imm per, imm kk, imm nf, imm keep, imm sgv, imm S}:
             for s in range(c * MT_LINE_CHUNK, min((c + 1) * MT_LINE_CHUNK, S)):  # the task's signals
-                if mt_adaptive_line(spp, y, s, nf, f_lo, kk, keep, T, lam, rt, two_over, max_iter, wsp + s * per, sd):
-                    fp[s] = 1
+                sgv[s] = mt_adaptive_sigma(wsp + s * per, kk, nf, keep)
 
-        host_parallelize(ad_task, _chunks(S, MT_LINE_CHUNK))
+        host_parallelize(sigma_task, _chunks(S, MT_LINE_CHUNK))
+        var outs = S * nf
+
+        def start_task(c: Int) {imm spp, imm wsp, imm per, imm f_lo, imm kk, imm nf, imm keep, imm T, imm lam,
+                                imm two_over2, imm outs}:
+            for e in range(c * MT_CHUNK, min((c + 1) * MT_CHUNK, outs)):  # the task's (signal, kept f) units
+                var s = e // nf
+                mt_adaptive_start_point(spp, wsp + s * per, s, e - s * nf, f_lo, kk, nf, keep, T, lam, two_over2)
+
+        host_parallelize(start_task, _chunks(outs, MT_CHUNK))
+        # per signal: live (still iterating) and late (entered the last iteration: MNE's warning); per (signal,
+        # frequency chunk): the chunk's largest convergence term
+        var nch = _chunks(nf, MT_FREQ_CHUNK)
+        var live = List[Int](length=max(S, 1), fill=1)
+        var late = List[Int](length=max(S, 1), fill=0)
+        var cmax = List[Float32](length=max(S * nch, 1), fill=Float32(0))
+        var lvp = live.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var cmp = cmax.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+
+        def w_task(c: Int) {imm wsp, imm per, imm kk, imm nf, imm nch, imm lam, imm rt, imm sgv, imm lvp, imm cmp}:
+            var s = c // nch
+            if lvp[s] == 0:
+                return
+            var lo = (c - s * nch) * MT_FREQ_CHUNK
+            var worst = Float32(0)
+            for fo in range(lo, min(lo + MT_FREQ_CHUNK, nf)):  # the chunk's kept frequencies
+                var v = mt_adaptive_weights_point(wsp + s * per, fo, kk, nf, lam, rt, sgv[s])
+                if v > worst:
+                    worst = v
+            cmp[c] = worst
+
+        def u_task(c: Int) {imm spp, imm wsp, imm per, imm f_lo, imm kk, imm nf, imm keep, imm T, imm nch, imm lvp}:
+            var s = c // nch
+            if lvp[s] == 0:
+                return
+            var lo = (c - s * nch) * MT_FREQ_CHUNK
+            for fo in range(lo, min(lo + MT_FREQ_CHUNK, nf)):  # the chunk's kept frequencies
+                mt_adaptive_update_point(spp, wsp + s * per, s, fo, f_lo, kk, nf, keep, T)
+
+        var max_iter = req.max_iter
+        for n in range(max_iter):  # driver-loop: over the adaptive iterations (serial by nature: each reads the last P)
+            var any_live = False
+            for s in range(S):  # the signals' state, one pass per iteration
+                if live[s] != 0:
+                    any_live = True
+                    if n == max_iter - 1:
+                        late[s] = 1
+            if not any_live:
+                break
+            host_parallelize(w_task, S * nch)
+            for s in range(S):  # the convergence tests: each signal's max over its chunks (exact in any order)
+                if live[s] != 0:
+                    var worst = Float32(0)
+                    for ch in range(nch):  # small-loop(the signal's frequency chunks)
+                        if cmax[s * nch + ch] > worst:
+                            worst = cmax[s * nch + ch]
+                    if worst < MT_ADAPTIVE_TOL:
+                        live[s] = 0
+            host_parallelize(u_task, S * nch)
+
+        def o_task(c: Int) {imm wsp, imm per, imm y, imm kk, imm nf, imm sd, imm outs}:
+            for e in range(c * MT_CHUNK, min((c + 1) * MT_CHUNK, outs)):  # the task's output words
+                var s = e // nf
+                mt_adaptive_out_point(wsp + s * per, y, s, e - s * nf, kk, nf, sd)
+
+        host_parallelize(o_task, _chunks(outs, MT_CHUNK))
         for s in range(S):  # the signals' warning flags (one pass, after the join)
-            if flags[s] != 0:
+            if late[s] != 0:
                 req.warn |= MT_WARN_NOT_CONVERGED
                 break
-        _ = len(ws)
+        _ = len(ws)  # read by the tasks above
+        _ = len(sig2)
+        _ = len(live)
+        _ = len(cmax)
     else:
         var outs = S * nf
 
