@@ -1099,8 +1099,8 @@ function _read_attribute(m::Estimator, est::String, h::Int64, name::AbstractStri
         # a text classes_ read by item) is that String
         buf = Vector{UInt8}(undef, c)
         GC.@preserve buf c > 0 && _attribute_copy(est, h, name, item, pointer(buf), c, -1, rows, cols, dtype)
-        values = String[String(t) for t in split(String(buf), '\0'; keepempty = true)][1:end-1]
-        return item >= 0 && length(values) == 1 ? values[1] : values
+        texts = String[String(t) for t in split(String(buf), '\0'; keepempty = true)][1:end-1]
+        return item >= 0 && length(texts) == 1 ? texts[1] : texts
     elseif d == _DTYPE_U8
         # a BYTE attribute (a Python bool or bool array): one byte per element, copied as stored; nonzero = true
         buf = Vector{UInt8}(undef, r * c)
