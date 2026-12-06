@@ -105,7 +105,7 @@
 
 # The schema the wrappers were made from: R/model.R .onLoad refuses a library built from another.
 .ml_schema_hash <- "944799813528532527"
-.ml_abi_version <- 8L
+.ml_abi_version <- 9L
 # The core's words (capi/mojolearn_core.h MOJOLEARN_VALUE_* / _INPUT_* / _OUTPUT_* / _ROLE_*).
 .ml_value_kinds <- c(int = 0L, float = 1L, bool = 2L, str = 3L, None = 4L, tuple = 5L, list = 5L, array = 6L, dict = 7L, estimator = 8L, estimator_list = 9L)
 .ml_inputs <- c(X = 1L, y = 2L, y_codes = 4L, sample_weight = 8L, y_labels = 16L, classes = 32L, exog = 64L, lengths = 128L, no_x = 256L, x3 = 512L, scalars = 1024L)

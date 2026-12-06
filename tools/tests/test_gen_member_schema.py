@@ -594,7 +594,7 @@ def test_conformance_entry_skip_kinds():
     assert none["construct_defaults"] and none["digest"] is False and "unknown_keyword" in none
     assert gen.conformance_entry(full_est([refusing], methods=[fit], c_pending="later"))["skip"] == "c_pending"
     assert gen.conformance_entry(full_est([refusing], methods=[fit], _routed=False))["skip"] == "unrouted"
-    assert set(gen.SKIP_KINDS) == {"c_pending", "unrouted", "no_refusal"}
+    assert set(gen.SKIP_KINDS) == {"c_pending", "unrouted", "no_refusal", "spec"}  # "spec": lane R2 (a spec-role class is construct-only)
 
 
 def test_conformance_c_text_rows():
