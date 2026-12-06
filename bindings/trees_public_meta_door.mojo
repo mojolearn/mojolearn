@@ -22,13 +22,12 @@
 # native entry, the same calibrators). IDENTICAL never took it; the x_prep
 # kernels stay in place for the prep family.
 from std.python import Python, PythonObject
-from std.memory import unsafe_memcpy
 from bindings.py_balanced import py_call, py_type, py_get, py_contains, py_setitem, py_setattr, py_fields
 from bindings.labels_descriptor_boundary_door import labels_scope
 from bindings.py_attr import py_attr
 from bindings.native_loaded_module_door import native_loaded_module
 from bindings.py_typed_call import py_call_typed
-from bindings.classical_arrays_door import classical_wrap_array, _store_code
+from bindings.classical_arrays_door import classical_wrap_array
 from bindings.py_admitted_registry import (
     admitted_scope_begin, admitted_scope_end, admitted_scope_open, admitted_hold, admitted_hold_deferred,
     admitted_hold_rows_of, admitted_is_held,
@@ -46,7 +45,6 @@ from bindings.trees_public_inputs_door import (
     trees_entry,
     trees_reshape,
     trees_address,
-    trees_itemsize,
     trees_encode_labels,
     trees_decode_labels,
     trees_cast,
@@ -54,7 +52,7 @@ from bindings.trees_public_inputs_door import (
 from bindings.admitted_input_run import AdmittedXView
 from bindings.admitted_input_unpack import (
     AdmittedX, admit_f32, admit_weight_words, admit_ids, admitted_words, admitted_array, admitted_vector,
-    admit_c_view, admitted_dtype, admitted_unfilled,
+    admit_c_view, admitted_dtype,
 )
 from bindings.classical_arrays_door import classical_address
 # TOMBSTONE: TreesView / _view_of_array / trees_view / trees_check_rank / trees_f32 / trees_check_sample_weight / trees_all_finite / trees_vector / trees_empty uses and _place_view (the trees admission aliases; internal Arrays are read as themselves) deleted 2026-11-09 by lane a1b-doors-opt-in-trees-linear; code recoverable at f59d913b0b.
@@ -74,7 +72,7 @@ from xtrees.trees_forest_run import (
     _refuse,
     _classifier,
 )
-from bindings.trees_public_boost_common_door import _mode, _xt, _xr, _x_f32, _argmax
+from bindings.trees_public_boost_common_door import _mode, _xt, _xr, _x_f32, _argmax, trees_block_copy as _copy_block
 from bindings.trees_public_boost_door import (
     _as_array, _arange, _class_major, _gather,
     _member_codes,
@@ -290,23 +288,10 @@ def _owner(model: PythonObject) raises -> String:
     return String(py_type(model).__name__)
 
 
-def _copy_block(array: PythonObject, start: Int, stop: Int, typestr: String, context: PythonObject) raises -> PythonObject:
-    """`array[start:stop]` of a flat Array as a new Array: one block copy in C from the source's address.
-    TFIX2-TREES (2026-12-05): it read `memoryview(array._store)`, and a read-only view of a member state's block
-    has no `_store` (a forest's five model arrays since wave 4d, 7b019d6288: a Bagging-as-one-forest's
-    `estimators_` refused "memoryview: a bytes-like object is required, not 'NoneType'"). The address reads a
-    stored Array and a view alike; the copy is one memcpy into an unfilled Array (it was a memoryview slice, a
-    `tobytes` copy and a `frombytes` copy)."""
-    var item = trees_itemsize(typestr)
-    var count = stop - start
-    var shape = List[Int](length=1, fill=count)
-    var block = admitted_unfilled(shape, typestr, context)
-    if count > 0:
-        unsafe_memcpy(dest=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=block.addr),
-                      src=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=trees_address(array) + start * item),
-                      count=count * item)
-    _ = array  # the source words stay alive through the copy above
-    return block.keep
+# `_copy_block` (`array[start:stop]` of a flat Array as a new Array, one memcpy from the source's address) is
+# bindings/trees_public_boost_common_door.mojo `trees_block_copy`, imported above under this name: one body with
+# the DART door's `_tree_base` copy and Bagging's out-of-bag rows (audit lane AUDIT-T2TREES; lane TFIX2-TREES
+# moved this copy off `memoryview(array._store)`, which a member state's read-only view does not have).
 
 
 def _f64_word(array: PythonObject, index: Int) raises -> Float64:

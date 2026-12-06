@@ -58,7 +58,7 @@ from xtrees.trees_forest_run import _refuse
 from bindings.p3nc_fitted_freeze_unpack import fitted_freeze, fitted_is_freezable
 from bindings.p3nc_fitted_freeze_pack import _fitted_slot
 from bindings.trees_public_boost_common_door import (
-    _xt, _xr, _P, _F, _i32_word, _x_f32, _copy_i32,
+    _xt, _xr, _P, _F, _i32_word, _x_f32, trees_block_copy,
     _new_member, _member_like, _fitted, _member_store,
 )
 
@@ -375,7 +375,7 @@ def _rte_fit(model: PythonObject, fields: PythonObject, x: AdmittedX, context: P
     _ = node_col  # keep the Python object alive through the native call above
     # PACK
     py_setitem(fields, "forest_", forest)
-    py_setitem(fields, "_tree_base", _copy_i32(arrays[0], 0, n_trees, context))
+    py_setitem(fields, "_tree_base", trees_block_copy(arrays[0], 0, n_trees, "<i4", context))
     py_setitem(fields, "_node_col", node_col)
     py_setitem(fields, "n_trees_", _P(n_trees))
     py_setitem(fields, "n_output_features_", _P(col))
