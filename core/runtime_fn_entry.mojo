@@ -223,17 +223,17 @@ def runtime_answer(operation: Int, a: _IntP, q: _IntP) raises -> String:
         return runtime_report_json()
     if operation == RUNTIME_OP_PROFILE:
         return np_json_text(np_default(_use(q[3])))
+    # set_numeric_profile's name and numeric_profile_measured's profile are REQUIRED (the call body refuses them
+    # missing, in Python's words), so a text address of 0 here is an EMPTY str (an empty String may have no storage):
+    # it reaches the registry and is refused there as Python refuses '' (audit P3-F9: was refused here as "not lent")
     if operation == RUNTIME_OP_SET_PROFILE:
-        if not a[1]:
-            raise Error("RuntimeError: runtime entry: set_numeric_profile's name is not lent")
-        return np_json_text(np_set_default(_text_at(a[1], q[1]), _use(q[3])))
+        return np_json_text(np_set_default(_text_at(a[1], q[1]) if a[1] else String(""), _use(q[3])))
     if operation == RUNTIME_OP_PROFILES:
         return np_profiles_json()
     if operation == RUNTIME_OP_MEASURED:
-        if not a[1]:
-            raise Error("RuntimeError: runtime entry: numeric_profile_measured's profile is not lent")
         var given = a[2] != 0
-        return np_measured_json(_text_at(a[1], q[1]), given, _text_at(a[2], q[2]) if given else String(""))
+        return np_measured_json(_text_at(a[1], q[1]) if a[1] else String(""), given,
+                                _text_at(a[2], q[2]) if given else String(""))
     if operation == RUNTIME_OP_DIGEST:
         if q[4] > 0 and not a[3]:
             raise Error("RuntimeError: runtime entry: digest's array is not lent")
