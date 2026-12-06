@@ -149,6 +149,37 @@ def rr_row_off(a: F32Ptr, n: Int, k: Int) -> SIMD[DType.float32, 2]:
 
 
 
+comptime RR_REL_TOL = Float32(1.0e-5)
+"""The pair-relative test's tolerance (`rr_row_off_rel`, `rr_converged` with dg = the order): every coupling below
+about 1e-5 sqrt(a_jj a_kk) (summed over the rows against n, so 7e-6 sqrt(n) per pair at most), which leaves each
+eigenvalue a relative error of that order where two are within it of each other and its square elsewhere: far below
+the 1e-4 a rank decision reads, and above float32's own rounding of a rotation (6e-8), so the test is reachable."""
+
+
+@always_inline
+def rr_row_off_rel(a: F32Ptr, n: Int, k: Int) -> SIMD[DType.float32, 2]:
+    """(row k's off-diagonal squares each over |a_kk a_jj|, j ascending; 1): the pair-relative convergence test of a
+    positive semi-definite matrix (Demmel and Veselic, "Jacobi's method is more accurate than QR", SIAM J. Matrix
+    Anal. Appl. 13 (1992): stop when every |a_jk| <= tol sqrt(a_jj a_kk)). The absolute test (`rr_row_off`, off <=
+    tol^2 ||A||_F^2) may stop with a coupling of 1e-7 ||A|| between two diagonals far smaller than that, which moves
+    their eigenvalues by more than themselves; this one stops only when every coupling is small against its own
+    pair. A ratio is capped at 1 and a pair whose diagonal product is 0 (an exactly zero row) with a nonzero
+    coupling counts 1. Used by the prep lane's eigh when its stage asks for it (x_prep/device.mojo
+    EIGH_RR_RELATIVE: the refinement eigh of LDA's svd solver)."""
+    var akk = abs(a.unsafe_load(k * n + k))
+    var acc = Float32(0.0)
+    for j in range(n):
+        if j != k:
+            var x = a.unsafe_load(k * n + j)
+            if x != Float32(0.0):
+                var den = ftz(identical_mul(akk, abs(a.unsafe_load(j * n + j))))
+                var r = Float32(1.0)
+                if den > Float32(0.0):
+                    r = min(ftz(identical_div(ftz(identical_mul(x, x)), den)), Float32(1.0))
+                acc = ftz(acc + r)
+    return SIMD[DType.float32, 2](acc, Float32(1.0))
+
+
 comptime RR_OFF_TPB = 256
 """Block width of the convergence test's fold (`eigh_par_off_part_kernel`,
 `eigh_par_off_fold_kernel`)."""
@@ -170,6 +201,12 @@ def rr_off_fold(a: F32Ptr, n: Int) -> SIMD[DType.float32, 2]:
     (`eigh_par_off_part_kernel`), then slot t adds block sums t, t +
     RR_OFF_TPB, ... ascending and the pairwise tree again
     (`eigh_par_off_fold_kernel`)."""
+    return rr_off_fold_mode(a, n, False)
+
+
+def rr_off_fold_mode(a: F32Ptr, n: Int, relative: Bool) -> SIMD[DType.float32, 2]:
+    """`rr_off_fold`, or with `relative` the same fold of `rr_row_off_rel`'s
+    words (x_prep/rr_eigh.mojo `rre_part_kernel` with its relative flag)."""
     var nb = (n + RR_OFF_TPB - 1) // RR_OFF_TPB
     var po = List[Float32](length=max(nb, 1), fill=Float32(0.0))
     var pd = List[Float32](length=max(nb, 1), fill=Float32(0.0))
@@ -179,7 +216,7 @@ def rr_off_fold(a: F32Ptr, n: Int) -> SIMD[DType.float32, 2]:
         for t in range(RR_OFF_TPB):
             var k = b * RR_OFF_TPB + t
             if k < n:
-                var o = rr_row_off(a, n, k)
+                var o = rr_row_off_rel(a, n, k) if relative else rr_row_off(a, n, k)
                 so[t] = o[0]
                 sd[t] = o[1]
         _rr_tree(so, sd)

@@ -1211,6 +1211,11 @@ def _cls_lda_binary(mut program: ClsProgram, coef: Int, inter: Int, K: Int, d: I
         program.stage(CLS_OP_MATMUL, 1, words)
 
 
+#: the eigh stage's q[5] word: the round-robin with the pair-relative convergence test (x_prep/device.mojo
+#: EIGH_RR_RELATIVE, x_decomp/rr.mojo `rr_row_off_rel`); 0 (the Frobenius test) and 1 (cyclic) are the others
+comptime CLS_EIGH_RR_RELATIVE = 2
+
+
 def cls_svd_refine(mut program: ClsProgram, mode: ClsDaMode, a: Int, rows: Int, d: Int, v: Int, pbuf: Int,
                    e_out: Int, v_out: Int):
     """The singular values and right vectors of A (rows x d) from its float32
@@ -1218,29 +1223,53 @@ def cls_svd_refine(mut program: ClsProgram, mode: ClsDaMode, a: Int, rows: Int, 
     words), H = P'P, eigh(H) = (E, W), and V W into `v_out`; `e_out` holds E
     = S^2, descending.
 
-    Why (lane numfix, 2026-12-05): the eigenvalues of a float32 Gram carry an
-    absolute error of about eps32 S_max^2, so S = sqrt(e) resolves nothing
-    below about 3e-4 S_max and `tol` (1e-4, scikit-learn's) cannot decide the
-    rank (oracle_classify svd_rank_deficient: the null direction of x4 = x0
-    + x1 was kept). P's columns are the data along V's directions, so they
-    are close to orthogonal; the Gram of nearly orthogonal columns is exact
-    RELATIVE to each column's own norm, and the Jacobi eigensolver
-    (x_prep/eigh.mojo, its skip test relative to the pair's own diagonal)
-    keeps that relative accuracy. A singular value is then resolved to about
-    eps32 S_max, as an SVD of A itself resolves it (scikit-learn's
-    `linalg.svd(X)`), and V W is the matching set of right vectors.
-    x_decomp's TSQR cannot serve this program: it takes at most TS_MAX_N =
-    512 columns and needs rows >= columns (x_decomp/tsqr_core.mojo:69, 204),
-    LDA takes any width, and it runs in the x_decomp image, not in the x_prep
-    program these stages run in. Cost: two passes over A (the product, the
-    Gram), 2 rows d^2 multiply-adds, one d x d eigh of a nearly diagonal
-    matrix and one d^3 product; once per fit."""
+    Why (lane numfix, 2026-12-05; the accuracy argument and the eigh's test,
+    lane audit-num): the float32 Gram G = A'A carries an absolute error of
+    about c eps32 ||A||^2 in every entry (c the summation's growth), so its
+    eigenvalues are off by that much and sqrt(e) resolves nothing below
+    about sqrt(c eps32) S_max (3e-4 S_max at c = 1), above scikit-learn's
+    `tol` 1e-4 (oracle_classify svd_rank_deficient kept the null direction
+    of x4 = x0 + x1). G's eigenvectors are still good directions: each
+    leans on the others by about c eps32 S_max^2 / (gap), so P's columns are
+    nearly orthogonal and P = A V is formed with an absolute error of about
+    eps32 sqrt(d) ||A||_F (each entry a d-term float32 sum), the backward
+    error an SVD of A in float32 itself has. The Gram of P is exact RELATIVE
+    to its columns' norms (|dH_ij| <= c eps32 ||p_i|| ||p_j||), so a
+    singular value of A comes out of H with an absolute error of about
+    eps32 sqrt(d) ||A||_F (at most eps32 d S_max, 1.2e-5 S_max at d = 100,
+    typically far less as the roundings do not add up): the accuracy of a
+    float32 SVD of A. The rank by tol is then wrong only for a singular
+    value within that distance of tol, and an exact null direction reads
+    about that much, far below tol, for any data (nothing here knows the
+    fixture). That holds only if the eigensolver keeps
+    H's relative accuracy: the cyclic eigh_unit (d < 24) skips a rotation
+    only below eps32 / 128 of its pair's diagonals, but the round-robin
+    (IDENTICAL d >= 24, FAST every size) stops on ||off||_F <= 1e-7 ||H||_F,
+    which can leave a coupling of 1e-7 S_max^2 between two diagonals of 1e-8
+    S_max^2 (two singular values near 1e-4 S_max that G mixed) and move them
+    by more than themselves. So this eigh asks for the pair-relative test
+    (q[5] = CLS_EIGH_RR_RELATIVE, Demmel and Veselic's criterion, 1e-5).
+
+    Designs weighed (lane audit-num): TSQR of A is one pass and backward
+    stable but x_decomp's caps at 512 columns, needs rows >= columns and runs
+    in another image (x_decomp/tsqr_core.mojo:69, 204); a Gram accumulated in
+    double-word float32 in the same single pass is exact enough, but every
+    multiply-add becomes an error-free product and sum (about 6x the flops of
+    the pass where FMA may be used, 15x where it may not) and the eigensolver
+    would have to run in double-word too, on every column; one-sided Jacobi
+    needs a factor first (one of the two above) or a pass over A per sweep.
+    This refinement uses the program's own stages (matmul, Gram, eigh) on
+    every column with the same words.
+
+    Cost: two passes over A (the product, the Gram), 2 rows d^2
+    multiply-adds, one d x d eigh of a nearly diagonal matrix (a few sweeps)
+    and one d^3 product; once per fit."""
     var prod: List[Int] = [a, d, 1, v, d, 1, pbuf, d, d, CLS_NONE, CLS_NONE]
     program.stage(CLS_OP_MATMUL, rows * d, prod)
     var h = program.alloc(d * d)
     cls_gram(program, mode, pbuf, rows, d, h)
     var w = program.alloc(d * d)
-    var eig: List[Int] = [h, d, 0, e_out, w]
+    var eig: List[Int] = [h, d, 0, e_out, w, CLS_EIGH_RR_RELATIVE]
     program.stage(CLS_OP_EIGH, 1, eig)
     var rot: List[Int] = [v, d, 1, w, d, 1, v_out, d, d, CLS_NONE, CLS_NONE]
     program.stage(CLS_OP_MATMUL, d * d, rot)

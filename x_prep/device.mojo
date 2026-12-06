@@ -201,12 +201,17 @@ comptime DEC_TILE = (GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GP
 # lane fast-2-classical (2026-12-02): `or CF_RR_EIGH` opens this Apple-measured route on the NVIDIA and AMD fast set
 # (fast default by reasoning, Andrew 2026-12-02, no A/B; core/classical_fast_nvamd.mojo).
 comptime RR_EIGH = (GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU) or CF_RR_EIGH
-#: eigh q[5] != 0 keeps that stage on `eigh_unit`'s cyclic path under RR_EIGH.
+#: eigh q[5] == EIGH_CYCLIC (1) keeps that stage on `eigh_unit`'s cyclic path under RR_EIGH;
+#: q[5] == EIGH_RR_RELATIVE (2) keeps the round-robin with the pair-relative convergence test
+#: (x_decomp/rr.mojo `rr_row_off_rel`; LDA svd's refinement eigh, core/prep_classify_prog_run.mojo
+#: `cls_svd_refine`), on this device and in the host column (x_prep/host/rr_eigh_host.mojo).
 #: IterativeImputer sets it (bindings/mojolearn/_expansion_prep.py, one small
 #: eigh per feature per round): M3, iterative-imputer istella, main b2dd5dfe5,
 #: RR_EIGH off 4,593 ms vs on 8,821 ms, masked_rmse unchanged. LDA / QDA leave
 #: it 0 and keep the round-robin path.
 comptime EIGH_CYCLIC_Q = 5
+comptime EIGH_CYCLIC = 1
+comptime EIGH_RR_RELATIVE = 2
 
 #: lane/apple-fast-mi (2026-10-03): FAST + Apple only, default OFF, one `-D MOJOLEARN_MI_<NAME>`
 #: each (docs/apple-fast/ab/mi.md@d1c4050591). x_prep/dmi_fast.mojo:
@@ -576,7 +581,7 @@ def run_program_device_ptr(host_f: FP, arena_len: Int, host_q: IP, stages: Int, 
     comptime if RR_EIGH or IDN_RR_EIGH:
         for s in range(stages):  # small-loop(stages: program stages): reads the op words of one program, a plan list, never data
             if (Int(host_q.unsafe_load(s * STAGE_INTS)) == OP_EIGH
-                    and Int(host_q.unsafe_load(s * STAGE_INTS + 2 + EIGH_CYCLIC_Q)) == 0):
+                    and Int(host_q.unsafe_load(s * STAGE_INTS + 2 + EIGH_CYCLIC_Q)) != EIGH_CYCLIC):
                 var eb = Int(host_q.unsafe_load(s * STAGE_INTS + 1))
                 var en = Int(host_q.unsafe_load(s * STAGE_INTS + 3))
                 if eb > 0 and en > 0 and eigh_rr_takes(en):
@@ -731,13 +736,14 @@ def run_program_device_ptr(host_f: FP, arena_len: Int, host_q: IP, stages: Int, 
             if idn_tree_stage(ctx, df, dw, host_q, s, op, total, IP(unsafe_from_address=Int(qp))):
                 continue
         comptime if RR_EIGH or IDN_RR_EIGH:
-            if (op == OP_EIGH and Int(host_q.unsafe_load(s * STAGE_INTS + 2 + EIGH_CYCLIC_Q)) == 0
+            if (op == OP_EIGH and Int(host_q.unsafe_load(s * STAGE_INTS + 2 + EIGH_CYCLIC_Q)) != EIGH_CYCLIC
                     and eigh_rr_takes(Int(host_q.unsafe_load(s * STAGE_INTS + 3)))):
                 # q = [A, m, astride, EVAL, EVEC, cyclic], one unit a matrix
                 var hq = host_q + (s * STAGE_INTS + 2)
                 var pf = FP(unsafe_from_address=Int(df.unsafe_ptr()))
                 var pr = FP(unsafe_from_address=Int(dre.unsafe_ptr()))
-                rr_eigh_into(ctx, pf, Int(hq[0]), Int(hq[1]), Int(hq[2]), total, Int(hq[3]), Int(hq[4]), pr)
+                rr_eigh_into(ctx, pf, Int(hq[0]), Int(hq[1]), Int(hq[2]), total, Int(hq[3]), Int(hq[4]), pr,
+                             Int(hq[EIGH_CYCLIC_Q]) == EIGH_RR_RELATIVE)
                 comptime if IDN_RR_EIGH:
                     # the destroyed A zeroed, as the host column leaves it
                     rr_eigh_clear(ctx, pf, Int(hq[0]), Int(hq[1]), Int(hq[2]), total)

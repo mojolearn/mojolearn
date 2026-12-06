@@ -43,7 +43,7 @@ from max.gpu.sync import barrier
 from checks.numerics import ftz, identical_div, identical_mul
 from decomposition.checks.jacobi_eigh_device import JACOBI_TOL
 from decomposition.spectrum_order_device import spectrum_rank_desc
-from x_decomp.rr import RR_OFF_TPB, pj_first, pj_second, rr_add, rr_converged, rr_cs, rr_row_off, rr_sub
+from x_decomp.rr import RR_OFF_TPB, pj_first, pj_second, rr_add, rr_converged, rr_cs, rr_row_off, rr_row_off_rel, rr_sub, RR_REL_TOL
 from x_prep.common import FP
 from x_decomp.eigh_scale import enqueue_es_scale_strided, enqueue_es_unscale_ptr, es_strided_words
 
@@ -94,11 +94,12 @@ def rre_init_kernel(v: FP, stt: FP, n_in: Int32, batch_in: Int32):
         stt.unsafe_store(t * RRE_STATE + 1, Float32(0.0))
 
 
-def rre_part_kernel(a0: FP, astride: Int32, part: FP, dg: FP, stt: FP, n_in: Int32):
+def rre_part_kernel(a0: FP, astride: Int32, part: FP, dg: FP, stt: FP, n_in: Int32, relative: Int32):
     """Block g = b nb + blk: rows blk RR_OFF_TPB .. of matrix b (at a0 + b
     astride), the pairwise tree of their off-diagonal squares and a_kk^2
     into part[b][2 blk ..], the diagonal into dg[b n + k]
-    (`eigh_par_off_part_kernel`)."""
+    (`eigh_par_off_part_kernel`); with `relative` != 0 the pair-relative
+    words of x_decomp/rr.mojo `rr_row_off_rel` instead."""
     var n = Int(n_in)
     var nb = rre_nb(n)
     var g = Int(block_idx.x)
@@ -113,7 +114,7 @@ def rre_part_kernel(a0: FP, astride: Int32, part: FP, dg: FP, stt: FP, n_in: Int
     var sd = stack_allocation[RR_OFF_TPB, Scalar[DType.float32], address_space = AddressSpace.SHARED]()
     var o = SIMD[DType.float32, 2](0.0, 0.0)
     if k < n:
-        o = rr_row_off(a, n, k)
+        o = rr_row_off_rel(a, n, k) if relative != Int32(0) else rr_row_off(a, n, k)
         dg.unsafe_store(b * n + k, ftz(a.unsafe_load(k * n + k)))
     so[tid] = o[0]
     sd[tid] = o[1]
@@ -333,11 +334,14 @@ def rr_eigh_clear(mut ctx: DeviceContext, f: FP, a_off: Int, n: Int, astride: In
 
 
 def rr_eigh_into(mut ctx: DeviceContext, f: FP, a_off: Int, n: Int, astride: Int, batch: Int, w_off: Int,
-                 v_off: Int, scratch: FP) raises:
+                 v_off: Int, scratch: FP, relative: Bool) raises:
     """`eigh_unit`'s stage q = [A, n, astride, EVAL, EVEC] for `batch`
     matrices, on the arena f (device): A destroyed, EVAL / EVEC as
     `eigh_unit` writes them. scratch: `rre_words(n, batch)` device words.
-    Enqueues (a wait every RRE_SYNC_ROUNDS rounds, nothing read)."""
+    `relative`: the pair-relative convergence test at RR_REL_TOL
+    (x_decomp/rr.mojo `rr_row_off_rel`) instead of the Frobenius one at
+    JACOBI_TOL. Enqueues (a wait every RRE_SYNC_ROUNDS rounds, nothing
+    read)."""
     if n <= 0 or batch <= 0:
         return
     var m = rre_m(n)
@@ -363,10 +367,10 @@ def rr_eigh_into(mut ctx: DeviceContext, f: FP, a_off: Int, n: Int, astride: Int
         # every matrix not yet done sits in the same buffer: rounds so far mod 2
         var cur = a0 if rounds % 2 == 0 else a1
         var cst = astride if rounds % 2 == 0 else n * n
-        ctx.enqueue_function[rre_part_kernel](cur, Int32(cst), part, dg, stt, Int32(n), grid_dim=batch * nb,
-                                              block_dim=RR_OFF_TPB)
-        ctx.enqueue_function[rre_fold_kernel](part, stt, Int32(n), Int32(RRE_SWEEPS), Float32(JACOBI_TOL),
-                                              grid_dim=batch, block_dim=RR_OFF_TPB)
+        ctx.enqueue_function[rre_part_kernel](cur, Int32(cst), part, dg, stt, Int32(n), Int32(1) if relative
+                                              else Int32(0), grid_dim=batch * nb, block_dim=RR_OFF_TPB)
+        ctx.enqueue_function[rre_fold_kernel](part, stt, Int32(n), Int32(RRE_SWEEPS), RR_REL_TOL if relative
+                                              else Float32(JACOBI_TOL), grid_dim=batch, block_dim=RR_OFF_TPB)
         if sweep == RRE_SWEEPS:
             break
         for rd in range(m - 1):

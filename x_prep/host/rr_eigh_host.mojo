@@ -27,7 +27,7 @@ ping-pongs A between the arena and scratch, so what the arena holds at the
 end depends on the round parity; under IDN_RR_EIGH the device and the host
 both ZERO the matrix after the solve, so the arena words agree.
 
-A stage keeps `eigh_unit` when q[5] != 0 (x_prep/device.mojo EIGH_CYCLIC_Q)
+A stage keeps `eigh_unit` when q[5] == 1 (x_prep/device.mojo EIGH_CYCLIC_Q)
 or when the matrix is smaller than IDN_RR_MIN_N (a shape-only rule, the same
 on every column): below it the fixed launch budget of the round-robin costs
 more than the one-thread solve.
@@ -40,7 +40,7 @@ from decomposition.checks.jacobi_eigh_device import JACOBI_TOL
 from decomposition.spectrum_order_device import spectrum_rank_desc
 from x_decomp.cells import F32Ptr
 from x_decomp.eigh_scale import host_es_scale_ptr, host_es_unscale_ptr
-from x_decomp.rr import rr_cs, rr_block, rr_vrow, rr_off_fold, rr_converged
+from x_decomp.rr import rr_cs, rr_block, rr_vrow, rr_off_fold_mode, rr_converged, RR_REL_TOL
 from x_prep.common import FP, IP, p
 from x_prep.eigh import eigh_unit
 
@@ -65,8 +65,10 @@ comptime IDN_RR_EIGH = (GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL) or CF_IDN_RR_E
 comptime IDN_RR_MIN_N = 24
 #: x_prep/rr_eigh.mojo RRE_SWEEPS: the sweep budget (the device enqueues it whole)
 comptime IDN_RR_SWEEPS = 32
-#: x_prep/device.mojo EIGH_CYCLIC_Q
+#: x_prep/device.mojo EIGH_CYCLIC_Q, and its two non-zero values
 comptime _CYCLIC_Q = 5
+comptime _EIGH_CYCLIC = 1
+comptime _EIGH_RR_RELATIVE = 2
 
 
 @always_inline
@@ -87,9 +89,11 @@ def eigh_rr_host_unit(t: Int, f: FP, q: IP):
     round's source, then `rr_block` / `rr_vrow`), the same test before every
     sweep (`rre_part_kernel` + `rre_fold_kernel` = `rr_off_fold`, then
     `rr_converged`, or the budget), the diagonal taken at the last test,
-    `rre_sign_kernel` and `rre_order_kernel`'s tail; then A zeroed."""
+    `rre_sign_kernel` and `rre_order_kernel`'s tail; then A zeroed. q[5] =
+    2 (x_prep/device.mojo EIGH_RR_RELATIVE): the pair-relative test at
+    RR_REL_TOL (x_decomp/rr.mojo `rr_row_off_rel`), as the device's."""
     var n = p(q, 1)
-    if p(q, _CYCLIC_Q) != 0 or not eigh_rr_takes(n):
+    if p(q, _CYCLIC_Q) == _EIGH_CYCLIC or not eigh_rr_takes(n):
         eigh_unit(t, f, q)
         return
     if n <= 0:
@@ -110,12 +114,14 @@ def eigh_rr_host_unit(t: Int, f: FP, q: IP):
         vp.unsafe_store(i * n + i, Float32(1.0))
     # the device's power-of-two range scale (x_decomp/eigh_scale.mojo)
     var fac = host_es_scale_ptr(ap, n * n)
+    var relative = p(q, _CYCLIC_Q) == _EIGH_RR_RELATIVE
+    var tol = RR_REL_TOL if relative else Float32(JACOBI_TOL)
     for sweep in range(IDN_RR_SWEEPS + 1):
         # the test: the diagonal of its source, then the folded sums
         for k in range(n):
             dp.unsafe_store(k, ftz(ap.unsafe_load(k * n + k)))
-        var sums = rr_off_fold(ap, n)
-        if rr_converged(sums[0], sums[1], Float32(JACOBI_TOL)):
+        var sums = rr_off_fold_mode(ap, n, relative)
+        if rr_converged(sums[0], sums[1], tol):
             break
         if sweep == IDN_RR_SWEEPS:
             break
