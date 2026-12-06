@@ -1192,4 +1192,256 @@ ensemble 1, ops 1, importers 1 = 456.
 
 ---------------------------------------------------------------------------------------------------------------------
 
-<!-- PART6 -->
+## 2. THE MEMBER ESTIMATORS: WHAT C STILL REFUSES
+
+From the schema files at 77389f4a07 (rg `"c_pending"`, `"c_refused"`, `"c_refuse_unless_default"`, `"aux"` over
+core/schema/*.json): **77 c_pending marks** (15 estimators, 36 methods, 26 attributes), **38 refused values**, **9
+array parameters lent as an auxiliary buffer** (2 of them also among the 38). The same numbers as
+audit-wire-RESULT.md section 5 after AUDIT-CFIX. Sizes: **S** schema / reader only; **M** member work in its own
+files; **L** its own lane. The lane column names the pass of section 7.
+
+### 2.1 Estimators (15)
+
+| estimator (schema:line) | why C refuses it | owed work | size | lane |
+|---|---|---|---|---|
+| GradientBoosting gbdt.json:14, GradientBoostingClassifier :97, GradientBoostingRegressor :172, OrderedRMSE :242, ExperimentalTwoLevelFeatureFreq :270 | the cross-parameter validator `gbdt_store`, the packer `gbdt_config_words` and the parameter aliases (bindings/mojolearn/_boosting_param_names.py) live in the Python door; OrderedRMSE's fit needs its row permutation; GBDT is routed on the CPU column only (capi/mojolearn_core.h:258-261) | the GBDT validator pass of SCHEMA_READER_SPEC.md:1170-1174 (afam1-c-gbdt-rules.md: 36 rule groups, 23 tables) as a core hook (C16) and finish (C18); `permutation` as a fit input; the GPU route row (gbdt/gbdt_gpu_native_entry.mojo:391) | L | M1 |
+| HDBSCAN hdbscan.json:9 | the member fit writes labels_, core_distances_, probabilities_ into three caller buffers named by fit words; approximate_predict needs a query on the state | the member keeps the three as blocks (EXPORT by name) and serves `approximate_predict`, `membership_vector`, `all_points_membership_vectors` as queries (hdbscan/native_query_host.mojo:65) | M | M3 |
+| RadiusNeighbors neighbors.json:479, RadiusNeighborsClassifier :602, RadiusNeighborsRegressor :778 | NEW word 2 is the metric input check (-1 for this class); radius / metric / p are not member words; the vote runs on the Python door's route; `radius_neighbors` outputs are ragged | the staged radius fit and the member's vote kinds (core/neighbors_member.mojo:885, :1441, :2119 per SCHEMA_READER_SPEC.md:1161); a ragged output form (section 2.6) | L | M2 |
+| IVFIndex neighbors.json:942 | fit option words (n_lists, metric, iterations, seed), a two-output search, a GPU-only fit | the fit options (C21), the search as a two-output method (section 2.6), devices ["gpu"] (C35) | L | M2 |
+| TargetEncoder prep.json:847 | its fit is two member calls (the categories, then the target program with folds) | a staged two-call fit inside the member | M | M4 |
+| LabelEncoder prep.json:1241, LabelBinarizer :1271 | Prep kind 18 takes its per-call mode in `call.value`, its WORDS outputs live in an EncProgram arena no C entry carries, and the fit is y-only (audit-wire-RESULT.md 4b, owed O4) | the mode as an option word; the arena as a member-owned block; the y-only fit (MOJOLEARN_INPUT_NO_X, C32) | M | M4 |
+| LabelPropagation xneighbors.json:574, LabelSpreading :639 | the unlabeled -1 in y: the core's label encoding passes no -1 code; NEW word 13; 14 words against 8 | member_labels keeps -1 (C43 `unlabeled`), the marker as a fit option, words 5 / 12 | M | M5 |
+
+### 2.2 Methods (36)
+
+| method (schema:line) | why | owed work | size | lane |
+|---|---|---|---|---|
+| LocalOutlierFactor.fit_predict, .predict xneighbors.json:177, :178 | refused unconditionally: the grammar has no "available when" by parameter (novelty) | grammar C45 `available_when` (a cond on a method) and the reader's refusal in the method's words | S | R1 |
+| NearestNeighbors / KNeighborsClassifier / KNeighborsRegressor .kneighbors neighbors.json:158, :314, :470 | two outputs (distances, indices) | the multi-output call (section 2.6) and the member's two outputs | M | M2 |
+| IVFIndex.search neighbors.json:1076 | two outputs | as kneighbors | M | M2 |
+| SVC.predict_log_proba kernel_svm.json:197 | the per-call words combine log mode, ovo and ties | the member reads its query 4 (svm/kernel_svm_member.mojo:226) | S | M6a |
+| GaussianProcessRegressor.predict_cov, .sample_y, .log_marginal_likelihood gp.json:108-110; GaussianProcessClassifier.latent_mean_and_variance, .log_marginal_likelihood gp.json:229-230 | a second output, method keywords (n_samples, random_state, theta), no X | method keywords on the call (section 2.6), multi-output, X-less calls | M | M6a |
+| GaussianMixture.bic, .aic, .sample mixture.json:222-224 | score words 1 / 2 under one query; sample's n_samples and its second output | separate queries for bic / aic; sample's keywords and two outputs | M | M6a |
+| KernelDensity.sample density.json:172 | n_samples and random_state, no X | method keywords, X-less call | S | M6a |
+| ARIMA.forecast, .predict forecast.json:31, :32 | scalar arguments (steps; start, end) and an optional exog (SCHEMA_READER_SPEC.md Q4) | method keywords carry the scalars (section 2.6); the member's MEMBER_PREDICT_SPAN form | M | M6b |
+| predict(h) of AutoTheta, Theta, OptimizedTheta, DynamicTheta, DynamicOptimizedTheta, ETS, DampedETS forecast_seq.json:30, :61, :92, :123, :154, :185, :214 | the scalar h, no X | method keywords, X-less call | M | M6b |
+| partial_fit of GaussianNB, MultinomialNB, BernoulliNB, ComplementNB, CategoricalNB naive_bayes.json:53, :122, :201, :275, :358 | `classes=` has no C form | MOJOLEARN_INPUT_CLASSES (ABI 8) carried by the call: the member keeps the class table from the first call | M | M6c |
+| MLPClassifier.partial_fit mlp.json:864; LSTMClassifier, GRUClassifier, RNNClassifier .partial_fit sequence.json:118, :246, :374 | `classes=` (and positional arrays P25) | as NB | M | M6c |
+| MiniBatchKMeans.partial_fit xcluster.json:177 | the stream state and nine step words | the core keeps the stream state in the member | M | M6c |
+| LatentDirichletAllocation.partial_fit xdecomp.json:997 | 19 per-call words from the fitted state | the member reads them itself | M | M6c |
+
+### 2.3 Attributes (26)
+
+| attribute (schema:line) | why | owed work | size | lane |
+|---|---|---|---|---|
+| UMAP input_copied_ manifold.json:148 | a Python door record (whether the door copied X) | answered by the core as a constant False on the C path (C26 constant) | S | M7 |
+| UMAP graph_ manifold.json:149 | a CSR tuple of three arrays | the list / tuple attribute form (section 2.6) | M | M7 |
+| HDBSCAN labels_, core_distances_, probabilities_ hdbscan.json:178-180 | fit output buffers | with HDBSCAN (2.1) | M | M3 |
+| LogisticRegressionCV Cs_ xlinear.json:487 | derived from the schema words 7.. | core/xlinear_schema.mojo `xlinear_cs_grid` as an attribute hook | S | M7 |
+| MLPRegressor / MLPClassifier coefs_, intercepts_, n_layers_, out_activation_ mlp.json:436-439, :876-879 | lists of per-layer arrays; a name | list attribute form; text attribute form | M | M7 |
+| CategoricalNB category_count_, feature_log_prob_ naive_bayes.json:369-370 | lists of per-feature arrays | list attribute form | M | M7 |
+| GaussianProcessClassifier log_marginal_likelihood_value_ gp.json:237 | a mean over a block column | an attribute hook | S | M7 |
+| model_ of AutoTheta, Theta, OptimizedTheta, DynamicTheta, DynamicOptimizedTheta forecast_seq.json:34, :65, :96, :127, :158 | names (STM, OTM, DSTM, DOTM) per series | text attribute form | S | M7 |
+| fit_loop_ of NMF, FastICA, FactorAnalysis, AlternatingLeastSquares xdecomp.json:148, :338, :402, :1343 | a tuple (iterations, milliseconds) measured by the Python door | the member measures and exports it, as cfix-g did for MLP / CNN / sequence (sequence/fit_loop_words.mojo) | S | M7 |
+
+Not marked in the schema but owed (audit-wire-RESULT.md section 5, 4a, F11): every shape attribute of an IMPORTED
+state of the kept-shape families (O3, M7); UMAP fit with a categorical target (core/manifold_member.mojo `_target`:
+the C door does not code y, M10); FastICA `fun_args={'alpha': a}` (a dict, xdecomp.json word 5 fixed, M10);
+Gaussian / Sparse random projection `inverse_transform` without `compute_inverse_components` (refused on Python and
+C; scikit-learn computes the pseudo-inverse: a gap against the reference on both adapters, M10); the C digest is not
+`digest_` (O2, M9).
+
+### 2.4 Refused values (38)
+
+| parameter (schema:line) | value refused on C | owed work | size | lane |
+|---|---|---|---|---|
+| DecisionTreeClassifier / DecisionTreeRegressor splitter tree.json:139, :618 | 'random' | the random-splitter kind on the C route | M | M8a |
+| class_weight of DecisionTreeClassifier tree.json:255, RandomForestClassifier forest.json:256, ExtraTreesClassifier extra_trees.json:205 | 'balanced' | the weights in core (core/class_weight_plan.mojo `class_weight_rows_plan`, already used by the META member: core/ensemble_member.mojo:260) | S | M8a |
+| SVC / SVR kernel kernel_svm.json:31, :238 | 'tanimoto', 'minmax' | the fingerprint kernels on the member route | M | M8a |
+| NMF init xdecomp.json:99 | 'custom' (W, H given to fit) | W and H as fit keyword arrays (ABI 6 keywords, ARRAY kind) | M | M8a |
+| UMAP metric manifold.json:76 | 'precomputed' (a sparse graph as X) | a sparse X input form (section 2.6) | M | M8a |
+| GaussianMixture n_init mixture.json:27, warm_start :37, covariance_type :48, init_params :67 | n_init != 1, True, not 'full', 'k-means++' / 'random_from_data' | the option route as a member kind | M | M8b |
+| GaussianProcessRegressor / Classifier kernel gp.json:34, :152 | any kernel object | a kernel value grammar (the six GPK classes as a nested value: section 3.4 "spec") | L | M8c |
+| output of LSTM / GRU / RNN Regressor and Classifier sequence.json:19, :82, :147, :210, :275, :338 | 'sequence' | a rank-3 output | M | M8d |
+| optimizer_options sequence.json:48, :111, :176, :239, :304, :367 | anything but None | a dict value (C5 DICT exists) read by the member | M | M8d |
+| lr_schedule sequence.json:49, :112, :177, :240, :305, :368 | a schedule object | a schedule value (StepLR, ExponentialLR, OneCycleLR, ConstantLR, WarmupLinearLR, WarmupCosineLR as specification values: section 5) | M | M8d (after NN1) |
+| class_weight of LSTMClassifier, GRUClassifier, RNNClassifier sequence.json:96, :224, :352 | anything but None | as the trees | S | M8d |
+| SVGP inducing_points xneighbors.json:801 | an array | the aux slot (2.5) | S | M8b |
+| MeanShift seeds xcluster.json:374 | an array | the aux slot (2.5) | S | M8b |
+
+### 2.5 Array parameters lent as an auxiliary buffer (9)
+
+MiniBatchKMeans init=<array> xcluster.json:34, MeanShift seeds :374, AffinityPropagation preference=<array> :728,
+BayesianGaussianMixture mean_prior :902, covariance_prior :913, GaussianMixture weights_init mixture.json:167,
+means_init :178, precisions_init :188, SVGP inducing_points xneighbors.json:801. Refused at construction by
+core/member_host_door.mojo:1054-1056 ("reads as an auxiliary buffer, which the C path does not lend yet"). Owed: the
+named state keeps the array (a copy owned by the state, made once at construction) and lends it in the MemberCall aux
+slot at FIT (the slot the Python door fills). One function in core/member_host_door.mojo (`_fit_steps` :368) plus each
+member's check that the aux slot is filled. Size M, lane M8b.
+
+### 2.6 The call forms these need (they belong to ABI 9, section 7 W1; specified here so member lanes write against them)
+
+| form | today | ABI 9 |
+|---|---|---|
+| method keywords on a call (return_std, h, steps, start, end, n_samples, random_state, theta, query params) | fit has keywords (capi/mojolearn_core.h:436-438); call has none (:456-461) | `mojolearn_member_call_named` = mojolearn_member_call plus `n_keywords, keywords, kinds, numbers, integers, texts, tuples, handles` (as member_fit), checked by the schema's method `params` (C24); scalars travel as INT / FLOAT values, never as fake X |
+| several outputs (kneighbors, search, predict(return_std=True), sample) | one dst (:460) | `n_dst, dsts, dst_rows, dst_cols, dst_dtypes` arrays on mojolearn_member_call_named; `mojolearn_estimator_method` gains `*n_outputs`, and `mojolearn_estimator_method_output(estimator, method, k, name_buf, cap, *dtype, *rank)` describes output k |
+| X-less calls (sample, log_marginal_likelihood, predict(h)) | MOJOLEARN_INPUT_NO_X is fit-only (:345) | NO_X allowed on any method; x NULL, rows from the keywords |
+| ragged outputs (radius_neighbors, graph_ CSR) | none | a RESULT handle: the core owns the arrays; `mojolearn_result_get(result, name, ...)` copies one out (the shape is known only after the call); `mojolearn_result_free` |
+| list / tuple / text attributes (coefs_, category_count_, graph_, model_) | rank 0-2 numeric only (:574-587) | `mojolearn_estimator_attribute_info` answers `*items` (-1: not a list); `mojolearn_estimator_attribute_item(estimator, state, attribute, item, dst, ...)`; MOJOLEARN_DTYPE_TEXT 5: UTF-8 values separated by NUL |
+| sparse X (UMAP precomputed, a CSR input anywhere scikit-learn takes one) | dense only | a CSR triple (indptr, indices, data) as X with MOJOLEARN_INPUT_SPARSE; members that take it say so in the manifest |
+| rank-3 output (sequence output='sequence') | rank 3 input only (MOJOLEARN_X_STEPS) | an output's rank 3 as (rows, steps * cols) with the steps in `mojolearn_member_outputs` |
+
+---------------------------------------------------------------------------------------------------------------------
+
+## 3. META-ESTIMATORS
+
+### 3.1 What exists (28 META names; 44 functions that take estimators)
+
+| what | file:line |
+|---|---|
+| ONE member family, ENSEMBLE (39), with 17 kinds: vote 0 / 1, stack 2 / 3, OVR 4, calibrated 5, bagging 6 / 7, AdaBoost 8 / 9, search 10 / 11, multi-output 12 / 13, RFE 14 / 15, IterativeImputer 16 | core/ensemble_member.mojo:314-343; entry `ensemble_member_v2` :6877 |
+| a META state OWNS its nested states; each nested member is an ordinary member of any family (a nested META included), with its own `MemberPlan`; NEW copies the nested plans into the state | core/ensemble_member.mojo:11-21 |
+| the nested plans cannot travel as Float64 words, so the Python UNPACK MINTS them into the process-wide META PLAN STORE and passes the store handle as NEW word 1 | core/ensemble_member.mojo:14-28; `meta_plan_mint` :662, `meta_plan_mint_with` :671 |
+| what else the store holds, each filled by the Python door from the images it loaded: split specs, the metric routes, the metric kernels, the search's label table and its cluster-metric entry, the RFE rounds' program plan and its hops | `meta_plan_split` :718, `meta_plan_metric` :733, `meta_plan_metric_other` :746, `meta_plan_metric_kernels` :761, `meta_plan_search_labels` :780, `meta_plan_search_x_refusal` :797, `meta_plan_rfe` :815, `meta_plan_leaf_importances` :839 |
+| glue read from a Python-published table: the trees glue entry is resolved by name from the x_trees image the Python package published (`xt_ref`), the note of lane CFIX-C | core/ensemble_member.mojo:1746, :1828 (`slot[].glue = xt_ref(TreesEntryKey(...))`); xtrees/glue_calls.mojo:58 |
+| the bodies, Python-free: the search run, the RFE rounds, the IterativeImputer run, the member sets | core/msel_search_run.mojo:1-30, core/prep_select_run.mojo (`rfe_fit_run`), core/meta_iterimp_run.mojo, core/member_set_run.mojo |
+| the admission, in Python only: per kind, the words read from the Python objects | bindings/member_ensemble_boundary_door.mojo (7,077 lines): `ensemble_member_admit` :615, `_admit_one` :811, `_admit_nested` :410, `_admit_unit` :2044, `_admit_ada` :2700, `_search_prepare` :3066, `_search_candidates` :3048, `_scoring_many` :3104; RFE bindings/member_rfe_boundary_door.mojo; IterativeImputer bindings/prep_iterimp_native_door.mojo |
+| a nested estimator the native member cannot serve makes the admission answer False and the Python meta-estimator runs its own door path ("the caller takes its own path") | bindings/member_ensemble_boundary_door.mojo:410-492 (`_admit_nested` returns False), core/ensemble_member.mojo:52-55 |
+| SEARCH (40) and PIPELINE (41): placeholders, no member entry | bindings/member_search_boundary_door.mojo:16-32, bindings/member_pipeline_boundary_door.mojo:1-32; core/member_families.mojo:73-74 |
+| no public Pipeline, ColumnTransformer, FeatureUnion, TransformedTargetRegressor, OneVsOneClassifier, ClassifierChain or SelfTrainingClassifier class | rg `class (Pipeline|ColumnTransformer|...)` over bindings/mojolearn: no match |
+| the C library routes no ENSEMBLE / SEARCH / PIPELINE family | capi/mojolearn_core.h:258-261; cfix-shared-RESULT.md row 7b |
+
+### 3.2 What C lacks, item by item
+
+1. A way to NAME a nested estimator in the C ABI (3.3).
+2. A Python-free ADMISSION: the kind words, the nested plans and the plan-store fields built from the schema's finals
+   instead of Python objects (new core/meta_admit.mojo; 3.5).
+3. The ENSEMBLE ROUTE ROW naming every glue entry from the library's compiled-in tables (3.4), and the two `xt_ref`
+   reads replaced by the plan's glue (as lane CFIX-C did for DART: gbdt/dart_member.mojo `_fit` passes
+   `route.second`, cfix-c-RESULT.md:14).
+4. No second path in C: every configuration the Python surface accepts is SERVED by the member or REFUSED in the
+   Python class's words. Which configurations fall back to the Python door today is NOT established by reading (it
+   needs a run that logs each `_admit_nested` False); the META lanes' first item is that list.
+5. Schemas: core/schema/ensemble.json (the 16 Ensemble META classes) with the grammar of 3.3.
+
+### 3.3 How a C caller names a nested estimator: a STATE HANDLE (chosen)
+
+| | a state handle (chosen) | a nested (name, params) tree |
+|---|---|---|
+| scikit-learn's meaning | the meta-estimator holds estimator OBJECTS and clones them at fit; every language adapter already holds each estimator as a handle | the adapter must serialize each object into a tree |
+| prefit models (CalibratedClassifierCV's base fitted beforehand, the conformal estimators' `prefit=True` (_conformal_estimators.py:112), TreeExplainer / KernelExplainer of a FITTED model) | a fitted handle carries its fitted state | a tree cannot carry fitted state |
+| validation | the handle was made by `mojolearn_estimator_new_named`: its construct-stage checks already ran, and its finals are kept (the named record) | every nested value is re-read and re-checked, recursively |
+| nested META (a Stacking inside a search, RFE over a search: the Python work-list, :431-453) | a META handle is one more handle: no recursion in the ABI | a recursive encoding in flat C arrays (parent indices) |
+| the ABI | one value kind, one int64 vector argument | a recursive value grammar in every adapter |
+| `estimator__C` in a search grid, set_params | the core clones the record with overrides | the same, in the tree |
+
+Rules of the handle form:
+- The META CLONES the nested handle's unfitted specification (family, kind, finals) when it is constructed; the
+  caller may free its handle at once. A parameter whose schema says `"fitted": "prefit"` (or a cond such as
+  `cv == 'prefit'`) COPIES the fitted blocks instead (EXPORT by index into a new state of the same library, IMPORT
+  DONE), once per construction: never per call (Care).
+- A handle of another library (another column or mode) is not in this library's state table: refused by the
+  generation check (core/member_state_table.mojo:117 `member_state_at`) in its words, never read.
+- The META's route is the library's column and mode; each nested clone is minted by the same library's route
+  (core/member_route_resolve.mojo), so a nested estimator runs where its META runs; the nested handle's own `device`
+  / `numeric_mode` were already admitted at its construction against this library (capi/mojolearn_core.h:72-79).
+  The kind of each nested member is its schema estimator's kind; its capability mask is asked once at construction
+  (as the door does, bindings/member_ensemble_boundary_door.mojo:484).
+
+The ABI change (ABI 9, one bump with section 2.6 and section 4):
+
+```
+#define MOJOLEARN_VALUE_ESTIMATOR 8        /* integers[i]: a state handle of this library (0 is refused; None is NONE) */
+#define MOJOLEARN_VALUE_ESTIMATOR_LIST 9   /* integers[i]: n; handles[i]: n handles (int64; -1 'drop', -2 'passthrough');
+                                              texts[i]: the n names joined by "\x1f", NULL for an unnamed list */
+/* handles: a new argument after `tuples` of mojolearn_estimator_new_named, mojolearn_member_fit (keywords),
+   mojolearn_member_call_named and mojolearn_function_call: const int64_t *const *handles (NULL when no value
+   needs it). A handle is 64 bits ((generation << 32) | (slot + 1), core/member_state_table.mojo:11), so it
+   cannot travel in `numbers` or `tuples` (doubles). */
+int64_t mojolearn_estimator_set_params(int64_t state, int64_t n, const char *const *keys, const int64_t *kinds,
+        const double *numbers, const int64_t *integers, const char *const *texts, const double *const *tuples,
+        const int64_t *const *handles);    /* scikit-learn's set_params, `a__b` keys reach a nested estimator */
+int64_t mojolearn_estimator_get_param(int64_t state, const char *key, int64_t *kind, double *number,
+        int64_t *integer, char *text_buf, int64_t text_cap, int64_t *handle);   /* get_params, one key */
+int64_t mojolearn_estimator_grid(int64_t state, int64_t grid, const char *key, int64_t n, const int64_t *kinds,
+        const double *numbers, const int64_t *integers, const char *const *texts, const double *const *tuples,
+        const int64_t *handles);           /* one entry of param_grid / param_distributions: `grid` is the
+                                              dict's index in a list of dicts; n candidate values of `key` */
+```
+
+`param_grid` is flat by construction: the adapter calls `mojolearn_estimator_grid` once per (dict, key) before the
+fit; the core expands the candidates in scikit-learn's ParameterGrid order (core/msel_parameter_grid_run.mojo) and
+checks each candidate through the nested schema (the search's construct-stage refusal is then raised by the grid
+call). `param_distributions` values that are scipy.stats distributions have no C form: whether Mojolearn accepts them
+today was not established by reading (Q6).
+
+The schema grammar addition (READER and GEN, the C45-C50 of section 7 R1 / R2):
+
+| key | value | meaning |
+|---|---|---|
+| `"type": "estimator"` | with `roles` (list of role words), `needs` (capability names: predict_proba, decision_function, sample_weight, ...), `default_estimator` ({"name", "params"} used for None), `fitted` ("clone" default / "prefit") and `prefit_when` (a cond) | an ESTIMATOR value; refusals by role / need in the Python class's words |
+| `"type": "estimator_list"` | `named` (bool), `allow` (["drop", "passthrough"]), `roles`, `needs` | an ESTIMATOR_LIST value |
+| `"type": "param_grid"` | `distributions` (bool) | filled by `mojolearn_estimator_grid`; given in new_named it is refused with the text "pass param_grid through mojolearn_estimator_grid" |
+| `"type": "scorer"` | `multi` (bool) | TEXT (a name of get_scorer_names), a NUMBERS-free list of names (multi-metric) or a DICT of name -> name; a callable is refused (the core makes no call into a language: AGENTS.md:214-216) |
+| `"type": "cv"` | | INT, NONE, ESTIMATOR (a splitter handle: the 15 splitter classes become schema estimators of a new SPLIT family with the method `split`), or explicit folds through `mojolearn_estimator_folds(state, k, train, n_train, test, n_test)` |
+| `"type": "program"` | | a captured ops program (section 5.3): TEXT path or a PROGRAM handle |
+
+Generator and adapter consequences: the manifest gains the value kinds and per-param `roles` / `needs`; each
+template maps the language's estimator object to its handle (R: the external pointer's handle; Rust / C++: the
+owning wrapper's handle; Julia / Go: the struct's handle field) and a list of (name, estimator) pairs to an
+ESTIMATOR_LIST; `clone` / `get_params` / `set_params` of every language are the two new calls; a grid is a loop of
+`mojolearn_estimator_grid` calls in the adapter's `__init__`-equivalent.
+
+### 3.4 The ENSEMBLE route row (no Python-published table)
+
+New file core/member_route_rows_meta.mojo, `meta_route_serves(family)` / `meta_route(family, device, mode, vendor)`
+with the pass 2 signature (fam2-common.md:58-63), naming per column the entries the store fields need:
+
+| store field (core/ensemble_member.mojo) | CPU column | GPU column |
+|---|---|---|
+| trees glue (:1746, :1828 `xt_ref`) | xtrees/glue_runs.mojo:2116 `x_trees_glue_v1` (as `route.second`) | the same entry of the GPU image (its device name: not established) |
+| metric route `meta_plan_metric` :733 | x_metrics/descriptor_host.mojo:15 `metrics_program_host_v1` | x_metrics/descriptor_device.mojo:19 `metrics_program_device_v1` |
+| search labels' cluster entry :780 | metrics/host/cluster_entry_host.mojo:189 | metrics/cluster_entry_device.mojo:248 |
+| RFE program plan :815 | the Prep member's x_prep transport x_prep/transport_host.mojo:18 | x_prep/transport_device.mojo:67 |
+| splits :718 | core/msel_helpers_host.mojo:294 | core/msel_helpers_device.mojo:498 |
+| nested plans | `member_route(nested family, device, mode, vendor)` for each nested clone (core/member_route_resolve.mojo) | the same |
+
+### 3.5 The admission without Python (new core/meta_admit.mojo), per kind
+
+Each row reproduces, from the schema finals and the nested handles, what the Python function in the last column reads
+from Python objects; the words and their order are that function's (the member decodes them unchanged).
+
+| kind | words (core/ensemble_member.mojo) | Python admission it replaces (bindings/member_ensemble_boundary_door.mojo) |
+|---|---|---|
+| vote 0 / 1, stack 2 / 3 | NEW words :23-28; vote weights, stack kinds, nested masks in the store | `_admit_one` :811, `_stack_method` :297, `_meta_children` :565, `_admit_outputs` :751 |
+| OVR 4 | `META_OVR_*` :367-368 | `_admit_unit` :2044 |
+| calibrated 5 | `META_CAL_*` :376-380 | `_admit_unit`, `_cal_base` :2032, `_admit_cal_base` :373 |
+| bagging 6 / 7 | `META_BAG_*` :388-402 (with the batched route: a second plan, a measured winner kept as it is, :139-149) | `_admit_unit`, `_may_be_batched` :1846, `_bag_template` :1887, `_batched_forest` :1905 |
+| AdaBoost 8 / 9 | `META_ADA_*` :411-424 | `_admit_ada` :2700, `_ada_base` :2681, `_ada_template` :2693, `_ada_switches` :2659 |
+| search 10 / 11 | `META_SEARCH_*` :431-459, `META_BLOCK_FOLDS` :463 | `_search_prepare` :3066, `_search_candidates` :3048, `_search_seed_word` :2997, `_scoring_many` :3104, `_split_cv` :1039, `_user_folds` :1128 |
+| multi-output 12 / 13 | `META_MULTI_WORDS` :465 | the `_multi` admission (:240 and its callers) |
+| RFE 14 / 15 | `META_RFE_*` :473-487 | bindings/member_rfe_boundary_door.mojo `rfe_base_admit` |
+| IterativeImputer 16 | core/meta_iterimp_run.mojo | bindings/prep_iterimp_native_door.mojo |
+| class_weight tables of nested leaves | `META_CW_*` :502-508 | `member_cw_fill` (called at :480) |
+
+### 3.6 Functions that take estimators (44: section 4 serves them with the ESTIMATOR value)
+
+cross_val_score, model_selection.cross_validate, .cross_val_predict, .validation_curve, .learning_curve,
+.permutation_test_score (6; core/msel_search_run.mojo's units over a candidate of one); compute_propensity_score
+(`p_model`, causal.py:179); digest (any fitted object, _mode.py:676: for a handle, `mojolearn_member_digest`); the 36
+multi-GPU functions that take an estimator: parallel_classical (19 of 22: all but bootstrap, permutation_test,
+monte_carlo_integrate, parallel_classical.py:381-424), parallel_ensemble (6), parallel_forecasting (4),
+parallel_gaussian_process (2), parallel_graph (2), parallel_preprocessing (2), parallel_model_selection.cross_val_score
+(1).
+
+### 3.7 META names outside the Ensemble family (12)
+
+| names | nested estimators | core today | C design |
+|---|---|---|---|
+| conformal.SplitConformalRegressor, SplitConformalClassifier, CrossConformalRegressor, ConformalizedQuantileRegressor | `estimator` (any regressor / classifier; `prefit`) | the conformity scores on conformal/ (conformal/native_entry.mojo:15, conformal/run.mojo:158); the wrapped estimator's fit and predict through its own door (bindings/conformal_estimator_door.mojo) | a CONFORMAL member family (section 5) whose NEW takes an ESTIMATOR value, admitted by the meta_admit helpers; prefit copies the fitted blocks |
+| IPWEstimator, DRLearner, SLearner, TLearner, XLearner | Mojolearn's own LogisticRegression, LinearRegression, Ridge (causal.py:5-8, :321, :458, :805, :893) | the nuisance fits called natively inside one causal call (causal.py:5-8) | a CAUSAL member family; ESTIMATOR values restricted by `roles` to those classes (as the docstrings state) |
+| TreeExplainer, KernelExplainer, PermutationExplainer | a FITTED model (_trees_explainers.py:160, :314, :402) | KernelExplainer / PermutationExplainer call the model's member; TreeExplainer reads the tree model (bindings/trees_explainer_native_door.mojo) | an EXPLAIN member family; `fitted: prefit` (the explainer borrows a COPY of the fitted state) |
+
+---------------------------------------------------------------------------------------------------------------------
+
+<!-- PART8 -->
