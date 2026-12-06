@@ -3363,6 +3363,25 @@ def manifest_reading(p):
     return out
 
 
+def positional_order(m, inputs):
+    """The method's POSITIONAL arguments in Python's order (lane P3-W1B; the C++ audit found KMeans.fit(X,
+    sample_weight) generated with sample_weight second, where Python's is fit(X, y=None, sample_weight=None),
+    bindings/mojolearn/cluster.py:256). Rule zero, scikit-learn's method convention over the schema's inputs: X first;
+    then y: a fit (fit, fit_predict, fit_transform), partial_fit or score always has y second, and when the schema
+    lists no y it is Python's ignored y=None (named here; an adapter passes nothing for it); then partial_fit's
+    `classes`; then every other input in the schema's order. A method without X keeps the schema's order. Generated
+    wrappers take their positional arguments in this order."""
+    names = [i["name"] for i in inputs]
+    if "X" not in names:
+        return names
+    head = ["X"]
+    if m["op"] in ("FIT", "PARTIAL_FIT", "SCORE") or "y" in names:
+        head.append("y")
+    if "classes" in names:
+        head.append("classes")
+    return head + [n for n in names if n not in head]
+
+
 def manifest_method(m):
     inputs = [manifest_input(spec) for spec in m["inputs"]]
     if "outputs" in m and "output" not in m:
@@ -3379,7 +3398,8 @@ def manifest_method(m):
         output = {"form": "rows" if found.group(2) else "scalar", "dtype": found.group(1),
                   "shape": ("[%s]" % found.group(2)) if found.group(2) else None}
     output["role"] = m.get("role", "values")
-    out = {"name": m["name"], "op": m["op"], "fit_output": m.get("fit_output"), "inputs": inputs, "output": output}
+    out = {"name": m["name"], "op": m["op"], "fit_output": m.get("fit_output"), "inputs": inputs, "output": output,
+           "positional": positional_order(m, inputs)}
     if "query" in m:
         out["query"] = m["query"]
     if m.get("score", "member") != "member":
