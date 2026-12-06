@@ -1536,18 +1536,51 @@ func (m *Model) readWarnings(state C.int64_t) error {
 		if err != nil {
 			return err
 		}
-		w := Warning{Category: "Warning", Text: string(buf[:length])}
-		switch category {
-		case C.MOJOLEARN_NOTICE_CATEGORY_USER:
-			w.Category = "UserWarning"
-		case C.MOJOLEARN_NOTICE_CATEGORY_RUNTIME:
-			w.Category = "RuntimeWarning"
-		case C.MOJOLEARN_NOTICE_CATEGORY_UNDEFINED_METRIC:
-			w.Category = "UndefinedMetricWarning"
-		}
-		m.warnings = append(m.warnings, w)
+		m.warnings = append(m.warnings, Warning{Category: categoryName(category), Text: string(buf[:length])})
 	}
 	return nil
+}
+
+// categoryName is a notice category's Python class word (MOJOLEARN_NOTICE_CATEGORY_*).
+func categoryName(category C.int64_t) string {
+	switch category {
+	case C.MOJOLEARN_NOTICE_CATEGORY_USER:
+		return "UserWarning"
+	case C.MOJOLEARN_NOTICE_CATEGORY_RUNTIME:
+		return "RuntimeWarning"
+	case C.MOJOLEARN_NOTICE_CATEGORY_UNDEFINED_METRIC:
+		return "UndefinedMetricWarning"
+	}
+	return "Warning"
+}
+
+// resultNotices are the warnings a RESULT carries (ABI 11, mojolearn_result_notice: a function call's or a method's,
+// in the order Python raises them): notice 0, 1, ... until *category is -1. One call when there are none (the past-the-
+// end answer); two per warning (its length, then its text). A RESULT read takes no lock.
+func resultNotices(result C.int64_t) ([]Warning, error) {
+	var out []Warning
+	// driver-loop: over the RESULT's warnings (none to a few)
+	for i := C.int64_t(0); ; i++ {
+		var category, length C.int64_t
+		err := ccall("result_notice", func() C.int64_t {
+			return C.mojolearn_result_notice(result, i, &category, nil, 0, &length)
+		})
+		if err != nil {
+			return nil, err
+		}
+		if category < 0 {
+			return out, nil
+		}
+		buf := make([]byte, int(length)+1)
+		err = ccall("result_notice", func() C.int64_t {
+			return C.mojolearn_result_notice(result, i, &category, (*C.char)(unsafe.Pointer(&buf[0])),
+				C.int64_t(len(buf)), &length)
+		})
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, Warning{Category: categoryName(category), Text: string(buf[:length])})
+	}
 }
 
 // splitCall sorts a method's options into its sample weights and its keywords.
@@ -1919,7 +1952,27 @@ func (m *Model) callResult(md *methodInfo, x, y Array, opts []CallOption) (Outpu
 		return Outputs{}, nil
 	}
 	defer C.mojolearn_result_free(result)
-	return resultOutputs(result, nil)
+	out, err := resultOutputs(result, nil)
+	if err != nil {
+		return nil, err
+	}
+	return withNotices(out, result, m)
+}
+
+// withNotices appends the RESULT's warnings to out (one entry, Outputs.Warnings reads it) and, for a method's RESULT
+// (m not nil), keeps them as the model's last warnings (Model.Warnings), as Python raises them at that call.
+func withNotices(out Outputs, result C.int64_t, m *Model) (Outputs, error) {
+	ws, err := resultNotices(result)
+	if err != nil {
+		return nil, err
+	}
+	if len(ws) == 0 {
+		return out, nil
+	}
+	if m != nil {
+		m.warnings = ws
+	}
+	return append(out, Output{Absent: true, Warnings: ws}), nil
 }
 
 // callTuple runs a method of call form "result" whose outputs Python returns as a TUPLE (ABI 11: several outputs, as
@@ -1947,6 +2000,14 @@ func (m *Model) callTuple(md *methodInfo, x, y Array, opts []CallOption) ([]Arra
 	present, err := resultNames(result)
 	if err != nil {
 		return nil, err
+	}
+	// the RESULT's warnings (ABI 11) kept as the model's last (Model.Warnings): a tuple has no place for them
+	ws, err := resultNotices(result)
+	if err != nil {
+		return nil, err
+	}
+	if len(ws) > 0 {
+		m.warnings = ws
 	}
 	cnames := md.outputNames()
 	// driver-loop: over the method's outputs (one to a few)
@@ -3233,10 +3294,23 @@ type Output struct {
 	Scalar float64
 	Array  Array
 	Absent bool
+	// Warnings: set only on the one entry (Name "", Absent) that carries the call's warnings (Outputs.Warnings)
+	Warnings []Warning
 }
 
-// Outputs are a function's visible outputs, in the order the function documents them.
+// Outputs are a function's visible outputs, in the order the function documents them, then, when the call raised
+// warnings (ABI 11: a RESULT's notices), one entry holding them.
 type Outputs []Output
+
+// Warnings returns the warnings the call raised, in the order Python raises them (none: nil).
+func (o Outputs) Warnings() []Warning {
+	for _, x := range o {
+		if x.Warnings != nil {
+			return x.Warnings
+		}
+	}
+	return nil
+}
 
 // Get returns the output named name.
 func (o Outputs) Get(name string) (Output, bool) {
@@ -3565,6 +3639,10 @@ func (f *function) call(arrays []fnArray, opts []Option) (Outputs, error) {
 			return nil, err
 		}
 		out = append(out, more...)
+	}
+	if result != 0 {
+		// the function's warnings (ABI 11, THE ONE LIST row 2: on its RESULT)
+		return withNotices(out, result, nil)
 	}
 	return out, nil
 }
