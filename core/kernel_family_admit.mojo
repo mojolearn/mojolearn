@@ -45,6 +45,11 @@ from core.host_finite_scan import host_all_finite_f32
 from core.admitted_refusals import admitted_finite_refuse
 from core.admitted_ids import admitted_codes_in_range
 from core.admitted_weights import admitted_weight_status, WEIGHTS_NONFINITE, WEIGHTS_NEGATIVE, WEIGHTS_ALL_ZERO
+from neighbors.fp_run import fp_shape_check, fp_admit_run, FpRows
+from x_neighbors.fp_cells import FP_TANIMOTO, FP_MINMAX
+from core.member_abi import MemberPlan
+from core.neighbors_native_driver import XnDriver
+from core.device_work_lock import DeviceWorkHold
 
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
 comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
@@ -88,9 +93,11 @@ def _finite_f32(view: MemberMatrix) -> Bool:
     return host_all_finite_f32(_F32P(unsafe_from_address=view.data), view.rows * view.cols)
 
 
-def kernel_svm_admit_fit(kind: Int, x: MemberMatrix, y: MemberMatrix, classes: Int, est: String) raises:
+def kernel_svm_admit_fit(kind: Int, x: MemberMatrix, y: MemberMatrix, classes: Int, est: String,
+                         scan_x: Bool = True) raises:
     """A KernelSvm fit's y and X, in `ksvm_public_fit`'s order (module note): SVC its rows (and the C path's codes
-    in range), SVR its finite test and rows; then X's host scan."""
+    in range), SVR its finite test and rows; then X's host scan (`scan_x` False: a fingerprint fit, whose rows the
+    member admits; lane M-SVM)."""
     var n = x.rows
     if kind == KERNEL_SVM_SVC:
         if y.given() and y.rows != n:
@@ -104,7 +111,7 @@ def kernel_svm_admit_fit(kind: Int, x: MemberMatrix, y: MemberMatrix, classes: I
             raise Error("Input y contains NaN or infinity (SVR).")
         if y.given() and y.rows != n:
             raise Error("mojolearn SVR: y has " + String(y.rows) + " entries, X has " + String(n) + " rows")
-    if not _finite_f32(x):
+    if scan_x and not _finite_f32(x):
         admitted_finite_refuse(1, est)
 
 
@@ -142,10 +149,82 @@ def kernel_family_host_admit(family: Int, kind: Int, operation: Int, x: MemberMa
                              classes: Int, est: String) raises:
     """`member_host_admit` for families 6 and 7 (module note). A fit: the family's y and X checks; any other
     operation of KernelSvm: X's host scan (KernelRidge's member tests its queries itself)."""
+    kernel_family_host_admit_x(family, kind, operation, x, y, classes, est, False)
+
+
+def kernel_family_host_admit_x(family: Int, kind: Int, operation: Int, x: MemberMatrix, y: MemberMatrix,
+                               classes: Int, est: String, x_tested_by_member: Bool) raises:
+    """`kernel_family_host_admit` with `x_tested_by_member` (lane M-SVM): True when X's finite scan is not the
+    door's here (a fingerprint-kernel SVC / SVR, `kernel_svm_fingerprint`: X is fingerprint rows, admitted by the
+    member as the Python door admits them, the MinMax counts' own words), so a fit makes the y checks only. False:
+    `kernel_family_host_admit`, unchanged. (A KernelSvm QUERY with its X tested elsewhere is skipped whole by the
+    caller, core/member_host_surface.mojo `member_host_admit`.)"""
     if family == MEMBER_FAMILY_KERNEL_SVM:
         if operation == MEMBER_OP_FIT:
-            kernel_svm_admit_fit(kind, x, y, classes, est)
-        elif not _finite_f32(x):
+            kernel_svm_admit_fit(kind, x, y, classes, est, not x_tested_by_member)
+        elif not x_tested_by_member and not _finite_f32(x):
             admitted_finite_refuse(1, est)
     elif family == MEMBER_FAMILY_KERNEL_RIDGE and operation == MEMBER_OP_FIT:
         kernel_ridge_admit_fit(x, y)
+
+
+#: NEW word 1's fingerprint kernel codes (svm/kernel_svm_member.mojo KSVM_KERNEL_TANIMOTO / KSVM_KERNEL_MINMAX;
+#: core/schema/kernel_svm.json "tanimoto": 5, "minmax": 6), restated here so this admission imports no member.
+comptime KERNEL_SVM_FP_TANIMOTO_CODE = 5
+comptime KERNEL_SVM_FP_MINMAX_CODE = 6
+
+
+def kernel_svm_fingerprint(family: Int, settings: List[Float64]) -> Bool:
+    """Whether a state's NEW words (`settings`, the record's: empty for a state not made by name) name a fingerprint
+    kernel of KernelSvm (lane M-SVM): X is then fingerprint rows, admitted as the Python door admits them
+    (`kernel_svm_fp_admit_shape`; the MinMax counts by the member's `fp_pairs_run`), never scanned as float32
+    features. Two compares per public call of a KernelSvm state; one for any other family."""
+    return kernel_svm_fp_metric(family, settings) >= 0
+
+
+def kernel_svm_fp_admit_shape(x: MemberMatrix, est: String) raises:
+    """The X-shape admission of fingerprint rows, in the Python door's words (bindings/fingerprint_input_unpack.mojo
+    `fp_input` -> neighbors/fp_run.mojo `fp_shape_check`: "ValueError: SVC: X must be a non-empty 2-D array, got
+    shape (n, w)"), in place of the generic empty-X refusal (`member_host_admit_shape`). Once per public call."""
+    fp_shape_check(est, x.rows if x.given() else 0, x.cols if x.given() else 0, "X")
+
+
+#: `call.flags` of a KernelSvm MEMBER_OP_FIT, family-local (read only by svm/kernel_svm_member.mojo `_fit`, and only
+#: from a caller that is not the public adapter): the C fit's MinMax counts were checked by `kernel_svm_fp_admit_fit`
+#: in the door's place and words, so the member makes the Gram matrix without checking them again (one pass, as the
+#: Python door's KSVM_FIT_FP_ADMITTED). The same bit as KernelRidge's KERNEL_RIDGE_Y_TESTED, of another family.
+comptime KERNEL_SVM_FP_ADMITTED = 72057594037927936  # 2^56, family-local (lane audit-p3-m-svm)
+
+
+def kernel_svm_fp_admit_fit(plan: MemberPlan, settings: List[Float64], x: MemberMatrix, est: String) raises -> Int:
+    """THE FIT ADMISSION OF FINGERPRINT ROWS in the Python door's order (lane audit-p3-m-svm;
+    bindings/kernel_svm_member_public_door.mojo `ksvm_public_fit` :806-822): X's shape (`kernel_svm_fp_admit_shape`),
+    then the MinMax counts (`fp_admit_run`: "ValueError: SVR: X must hold finite non-negative counts for the MinMax
+    index") on the route's x_neighbors table (route.fourth, the table the member's Gram matrix runs on), BEFORE the
+    labels, y's rows and the weights; the C path checked the counts in the member, after y (a fit with both faults
+    was refused for y, Python refuses the counts). Returns the FIT flags the caller ORs into the call:
+    KERNEL_SVM_FP_ADMITTED when the counts were checked here (the member then checks nothing again), else 0 (Tanimoto:
+    packed bits need no check; a view the member refuses in its own words; a route without the table). The one table
+    call holds the device-work lock of the state's member entry for its own duration (no device work outside the
+    lock). Once per C fit of a fingerprint SVC / SVR; called only when `kernel_svm_fp_metric` names one."""
+    kernel_svm_fp_admit_shape(x, est)
+    var metric = kernel_svm_fp_metric(plan.family, settings)
+    if metric != FP_MINMAX or not x.dense_host(MEMBER_F32) or not plan.route.has_fourth:
+        return 0
+    var hold = DeviceWorkHold(plan.member.work)
+    fp_admit_run(XnDriver(plan.route.fourth.call), FpRows(x.data, x.data, x.rows, x.rows, x.cols, metric), est)
+    hold.give()
+    return KERNEL_SVM_FP_ADMITTED
+
+
+def kernel_svm_fp_metric(family: Int, settings: List[Float64]) -> Int:
+    """The fingerprint metric word (x_neighbors/fp_cells.mojo FP_TANIMOTO / FP_MINMAX) of a KernelSvm state's NEW
+    words (`settings`), -1 for any other kernel, family or state not made by name. Two compares."""
+    if family != MEMBER_FAMILY_KERNEL_SVM or len(settings) < 2:
+        return -1
+    var code = Int(settings[1])
+    if code == KERNEL_SVM_FP_TANIMOTO_CODE:
+        return FP_TANIMOTO
+    if code == KERNEL_SVM_FP_MINMAX_CODE:
+        return FP_MINMAX
+    return -1

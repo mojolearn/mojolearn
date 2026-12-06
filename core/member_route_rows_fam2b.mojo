@@ -26,8 +26,13 @@ are default-class files compiled for the builder's Metal GPU, bindings/merged_bu
                     is SVR's own entries and, on a GPU route, SVC's lease of its device copies. The door gives a
                     HOST SVC no third; here both kinds get it, as Linear's row gives both kinds both solver slots:
                     a host SVC reads `third` only through `_lease`, which runs only with `second`, a GPU route,
-                    svm/kernel_svm_member.mojo:1158-1160, :474. `fourth`, the fingerprint kernels' x_neighbors
-                    table, is not routed: 'tanimoto' / 'minmax' are c_refused in core/schema/kernel_svm.json.)
+                    svm/kernel_svm_member.mojo:1158-1160, :474.)
+                    fourth xn_native_v1 (XN_OPERATION_COUNT), the host file's on the CPU column and the device
+                    file's on a GPU column (lane M-SVM, pass 3): the fingerprint kernels' x_neighbors table, which
+                    the member reads only for kernel='tanimoto' / 'minmax' (`_xn`: their Gram matrix and each
+                    query's cross-kernel), the table the Python door connects for those kernels
+                    (bindings/kernel_svm_member_public_door.mojo `_ksvm_fp_route`: the estimator's device and mode).
+                    Every other kernel never reads it: one word write per route.
   KERNEL_RIDGE,     entry km_host_v1 (KERNEL_METHOD_OPERATIONS) entry km_native_v1
   KERNEL_APPROX     flags: the table's capability word, operation 14 (bindings/member_kernel_ridge_boundary_door.mojo
                     :100-127, member_kernel_approx_boundary_door.mojo:162-177, `_km_route` /
@@ -79,6 +84,11 @@ from svm.host.svr_native_host import svr_host_native_v1
 from svm.native_descriptor_dispatch import svc_binary_v1
 from svm.svc_native_device import svc_device_native_v1
 from svm.svr_native_device import svr_device_native_v1
+# the fingerprint kernels' x_neighbors table (lane M-SVM): the host and the device files each define `xn_native_v1`,
+# imported here under the names core/member_route_rows_fam2d.mojo gives them
+from x_neighbors.native_descriptor_host import xn_native_v1 as xn_native_host_v1
+from x_neighbors.native_descriptor_device import xn_native_v1 as xn_native_device_v1
+from x_neighbors.descriptor_schema import XN_OPERATION_COUNT
 # KernelRidge, KernelApprox (Nystroem, RBFSampler)
 from kernel_methods.kernel_ridge_member import kernel_ridge_member_v2
 from kernel_methods.kernel_approx_member import kernel_approx_member_v2
@@ -168,6 +178,8 @@ def fam2b_route(family: Int, device: Int, mode: Int, vendor: Int) raises -> Memb
             route.entry = EntryRef(svc_host_v1, entry_ref_word(m, v, SVC_TABLE_COUNT))
             route.third = EntryRef(svr_host_native_v1, entry_ref_word(m, v, SVR_NATIVE_COUNT))
             route.has_third = True
+            route.fourth = EntryRef(xn_native_host_v1, entry_ref_word(m, v, XN_OPERATION_COUNT))
+            route.has_fourth = True
         elif family == MEMBER_FAMILY_KERNEL_RIDGE or family == MEMBER_FAMILY_KERNEL_APPROX:
             route.entry = EntryRef(km_host_v1, entry_ref_word(m, v, KERNEL_METHOD_OPERATIONS))
             route.flags = _metadata(route.entry.call, _KM_OP_CAPABILITIES)
@@ -188,6 +200,8 @@ def fam2b_route(family: Int, device: Int, mode: Int, vendor: Int) raises -> Memb
             route.has_second = True
             route.third = EntryRef(svr_device_native_v1, entry_ref_word(m, v, SVR_NATIVE_COUNT))
             route.has_third = True
+            route.fourth = EntryRef(xn_native_device_v1, entry_ref_word(m, v, XN_OPERATION_COUNT))
+            route.has_fourth = True
         elif family == MEMBER_FAMILY_KERNEL_RIDGE or family == MEMBER_FAMILY_KERNEL_APPROX:
             route.entry = EntryRef(km_native_v1, entry_ref_word(m, v, KERNEL_METHOD_OPERATIONS))
             route.flags = _metadata(route.entry.call, _KM_OP_CAPABILITIES)
