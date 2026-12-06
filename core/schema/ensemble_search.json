@@ -1,0 +1,440 @@
+{
+  "family": "ENSEMBLE",
+  "devices": ["cpu", "gpu"],
+  "modes": ["identical", "fast"],
+  "source": "bindings/mojolearn/model_selection.py _BaseSearch.__init__ :1592, GridSearchCV.__init__ :1848 (estimator, param_grid, *, scoring=None, n_jobs=None, refit=True, cv=None, verbose=0, pre_dispatch='2*n_jobs', error_score=nan, return_train_score=False, device=None), RandomizedSearchCV.__init__ :1915 (estimator, param_distributions, *, n_iter=10, scoring=None, n_jobs=None, refit=True, cv=None, verbose=0, pre_dispatch='2*n_jobs', random_state=None, error_score=nan, return_train_score=False, device=None); the admission every fit runs: bindings/member_ensemble_boundary_door.mojo `_admit_search` :4088 (its C form: core/meta_admit_search.mojo `meta_search_renew`); the PACK: `_search_pack` :6216 (its C form: `meta_search_attribute`, `meta_search_notices`); the member kind: core/ensemble_member.mojo META_SEARCH_CLASSIFIER 10 / META_SEARCH_REGRESSOR 11, `_fit_search`, `_forward_best`",
+  "estimators": [
+    {
+      "name": "GridSearchCV",
+      "kind": 10,
+      "role": "regressor",
+      "python": "bindings/mojolearn/model_selection.py",
+      "doc": "Exhaustive search over a parameter grid by cross-validation.",
+      "note": "lane p3-e1c: the member kind is the search's (10 a classifier base, 11 any other: the admission reads the base's type, as `_admit_search` does); the role word is a placeholder (a search's type is its base's: RESULT doubt 1). Every setting but estimator, param_grid, scoring, cv and device is read by core/meta_admit_search.mojo at fit, where scikit-learn and the Python door read and refuse them (type ignored: the reader takes the value as given). The grid is given after construction with mojolearn_estimator_grid (one call per dict and key; spec 3.3), explicit folds with mojolearn_estimator_folds.",
+      "signature": ["estimator", "param_grid", "*", "scoring", "n_jobs", "refit", "cv", "verbose", "pre_dispatch", "error_score", "return_train_score", "device"],
+      "words": 6,
+      "fixed": {},
+      "params": [
+        {
+          "name": "estimator",
+          "type": "estimator",
+          "required": true,
+          "default": null,
+          "roles": ["transformer", "clusterer", "regressor", "classifier", "outlier_detector", "forecaster"],
+          "role_text": "ValueError: The 'estimator' parameter of {estimator} must be an object implementing 'fit'. Got {nested} instead.",
+          "needs": ["fit"],
+          "need_texts": {"fit": "ValueError: The 'estimator' parameter of {estimator} must be an object implementing 'fit'. Got {nested} instead."},
+          "fitted": "clone",
+          "kind_texts": [
+            "ValueError: The 'estimator' parameter of {estimator} must be an object implementing 'fit'. Got {repr} instead.",
+            "ValueError: The 'estimator' parameter of {estimator} must be an object implementing 'fit'. Got {repr} instead.",
+            "ValueError: The 'estimator' parameter of {estimator} must be an object implementing 'fit'. Got {repr} instead.",
+            "ValueError: The 'estimator' parameter of {estimator} must be an object implementing 'fit'. Got {repr} instead.",
+            ""
+          ],
+          "stage": "construct",
+          "value": "estimator|None",
+          "doc": "The estimator whose parameters are searched: a state made by name (its handle). Each candidate is a clone of it with the candidate's parameters.",
+          "note": "C: the handle is resolved and cloned at construction (spec 3.3; the caller may free it at once); scikit-learn refuses a non-estimator at fit (`_search_base_refusal` :5540), the C path at construction (it holds no object to refuse later). None is taken and refused at fit in those words (core/meta_admit_search.mojo `_estimator_words`)."
+        },
+        {
+          "name": "param_grid",
+          "type": "param_grid",
+          "distributions": false,
+          "default": null,
+          "stage": "fit",
+          "value": "dict|list",
+          "doc": "Parameter names mapped to lists of values, or a list of such dicts. C: one mojolearn_estimator_grid call per (dict index, key) with the key's values."
+        },
+        {
+          "name": "scoring",
+          "type": "scorer",
+          "multi": true,
+          "default": null,
+          "kind_texts": [
+            "TypeError: mojolearn core C API: {estimator}'s scoring is a scorer name, several names joined by chr(31), or None, got {repr}",
+            "TypeError: mojolearn core C API: {estimator}'s scoring is a scorer name, several names joined by chr(31), or None, got {repr}",
+            "TypeError: mojolearn core C API: {estimator}'s scoring is a scorer name, several names joined by chr(31), or None, got {repr}",
+            "",
+            ""
+          ],
+          "stage": "fit",
+          "value": "str|None|estimator",
+          "doc": "A scorer name from get_scorer_names, several names (a multi-metric search; C: one text, the names joined by chr(31), a list of one name ending with chr(31)), or None for the estimator's own score.",
+          "note": "A make_scorer specification (an ESTIMATOR, or a named ESTIMATOR_LIST for a dict) is refused at fit in words (c_pending: lane F8's scorer SPEC; core/meta_admit_search.mojo _SPEC_SCORER_PENDING)."
+        },
+        {
+          "name": "n_jobs",
+          "type": "ignored",
+          "default": null,
+          "kind_texts": ["", "", "", "", ""],
+          "stage": "fit",
+          "value": "int|None",
+          "doc": "The most fits that run at once: None or -1 every core, -k every core but k - 1. The results do not depend on it.",
+          "note": "Read at fit by core/meta_admit_search.mojo (core/meta_admit.mojo `meta_admit_cap`, the door's `_cap_of`); any value is taken, as the Python door takes it."
+        },
+        {
+          "name": "refit",
+          "type": "ignored",
+          "default": true,
+          "kind_texts": ["", "", "", "", ""],
+          "stage": "fit",
+          "value": "bool|str",
+          "doc": "True refits the best candidate on all the data; False does not; with several metrics, the name of the metric that selects the best.",
+          "note": "Read at fit by core/meta_admit_search.mojo `_settings` (a value that is no bool or str: MSEL_REFIT_CALLBACK_WORDS; a multi-metric refit that names no scorer: scikit-learn's words)."
+        },
+        {
+          "name": "cv",
+          "type": "cv",
+          "default": null,
+          "kind_texts": [
+            "",
+            "TypeError: Python fold iterator callbacks are not accepted; provide native splitters or explicit list/tuple index pairs",
+            "",
+            "TypeError: Python fold iterator callbacks are not accepted; provide native splitters or explicit list/tuple index pairs",
+            ""
+          ],
+          "stage": "fit",
+          "value": "int|None|estimator",
+          "doc": "None for five folds (stratified for a classifier), an int fold count, or a splitter made by name (KFold, StratifiedKFold, ...). Explicit (train, test) folds are given with mojolearn_estimator_folds, with cv left None.",
+          "note": "An int below 2 is refused at fit in KFold's words (core/msel_refusal_words.mojo `msel_kfold_words`); a float or a text in the search door's words (bindings/member_ensemble_boundary_door.mojo _SEARCH_CV_CALLBACK_WORDS :980)."
+        },
+        {
+          "name": "verbose",
+          "type": "ignored",
+          "default": 0,
+          "kind_texts": ["", "", "", "", ""],
+          "stage": "fit",
+          "value": "int",
+          "doc": "Accepted for compatibility; nothing is printed."
+        },
+        {
+          "name": "pre_dispatch",
+          "type": "ignored",
+          "default": "2*n_jobs",
+          "kind_texts": ["", "", "", "", ""],
+          "stage": "fit",
+          "value": "str|int",
+          "doc": "Accepted for compatibility; not used."
+        },
+        {
+          "name": "error_score",
+          "type": "ignored",
+          "default": null,
+          "default_number": "nan",
+          "kind_texts": ["", "", "", "", ""],
+          "stage": "fit",
+          "value": "str|float",
+          "doc": "'raise' propagates a fit or scoring error; a number is recorded as the fold's score instead.",
+          "note": "Read at fit by core/meta_admit_search.mojo `_settings` (scikit-learn's parameter validation words for any other value)."
+        },
+        {
+          "name": "return_train_score",
+          "type": "ignored",
+          "default": false,
+          "kind_texts": ["", "", "", "", ""],
+          "stage": "fit",
+          "value": "bool",
+          "doc": "Also record training scores (`mean_train_score`).",
+          "note": "Read at fit as Python's truth value."
+        },
+        {
+          "name": "device",
+          "type": "device",
+          "default": null,
+          "kind_texts": [
+            "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+            "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+            "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+            "",
+            ""
+          ],
+          "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+          "stage": "construct",
+          "value": "str|None",
+          "doc": "Where the search keeps its fold rows: None this installation's device, 'cpu' the host. Each estimator keeps its own device."
+        }
+      ],
+      "methods": [
+        {
+          "name": "fit",
+          "op": "FIT",
+          "inputs": ["X:F32[n,d]", "y:labels[n]?"],
+          "output": "self",
+          "params": [
+            {
+              "name": "groups",
+              "type": "refuse_unless_default",
+              "refuse_if": "not_none",
+              "default": null,
+              "refuse_text": "NotImplementedError: mojolearn core C API: a search's fit does not take groups yet (owed: the fit keyword's int64 array handed to the member as MemberCall.groups, lanes R1 / W1; core/ensemble_member.mojo `_call_groups` reads it); use a splitter that reads no groups, or explicit folds (mojolearn_estimator_folds)",
+              "kind_texts": ["", "", "", "", ""],
+              "stage": "fit",
+              "value": "array|None",
+              "doc": "Group labels for a splitter that reads them."
+            }
+          ],
+          "note": "The C owner's fit first runs core/meta_admit_search.mojo `meta_search_renew` (the fit's admission: the candidates, scorers and folds of this fit), then the member fit (core/ensemble_member.mojo `_fit_search`)."
+        },
+        {
+          "name": "predict",
+          "op": "PREDICT",
+          "inputs": ["X:F32[n,d]"],
+          "output": "F32[n]",
+          "note": "best_estimator_'s predict (core/ensemble_member.mojo `_forward_best`); a classifier search fitted on labels answers labels (the record's classes)."
+        },
+        {
+          "name": "predict_proba",
+          "op": "PREDICT_PROBA",
+          "inputs": ["X:F32[n,d]"],
+          "output": "F64[n,c]"
+        },
+        {
+          "name": "decision_function",
+          "op": "DECISION",
+          "inputs": ["X:F32[n,d]"],
+          "output": "F64[n,c]"
+        },
+        {
+          "name": "transform",
+          "op": "TRANSFORM",
+          "inputs": ["X:F32[n,d]"],
+          "output": "F32[n,k]",
+          "note": "best_estimator_'s transform: core/ensemble_member.mojo `_operate` forwards it for a search (RESULT SHARED NEEDS 2)."
+        },
+        {
+          "name": "score",
+          "op": "SCORE",
+          "inputs": ["X:F32[n,d]", "y:labels[n]?"],
+          "output": "F64",
+          "score": "member",
+          "available_when": {"param": "scoring", "none": true},
+          "available_text": "NotImplementedError: mojolearn core C API: score of a search with a scoring is not served yet (owed: the search's refit scorer over best_estimator_'s response, core/msel_scorer_run.mojo `msel_scorer_value` on one side); a search with scoring=None scores with best_estimator_'s own score",
+          "note": "scoring=None: best_estimator_'s own score (the member's SCORE, `_forward_best`), as `family_msel_search_score` scores it."
+        }
+      ],
+      "attributes": [
+        {"name": "classes_", "labels": true, "shape": "[c]", "dtype": "labels", "doc": "The class labels of best_estimator_ (a fit on labels)."},
+        {"name": "cv_results_", "shape": "scalar", "dtype": "F64", "doc": "The per-candidate scores, ranks and parameters.", "c_pending": "NotImplementedError: mojolearn core C API: cv_results_ is a RESULT: read it with mojolearn_estimator_result(state, 'cv_results_') (core/meta_admit_search.mojo `meta_search_attribute`; the candidates' parameters as indexes into the values given to mojolearn_estimator_grid)"},
+        {"name": "best_params_", "shape": "scalar", "dtype": "I64", "doc": "The best candidate's parameters.", "c_pending": "NotImplementedError: mojolearn core C API: best_params_ is a RESULT: read it with mojolearn_estimator_result(state, 'best_params_') (core/meta_admit_search.mojo `meta_search_attribute`)"},
+        {"name": "best_index_", "shape": "scalar", "dtype": "I64", "doc": "Index of the best candidate in cv_results_.", "c_pending": "NotImplementedError: mojolearn core C API: best_index_ is a RESULT: read it with mojolearn_estimator_result(state, 'best_index_') (it does not exist for a multi-metric search with refit=False)"},
+        {"name": "best_score_", "shape": "scalar", "dtype": "F64", "doc": "Mean cross-validated score of the best candidate.", "c_pending": "NotImplementedError: mojolearn core C API: best_score_ is a RESULT: read it with mojolearn_estimator_result(state, 'best_score_') (it does not exist for a multi-metric search with refit=False)"},
+        {"name": "n_splits_", "shape": "scalar", "dtype": "I64", "doc": "Number of cross-validation splits.", "c_pending": "NotImplementedError: mojolearn core C API: n_splits_ is a RESULT: read it with mojolearn_estimator_result(state, 'n_splits_')"},
+        {"name": "multimetric_", "shape": "scalar", "dtype": "I64", "doc": "Whether several metrics were scored.", "c_pending": "NotImplementedError: mojolearn core C API: multimetric_ is a RESULT: read it with mojolearn_estimator_result(state, 'multimetric_')"},
+        {"name": "best_estimator_", "shape": "scalar", "dtype": "I64", "doc": "The best candidate refit on the whole data.", "c_pending": "NotImplementedError: mojolearn core C API: best_estimator_ is not served yet (owed: the search's refitted member state handed out as a state of the C state table, held by the search: docs/plans/C_LIBRARY_NN_SURFACE.md 3.3 holders); predict, predict_proba, decision_function, transform and score of the search answer with it"},
+        {"name": "scorer_", "shape": "scalar", "dtype": "I64", "doc": "The scorer(s) used.", "c_pending": "NotImplementedError: mojolearn core C API: scorer_ has no C form (a scorer object); the scorer names are get_param('scoring')"}
+      ]
+    },
+    {
+      "name": "RandomizedSearchCV",
+      "kind": 10,
+      "role": "regressor",
+      "python": "bindings/mojolearn/model_selection.py",
+      "doc": "Randomized search over parameter lists by cross-validation.",
+      "note": "lane p3-e1c: as GridSearchCV; the candidates are ParameterSampler's (a permutation of the full grid by the counter RNG, its first n_iter; core/meta_admit_search.mojo `_sampled`). random_state=None draws a fresh seed at each fit, as the Python door does. When the grid has fewer than n_iter combinations every combination is searched; the UserWarning the Python sampler raises then is owed (RESULT c_pending).",
+      "signature": ["estimator", "param_distributions", "*", "n_iter", "scoring", "n_jobs", "refit", "cv", "verbose", "pre_dispatch", "random_state", "error_score", "return_train_score", "device"],
+      "words": 6,
+      "fixed": {},
+      "params": [
+        {
+          "name": "estimator",
+          "type": "estimator",
+          "required": true,
+          "default": null,
+          "roles": ["transformer", "clusterer", "regressor", "classifier", "outlier_detector", "forecaster"],
+          "role_text": "ValueError: The 'estimator' parameter of {estimator} must be an object implementing 'fit'. Got {nested} instead.",
+          "needs": ["fit"],
+          "need_texts": {"fit": "ValueError: The 'estimator' parameter of {estimator} must be an object implementing 'fit'. Got {nested} instead."},
+          "fitted": "clone",
+          "kind_texts": [
+            "ValueError: The 'estimator' parameter of {estimator} must be an object implementing 'fit'. Got {repr} instead.",
+            "ValueError: The 'estimator' parameter of {estimator} must be an object implementing 'fit'. Got {repr} instead.",
+            "ValueError: The 'estimator' parameter of {estimator} must be an object implementing 'fit'. Got {repr} instead.",
+            "ValueError: The 'estimator' parameter of {estimator} must be an object implementing 'fit'. Got {repr} instead.",
+            ""
+          ],
+          "stage": "construct",
+          "value": "estimator|None",
+          "doc": "The estimator whose parameters are searched: a state made by name (its handle)."
+        },
+        {
+          "name": "param_distributions",
+          "type": "param_grid",
+          "distributions": true,
+          "default": null,
+          "stage": "fit",
+          "value": "dict|list",
+          "doc": "Parameter names mapped to lists of values, or a list of such dicts (scipy.stats distributions are not accepted). C: one mojolearn_estimator_grid call per (dict index, key) with the key's values."
+        },
+        {
+          "name": "n_iter",
+          "type": "ignored",
+          "default": 10,
+          "kind_texts": ["", "", "", "", ""],
+          "stage": "fit",
+          "value": "int",
+          "doc": "Number of combinations to try.",
+          "note": "Read at fit (bindings/msel_candidates_door.mojo:65-70 words for a value that is no int)."
+        },
+        {
+          "name": "scoring",
+          "type": "scorer",
+          "multi": true,
+          "default": null,
+          "kind_texts": [
+            "TypeError: mojolearn core C API: {estimator}'s scoring is a scorer name, several names joined by chr(31), or None, got {repr}",
+            "TypeError: mojolearn core C API: {estimator}'s scoring is a scorer name, several names joined by chr(31), or None, got {repr}",
+            "TypeError: mojolearn core C API: {estimator}'s scoring is a scorer name, several names joined by chr(31), or None, got {repr}",
+            "",
+            ""
+          ],
+          "stage": "fit",
+          "value": "str|None|estimator",
+          "doc": "As in GridSearchCV."
+        },
+        {
+          "name": "n_jobs",
+          "type": "ignored",
+          "default": null,
+          "kind_texts": ["", "", "", "", ""],
+          "stage": "fit",
+          "value": "int|None",
+          "doc": "As in GridSearchCV."
+        },
+        {
+          "name": "refit",
+          "type": "ignored",
+          "default": true,
+          "kind_texts": ["", "", "", "", ""],
+          "stage": "fit",
+          "value": "bool|str",
+          "doc": "As in GridSearchCV."
+        },
+        {
+          "name": "cv",
+          "type": "cv",
+          "default": null,
+          "kind_texts": [
+            "",
+            "TypeError: Python fold iterator callbacks are not accepted; provide native splitters or explicit list/tuple index pairs",
+            "",
+            "TypeError: Python fold iterator callbacks are not accepted; provide native splitters or explicit list/tuple index pairs",
+            ""
+          ],
+          "stage": "fit",
+          "value": "int|None|estimator",
+          "doc": "As in GridSearchCV."
+        },
+        {
+          "name": "verbose",
+          "type": "ignored",
+          "default": 0,
+          "kind_texts": ["", "", "", "", ""],
+          "stage": "fit",
+          "value": "int",
+          "doc": "Accepted for compatibility; nothing is printed."
+        },
+        {
+          "name": "pre_dispatch",
+          "type": "ignored",
+          "default": "2*n_jobs",
+          "kind_texts": ["", "", "", "", ""],
+          "stage": "fit",
+          "value": "str|int",
+          "doc": "Accepted for compatibility; not used."
+        },
+        {
+          "name": "random_state",
+          "type": "ignored",
+          "default": null,
+          "kind_texts": ["", "", "", "", ""],
+          "stage": "fit",
+          "value": "int|None",
+          "doc": "Seed for the sampling (Mojolearn's counter-based generator); None draws a fresh seed at each fit.",
+          "note": "Read at fit by core/meta_admit_search.mojo `_seed_word` (the sampler's words for a bool or a negative int)."
+        },
+        {
+          "name": "error_score",
+          "type": "ignored",
+          "default": null,
+          "default_number": "nan",
+          "kind_texts": ["", "", "", "", ""],
+          "stage": "fit",
+          "value": "str|float",
+          "doc": "As in GridSearchCV."
+        },
+        {
+          "name": "return_train_score",
+          "type": "ignored",
+          "default": false,
+          "kind_texts": ["", "", "", "", ""],
+          "stage": "fit",
+          "value": "bool",
+          "doc": "As in GridSearchCV."
+        },
+        {
+          "name": "device",
+          "type": "device",
+          "default": null,
+          "kind_texts": [
+            "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+            "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+            "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+            "",
+            ""
+          ],
+          "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+          "stage": "construct",
+          "value": "str|None",
+          "doc": "As in GridSearchCV."
+        }
+      ],
+      "methods": [
+        {
+          "name": "fit",
+          "op": "FIT",
+          "inputs": ["X:F32[n,d]", "y:labels[n]?"],
+          "output": "self",
+          "params": [
+            {
+              "name": "groups",
+              "type": "refuse_unless_default",
+              "refuse_if": "not_none",
+              "default": null,
+              "refuse_text": "NotImplementedError: mojolearn core C API: a search's fit does not take groups yet (owed: the fit keyword's int64 array handed to the member as MemberCall.groups, lanes R1 / W1; core/ensemble_member.mojo `_call_groups` reads it); use a splitter that reads no groups, or explicit folds (mojolearn_estimator_folds)",
+              "kind_texts": ["", "", "", "", ""],
+              "stage": "fit",
+              "value": "array|None",
+              "doc": "Group labels for a splitter that reads them."
+            }
+          ]
+        },
+        {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "F32[n]"},
+        {"name": "predict_proba", "op": "PREDICT_PROBA", "inputs": ["X:F32[n,d]"], "output": "F64[n,c]"},
+        {"name": "decision_function", "op": "DECISION", "inputs": ["X:F32[n,d]"], "output": "F64[n,c]"},
+        {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,k]"},
+        {
+          "name": "score",
+          "op": "SCORE",
+          "inputs": ["X:F32[n,d]", "y:labels[n]?"],
+          "output": "F64",
+          "score": "member",
+          "available_when": {"param": "scoring", "none": true},
+          "available_text": "NotImplementedError: mojolearn core C API: score of a search with a scoring is not served yet (owed: the search's refit scorer over best_estimator_'s response, core/msel_scorer_run.mojo `msel_scorer_value` on one side); a search with scoring=None scores with best_estimator_'s own score"
+        }
+      ],
+      "attributes": [
+        {"name": "classes_", "labels": true, "shape": "[c]", "dtype": "labels", "doc": "The class labels of best_estimator_ (a fit on labels)."},
+        {"name": "cv_results_", "shape": "scalar", "dtype": "F64", "doc": "The per-candidate scores, ranks and parameters.", "c_pending": "NotImplementedError: mojolearn core C API: cv_results_ is a RESULT: read it with mojolearn_estimator_result(state, 'cv_results_') (core/meta_admit_search.mojo `meta_search_attribute`; the candidates' parameters as indexes into the values given to mojolearn_estimator_grid)"},
+        {"name": "best_params_", "shape": "scalar", "dtype": "I64", "doc": "The best candidate's parameters.", "c_pending": "NotImplementedError: mojolearn core C API: best_params_ is a RESULT: read it with mojolearn_estimator_result(state, 'best_params_') (core/meta_admit_search.mojo `meta_search_attribute`)"},
+        {"name": "best_index_", "shape": "scalar", "dtype": "I64", "doc": "Index of the best candidate in cv_results_.", "c_pending": "NotImplementedError: mojolearn core C API: best_index_ is a RESULT: read it with mojolearn_estimator_result(state, 'best_index_') (it does not exist for a multi-metric search with refit=False)"},
+        {"name": "best_score_", "shape": "scalar", "dtype": "F64", "doc": "Mean cross-validated score of the best candidate.", "c_pending": "NotImplementedError: mojolearn core C API: best_score_ is a RESULT: read it with mojolearn_estimator_result(state, 'best_score_') (it does not exist for a multi-metric search with refit=False)"},
+        {"name": "n_splits_", "shape": "scalar", "dtype": "I64", "doc": "Number of cross-validation splits.", "c_pending": "NotImplementedError: mojolearn core C API: n_splits_ is a RESULT: read it with mojolearn_estimator_result(state, 'n_splits_')"},
+        {"name": "multimetric_", "shape": "scalar", "dtype": "I64", "doc": "Whether several metrics were scored.", "c_pending": "NotImplementedError: mojolearn core C API: multimetric_ is a RESULT: read it with mojolearn_estimator_result(state, 'multimetric_')"},
+        {"name": "best_estimator_", "shape": "scalar", "dtype": "I64", "doc": "The best candidate refit on the whole data.", "c_pending": "NotImplementedError: mojolearn core C API: best_estimator_ is not served yet (owed: the search's refitted member state handed out as a state of the C state table, held by the search: docs/plans/C_LIBRARY_NN_SURFACE.md 3.3 holders); predict, predict_proba, decision_function, transform and score of the search answer with it"},
+        {"name": "scorer_", "shape": "scalar", "dtype": "I64", "doc": "The scorer(s) used.", "c_pending": "NotImplementedError: mojolearn core C API: scorer_ has no C form (a scorer object); the scorer names are get_param('scoring')"}
+      ]
+    }
+  ],
+  "stages": "estimator and device: construct (the nested handle is resolved and cloned there: spec 3.3). Every other setting is read at fit, before any candidate is fitted, in the Python admission's order (bindings/member_ensemble_boundary_door.mojo `_admit_search` :4116-4285): scoring, refit, cv, error_score, return_train_score, the estimator (None), the candidates (the grid, the sampler's n_iter and random_state), then the scorers' rows and each candidate's own construct and fit stages (core/meta_admit_search.mojo `meta_search_renew`). The base estimator's fit-stage checks kept at construction are switched off by the fit's admission: each candidate is checked with its own values (a grid may replace a base value its fit refuses)."
+}
