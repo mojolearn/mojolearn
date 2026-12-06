@@ -1,0 +1,161 @@
+{
+  "family": "FFT",
+  "devices": ["cpu", "gpu"],
+  "modes": ["identical", "fast"],
+  "source": "lane N-SIGSPEC (pass 3, 2026-12-06; C_LIBRARY_PASS3_SPEC.md 5.1 row FFT, 7.1 row N-SIGSPEC). bindings/mojolearn/fft.py:412 RealSHT, :470 InverseRealSHT, :509 RealVectorSHT, :570 InverseRealVectorSHT: __init__(nlat, nlon, lmax=None, mmax=None, grid='equiangular', norm='ortho', csphase=True, *, device=None) makes the plan (bindings/x_fft_door.mojo:529-601 `_sht_init`: nlat, nlon, their extent, grid, the sizes, norm, csphase, device, the table's admission, the table); __call__(x, *, pairs=False) transforms (:611-673 `_sht_apply`). Member: x_fft/sht_member.mojo (NEW words 8: kind, nlat, nlon, lmax (0 None), mmax (0 None), grid, norm, csphase). The plan has no fit: role spec (made by name, used at once; the generic conformance case skips it, the family's smoke covers it). THE C FORM OF __call__: X holds one field per row (the row-major words of Python's trailing axes), a complex value as its float32 (re, im) pair: the C library has no complex dtype, so a complex64 array's own bytes are X / dst and pairs changes no word (x_fft/sht_member.mojo module note). The names lmax and mmax are both parameters (as given: None) and attributes (resolved: Python sets the object's lmax / mmax to the resolved sizes).",
+  "estimators": [
+    {
+      "name": "RealSHT",
+      "kind": 0,
+      "role": "spec",
+      "python": "bindings/mojolearn/fft.py",
+      "doc": "Forward scalar spherical harmonic transform of real fields, as torch-harmonics' RealSHT.",
+      "signature": ["nlat", "nlon", "lmax", "mmax", "grid", "norm", "csphase", "*", "device"],
+      "words": 8,
+      "fixed": {"0": 0.0},
+      "params": [
+        {"name": "nlat", "type": "number", "default": null, "required": true, "pack": {"word": 1}, "kind_texts": ["", "TypeError: mojolearn.fft: nlat must be an integer, got {repr}", "TypeError: mojolearn.fft: nlat must be an integer, not bool", "TypeError: mojolearn.fft: nlat must be an integer, got {repr}", "TypeError: mojolearn.fft: nlat must be an integer, got {repr}"], "min": {"value": 1, "inclusive": true, "text": "ValueError: mojolearn.fft: nlat and nlon must be positive, got {repr} and {param_repr:nlon}"}, "range_after": "nlon", "stage": "construct", "value": "int", "doc": "Number of latitudes of the grid."},
+        {"name": "nlon", "type": "number", "default": null, "required": true, "pack": {"word": 2}, "kind_texts": ["", "TypeError: mojolearn.fft: nlon must be an integer, got {repr}", "TypeError: mojolearn.fft: nlon must be an integer, not bool", "TypeError: mojolearn.fft: nlon must be an integer, got {repr}", "TypeError: mojolearn.fft: nlon must be an integer, got {repr}"], "min": {"value": 1, "inclusive": true, "text": "ValueError: mojolearn.fft: nlat and nlon must be positive, got {param_repr:nlat} and {repr}"}, "stage": "construct", "value": "int", "doc": "Number of equally spaced longitudes of the grid."},
+        {"name": "grid", "type": "enum", "default": "equiangular", "pack": {"word": 5}, "spellings": {"equiangular": 0, "legendre-gauss": 1, "lobatto": 2}, "enum_text": "ValueError: Unknown quadrature mode {repr}; grid must be 'equiangular', 'legendre-gauss' or 'lobatto'", "kind_texts": ["ValueError: Unknown quadrature mode {repr}; grid must be 'equiangular', 'legendre-gauss' or 'lobatto'", "ValueError: Unknown quadrature mode {repr}; grid must be 'equiangular', 'legendre-gauss' or 'lobatto'", "ValueError: Unknown quadrature mode {repr}; grid must be 'equiangular', 'legendre-gauss' or 'lobatto'", "", "ValueError: Unknown quadrature mode {repr}; grid must be 'equiangular', 'legendre-gauss' or 'lobatto'"], "stage": "construct", "value": "str", "doc": "Latitudes: 'equiangular' (with the poles), 'legendre-gauss' or 'lobatto'."},
+        {"name": "lmax", "type": "number", "default": null, "none": 0, "pack": {"word": 3}, "kind_texts": ["", "TypeError: mojolearn.fft: lmax must be an integer, got {repr}", "TypeError: mojolearn.fft: lmax must be an integer, not bool", "TypeError: mojolearn.fft: lmax must be an integer, got {repr}", ""], "note": "None and 0 take torch-harmonics' default (nlat; nlat - 1 on 'lobatto'); the range is the member's at construction (x_fft/fft_door_plan.mojo `fft_sht_sizes`, the door's words).", "stage": "construct", "value": "int|None", "doc": "Number of degrees; None or 0 is nlat (nlat - 1 on the 'lobatto' grid)."},
+        {"name": "mmax", "type": "number", "default": null, "none": 0, "pack": {"word": 4}, "kind_texts": ["", "TypeError: mojolearn.fft: mmax must be an integer, got {repr}", "TypeError: mojolearn.fft: mmax must be an integer, not bool", "TypeError: mojolearn.fft: mmax must be an integer, got {repr}", ""], "note": "None and 0 take nlon // 2 + 1; the range is the member's (`fft_sht_sizes`).", "stage": "construct", "value": "int|None", "doc": "Number of orders, at most nlon // 2 + 1 (the default)."},
+        {"name": "norm", "type": "enum", "default": "ortho", "pack": {"word": 6}, "spellings": {"ortho": 0, "four-pi": 1, "schmidt": 2}, "enum_text": "ValueError: Unknown normalization mode {repr}; norm must be 'ortho', 'four-pi' or 'schmidt'", "kind_texts": ["ValueError: Unknown normalization mode {repr}; norm must be 'ortho', 'four-pi' or 'schmidt'", "ValueError: Unknown normalization mode {repr}; norm must be 'ortho', 'four-pi' or 'schmidt'", "ValueError: Unknown normalization mode {repr}; norm must be 'ortho', 'four-pi' or 'schmidt'", "", "ValueError: Unknown normalization mode {repr}; norm must be 'ortho', 'four-pi' or 'schmidt'"], "stage": "construct", "value": "str", "doc": "Normalization of the spherical harmonics."},
+        {"name": "csphase", "type": "truthy", "default": true, "pack": {"word": 7}, "kind_texts": ["TypeError: mojolearn.fft: csphase must be True or False", "TypeError: mojolearn.fft: csphase must be True or False", "", "TypeError: mojolearn.fft: csphase must be True or False", "TypeError: mojolearn.fft: csphase must be True or False"], "stage": "construct", "value": "bool", "doc": "Include the Condon-Shortley phase (-1)**m."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the transforms of this object run: None uses this installation's device, 'cpu' the CPU, 'gpu' requires a GPU installation."}
+      ],
+      "methods": [
+        {
+          "name": "__call__", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]",
+          "note": "One real field per row (nlat * nlon words); the coefficients lmax * mmax complex values per row, each its float32 (re, im) pair (2 * lmax * mmax words).",
+          "params": [
+            {"name": "pairs", "type": "truthy", "default": false, "pack": {"option": 0}, "kind_texts": ["TypeError: mojolearn.fft: pairs must be True or False", "TypeError: mojolearn.fft: pairs must be True or False", "", "TypeError: mojolearn.fft: pairs must be True or False", "TypeError: mojolearn.fft: pairs must be True or False"], "stage": "call", "value": "bool", "doc": "Return the coefficients as float32 (re, im) pairs; the C form always writes the pairs (a complex64 array's bytes)."}
+          ]
+        }
+      ],
+      "attributes": [
+        {"name": "nlat", "block": "SCALARS", "at": 0, "shape": "scalar", "dtype": "F64", "as": "I64", "doc": "Number of latitudes."},
+        {"name": "nlon", "block": "SCALARS", "at": 1, "shape": "scalar", "dtype": "F64", "as": "I64", "doc": "Number of longitudes."},
+        {"name": "lmax", "block": "SCALARS", "at": 2, "shape": "scalar", "dtype": "F64", "as": "I64", "doc": "Number of degrees (resolved)."},
+        {"name": "mmax", "block": "SCALARS", "at": 3, "shape": "scalar", "dtype": "F64", "as": "I64", "doc": "Number of orders (resolved)."},
+        {"name": "csphase", "block": "SCALARS", "at": 4, "shape": "scalar", "dtype": "F64", "as": "BOOL", "doc": "Whether the Condon-Shortley phase is included."},
+        {"name": "grid", "block": "FAMILY", "shape": "scalar", "dtype": "text", "text_codes": ["equiangular", "legendre-gauss", "lobatto"], "doc": "The latitude grid."},
+        {"name": "norm", "block": "FAMILY+1", "shape": "scalar", "dtype": "text", "text_codes": ["ortho", "four-pi", "schmidt"], "doc": "The normalization."}
+      ]
+    },
+    {
+      "name": "InverseRealSHT",
+      "kind": 1,
+      "role": "spec",
+      "python": "bindings/mojolearn/fft.py",
+      "doc": "Inverse scalar spherical harmonic transform to real fields, as torch-harmonics' InverseRealSHT.",
+      "signature": ["nlat", "nlon", "lmax", "mmax", "grid", "norm", "csphase", "*", "device"],
+      "words": 8,
+      "fixed": {"0": 1.0},
+      "params": [
+        {"name": "nlat", "type": "number", "default": null, "required": true, "pack": {"word": 1}, "kind_texts": ["", "TypeError: mojolearn.fft: nlat must be an integer, got {repr}", "TypeError: mojolearn.fft: nlat must be an integer, not bool", "TypeError: mojolearn.fft: nlat must be an integer, got {repr}", "TypeError: mojolearn.fft: nlat must be an integer, got {repr}"], "min": {"value": 1, "inclusive": true, "text": "ValueError: mojolearn.fft: nlat and nlon must be positive, got {repr} and {param_repr:nlon}"}, "range_after": "nlon", "stage": "construct", "value": "int", "doc": "Number of latitudes of the grid."},
+        {"name": "nlon", "type": "number", "default": null, "required": true, "pack": {"word": 2}, "kind_texts": ["", "TypeError: mojolearn.fft: nlon must be an integer, got {repr}", "TypeError: mojolearn.fft: nlon must be an integer, not bool", "TypeError: mojolearn.fft: nlon must be an integer, got {repr}", "TypeError: mojolearn.fft: nlon must be an integer, got {repr}"], "min": {"value": 1, "inclusive": true, "text": "ValueError: mojolearn.fft: nlat and nlon must be positive, got {param_repr:nlat} and {repr}"}, "stage": "construct", "value": "int", "doc": "Number of equally spaced longitudes of the grid."},
+        {"name": "grid", "type": "enum", "default": "equiangular", "pack": {"word": 5}, "spellings": {"equiangular": 0, "legendre-gauss": 1, "lobatto": 2}, "enum_text": "ValueError: Unknown quadrature mode {repr}; grid must be 'equiangular', 'legendre-gauss' or 'lobatto'", "kind_texts": ["ValueError: Unknown quadrature mode {repr}; grid must be 'equiangular', 'legendre-gauss' or 'lobatto'", "ValueError: Unknown quadrature mode {repr}; grid must be 'equiangular', 'legendre-gauss' or 'lobatto'", "ValueError: Unknown quadrature mode {repr}; grid must be 'equiangular', 'legendre-gauss' or 'lobatto'", "", "ValueError: Unknown quadrature mode {repr}; grid must be 'equiangular', 'legendre-gauss' or 'lobatto'"], "stage": "construct", "value": "str", "doc": "Latitudes: 'equiangular' (with the poles), 'legendre-gauss' or 'lobatto'."},
+        {"name": "lmax", "type": "number", "default": null, "none": 0, "pack": {"word": 3}, "kind_texts": ["", "TypeError: mojolearn.fft: lmax must be an integer, got {repr}", "TypeError: mojolearn.fft: lmax must be an integer, not bool", "TypeError: mojolearn.fft: lmax must be an integer, got {repr}", ""], "stage": "construct", "value": "int|None", "doc": "Number of degrees; None or 0 is nlat (nlat - 1 on the 'lobatto' grid)."},
+        {"name": "mmax", "type": "number", "default": null, "none": 0, "pack": {"word": 4}, "kind_texts": ["", "TypeError: mojolearn.fft: mmax must be an integer, got {repr}", "TypeError: mojolearn.fft: mmax must be an integer, not bool", "TypeError: mojolearn.fft: mmax must be an integer, got {repr}", ""], "stage": "construct", "value": "int|None", "doc": "Number of orders, at most nlon // 2 + 1 (the default)."},
+        {"name": "norm", "type": "enum", "default": "ortho", "pack": {"word": 6}, "spellings": {"ortho": 0, "four-pi": 1, "schmidt": 2}, "enum_text": "ValueError: Unknown normalization mode {repr}; norm must be 'ortho', 'four-pi' or 'schmidt'", "kind_texts": ["ValueError: Unknown normalization mode {repr}; norm must be 'ortho', 'four-pi' or 'schmidt'", "ValueError: Unknown normalization mode {repr}; norm must be 'ortho', 'four-pi' or 'schmidt'", "ValueError: Unknown normalization mode {repr}; norm must be 'ortho', 'four-pi' or 'schmidt'", "", "ValueError: Unknown normalization mode {repr}; norm must be 'ortho', 'four-pi' or 'schmidt'"], "stage": "construct", "value": "str", "doc": "Normalization of the spherical harmonics."},
+        {"name": "csphase", "type": "truthy", "default": true, "pack": {"word": 7}, "kind_texts": ["TypeError: mojolearn.fft: csphase must be True or False", "TypeError: mojolearn.fft: csphase must be True or False", "", "TypeError: mojolearn.fft: csphase must be True or False", "TypeError: mojolearn.fft: csphase must be True or False"], "stage": "construct", "value": "bool", "doc": "Include the Condon-Shortley phase (-1)**m."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the transforms of this object run: None uses this installation's device, 'cpu' the CPU, 'gpu' requires a GPU installation."}
+      ],
+      "methods": [
+        {
+          "name": "__call__", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]",
+          "note": "One coefficient set per row (lmax * mmax complex values as float32 (re, im) pairs: 2 * lmax * mmax words); the real fields nlat * nlon words per row.",
+          "params": [
+            {"name": "pairs", "type": "truthy", "default": false, "pack": {"option": 0}, "kind_texts": ["TypeError: mojolearn.fft: pairs must be True or False", "TypeError: mojolearn.fft: pairs must be True or False", "", "TypeError: mojolearn.fft: pairs must be True or False", "TypeError: mojolearn.fft: pairs must be True or False"], "stage": "call", "value": "bool", "doc": "Take the coefficients as float32 (re, im) pairs; the C form always reads the pairs (a complex64 array's bytes)."}
+          ]
+        }
+      ],
+      "attributes": [
+        {"name": "nlat", "block": "SCALARS", "at": 0, "shape": "scalar", "dtype": "F64", "as": "I64", "doc": "Number of latitudes."},
+        {"name": "nlon", "block": "SCALARS", "at": 1, "shape": "scalar", "dtype": "F64", "as": "I64", "doc": "Number of longitudes."},
+        {"name": "lmax", "block": "SCALARS", "at": 2, "shape": "scalar", "dtype": "F64", "as": "I64", "doc": "Number of degrees (resolved)."},
+        {"name": "mmax", "block": "SCALARS", "at": 3, "shape": "scalar", "dtype": "F64", "as": "I64", "doc": "Number of orders (resolved)."},
+        {"name": "csphase", "block": "SCALARS", "at": 4, "shape": "scalar", "dtype": "F64", "as": "BOOL", "doc": "Whether the Condon-Shortley phase is included."},
+        {"name": "grid", "block": "FAMILY", "shape": "scalar", "dtype": "text", "text_codes": ["equiangular", "legendre-gauss", "lobatto"], "doc": "The latitude grid."},
+        {"name": "norm", "block": "FAMILY+1", "shape": "scalar", "dtype": "text", "text_codes": ["ortho", "four-pi", "schmidt"], "doc": "The normalization."}
+      ]
+    },
+    {
+      "name": "RealVectorSHT",
+      "kind": 2,
+      "role": "spec",
+      "python": "bindings/mojolearn/fft.py",
+      "doc": "Forward vector spherical harmonic transform of real tangent fields, as torch-harmonics' RealVectorSHT.",
+      "signature": ["nlat", "nlon", "lmax", "mmax", "grid", "norm", "csphase", "*", "device"],
+      "words": 8,
+      "fixed": {"0": 2.0},
+      "params": [
+        {"name": "nlat", "type": "number", "default": null, "required": true, "pack": {"word": 1}, "kind_texts": ["", "TypeError: mojolearn.fft: nlat must be an integer, got {repr}", "TypeError: mojolearn.fft: nlat must be an integer, not bool", "TypeError: mojolearn.fft: nlat must be an integer, got {repr}", "TypeError: mojolearn.fft: nlat must be an integer, got {repr}"], "min": {"value": 1, "inclusive": true, "text": "ValueError: mojolearn.fft: nlat and nlon must be positive, got {repr} and {param_repr:nlon}"}, "range_after": "nlon", "stage": "construct", "value": "int", "doc": "Number of latitudes of the grid."},
+        {"name": "nlon", "type": "number", "default": null, "required": true, "pack": {"word": 2}, "kind_texts": ["", "TypeError: mojolearn.fft: nlon must be an integer, got {repr}", "TypeError: mojolearn.fft: nlon must be an integer, not bool", "TypeError: mojolearn.fft: nlon must be an integer, got {repr}", "TypeError: mojolearn.fft: nlon must be an integer, got {repr}"], "min": {"value": 1, "inclusive": true, "text": "ValueError: mojolearn.fft: nlat and nlon must be positive, got {param_repr:nlat} and {repr}"}, "stage": "construct", "value": "int", "doc": "Number of equally spaced longitudes of the grid."},
+        {"name": "grid", "type": "enum", "default": "equiangular", "pack": {"word": 5}, "spellings": {"equiangular": 0, "legendre-gauss": 1, "lobatto": 2}, "enum_text": "ValueError: Unknown quadrature mode {repr}; grid must be 'equiangular', 'legendre-gauss' or 'lobatto'", "kind_texts": ["ValueError: Unknown quadrature mode {repr}; grid must be 'equiangular', 'legendre-gauss' or 'lobatto'", "ValueError: Unknown quadrature mode {repr}; grid must be 'equiangular', 'legendre-gauss' or 'lobatto'", "ValueError: Unknown quadrature mode {repr}; grid must be 'equiangular', 'legendre-gauss' or 'lobatto'", "", "ValueError: Unknown quadrature mode {repr}; grid must be 'equiangular', 'legendre-gauss' or 'lobatto'"], "stage": "construct", "value": "str", "doc": "Latitudes, as in RealSHT."},
+        {"name": "lmax", "type": "number", "default": null, "none": 0, "pack": {"word": 3}, "kind_texts": ["", "TypeError: mojolearn.fft: lmax must be an integer, got {repr}", "TypeError: mojolearn.fft: lmax must be an integer, not bool", "TypeError: mojolearn.fft: lmax must be an integer, got {repr}", ""], "stage": "construct", "value": "int|None", "doc": "Number of degrees; None or 0 is nlat (nlat - 1 on the 'lobatto' grid)."},
+        {"name": "mmax", "type": "number", "default": null, "none": 0, "pack": {"word": 4}, "kind_texts": ["", "TypeError: mojolearn.fft: mmax must be an integer, got {repr}", "TypeError: mojolearn.fft: mmax must be an integer, not bool", "TypeError: mojolearn.fft: mmax must be an integer, got {repr}", ""], "stage": "construct", "value": "int|None", "doc": "Number of orders, at most nlon // 2 + 1 (the default)."},
+        {"name": "norm", "type": "enum", "default": "ortho", "pack": {"word": 6}, "spellings": {"ortho": 0, "four-pi": 1, "schmidt": 2}, "enum_text": "ValueError: Unknown normalization mode {repr}; norm must be 'ortho', 'four-pi' or 'schmidt'", "kind_texts": ["ValueError: Unknown normalization mode {repr}; norm must be 'ortho', 'four-pi' or 'schmidt'", "ValueError: Unknown normalization mode {repr}; norm must be 'ortho', 'four-pi' or 'schmidt'", "ValueError: Unknown normalization mode {repr}; norm must be 'ortho', 'four-pi' or 'schmidt'", "", "ValueError: Unknown normalization mode {repr}; norm must be 'ortho', 'four-pi' or 'schmidt'"], "stage": "construct", "value": "str", "doc": "Normalization of the spherical harmonics."},
+        {"name": "csphase", "type": "truthy", "default": true, "pack": {"word": 7}, "kind_texts": ["TypeError: mojolearn.fft: csphase must be True or False", "TypeError: mojolearn.fft: csphase must be True or False", "", "TypeError: mojolearn.fft: csphase must be True or False", "TypeError: mojolearn.fft: csphase must be True or False"], "stage": "construct", "value": "bool", "doc": "Include the Condon-Shortley phase (-1)**m."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the transforms of this object run: None uses this installation's device, 'cpu' the CPU, 'gpu' requires a GPU installation."}
+      ],
+      "methods": [
+        {
+          "name": "__call__", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]",
+          "note": "One tangent field per row (theta then phi: 2 * nlat * nlon words); the spheroidal then toroidal coefficients, float32 (re, im) pairs (2 * 2 * lmax * mmax words).",
+          "params": [
+            {"name": "pairs", "type": "truthy", "default": false, "pack": {"option": 0}, "kind_texts": ["TypeError: mojolearn.fft: pairs must be True or False", "TypeError: mojolearn.fft: pairs must be True or False", "", "TypeError: mojolearn.fft: pairs must be True or False", "TypeError: mojolearn.fft: pairs must be True or False"], "stage": "call", "value": "bool", "doc": "Return the coefficients as float32 (re, im) pairs; the C form always writes the pairs (a complex64 array's bytes)."}
+          ]
+        }
+      ],
+      "attributes": [
+        {"name": "nlat", "block": "SCALARS", "at": 0, "shape": "scalar", "dtype": "F64", "as": "I64", "doc": "Number of latitudes."},
+        {"name": "nlon", "block": "SCALARS", "at": 1, "shape": "scalar", "dtype": "F64", "as": "I64", "doc": "Number of longitudes."},
+        {"name": "lmax", "block": "SCALARS", "at": 2, "shape": "scalar", "dtype": "F64", "as": "I64", "doc": "Number of degrees (resolved)."},
+        {"name": "mmax", "block": "SCALARS", "at": 3, "shape": "scalar", "dtype": "F64", "as": "I64", "doc": "Number of orders (resolved)."},
+        {"name": "csphase", "block": "SCALARS", "at": 4, "shape": "scalar", "dtype": "F64", "as": "BOOL", "doc": "Whether the Condon-Shortley phase is included."},
+        {"name": "grid", "block": "FAMILY", "shape": "scalar", "dtype": "text", "text_codes": ["equiangular", "legendre-gauss", "lobatto"], "doc": "The latitude grid."},
+        {"name": "norm", "block": "FAMILY+1", "shape": "scalar", "dtype": "text", "text_codes": ["ortho", "four-pi", "schmidt"], "doc": "The normalization."}
+      ]
+    },
+    {
+      "name": "InverseRealVectorSHT",
+      "kind": 3,
+      "role": "spec",
+      "python": "bindings/mojolearn/fft.py",
+      "doc": "Inverse vector spherical harmonic transform to real tangent fields, as torch-harmonics' InverseRealVectorSHT.",
+      "signature": ["nlat", "nlon", "lmax", "mmax", "grid", "norm", "csphase", "*", "device"],
+      "words": 8,
+      "fixed": {"0": 3.0},
+      "params": [
+        {"name": "nlat", "type": "number", "default": null, "required": true, "pack": {"word": 1}, "kind_texts": ["", "TypeError: mojolearn.fft: nlat must be an integer, got {repr}", "TypeError: mojolearn.fft: nlat must be an integer, not bool", "TypeError: mojolearn.fft: nlat must be an integer, got {repr}", "TypeError: mojolearn.fft: nlat must be an integer, got {repr}"], "min": {"value": 1, "inclusive": true, "text": "ValueError: mojolearn.fft: nlat and nlon must be positive, got {repr} and {param_repr:nlon}"}, "range_after": "nlon", "stage": "construct", "value": "int", "doc": "Number of latitudes of the grid."},
+        {"name": "nlon", "type": "number", "default": null, "required": true, "pack": {"word": 2}, "kind_texts": ["", "TypeError: mojolearn.fft: nlon must be an integer, got {repr}", "TypeError: mojolearn.fft: nlon must be an integer, not bool", "TypeError: mojolearn.fft: nlon must be an integer, got {repr}", "TypeError: mojolearn.fft: nlon must be an integer, got {repr}"], "min": {"value": 1, "inclusive": true, "text": "ValueError: mojolearn.fft: nlat and nlon must be positive, got {param_repr:nlat} and {repr}"}, "stage": "construct", "value": "int", "doc": "Number of equally spaced longitudes of the grid."},
+        {"name": "grid", "type": "enum", "default": "equiangular", "pack": {"word": 5}, "spellings": {"equiangular": 0, "legendre-gauss": 1, "lobatto": 2}, "enum_text": "ValueError: Unknown quadrature mode {repr}; grid must be 'equiangular', 'legendre-gauss' or 'lobatto'", "kind_texts": ["ValueError: Unknown quadrature mode {repr}; grid must be 'equiangular', 'legendre-gauss' or 'lobatto'", "ValueError: Unknown quadrature mode {repr}; grid must be 'equiangular', 'legendre-gauss' or 'lobatto'", "ValueError: Unknown quadrature mode {repr}; grid must be 'equiangular', 'legendre-gauss' or 'lobatto'", "", "ValueError: Unknown quadrature mode {repr}; grid must be 'equiangular', 'legendre-gauss' or 'lobatto'"], "stage": "construct", "value": "str", "doc": "Latitudes, as in RealSHT."},
+        {"name": "lmax", "type": "number", "default": null, "none": 0, "pack": {"word": 3}, "kind_texts": ["", "TypeError: mojolearn.fft: lmax must be an integer, got {repr}", "TypeError: mojolearn.fft: lmax must be an integer, not bool", "TypeError: mojolearn.fft: lmax must be an integer, got {repr}", ""], "stage": "construct", "value": "int|None", "doc": "Number of degrees; None or 0 is nlat (nlat - 1 on the 'lobatto' grid)."},
+        {"name": "mmax", "type": "number", "default": null, "none": 0, "pack": {"word": 4}, "kind_texts": ["", "TypeError: mojolearn.fft: mmax must be an integer, got {repr}", "TypeError: mojolearn.fft: mmax must be an integer, not bool", "TypeError: mojolearn.fft: mmax must be an integer, got {repr}", ""], "stage": "construct", "value": "int|None", "doc": "Number of orders, at most nlon // 2 + 1 (the default)."},
+        {"name": "norm", "type": "enum", "default": "ortho", "pack": {"word": 6}, "spellings": {"ortho": 0, "four-pi": 1, "schmidt": 2}, "enum_text": "ValueError: Unknown normalization mode {repr}; norm must be 'ortho', 'four-pi' or 'schmidt'", "kind_texts": ["ValueError: Unknown normalization mode {repr}; norm must be 'ortho', 'four-pi' or 'schmidt'", "ValueError: Unknown normalization mode {repr}; norm must be 'ortho', 'four-pi' or 'schmidt'", "ValueError: Unknown normalization mode {repr}; norm must be 'ortho', 'four-pi' or 'schmidt'", "", "ValueError: Unknown normalization mode {repr}; norm must be 'ortho', 'four-pi' or 'schmidt'"], "stage": "construct", "value": "str", "doc": "Normalization of the spherical harmonics."},
+        {"name": "csphase", "type": "truthy", "default": true, "pack": {"word": 7}, "kind_texts": ["TypeError: mojolearn.fft: csphase must be True or False", "TypeError: mojolearn.fft: csphase must be True or False", "", "TypeError: mojolearn.fft: csphase must be True or False", "TypeError: mojolearn.fft: csphase must be True or False"], "stage": "construct", "value": "bool", "doc": "Include the Condon-Shortley phase (-1)**m."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the transforms of this object run: None uses this installation's device, 'cpu' the CPU, 'gpu' requires a GPU installation."}
+      ],
+      "methods": [
+        {
+          "name": "__call__", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]",
+          "note": "One coefficient pair per row (spheroidal then toroidal, float32 (re, im) pairs: 2 * 2 * lmax * mmax words); the tangent fields (theta then phi) 2 * nlat * nlon words per row.",
+          "params": [
+            {"name": "pairs", "type": "truthy", "default": false, "pack": {"option": 0}, "kind_texts": ["TypeError: mojolearn.fft: pairs must be True or False", "TypeError: mojolearn.fft: pairs must be True or False", "", "TypeError: mojolearn.fft: pairs must be True or False", "TypeError: mojolearn.fft: pairs must be True or False"], "stage": "call", "value": "bool", "doc": "Take the coefficients as float32 (re, im) pairs; the C form always reads the pairs (a complex64 array's bytes)."}
+          ]
+        }
+      ],
+      "attributes": [
+        {"name": "nlat", "block": "SCALARS", "at": 0, "shape": "scalar", "dtype": "F64", "as": "I64", "doc": "Number of latitudes."},
+        {"name": "nlon", "block": "SCALARS", "at": 1, "shape": "scalar", "dtype": "F64", "as": "I64", "doc": "Number of longitudes."},
+        {"name": "lmax", "block": "SCALARS", "at": 2, "shape": "scalar", "dtype": "F64", "as": "I64", "doc": "Number of degrees (resolved)."},
+        {"name": "mmax", "block": "SCALARS", "at": 3, "shape": "scalar", "dtype": "F64", "as": "I64", "doc": "Number of orders (resolved)."},
+        {"name": "csphase", "block": "SCALARS", "at": 4, "shape": "scalar", "dtype": "F64", "as": "BOOL", "doc": "Whether the Condon-Shortley phase is included."},
+        {"name": "grid", "block": "FAMILY", "shape": "scalar", "dtype": "text", "text_codes": ["equiangular", "legendre-gauss", "lobatto"], "doc": "The latitude grid."},
+        {"name": "norm", "block": "FAMILY+1", "shape": "scalar", "dtype": "text", "text_codes": ["ortho", "four-pi", "schmidt"], "doc": "The normalization."}
+      ]
+    }
+  ],
+  "stages": "Every parameter at construction, in the door's order (bindings/x_fft_door.mojo `_sht_init`): nlat, nlon, their extent (nlat's after nlon's kind, as the door reads both before it), grid, lmax, mmax, norm, csphase, device; the sizes' range and the table's admission are the member's NEW (x_fft/fft_door_plan.mojo, the door's words): the door checks them between grid and norm, so a construction wrong twice may name another parameter first. pairs at each call."
+}

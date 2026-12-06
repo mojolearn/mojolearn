@@ -11,13 +11,30 @@ from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorErr
 from core.native_descriptor_call import native_descriptor_words, native_descriptor_report
 from core.shared_slot import SharedSlot
 from x_fft.fft_plan import fft_program_read
-from x_fft.device.fft_device import fft_run_device
-from x_fft.native_abi import FFT_NATIVE_ABI, FFT_OP_RUN_WORDS
+from x_fft.device.fft_device import fft_run_device, x_fft_sht_lease_open, x_fft_sht_store
+from core.fitted_resident_store import fitted_lease_close
+from x_fft.native_abi import FFT_NATIVE_ABI, FFT_OP_RUN_WORDS, FFT_OP_SHT_LEASE_OPEN, FFT_OP_SHT_LEASE_CLOSE
 
 
 def fft_native_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int,
                   result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
     try:
+        if operation == FFT_OP_SHT_LEASE_OPEN or operation == FFT_OP_SHT_LEASE_CLOSE:
+            # lane N-SIGSPEC (x_fft/native_abi.mojo): a C spherical transform state's lease of this image's resident
+            # table store (x_fft/device/fft_device.mojo, the store the GPU binding's objects lease), once per state
+            if result == 0 or nf != 0 or na != 0:
+                raise Error("fft native ABI: invalid request")
+            if operation == FFT_OP_SHT_LEASE_OPEN:
+                if np != 0:
+                    raise Error("fft native ABI: invalid request")
+                MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = x_fft_sht_lease_open()
+                return 0
+            if np != 1 or pp == 0:
+                raise Error("fft native ABI: invalid request")
+            var lease = native_descriptor_words(pp, np)
+            fitted_lease_close(x_fft_sht_store(), lease[0])
+            MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = 0
+            return 0
         if operation != FFT_OP_RUN_WORDS or na != 1 or np != 1 or nf != 0 or aa == 0 or pp == 0 or result == 0:
             raise Error("fft native ABI: invalid request")
         var a = native_descriptor_words(aa, na)
