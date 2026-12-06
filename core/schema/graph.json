@@ -33,24 +33,24 @@
          "note": "bindings/xneighbors_public_door.mojo:2600 float(tol), after the graph.",
          "doc": "Per-node convergence tolerance."},
         {"name": "personalization", "type": "number_list", "default": null, "pack": {"count_tail": 5}, "none_flag_word": 6,
-         "kind_texts": ["mojolearn: personalization must be 1-D, got 0-D shape ()", "mojolearn: personalization must be 1-D, got 0-D shape ()", "mojolearn: personalization must be 1-D, got 0-D shape ()", "mojolearn: personalization must be 1-D, got 0-D shape ()", "", "", ""],
+         "kind_texts": ["mojolearn: personalization must be 1-D, got 0-D shape ()", "mojolearn: personalization must be 1-D, got 0-D shape ()", "mojolearn: personalization must be 1-D, got 0-D shape ()", "TypeError: inputs must contain numeric scalars", "", "", ""],
          "stage": "fit_xy", "value": "list|array|None",
-         "note": "Word 5 its element count, word 6 given; its elements follow the estimator's words (count_tail, in params order: personalization, dangling, nstart). The member checks the image's unit_ff capability, emptiness and the length n at FIT in the door's order and words (bindings/xneighbors_public_door.mojo:2570-2579 `_pr_unit_admit`; x_neighbors/graph_member.mojo `_pr_vector`); non-negative and not all zero is the unit_ff kernel's check, as on the Python path.",
+         "note": "Word 5 its element count, word 6 given; its elements follow the estimator's words (count_tail, in params order: personalization, dangling, nstart). The member checks the image's unit_ff capability, emptiness and the length n at FIT in the door's order and words (bindings/xneighbors_public_door.mojo:2570-2579 `_pr_unit_admit`; x_neighbors/graph_member.mojo `_pr_vector`); non-negative and not all zero is the unit_ff kernel's check, as on the Python path. Kind texts traced (audit-p3-n-graph): a scalar int / float / bool reaches admit_family as a 0-D array (bindings/admitted_family_door.mojo:167-172, its rank words); a str is refused by the sequence reader before any rank test (bindings/sequential_inputs_door.mojo:170-171 'TypeError: inputs must contain numeric scalars', with or without NumPy: classical_input / sequential_input both pack through sequential_sequence_native).",
          "doc": "Teleport distribution, normalized to sum to one; None is uniform."},
         {"name": "dangling", "type": "number_list", "default": null, "pack": {"count_tail": 7}, "none_flag_word": 8,
-         "kind_texts": ["mojolearn: dangling must be 1-D, got 0-D shape ()", "mojolearn: dangling must be 1-D, got 0-D shape ()", "mojolearn: dangling must be 1-D, got 0-D shape ()", "mojolearn: dangling must be 1-D, got 0-D shape ()", "", "", ""],
+         "kind_texts": ["mojolearn: dangling must be 1-D, got 0-D shape ()", "mojolearn: dangling must be 1-D, got 0-D shape ()", "mojolearn: dangling must be 1-D, got 0-D shape ()", "TypeError: inputs must contain numeric scalars", "", "", ""],
          "stage": "fit_xy", "value": "list|array|None",
          "note": "Word 7 its element count, word 8 given (personalization's note).",
          "doc": "Where the mass of nodes without out-edges goes, normalized to sum to one; None uses the personalization."},
         {"name": "nstart", "type": "number_list", "default": null, "pack": {"count_tail": 9}, "none_flag_word": 10,
-         "kind_texts": ["mojolearn: nstart must be 1-D, got 0-D shape ()", "mojolearn: nstart must be 1-D, got 0-D shape ()", "mojolearn: nstart must be 1-D, got 0-D shape ()", "mojolearn: nstart must be 1-D, got 0-D shape ()", "", "", ""],
+         "kind_texts": ["mojolearn: nstart must be 1-D, got 0-D shape ()", "mojolearn: nstart must be 1-D, got 0-D shape ()", "mojolearn: nstart must be 1-D, got 0-D shape ()", "TypeError: inputs must contain numeric scalars", "", "", ""],
          "stage": "fit_xy", "value": "list|array|None",
          "note": "Word 9 its element count, word 10 given (personalization's note).",
          "doc": "Starting vector, normalized to sum to one; None is uniform."},
-        {"name": "max_iter", "type": "number", "truncate": true, "default": 100, "pack": {"word": 2}, "text_read": "int",
+        {"name": "max_iter", "type": "number", "default": 100, "pack": {"word": 2}, "text_read": "int",
          "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"],
          "stage": "fit_xy", "value": "int",
-         "note": "bindings/xneighbors_public_door.mojo:2618 int(max_iter), after the vectors; not converging within it is refused by the member with neighbors/neighbors_graph_run.mojo `xn_pagerank_converged_check`'s words.",
+         "note": "bindings/xneighbors_public_door.mojo:2618 int(max_iter), after the vectors; not converging within it is refused with neighbors/neighbors_graph_run.mojo `xn_pagerank_converged_check`'s words naming str(max_iter) as given (:2656 family_str). Packed as given, NOT truncated (audit-p3-n-graph): the member takes Python's int() of word 2 where the door does (after the vectors: NaN and infinity refused in CPython's words there, a float truncated toward zero) and names the given value in the refusal (max_iter=1.5: '... within 1.5 iterations', Python's str(1.5)); a whole float reads as the int (Python would print '100.0': the C value carries no kind).",
          "doc": "Maximum number of iterations. Not converging raises RuntimeError."},
         {"name": "alpha", "type": "number", "default": 0.85, "pack": {"word": 1}, "text_read": "float",
          "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"],
@@ -69,8 +69,8 @@
          "doc": "Where the computation runs: None uses this installation's device, 'cpu' the CPU and 'gpu' requires a GPU installation."}
       ],
       "methods": [
-        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,n]"], "output": "self",
-         "note": "X is the weighted adjacency (A[i, j] the weight of i -> j): a dense square float32 matrix, or a CSR X (MOJOLEARN_DTYPE_CSR, core/member_csr_input.mojo), whose stored values are the weights (Python's (indptr, indices, n) tuple, every edge weight 1, is weight=False with any values)."}
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,n]", "y:F32[n]?"], "output": "self",
+         "note": "X is the weighted adjacency (A[i, j] the weight of i -> j): a dense square float32 matrix, or a sparse X (MOJOLEARN_LAYOUT_SPARSE: a CSR mojolearn_sparse descriptor, core/member_csr_input.mojo), whose stored values are the weights; a NULL data array is Python's (indptr, indices, n) tuple, every edge weight 1. y is optional and ignored (Python's fit(A, y=None))."}
       ],
       "attributes": [
         {"name": "pagerank_", "block": "FAMILY", "shape": "[n]", "dtype": "F32", "doc": "PageRank score of each node."},
@@ -124,15 +124,17 @@
          "doc": "Where the computation runs: None uses this installation's device, 'cpu' the CPU and 'gpu' requires a GPU installation."}
       ],
       "methods": [
-        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,n]"], "output": "self",
-         "note": "X is the symmetric weighted adjacency, dense float32 or a CSR X (MOJOLEARN_DTYPE_CSR); a non-symmetric matrix or a graph without edges is refused by the kernels' checks, as on the Python path."},
-        {"name": "fit_predict", "op": "FIT", "fit_output": "PREDICT", "inputs": ["X:F32[n,n]"], "output": "I32[n]", "role": "cluster_labels"}
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,n]", "y:F32[n]?"], "output": "self",
+         "note": "X is the symmetric weighted adjacency, dense float32 or a sparse X (MOJOLEARN_LAYOUT_SPARSE CSR; a NULL data array is Python's unweighted (indptr, indices, n) tuple); a non-symmetric matrix or a graph without edges is refused by the kernels' checks, as on the Python path. y is optional and ignored (Python's fit(A, y=None))."},
+        {"name": "fit_predict", "op": "FIT", "fit_output": "PREDICT", "inputs": ["X:F32[n,n]", "y:F32[n]?"], "output": "I32[n]", "role": "cluster_labels"}
       ],
       "attributes": [
         {"name": "labels_", "block": "FAMILY", "shape": "[n]", "dtype": "I32", "doc": "Community of each node, numbered as label_order says."},
         {"name": "n_communities_", "block": "FAMILY+1", "at": 0, "shape": "scalar", "dtype": "F64", "as": "I64", "doc": "Number of communities."},
         {"name": "modularity_", "block": "FAMILY+1", "at": 1, "shape": "scalar", "dtype": "F64", "doc": "Modularity of the partition (computed in float32)."},
-        {"name": "n_levels_", "block": "FAMILY+1", "at": 2, "shape": "scalar", "dtype": "F64", "as": "I64", "doc": "Number of levels run."}
+        {"name": "n_levels_", "block": "FAMILY+1", "at": 2, "shape": "scalar", "dtype": "F64", "as": "I64",
+         "note": "A TRAINING record (how the fit ran, not what it answers): core/member_digest.mojo `_training_names` lists it (audit-p3-n-graph), so digest_ does not hash it and training_digest_ does; the Python pass adds it to bindings/mojolearn/_digest_fields.py TRAINING.",
+         "doc":"Number of levels run."}
       ]
     },
     {
@@ -198,14 +200,17 @@
          "doc": "Where the computation runs: None uses this installation's device, 'cpu' the CPU and 'gpu' requires a GPU installation."}
       ],
       "methods": [
-        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,n]"], "output": "self"},
-        {"name": "fit_predict", "op": "FIT", "fit_output": "PREDICT", "inputs": ["X:F32[n,n]"], "output": "I32[n]", "role": "cluster_labels"}
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,n]", "y:F32[n]?"], "output": "self",
+         "note": "Louvain's X note; y is optional and ignored (Python's fit(A, y=None))."},
+        {"name": "fit_predict", "op": "FIT", "fit_output": "PREDICT", "inputs": ["X:F32[n,n]", "y:F32[n]?"], "output": "I32[n]", "role": "cluster_labels"}
       ],
       "attributes": [
         {"name": "labels_", "block": "FAMILY", "shape": "[n]", "dtype": "I32", "doc": "Community of each node, numbered as label_order says."},
         {"name": "n_communities_", "block": "FAMILY+1", "at": 0, "shape": "scalar", "dtype": "F64", "as": "I64", "doc": "Number of communities."},
         {"name": "quality_", "block": "FAMILY+1", "at": 1, "shape": "scalar", "dtype": "F64", "doc": "Value of the objective function for the partition (computed in float32)."},
-        {"name": "n_iterations_", "block": "FAMILY+1", "at": 2, "shape": "scalar", "dtype": "F64", "as": "I64", "doc": "Number of iterations run."}
+        {"name": "n_iterations_", "block": "FAMILY+1", "at": 2, "shape": "scalar", "dtype": "F64", "as": "I64",
+         "note": "A TRAINING record (Louvain's n_levels_ note): neither an answer of the fit nor hashed by digest_.",
+         "doc":"Number of iterations run."}
       ]
     },
     {
@@ -237,8 +242,8 @@
          "doc": "Where the computation runs: None uses this installation's device, 'cpu' the CPU and 'gpu' requires a GPU installation."}
       ],
       "methods": [
-        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,n]", "y:I32codes[n]"], "output": "self",
-         "note": "X the neighbor graph (dense: a nonzero cell is an edge; or a CSR X, every stored entry an edge); y the group of each node, integers from 0 as given (int32, or int64 narrowed once: never re-coded), its count and range checked by the member and the kernel in the door's words (bindings/xneighbors_public_door.mojo:2961-2972)."}
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,n]", "y:F32[n]"], "output": "self",
+         "note": "X the neighbor graph (dense: a nonzero cell is an edge; or a sparse X, MOJOLEARN_LAYOUT_SPARSE CSR, every stored entry an edge, its values never read: data may be NULL); y the group of each node as given, never re-coded: Python's admit_typed(labels, '<i4') (bindings/xneighbors_public_door.mojo:2971): int32 as it is, int64 / float32 / float64 by Array.astype's rules (a float truncated toward zero; NaN, infinity, a value outside int32 refused in its words), its rank, emptiness and count against the nodes refused in the door's words (:2961-2972; the member). y is F32 here, not I32codes (audit-p3-n-graph): a class-codes y would be label-encoded by an adapter or refused by the Go and Julia runtimes, while PAGA's groups are numbered as given (n_groups_ = the largest + 1); the host door hands an int32 / int64 y on unchanged and a float64 one as float32."}
       ],
       "attributes": [
         {"name": "connectivities_", "block": "FAMILY", "list": {"count": 3, "dtypes": ["I32", "I32", "F32"]}, "shape": "[k]", "dtype": "F32",
@@ -369,15 +374,17 @@
          "doc": "Where the computation runs: None uses this installation's device, 'cpu' the CPU and 'gpu' requires a GPU installation."}
       ],
       "methods": [
-        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]"], "output": "self",
-         "note": "X the data (dense float32 n x d) or a precomputed kNN graph (a CSR X whose row i lists the neighbors of sample i; its values are not read)."},
-        {"name": "fit_predict", "op": "FIT", "fit_output": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "I32[n]", "role": "cluster_labels"}
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:F32[n]?"], "output": "self",
+         "note": "X the data (dense float32 n x d) or a precomputed kNN graph (a sparse X, MOJOLEARN_LAYOUT_SPARSE CSR, whose row i lists the neighbors of sample i; its values are not read: data may be NULL). y is optional and ignored (Python's fit(X, y=None))."},
+        {"name": "fit_predict", "op": "FIT", "fit_output": "PREDICT", "inputs": ["X:F32[n,d]", "y:F32[n]?"], "output": "I32[n]", "role": "cluster_labels"}
       ],
       "attributes": [
         {"name": "labels_", "block": "FAMILY", "shape": "[n]", "dtype": "I32", "doc": "Community of each sample, numbered by size; -1 for a sample of a community of min_cluster_size samples or fewer."},
         {"name": "n_communities_", "block": "FAMILY+4", "at": 0, "shape": "scalar", "dtype": "F64", "as": "I64", "doc": "Number of communities kept (labelled 0 and up)."},
         {"name": "Q_", "block": "FAMILY+4", "at": 1, "shape": "scalar", "dtype": "F64", "doc": "Modularity (Louvain) or quality (Leiden) of the partition before the cut, computed in float32."},
-        {"name": "n_iterations_", "block": "FAMILY+4", "at": 2, "shape": "scalar", "dtype": "F64", "as": "I64", "doc": "Louvain levels or Leiden iterations run."},
+        {"name": "n_iterations_", "block": "FAMILY+4", "at": 2, "shape": "scalar", "dtype": "F64", "as": "I64",
+         "note": "A TRAINING record (Louvain's n_levels_ note): neither an answer of the fit nor hashed by digest_.",
+         "doc":"Louvain levels or Leiden iterations run."},
         {"name": "graph_", "block": "FAMILY+1", "list": {"count": 3, "dtypes": ["I32", "I32", "F32"]}, "shape": "[k]", "dtype": "F32",
          "note": "Python's record of the CSR arrays (indptr, indices int32, data float32) with shape (n, n) and format 'csr': the three items in that order (core/xneighbors_member.mojo PH_BLOCK_INDPTR .. _DATA).",
          "doc": "The symmetric weighted graph that was clustered, as a CSR graph (indptr, indices, data), columns sorted within each row."}
