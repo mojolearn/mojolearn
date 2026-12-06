@@ -8,7 +8,8 @@ the door's words and order, so a C / R / Mojo caller is refused the same way (AG
   decomposition_host_admit(kind, operation, x, whiten, solver, mode, est)
                                                     PCA / TruncatedSVD
   xdecomp_host_admit(kind, operation, x, est)       the XDecomp kinds (core/schema/xdecomp.json)
-  tsne_host_admit(operation, x)                     TSNE (the 2-sample minimum)
+  tsne_host_after_fit_xy(x)                         TSNE (the 2-sample minimum: after the FIT_XY stage, not at
+                                                    the admission; see its docstring)
   cholesky_host_admit(operation, x, fitted_n)       Cholesky (square A; B's rows and columns)
   (UMAP, family 33, needs none: its member tests X and y itself, MEMBER_CAN_TEST_ROWS)
   decomp_families_host_shape(plan, state, kind)     [features, outputs, classes] of a fitted state of the six
@@ -172,14 +173,19 @@ def xdecomp_host_admit(kind: Int, operation: Int, x: MemberMatrix, est: String) 
         _finite_or_refuse(x, est, "X")
 
 
-def tsne_host_admit(operation: Int, x: MemberMatrix) raises:
-    """Tsne (family 42): the door's first data check at a fit (bindings/mani_tsne_native_unpack.mojo `_tsne_fit`:
-    x_ann/mani_tsne_run.mojo `tsne_check_samples`, scikit-learn's ensure_min_samples=2), before every parameter
-    check, which the member does not repeat. X's finite test is the member's entries' own (MEMBER_CAN_TEST_ROWS).
-    The checks against the data that follow the parameters (perplexity < n_samples, the PCA start's bound) are the
-    member's with TSNE_FIT_RESOLVE (x_ann/tsne_member.mojo)."""
-    if operation == MEMBER_OP_FIT:
-        tsne_check_samples(x.rows, x.cols)
+def tsne_host_after_fit_xy(x: MemberMatrix) raises:
+    """Tsne (family 42): the door's first data check at a fit (bindings/mani_tsne_native_unpack.mojo `_tsne_fit`
+    :135, x_ann/mani_tsne_run.mojo `tsne_check_samples`, scikit-learn's ensure_min_samples=2), which the member does
+    not repeat. NOT an admission check (audit lane afam1-e2): Python admits X (bindings/manifold_native_pack.mojo
+    :118 `manifold_input`), then resolves the route (`_tsne_fit` :122, numeric_mode in `_selected_mode`'s words,
+    the schema's fit_xy stage), THEN makes this check, then every fit_data parameter check. So the staged fit calls
+    it after its FIT_XY stage and before its FIT_DATA stage (core/member_host_door.mojo `_fit_steps`, a shared file:
+    owed to the schema-reader lane; was `tsne_host_admit` at the admission, before FIT_XY, which refused a one-row X
+    with a bad numeric_mode for the rows where Python refuses the mode). Once per fit, two integer compares.
+    X's finite test is the member's entries' own (MEMBER_CAN_TEST_ROWS). The checks against the data that follow
+    the parameters (perplexity < n_samples, the PCA start's bound) are the member's with TSNE_FIT_RESOLVE
+    (x_ann/tsne_member.mojo)."""
+    tsne_check_samples(x.rows, x.cols)
 
 
 def cholesky_host_admit(operation: Int, x: MemberMatrix, fitted_n: Int) raises:
