@@ -1570,7 +1570,8 @@ class _Estimator:
             value = d[name]
             if isinstance(value, (list, tuple)) and value and all(
                     isinstance(e, tuple) and len(e) == 2 and isinstance(e[0], str)
-                    and (isinstance(e[1], _Estimator) or isinstance(e[1], str)) for e in value):
+                    and (isinstance(e[1], _Estimator) or isinstance(e[1], str)) for e in value) and any(
+                    isinstance(e[1], _Estimator) for e in value):
                 for member, est in value:
                     found.setdefault(member, (name, est))
         return found
