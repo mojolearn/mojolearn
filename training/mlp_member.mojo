@@ -842,10 +842,13 @@ def _import(slot: _SlotP, call: _CallP) raises:
     var estimator = _name(slot[].classifier)
     var block = call[].block
     if block == _BLOCK_PARAMS or block == _BLOCK_CURVE:
-        _dense(call[].x, MEMBER_F32, "a fitted block", estimator)
         var count = call[].x.rows * call[].x.cols
+        # an empty curve (a state holding none) exports 1 x 0: its SAVE walk carries it so (lane SFIX-RESTORE)
+        if count > 0 or block == _BLOCK_PARAMS:
+            _dense(call[].x, MEMBER_F32, "a fitted block", estimator)
         var words = List[Float32](length=count, fill=0.0)
-        unsafe_memcpy(dest=words.unsafe_ptr(), src=_F32P(unsafe_from_address=call[].x.data), count=count)
+        if count > 0:
+            unsafe_memcpy(dest=words.unsafe_ptr(), src=_F32P(unsafe_from_address=call[].x.data), count=count)
         slot[].fitted = False
         if block == _BLOCK_PARAMS:
             slot[].token = 0

@@ -200,6 +200,11 @@ comptime _BLOCK_STREAM = MEMBER_BLOCK_FAMILY + 4
 comptime _BLOCK_CURVE_RUN = MEMBER_BLOCK_FAMILY + 5
 comptime _BLOCK_VLOSS = MEMBER_BLOCK_FAMILY + 6
 comptime _BLOCK_BEST = MEMBER_BLOCK_FAMILY + 7
+#: THE FORM (lane SFIX-RESTORE): float64 1 x 2 [directions (1 / 2), output="sequence" (0 / 1)], block 3 of the SAVE
+#: walk. The C form fits with them as option words (`fit_option` [0] / [1]) that a RESTORE does not carry, so the
+#: walk carries them and IMPORT_DONE without option words takes them from this block: before, a bidirectional or
+#: per-step state restored through the walk as one direction, one row a sequence.
+comptime _BLOCK_FORM = MEMBER_BLOCK_FAMILY + 8
 comptime _PREDICT_WORDS = 11
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
 comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
@@ -249,6 +254,9 @@ struct SequenceMemberSlot(Copyable, Movable, Defaultable):
     # The fitted head is per step (output="sequence"; lane P3 M-MLPSEQ): the
     # C form's predict reads it, as the door passes its own word [1].
     var seq_out: Bool
+    # THE FORM block's two words (`_BLOCK_FORM`, lane SFIX-RESTORE): written at its export, read through the view
+    # until the next export, fit, import or free.
+    var form: List[Float64]
 
     def __init__(out self):
         self.generation = 0
@@ -272,6 +280,7 @@ struct SequenceMemberSlot(Copyable, Movable, Defaultable):
         self.v_epochs = -1
         self.best = List[Float64]()
         self.seq_out = False
+        self.form = List[Float64]()
 
 
 struct SequenceMemberStore(Defaultable, Movable):
@@ -290,8 +299,9 @@ struct SequenceMemberStore(Defaultable, Movable):
 
 # V3 (audit XC, wave 6): SequenceMemberSlot gained `loop`, `opt`, `stream`, `vcurve` this wave (THE RULE,
 # core/shared_slot.mojo). V4 (lane fam2-g): it gained `dirs`. V5 (lane cfix-g, 2026-12-06): `loop_ms`.
-# V6 (lane P3 M-MLPSEQ, 2026-12-06): `curve_used`, `v_epochs`, `best`, `seq_out`.
-comptime _STORE = SharedSlot[SequenceMemberStore, "MojolearnSequenceMemberStoreV6", 6]
+# V6 (lane P3 M-MLPSEQ, 2026-12-06): `curve_used`, `v_epochs`, `best`, `seq_out`. V7 (lane SFIX-RESTORE,
+# 2026-12-06): `form`.
+comptime _STORE = SharedSlot[SequenceMemberStore, "MojolearnSequenceMemberStoreV7", 7]
 
 comptime _SlotP = MutPointer[SequenceMemberSlot, MutUntrackedOrigin]
 comptime _CallP = MutPointer[MemberCall, MutUntrackedOrigin]
@@ -1249,11 +1259,18 @@ def _export(slot: _SlotP, call: _CallP) raises:
         raise Error("NotFittedError: this " + _name(slot) + " member is not fitted yet")
     var block = call[].block
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
-        if block < 0 or block > 2:
-            raise Error("member ABI: a recurrent member has three fitted blocks")
-        block = MEMBER_BLOCK_SCALARS if block == 0 else (_BLOCK_PARAMS if block == 1 else _BLOCK_CURVE)
+        if block < 0 or block > 3:
+            raise Error("member ABI: a recurrent member has four fitted blocks")
+        block = MEMBER_BLOCK_SCALARS if block == 0 else (_BLOCK_PARAMS if block == 1 else (
+            _BLOCK_CURVE if block == 2 else _BLOCK_FORM))
     if block == MEMBER_BLOCK_SCALARS:
         call[].dst = MemberMatrix(Int(slot[].scalars.unsafe_ptr()), 1, len(slot[].scalars), MEMBER_F64)
+    elif block == _BLOCK_FORM:
+        slot[].form = [Float64(slot[].dirs), 1.0 if slot[].seq_out else 0.0]
+        call[].dst = MemberMatrix(Int(slot[].form.unsafe_ptr()), 1, 2, MEMBER_F64)
+        call[].block = block
+        call[].out_cols = 4
+        return
     elif block == _BLOCK_PARAMS:
         call[].dst = MemberMatrix(Int(slot[].params.unsafe_ptr()), 1, len(slot[].params))
     elif block == _BLOCK_CURVE:
@@ -1294,7 +1311,7 @@ def _export(slot: _SlotP, call: _CallP) raises:
     else:
         raise Error("member ABI: a recurrent member has no fitted block " + String(block))
     call[].block = block
-    call[].out_cols = 3
+    call[].out_cols = 4  # lane SFIX-RESTORE: the form block joined the walk (was 3)
 
 
 def _import(slot: _SlotP, call: _CallP) raises:
@@ -1302,10 +1319,13 @@ def _import(slot: _SlotP, call: _CallP) raises:
     var estimator = _name(slot)
     var block = call[].block
     if block == _BLOCK_PARAMS or block == _BLOCK_CURVE or block == _BLOCK_OPT:
-        _dense(call[].x, MEMBER_F32, "a fitted block", estimator)
         var count = call[].x.rows * call[].x.cols
+        # an empty curve (a state holding none) exports 1 x 0: its SAVE walk carries it so (lane SFIX-RESTORE)
+        if count > 0 or block == _BLOCK_PARAMS:
+            _dense(call[].x, MEMBER_F32, "a fitted block", estimator)
         var words = List[Float32](length=count, fill=0.0)
-        unsafe_memcpy(dest=words.unsafe_ptr(), src=_F32P(unsafe_from_address=call[].x.data), count=count)
+        if count > 0:
+            unsafe_memcpy(dest=words.unsafe_ptr(), src=_F32P(unsafe_from_address=call[].x.data), count=count)
         slot[].fitted = False
         if block == _BLOCK_PARAMS:
             slot[].token = 0
@@ -1325,6 +1345,13 @@ def _import(slot: _SlotP, call: _CallP) raises:
         unsafe_memcpy(dest=words.unsafe_ptr(), src=_F64P(unsafe_from_address=call[].x.data), count=_SCALAR_WORDS)
         slot[].fitted = False
         slot[].scalars = words^
+    elif block == _BLOCK_FORM:
+        # THE FORM (lane SFIX-RESTORE): read by the completion below when it carries no option words
+        if not call[].x.dense_host(MEMBER_F64) or call[].x.rows * call[].x.cols != 2:
+            raise Error("member ABI: the recurrent form block is two host float64 words (directions, output)")
+        var source = _F64P(unsafe_from_address=call[].x.data)
+        slot[].fitted = False
+        slot[].form = [source[0], source[1]]
     elif block != 0 or (call[].flags & MEMBER_IMPORT_DONE) == 0:
         raise Error("member ABI: a recurrent member has no fitted block " + String(block))
     if (call[].flags & MEMBER_IMPORT_DONE) == 0:
@@ -1343,9 +1370,16 @@ def _import(slot: _SlotP, call: _CallP) raises:
         if call[].param_count >= 2:
             # word [1], output="sequence", when the caller names it (lane P3 M-MLPSEQ: the C form's predict reads it)
             slot[].seq_out = _F64P(unsafe_from_address=call[].params)[1] != 0.0
+    elif len(slot[].form) == 2:
+        # a RESTORE of the SAVE walk: the form it carried (lane SFIX-RESTORE)
+        var dirs = 2 if Int(slot[].form[0]) == 2 else 1
+        _ = xseq_run_rnn_layout_dirs(_ints(slot), dirs, len(slot[].params))
+        slot[].dirs = dirs
+        slot[].seq_out = slot[].form[1] != 0.0
     else:
         _ = xseq_run_rnn_layout(_ints(slot), len(slot[].params))
         slot[].dirs = 1
+    slot[].form = List[Float64]()  # used once
     slot[].stamp += 1
     slot[].token = _TOKEN_BASE + slot[].stamp
     slot[].fitted = True
