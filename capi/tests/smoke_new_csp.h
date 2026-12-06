@@ -7,6 +7,12 @@
  * X is epochs x channels x times (rank 3): n rows of c * t floats with MOJOLEARN_X_STEPS(c). EXPECTATIONS ARE CLOSED
  * FORMS of MNE's definitions on exact data (every covariance diagonal, so every eigenproblem is solved by hand):
  *
+ *   AUDIT (audit-new-csp): MNE's `_compute_covariance_auto` multiplies every estimate by n / (n - 1), n its sample
+ *   count (`cov *= data.shape[0] / (data.shape[0] - 1)`): each two-epoch class below (8 samples) is 8/7 of the
+ *   biased covariance written next to it, the one-epoch class 9 is 4/3, every SPoC epoch (4 samples) 4/3. With the
+ *   same factor on both classes the eigenvalues stay, the filters scale by sqrt(7/8) (CSP_UB), the patterns by
+ *   sqrt(8/7) and the band powers by 7/8; the values below are corrected that way (the old ones were the biased).
+ *
  *   TWO CLASSES (labels 3 and 7, two epochs each, 2 channels x 4 times):
  *     class 3: ch0 = [2,-2,2,-2], ch1 = [1,1,-1,-1]  -> C_3 = diag(4, 1)    (Gram / (2 epochs x 4 times))
  *     class 7: ch0 = [1,1,-1,-1], ch1 = [3,-3,3,-3]  -> C_7 = diag(1, 9)
@@ -19,14 +25,14 @@
  *       log=False: (power - mean_) / std_ = [-1, 1] / [1, -1];
  *     'alternate': argsort(lambda) = [ch1, ch0]; ix[0] = the largest (ch0), ix[1] = the smallest (ch1).
  *   THREE CLASSES (the two above plus class 9: ch0 = [1,1,-1,-1], ch1 = [1,-1,1,-1] -> diag(1, 1)): every
- *     covariance diagonal, so Pham's joint diagonalizer stays I (every g12 = 0); `_normalize_eigenvectors` under the
- *     mean covariance diag(2, 11/3) gives e0 / sqrt 2 and e1 / sqrt(11/3); MNE's mutual information with class
- *     probabilities 1/3 ('concat' weighs every class by the channel count): ch0 0.068650, ch1 0.073615 -> ch1 first:
- *       filters_ = [[0, +-0.522233], [+-0.707107, 0]].
+ *     covariance diagonal, so Pham's joint diagonalizer stays I (every g12 = 0); with the unbiasing (8/7, 8/7, 4/3)
+ *     the equal-weight mean ('concat' weighs every class by the channel count) is diag(148/63, 268/63);
+ *     `_normalize_eigenvectors` gives e0 sqrt(63/148) and e1 sqrt(63/268); MNE's mutual information: ch0 0.065815,
+ *     ch1 0.075680 -> ch1 first: filters_ = [[0, +-0.484845], [+-0.652438, 0]].
  *   SPoC (target y = s^2 = [1, 4, 9, 16]; ch0 = s [1,-1,1,-1], ch1 = [1,1,-1,-1]): per-epoch covariances
- *     diag(s^2, 1); C = diag(7.5, 1); z = (y - 7.5) / 5.678908 (population std); Cz = diag(mean(z y), mean(z)) =
- *     diag(5.678908, 0); eigh(Cz, C): 0.757188 (ch0, e0 / sqrt 7.5) and 0 (ch1, e1); |lambda| descending:
- *       filters_ = [[+-0.365148, 0], [0, +-1]], eigenvalues_ = [0.757188, 0].
+ *     4/3 diag(s^2, 1); C = diag(10, 4/3); z = (y - 7.5) / 5.678908 (population std); Cz = 4/3 diag(5.678908, 0);
+ *     eigh(Cz, C): 0.757188 (ch0, e0 / sqrt 10) and 0 (ch1, e1 sqrt(3/4)); |lambda| descending:
+ *       filters_ = [[+-0.316228, 0], [0, +-0.866025]], eigenvalues_ = [0.757188, 0].
  * The filters' signs are the eigensolver's (LAPACK's are arbitrary too): every check reads |value|.
  */
 #ifndef MOJOLEARN_SMOKE_NEW_CSP_H
@@ -34,6 +40,8 @@
 
 #define CSP_C 2
 #define CSP_T 4
+/* MNE's unbiasing of the 8-sample class estimates, inverted (module note) */
+#define CSP_UB (7.0 / 8.0)
 
 /* epochs: class 3, class 3, class 7, class 7, class 9 (the three-class case reads all five) */
 static const float CSP_X[5 * CSP_C * CSP_T] = {
@@ -237,20 +245,20 @@ static void smoke_new_csp(void) {
         csp_fit(family, state, 4);
         float filt[4], pat[4], mean[2], std_[2], ev[2];
         csp_attr("CSP", state, "filters_", filt, sizeof filt, 2, 2);
-        CHECK(fabs(filt[0]) <= 1e-6 && csp_close(filt[1], 1.0 / sqrt(10.0), 1e-5)
-                  && csp_close(filt[2], 1.0 / sqrt(5.0), 1e-5) && fabs(filt[3]) <= 1e-6,
+        CHECK(fabs(filt[0]) <= 1e-6 && csp_close(filt[1], sqrt(CSP_UB / 10.0), 1e-5)
+                  && csp_close(filt[2], sqrt(CSP_UB / 5.0), 1e-5) && fabs(filt[3]) <= 1e-6,
               "CSP filters_ [%g %g; %g %g], want [0 %g; %g 0] up to sign", filt[0], filt[1], filt[2], filt[3],
-              1.0 / sqrt(10.0), 1.0 / sqrt(5.0));
+              sqrt(CSP_UB / 10.0), sqrt(CSP_UB / 5.0));
         csp_attr("CSP", state, "patterns_", pat, sizeof pat, 2, 2);
-        CHECK(fabs(pat[0]) <= 1e-5 && csp_close(pat[1], sqrt(10.0), 1e-5) && csp_close(pat[2], sqrt(5.0), 1e-5)
-                  && fabs(pat[3]) <= 1e-5,
+        CHECK(fabs(pat[0]) <= 1e-5 && csp_close(pat[1], sqrt(10.0 / CSP_UB), 1e-5)
+                  && csp_close(pat[2], sqrt(5.0 / CSP_UB), 1e-5) && fabs(pat[3]) <= 1e-5,
               "CSP patterns_ [%g %g; %g %g], want [0 %g; %g 0] up to sign", pat[0], pat[1], pat[2], pat[3],
-              sqrt(10.0), sqrt(5.0));
+              sqrt(10.0 / CSP_UB), sqrt(5.0 / CSP_UB));
         csp_attr("CSP", state, "mean_", mean, sizeof mean, 1, 2);
         csp_attr("CSP", state, "std_", std_, sizeof std_, 1, 2);
-        CHECK(csp_close(mean[0], 0.5, 1e-5) && csp_close(mean[1], 0.5, 1e-5) && csp_close(std_[0], 0.4, 1e-5)
-                  && csp_close(std_[1], 0.3, 1e-5),
-              "CSP mean_ [%g %g] std_ [%g %g], want [0.5 0.5] [0.4 0.3]", mean[0], mean[1], std_[0], std_[1]);
+        CHECK(csp_close(mean[0], 0.5 * CSP_UB, 1e-5) && csp_close(mean[1], 0.5 * CSP_UB, 1e-5)
+                  && csp_close(std_[0], 0.4 * CSP_UB, 1e-5) && csp_close(std_[1], 0.3 * CSP_UB, 1e-5),
+              "CSP mean_ [%g %g] std_ [%g %g], want 7/8 of [0.5 0.5] [0.4 0.3]", mean[0], mean[1], std_[0], std_[1]);
         csp_attr("CSP", state, "eigenvalues_", ev, sizeof ev, 1, 2);
         CHECK(csp_close(ev[0], 0.1, 1e-5) && csp_close(ev[1], 0.8, 1e-5), "CSP eigenvalues_ [%g %g], want [0.1 0.8]",
               ev[0], ev[1]);
@@ -259,19 +267,21 @@ static void smoke_new_csp(void) {
         OK(mojolearn_member_call(family, state, MOJOLEARN_OP_TRANSFORM, CSP_X, 4, CSP_C * CSP_T, MOJOLEARN_DTYPE_F32,
                                  NULL, 0, 0, MOJOLEARN_DTYPE_F32, NULL, 0, MOJOLEARN_DTYPE_F32, feats, 4, 2,
                                  MOJOLEARN_DTYPE_F32, MOJOLEARN_X_STEPS(CSP_C), NULL));
-        CHECK(csp_close(feats[0], log(0.1), 1e-5) && csp_close(feats[1], log(0.8), 1e-5)
-                  && csp_close(feats[6], log(0.9), 1e-5) && csp_close(feats[7], log(0.2), 1e-5),
-              "CSP transform [%g %g .. %g %g], want [%g %g .. %g %g]", feats[0], feats[1], feats[6], feats[7], log(0.1),
-              log(0.8), log(0.9), log(0.2));
+        CHECK(csp_close(feats[0], log(0.1 * CSP_UB), 1e-5) && csp_close(feats[1], log(0.8 * CSP_UB), 1e-5)
+                  && csp_close(feats[6], log(0.9 * CSP_UB), 1e-5) && csp_close(feats[7], log(0.2 * CSP_UB), 1e-5),
+              "CSP transform [%g %g .. %g %g], want [%g %g .. %g %g]", feats[0], feats[1], feats[6], feats[7],
+              log(0.1 * CSP_UB), log(0.8 * CSP_UB), log(0.9 * CSP_UB), log(0.2 * CSP_UB));
         /* inverse_transform: X (4 x 2) times patterns_' -> 4 x (2 channels x 2 components) */
         float back[16];
         OK(mojolearn_member_call(family, state, MOJOLEARN_OP_INVERSE_TRANSFORM, feats, 4, 2, MOJOLEARN_DTYPE_F32, NULL,
                                  0, 0, MOJOLEARN_DTYPE_F32, NULL, 0, MOJOLEARN_DTYPE_F32, back, 4, 4,
                                  MOJOLEARN_DTYPE_F32, 0, NULL));
-        /* epoch 0, channel 1, component 0: log(0.1) * sqrt(10); channel 0, component 1: log(0.8) * sqrt(5) */
-        CHECK(csp_close(back[2], log(0.1) * sqrt(10.0), 1e-4) && csp_close(back[1], log(0.8) * sqrt(5.0), 1e-4),
-              "CSP inverse_transform [%g %g], want %g %g up to sign", back[2], back[1], log(0.1) * sqrt(10.0),
-              log(0.8) * sqrt(5.0));
+        /* epoch 0, channel 1, component 0: feats[0] * |patterns_[0][1]|; channel 0, component 1: feats[1] *
+         * |patterns_[1][0]| */
+        CHECK(csp_close(back[2], log(0.1 * CSP_UB) * sqrt(10.0 / CSP_UB), 1e-4)
+                  && csp_close(back[1], log(0.8 * CSP_UB) * sqrt(5.0 / CSP_UB), 1e-4),
+              "CSP inverse_transform [%g %g], want %g %g up to sign", back[2], back[1],
+              log(0.1 * CSP_UB) * sqrt(10.0 / CSP_UB), log(0.8 * CSP_UB) * sqrt(5.0 / CSP_UB));
         /* the digest of two fits on the same data is one digest */
         int64_t state2 = csp_new("CSP", 1, keys, kinds, numbers, integers, NULL, &family);
         csp_fit(family, state2, 4);
@@ -299,10 +309,10 @@ static void smoke_new_csp(void) {
         csp_fit(family, state, 4);
         float filt[4];
         csp_attr("CSP", state, "filters_", filt, sizeof filt, 2, 2);
-        CHECK(csp_close(filt[0], 1.0 / sqrt(5.0), 1e-5) && fabs(filt[1]) <= 1e-6 && fabs(filt[2]) <= 1e-6
-                  && csp_close(filt[3], 1.0 / sqrt(10.0), 1e-5),
+        CHECK(csp_close(filt[0], sqrt(CSP_UB / 5.0), 1e-5) && fabs(filt[1]) <= 1e-6 && fabs(filt[2]) <= 1e-6
+                  && csp_close(filt[3], sqrt(CSP_UB / 10.0), 1e-5),
               "CSP(alternate) filters_ [%g %g; %g %g], want [%g 0; 0 %g]", filt[0], filt[1], filt[2], filt[3],
-              1.0 / sqrt(5.0), 1.0 / sqrt(10.0));
+              sqrt(CSP_UB / 5.0), sqrt(CSP_UB / 10.0));
         float feats[8];
         OK(mojolearn_member_call(family, state, MOJOLEARN_OP_TRANSFORM, CSP_X, 4, CSP_C * CSP_T, MOJOLEARN_DTYPE_F32,
                                  NULL, 0, 0, MOJOLEARN_DTYPE_F32, NULL, 0, MOJOLEARN_DTYPE_F32, feats, 4, 2,
@@ -323,9 +333,9 @@ static void smoke_new_csp(void) {
         csp_fit(family, state, 5);
         float filt[4];
         csp_attr("CSP", state, "filters_", filt, sizeof filt, 2, 2);
-        CHECK(fabs(filt[0]) <= 1e-5 && csp_close(filt[1], 0.522233, 1e-5) && csp_close(filt[2], 0.707107, 1e-5)
-                  && fabs(filt[3]) <= 1e-5,
-              "CSP(3 classes) filters_ [%g %g; %g %g], want [0 0.522233; 0.707107 0]", filt[0], filt[1], filt[2],
+        CHECK(fabs(filt[0]) <= 1e-5 && csp_close(filt[1], sqrt(63.0 / 268.0), 1e-5)
+                  && csp_close(filt[2], sqrt(63.0 / 148.0), 1e-5) && fabs(filt[3]) <= 1e-5,
+              "CSP(3 classes) filters_ [%g %g; %g %g], want [0 0.484845; 0.652438 0]", filt[0], filt[1], filt[2],
               filt[3]);
         OK(mojolearn_member_free(family, state));
     }
@@ -358,9 +368,9 @@ static void smoke_new_csp(void) {
                                 NULL, 0, 0, MOJOLEARN_DTYPE_F32, 0, NULL, NULL, NULL, NULL, NULL, NULL));
         float filt[4], ev[2];
         csp_attr("SPoC", state, "filters_", filt, sizeof filt, 2, 2);
-        CHECK(csp_close(filt[0], 0.365148, 1e-5) && fabs(filt[1]) <= 1e-6 && fabs(filt[2]) <= 1e-6
-                  && csp_close(filt[3], 1.0, 1e-5),
-              "SPoC filters_ [%g %g; %g %g], want [0.365148 0; 0 1]", filt[0], filt[1], filt[2], filt[3]);
+        CHECK(csp_close(filt[0], 1.0 / sqrt(10.0), 1e-5) && fabs(filt[1]) <= 1e-6 && fabs(filt[2]) <= 1e-6
+                  && csp_close(filt[3], sqrt(0.75), 1e-5),
+              "SPoC filters_ [%g %g; %g %g], want [0.316228 0; 0 0.866025]", filt[0], filt[1], filt[2], filt[3]);
         csp_attr("SPoC", state, "eigenvalues_", ev, sizeof ev, 1, 2);
         CHECK(csp_close(ev[0], 0.757188, 1e-5) && fabs(ev[1]) <= 1e-6, "SPoC eigenvalues_ [%g %g], want [0.757188 0]",
               ev[0], ev[1]);

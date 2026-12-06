@@ -6,22 +6,34 @@ checks/native_tests/signal_csp_check.mojo; the device column's equality with the
 checks/native_tests/signal_csp_device_check.mojo. The data are the fixed epochs `csp_case_*` build (also used by
 the device check), so every expectation below is derived by hand.
 
-  two classes   class A: ch0 = [2,-2,2,-2], ch1 = [1,1,-1,-1] (C_A = diag(4, 1)); class B: ch0 = [1,1,-1,-1],
-                ch1 = [3,-3,3,-3] (C_B = diag(1, 9)); eigh(C_A, C_A + C_B) = {4/5 on e0 / sqrt 5, 1/10 on
-                e1 / sqrt 10} (v' B v = 1); 'mutual_info' orders |lambda - 0.5| descending (e1 first); patterns_ =
-                pinv(V) = [[0, sqrt 10], [sqrt 5, 0]]; band powers 1/10, 9/10 (filter 0) and 4/5, 1/5 (filter 1):
-                mean_ [0.5, 0.5], std_ [0.4, 0.3]; transform = their logs; 'alternate' swaps the two filters.
+  unbiasing     (AUDIT, audit-new-csp) MNE multiplies every estimate by n / (n - 1), n its sample count
+                (`_compute_covariance_auto`): a class of two 4-sample epochs is 8 / 7 of its biased covariance,
+                one 4-sample epoch 4 / 3. Below, UB = 7 / 8 (two classes of 8 samples each).
+  two classes   class A: ch0 = [2,-2,2,-2], ch1 = [1,1,-1,-1] (biased C_A = diag(4, 1)); class B: ch0 =
+                [1,1,-1,-1], ch1 = [3,-3,3,-3] (diag(1, 9)); both times 8 / 7, so eigh(C_A, C_A + C_B) = {4/5 on
+                e0 sqrt(UB / 5), 1/10 on e1 sqrt(UB / 10)} (v' B v = 1); 'mutual_info' orders |lambda - 0.5|
+                descending (e1 first); patterns_ = pinv(V) = [[0, sqrt(10 / UB)], [sqrt(5 / UB), 0]]; band powers
+                UB (1/10, 9/10) (filter 0) and UB (4/5, 1/5) (filter 1): mean_ UB [0.5, 0.5], std_ UB [0.4, 0.3];
+                transform = their logs; log=False gives [-1, 1] whatever UB; 'alternate' swaps the two filters.
   sources       four channels mixing four orthogonal Walsh sources s_i (s_i s_j' = T delta_ij) by a fixed
                 invertible A: class 0 scales s_0 by 3, class 1 scales s_1 by 3, so C_k = A D_k^2 A' and every
                 generalized eigenvector v satisfies v' A ∝ a unit row: the two discriminative filters (lambda 9/10 and
                 1/10, the first two in the 'mutual_info' order) each see ONE of s_0, s_1 (|f a_j| / max_j |f a_j| <
                 1e-3 for the other three columns a_j of A), and their patterns are parallel to the columns a_0, a_1
                 (|cos| > 1 - 1e-4): the recovered filters span the known discriminative subspace.
-  three classes A, B and C (ch0 = [1,1,-1,-1], ch1 = [1,-1,1,-1]: diag(1, 1)): diagonal covariances, so Pham's
-                diagonalizer stays I; normalized under diag(2, 11/3); MNE's mutual information 0.068650 (ch0),
-                0.073615 (ch1): filters_ = [[0, 1/sqrt(11/3)], [1/sqrt 2, 0]].
-  SPoC          y = s^2 = [1, 4, 9, 16], ch0 = s [1,-1,1,-1], ch1 = [1,1,-1,-1]: C = diag(7.5, 1), Cz = diag(std y,
-                0) = diag(5.678908, 0): filters_ = [[1/sqrt 7.5, 0], [0, 1]], eigenvalues_ [0.757188, 0].
+  three classes A, B (8 samples each: 8 / 7) and C (one epoch, ch0 = [1,1,-1,-1], ch1 = [1,-1,1,-1]: diag(1, 1)
+                times 4 / 3): diagonal covariances, so Pham's diagonalizer stays I; normalized under the
+                channel-weighted mean (MNE's 'concat' weights: equal) diag(148/63, 268/63); MNE's mutual information
+                (t_k = C_k[j, j] / m_j, aa = sum p log sqrt t, bb = sum p (t^2 - 1), -(aa + 3/16 bb^2)) 0.065815
+                (ch0) < 0.075680 (ch1): filters_ = [[0, sqrt(63/268)], [sqrt(63/148), 0]] = [[0, 0.484845],
+                [0.652438, 0]].
+  SPoC          y = s^2 = [1, 4, 9, 16], ch0 = s [1,-1,1,-1], ch1 = [1,1,-1,-1]: every epoch 4 / 3 of its biased
+                covariance, C = diag(10, 4/3), Cz = 4/3 diag(std y, 0) = 4/3 diag(5.678908, 0): filters_ =
+                [[1/sqrt 10, 0], [0, sqrt(3/4)]], eigenvalues_ [0.757188, 0] (the factor cancels in lambda).
+  rank64        (AUDIT) the float64 rank: three channels a, b and the float32 word -(a + b) (an average reference
+                rounded to float32: the null direction holds only to rounding) have rank 2; the same with a
+                genuine 1e-4 component added to the third channel (an eigenvalue ~1e-8 of the largest, which
+                float32 eigenvalues cannot tell from rounding) has rank 3.
   csp_space     the mean over times of the squared 'csp_space' output is the 'average_power' feature before its
                 log (exp of the log transform), to 1e-5 relative.
   rank          three channels with ch2 = ch0 + ch1 (rank 2): rank None estimates 2 and gives 2 filters, each
@@ -32,7 +44,7 @@ from std.math import sqrt, log, exp
 from checks.native_tests.testsuite_cases import require
 from signal.csp import (
     CspRequest, CspFitted, CspTransform, CSP_KIND_CSP, CSP_KIND_SPOC, CSP_ORDER_ALTERNATE, CSP_INTO_POWER,
-    CSP_INTO_SPACE, CSP_LOG_NONE, CSP_RANK_ESTIMATE,
+    CSP_INTO_SPACE, CSP_LOG_NONE, CSP_RANK_ESTIMATE, CSP_REG_FIXED, CSP_REG_LEDOIT_WOLF, CSP_REG_OAS, CSP_REG_SHRUNK,
 )
 from signal.host.csp_host import csp_fit_host, csp_transform_host
 
@@ -185,15 +197,16 @@ def check_two_classes() raises:
     var c = csp_case_two(2)
     var fit = csp_fit_host(c.req)
     var f = fit.filters.copy()
+    var ub = 7.0 / 8.0  # MNE's unbiasing of 8-sample estimates (module note)
     require(fit.rank == 2 and len(f) == 4, "two classes: 2 filters of 2 channels, got rank " + String(fit.rank))
-    require(abs(f[0]) <= 1e-6 and _near(f[1], 1.0 / sqrt(10.0), 1e-5) and _near(f[2], 1.0 / sqrt(5.0), 1e-5)
+    require(abs(f[0]) <= 1e-6 and _near(f[1], sqrt(ub / 10.0), 1e-5) and _near(f[2], sqrt(ub / 5.0), 1e-5)
             and abs(f[3]) <= 1e-6, "two classes: filters_ " + String(f[0]) + " " + String(f[1]) + " " + String(f[2])
             + " " + String(f[3]))
     var p = fit.patterns.copy()
-    require(abs(p[0]) <= 1e-5 and _near(p[1], sqrt(10.0), 1e-5) and _near(p[2], sqrt(5.0), 1e-5)
+    require(abs(p[0]) <= 1e-5 and _near(p[1], sqrt(10.0 / ub), 1e-5) and _near(p[2], sqrt(5.0 / ub), 1e-5)
             and abs(p[3]) <= 1e-5, "two classes: patterns_ " + String(p[1]) + " " + String(p[2]))
-    require(_near(fit.mean[0], 0.5, 1e-5) and _near(fit.mean[1], 0.5, 1e-5) and _near(fit.std[0], 0.4, 1e-5)
-            and _near(fit.std[1], 0.3, 1e-5), "two classes: mean_ / std_")
+    require(_near(fit.mean[0], 0.5 * ub, 1e-5) and _near(fit.mean[1], 0.5 * ub, 1e-5)
+            and _near(fit.std[0], 0.4 * ub, 1e-5) and _near(fit.std[1], 0.3 * ub, 1e-5), "two classes: mean_ / std_")
     require(_near(fit.eigenvalues[0], 0.1, 1e-5) and _near(fit.eigenvalues[1], 0.8, 1e-5), "two classes: eigenvalues_")
     var out = List[Float32](length=8, fill=Float32(0))
     var tr = CspTransform()
@@ -205,13 +218,14 @@ def check_two_classes() raises:
     tr.log = True
     tr.dst = Int(out.unsafe_ptr())
     csp_transform_host(tr, c.req.x, fit.filters, fit.mean, fit.std)
-    require(_near(out[0], log(0.1), 1e-5) and _near(out[1], log(0.8), 1e-5) and _near(out[6], log(0.9), 1e-5)
-            and _near(out[7], log(0.2), 1e-5), "two classes: transform " + String(out[0]) + " " + String(out[7]))
+    require(_near(out[0], log(0.1 * ub), 1e-5) and _near(out[1], log(0.8 * ub), 1e-5)
+            and _near(out[6], log(0.9 * ub), 1e-5) and _near(out[7], log(0.2 * ub), 1e-5),
+            "two classes: transform " + String(out[0]) + " " + String(out[7]))
     # 'alternate': the largest eigenvalue's filter first
     var alt = csp_case_two(2)
     alt.req.order = CSP_ORDER_ALTERNATE
     var fa = csp_fit_host(alt.req)
-    require(_near(fa.filters[0], 1.0 / sqrt(5.0), 1e-5) and abs(fa.filters[1]) <= 1e-6, "alternate: filters_ row 0")
+    require(_near(fa.filters[0], sqrt(ub / 5.0), 1e-5) and abs(fa.filters[1]) <= 1e-6, "alternate: filters_ row 0")
     # log=False: standardized
     tr.log = False
     csp_transform_host(tr, c.req.x, fit.filters, fit.mean, fit.std)
@@ -263,7 +277,8 @@ def check_three_classes() raises:
     var c = csp_case_two(3)
     var fit = csp_fit_host(c.req)
     var f = fit.filters.copy()
-    require(abs(f[0]) <= 1e-5 and _near(f[1], 0.522233, 1e-5) and _near(f[2], 0.707107, 1e-5) and abs(f[3]) <= 1e-5,
+    require(abs(f[0]) <= 1e-5 and _near(f[1], sqrt(63.0 / 268.0), 1e-5) and _near(f[2], sqrt(63.0 / 148.0), 1e-5)
+            and abs(f[3]) <= 1e-5,
             "three classes: filters_ " + String(f[0]) + " " + String(f[1]) + " " + String(f[2]) + " " + String(f[3]))
     require(len(fit.eigenvalues) == 0, "three classes: no eigenvalues (the order is the mutual information's)")
     _ = c^
@@ -273,7 +288,8 @@ def check_spoc() raises:
     var c = csp_case_spoc()
     var fit = csp_fit_host(c.req)
     var f = fit.filters.copy()
-    require(_near(f[0], 0.365148, 1e-5) and abs(f[1]) <= 1e-6 and abs(f[2]) <= 1e-6 and _near(f[3], 1.0, 1e-5),
+    require(_near(f[0], 1.0 / sqrt(10.0), 1e-5) and abs(f[1]) <= 1e-6 and abs(f[2]) <= 1e-6
+            and _near(f[3], sqrt(0.75), 1e-5),
             "SPoC: filters_ " + String(f[0]) + " " + String(f[3]))
     require(_near(fit.eigenvalues[0], 0.757188, 1e-5) and abs(fit.eigenvalues[1]) <= 1e-6, "SPoC: eigenvalues_")
     _ = c^
@@ -322,6 +338,73 @@ def check_rank() raises:
     _ = c^
 
 
+def csp_case_avgref(genuine: Float32) -> CspCase:
+    """Three channels a, b, fl(-(a + b)) + genuine c (module note "rank64"), two classes of three epochs, T = 16:
+    a and b are sums of decimal fractions (not exact in binary), so fl(a + b) rounds."""
+    var c = CspCase()
+    for k in range(2):  # small-loop(the classes)
+        for e in range(3):  # small-loop(three epochs a class)
+            var ga = Float32(1.3) if k == 0 else Float32(0.7)
+            var a = List[Float32]()
+            var b = List[Float32]()
+            var w = List[Float32]()
+            for t in range(16):  # small-loop(the times)
+                var s = Float32(t + 3 * e + 1)
+                a.append(ga * (Float32(0.1) * s - Float32(0.85)))
+                b.append(Float32(0.3) * Float32(((t * 7 + e) % 11)) - Float32(1.45))
+                w.append(Float32(1.0) if ((t * 5 + e) % 3) == 0 else Float32(-0.5))
+            for t in range(16):  # small-loop(a)
+                c.x.append(a[t])
+            for t in range(16):  # small-loop(b)
+                c.x.append(b[t])
+            for t in range(16):  # small-loop(the referenced third channel)
+                c.x.append(-(a[t] + b[t]) + genuine * w[t])
+            c.codes.append(Int32(k))
+    c.req.kind = CSP_KIND_CSP
+    c.req.n_components = 4
+    c.req.n = 6
+    c.req.c = 3
+    c.req.t = 16
+    c.req.classes = 2
+    c.req.rank = CSP_RANK_ESTIMATE
+    c.bind()
+    return c^
+
+
+def check_rank64() raises:
+    """AUDIT (audit-new-csp): the float64 rank (module note)."""
+    var deficient = csp_case_avgref(Float32(0))
+    var fd = csp_fit_host(deficient.req)
+    require(fd.rank == 2, "rank64: a float32 average reference has rank 2, estimated " + String(fd.rank))
+    var genuine = csp_case_avgref(Float32(1e-4))
+    var fg = csp_fit_host(genuine.req)
+    require(fg.rank == 3, "rank64: a genuine 1e-4 component is rank 3, estimated " + String(fg.rank))
+    _ = deficient^
+    _ = genuine^
+
+
+def check_reduced_shrinkage() raises:
+    """AUDIT (audit-new-csp): every reg below full rank (MNE estimates in the rank-r subspace; 'shrunk' was refused):
+    the filters stay in the data's span (orthogonal to (1, 1, -1)) and are finite."""
+    var regs: List[Int] = [CSP_REG_FIXED, CSP_REG_LEDOIT_WOLF, CSP_REG_OAS, CSP_REG_SHRUNK]
+    for i in range(len(regs)):  # small-loop(the regularizations)
+        var c = csp_case_rank()
+        c.req.reg = regs[i]
+        c.req.reg_value = 0.2
+        var fit = csp_fit_host(c.req)
+        require(fit.rank == 2, "reduced reg " + String(regs[i]) + ": rank " + String(fit.rank))
+        for row in range(2):
+            var dot = (Float64(fit.filters[row * 3]) + Float64(fit.filters[row * 3 + 1])
+                       - Float64(fit.filters[row * 3 + 2]))
+            var nn = 0.0
+            for ch in range(3):
+                nn += Float64(fit.filters[row * 3 + ch]) ** 2
+            require(nn > 0.0 and nn < 1e30, "reduced reg " + String(regs[i]) + ": filter " + String(row) + " finite")
+            require(abs(dot) <= 1e-3 * sqrt(nn * 3.0), "reduced reg " + String(regs[i]) + ": filter " + String(row)
+                    + " leaves the data's span")
+        _ = c^
+
+
 def run_checks() raises:
     check_two_classes()
     check_sources()
@@ -329,3 +412,5 @@ def run_checks() raises:
     check_spoc()
     check_csp_space()
     check_rank()
+    check_rank64()
+    check_reduced_shrinkage()
