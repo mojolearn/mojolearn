@@ -1698,6 +1698,21 @@ def _set_word(mask: Int) -> UInt8:
 # ------------------------------------------------------------------ NEW
 
 
+def _glue_of(call: _CallPtr) raises -> EntryRef:
+    """THE TREES GLUE A STATE RUNS ON, once per NEW (lane p3-e0, pass 3; the precedent of lane cfix-c for DART,
+    core/trees_dart_rounds_run.mojo): the entry the META plan's route CARRIES in `second` when it carries one (the
+    C library's route row, core/member_route_rows_meta.mojo `meta_route`: x_trees_glue_v1 named at compile time,
+    no table read), else the entry resolved by key from the x_trees table a Python image published, as every
+    state resolved it before (the Python admission, bindings/member_ensemble_boundary_door.mojo `_finish`, builds a
+    route with no `second`). Both name the same function with the same layout word (xtrees/glue_calls.mojo `xt_ref`,
+    `entry_ref_word(mode, vendor, XT_OP_COUNT)`): the same runs, the same bits. The table branch is removed with the
+    Python door's switch to the generated adapter (spec 7.4 PY2), or when that door's `_finish` sets `route.second`
+    itself (RESULT p3-e0 "REMOVAL OWED")."""
+    if call[].route.has_second:
+        return call[].route.second
+    return xt_ref(TreesEntryKey(call[].route.mode, call[].route.vendor))
+
+
 def _new(call: _CallPtr) raises:
     if call[].param_count != META_PARAM_COUNT or not call[].params:
         raise Error("member ABI: a meta member takes six parameters (kind, plan, soft or passthrough, folds, "
@@ -1743,7 +1758,7 @@ def _new(call: _CallPtr) raises:
     try:
         if _refused_first(slot):
             # THE DOOR'S REFUSAL (lane mf-refuse5): its FIT raises the words first; nothing to check.
-            slot[].glue = xt_ref(TreesEntryKey(call[].route.mode, call[].route.vendor))
+            slot[].glue = _glue_of(call)
             call[].state = state
             return
         # A RIDGE-ONLY MultiOutputRegressor plan (lane 7 wave 5; the flag word, a public fit over a plain
@@ -1824,8 +1839,8 @@ def _new(call: _CallPtr) raises:
         elif not _stack_kind_code(kind) and len(slot[].weights) != len(slot[].plans):
             raise Error("member ABI: a voting member needs one weight per member")
         # The glue entry of the x_trees image this META entry runs on,
-        # resolved once per state (never per call).
-        slot[].glue = xt_ref(TreesEntryKey(call[].route.mode, call[].route.vendor))
+        # resolved once per state (never per call): the plan's (`_glue_of`).
+        slot[].glue = _glue_of(call)
     except error:
         _ = _lookup(state, True)
         raise error^
