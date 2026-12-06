@@ -1329,7 +1329,7 @@ def attribute_words(a, abi):
         return ATTR_SOURCES["constant"], 0, 0, rank, dt(), extra
     if dtype_name == "text":
         raise SchemaError("dtype \"text\" is a constant_text's or a c_pending attribute's")
-    if a.get("labels") or dtype_name == "labels":
+    if a.get("labels") or (dtype_name == "labels" and "codes_as_labels" not in a):
         if not (a.get("labels") is True and dtype_name == "labels" and rank == 1):
             raise SchemaError("the classes of a labelled fit are \"labels\": true, dtype \"labels\", a vector")
         return ATTR_SOURCES["labels"], 0, 0, rank, -1, extra

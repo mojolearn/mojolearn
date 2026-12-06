@@ -32,8 +32,8 @@
           "default": "uniform",
           "pack": {"word": 2},
           "spellings": {"empirical": 0, "uniform": 1},
-          "array_into": {"code": 2, "words_from": 6, "ndim_text": "mojolearn: priors must be 1-D, got {ndim}-D", "size_text": "priors must have one entry per class"},
-          "kind_texts": ["", "", "", "", ""],
+          "kind_texts": ["", "", "", "", "", "NotImplementedError: mojolearn core C API: priors as an array is not supported yet (the door packs its values from word 6; its rank and size checks: 'mojolearn: priors must be 1-D, got {ndim}-D', 'priors must have one entry per class')", "NotImplementedError: mojolearn core C API: priors as an array is not supported yet (the door packs its values from word 6; its rank and size checks: 'mojolearn: priors must be 1-D, got {ndim}-D', 'priors must have one entry per class')"],
+          "note": "FILE FIX array_into {code 2, words_from 6, ndim_text, size_text}: an array of priors (code 2, its values from word 6) is a value the C path does not pack yet: its NUMBERS / ARRAY kind texts refuse it (pass 2 adds the array form and its pack).",
           "stage": "fit_data",
           "value": "str|array",
           "doc": "Class priors: 'uniform', 'empirical' or one value per class."
@@ -43,7 +43,7 @@
           "type": "number",
           "default": null,
           "none": 0,
-          "falsy_as_none": true,
+          "falsy_as": "none",
           "pack": {"word": 3},
           "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", ""],
           "stage": "fit_data",
@@ -66,7 +66,7 @@
         {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "I32[n]", "role": "class_codes"},
         {"name": "decision_function", "op": "DECISION", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]"},
         {"name": "predict_proba", "op": "PREDICT_PROBA", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]"},
-        {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]", "y:labels[n]", "sample_weight:F32[n]?"], "output": "F64", "member_op_owed": "core/xneighbors_member.mojo publishes no MEMBER_OP_SCORE (:43, :200): the member computes accuracy over its predict (scikit-learn's ClassifierMixin.score, sample_weight optional) before the C path serves it"}
+        {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]", "y:labels[n]", "sample_weight:F32[n]?"], "output": "F64", "score": "accuracy", "note": "member_op_owed: core/xneighbors_member.mojo publishes no MEMBER_OP_SCORE (:43, :200): the member computes accuracy over its predict (scikit-learn's ClassifierMixin.score, sample_weight optional) before the C path serves it"}
       ],
       "attributes": [
         {"name": "classes_", "labels": true, "shape": "[c]", "dtype": "labels", "doc": "Class labels in sorted order."},
@@ -80,7 +80,7 @@
     {
       "name": "LocalOutlierFactor",
       "kind": 1,
-      "role": "transformer",
+      "role": "outlier_detector",
       "python": "bindings/mojolearn/_neighbors_local_outlier.py",
       "doc": "Unsupervised outlier detection by local density (LOF).",
       "signature": ["n_neighbors", "*", "algorithm", "leaf_size", "metric", "p", "metric_params", "contamination", "novelty", "n_jobs", "device"],
@@ -92,7 +92,8 @@
           "type": "enum",
           "default": "minkowski",
           "spellings": {"euclidean": 0, "minkowski": 0},
-          "pair_rule": {"rule": "lof_metric_accepts", "with": "p", "accept": "metric == 'euclidean' or (metric == 'minkowski' and p == 2)"},
+          "refuse_when": [{"if": {"all": [{"param": "@self", "in": ["minkowski"]}, {"param": "p", "not_equals": 2}]}, "text": "NotImplementedError: LocalOutlierFactor: metric={repr} (p={param_repr:p}) is not implemented; euclidean (or minkowski with p=2) only"}],
+          "note": "FILE FIX pair_rule lof_metric_accepts (metric == 'euclidean' or (metric == 'minkowski' and p == 2)): the refusal of what it does not accept; another metric is the enum_text.",
           "enum_text": "NotImplementedError: LocalOutlierFactor: metric={repr} (p={param_repr:p}) is not implemented; euclidean (or minkowski with p=2) only",
           "kind_texts": [
             "NotImplementedError: LocalOutlierFactor: metric={repr} (p={param_repr:p}) is not implemented; euclidean (or minkowski with p=2) only",
@@ -119,14 +120,18 @@
         },
         {
           "name": "contamination",
-          "type": "number",
+          "type": "union",
           "default": "auto",
-          "auto": {"spelling": "auto", "flag_word": 3, "other_text_text": "ValueError: could not convert string to float: {repr}"},
-          "pack": {"word": 4},
-          "kind_texts": ["", "", "", "", "TypeError: float() argument must be a string or a real number, not 'NoneType'"],
-          "min": {"value": 0, "inclusive": false, "text": "contamination must be 'auto' or in (0, 0.5]"},
-          "max": {"value": 0.5, "inclusive": true, "text": "contamination must be 'auto' or in (0, 0.5]"},
-          "nan_refused": true,
+          "forms": [
+            {"accept": "spelling", "spellings": {"auto": 1}, "words": {"3": 1}},
+            {"accept": "number",
+             "min": {"value": 0, "inclusive": false, "text": "contamination must be 'auto' or in (0, 0.5]"},
+             "max": {"value": 0.5, "inclusive": true, "text": "contamination must be 'auto' or in (0, 0.5]"},
+             "nan_refused": true, "words": {"3": 0, "4": "value"}}
+          ],
+          "note": "FILE FIX auto {spelling auto, flag_word 3, other_text_text}: 'auto' sets word 3; another str is float()'d (text_read; a spelling form takes 'auto' first) and read as a number into word 4.",
+          "text_read": "float",
+          "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"],
           "stage": "fit",
           "value": "float|str",
           "doc": "Expected proportion of outliers, in (0, 0.5], or 'auto'."
@@ -169,15 +174,15 @@
       ],
       "methods": [
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]"], "output": "self"},
-        {"name": "fit_predict", "op": "FIT", "fit_output": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "I32[n]", "refused_when": {"param": "novelty", "truthy": true, "text": "AttributeError: fit_predict is not available when novelty=True; use predict on new data"}},
-        {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "I32[n]", "refused_when": {"param": "novelty", "truthy": false, "text": "AttributeError: predict is not available when novelty=False; use fit_predict"}},
+        {"name": "fit_predict", "op": "FIT", "fit_output": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "I32[n]", "c_pending": "AttributeError: fit_predict is not available when novelty=True; use predict on new data", "note": "FILE FIX refused_when {novelty truthy}: a method's availability by a param is the Python pass's (spec 1.99): the C path refuses the method in the door's words until then."},
+        {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "I32[n]", "c_pending": "AttributeError: predict is not available when novelty=False; use fit_predict", "note": "FILE FIX refused_when {novelty falsy}: as fit_predict's."},
         {"name": "decision_function", "op": "DECISION", "inputs": ["X:F32[n,d]"], "output": "F32[n]"},
         {"name": "score_samples", "op": "SCORE_SAMPLES", "inputs": ["X:F32[n,d]"], "output": "F32[n]"}
       ],
       "attributes": [
         {"name": "negative_outlier_factor_", "block": "FAMILY+3", "shape": "[n]", "dtype": "F32", "doc": "Opposite of the local outlier factor of each training row (higher is more normal)."},
         {"name": "offset_", "block": "FAMILY+4", "at": 0, "shape": "scalar", "dtype": "F64", "doc": "Offset subtracted from score_samples to give decision_function."},
-        {"name": "n_neighbors_", "block": "FAMILY+1", "block_dim": 1, "shape": "scalar", "dtype": "I64", "doc": "Number of neighbors actually used (at most the training rows minus one)."},
+        {"name": "n_neighbors_", "block": "FAMILY+1", "block_dim": "cols", "shape": "scalar", "dtype": "I64", "doc": "Number of neighbors actually used (at most the training rows minus one)."},
         {"name": "n_samples_fit_", "shape_query": "rows", "shape": "scalar", "dtype": "I64", "doc": "Number of training rows."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen at `fit`."}
       ]
@@ -185,7 +190,7 @@
     {
       "name": "OneClassSVM",
       "kind": 2,
-      "role": "transformer",
+      "role": "outlier_detector",
       "python": "bindings/mojolearn/_svm_one_class.py",
       "doc": "Unsupervised outlier detection with a one-class support vector machine.",
       "signature": ["*", "kernel", "degree", "gamma", "coef0", "tol", "nu", "shrinking", "cache_size", "verbose", "max_iter", "numeric_mode"],
@@ -194,11 +199,13 @@
       "params": [
         {
           "name": "kernel",
-          "type": "enum",
+          "type": "union",
           "default": "rbf",
-          "pack": {"word": 1},
-          "spellings": {"linear": 0, "poly": 1, "rbf": 2, "sigmoid": 3, "precomputed": -1},
-          "precomputed_word": 13,
+          "forms": [
+            {"accept": "spelling", "spellings": {"linear": 0, "poly": 1, "rbf": 2, "sigmoid": 3}, "enum_text": "NotImplementedError: OneClassSVM: kernel={repr} is not implemented", "words": {"1": "code", "13": 0}},
+            {"accept": "spelling", "spellings": {"precomputed": -1}, "words": {"1": "code", "13": 1}}
+          ],
+          "note": "FILE FIX precomputed_word 13: 'precomputed' writes -1 into word 1 and 1 into word 13 (its own spelling form); another kernel 0 into word 13.",
           "enum_text": "NotImplementedError: OneClassSVM: kernel={repr} is not implemented",
           "kind_texts": ["NotImplementedError: OneClassSVM: kernel={repr} is not implemented", "NotImplementedError: OneClassSVM: kernel={repr} is not implemented", "NotImplementedError: OneClassSVM: kernel={repr} is not implemented", "", "NotImplementedError: OneClassSVM: kernel={repr} is not implemented"],
           "stage": "fit",
@@ -241,12 +248,15 @@
         },
         {
           "name": "gamma",
-          "type": "number",
+          "type": "union",
           "default": "scale",
-          "spelled": {"scale": 1, "auto": 2},
-          "none_spelled": 2,
-          "mode_word": 5,
-          "pack": {"word": 6},
+          "forms": [
+            {"accept": "none", "words": {"5": 2}},
+            {"accept": "spelling", "spellings": {"scale": 1, "auto": 2}, "words": {"5": "code"}},
+            {"accept": "number", "words": {"5": 0, "6": "value"}},
+            {"accept": "bool", "words": {"5": 0, "6": "value"}}
+          ],
+          "note": "FILE FIX spelled {scale 1, auto 2}, none_spelled 2, mode_word 5, value word 6: 'scale' / 'auto' (and None, as 'auto') write their mode into word 5; a number (a bool as its number) mode 0 and itself into word 6. A str other than the two spellings: the door's text is not in the file (kind texts accept every kind); pass 2 states it.",
           "kind_texts": ["", "", "", "", ""],
           "stage": "fit_data",
           "value": "float|str",
@@ -257,8 +267,8 @@
           "type": "number",
           "truncate": true,
           "default": -1,
-          "minus_one_as": 10000000,
           "pack": {"word": 7},
+          "when": [{"if": {"param": "@self", "equals": -1}, "words": {"7": 10000000}}],
           "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"],
           "stage": "fit_data",
           "value": "int",
@@ -354,7 +364,7 @@
           "name": "gamma",
           "type": "number",
           "default": null,
-          "given_word": 5,
+          "none_flag_word": 5,
           "pack": {"word": 6},
           "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", ""],
           "stage": "fit_xy",
@@ -375,11 +385,10 @@
         },
         {
           "name": "eigen_solver",
-          "type": "enum",
+          "type": "union",
           "default": "auto",
-          "pack": {"word": 3},
-          "spellings": {"auto": 1},
-          "other_code": 0,
+          "forms": [{"accept": "spelling", "spellings": {"auto": 1}, "words": {"3": "code"}}, {"accept": "text", "words": {"3": 0}}],
+          "note": "FILE FIX other_code 0: 'auto' is 1; any other name 0 (the dense solver).",
           "kind_texts": ["", "", "", "", ""],
           "stage": "fit_xy",
           "value": "str",
@@ -482,7 +491,7 @@
       "words": 5,
       "fixed": {"0": 5.0},
       "params": [
-        {"name": "sample_interval", "type": "number", "default": null, "given_word": 3, "pack": {"word": 2}, "rule": "achi2_interval_unpack", "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", ""], "stage": "fit_xy", "value": "float|None", "doc": "Sampling interval; None uses scikit-learn's default for `sample_steps`."},
+        {"name": "sample_interval", "type": "number", "default": null, "none_flag_word": 3, "pack": {"word": 2}, "when": [{"if": {"all": [{"param": "@self", "none": true}, {"param": "sample_steps", "codes": [1, 2, 3]}]}, "words": {"3": 1}}], "note": "FILE FIX given_word 3 + rule achi2_interval_unpack: word 3 (the interval is valid) is 1 when sample_interval is given (none_flag_word) or when it is None and sample_steps is 1, 2 or 3 (the when entry, written after the flag); the member refuses an invalid one at transform (neighbors/chi2_run.mojo:55).","text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", ""], "stage": "fit_xy", "value": "float|None", "doc": "Sampling interval; None uses scikit-learn's default for `sample_steps`."},
         {"name": "sample_steps", "type": "number", "truncate": true, "default": 2, "pack": {"word": 1}, "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"], "stage": "fit_xy", "value": "int", "doc": "Number of sampling points."},
         {
           "name": "numeric_mode",
@@ -608,10 +617,10 @@
         }
       ],
       "methods": [
-        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:labels[n]"], "output": "self", "unlabeled_marker": -1},
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:labels[n]"], "output": "self", "note": "unlabeled_marker -1: a -1 label is an unlabeled row, left unencoded (READER: member_labels passes -1 as code -1 for kinds 7 / 8)"},
         {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "I32[n]", "role": "class_codes"},
         {"name": "predict_proba", "op": "PREDICT_PROBA", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]"},
-        {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]", "y:labels[n]", "sample_weight:F32[n]?"], "output": "F64", "member_op_owed": "core/xneighbors_member.mojo publishes no MEMBER_OP_SCORE (:43, :200): the member computes accuracy over its predict (scikit-learn's ClassifierMixin.score, sample_weight optional) before the C path serves it"}
+        {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]", "y:labels[n]", "sample_weight:F32[n]?"], "output": "F64", "score": "accuracy", "note": "member_op_owed: core/xneighbors_member.mojo publishes no MEMBER_OP_SCORE (:43, :200): the member computes accuracy over its predict (scikit-learn's ClassifierMixin.score, sample_weight optional) before the C path serves it"}
       ],
       "attributes": [
         {"name": "classes_", "labels": true, "shape": "[c]", "dtype": "labels", "doc": "Class labels (the unlabeled marker -1 left out)."},
@@ -684,10 +693,10 @@
         }
       ],
       "methods": [
-        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:labels[n]"], "output": "self", "unlabeled_marker": -1},
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:labels[n]"], "output": "self", "note": "unlabeled_marker -1: a -1 label is an unlabeled row, left unencoded (READER: member_labels passes -1 as code -1 for kinds 7 / 8)"},
         {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "I32[n]", "role": "class_codes"},
         {"name": "predict_proba", "op": "PREDICT_PROBA", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]"},
-        {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]", "y:labels[n]", "sample_weight:F32[n]?"], "output": "F64", "member_op_owed": "core/xneighbors_member.mojo publishes no MEMBER_OP_SCORE (:43, :200): the member computes accuracy over its predict (scikit-learn's ClassifierMixin.score, sample_weight optional) before the C path serves it"}
+        {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]", "y:labels[n]", "sample_weight:F32[n]?"], "output": "F64", "score": "accuracy", "note": "member_op_owed: core/xneighbors_member.mojo publishes no MEMBER_OP_SCORE (:43, :200): the member computes accuracy over its predict (scikit-learn's ClassifierMixin.score, sample_weight optional) before the C path serves it"}
       ],
       "attributes": [
         {"name": "classes_", "labels": true, "shape": "[c]", "dtype": "labels", "doc": "Class labels (the unlabeled marker -1 left out)."},
@@ -711,10 +720,10 @@
         {
           "name": "missing_values",
           "type": "number",
-          "default": "nan",
+          "default": null,
           "default_number": "nan",
-          "given_word": 3,
-          "round32": true,
+          "none_flag_word": 3,
+          "float32": true,
           "pack": {"word": 4},
           "kind_texts": [
             "",
@@ -766,7 +775,7 @@
         }
       ],
       "methods": [
-        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]"], "output": "self", "x_nonfinite_ok": true},
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]"], "output": "self", "note": "x_nonfinite_ok: X's NaN is data (the admission row of family 12 kind 9 skips the finite scan)"},
         {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]"},
         {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]"}
       ],
@@ -814,7 +823,7 @@
       "methods": [
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:F32[n]"], "output": "self"},
         {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "F32[n]"},
-        {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]", "y:F32[n]", "sample_weight:F32[n]?"], "output": "F64", "member_op_owed": "core/xneighbors_member.mojo publishes no MEMBER_OP_SCORE for SVGP (:200): the member computes R^2 over its predict mean (scikit-learn's RegressorMixin.score) before the C path serves it"}
+        {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]", "y:F32[n]", "sample_weight:F32[n]?"], "output": "F64", "score": "r2", "note": "member_op_owed: core/xneighbors_member.mojo publishes no MEMBER_OP_SCORE for SVGP (:200): the member computes R^2 over its predict mean (scikit-learn's RegressorMixin.score) before the C path serves it"}
       ],
       "attributes": [
         {"name": "Z_", "block": "FAMILY", "shape": "[m,d]", "dtype": "F32", "doc": "The inducing points."},
