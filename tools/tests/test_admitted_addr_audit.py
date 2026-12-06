@@ -52,6 +52,14 @@ class AdmittedAddrTest(unittest.TestCase):
         self.assertEqual(found(FIT.replace('py_setattr(model, "colid", _copy_out(colid.addr, 4))',
                                            "var at = colid.addr")), [])
 
+    def test_an_address_kept_in_a_local_and_read_after_the_last_use_fails(self):
+        # AUDIT-PYE: the address copied into a local and handed to the copy after the buffer's last named use reads
+        # the same freed array as the in-call form above
+        text = FIT.replace('py_setattr(model, "colid", _copy_out(colid.addr, 4))',
+                           'var at = colid.addr\n    py_setattr(model, "colid", _copy_out(at, 4))')
+        self.assertEqual(found(text), [("fit", "colid.addr via at")])
+        self.assertEqual(found(text + "    _ = colid^\n"), [])
+
 
 if __name__ == "__main__":
     unittest.main()
