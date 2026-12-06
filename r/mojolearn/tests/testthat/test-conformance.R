@@ -34,15 +34,47 @@ case_xy <- function(case, fx) {
   if (identical(case$fit_form, "y_only") || (bit("no_x") && !is.null(y))) X <- NULL
   if (identical(case$fit_form, "label_counts")) X <- matrix(1, nrow = fx$rows, ncol = 1L)
   if (!is.null(X) && bit("x3")) X <- array(X, dim = c(nrow(X), ncol(X), 1L))
+  # lane SFIX-CORE's conformance fit forms (capi/tests/capi_smoke.c case_fit_of; lane audit-w2-gen): "y_column" no X,
+  # y the fixture's float y, rows x 1 (KaplanMeierFitter's durations); "y_pairs" the fixture's X, y rows x 2 (each
+  # row's class code, its float y: RandomSurvivalForest's (event, time))
+  if (identical(case$fit_form, "y_column")) {
+    X <- NULL
+    y <- matrix(as.double(fx$y), ncol = 1L)
+  } else if (identical(case$fit_form, "y_pairs")) {
+    y <- cbind(as.double(fx$y_codes), as.double(fx$y))
+  }
   list(X = X, y = y)
+}
+
+# The X-less PARTIAL_FIT method a case's fit needs first (the case's before_fit: AutoARIMA's search), by the core's
+# answer for each offered method (op MOJOLEARN_OP_PARTIAL_FIT, input no X); NULL when the case names none.
+case_before_method <- function(case) {
+  if (is.null(case$before_fit)) return(NULL)
+  for (name in names(mojolearn:::.ml_estimators[[case$estimator]]$methods)) {
+    m <- .Call(mojolearn:::C_ml_method, case$estimator, name)
+    if (m[[1L]] == mojolearn:::.ml_op_partial_fit && mojolearn:::.ml_bit(m[[3L]], mojolearn:::.ml_inputs[["no_x"]])) {
+      return(name)
+    }
+  }
+  stop(sprintf("%s: its case runs an X-less partial fit first, and R offers none", case$estimator))
+}
+
+# EVERY FIT OF A CASE (capi/tests/capi_smoke.c case_fit_call; lane audit-w2-gen: the replay passed neither): first the
+# case's X-less partial fit when it names one (before_fit, on the model's own state), then the fit with the case's
+# fit keywords (fit_keywords: OrderedRMSE's permutation, NonlinearMixedEffects' AMT, the survival models'
+# event_observed) and `...` (the replay's own keyword, `bogus`).
+case_fit <- function(case, model, X, y, ...) {
+  before <- case_before_method(case)
+  if (!is.null(before)) model <- mojolearn:::.ml_fit(model, before, NULL, NULL, NULL, .partial = TRUE)$model
+  do.call(fit, c(list(model, X, y), case$fit_keywords, list(...)))
 }
 
 # A fit and the warnings it raised (the core's notices, as R/model.R `.ml_warn_notices` raises them), collected
 # instead of left to testthat: a case whose fixture is small for its defaults warns as Python does (Nystroem's
 # n_components > n_samples), and two fits of one case must warn alike.
-fit_noting <- function(model, X, y) {
+fit_noting <- function(case, model, X, y) {
   notes <- character(0)
-  fitted <- withCallingHandlers(fit(model, X, y), warning = function(w) {
+  fitted <- withCallingHandlers(case_fit(case, model, X, y), warning = function(w) {
     notes <<- c(notes, conditionMessage(w))
     invokeRestart("muffleWarning")
   })
@@ -66,7 +98,7 @@ test_that("every estimator constructs with its defaults and refuses as the core 
     } else {
       model <- mojolearn:::.ml_model(est, params)
       d <- case_xy(case, fx)
-      expect_error(fit(model, d$X, d$y), case$text, fixed = TRUE)
+      expect_error(case_fit(case, model, d$X, d$y), case$text, fixed = TRUE)
     }
   }
 })
@@ -77,7 +109,8 @@ test_that("ABI 10: an estimator with GPU kernels only constructs on a CPU librar
   if (length(cases) == 0L) skip("no gpu_only case, or this library is a GPU column")
   for (case in cases) {
     d <- case_xy(case, case_fixture(case))
-    expect_error(fit(mojolearn:::.ml_model(case$estimator, case_params(case)), d$X, d$y), "needs a GPU", fixed = TRUE)
+    expect_error(case_fit(case, mojolearn:::.ml_model(case$estimator, case_params(case)), d$X, d$y), "needs a GPU",
+                 fixed = TRUE)
   }
 })
 
@@ -92,7 +125,7 @@ test_that("ABI 10: the fit forms of the cases (y alone, label counts, rank-3 X) 
     if (!special) next
     seen <- seen + 1L
     d <- case_xy(case, case_fixture(case))
-    expect_s3_class(fit_noting(mojolearn:::.ml_model(case$estimator, case_params(case)), d$X, d$y)$model,
+    expect_s3_class(fit_noting(case, mojolearn:::.ml_model(case$estimator, case_params(case)), d$X, d$y)$model,
                     "mojolearn_model")
   }
   if (seen == 0L) skip("no case of another fit form in this schema")
@@ -127,11 +160,11 @@ test_that("the ABI 6 cases: an unknown fit keyword, numeric labels in the core, 
     X <- d$X
     y <- d$y
     model <- mojolearn:::.ml_model(est, case_params(case))
-    expect_error(fit(model, X, y, bogus = TRUE), case$unknown_keyword, fixed = TRUE)
+    expect_error(case_fit(case, model, X, y, bogus = TRUE), case$unknown_keyword, fixed = TRUE)
     if (isTRUE(case$labels) && !is.null(X) && length(dim(X)) == 2L) {
       # numeric labels: the core encodes them, predicts them back as numbers and keeps classes_
       labels <- fx$y_codes * 10
-      fitted <- fit(model, X, labels)
+      fitted <- case_fit(case, model, X, labels)
       expect_equal(attribute(fitted, "classes_"), c(0, 10))
       p <- predict(fitted, X)
       expect_type(p, "double")
@@ -147,7 +180,7 @@ test_that("the ABI 6 cases: an unknown fit keyword, numeric labels in the core, 
     }
     if (case$targets > 0L && !is.null(X) && length(dim(X)) == 2L) {
       Y <- cbind(fx$y, 2 * fx$y)
-      fitted <- fit(model, X, Y)
+      fitted <- case_fit(case, model, X, Y)
       p <- predict(fitted, X)
       expect_equal(dim(p), c(fx$rows, 2L))
       # one intercept per target, where the estimator has an intercept_ (KernelRidge has none, as in scikit-learn)
@@ -197,13 +230,13 @@ test_that("the ABI 7 cases: the library's column, device and numeric_mode by its
     y <- d$y
     if (isTRUE(case$digest) && identical(col$numeric_mode, "fast")) {
       # a fast library's model has no digest, in digest_'s words (fast promises no identical bits)
-      expect_error(fitted_digest(fit_noting(mojolearn:::.ml_model(est, case_params(case)), X, y)$model),
+      expect_error(fitted_digest(fit_noting(case, mojolearn:::.ml_model(est, case_params(case)), X, y)$model),
                    "digest_ exists in identical mode only", fixed = TRUE)
     } else if (isTRUE(case$digest)) {
       # the fit's warnings (round two: Nystroem's n_components > n_samples on this fixture, the core's notice) are
       # collected, and the two fits must raise the same ones (lane A3-R: they were testthat WARNs)
-      fa <- fit_noting(mojolearn:::.ml_model(est, case_params(case)), X, y)
-      fb <- fit_noting(mojolearn:::.ml_model(est, case_params(case)), X, y)
+      fa <- fit_noting(case, mojolearn:::.ml_model(est, case_params(case)), X, y)
+      fb <- fit_noting(case, mojolearn:::.ml_model(est, case_params(case)), X, y)
       expect_identical(fa$notes, fb$notes)
       a <- fitted_digest(fa$model)
       b <- fitted_digest(fb$model)
@@ -223,24 +256,24 @@ test_that("the ABI 7 cases: the library's column, device and numeric_mode by its
       if (identical(case$device$stage, "construct")) {
         expect_error(mojolearn:::.ml_model(est, bad), text, fixed = TRUE)
       } else {
-        expect_error(fit(mojolearn:::.ml_model(est, bad), X, y), text, fixed = TRUE)
+        expect_error(case_fit(case, mojolearn:::.ml_model(est, bad), X, y), text, fixed = TRUE)
       }
     }
     if (!is.null(case$mode)) {
       other <- if (identical(col$numeric_mode, "fast")) "identical" else "fast"
       params <- case_params(case, stats::setNames(list(other), case$mode$param))
       if (identical(col$numeric_mode, "fast")) {
-        expect_error(fit(mojolearn:::.ml_model(est, params), X, y), case$mode$on_fast, fixed = TRUE)
+        expect_error(case_fit(case, mojolearn:::.ml_model(est, params), X, y), case$mode$on_fast, fixed = TRUE)
       } else {
         # an identical library answers `fast` with its identical kernels, on every platform: the fit runs
         if (identical(est, "Nystroem")) {
           # the fixture has fewer rows than Nystroem's default n_components (100): the core keeps scikit-learn's
           # UserWarning for the fit (core/member_notice_text.mojo MEMBER_NOTICE_NYSTROEM_COMPONENTS) and R raises it
-          expect_warning(fitted <- fit(mojolearn:::.ml_model(est, params), X, y),
+          expect_warning(fitted <- case_fit(case, mojolearn:::.ml_model(est, params), X, y),
                          "n_components > n_samples. This is not possible.", fixed = TRUE)
           expect_s3_class(fitted, "mojolearn_model")
         } else {
-          expect_s3_class(fit(mojolearn:::.ml_model(est, params), X, y), "mojolearn_model")
+          expect_s3_class(case_fit(case, mojolearn:::.ml_model(est, params), X, y), "mojolearn_model")
         }
       }
     }

@@ -140,6 +140,23 @@ test_that("a given empty y is given: X's empty refusal, not the missing-y one (P
   expect_error(fit(linear_regression(), x0, numeric(0)), "0 sample(s)", fixed = TRUE)
 })
 
+test_that("ABI 11: a core refusal is an R error of its Python class; a lent value is only one R holds as the elements", {
+  # decision (n): the refusal's first word is the condition class (lane audit-w2-gen)
+  x0 <- smoke_kmeans_x()[0, , drop = FALSE]
+  err <- tryCatch(fit(linear_regression(), x0, numeric(0)), error = function(e) e)
+  expect_s3_class(err, "mojolearn_error")
+  word <- sub(":.*", "", conditionMessage(err))
+  if (grepl("^[A-Z][A-Za-z]*Error$", word)) expect_s3_class(err, word)
+  expect_error(standard_scaler(with_maen = FALSE), class = "TypeError")
+  # decision (q): an ARRAY (an R double vector) is lent; an R integer list is not (the glue widens it for the call only)
+  flag <- mojolearn:::.ml_value_flags[["lent"]]
+  if (identical(flag, 0L)) skip("the manifest carries no lent flag")
+  v <- mojolearn:::.ml_lend(mojolearn:::.ml_values("KMeans", list(a = c(1.5, 2.5), b = 1:3),
+                                                   types = c(a = "array", b = "list"), readings = NULL))
+  kinds <- mojolearn:::.ml_value_kinds
+  expect_identical(v$kinds, c(bitwOr(kinds[["array"]], flag), kinds[["integers"]]))
+})
+
 test_that("a method without X: a tree's get_depth (mojolearn_member_call_named, x NULL)", {
   d <- two_groups()
   t <- fit(decision_tree_classifier(random_state = 0L), d$x, d$y)
