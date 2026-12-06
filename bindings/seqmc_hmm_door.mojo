@@ -380,6 +380,13 @@ def seqmc_hmm_infer(args: PythonObject, context: PythonObject) raises -> PythonO
     var what = Int(py=args[3])
     var kind = Int(py=args[5])
     var who = _class_name(kind)
+    # hmmlearn's `check_is_fitted(self, "startprob_")`, before any argument is read, as its score, predict and
+    # decode run it: an unfitted model raises NotFittedError (the context's class, through the family entry's
+    # ERR_NOT_FITTED_CTX), whatever X is (lane tfix-c, 2026-12-05; before, a CategoricalHMM refused X's shape first
+    # and the not-fitted refusals were plain ValueError). One attribute read per call.
+    if family_raw_get_or(model, "startprob_", PythonObject(None)) is None:
+        raise Error("NotFittedError: This " + who + " instance is not fitted yet. Call 'fit' with appropriate "
+                    + "arguments before using this estimator.")
     var device = seq_device(family_raw_get(model, "device"), "mojolearn." + who, context, b)
     var k = seq_int(family_raw_get(model, "n_components"), who, "n_components", b)
     var viterbi = False

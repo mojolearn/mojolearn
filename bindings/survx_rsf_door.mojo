@@ -27,7 +27,8 @@ from bindings.admitted_input_unpack import AdmittedBuf, admitted_unfilled
 from bindings.native_loaded_module_door import native_loaded_module, NativeModules
 from bindings.family_common_unpack import family_type_name, family_is_str
 from bindings.family_raw_attr_pack import family_raw_get_or
-from bindings.optimize_door import _opt_int, _opt_real, _opt_flag, _opt_admit, _python_error
+from bindings.optimize_door import _opt_int, _opt_real, _opt_flag, _opt_admit
+from bindings.py_error_raise import native_error_raise_ctx, ERR_TYPE, ERR_RUNTIME, ERR_IMPORT, ERR_NOT_IMPLEMENTED, ERR_NOT_FITTED_CTX
 from bindings.native_prepared_owner_unpack import prepared_get, prepared_put, prepared_drop
 from bindings.native_resident_capsule_pack import resident_capsule
 from survx.rsf_run import (
@@ -262,7 +263,7 @@ def _rsf_predict(args: PythonObject, context: PythonObject) raises -> PythonObje
     var model = args[0]
     var off_src = family_raw_get_or(model, "_offsets", PythonObject(None))
     if off_src is None:
-        raise Error("ValueError: This RandomSurvivalForest instance is not fitted yet. Call 'fit' with appropriate "
+        raise Error("NotFittedError: This RandomSurvivalForest instance is not fitted yet. Call 'fit' with appropriate "
                     + "arguments before using this estimator.")
     var which = _opt_int(args[2], "which", RSF_WHO, context)
     rsf_check_which(which)  # RUN
@@ -385,4 +386,7 @@ def x_survx_rsf_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> PyObj
         var result = x_survx_rsf_operation(op, call[1], call[2])
         return result.steal_data()
     except error:
-        return _python_error(error)
+        # optimize_door `_python_error`'s classes, plus a `NotFittedError:` refusal raised as the context's (item 2 of
+        # the call) `active_not_fitted_class`, scikit-survival's NotFittedError (lane tfix-c, 2026-12-05).
+        return native_error_raise_ctx(error, ERR_TYPE | ERR_RUNTIME | ERR_IMPORT | ERR_NOT_IMPLEMENTED | ERR_NOT_FITTED_CTX,
+                                      args_ptr, 2)

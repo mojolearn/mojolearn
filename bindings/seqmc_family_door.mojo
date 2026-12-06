@@ -13,7 +13,10 @@ from bindings.native_loaded_module_door import NativeModules
 from bindings.family_raw_attr_pack import family_raw_get
 from bindings.seqmc_hmm_door import seqmc_hmm_fit, seqmc_hmm_infer
 from bindings.seqmc_pf_door import seqmc_pf_filter
-from bindings.family_python_error_pack import family_python_error as seqmc_python_error  # the one body
+from bindings.py_error_raise import (
+    native_error_raise_ctx, ERR_PENDING, ERR_TYPE, ERR_NOT_IMPLEMENTED, ERR_ATTRIBUTE, ERR_IMPORT, ERR_RUNTIME,
+    ERR_NOT_FITTED_CTX,
+)
 
 #: The operation words of `x_seqmc_call(op, args, context)`; bindings/mojolearn/_seqmc_door.py spells the same numbers.
 comptime SEQ_OP_HMM_FIT = 0
@@ -82,4 +85,7 @@ def x_seqmc_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> PyObjectP
         var result = seqmc_call(op, args, context)
         return result.steal_data()
     except error:
-        return seqmc_python_error(error^)
+        # family_python_error's classes (bindings/family_python_error_pack.mojo), plus a `NotFittedError:` refusal
+        # raised as the context's (item 2 of the call) `active_not_fitted_class` (lane tfix-c, 2026-12-05).
+        return native_error_raise_ctx(error, ERR_PENDING | ERR_TYPE | ERR_NOT_IMPLEMENTED | ERR_ATTRIBUTE | ERR_IMPORT
+                                      | ERR_RUNTIME | ERR_NOT_FITTED_CTX, args_ptr, 2)
