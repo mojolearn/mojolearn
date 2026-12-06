@@ -115,7 +115,7 @@
       ],
       "methods": [
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,t,f]", "y:labels[n]?"], "output": "self"},
-        {"name": "partial_fit", "op": "PARTIAL_FIT", "inputs": ["X:F32[n,t,f]", "y:labels[n]?"], "output": "self", "c_pending": "NotImplementedError: mojolearn core C API: partial_fit of a recurrent classifier is not served yet (the classes every batch is coded against have no C form: a partial fit takes class codes only)"},
+        {"name": "partial_fit", "op": "PARTIAL_FIT", "inputs": ["X:F32[n,t,f]", "y:labels[n]?"], "output": "self", "note": "lane P3 M-MLPSEQ: on labels the first call's labels fix classes_ and every later call is coded against them (core/member_partial_labels.mojo; bindings/member_rnn_boundary_door.mojo _rnn_fit_op :761-770); no classes= argument, as Python's"},
         {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,t,f]"], "output": "I32[n]", "role": "class_codes"},
         {"name": "predict_proba", "op": "PREDICT_PROBA", "inputs": ["X:F32[n,t,f]"], "output": "F32[n,c]"},
         {"name": "score", "op": "SCORE", "score": "accuracy", "inputs": ["X:F32[n,t,f]", "y:labels[n]", "sample_weight:F32[n]?"], "output": "F64"}
@@ -243,7 +243,7 @@
       ],
       "methods": [
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,t,f]", "y:labels[n]?"], "output": "self"},
-        {"name": "partial_fit", "op": "PARTIAL_FIT", "inputs": ["X:F32[n,t,f]", "y:labels[n]?"], "output": "self", "c_pending": "NotImplementedError: mojolearn core C API: partial_fit of a recurrent classifier is not served yet (the classes every batch is coded against have no C form: a partial fit takes class codes only)"},
+        {"name": "partial_fit", "op": "PARTIAL_FIT", "inputs": ["X:F32[n,t,f]", "y:labels[n]?"], "output": "self", "note": "lane P3 M-MLPSEQ: on labels the first call's labels fix classes_ and every later call is coded against them (core/member_partial_labels.mojo; bindings/member_rnn_boundary_door.mojo _rnn_fit_op :761-770); no classes= argument, as Python's"},
         {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,t,f]"], "output": "I32[n]", "role": "class_codes"},
         {"name": "predict_proba", "op": "PREDICT_PROBA", "inputs": ["X:F32[n,t,f]"], "output": "F32[n,c]"},
         {"name": "score", "op": "SCORE", "score": "accuracy", "inputs": ["X:F32[n,t,f]", "y:labels[n]", "sample_weight:F32[n]?"], "output": "F64"}
@@ -371,7 +371,7 @@
       ],
       "methods": [
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,t,f]", "y:labels[n]?"], "output": "self"},
-        {"name": "partial_fit", "op": "PARTIAL_FIT", "inputs": ["X:F32[n,t,f]", "y:labels[n]?"], "output": "self", "c_pending": "NotImplementedError: mojolearn core C API: partial_fit of a recurrent classifier is not served yet (the classes every batch is coded against have no C form: a partial fit takes class codes only)"},
+        {"name": "partial_fit", "op": "PARTIAL_FIT", "inputs": ["X:F32[n,t,f]", "y:labels[n]?"], "output": "self", "note": "lane P3 M-MLPSEQ: on labels the first call's labels fix classes_ and every later call is coded against them (core/member_partial_labels.mojo; bindings/member_rnn_boundary_door.mojo _rnn_fit_op :761-770); no classes= argument, as Python's"},
         {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,t,f]"], "output": "I32[n]", "role": "class_codes"},
         {"name": "predict_proba", "op": "PREDICT_PROBA", "inputs": ["X:F32[n,t,f]"], "output": "F32[n,c]"},
         {"name": "score", "op": "SCORE", "score": "accuracy", "inputs": ["X:F32[n,t,f]", "y:labels[n]", "sample_weight:F32[n]?"], "output": "F64"}

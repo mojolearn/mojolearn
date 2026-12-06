@@ -861,7 +861,7 @@
       ],
       "methods": [
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:labels[n]"], "output": "self"},
-        {"name": "partial_fit", "op": "PARTIAL_FIT", "inputs": ["X:F32[n,d]", "y:labels[n]"], "output": "self", "c_pending": "NotImplementedError: mojolearn core C API: MLPClassifier.partial_fit is not served yet (its classes= argument, the classes every batch is coded against, has no C form: a partial fit takes class codes only)"},
+        {"name": "partial_fit", "op": "PARTIAL_FIT", "inputs": ["X:F32[n,d]", "y:labels[n]"], "output": "self", "params": [{"name": "classes", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "array|list|str|None", "note": "lane P3 M-MLPSEQ: read by the core, not packed (core/member_partial_labels.mojo member_partial_labels): every label of the first call's partial_fit, an ARRAY of numeric labels or TEXT labels joined by the unit separator; required on the first call, the same classes on a later one (bindings/member_mlp_boundary_door.mojo xseq_mlp :843-868)", "doc": "Every possible label; required on the first call, optional later (then it must list the same classes)."}]},
         {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "I32[n]", "role": "class_codes"},
         {"name": "predict_proba", "op": "PREDICT_PROBA", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]"},
         {"name": "score", "op": "SCORE", "score": "accuracy", "inputs": ["X:F32[n,d]", "y:labels[n]", "sample_weight:F32[n]?"], "output": "F64"}
