@@ -68,3 +68,72 @@ def decomposition_host_admit(kind: Int, operation: Int, x: MemberMatrix, whiten:
     if operation == MEMBER_OP_INVERSE_TRANSFORM or (
             operation == MEMBER_OP_TRANSFORM and kind == DECOMPOSITION_HOST_KIND_PCA and whiten):
         _finite_or_refuse(x, est, "X")
+
+
+# The XDecomp kinds (core/xdecomp_member.mojo XDECOMP_KIND_*: member ABI numbers, fixed; restated here so the C
+# library's admission does not import the member file's closure).
+comptime XDECOMP_HOST_KIND_IPCA = 0
+comptime XDECOMP_HOST_KIND_NMF = 3
+comptime XDECOMP_HOST_KIND_GRP = 5
+comptime XDECOMP_HOST_KIND_SRP = 6
+comptime XDECOMP_HOST_KIND_ICA = 7
+comptime XDECOMP_HOST_KIND_FA = 8
+comptime XDECOMP_HOST_KIND_DL = 9
+comptime XDECOMP_HOST_KIND_MBDL = 10
+comptime XDECOMP_HOST_KIND_CODER = 11
+comptime XDECOMP_HOST_KIND_SPCA = 12
+comptime XDECOMP_HOST_KIND_MBSPCA = 13
+comptime XDECOMP_HOST_KIND_ENVELOPE = 14
+comptime XDECOMP_HOST_KIND_LDA = 15
+comptime XDECOMP_HOST_KIND_ALS = 20
+
+
+def _kit_finite_or_refuse(view: MemberMatrix, name: String) raises:
+    """The typed kit's own words (bindings/decomp_kit_native_door.mojo `decomp_input`, `_M.from_input`): an empty
+    input, then a non-finite one ("<name>: input must be finite; NaN/inf are unsupported"). The shape is printed
+    as Python prints the tuple."""
+    if not view.dense_host(MEMBER_F32):
+        return
+    if view.rows * view.cols == 0:
+        var shape = String("(") + String(view.rows) + ", " + String(view.cols) + ")"
+        var what = String("feature(s)") if view.rows > 0 else String("sample(s)")
+        raise Error("mojolearn: " + name + " is empty, shape " + shape + ": Found array with 0 " + what
+            + " (shape=" + shape + ") while a minimum of 1 is required.")
+    if not host_all_finite_f32(_F32P(unsafe_from_address=view.data), view.rows * view.cols):
+        raise Error(name + ": input must be finite; NaN/inf are unsupported")
+
+
+def xdecomp_host_admit(kind: Int, operation: Int, x: MemberMatrix, est: String) raises:
+    """XDecomp (family 32): the X admission of each kind's public door that its member does not repeat, in the
+    door's words (`kind`: the schema estimator's kind, core/schema/xdecomp.json; the state's capability mask does
+    not tell the kinds apart):
+      IncrementalPCA, the random projections, FastICA, FactorAnalysis, LatentDirichletAllocation: admit_x's words
+        naming the class (bindings/decomp_inputs_unpack.mojo `decomp_admit` / `decomp_input`; the members document
+        X as "admitted finite by the caller", core/xdecomp_member.mojo module note), every operation that reads X;
+      the dictionary learners, SparseCoder, the sparse PCAs, MinCovDet / EllipticEnvelope: the typed kit's words
+        (`kit_input(source, "X")`; an inverse_transform's input is "code" for the dictionary learners and
+        SparseCoder, bindings/member_xdecomp_boundary_door.mojo `dl_public_query` :4744, `coder_public_query`
+        :4908);
+      AlternatingLeastSquares: the kit's words naming "user_items" (`als_public_fit` :5891).
+    Left to the member: NMF (its kernel tests X over its own upload unless MEMBER_X_FINITE, and refuses negative
+    values, x_decomp/nmf_owner.mojo:232); Isomap / LLE / MDS / ClassicalMDS (their door makes no finite test:
+    bindings/manifold_lifecycle_native_door.mojo `manifold_input`); every data-dependent count refusal.
+    The kit kinds' EMPTY input text differs from the shared empty check (core/admitted_rows_plan.mojo
+    `admitted_rows_shape`, run first by core/member_host_surface.mojo `member_host_admit`): that shared check must
+    yield to this one for those kinds (lane RESULT, SCHEMA READER NEEDS / shared-file list)."""
+    if kind == XDECOMP_HOST_KIND_NMF:
+        return
+    if (kind == XDECOMP_HOST_KIND_DL or kind == XDECOMP_HOST_KIND_MBDL or kind == XDECOMP_HOST_KIND_CODER
+            or kind == XDECOMP_HOST_KIND_SPCA or kind == XDECOMP_HOST_KIND_MBSPCA
+            or kind == XDECOMP_HOST_KIND_ENVELOPE):
+        var code = operation == MEMBER_OP_INVERSE_TRANSFORM and (
+            kind == XDECOMP_HOST_KIND_DL or kind == XDECOMP_HOST_KIND_MBDL or kind == XDECOMP_HOST_KIND_CODER)
+        _kit_finite_or_refuse(x, String("code") if code else String("X"))
+        return
+    if kind == XDECOMP_HOST_KIND_ALS:
+        if operation == MEMBER_OP_FIT:
+            _kit_finite_or_refuse(x, "user_items")
+        return
+    if (kind == XDECOMP_HOST_KIND_IPCA or kind == XDECOMP_HOST_KIND_GRP or kind == XDECOMP_HOST_KIND_SRP
+            or kind == XDECOMP_HOST_KIND_ICA or kind == XDECOMP_HOST_KIND_FA or kind == XDECOMP_HOST_KIND_LDA):
+        _finite_or_refuse(x, est, "X")
