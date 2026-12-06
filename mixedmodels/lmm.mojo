@@ -42,6 +42,7 @@ from mixedmodels.gee_words import WP, mmw_tree_fold_host
 from mixedmodels.lmm_words import (
     I32W, lmm_stat_width, lmm_eval_width, lmm_work_width, mmw_theta_lower, lmm_suff_body_w, lmm_leaf_w,
     lmm_finish_w, lmm_cov_w, lmm_blup_w, mm_fitted_row_w, LMM_EV_F, LMM_EV_RSS, LMM_EV_LOGDET, LMM_EV_LEN,
+    lmm_hess_width, lmm_hess_work_width, lmm_hess_finish_width, lmm_hess_leaf_w, lmm_hess_cov_w,
 )
 from mixedmodels.nm import MmNelderMead
 
@@ -155,6 +156,50 @@ def lmm_eval(d: LmmData, theta: List[Float64], reml: Bool) -> LmmEval:
     return out^
 
 
+def lmm_observed_cov_host(d: LmmData, lw: List[Float64], best: LmmEval, xinv: List[Float64], reml: Bool,
+                          mut cov_fe: List[Float64]) raises:
+    """statsmodels' fixed-effects covariance, the fixed block of the inverse observed information at the optimum
+    (mixedmodels/lmm_words.mojo, the note above `lmm_re_count`; lane oracle-2): every leaf of groups across the cores
+    (`lmm_hess_leaf_w`), the fixed tree, then `lmm_hess_cov_w`; the device column's bodies, in its order. Once per
+    fit, after the optimizer."""
+    var p = d.p
+    var q = d.q
+    var leaves = mm_leaf_count(d.groups)
+    var width = lmm_hess_width(p, q)
+    var wsize = lmm_hess_work_width(p, q)
+    var parts = List[Float64](length=leaves * width, fill=0.0)
+    var work = List[Float64](length=leaves * wsize, fill=0.0)
+    var pp = mm_wptr(parts)
+    var wp = mm_wptr(work)
+    var sp = mm_wptr(d.stats)
+    var lp = mm_wptr(lw)
+    var bp = mm_wptr(best.beta)
+    var xp = mm_wptr(xinv)
+    var g_count = d.groups
+    var k = (q * (q + 1)) // 2
+    var units = mm_tasks(leaves, g_count * (q * q * q + q * q * p + k * k * p * p + k * p * p))
+    var chunk = host_predict_chunk(leaves, units)
+
+    def task(unit: Int) {imm chunk, imm leaves, imm g_count, imm sp, imm p, imm q, imm lp, imm bp, imm xp, imm reml,
+                         imm wp, imm pp}:
+        for leaf in range(unit * chunk, min((unit + 1) * chunk, leaves)):  # this task's leaves
+            lmm_hess_leaf_w(leaf, g_count, sp, p, q, lp, bp, xp, reml, wp, pp)
+
+    host_parallelize(task, units)
+    mmw_tree_fold_host(pp, leaves, width)
+    var fwork = List[Float64](length=lmm_hess_finish_width(p, q), fill=0.0)
+    if not lmm_hess_cov_w(pp, mm_wptr(best.xvx), xp, dw(best.rss), d.n, p, q, reml, mm_wptr(fwork), mm_wptr(cov_fe)):
+        raise Error(lmm_info_singular_text())
+    # the lists the pointers above read, named past their last read
+    _ = len(parts)
+    _ = len(work)
+    _ = len(fwork)
+    _ = len(d.stats)
+    _ = len(lw)
+    _ = len(best.beta)
+    _ = len(xinv)
+
+
 struct LmmFit(Movable):
     """What a linear mixed model fit publishes."""
     var fe_params: List[Float64]
@@ -208,9 +253,11 @@ def lmm_fit(y: F64P, x: F64P, z: F64P, codes: I32P, n: Int, p: Int, q: Int, layo
     fit.cov_re = List[Float64](length=q * q if q > 0 else 1, fill=0.0)
     var scale = List[Float64](length=1, fill=0.0)
     var cwork = List[Float64](length=2 * p * p + p, fill=0.0)
+    var xinv = List[Float64](length=p * p, fill=0.0)
     if not lmm_cov_w(mm_wptr(best.xvx), p, q, mm_wptr(lw), dw(best.rss), n, reml, mm_wptr(cwork),
-                     mm_wptr(fit.cov_fe), mm_wptr(fit.cov_re), mm_wptr(scale)):
+                     mm_wptr(xinv), mm_wptr(fit.cov_re), mm_wptr(scale)):
         raise Error(lmm_info_singular_text())
+    lmm_observed_cov_host(d, lw, best, xinv, reml, fit.cov_fe)
     # the BLUPs, one group per unit (each its own q words and its own workspace span)
     var g_count = d.groups
     var blups = List[Float64](length=g_count * q if g_count * q > 0 else 1, fill=0.0)

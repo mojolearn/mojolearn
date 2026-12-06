@@ -25,7 +25,8 @@ A parameter's draws are a (chains m, draws n) block, chain-major. The pieces, af
     quantile(x,q)  NumPy's linear rule on the sorted values; median = quantile 0.5
   R-hat methods: rank = max(rhat(z_scale(split x)), rhat(z_scale(|split x - median|))); split = rhat(split x);
     folded = rhat(z_scale(|split x - median|)); z_scale = rhat(z_scale(split x)); identity = rhat(x)
-  ESS methods: bulk = ess(z_scale(split x)); tail = min over q in {0.05, 0.95} of ess(split(x <= quantile(x, q)));
+  ESS methods: bulk = ess(z_scale(split x)); tail = min over q in {0.05, 0.95} of ess(split(x <= quantile(x, q)))
+    (the summary's ess_tail: q in {1 - 0.89, 0.89}, arviz_stats.summary's ci_prob);
     mean = ess(split x); sd = ess(split (x - mean x)^2); median = ess(split(x <= median(x)));
     identity = ess(x). relative=True divides by the draws of the array the ESS was formed on. An array whose
     max - min is below 1e-15 (numpy's float64 resolution) has ESS = its size (relative: 1), as ArviZ returns.
@@ -101,6 +102,10 @@ comptime _Q375 = UInt64(0x3FD8000000000000)    # 0.375
 comptime _Q25 = UInt64(0x3FD0000000000000)     # 0.25
 comptime _Q05 = UInt64(0x3FA999999999999A)     # 0.05
 comptime _Q95 = UInt64(0x3FEE666666666666)     # 0.95
+#: the summary's tail quantiles: arviz_stats.summary calls ess(method="tail") with no prob, which takes
+#: rcParams["stats.ci_prob"] = 0.89, and `_ess_tail` sorts (0.89, 1 - 0.89): 1 - 0.89 is 0.10999999999999999
+comptime _Q89 = UInt64(0x3FEC7AE147AE147B)     # 0.89
+comptime _Q11 = UInt64(0x3FBC28F5C28F5C28)     # 1 - 0.89 in float64
 comptime _RESOLUTION = UInt64(0x3CD203AF9EE75616)  # 1e-15, numpy.finfo(float64).resolution
 comptime _Q4 = UInt64(0x4010000000000000)      # 4.0
 
@@ -430,6 +435,12 @@ def _ess_quantile(ws: U64P, m: Int, n: Int, q: D64, relative: Bool) -> D64:
     return ess_of(b, 2 * m, n // 2, ws + 4 * big, ws + 4 * big + 2 * m, relative)
 
 
+@always_inline
+def _ess_tail(ws: U64P, m: Int, n: Int, q_low: D64, q_high: D64, relative: Bool) -> D64:
+    """ArviZ's `_ess_tail`: the smaller of the two quantile ESSs (low first, its tie rule `min`)."""
+    return _min(_ess_quantile(ws, m, n, q_low, relative), _ess_quantile(ws, m, n, q_high, relative))
+
+
 def ess_method(ws: U64P, m: Int, n: Int, method: Int, relative: Bool) -> D64:
     var big = m * n
     var a = ws + big
@@ -438,7 +449,7 @@ def ess_method(ws: U64P, m: Int, n: Int, method: Int, relative: Bool) -> D64:
     if method == ESS_IDENTITY:
         return ess_of(ws, m, n, means, rho, relative)
     if method == ESS_TAIL:
-        return _min(_ess_quantile(ws, m, n, _Q05, relative), _ess_quantile(ws, m, n, _Q95, relative))
+        return _ess_tail(ws, m, n, _Q05, _Q95, relative)
     if method == ESS_MEDIAN:
         return _ess_quantile(ws, m, n, D64_HALF, relative)
     if method == ESS_SD:
@@ -517,7 +528,9 @@ def summary_one(ws: U64P, m: Int, n: Int, dst: U64P):
     dst[SUM_MCSE_MEAN] = dcanon(mcse_method(ws, m, n, MCSE_MEAN))
     dst[SUM_MCSE_SD] = dcanon(mcse_method(ws, m, n, MCSE_SD))
     dst[SUM_ESS_BULK] = dcanon(ess_method(ws, m, n, ESS_BULK, False))
-    dst[SUM_ESS_TAIL] = dcanon(ess_method(ws, m, n, ESS_TAIL, False))
+    # arviz_stats 1.3.3 summary's ess_tail is the tail ESS at its rcParams ci_prob 0.89 (quantiles 0.11 and 0.89), not
+    # ess(method='tail')'s 0.05 / 0.95 (the array interface's prob the bayes.ess fixtures pin): it was the latter here
+    dst[SUM_ESS_TAIL] = dcanon(_ess_tail(ws, m, n, _Q11, _Q89, False))
     dst[SUM_RHAT] = dcanon(rhat_method(ws, m, n, RHAT_RANK))
 
 

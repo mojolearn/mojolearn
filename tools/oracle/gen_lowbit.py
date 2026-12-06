@@ -48,7 +48,10 @@ def rng(tag):
 
 def bf16_bits(x):
     x = np.asarray(x, dtype=np.float32).copy()
-    x[np.abs(x) < TINY] = 0.0 * np.sign(x[np.abs(x) < TINY])   # the documented flush (L-2), sign kept
+    # the documented flush (L-2), sign kept: copysign, since 0.0 * np.sign(-0.0) is +0.0 (np.sign(-0.0) == 0.0), which
+    # turned a -0.0 input into +0.0 before torch's narrowing (torch gives -0.0 its 0x8000)
+    tiny = np.abs(x) < TINY
+    x[tiny] = np.copysign(np.float32(0.0), x[tiny])
     t = torch.from_numpy(x).to(torch.bfloat16)
     return t.view(torch.int16).numpy().astype(np.int64) & 0xFFFF
 

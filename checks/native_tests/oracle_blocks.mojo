@@ -33,7 +33,10 @@ from transformer.block_options import BlockOptions
 from transformer.transformer_host_binding_impl import _backward_run, _run_forward
 from mamba.host.mamba_host_shell_impl import _mamba1_run, _mamba1_backward_run, _mamba2_run, _mamba2_backward_run
 from mamba.checks.mamba2_fixture import M2_CHUNK_SIZE, M2_D_CONV, M2_D_STATE, M2_HEADDIM
-from autograd.model import FIT_STATE_WORDS, LOSS_MSE, TARGET_DENSE, OUT_RAW
+from std.memory import bitcast
+from autograd.model import (
+    FIT_STATE_WORDS, FS_VALID, FS_BEST, FS_PW1, FS_PW2, FS_MU, FS_OPT, FS_NPARAMS, LOSS_MSE, TARGET_DENSE, OUT_RAW,
+)
 from sequence.exec import HostExec
 from checks.native_tests.training_sequential_common import SeqModel, L_RELU, L_TANH, L_SIGMOID
 
@@ -331,11 +334,21 @@ def _sequential(c: OracleCase) raises -> List[List[Float64]]:
     if c.op == "SEQ_PRED":
         out.append(widen(m.predict(ex, x, rows, f, OUT_RAW)))
         return out^
-    # the planted parameters as a resumed fit: zero moments and counters, no earlier epochs
+    # the planted parameters as a resumed fit: zero moments and counters, no earlier epochs. The state words are
+    # the ones a fit of zero epochs leaves (autograd/model.mojo model_fit_state's write-back): resume refuses a
+    # state whose FS_VALID, FS_OPT or FS_NPARAMS does not name this model and optimizer, so an all-zero state
+    # word list is no fit at all; a fresh monitor's best is 1e308 and a fresh OptState's products are 1.0.
     m.m = List[Float32](length=n, fill=Float32(0))
     m.v = List[Float32](length=n, fill=Float32(0))
     m.w = List[Float32](length=n, fill=Float32(0))
     m.state = List[Int64](length=FIT_STATE_WORDS, fill=Int64(0))
+    m.state[FS_VALID] = 1
+    m.state[FS_BEST] = bitcast[DType.int64](Float64(1.0e308))
+    m.state[FS_PW1] = Int64(bitcast[DType.uint32](Float32(1.0)))
+    m.state[FS_PW2] = Int64(bitcast[DType.uint32](Float32(1.0)))
+    m.state[FS_MU] = Int64(bitcast[DType.uint32](Float32(1.0)))
+    m.state[FS_OPT] = Int64(m.opt)
+    m.state[FS_NPARAMS] = Int64(n)
     m.curve = List[Float32]()
     m.n_iter = 0
     m.fitted = True

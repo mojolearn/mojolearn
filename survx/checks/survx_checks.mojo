@@ -277,7 +277,15 @@ def check_normal_tail() raises:
     var below = log_q(29.999999)
     var above = log_q(30.000001)
     require(below > above and _near(below, above, 1e-6), "log Q continuous at the switch")
-    require(_near(mills(29.999999), mills(30.000001), 1e-9), "m continuous at the switch")
+    # the inverse Mills ratio's slope is m (m - w), about 1.001 at 30, so m(30.000001) - m(29.999999) is 2.0e-6 by the
+    # function itself, past any continuity tolerance (the old pair, 29.999999 / 30.000001 at 1e-9 relative, failed on
+    # that slope); the branches meet at 30.0 (the series takes w > 30 only) and the next double above it, 3.6e-15
+    # apart, where the function moves by 3.6e-15 and the two forms (phi / Q against w / the five-term series, whose
+    # next term is 945 / 30^10 = 1.6e-12 relative) must agree to 1e-9
+    var at_switch = 30.0
+    var past_switch = 30.000000000000004  # the double after 30.0 (30 + 2^-48)
+    require(past_switch > at_switch, "the double above the switch")
+    require(_near(mills(at_switch), mills(past_switch), 1e-9), "m continuous at the switch")
     require(_near(log_q(-3.0), log(1.0 - 0.0013498980316301), 1e-12), "log Q(-3)")
 
 

@@ -407,10 +407,17 @@ def rg_wilcoxon_var(f: FP, ties_at: Int, ng: Int, nr: Int, tie_correct: Bool) ->
 
 
 @always_inline
-def rg_welch_den(eg: Float32, er: Float32, ng: Int, nr: Int) -> Float32:
-    """The Welch-Satterthwaite denominator e_g^2 / (n_g - 1) + e_r^2 / (n_r - 1), e = v / n (the degrees of
-    freedom are (e_g + e_r)^2 over it)."""
-    return add(div(mul(eg, eg), _f32(ng - 1)), div(mul(er, er), _f32(nr - 1)))
+def rg_welch_dof(eg: Float32, er: Float32, ng: Int, nr: Int) -> Float32:
+    """The Welch-Satterthwaite degrees of freedom (e_g + e_r)^2 / (e_g^2 / (n_g - 1) + e_r^2 / (n_r - 1)), e = v / n,
+    formed on r = e / max(e_g, e_r) (the ratio is scale-free), so neither the squared sum nor the denominator leaves
+    float32: the old form squared e itself, and a sample of scale 1e9 (e near 1e28) overflowed both to inf (inf / inf
+    = NaN, published as 1 degree of freedom), a sample of scale 1e-12 underflowed both to 0. NaN where both e are 0
+    (0 / 0: SciPy's NaN, which the callers map as before) or either is NaN."""
+    var m = eg if eg > er else er
+    var rg = div(eg, m)
+    var rr = div(er, m)
+    var s = add(rg, rr)
+    return div(mul(s, s), add(div(mul(rg, rg), _f32(ng - 1)), div(mul(rr, rr), _f32(nr - 1))))
 
 
 
@@ -492,9 +499,9 @@ def _rg_score[OVERESTIM: Bool](t: Int, f: FP, q: IP):
         var s = add(eg, er)
         if s > Float32(0):
             score = div(sub(mg, mr), sqrtf(s))
-            var den = rg_welch_den(eg, er, ng, nr)
-            if den > Float32(0):
-                dof_word = div(mul(s, s), den)
+            var dof = rg_welch_dof(eg, er, ng, nr)
+            if dof > Float32(0):  # a NaN (a NaN variance) leaves 0, as a denominator that was not positive did
+                dof_word = dof
     var whole = ko * p(q, 10)  # one whole gene-major block: d genes x KO rows
     var at = out + (p(q, 9) + c) * ko + j
     st(f, at, score)

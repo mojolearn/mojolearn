@@ -454,6 +454,28 @@ def _survival_file(unit: Int) raises:
         raise Error(fx.endpoint + " (" + fx.reference + "):" + failures)
 
 
+def test_cox_ll_null_probe() raises:
+    """PROBE (lane oracle-2, 2026-12-05; delete once decided): the CoxPHFitter cases efron_ties, ridge and
+    elastic_net gave log_likelihood_null_ -722.58 / -722.59 / -722.60 for lifelines' -733.8220041506622 inside
+    test_survival_oracle, while robust and cluster (the same data, the same null value) passed and the fitted
+    log_likelihood_ passed in all: an impossible value (above the maximum -726.89) that changes with the case. This
+    runs every Cox case on the calling thread with no region open, forward then backward, and prints each case's
+    log_likelihood_null_ (slot 3): equal to the fixture in both orders means the failure needs the concurrent files of
+    check_cases (shared state in the product); a wrong value here is a deterministic defect of the non-robust path."""
+    var paths = oracle_index("survival")
+    for f in range(len(paths)):  # driver-loop: over the fixture files (probe)
+        var fx = oracle_read(paths[f], "survival")
+        if fx.endpoint != "mojolearn.CoxPHFitter":
+            continue
+        for sweep in range(2):  # driver-loop: forward, then backward (probe)
+            for i in range(len(fx.cases)):  # driver-loop: over the Cox cases (probe)
+                var k = i if sweep == 0 else len(fx.cases) - 1 - i
+                if fx.cases[k].op != "SURV_OP_COX":
+                    continue
+                var res = _cox(fx.cases[k])
+                print("PROBE cox_ll_null sweep", sweep, fx.cases[k].label(), "ll", res[2][0], "ll_null", res[3][0])
+
+
 def test_survival_oracle() raises:
     var n = len(oracle_index("survival"))
     require(n == SURVIVAL_ORACLE_FILES, "checks/oracle_fixtures/survival/INDEX lists " + String(n)

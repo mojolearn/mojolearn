@@ -1,9 +1,10 @@
 diff --git a/mixedmodels/lmm_words.mojo b/mixedmodels/lmm_words.mojo
+index 29a114f85c..4eb8480d5c 100644
 --- a/mixedmodels/lmm_words.mojo
 +++ b/mixedmodels/lmm_words.mojo
-@@ -235,7 +235,7 @@
-     unit vector, the lower triangle mirrored), cov_re = scale L L' (mm_llt). work: p p + p p + p words. False when
-     X'V^-1X is singular (nothing written but the scale)."""
+@@ -236,7 +236,7 @@ def lmm_cov_w(parts: WP, p: Int, q: Int, lw: WP, rss: D64, n: Int, reml: Bool, w
+     X'V^-1X is singular (nothing written but the scale). The fixed effects' covariance is `lmm_hess_cov_w`'s from
+     xinv (lane oracle-2: this wrote the GLS form scale xinv as cov_fe, below statsmodels' bse_fe)."""
      var dof = dfrom_int(n - p) if reml else dfrom_int(n)
 -    var scale = ddiv(rss, dof)
 +    var scale = dmul(UInt64(0x3FEFF7CED916872B), ddiv(rss, dof))  # SABOTAGE (coverage-mixed-lmm-cov-scale)

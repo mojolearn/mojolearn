@@ -13,7 +13,7 @@ p x p Cholesky, beta, RSS and the objective word). After the optimizer: the cova
 group per thread), the fitted values (one row per thread).
 """
 from core.d64_words import (
-    D64, D64_ZERO, D64_ONE, D64_TWO, D64_INF, dadd, dsub, dmul, ddiv, dlog, dgt, dfrom_int,
+    D64, D64_ZERO, D64_ONE, D64_TWO, D64_HALF, D64_INF, dadd, dsub, dmul, ddiv, dlog, dgt, dabs, dfrom_int,
 )
 from mixedmodels.gee_words import WP, SP, MMW_LEAF_GROUPS, mmw_chol, mmw_lsolve, mmw_ltsolve
 
@@ -229,11 +229,12 @@ def lmm_finish_w(parts: WP, p: Int, n: Int, reml: Bool, work: WP, beta: WP, ev: 
 
 
 @always_inline
-def lmm_cov_w(parts: WP, p: Int, q: Int, lw: WP, rss: D64, n: Int, reml: Bool, work: WP, cov_fe: WP, cov_re: WP,
+def lmm_cov_w(parts: WP, p: Int, q: Int, lw: WP, rss: D64, n: Int, reml: Bool, work: WP, xinv: WP, cov_re: WP,
               scale_out: WP) -> Bool:
-    """After the optimizer: scale = RSS / dof, cov_fe = scale (X'V^-1X)^-1 (mm_spd_inverse: Cholesky, one solve per
-    unit vector, the lower triangle mirrored), cov_re = scale L L' (mm_llt). work: p p + p p + p words. False when
-    X'V^-1X is singular (nothing written but the scale)."""
+    """After the optimizer: scale = RSS / dof, xinv = (X'V^-1X)^-1 (mm_spd_inverse: Cholesky, one solve per unit
+    vector, the lower triangle mirrored), cov_re = scale L L' (mm_llt). work: p p + p p + p words. False when
+    X'V^-1X is singular (nothing written but the scale). The fixed effects' covariance is `lmm_hess_cov_w`'s from
+    xinv (lane oracle-2: this wrote the GLS form scale xinv as cov_fe, below statsmodels' bse_fe)."""
     var dof = dfrom_int(n - p) if reml else dfrom_int(n)
     var scale = ddiv(rss, dof)
     scale_out[0] = scale
@@ -255,7 +256,7 @@ def lmm_cov_w(parts: WP, p: Int, q: Int, lw: WP, rss: D64, n: Int, reml: Bool, w
         for j in range(i + 1, p):  # small-loop
             work[inv_at + i * p + j] = work[inv_at + j * p + i]
     for k in range(p * p):  # small-loop
-        cov_fe[k] = dmul(scale, work[inv_at + k])
+        xinv[k] = work[inv_at + k]
     for i in range(q):  # small-loop
         for j in range(i + 1):  # small-loop
             var s = D64_ZERO
@@ -263,6 +264,310 @@ def lmm_cov_w(parts: WP, p: Int, q: Int, lw: WP, rss: D64, n: Int, reml: Bool, w
                 s = dadd(s, dmul(lw[i * q + k], lw[j * q + k]))
             cov_re[i * q + j] = dmul(scale, s)
             cov_re[j * q + i] = cov_re[i * q + j]
+    return True
+
+
+# ---------------------------------------------------------------- the fixed effects' covariance (statsmodels')
+#
+# STATSMODELS' bse_fe (lane oracle-2, 2026-12-05). statsmodels' MixedLM.fit publishes cov_params() = inv(-H), H the
+# observed Hessian of the profile (RE)ML log-likelihood (the scale profiled out) in the fixed effects and the
+# random-effects covariance's lower-triangle entries, unscaled (`MixedLM.hessian`), and bse_fe its fixed block's
+# root diagonal. That block is the GLS scale (X'V^-1X)^-1 (`lmm_cov_w`) only when the cross block H_fr is zero; at an
+# (RE)ML optimum it is not (dH/dbeta dPsi = X'V^-1 dV V^-1 r), so the GLS form gave bse 2e-4 to 4e-3 relative below
+# statsmodels' (checks/oracle_fixtures/mixedmodels/MixedLM.oracle). Per group, with S = Z'V^-1Z, G = Z'V^-1X and
+# h = Z'V^-1 r (r = y - X beta; V = I + Z L L' Z', all from the sufficient statistics through M = I + L'Z'ZL = R R'),
+# parameter j = (a, b), a >= b, in statsmodels' order (a ascending, b <= a ascending), "sym" when a == b:
+#   H_fr acc   [j, :] += G_a h_b (+ G_b h_a)                     B[j] += h_a h_b (x 2 off the diagonal)
+#   for j2 = (c, d) <= j:  D += 2 h_c (S_da h_b (+ S_db h_a)) (+ 2 h_d (S_ca h_b (+ S_cb h_a)) when c != d)
+#                          R += (S_da S_bc (+ S_db S_ac) (+ S_ca S_bd (+ S_cb S_ad))) / 2
+#   REML: xtax[j] += G_a' G_b (+ G_b' G_a); F[j, j2] += um + um' with um = G_c' (S_da G_b (+ S_db G_a)) (+ the d form)
+# (the bracketed terms only off the diagonal of the pair they belong to: the first pair's for (+ ...) after its
+# factor, the second pair's for the d forms), then H_ff = -fac X'V^-1X / rss, H_fr = -fac acc / rss,
+# H_rr = R - fac / 2 (D / rss - B B' / rss^2) (+ REML: (tr(Q_j Q_j2) - tr(Xi F[j, j2])) / 2, Q_j = Xi xtax[j],
+# Xi = (X'V^-1X)^-1), fac = n - p (REML) or n. F enters only through tr(Xi F), linear, so each group adds
+# 2 G_c Xi u (one word per pair) instead of a p x p block. The derivation reproduces the three MixedLM fixture cases'
+# bse_fe to the printed digits (~/mojolearn-evidence/briefs-20261205/logs/oracle-2/probe/mixed_hess.py, numpy).
+# Units: one leaf of MMW_LEAF_GROUPS groups per thread / task, the fixed tree, one finishing thread (the (p + k)
+# square inverse); once per fit, after the optimizer, beside the BLUPs.
+
+
+@always_inline
+def lmm_re_count(q: Int) -> Int:
+    """k, the random-effects covariance's lower-triangle entries (statsmodels' k_re2)."""
+    return (q * (q + 1)) // 2
+
+
+@always_inline
+def _pair_row(j: Int) -> Int:
+    """a of parameter j = (a, b): the largest a with a (a + 1) / 2 <= j."""
+    var a = 0
+    while ((a + 1) * (a + 2)) // 2 <= j:  # small-loop(at most q steps)
+        a += 1
+    return a
+
+
+@always_inline
+def lmm_hess_width(p: Int, q: Int) -> Int:
+    """Words of one leaf's partial: H_fr acc (k p), B (k), D and R (k k each, lower triangles used), xtax (k p p), the
+    traces tr(Xi F) (k k, lower)."""
+    var k = lmm_re_count(q)
+    return k * p + k + 3 * k * k + k * p * p
+
+
+@always_inline
+def lmm_hess_work_width(p: Int, q: Int) -> Int:
+    """Words of one leaf's workspace: T, M, U, S (q q each), W, G (q p each), v, h, u (q, q, p)."""
+    return 4 * q * q + 2 * q * p + 2 * q + p
+
+
+@always_inline
+def lmm_hess_finish_width(p: Int, q: Int) -> Int:
+    """Words of the finishing thread's workspace: -H and its inverse ((p + k) squared each), Q (k p p)."""
+    var k = lmm_re_count(q)
+    var w = p + k
+    return 2 * w * w + k * p * p
+
+
+@always_inline
+def lmm_hess_group_w(st: WP, sat: Int, p: Int, q: Int, lw: WP, beta: WP, xinv: WP, reml: Bool, ws: WP, wat: Int,
+                     acc: WP, aat: Int):
+    """One group's terms of the observed information (the note above) added into acc[aat] (lmm_hess_width words)."""
+    var zz = sat
+    var zx = zz + q * q
+    var zy = zx + q * p
+    var t_at = wat
+    var m_at = t_at + q * q
+    var u_at = m_at + q * q
+    var s_at = u_at + q * q
+    var w_at = s_at + q * q
+    var g_at = w_at + q * p
+    var v_at = g_at + q * p
+    var h_at = v_at + q
+    var x_at = h_at + q
+    lmm_m_factor_w(st, sat, q, lw, ws, t_at, m_at)
+    for i in range(q):  # small-loop: W = L' Z'X, v = L' Z'y, U = T' (T = Z'Z L), each then R^-1 times it
+        for c in range(p):  # small-loop
+            var s = D64_ZERO
+            for k in range(q):  # small-loop
+                s = dadd(s, dmul(lw[k * q + i], st[zx + k * p + c]))
+            ws[w_at + i * p + c] = s
+        var s2 = D64_ZERO
+        for k in range(q):  # small-loop
+            s2 = dadd(s2, dmul(lw[k * q + i], st[zy + k]))
+        ws[v_at + i] = s2
+        for c in range(q):  # small-loop
+            ws[u_at + i * q + c] = ws[t_at + c * q + i]
+    mmw_lsolve_cols(ws, m_at, q, ws, w_at, p)
+    mmw_lsolve(ws, m_at, q, ws, v_at)
+    mmw_lsolve_cols(ws, m_at, q, ws, u_at, q)
+    for a in range(q):  # small-loop: S = Z'Z - U'U, G = Z'X - U'W, h = Z'y - U'v - G beta (V^-1 = I - Z L M^-1 L' Z')
+        for b in range(q):  # small-loop
+            var s = D64_ZERO
+            for i in range(q):  # small-loop
+                s = dadd(s, dmul(ws[u_at + i * q + a], ws[u_at + i * q + b]))
+            ws[s_at + a * q + b] = dsub(st[zz + a * q + b], s)
+        for c in range(p):  # small-loop
+            var s = D64_ZERO
+            for i in range(q):  # small-loop
+                s = dadd(s, dmul(ws[u_at + i * q + a], ws[w_at + i * p + c]))
+            ws[g_at + a * p + c] = dsub(st[zx + a * p + c], s)
+        var uv = D64_ZERO
+        for i in range(q):  # small-loop
+            uv = dadd(uv, dmul(ws[u_at + i * q + a], ws[v_at + i]))
+        var hv = dsub(st[zy + a], uv)
+        for c in range(p):  # small-loop
+            hv = dsub(hv, dmul(ws[g_at + a * p + c], beta[c]))
+        ws[h_at + a] = hv
+    var kre = lmm_re_count(q)
+    var hf = aat
+    var bb = hf + kre * p
+    var dd = bb + kre
+    var rr = dd + kre * kre
+    var xa = rr + kre * kre
+    var ft = xa + kre * p * p
+    for j1 in range(kre):  # small-loop(over the covariance parameters)
+        var a1 = _pair_row(j1)
+        var b1 = j1 - (a1 * (a1 + 1)) // 2
+        var s1 = a1 == b1
+        var ha1 = ws[h_at + a1]
+        var hb1 = ws[h_at + b1]
+        for c in range(p):  # small-loop
+            var v = dmul(ws[g_at + a1 * p + c], hb1)
+            if not s1:
+                v = dadd(v, dmul(ws[g_at + b1 * p + c], ha1))
+            acc[hf + j1 * p + c] = dadd(acc[hf + j1 * p + c], v)
+        var bv = dmul(ha1, hb1)
+        if not s1:
+            bv = dmul(D64_TWO, bv)
+        acc[bb + j1] = dadd(acc[bb + j1], bv)
+        if reml:
+            for c in range(p):  # small-loop
+                for e in range(p):  # small-loop
+                    var v = dmul(ws[g_at + a1 * p + c], ws[g_at + b1 * p + e])
+                    if not s1:
+                        v = dadd(v, dmul(ws[g_at + b1 * p + c], ws[g_at + a1 * p + e]))
+                    acc[xa + j1 * p * p + c * p + e] = dadd(acc[xa + j1 * p * p + c * p + e], v)
+        for j2 in range(j1 + 1):  # small-loop(the pairs up to j1: the lower triangles)
+            var a2 = _pair_row(j2)
+            var b2 = j2 - (a2 * (a2 + 1)) // 2
+            var s2 = a2 == b2
+            # statsmodels' re = S[b2, a1] z_b1' (+ S[b2, b1] z_a1'), le the same with a2 for b2
+            var t1 = dmul(ws[s_at + b2 * q + a1], hb1)
+            var r1 = dmul(ws[s_at + b2 * q + a1], ws[s_at + b1 * q + a2])
+            if not s1:
+                t1 = dadd(t1, dmul(ws[s_at + b2 * q + b1], ha1))
+                r1 = dadd(r1, dmul(ws[s_at + b2 * q + b1], ws[s_at + a1 * q + a2]))
+            var vt = dmul(D64_TWO, dmul(ws[h_at + a2], t1))
+            var fv = D64_ZERO
+            if reml:
+                # tr(Xi (um + um')) = 2 G_a2 Xi u, u = S[b2, a1] G_b1 (+ S[b2, b1] G_a1)
+                for e in range(p):  # small-loop
+                    var u = dmul(ws[s_at + b2 * q + a1], ws[g_at + b1 * p + e])
+                    if not s1:
+                        u = dadd(u, dmul(ws[s_at + b2 * q + b1], ws[g_at + a1 * p + e]))
+                    ws[x_at + e] = u
+                fv = _xinv_form(ws, g_at + a2 * p, xinv, x_at, p)
+            if not s2:
+                var t2 = dmul(ws[s_at + a2 * q + a1], hb1)
+                var r2 = dmul(ws[s_at + a2 * q + a1], ws[s_at + b1 * q + b2])
+                if not s1:
+                    t2 = dadd(t2, dmul(ws[s_at + a2 * q + b1], ha1))
+                    r2 = dadd(r2, dmul(ws[s_at + a2 * q + b1], ws[s_at + a1 * q + b2]))
+                vt = dadd(vt, dmul(D64_TWO, dmul(ws[h_at + b2], t2)))
+                r1 = dadd(r1, r2)
+                if reml:
+                    for e in range(p):  # small-loop
+                        var u = dmul(ws[s_at + a2 * q + a1], ws[g_at + b1 * p + e])
+                        if not s1:
+                            u = dadd(u, dmul(ws[s_at + a2 * q + b1], ws[g_at + a1 * p + e]))
+                        ws[x_at + e] = u
+                    fv = dadd(fv, _xinv_form(ws, g_at + b2 * p, xinv, x_at, p))
+            acc[dd + j1 * kre + j2] = dadd(acc[dd + j1 * kre + j2], vt)
+            acc[rr + j1 * kre + j2] = dadd(acc[rr + j1 * kre + j2], dmul(D64_HALF, r1))
+            if reml:
+                acc[ft + j1 * kre + j2] = dadd(acc[ft + j1 * kre + j2], fv)
+
+
+@always_inline
+def _xinv_form(ws: WP, g_at: Int, xinv: WP, u_at: Int, p: Int) -> D64:
+    """2 g' Xi u for the p words g at ws[g_at] and u at ws[u_at] (tr(Xi (g u' + u g')), Xi symmetric)."""
+    var s = D64_ZERO
+    for c in range(p):  # small-loop
+        var row = D64_ZERO
+        for e in range(p):  # small-loop
+            row = dadd(row, dmul(xinv[c * p + e], ws[u_at + e]))
+        s = dadd(s, dmul(ws[g_at + c], row))
+    return dmul(D64_TWO, s)
+
+
+@always_inline
+def lmm_hess_leaf_w(leaf: Int, g_count: Int, st: WP, p: Int, q: Int, lw: WP, beta: WP, xinv: WP, reml: Bool, ws: WP,
+                    parts: WP):
+    """Leaf `leaf`'s partial of the observed information (lmm_hess_width words at parts[leaf width]): zeroed, then
+    its groups ascending; its workspace is ws[leaf lmm_hess_work_width]."""
+    var width = lmm_hess_width(p, q)
+    var at = leaf * width
+    for k in range(width):  # small-loop
+        parts[at + k] = D64_ZERO
+    var swidth = lmm_stat_width(p, q)
+    var g1 = min((leaf + 1) * MMW_LEAF_GROUPS, g_count)
+    for g in range(leaf * MMW_LEAF_GROUPS, g1):  # the leaf's groups, ascending
+        lmm_hess_group_w(st, g * swidth, p, q, lw, beta, xinv, reml, ws, leaf * lmm_hess_work_width(p, q), parts, at)
+
+
+@always_inline
+def mmw_gj_inverse(a: WP, at: Int, n: Int, inv: WP, iat: Int) -> Bool:
+    """inv <- a^-1 by Gauss-Jordan elimination with partial pivoting (the largest |entry| of the column, the first on
+    a tie: numpy's inv is LU with partial pivoting), `a` overwritten. False on a pivot that is not > 0 in magnitude."""
+    for i in range(n):  # small-loop
+        for j in range(n):  # small-loop
+            inv[iat + i * n + j] = D64_ONE if i == j else D64_ZERO
+    for col in range(n):  # small-loop(the pivot columns)
+        var piv = col
+        var best = dabs(a[at + col * n + col])
+        for r in range(col + 1, n):  # small-loop
+            var v = dabs(a[at + r * n + col])
+            if dgt(v, best):
+                best = v
+                piv = r
+        if not dgt(best, D64_ZERO):
+            return False
+        if piv != col:
+            for j in range(n):  # small-loop(the row swap)
+                var t = a[at + col * n + j]
+                a[at + col * n + j] = a[at + piv * n + j]
+                a[at + piv * n + j] = t
+                var t2 = inv[iat + col * n + j]
+                inv[iat + col * n + j] = inv[iat + piv * n + j]
+                inv[iat + piv * n + j] = t2
+        var d = a[at + col * n + col]
+        for j in range(n):  # small-loop
+            a[at + col * n + j] = ddiv(a[at + col * n + j], d)
+            inv[iat + col * n + j] = ddiv(inv[iat + col * n + j], d)
+        for r in range(n):  # small-loop(the other rows)
+            if r == col:
+                continue
+            var f = a[at + r * n + col]
+            for j in range(n):  # small-loop
+                a[at + r * n + j] = dsub(a[at + r * n + j], dmul(f, a[at + col * n + j]))
+                inv[iat + r * n + j] = dsub(inv[iat + r * n + j], dmul(f, inv[iat + col * n + j]))
+    return True
+
+
+@always_inline
+def lmm_hess_cov_w(hp: WP, xvx: WP, xinv: WP, rss: D64, n: Int, p: Int, q: Int, reml: Bool, work: WP,
+                   cov_fe: WP) -> Bool:
+    """cov_fe = the fixed block of inv(-H) (the note above) from the folded partial hp (leaf 0), X'V^-1X, its inverse
+    Xi and the RSS at the optimum. work: lmm_hess_finish_width words. False when -H is singular (statsmodels'
+    np.linalg.inv raises there); cov_fe is then unwritten."""
+    var k = lmm_re_count(q)
+    var w = p + k
+    var hf = 0
+    var bb = hf + k * p
+    var dd = bb + k
+    var rr = dd + k * k
+    var xa = rr + k * k
+    var ft = xa + k * p * p
+    var nh = 0
+    var inv_at = w * w
+    var ql = 2 * w * w
+    var fac = dfrom_int(n - p) if reml else dfrom_int(n)
+    var rss2 = dmul(rss, rss)
+    for c in range(p):  # small-loop: -H_ff = fac X'V^-1X / rss
+        for e in range(p):  # small-loop
+            work[nh + c * w + e] = ddiv(dmul(fac, xvx[c * p + e]), rss)
+    for j in range(k):  # small-loop: -H_fr = fac acc / rss, both blocks
+        for c in range(p):  # small-loop
+            var v = ddiv(dmul(fac, hp[hf + j * p + c]), rss)
+            work[nh + (p + j) * w + c] = v
+            work[nh + c * w + p + j] = v
+    if reml:
+        for j in range(k):  # small-loop: Q_j = Xi xtax[j]
+            for c in range(p):  # small-loop
+                for e in range(p):  # small-loop
+                    var s = D64_ZERO
+                    for t in range(p):  # small-loop
+                        s = dadd(s, dmul(xinv[c * p + t], hp[xa + j * p * p + t * p + e]))
+                    work[ql + j * p * p + c * p + e] = s
+    for j1 in range(k):  # small-loop: -H_rr, from the lower triangles
+        for j2 in range(j1 + 1):  # small-loop
+            var dv = ddiv(hp[dd + j1 * k + j2], rss)
+            var bv = ddiv(dmul(hp[bb + j1], hp[bb + j2]), rss2)
+            var h = dsub(hp[rr + j1 * k + j2], dmul(dmul(D64_HALF, fac), dsub(dv, bv)))
+            if reml:
+                var tr = D64_ZERO
+                for c in range(p):  # small-loop: tr(Q_j1 Q_j2)
+                    for e in range(p):  # small-loop
+                        tr = dadd(tr, dmul(work[ql + j1 * p * p + c * p + e], work[ql + j2 * p * p + e * p + c]))
+                h = dadd(h, dmul(D64_HALF, dsub(tr, hp[ft + j1 * k + j2])))
+            var neg = dsub(D64_ZERO, h)
+            work[nh + (p + j1) * w + p + j2] = neg
+            work[nh + (p + j2) * w + p + j1] = neg
+    if not mmw_gj_inverse(work, nh, w, work, inv_at):
+        return False
+    for c in range(p):  # small-loop
+        for e in range(p):  # small-loop
+            cov_fe[c * p + e] = work[inv_at + c * w + e]
     return True
 
 

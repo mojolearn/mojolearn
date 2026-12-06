@@ -348,9 +348,18 @@ def ln_case(fix, name, x, w, b, eps, dy=None):
     y = F.layer_norm(xt, (d,), wt, bt, eps=float(np.float32(eps)))
     scale = float(np.max(np.abs(w))) if w is not None else 1.0
     if dy is None:
-        c.output(y.detach().numpy(), 1, 2e-6, 2e-6 * scale + (1e-7 * float(np.max(np.abs(b))) if b is not None
-                                                                else 0.0))
-        c.why("float32 mean, variance (two folds) and rsqrt against float64: within 2e-6 of |weight| and relative")
+        # the float32 row mean rounds at the magnitude of its partial sums: up to k u |mean| with k the adds on one
+        # word's path (ceil(D / 32) - 1 lane-chain adds, ceil(log2 min(D, 32)) tree levels, the division) and u = 2^-24;
+        # (x - mean) rstd w carries it times rstd |w|. A row far from 0 next to its deviation ("offset": mean 1e3,
+        # deviation 1) makes that, not 2e-6, the float32 bound (torch's own float32 Welford mean carries the same order).
+        xf = np.asarray(x, dtype=np.float64)
+        rstd = 1.0 / np.sqrt(xf.var(axis=1) + float(np.float32(eps)))
+        k = (-(-d // 32) - 1) + int(np.ceil(np.log2(min(d, 32)))) + (1 if d > 1 else 0)
+        mean_term = scale * k * 2.0 ** -24 * float(np.max(np.abs(xf.mean(axis=1)) * rstd))
+        c.output(y.detach().numpy(), 1, 2e-6, max(2e-6 * scale, mean_term)
+                 + (1e-7 * float(np.max(np.abs(b))) if b is not None else 0.0))
+        c.why("float32 mean, variance (two folds) and rsqrt against float64: within 2e-6 of |weight| and relative,"
+              " or the float32 mean's rounding k 2^-24 |mean| rstd |weight| where that is larger (a row far from 0)")
         return
     y.backward(torch.tensor(dy, dtype=torch.float64))
     dmag = float(np.max(np.abs(dy))) * scale
