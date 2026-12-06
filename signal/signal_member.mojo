@@ -1,0 +1,831 @@
+# SPDX-License-Identifier: Apache-2.0
+"""THE SIGNAL FAMILY (60) AS A MEMBER (lane N-SIGSPEC, pass 3, 2026-12-06; docs/plans/C_LIBRARY_PASS3_SPEC.md 5.1 row
+"SIGNAL (new)", 7.1 row N-SIGSPEC): `signal.Pelt` and `signal.WaveletPacket` (bindings/mojolearn/_signal_api.py:987,
+:851) as states of the C library made by name (core/schema/signal.json), with no Python object and no table a Python
+image publishes. The work is the family's programs (signal/sig_plan.mojo words) run by the route's entry
+(`route.entry`: the host image's `signal_host_native_v1` on the CPU column, the device image's `signal_native_v1` on a
+GPU column, core/member_route_rows_sigspec.mojo), operation SIGNAL_OP_RUN_WORDS, the request the Python door builds
+(bindings/signal_door.mojo `_pelt_predict`, `_wp_decompose`, `_wp_reconstruct`) on the same words. Bits: the same
+programs on the same words as the door; a C fit and a Python fit on the same column agree.
+
+KIND 0, Pelt (ruptures' Pelt, cost l2). NEW words (4): [0] 0, [1] model code (0 'l2'), [2] min_size, [3] jump.
+  FIT          X the signal, n samples x d features (the door's `_samples64`: a 1-D signal is n x 1), kept as
+               float64 (`samples`), READ AS GIVEN (capability `_X_AS_GIVEN`: the core does not cast it): float64
+               copied, float32 / int32 / int64 widened, row stride and column-major layout honoured, one pass over
+               row tasks (member_convert). fit_output MEMBER_OP_PREDICT is fit_predict(signal, pen): predict below
+               on the kept signal, pen its option word [0], the breakpoints its RESULT
+  PREDICT      predict(pen): X-less; option word [0] pen (core/schema/signal.json checks it at the call: a real
+               number >= 0); the door's refusals (no signal, fewer samples than min_size), one SIG_OP_PELT program
+               (its "no segmentation" refusal is the program's, signal/changepoint.mojo `pelt_check`, on either
+               column); the breakpoints kept as EXPORT block FAMILY + 1 (int64, 1 x count), the method's RESULT
+               (C_LIBRARY_PASS3_SPEC.md 9.1 D9: Python's list of ints, its length known after the call)
+  EXPORT       FAMILY (the samples, float64 n x d), FAMILY + 1 (the last breakpoints); IMPORT FAMILY then DONE
+KIND 1, WaveletPacket (pywt's WaveletPacket). NEW words (5): [0] 1, [1] the wavelet's order (signal/wavelets.mojo
+  `wavelet_order`), [2] mode (SIG_EXT_*), [3] maxlevel (-1: None, the largest useful), [4] axis (-2 .. 1).
+  FIT          X the data (rows x cols float32; Python's constructor takes `data`: the C form gives it to fit, as
+               every C state takes its arrays at fit); the axis splits it into outer x n x inner lines (axis -1 / 1:
+               each row a signal; -2 / 0: each column); every node to maxlevel, level by level, one SIG_OP_DWT program
+               per node (a driver loop over the tree's structure: levels, then nodes), ALL in one RUN, into one
+               level-major coefficient block (`coeffs`: level L's 2**L nodes in natural order, each outer x n_L x
+               inner words), the data kept (`data`, Python's root node and `data` attribute)
+  PREDICT queries, X-less, each a RESULT of export blocks read right after the call:
+    WP_GET_LEVEL (FAMILY + 16)  get_level(level, order, decompose): option [0] level, [1] order (0 natural, 1
+                                'freq'); FAMILY + 2 the level's nodes, one row each (2**level x node words; natural
+                                order: a view of `coeffs`, no copy; 'freq': pywt's Gray-code order, copied once),
+                                FAMILY + 3 each row's natural index (int64: the node's path, a = 0, d = 1, its first
+                                character the most significant bit)
+    WP_NODE (FAMILY + 17)       __getitem__(path): signal/signal_schema.mojo `wp_path_hook`'s words; FAMILY + 4 the
+                                node's data (the root '' is `data`), its shape the data's with n_L on the axis
+    WP_RECONSTRUCT (FAMILY + 18) reconstruct(update=True): option [0] update (no keyword: True, Python's default);
+                                the leaves at maxlevel, one SIG_OP_IDWT program per sibling pair, bottom up, each
+                                parent cropped to its level's length (pywt's Node._reconstruct), ALL in one RUN;
+                                FAMILY + 5 the signal; with update the state's `data` becomes it (Python sets the
+                                tree's and its root node's `data`)
+  EXPORT       FAMILY (data), SCALARS [maxlevel], and the query blocks above. No IMPORT (a tree is made by its fit).
+
+ONE STORE, its own process slot `MojolearnSignalMemberStoreV1` (fixed chunks; a slot never moves once minted, so an
+operation runs on its slot without the store's lock, which covers mint, free and the handle lookup). SECOND BINARY:
+compiled into the C library only (no Python image imports this file); a second C library in one process names the
+same slot and shares the store: a handle is minted with its own generation and index there, and every operation
+runs through the plan the state was made with, so two libraries never mix a state's work (the precedent of
+spectral/spectral_member.mojo's store, shared by every metrics image).
+
+Cost (AGENTS.md "Care"): a fit copies its X once (the door admits and keeps its own copy too); a tree's programs and
+a reconstruction's are built once per call (a driver loop over the tree's nodes, metadata only) and run in ONE entry
+call (one RUN, as the door's one job); get_level in natural order copies nothing (the RESULT copy is the C library's
+one); nothing per sample in a serial loop. The device-work lock is `member_call`'s, once per operation.
+"""
+from std.sys.info import size_of
+from std.memory import bitcast, unsafe_memcpy
+from core.member_abi import (
+    MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_HOME_DEVICE,
+    MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_PREDICT, MEMBER_OP_OUTPUTS,
+    MEMBER_OP_EXPORT, MEMBER_OP_IMPORT, MEMBER_CAN_FIT, MEMBER_CAN_PREDICT, MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT,
+    MEMBER_IGNORES_Y, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE,
+    MEMBER_EXPORT_OWN, MEMBER_FIT_OPTIONS, MEMBER_FAMILY_QUERY, member_call_from_spans, member_unsupported,
+)
+from core.member_convert import member_convert
+from core.native_descriptor_abi import NativeDescriptorError
+from core.native_descriptor_call import native_descriptor_report
+from core.native_descriptor_fixed_call import native_descriptor_call_fixed
+from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
+from signal.native_abi import SIGNAL_OP_RUN_WORDS
+from signal.sig_plan import SIG_WORDS, SIG_OP_DWT, SIG_OP_IDWT, SIG_OP_PELT
+from signal.wavelets import WaveletFilters, dwt_max_level
+from signal.signal_schema import WP_PATH_LEVEL, WP_PATH_INDEX, WP_PATH_TEXT_BYTES, WP_PATH_TEXT_AT
+
+comptime SIGNAL_KIND_PELT = 0
+comptime SIGNAL_KIND_WAVELET_PACKET = 1
+comptime _PELT_WORDS = 4
+comptime _WP_WORDS = 5
+comptime _PELT = "Pelt"
+comptime _WP = "WaveletPacket"
+
+#: EXPORT blocks (module note)
+comptime SIGNAL_BLOCK_SAMPLES = MEMBER_BLOCK_FAMILY          # Pelt: the samples; WaveletPacket: data
+comptime SIGNAL_BLOCK_BREAKPOINTS = MEMBER_BLOCK_FAMILY + 1  # Pelt.predict's RESULT
+comptime WP_BLOCK_LEVEL = MEMBER_BLOCK_FAMILY + 2            # get_level's nodes
+comptime WP_BLOCK_LEVEL_INDEX = MEMBER_BLOCK_FAMILY + 3      # get_level's natural indexes
+comptime WP_BLOCK_NODE = MEMBER_BLOCK_FAMILY + 4             # __getitem__'s node
+comptime WP_BLOCK_RECONSTRUCTION = MEMBER_BLOCK_FAMILY + 5   # reconstruct's signal
+#: the queries (call.block of MEMBER_OP_PREDICT with MEMBER_FAMILY_QUERY; core/schema/signal.json "query")
+comptime WP_GET_LEVEL = MEMBER_BLOCK_FAMILY + 16
+comptime WP_NODE = MEMBER_BLOCK_FAMILY + 17
+comptime WP_RECONSTRUCT = MEMBER_BLOCK_FAMILY + 18
+#: the largest tree a fit builds: 2**30 coefficient words (Python has no bound: a maxlevel far above the signal's
+#: length makes 2**maxlevel nodes until memory runs out; here such a tree is refused in words before any work)
+comptime _WP_MAX_WORDS = 1073741824
+#: THE "READS X AS GIVEN" CAPABILITY (audit N-SIGSPEC, 2026-12-06; the X twin of audit-p3-m-prep's MEMBER_Y_AS_GIVEN
+#: 2^33): a kind whose capability mask carries it gets its X from the core UNCAST (core/member_host_door.mojo
+#: `_fit_steps` / `_apply` skip `member_host_cast` of X for it: SHARED NEED X1 of
+#: ~/mojolearn-evidence/briefs-20261206/audit-p3-n-sigspec-RESULT.md) and reads X's dtype, stride and layout itself.
+#: Pelt opts in: Python admits the signal as float64 (bindings/signal_door.mojo:1985-1997 `_samples64`), so a float32
+#: cast before the member could move a breakpoint. The value is core/member_abi.mojo MEMBER_X_AS_GIVEN of that SHARED
+#: NEED (2^35); the wiring lane imports MEMBER_X_AS_GIVEN in this constant's place (one line).
+comptime _X_AS_GIVEN = 34359738368
+#: core/member_host_door.mojo MEMBER_LAYOUT_COLUMN_MAJOR (capi MOJOLEARN_LAYOUT_COLUMN_MAJOR), or-ed into a view's
+#: dtype: element (i, j) at i + j * rows (that file is not imported here: it is the host door's, this the member's)
+comptime _COLUMN_MAJOR = 256
+
+comptime _CHUNK = 256
+comptime _INDEX_SPAN = 16777216
+comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
+comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
+comptime _Words = MutPointer[Float64, MutUntrackedOrigin]
+comptime _Call = MutPointer[MemberCall, MutUntrackedOrigin]
+
+
+struct SignalMemberSlot(Copyable, Movable, Defaultable):
+    var generation: Int
+    var live: Bool
+    var kind: Int
+    # Pelt's settings
+    var min_size: Int
+    var jump: Int
+    # WaveletPacket's settings
+    var order: Int
+    var mode: Int
+    var maxlevel_given: Int
+    var axis: Int
+    var fitted: Bool
+    # Pelt's fit and last predict
+    var samples: List[Float64]
+    var n: Int
+    var d: Int
+    var breakpoints: List[Int64]
+    # WaveletPacket's tree: the data (rows x cols), the line geometry, the levels' lengths and word offsets, the
+    # coefficients (module note), and the queries' blocks
+    var data: List[Float32]
+    var data_rows: Int
+    var data_cols: Int
+    var axis_at: Int
+    var outer: Int
+    var inner: Int
+    var flen: Int
+    var maxlevel: Int
+    var lengths: List[Int]
+    var offsets: List[Int]
+    var coeffs: List[Float32]
+    var level: Int
+    var level_freq: Bool
+    var level_rows: List[Float32]
+    var level_index: List[Int64]
+    var node_level: Int
+    var node_index: Int
+    var recon: List[Float32]
+    var recon_rows: Int
+    var recon_cols: Int
+    var scalars: List[Float64]
+
+    def __init__(out self):
+        self.generation = 0
+        self.live = False
+        self.kind = SIGNAL_KIND_PELT
+        self.min_size = 2
+        self.jump = 5
+        self.order = 1
+        self.mode = 0
+        self.maxlevel_given = -1
+        self.axis = -1
+        self.fitted = False
+        self.samples = List[Float64]()
+        self.n = 0
+        self.d = 0
+        self.breakpoints = List[Int64]()
+        self.data = List[Float32]()
+        self.data_rows = 0
+        self.data_cols = 0
+        self.axis_at = 1
+        self.outer = 1
+        self.inner = 1
+        self.flen = 0
+        self.maxlevel = 0
+        self.lengths = List[Int]()
+        self.offsets = List[Int]()
+        self.coeffs = List[Float32]()
+        self.level = -1
+        self.level_freq = False
+        self.level_rows = List[Float32]()
+        self.level_index = List[Int64]()
+        self.node_level = -1
+        self.node_index = 0
+        self.recon = List[Float32]()
+        self.recon_rows = 0
+        self.recon_cols = 0
+        self.scalars = List[Float64]()
+
+    def clear(mut self):
+        self.fitted = False
+        self.samples = List[Float64]()
+        self.n = 0
+        self.d = 0
+        self.breakpoints = List[Int64]()
+        self.data = List[Float32]()
+        self.data_rows = 0
+        self.data_cols = 0
+        self.lengths = List[Int]()
+        self.offsets = List[Int]()
+        self.coeffs = List[Float32]()
+        self.level = -1
+        self.level_rows = List[Float32]()
+        self.level_index = List[Int64]()
+        self.node_level = -1
+        self.recon = List[Float32]()
+        self.recon_rows = 0
+        self.recon_cols = 0
+        self.scalars = List[Float64]()
+
+
+struct SignalMemberStore(Defaultable, Movable):
+    var synchronization: List[Int64]
+    var chunks: List[List[SignalMemberSlot]]
+    var free: List[Int]
+    var count: Int
+
+    def __init__(out self):
+        self.synchronization = List[Int64](length=2, fill=0)
+        self.chunks = List[List[SignalMemberSlot]]()
+        self.free = List[Int]()
+        self.count = 0
+
+
+comptime _STORE = SharedSlot[SignalMemberStore, "MojolearnSignalMemberStoreV1", 1]
+comptime _Slot = MutPointer[SignalMemberSlot, MutUntrackedOrigin]
+
+
+def _slot_address(index: Int) raises -> Int:
+    # Under the store's lock; a chunk never grows, so the address stays valid after the lock is released.
+    var store = _STORE.get_or_create_ptr()
+    return Int(store[].chunks[index // _CHUNK].unsafe_ptr()) + (index % _CHUNK) * size_of[SignalMemberSlot]()
+
+
+def _mint(words: _Words, count: Int) raises -> Int:
+    var kind = Int(words[0])
+    if kind == SIGNAL_KIND_PELT and count != _PELT_WORDS:
+        raise Error("member ABI: a Pelt member takes four parameter words (kind 0, model code, min_size, jump)")
+    if kind == SIGNAL_KIND_WAVELET_PACKET and count != _WP_WORDS:
+        raise Error("member ABI: a WaveletPacket member takes five parameter words (kind 1, wavelet order, mode code,"
+            + " maxlevel (-1 None), axis)")
+    if kind != SIGNAL_KIND_PELT and kind != SIGNAL_KIND_WAVELET_PACKET:
+        raise Error("member ABI: signal member kind " + String(kind) + " is not published (0 Pelt, 1 WaveletPacket)")
+    var store = _STORE.get_or_create_ptr()
+    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
+    shared_slot_lock(lock)
+    try:
+        var index = -1
+        if len(store[].free) > 0:
+            index = store[].free.pop()
+        else:
+            if store[].count >= _INDEX_SPAN - 1:
+                raise Error("RuntimeError: mojolearn: too many live signal member states")
+            if store[].count == len(store[].chunks) * _CHUNK:
+                store[].chunks.append(List[SignalMemberSlot](length=_CHUNK, fill=SignalMemberSlot()))
+            index = store[].count
+            store[].count += 1
+        var slot = _Slot(unsafe_from_address=_slot_address(index))
+        slot[].generation += 1
+        slot[].live = True
+        slot[].kind = kind
+        if kind == SIGNAL_KIND_PELT:
+            slot[].min_size = Int(words[2])
+            slot[].jump = Int(words[3])
+        else:
+            slot[].order = Int(words[1])
+            slot[].mode = Int(words[2])
+            slot[].maxlevel_given = Int(words[3])
+            slot[].axis = Int(words[4])
+        slot[].clear()
+        return slot[].generation * _INDEX_SPAN + index + 1
+    finally:
+        shared_slot_unlock(lock)
+
+
+def _lookup(handle: Int, release: Bool) raises -> Int:
+    """The slot address of a live handle; a released, foreign or made-up handle is refused (never a stale read)."""
+    var store = _STORE.get_or_create_ptr()
+    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
+    shared_slot_lock(lock)
+    try:
+        var index = handle % _INDEX_SPAN - 1
+        if handle <= 0 or index < 0 or index >= store[].count:
+            raise Error("NotFittedError: this member state was released or never created")
+        var address = _slot_address(index)
+        var slot = _Slot(unsafe_from_address=address)
+        if not slot[].live or slot[].generation != handle // _INDEX_SPAN:
+            raise Error("NotFittedError: this member state was released or never created")
+        if release:
+            slot[].live = False
+            slot[].clear()
+            store[].free.append(index)
+        return address
+    finally:
+        shared_slot_unlock(lock)
+
+
+# ---------------------------------------------------------------- RUN: the route's entry over program words
+
+
+def _run(call: _Call, words: List[Int64]) raises:
+    """ONE RUN of the programs in `words` (SIG_WORDS each, back to back) on the route's entry (the host or device
+    image's signal table, operation SIGNAL_OP_RUN_WORDS: the door's one job)."""
+    var a: Array[Int, 1] = [Int(words.unsafe_ptr())]
+    var p: Array[Int, 1] = [len(words)]
+    var f: Array[Float64, 0] = []
+    _ = native_descriptor_call_fixed(call[].route.entry.call, SIGNAL_OP_RUN_WORDS, a, p, f)
+
+
+def _program(mut words: List[Int64], op: Int, x: Int, y: Int, b: Int, a: Int, outer: Int, inner: Int, n: Int,
+             n_out: Int, nc: Int) -> Int:
+    """Append one program's words (bindings/signal_door.mojo `_program`'s layout); its first word's index."""
+    var at = len(words)
+    words.resize(at + SIG_WORDS, Int64(0))
+    words[at] = Int64(op)
+    words[at + 1] = Int64(x)
+    words[at + 2] = Int64(y)
+    words[at + 3] = Int64(b)
+    words[at + 4] = Int64(a)
+    words[at + 7] = Int64(outer)
+    words[at + 8] = Int64(inner)
+    words[at + 9] = Int64(n)
+    words[at + 10] = Int64(n_out)
+    words[at + 11] = Int64(nc)
+    return at
+
+
+def _f32_table(values: List[Float64]) -> List[Float32]:
+    """A filter's float64 taps rounded once to float32 (the door's `_f32`: what every kernel reads)."""
+    var out = List[Float32](capacity=len(values) if len(values) > 0 else 1)
+    for i in range(len(values)):  # driver-loop: over the filter's taps (2 .. 16)
+        out.append(Float32(values[i]))
+    if len(out) == 0:
+        out.append(Float32(0))
+    return out^
+
+
+def _options(call: _Call) -> Int:
+    """The call's option word count (0: no keyword was given)."""
+    if (call[].flags & MEMBER_FIT_OPTIONS) == 0 or call[].params == 0:
+        return 0
+    return call[].param_count
+
+
+def _whole_x(call: _Call, est: String) raises:
+    if call[].row_index.rows > 0 or call[].column_index.rows > 0:
+        raise Error("TypeError: a " + est + " member reads X whole: no row or column index")
+    if call[].x.home == MEMBER_HOME_DEVICE:
+        raise Error("TypeError: a " + est + " member reads X as a dense host view")
+
+
+# ---------------------------------------------------------------- Pelt
+
+
+def _pelt_fit(slot: _Slot, call: _Call) raises:
+    """`Pelt.fit(signal)` (and the fit half of `fit_predict(signal, pen)`): the signal kept as float64 n x d, read AS
+    THE CALLER GAVE IT (the kind's capability `_X_AS_GIVEN`: the core hands X over uncast, module note), as the door's
+    `_samples64` admits it (`admit_typed(signal, "<f8")`): float64 words copied, float32 / int32 / int64 words widened
+    exactly as numpy's float64 conversion widens them, a column-major X (R's matrices) transposed in the same one pass,
+    a row stride honoured. ONE pass over the samples, split into row tasks across the host's cores
+    (core/member_convert.mojo). With fit_output MEMBER_OP_PREDICT (fit_predict), predict(pen) follows on the kept
+    signal, its breakpoints kept as the method's RESULT block."""
+    _whole_x(call, _PELT)
+    var predict_after = call[].fit_output == MEMBER_OP_PREDICT
+    if call[].fit_output != 0 and not predict_after:
+        raise Error("NotImplementedError: mojolearn core C API: a Pelt fit writes no output but fit_predict's "
+            + "breakpoints (fit_output MEMBER_OP_PREDICT), got fit_output " + String(call[].fit_output))
+    var n = call[].x.rows if call[].x.rows > 0 else 0
+    var d = call[].x.cols if call[].x.cols > 0 else 0
+    var dtype = call[].x.dtype & (_COLUMN_MAJOR - 1)
+    var column_major = (call[].x.dtype & _COLUMN_MAJOR) != 0 and n > 1 and d > 1
+    var item = 0
+    if dtype == MEMBER_F64 or dtype == MEMBER_I64:
+        item = 8
+    elif dtype == MEMBER_F32 or dtype == MEMBER_I32:
+        item = 4
+    if item == 0 or (n * d > 0 and call[].x.data == 0):
+        raise Error("TypeError: a Pelt member reads the signal as float64, float32, int32 or int64 words, n_samples x "
+            + "n_features, row- or column-major (the door's float64 admission)")
+    slot[].fitted = False
+    slot[].breakpoints = List[Int64]()
+    slot[].samples = List[Float64](unsafe_uninit_length=max(n * d, 1))
+    if n * d > 0:
+        var first = call[].x.data + call[].x.offset * call[].x.stride * item
+        if column_major:
+            # element (i, j) at first + (i + j * n) words: read as d rows of n, written transposed (row-major n x d)
+            member_convert(first, dtype, n, Int(slot[].samples.unsafe_ptr()), MEMBER_F64, d, n, True)
+        else:
+            var stride = call[].x.stride if call[].x.stride >= d else d
+            member_convert(first, dtype, stride, Int(slot[].samples.unsafe_ptr()), MEMBER_F64, n, d, False)
+    slot[].n = n
+    slot[].d = d
+    slot[].fitted = True
+    if predict_after:
+        # fit_predict(signal, pen) = fit(signal).predict(pen) (bindings/mojolearn/_signal_api.py:1043-1045): the fit
+        # above is kept whatever predict says, as Python's object stays fitted when its predict raises
+        if _options(call) < 1:
+            raise Error("TypeError: Pelt.fit_predict() missing 1 required positional argument: 'pen'")
+        _pelt_predict(slot, call)
+
+
+def _pelt_predict(slot: _Slot, call: _Call) raises:
+    """`Pelt.predict(pen)` (bindings/signal_door.mojo `_pelt_predict`): the door's refusals in its order after the
+    keyword's own checks, one SIG_OP_PELT program, the breakpoints kept as the RESULT block."""
+    if not slot[].fitted:
+        raise Error("ValueError: Pelt.predict: call fit(signal) first")
+    if _options(call) < 1:
+        raise Error("TypeError: Pelt.predict() missing 1 required positional argument: 'pen'")
+    var pen = _Words(unsafe_from_address=call[].params)[0]
+    var n = slot[].n
+    if n < slot[].min_size:
+        raise Error("ValueError: mojolearn.signal.Pelt: the signal has fewer samples than min_size")
+    # [count, breakpoints...]: n + 1 int64 words, written by the program
+    var out = List[Int64](length=n + 1, fill=Int64(0))
+    var words = List[Int64]()
+    var at = _program(words, SIG_OP_PELT, Int(slot[].samples.unsafe_ptr()), Int(out.unsafe_ptr()), 0, 0, 1, 1, n, n,
+                      slot[].d)
+    words[at + 12] = Int64(slot[].min_size)
+    words[at + 13] = Int64(slot[].jump)
+    words[at + 19] = Int64(Int(bitcast[DType.uint64](pen)))
+    _run(call, words)
+    slot[].breakpoints = out^
+
+
+def _pelt_export(slot: _Slot, call: _Call, block: Int) raises:
+    if block == SIGNAL_BLOCK_SAMPLES:
+        if not slot[].fitted:
+            raise Error("NotFittedError: this Pelt has no signal yet: call fit(signal) first")
+        call[].dst = MemberMatrix(Int(slot[].samples.unsafe_ptr()), slot[].n, slot[].d, MEMBER_F64)
+    elif block == SIGNAL_BLOCK_BREAKPOINTS:
+        if len(slot[].breakpoints) < 1:
+            raise Error("ValueError: Pelt.predict: call predict(pen) first")
+        var count = Int(slot[].breakpoints[0])
+        call[].dst = MemberMatrix(Int(slot[].breakpoints.unsafe_ptr()) + 8, 1, count, MEMBER_I64)
+    else:
+        raise Error("member ABI: a Pelt member has no fitted block " + String(block))
+
+
+def _pelt_import(slot: _Slot, call: _Call) raises:
+    """The samples block (float64 n x d, FAMILY) and MEMBER_IMPORT_DONE: the state is fitted (what fit keeps)."""
+    if call[].block == SIGNAL_BLOCK_SAMPLES:
+        slot[].fitted = False
+        if not call[].x.dense_host(MEMBER_F64):
+            raise Error("member ABI: the Pelt samples block is dense host float64")
+        var count = call[].x.rows * call[].x.cols
+        slot[].samples = List[Float64](unsafe_uninit_length=count)
+        unsafe_memcpy(dest=slot[].samples.unsafe_ptr(), src=_F64P(unsafe_from_address=call[].x.data), count=count)
+        slot[].n = call[].x.rows
+        slot[].d = call[].x.cols
+        slot[].breakpoints = List[Int64]()
+    elif (call[].flags & MEMBER_IMPORT_DONE) == 0:
+        raise Error("member ABI: a Pelt member has no fitted block " + String(call[].block))
+    if (call[].flags & MEMBER_IMPORT_DONE) != 0:
+        if slot[].n <= 0 or len(slot[].samples) != slot[].n * slot[].d:
+            raise Error("member ABI: a fitted Pelt state needs its samples block")
+        slot[].fitted = True
+
+
+# ---------------------------------------------------------------- WaveletPacket
+
+
+@always_inline
+def _node_words(slot: _Slot, level: Int) -> Int:
+    return slot[].outer * slot[].lengths[level] * slot[].inner
+
+
+@always_inline
+def _node_address(slot: _Slot, level: Int, index: Int) -> Int:
+    """The first word of node `index` (natural order) of `level` >= 1 in the coefficient block."""
+    return Int(slot[].coeffs.unsafe_ptr()) + 4 * (slot[].offsets[level] + index * _node_words(slot, level))
+
+
+def _shape_with(slot: _Slot, length: Int) -> Tuple[Int, Int]:
+    """The data's (rows, cols) with `length` on the transformed axis."""
+    if slot[].axis_at == 1:
+        return (slot[].outer, length)
+    return (length, slot[].inner)
+
+
+def _wp_fit(slot: _Slot, call: _Call) raises:
+    """`WaveletPacket(data, ...)`'s decomposition (bindings/signal_door.mojo `_wp_decompose`) over X (module note)."""
+    _whole_x(call, _WP)
+    if call[].fit_output != 0:
+        raise Error("NotImplementedError: mojolearn core C API: a WaveletPacket fit writes no output")
+    if not call[].x.dense_host(MEMBER_F32):
+        raise Error("TypeError: a WaveletPacket member reads the data as a dense host float32 rows x cols view")
+    slot[].clear()
+    var rows = call[].x.rows
+    var cols = call[].x.cols
+    # the axis (core/schema/signal.json refused anything outside -2 .. 1, the door's `_axis` words for rank 2)
+    var axis_at = slot[].axis + 2 if slot[].axis < 0 else slot[].axis
+    slot[].axis_at = axis_at
+    slot[].outer = rows if axis_at == 1 else 1
+    slot[].inner = 1 if axis_at == 1 else cols
+    var n = cols if axis_at == 1 else rows
+    var filters = WaveletFilters(slot[].order)
+    var flen = len(filters.dec_lo)
+    slot[].flen = flen
+    var maxlevel = slot[].maxlevel_given if slot[].maxlevel_given >= 0 else dwt_max_level(n, flen)
+    # the levels' lengths and word offsets (metadata, one pass over the levels)
+    slot[].lengths.append(n)
+    slot[].offsets.append(0)
+    var total = 0
+    for level in range(1, maxlevel + 1):  # driver-loop: over the tree's levels
+        var length = (slot[].lengths[level - 1] + flen - 1) // 2
+        var words_here = slot[].outer * length * slot[].inner
+        if level > 30 or total + (1 << level) * words_here > _WP_MAX_WORDS:
+            slot[].clear()
+            raise Error("ValueError: mojolearn.signal.WaveletPacket: maxlevel=" + String(maxlevel) + " makes a tree "
+                + "of more than 2**30 coefficients (2**maxlevel nodes); pass a smaller maxlevel")
+        slot[].offsets.append(total)
+        total += (1 << level) * words_here
+        slot[].lengths.append(length)
+    slot[].maxlevel = maxlevel
+    var scalars: List[Float64] = [Float64(maxlevel)]
+    slot[].scalars = scalars^
+    # the data, kept (Python's root node and `data`)
+    slot[].data = List[Float32](unsafe_uninit_length=rows * cols)
+    unsafe_memcpy(dest=slot[].data.unsafe_ptr(), src=_F32P(unsafe_from_address=call[].x.data), count=rows * cols)
+    slot[].data_rows = rows
+    slot[].data_cols = cols
+    slot[].coeffs = List[Float32](unsafe_uninit_length=total)  # every word is written by one DWT program
+    if maxlevel > 0:
+        var dec_lo = _f32_table(filters.dec_lo)
+        var dec_hi = _f32_table(filters.dec_hi)
+        var words = List[Int64]()
+        for level in range(1, maxlevel + 1):  # driver-loop: over the levels
+            for i in range(1 << (level - 1)):  # driver-loop: over the parent level's nodes, natural order
+                var parent = Int(slot[].data.unsafe_ptr()) if level == 1 else _node_address(slot, level - 1, i)
+                var at = _program(words, SIG_OP_DWT, parent, _node_address(slot, level, 2 * i),
+                                  Int(dec_lo.unsafe_ptr()), Int(dec_hi.unsafe_ptr()), slot[].outer, slot[].inner,
+                                  slot[].lengths[level - 1], slot[].lengths[level], flen)
+                words[at + 6] = Int64(_node_address(slot, level, 2 * i + 1))
+                words[at + 12] = Int64(slot[].mode)
+        _run(call, words)
+        _ = len(dec_lo)  # the tables are read by the programs above: keep them alive past the RUN
+        _ = len(dec_hi)
+    slot[].fitted = True
+
+
+def _wp_unfitted() raises:
+    raise Error("NotFittedError: this WaveletPacket has no data yet: call fit(data) first (the C form gives the "
+        + "constructor's data to fit)")
+
+
+def _wp_get_level(slot: _Slot, call: _Call) raises:
+    """`WaveletPacket.get_level(level, order)` (bindings/signal_door.mojo `_wp_level`): the level's range in the
+    door's words, then its nodes in natural or pywt's frequency order as the RESULT blocks (module note)."""
+    if not slot[].fitted:
+        _wp_unfitted()
+    if _options(call) < 1:
+        raise Error("TypeError: WaveletPacket.get_level() missing 1 required positional argument: 'level'")
+    var words = _Words(unsafe_from_address=call[].params)
+    var level = Int(words[0])
+    var freq = _options(call) > 1 and words[1] != 0.0
+    var maxlevel = slot[].maxlevel
+    if level < 1 or level > maxlevel:
+        raise Error("ValueError: The level must be between 1 and maxlevel=" + String(maxlevel) + ", got "
+                    + String(level))
+    var count = 1 << level
+    # the natural indexes in the order asked: natural, or pywt's Gray code (`_wp_paths(level, True)`: each step
+    # puts 'a' before every path and 'd' before every path in reverse order; the new character is the most
+    # significant bit of the natural index)
+    var index = List[Int64](capacity=count)
+    index.append(Int64(0))
+    index.append(Int64(1))
+    if freq:
+        for depth in range(1, level):  # driver-loop: over the levels (path codes, metadata)
+            var grown = List[Int64](capacity=2 * len(index))
+            for i in range(len(index)):  # driver-loop: over the level's paths
+                grown.append(index[i])
+            for i in range(len(index) - 1, -1, -1):  # driver-loop: over the level's paths, reversed
+                grown.append(Int64(1 << depth) | index[i])
+            index = grown^
+    else:
+        index = List[Int64](capacity=count)
+        for i in range(count):  # driver-loop: over the level's nodes (their codes)
+            index.append(Int64(i))
+    slot[].level = level
+    slot[].level_freq = freq
+    slot[].level_index = index^
+    if freq:
+        # one copy of the level's rows in that order (natural order is a view of the coefficients: no copy)
+        var node = _node_words(slot, level)
+        slot[].level_rows = List[Float32](unsafe_uninit_length=count * node)
+        for i in range(count):  # driver-loop: over the level's nodes (one memcpy each)
+            unsafe_memcpy(dest=slot[].level_rows.unsafe_ptr() + i * node,
+                          src=_F32P(unsafe_from_address=_node_address(slot, level, Int(slot[].level_index[i]))),
+                          count=node)
+    else:
+        slot[].level_rows = List[Float32]()
+
+
+def _path_text(level: Int, index: Int) -> String:
+    """Python's repr of the node path of (`level`, natural `index`)."""
+    var path = String("'")
+    for k in range(level - 1, -1, -1):  # small-loop(the path's characters: its level)
+        path += "d" if ((index >> k) & 1) != 0 else "a"
+    return path + "'"
+
+
+def _wp_node(slot: _Slot, call: _Call) raises:
+    """`WaveletPacket[path]` (bindings/signal_door.mojo `_wp_missing` for a path that is no node): the node kept
+    for its RESULT block (the root '' is the data)."""
+    if not slot[].fitted:
+        _wp_unfitted()
+    if _options(call) < 2:
+        raise Error("TypeError: WaveletPacket.__getitem__() missing 1 required positional argument: 'path'")
+    var words = _Words(unsafe_from_address=call[].params)
+    var count = _options(call)
+    var level = Int(words[WP_PATH_LEVEL])
+    var index = Int(words[WP_PATH_INDEX])
+    var shown = String("")
+    if level < 0:
+        # the bytes of the value's repr, one per word (signal/signal_schema.mojo `wp_path_hook`)
+        var length = Int(words[WP_PATH_TEXT_BYTES]) if count > WP_PATH_TEXT_BYTES else 0
+        var bytes = List[UInt8](capacity=length)
+        for i in range(length):  # small-loop(the bytes of one refused path's repr)
+            if WP_PATH_TEXT_AT + i < count:
+                bytes.append(UInt8(Int(words[WP_PATH_TEXT_AT + i])))
+        shown = String(from_utf8=Span(bytes))
+    elif level > slot[].maxlevel:
+        shown = _path_text(level, index)
+    if level < 0 or level > slot[].maxlevel:
+        raise Error("IndexError: Path " + shown + " is not a node of this tree (maxlevel " + String(slot[].maxlevel)
+                    + ")")
+    slot[].node_level = level
+    slot[].node_index = index
+
+
+def _wp_reconstruct(slot: _Slot, call: _Call) raises:
+    """`WaveletPacket.reconstruct(update=True)` (bindings/signal_door.mojo `_wp_reconstruct`): the leaves at maxlevel
+    in natural order, one IDWT per sibling pair bottom up, each parent cropped to min(its level's length, 2 n - flen
+    + 2), all in one RUN (module note); maxlevel 0 answers the data. With update the data becomes the result."""
+    if not slot[].fitted:
+        _wp_unfitted()
+    var update = True
+    if _options(call) >= 1:
+        update = _Words(unsafe_from_address=call[].params)[0] != 0.0
+    var maxlevel = slot[].maxlevel
+    if maxlevel == 0:
+        slot[].recon = slot[].data.copy()
+        slot[].recon_rows = slot[].data_rows
+        slot[].recon_cols = slot[].data_cols
+        return
+    var filters = WaveletFilters(slot[].order)
+    var flen = slot[].flen
+    var rec_lo = _f32_table(filters.rec_lo)
+    var rec_hi = _f32_table(filters.rec_hi)
+    # each level's output length (the parent's crop) and the scratch words of the levels above the root
+    var keep = List[Int](length=maxlevel + 1, fill=0)
+    var cur = slot[].lengths[maxlevel]
+    var at = List[Int](length=maxlevel + 1, fill=0)
+    var scratch_words = 0
+    for lv in range(maxlevel, 0, -1):  # driver-loop: over the levels, bottom up (lengths, metadata)
+        keep[lv] = min(slot[].lengths[lv - 1], 2 * cur - flen + 2)
+        cur = keep[lv]
+        if lv > 1:
+            at[lv] = scratch_words
+            scratch_words += (1 << (lv - 1)) * slot[].outer * keep[lv] * slot[].inner
+    var scratch = List[Float32](unsafe_uninit_length=scratch_words)
+    var shape = _shape_with(slot, keep[1])
+    var recon = List[Float32](unsafe_uninit_length=shape[0] * shape[1])
+    var words = List[Int64]()
+    var length = slot[].lengths[maxlevel]
+    for lv in range(maxlevel, 0, -1):  # driver-loop: over the levels, bottom up
+        var in_node = slot[].outer * length * slot[].inner
+        var out_node = slot[].outer * keep[lv] * slot[].inner
+        for i in range(1 << (lv - 1)):  # driver-loop: over the level's sibling pairs
+            var a_addr: Int
+            var d_addr: Int
+            if lv == maxlevel:
+                a_addr = _node_address(slot, lv, 2 * i)
+                d_addr = _node_address(slot, lv, 2 * i + 1)
+            else:
+                a_addr = Int(scratch.unsafe_ptr()) + 4 * (at[lv + 1] + (2 * i) * in_node)
+                d_addr = Int(scratch.unsafe_ptr()) + 4 * (at[lv + 1] + (2 * i + 1) * in_node)
+            var y_addr = Int(recon.unsafe_ptr()) if lv == 1 else Int(scratch.unsafe_ptr()) + 4 * (at[lv] + i * out_node)
+            var w = _program(words, SIG_OP_IDWT, a_addr, y_addr, Int(rec_lo.unsafe_ptr()), Int(rec_hi.unsafe_ptr()),
+                             slot[].outer, slot[].inner, length, keep[lv], flen)
+            words[w + 5] = Int64(d_addr)
+            words[w + 13] = Int64(length)
+        length = keep[lv]
+    _run(call, words)
+    _ = len(scratch)  # read and written by the programs above: keep the buffers alive past the RUN
+    _ = len(rec_lo)
+    _ = len(rec_hi)
+    slot[].recon = recon^
+    slot[].recon_rows = shape[0]
+    slot[].recon_cols = shape[1]
+    if update:
+        slot[].data = slot[].recon.copy()
+        slot[].data_rows = shape[0]
+        slot[].data_cols = shape[1]
+
+
+def _wp_export(slot: _Slot, call: _Call, block: Int) raises:
+    if not slot[].fitted:
+        _wp_unfitted()
+    if block == SIGNAL_BLOCK_SAMPLES:
+        call[].dst = MemberMatrix(Int(slot[].data.unsafe_ptr()), slot[].data_rows, slot[].data_cols, MEMBER_F32)
+    elif block == MEMBER_BLOCK_SCALARS:
+        call[].dst = MemberMatrix(Int(slot[].scalars.unsafe_ptr()), 1, len(slot[].scalars), MEMBER_F64)
+    elif block == WP_BLOCK_LEVEL or block == WP_BLOCK_LEVEL_INDEX:
+        var level = slot[].level
+        if level < 1:
+            raise Error("ValueError: WaveletPacket: call get_level(level) first")
+        var count = 1 << level
+        if block == WP_BLOCK_LEVEL_INDEX:
+            call[].dst = MemberMatrix(Int(slot[].level_index.unsafe_ptr()), 1, count, MEMBER_I64)
+        elif slot[].level_freq:
+            call[].dst = MemberMatrix(Int(slot[].level_rows.unsafe_ptr()), count, _node_words(slot, level), MEMBER_F32)
+        else:
+            call[].dst = MemberMatrix(_node_address(slot, level, 0), count, _node_words(slot, level), MEMBER_F32)
+    elif block == WP_BLOCK_NODE:
+        var level = slot[].node_level
+        if level < 0:
+            raise Error("ValueError: WaveletPacket: call __getitem__(path) first")
+        if level == 0:
+            call[].dst = MemberMatrix(Int(slot[].data.unsafe_ptr()), slot[].data_rows, slot[].data_cols, MEMBER_F32)
+        else:
+            var shape = _shape_with(slot, slot[].lengths[level])
+            call[].dst = MemberMatrix(_node_address(slot, level, slot[].node_index), shape[0], shape[1], MEMBER_F32)
+    elif block == WP_BLOCK_RECONSTRUCTION:
+        if slot[].recon_rows <= 0:
+            raise Error("ValueError: WaveletPacket: call reconstruct() first")
+        call[].dst = MemberMatrix(Int(slot[].recon.unsafe_ptr()), slot[].recon_rows, slot[].recon_cols, MEMBER_F32)
+    else:
+        raise Error("member ABI: a WaveletPacket member has no fitted block " + String(block))
+
+
+# ---------------------------------------------------------------- the entry
+
+
+def _export(slot: _Slot, call: _Call) raises:
+    """A view of one block the slot owns (valid until its next fit, call, import or free). By index: 0 the samples
+    / data, 1 Pelt's breakpoints or WaveletPacket's SCALARS."""
+    if (call[].flags & MEMBER_EXPORT_OWN) != 0:
+        return  # nothing borrowed: the state copies X at fit
+    var block = call[].block
+    if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
+        if block < 0 or block > 1:
+            raise Error("member ABI: a signal member has two fitted blocks")
+        if block == 0:
+            block = SIGNAL_BLOCK_SAMPLES
+        else:
+            block = SIGNAL_BLOCK_BREAKPOINTS if slot[].kind == SIGNAL_KIND_PELT else MEMBER_BLOCK_SCALARS
+    if slot[].kind == SIGNAL_KIND_PELT:
+        _pelt_export(slot, call, block)
+    else:
+        _wp_export(slot, call, block)
+    call[].block = block
+    call[].out_cols = 2
+
+
+def _signal_member(operation: Int, address: Int) raises -> Int:
+    var call = _Call(unsafe_from_address=address)
+    if operation == MEMBER_OP_CAPABILITIES:
+        var kind = -1
+        if call[].state != 0:
+            kind = _Slot(unsafe_from_address=_lookup(call[].state, False))[].kind
+        if kind == SIGNAL_KIND_WAVELET_PACKET:
+            # its data is float32, as the door admits it (`_signal`: "<f4"): the core's cast stays
+            return MEMBER_CAN_FIT | MEMBER_CAN_PREDICT | MEMBER_CAN_EXPORT | MEMBER_IGNORES_Y
+        if kind == SIGNAL_KIND_PELT:
+            # the float64 signal read as given (`_X_AS_GIVEN`, `_pelt_fit`)
+            return (MEMBER_CAN_FIT | MEMBER_CAN_PREDICT | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT | MEMBER_IGNORES_Y
+                    | _X_AS_GIVEN)
+        # the family's union (no state): every kind's operations; not `_X_AS_GIVEN`, which is kind-exact (the core
+        # reads the state's own mask, core/member_host_door.mojo `member_host_mask(plan, state)`)
+        return MEMBER_CAN_FIT | MEMBER_CAN_PREDICT | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT | MEMBER_IGNORES_Y
+    if operation == MEMBER_OP_NEW:
+        if call[].params == 0 or call[].param_count < 1:
+            raise Error("member ABI: a signal member takes its parameter words (word 0 the kind: 0 Pelt, 1 "
+                + "WaveletPacket)")
+        call[].state = _mint(_Words(unsafe_from_address=call[].params), call[].param_count)
+        return 0
+    if operation == MEMBER_OP_FREE:
+        _ = _lookup(call[].state, True)
+        call[].state = 0
+        return 0
+    if operation == MEMBER_OP_OUTPUTS:
+        # Pelt.predict: int64 breakpoints (a RESULT: its count is known after the call); WaveletPacket's queries
+        # are RESULTs too (not sized here: core/member_host_door.mojo sizes no X-less method)
+        call[].out_cols = 1
+        call[].classes = 0
+        if call[].flags == MEMBER_OP_PREDICT:
+            call[].out_dtype = MEMBER_I64
+        return 0
+    var slot = _Slot(unsafe_from_address=_lookup(call[].state, False))
+    var query = call[].block if (call[].flags & MEMBER_FAMILY_QUERY) != 0 else -1
+    if operation == MEMBER_OP_FIT:
+        if slot[].kind == SIGNAL_KIND_PELT:
+            _pelt_fit(slot, call)
+        else:
+            _wp_fit(slot, call)
+    elif operation == MEMBER_OP_PREDICT and slot[].kind == SIGNAL_KIND_PELT and query < 0:
+        _pelt_predict(slot, call)
+    elif operation == MEMBER_OP_PREDICT and slot[].kind == SIGNAL_KIND_WAVELET_PACKET and query == WP_GET_LEVEL:
+        _wp_get_level(slot, call)
+    elif operation == MEMBER_OP_PREDICT and slot[].kind == SIGNAL_KIND_WAVELET_PACKET and query == WP_NODE:
+        _wp_node(slot, call)
+    elif operation == MEMBER_OP_PREDICT and slot[].kind == SIGNAL_KIND_WAVELET_PACKET and query == WP_RECONSTRUCT:
+        _wp_reconstruct(slot, call)
+    elif operation == MEMBER_OP_EXPORT:
+        _export(slot, call)
+    elif operation == MEMBER_OP_IMPORT and slot[].kind == SIGNAL_KIND_PELT:
+        _pelt_import(slot, call)
+    else:
+        member_unsupported(String(_PELT) if slot[].kind == SIGNAL_KIND_PELT else String(_WP), operation)
+    return 0
+
+
+def signal_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int,
+                     result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
+    """The member entry of the Signal family (schema `MEMBER_ABI`)."""
+    try:
+        var word = _signal_member(operation, member_call_from_spans(operation, aa, na, np, nf))
+        if result:
+            MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = word
+        return 0
+    except error:
+        native_descriptor_report(error, context, sink)
+        return 1

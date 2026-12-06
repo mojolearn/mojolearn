@@ -40,15 +40,15 @@ embedding (`MEMBER_BLOCK_FAMILY + 1`), the built 'rbf' affinity
 (`+ 7`), SCALARS [n_components_, n_neighbors_ (-1: none published),
 n_features_in_ (-1: none published), gamma_ (-1: none)].
 
-Kind 2 (lane L4d, wave 6): DiffusionMap, fit only, the old door's RUN moved
-(bindings/cfb_spectral_door.mojo `cfb_diffmap_operation`): the fit entry's
-EMBED on route SPECTRAL_DIFFMAP over the caller's COO triples
-(MEMBER_X_COO; the caller admitted and checked them as its door did), into
-the caller's fresh embedding (`call.dst`, float32 n x n_comps) and
-eigenvalues (`call.y`, float32 1 x n_comps, an OUTPUT for this kind), then
-the kernel's column count checked in the door's words. NEW words: kind 0's
-twelve-word layout, [0] 2, [2] n_comps, [6] the seed's int64 bits, the rest
-0. Nothing is kept after FIT (the class has no query); no export.
+Kind 2: DiffusionMap, its bodies in spectral/diffmap_member.mojo (lane
+N-SIGSPEC, pass 3; the module note there). Two forms of FIT over one EMBED
+body: the Python door's (MEMBER_X_COO, lane L4d: the caller's COO triples,
+the embedding and eigenvalues into the caller's `call.dst` / `call.y`, nothing
+kept) and the C form (a dense n x n X; the state keeps `embedding` and
+`eigenvalues`, exported as blocks FAMILY + 1 / + 2, read by the pseudotime
+QUERY of MEMBER_OP_PREDICT, `diffmap_member.DIFFMAP_PSEUDOTIME`; IMPORT of
+the two blocks). NEW words: kind 0's twelve-word layout, [0] 2, [2] n_comps,
+[6] the seed's int64 bits, the rest 0 (a route word [11] is ignored).
 
 Kind (MEMBER_OP_NEW word [0]): 0 SpectralClustering, every affinity its
 fit admits, with or without prediction data (lane mf-clu6; the class's own
@@ -164,8 +164,13 @@ from core.spectral_native_api import (
 )
 from spectral.cfb_spectral_run import _sc_check_shape, _se_check_shape, spectral_eigenpairs_fit, _sc_refusal
 from core.spectral_native_api import SpectralEmbeddingRequest, SpectralEmbeddingOptions
-from core.spectral_native_api import SPECTRAL_DENSE, SPECTRAL_GRAPH, SPECTRAL_DIFFMAP
+from core.spectral_native_api import SPECTRAL_DENSE, SPECTRAL_GRAPH
 from spectral.spectral_member_kinds import SPECTRAL_KIND_DIFFMAP
+# Kind 2's bodies (lane N-SIGSPEC, pass 3): DiffusionMap's two fit forms, pseudotime, export / import, outputs
+from spectral.diffmap_member import (
+    diffmap_fit_door, diffmap_fit, diffmap_pseudotime, diffmap_export, diffmap_import, DIFFMAP_PSEUDOTIME,
+)
+from core.member_abi import MEMBER_FAMILY_QUERY
 from core.spectral_native_api import (
     SPECTRAL_RBF, SPECTRAL_KNN, SPECTRAL_KNN_REFUSED, SPECTRAL_CAP_AFFINITY, SPECTRAL_CAPABILITIES,
 )
@@ -1484,30 +1489,41 @@ def _import(slot: _Slot, call: _Call) raises:
     slot[].fitted = True
 
 
-def _fit_dm(slot: _Slot, call: _Call) raises:
-    """Kind 2, DiffusionMap.fit (the old door's RUN, bindings/cfb_spectral_door.mojo `cfb_diffmap_operation`,
-    moved): the fit entry's EMBED on route SPECTRAL_DIFFMAP over the caller's COO triples (MEMBER_X_COO, the
-    door's admitted and checked triples), into the caller's embedding (`call.dst`, float32 n x n_comps) and
-    eigenvalues (`call.y`, float32 1 x n_comps: an OUTPUT for this kind), with the door's options; then the
-    door's check of the kernel's column count, in its words. Nothing is kept: the state is unfitted after."""
-    if (call[].flags & MEMBER_X_COO) == 0 or call[].x.data == 0 or call[].x.rows != call[].x.cols:
-        raise Error("TypeError: a DiffusionMap member reads the connectivities as COO triples of a square matrix"
-            + " (MEMBER_X_COO)")
-    var k = slot[].components
-    var n = call[].x.rows
-    if not call[].dst.dense_host(MEMBER_F32) or call[].dst.rows != n or call[].dst.cols != k:
-        raise Error("TypeError: a DiffusionMap member writes the embedding into a dense host float32 n x n_comps view")
-    if not call[].y.dense_host(MEMBER_F32) or call[].y.rows * call[].y.cols != k:
-        raise Error("TypeError: a DiffusionMap member writes the eigenvalues into a dense host float32 1 x n_comps"
-            + " view")
-    var triples = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=call[].x.data)
-    var request = SpectralEmbeddingRequest(
-        SpectralInput(call[].y.data, triples[0], triples[1], triples[2], SPECTRAL_DIFFMAP, n, 0, triples[3]),
-        call[].dst.data, SpectralEmbeddingOptions(k, k, 0, True, False, slot[].seed, 1e-5))
-    var n_out = SpectralDriver(call[].route.entry.call).embed(request)
-    if n_out != k:
-        raise Error("RuntimeError: mojolearn DiffusionMap: the kernel returned " + String(n_out)
-                    + " components where " + String(k) + " were expected")
+# Kind 2's fit (`_fit_dm`, lane L4d) moved UNCHANGED to spectral/diffmap_member.mojo `diffmap_fit_door` (its EMBED
+# request is that file's `_diffmap_embed`, shared with the C form `diffmap_fit`; lane N-SIGSPEC, pass 3).
+
+
+def _dm_operation(slot: _Slot, call: _Call, operation: Int) raises:
+    """Kind 2 (DiffusionMap), every operation but NEW / FREE / OUTPUTS / CAPABILITIES: spectral/diffmap_member.mojo
+    over the slot's own fields (module note "Kind 2"). One compare chain per call."""
+    if operation == MEMBER_OP_FIT:
+        if (call[].flags & MEMBER_X_COO) != 0:
+            diffmap_fit_door(call, slot[].components, slot[].seed)  # the Python door's form: nothing kept
+            return
+        slot[].fitted = False
+        var n = diffmap_fit(call, slot[].components, slot[].seed, slot[].embedding, slot[].eigenvalues)
+        slot[].rows = n
+        slot[].features = n
+        slot[].fitted = True
+    elif (operation == MEMBER_OP_PREDICT and (call[].flags & MEMBER_FAMILY_QUERY) != 0
+            and call[].block == DIFFMAP_PSEUDOTIME):
+        diffmap_pseudotime(call, slot[].embedding, slot[].eigenvalues, slot[].rows, slot[].fitted)
+    elif operation == MEMBER_OP_PREDICT:
+        # DiffusionMap has no predict (Python: AttributeError); its one query is pseudotime
+        raise Error("AttributeError: 'DiffusionMap' object has no attribute 'predict'")
+    elif operation == MEMBER_OP_EXPORT:
+        diffmap_export(call, slot[].embedding, slot[].eigenvalues, slot[].rows, slot[].fitted)
+    elif operation == MEMBER_OP_IMPORT:
+        if call[].block != 0 or (call[].flags & MEMBER_IMPORT_DONE) == 0:
+            slot[].fitted = False
+        var rows = slot[].rows
+        var done = diffmap_import(call, slot[].components, slot[].embedding, slot[].eigenvalues, rows)
+        slot[].rows = rows
+        slot[].features = rows
+        if done:
+            slot[].fitted = True
+    else:
+        member_unsupported(_DM_EST, operation)
 
 
 def _spectral_member(operation: Int, address: Int) raises -> Int:
@@ -1523,8 +1539,10 @@ def _spectral_member(operation: Int, address: Int) raises -> Int:
         if call[].state != 0:
             var held = _Slot(unsafe_from_address=_lookup(call[].state, False))
             if held[].kind == SPECTRAL_KIND_DIFFMAP:
-                # Kind 2: fit only; it keeps nothing after FIT.
-                return MEMBER_CAN_FIT | MEMBER_IGNORES_Y
+                # Kind 2: fit (the door's form keeps nothing; the C form keeps the map), the pseudotime query
+                # (PREDICT with MEMBER_FAMILY_QUERY), export and import of the map (lane N-SIGSPEC, pass 3). No
+                # MEMBER_BORROWS_FIT: the C form copies what it keeps; the door's form keeps nothing.
+                return MEMBER_CAN_FIT | MEMBER_IGNORES_Y | MEMBER_CAN_PREDICT | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT
             if held[].kind == _KIND_EMBEDDING:
                 # MEMBER_CAN_ROW_INDEX (lane vdf-scope-cluster6): a fold's rows (gathered, or taken on the device
                 # from the metrics store: MEMBER_CAN_SCOPE, as SpectralClustering below).
@@ -1591,15 +1609,17 @@ def _spectral_member(operation: Int, address: Int) raises -> Int:
         elif call[].flags == MEMBER_OP_TRANSFORM:
             # SpectralEmbedding's fit_transform (`_fit_se` fit_output MEMBER_OP_TRANSFORM): n_components float32
             # columns, its NEW word [2], from the state or the NEW words (lane cfix-d: it answered 1 column and no
-            # dtype, so a caller sized by this answer was refused "the embedding buffer holds n x k float32 values")
+            # dtype, so a caller sized by this answer was refused "the embedding buffer holds n x k float32 values").
+            # DiffusionMap's fit_transform likewise (kind 2, lane N-SIGSPEC: n_comps, its NEW word [2]), read in the
+            # same one lookup (the pseudotime query is not sized by OUTPUTS: core/member_host_door.mojo `_apply`)
             var embedding = -1
             if call[].state != 0:
                 var held = _Slot(unsafe_from_address=_lookup(call[].state, False))
-                if held[].kind == _KIND_EMBEDDING:
+                if held[].kind == _KIND_EMBEDDING or held[].kind == SPECTRAL_KIND_DIFFMAP:
                     embedding = held[].components
             elif call[].params != 0 and call[].param_count >= 3:
                 var words = _Words(unsafe_from_address=call[].params)
-                if Int(words[0]) == _KIND_EMBEDDING:
+                if Int(words[0]) == _KIND_EMBEDDING or Int(words[0]) == SPECTRAL_KIND_DIFFMAP:
                     embedding = Int(words[2])
             if embedding >= 0:
                 call[].out_cols = embedding
@@ -1607,9 +1627,7 @@ def _spectral_member(operation: Int, address: Int) raises -> Int:
         return 0
     var slot = _Slot(unsafe_from_address=_lookup(call[].state, False))
     if slot[].kind == SPECTRAL_KIND_DIFFMAP:
-        if operation != MEMBER_OP_FIT:
-            member_unsupported(_DM_EST, operation)
-        _fit_dm(slot, call)
+        _dm_operation(slot, call, operation)
         return 0
     if slot[].kind == _KIND_EMBEDDING and operation == MEMBER_OP_FIT:
         _fit_se(slot, call)

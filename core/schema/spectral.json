@@ -2,7 +2,7 @@
   "family": "SPECTRAL",
   "devices": ["cpu", "gpu"],
   "modes": ["identical", "fast"],
-  "source": "bindings/mojolearn/_spectral_impl.py SpectralClustering.__init__ (n_clusters=8, *, n_components=None, random_state=None, n_neighbors=10, n_init=10, eigen_tol=DEFAULT_EIGEN_TOL (1e-5), affinity='nearest_neighbors', assign_labels='kmeans', eigen_solver=None, gamma=None, degree=None, coef0=None, kernel_params=None, n_jobs=None, verbose=False, prediction_data=False) and SpectralEmbedding.__init__ (n_components=2, *, affinity='nearest_neighbors', random_state=None, n_neighbors=None, gamma=None, eigen_solver=None, eigen_tol=None, n_jobs=None, verbose=False): both store. Fit: bindings/cfb_spectral_admit_unpack.mojo:334 `_sc_validate` and :455 `_se_validate_options` (every refusal, in order; tables :43-70 of the Python module: affinities ('nearest_neighbors', 'precomputed', 'rbf', 'precomputed_nearest_neighbors'), assign_labels ('kmeans', 'discretize', 'cluster_qr')), called by bindings/member_spectral_boundary_door.mojo:466 before X is admitted; :322 `_seed` (None 0; 0 <= seed < 2**32); `int()` / `float()` :70 / :75. NEW words: spectral/spectral_member.mojo (kind 0: 12; kind 1: 15).",
+  "source": "bindings/mojolearn/_spectral_impl.py SpectralClustering.__init__ (n_clusters=8, *, n_components=None, random_state=None, n_neighbors=10, n_init=10, eigen_tol=DEFAULT_EIGEN_TOL (1e-5), affinity='nearest_neighbors', assign_labels='kmeans', eigen_solver=None, gamma=None, degree=None, coef0=None, kernel_params=None, n_jobs=None, verbose=False, prediction_data=False) and SpectralEmbedding.__init__ (n_components=2, *, affinity='nearest_neighbors', random_state=None, n_neighbors=None, gamma=None, eigen_solver=None, eigen_tol=None, n_jobs=None, verbose=False): both store. Fit: bindings/cfb_spectral_admit_unpack.mojo:334 `_sc_validate` and :455 `_se_validate_options` (every refusal, in order; tables :43-70 of the Python module: affinities ('nearest_neighbors', 'precomputed', 'rbf', 'precomputed_nearest_neighbors'), assign_labels ('kmeans', 'discretize', 'cluster_qr')), called by bindings/member_spectral_boundary_door.mojo:466 before X is admitted; :322 `_seed` (None 0; 0 <= seed < 2**32); `int()` / `float()` :70 / :75. NEW words: spectral/spectral_member.mojo (kind 0: 12; kind 1: 15; kind 2 DiffusionMap: 12, spectral/diffmap_member.mojo). DiffusionMap.__init__ (n_comps=15, *, random_state=0): stores; fit checks bindings/cfb_spectral_door.mojo:507-545 `cfb_diffmap_operation` (n_comps, random_state, then the connectivities), pseudotime :621-689 `cfb_dpt_operation`.",
   "estimators": [
     {
       "name": "SpectralClustering",
@@ -374,6 +374,126 @@
         {"name": "n_neighbors_", "block": "SCALARS", "at": 1, "shape": "scalar", "dtype": "F64", "as": "I64", "note": "lane M-XCL (pass 3): SCALARS [n_components_, n_neighbors_, n_features_in_, gamma_]; every dense route sets it (spectral/spectral_member.mojo:1078, :1102, :1133); only a sparse 'precomputed' X leaves -1, which the C path has no form for", "doc": "Number of neighbors used, for the nearest-neighbor affinities."},
         {"name": "gamma_", "block": "SCALARS", "at": 3, "when_word": {"at": 8, "in": [2]}, "shape": "scalar", "dtype": "F64", "note": "lane M-XCL (pass 3): the RBF coefficient used, published for 'rbf' only (bindings/member_spectral_boundary_door.mojo:376)", "doc": "The RBF coefficient used, for affinity='rbf'."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen in `fit`."}
+      ]
+    },
+    {
+      "name": "DiffusionMap",
+      "kind": 2,
+      "role": "transformer",
+      "python": "bindings/mojolearn/_spectral_impl.py",
+      "doc": "Diffusion map embedding of a weighted neighbor graph.",
+      "signature": ["n_comps", "*", "random_state"],
+      "words": 12,
+      "fixed": {"0": 2.0},
+      "fixture": "square",
+      "conformance_construct": {"n_comps": 1},
+      "note": "lane N-SIGSPEC (pass 3): kind 2 of the Spectral member, its bodies in spectral/diffmap_member.mojo. NEW words: the Python door's twelve (bindings/cfb_spectral_door.mojo:553-554: [0] 2, [2] n_comps, [6] the seed's int64 bits; core/member_route_rows_fam2d.mojo writes route word [11], which kind 2 ignores). The C fit reads X as the dense n x n connectivities (the door's dense form; a sparse X has no C form yet: C_LIBRARY_PASS3_SPEC.md 9.6 'sparse X'). check, get_params / set_params, numeric_mode_used / vendor_used and digest_ / training_digest_ are the shared lanes' (F9, W1, M-DIGEST); the function form manifold.diffusion_pseudotime(map, ...) is lane F7's and reaches the same member query. CONFORMANCE (audit N-SIGSPEC): fixture \"square\" (3 nodes; its diagonal is dropped, leaving the connected triangle 2 / 0.4 / 1) with n_comps 1 is within the solver's own rule: n = 3 > k + 1 = 2 runs the Lanczos on the full space (ncv = n, exact after one build; spectral/host/spectral_oracle.mojo `oracle_embedding_capped`, the device's spectral/impl/preprocessing/detail/spectral_embedding.mojo:543-544), and its one eigenvalue is the Perron eigenvalue 1 of the symmetric diffusion operator of a connected graph; capi/tests/smoke_p3sigspec.h checks the path P3's closed-form eigenvalues 1, 0 (T = A(P3) / sqrt 2).",
+      "params": [
+        {
+          "name": "n_comps",
+          "type": "number",
+          "default": 15,
+          "pack": {"word": 2},
+          "kind_texts": [
+            "",
+            "TypeError: DiffusionMap: n_comps must be an int, got {repr}",
+            "TypeError: DiffusionMap: n_comps must be an int, got {repr}",
+            "TypeError: DiffusionMap: n_comps must be an int, got {repr}",
+            "TypeError: DiffusionMap: n_comps must be an int, got {repr}"
+          ],
+          "min": {"value": 1, "inclusive": true, "text": "ValueError: DiffusionMap: n_comps must be at least 1, got {repr}"},
+          "note": "bindings/cfb_spectral_door.mojo:521-525: an exact int (a bool or a float refused), at least 1; 'below the number of nodes' is the member's (spectral/diffmap_member.mojo `_diffmap_refuse`, after the connectivities' own refusals, in the door's order).",
+          "stage": "fit",
+          "value": "int",
+          "doc": "Number of eigenvectors to compute; at least 1 and fewer than the number of nodes."
+        },
+        {
+          "name": "random_state",
+          "type": "number",
+          "truncate": true,
+          "default": 0,
+          "none": 0,
+          "pack": {"word_bits": 6},
+          "text_read": "int",
+          "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", ""],
+          "min": {"value": 0, "inclusive": true, "text": "ValueError: DiffusionMap: random_state must be in [0, 2**32), got {repr_int}"},
+          "max": {"value": 4294967296, "inclusive": false, "text": "ValueError: DiffusionMap: random_state must be in [0, 2**32), got {repr_int}"},
+          "note": "bindings/cfb_spectral_door.mojo:526-528: None is 0, else int(random_state) (bindings/cfb_spectral_admit_unpack.mojo:70 `_int`), in [0, 2**32); packed as the seed's int64 bits (word 6), as the door packs it.",
+          "stage": "fit",
+          "value": "int|None",
+          "doc": "Seed of the Lanczos start vector, in [0, 2**32); None means 0."
+        }
+      ],
+      "methods": [
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,n]"], "output": "self"},
+        {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,n]"], "output": "F32[n,c]"},
+        {
+          "name": "pseudotime",
+          "op": "PREDICT",
+          "query": 80,
+          "inputs": [],
+          "output": "F32[n]",
+          "note": "spectral/diffmap_member.mojo DIFFMAP_PSEUDOTIME (MEMBER_BLOCK_FAMILY + 16), X-less: option words [0] root, [1] n_dcs, [2] 1 when n_dcs was given. The door checks n_branchings first, then the fitted state, root and n_dcs (bindings/cfb_spectral_door.mojo:638-666); here the keywords' kinds and n_branchings' value are checked at the call before the member's fitted, root and n_dcs refusals (the order differs only for a call that is wrong twice). Listed root first: Python's positional order (pseudotime(root, *, n_dcs=None, n_branchings=0)). The output is the fitted map's n pseudotimes: the caller sizes dst from n_features_in_ (a query of an X-less method is not sized by mojolearn_member_outputs, C_LIBRARY_PASS3_SPEC.md 9.6).",
+          "params": [
+            {
+              "name": "root",
+              "type": "number",
+              "default": null,
+              "required": true,
+              "pack": {"option": 0},
+              "kind_texts": [
+                "",
+                "TypeError: diffusion_pseudotime: root must be an integer, got {repr}",
+                "TypeError: diffusion_pseudotime: root must be an integer, got a bool",
+                "TypeError: diffusion_pseudotime: root must be an integer, got {repr}",
+                "TypeError: diffusion_pseudotime: root must be an integer, got {repr}"
+              ],
+              "stage": "call",
+              "value": "int",
+              "doc": "Index of the root node."
+            },
+            {
+              "name": "n_dcs",
+              "type": "number",
+              "default": null,
+              "none": 0,
+              "pack": {"option": 1},
+              "none_flag_word": 2,
+              "kind_texts": [
+                "",
+                "TypeError: diffusion_pseudotime: n_dcs must be an integer, got {repr}",
+                "TypeError: diffusion_pseudotime: n_dcs must be an integer, got a bool",
+                "TypeError: diffusion_pseudotime: n_dcs must be an integer, got {repr}",
+                ""
+              ],
+              "stage": "call",
+              "value": "int|None",
+              "doc": "Number of diffusion components to use, from 1 to n_comps; None uses all of them."
+            },
+            {
+              "name": "n_branchings",
+              "type": "number",
+              "default": 0,
+              "kind_texts": [
+                "",
+                "TypeError: diffusion_pseudotime: n_branchings must be an integer, got {repr}",
+                "TypeError: diffusion_pseudotime: n_branchings must be an integer, got a bool",
+                "TypeError: diffusion_pseudotime: n_branchings must be an integer, got {repr}",
+                "TypeError: diffusion_pseudotime: n_branchings must be an integer, got {repr}"
+              ],
+              "min": {"value": 0, "inclusive": true, "text": "ValueError: diffusion_pseudotime: n_branchings must be 0, got {repr}"},
+              "max": {"value": 0, "inclusive": true, "text": "NotImplementedError: diffusion_pseudotime: n_branchings={repr} (branch detection, Scanpy's tl.dpt n_branchings > 0) is not implemented; pass 0"},
+              "stage": "call",
+              "value": "int",
+              "doc": "Only 0 is supported; a positive value is refused."
+            }
+          ]
+        }
+      ],
+      "attributes": [
+        {"name": "embedding_", "block": "FAMILY+1", "shape": "[n,c]", "dtype": "F32", "doc": "The diffusion components (Scanpy's X_diffmap)."},
+        {"name": "eigenvalues_", "block": "FAMILY+2", "shape": "[c]", "dtype": "F32", "doc": "Their eigenvalues, decreasing (Scanpy's diffmap_evals)."},
+        {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of nodes of the graph."}
       ]
     }
   ],
