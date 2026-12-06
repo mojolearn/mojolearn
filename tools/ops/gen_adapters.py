@@ -28,8 +28,10 @@ REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from adapter_templates import mojo_template, r_template  # noqa: E402
+from adapter_templates import rust_template  # noqa: E402
 
 TEMPLATES = {r_template.LANG: r_template, mojo_template.LANG: mojo_template}
+TEMPLATES[rust_template.LANG] = rust_template
 MANIFEST = REPO / "capi" / "mojolearn_api.json"
 CONFORMANCE = REPO / "capi" / "tests" / "conformance.json"
 
