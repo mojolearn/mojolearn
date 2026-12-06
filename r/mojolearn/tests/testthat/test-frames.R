@@ -99,6 +99,53 @@ test_that("a grouped data frame is read as its columns", {
   expect_identical(predict(m, gd), predict(fit(linear_regression(), df, frame_y(df)), df))
 })
 
+test_that("a data.table is read as its columns, by name, whatever its own `[` does", {
+  skip_if_not_installed("data.table")
+  df <- frame_x()
+  dt <- data.table::as.data.table(df)
+  m_dt <- fit(linear_regression(), dt, frame_y(df))
+  m_df <- fit(linear_regression(), df, frame_y(df))
+  expect_identical(m_dt$feature_names, c("a", "b"))
+  expect_identical(predict(m_dt, dt), predict(m_df, df))
+  # the same columns in another order (setcolorder: data.table's own reordering, no `[` semantics involved)
+  rev_dt <- data.table::setcolorder(data.table::copy(dt), c("b", "a"))
+  expect_identical(predict(m_dt, rev_dt), predict(m_df, df))
+  expect_error(predict(m_dt, data.table::data.table(a = 1, b = 2, z = 3)), "not seen at fit: 'z'", fixed = TRUE)
+  # a logical column, and a factor column refused naming it
+  dt$flag <- c(TRUE, FALSE, TRUE, FALSE, TRUE, FALSE)
+  expect_identical(fit(standard_scaler(with_mean = FALSE, with_std = FALSE), dt)$feature_names, c("a", "b", "flag"))
+  dt$colour <- factor(c("red", "blue", "red", "blue", "red", "blue"))
+  expect_error(fit(standard_scaler(), dt), "column 'colour' is a factor", fixed = TRUE)
+})
+
+test_that("a bit64::integer64 column is refused naming it, never read as its bits", {
+  skip_if_not_installed("bit64")
+  df <- data.frame(a = c(1, 2, 3))
+  df$n <- bit64::as.integer64(c(1, 2, 3))
+  expect_error(fit(standard_scaler(), df), "column 'n' is bit64::integer64 (convert it with as.double())",
+               fixed = TRUE)
+})
+
+test_that("a model fitted without names, or restored without them, takes any table by position", {
+  df <- frame_x()
+  m <- fit(linear_regression(), unname(as.matrix(df)), frame_y(df))
+  expect_null(m$feature_names)
+  # names at predict are not checked against a fit that had none: by position, as before
+  expect_identical(unname(predict(m, data.frame(p = df$a, q = df$b))), unname(predict(m, df)))
+  # a named fit whose saved model carries no names (an older save) is positional too
+  named <- fit(linear_regression(), df, frame_y(df))
+  named$feature_names <- NULL
+  expect_identical(predict(named, df[, c("b", "a")]), predict(named, unname(as.matrix(df[, c("b", "a")]))))
+})
+
+test_that("feature names are saved and restored with the model", {
+  df <- frame_x()
+  m <- fit(linear_regression(), df, frame_y(df))
+  back <- mojolearn_restore_state(mojolearn_save_state(m))
+  expect_identical(back$feature_names, c("a", "b"))
+  expect_identical(predict(back, df[, c("b", "a")]), predict(m, df))
+})
+
 test_that("a one-column data frame is one feature", {
   df <- data.frame(a = c(1, 2, 3, 4))
   m <- fit(linear_regression(), df, 2 * df$a + 1)

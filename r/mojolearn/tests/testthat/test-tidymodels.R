@@ -15,6 +15,9 @@ test_that("the engine is listed for every model it serves", {
   }
   modes <- parsnip::show_engines("rand_forest")
   expect_setequal(modes$mode[modes$engine == "mojolearn"], c("classification", "regression"))
+  # registration again (a second load) changes nothing and raises nothing
+  expect_silent(mojolearn:::.ml_parsnip_register())
+  expect_identical(parsnip::show_engines("rand_forest"), modes)
   # a model the engine does not serve is not offered
   expect_false("mojolearn" %in% parsnip::show_engines("boost_tree")$engine)
 })
@@ -74,6 +77,33 @@ test_that("linear_reg: no penalty is least squares, a penalty the elastic net", 
   expect_s3_class(enet$fit, "mojolearn_elastic_net")
   expect_identical(predict(enet, x)$.pred,
                    unname(predict(fit(elastic_net(alpha = 0.1, l1_ratio = 0.5), x, y), x)))
+  # penalty = 0 is no penalty: least squares, whatever the mixture
+  zero <- parsnip::fit_xy(pm_spec(parsnip::linear_reg(penalty = 0, mixture = 0.3), "regression"), x = x, y = y)
+  expect_s3_class(zero$fit, "mojolearn_linear_regression")
+  expect_identical(predict(zero, x)$.pred, predict(ols, x)$.pred)
+  # a mixture names no strength: refused, never ElasticNet's default alpha behind the user's back
+  expect_error(parsnip::fit_xy(pm_spec(parsnip::linear_reg(mixture = 0.5), "regression"), x = x, y = y),
+               "linear_reg(mixture = ) with engine \"mojolearn\" needs a penalty", fixed = TRUE)
+  # the strength by the estimator's own name, through set_engine(), is the elastic net too
+  by_alpha <- parsnip::fit_xy(pm_spec(parsnip::linear_reg(mixture = 0.5), "regression", alpha = 0.1), x = x, y = y)
+  expect_identical(predict(by_alpha, x)$.pred, predict(enet, x)$.pred)
+})
+
+test_that("parsnip arguments the engine does not translate are refused in words, never dropped", {
+  skip_if_not_installed("parsnip")
+  x <- pm_iris_x()
+  y <- iris$Species
+  expect_error(parsnip::fit_xy(pm_spec(parsnip::decision_tree(cost_complexity = 0.01), "classification"),
+                               x = x, y = y), "set_engine(\"mojolearn\", ccp_alpha = )", fixed = TRUE)
+  expect_error(parsnip::fit_xy(pm_spec(parsnip::mlp(dropout = 0.2), "classification"), x = x, y = y),
+               "the estimator has no dropout", fixed = TRUE)
+  # dropout = 0 is no dropout: accepted
+  m0 <- parsnip::fit_xy(pm_spec(parsnip::mlp(hidden_units = 3, epochs = 5, dropout = 0), "classification",
+                                random_state = 1), x = x, y = y)
+  expect_s3_class(m0$fit, "mojolearn_mlp_classifier")
+  # the engine's fit function names the models it serves
+  expect_error(mojolearn_parsnip_fit(x, y, parsnip_model = "boost_tree", parsnip_mode = "classification"),
+               "mojolearn_parsnip_fit() serves parsnip's rand_forest", fixed = TRUE)
 })
 
 test_that("logistic_reg: penalty is 1 / C, mixture chooses the penalty", {
@@ -118,6 +148,15 @@ test_that("svm_rbf, svm_poly and svm_linear: cost, kernel parameters and margin"
   rbf_direct <- fit(svc(C = 2, gamma = 0.1, kernel = "rbf", probability = TRUE), x, y)
   expect_identical(unname(predict(rbf, x)$.pred_class), unname(predict(rbf_direct, x)))
   expect_identical(unname(as.matrix(predict(rbf, x, type = "prob"))), unname(predict_proba(rbf_direct, x)))
+  # class probabilities are off by default, as in scikit-learn: prob without probability = TRUE behaves exactly as
+  # predict_proba() of the direct fit without it (the estimator's own answer or refusal, in its words)
+  no_prob <- parsnip::fit_xy(pm_spec(parsnip::svm_rbf(cost = 2, rbf_sigma = 0.1), "classification"), x = x, y = y)
+  direct <- tryCatch(predict_proba(fit(svc(C = 2, gamma = 0.1, kernel = "rbf"), x, y), x), error = function(e) e)
+  if (inherits(direct, "error")) {
+    expect_error(predict(no_prob, x, type = "prob"), conditionMessage(direct), fixed = TRUE)
+  } else {
+    expect_identical(unname(as.matrix(predict(no_prob, x, type = "prob"))), unname(direct))
+  }
   reg <- parsnip::fit_xy(pm_spec(parsnip::svm_poly(cost = 1, degree = 2, scale_factor = 0.5, margin = 0.2),
                                  "regression"), x = x[, 2:4], y = x[, 1])
   reg_direct <- fit(svr(C = 1, degree = 2L, gamma = 0.5, epsilon = 0.2, kernel = "poly"), x[, 2:4], x[, 1])
@@ -176,6 +215,7 @@ test_that("a workflow with a recipe fits and predicts", {
 
 test_that("fit() works whichever of mojolearn::fit and generics::fit is found first", {
   skip_if_not_installed("parsnip")
+  skip_if_not_installed("generics")
   x <- pm_iris_x()
   y <- iris$Species
   m1 <- generics::fit(random_forest_classifier(n_estimators = 5L, random_state = 4), x, y)

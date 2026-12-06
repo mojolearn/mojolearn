@@ -242,12 +242,21 @@ mojolearn_parsnip_fit <- function(x, y, parsnip_model, parsnip_mode, ...) {
   out
 }
 
+# parsnip's class predictions: the predicted labels as a plain character vector, which parsnip turns into a factor
+# with the fitted levels (object$lvl) in their order. A plain vector is the form every parsnip version coerces
+# (AUDIT-RFRAMES: the factor predict() returns carries row names, and older parsnip coerced is.vector() results only).
+.ml_parsnip_class <- function(result, object) as.character(unname(result))
+
+# Contracts (parsnip's set_pred value): func is called as func(<args>) with `object` the model_fit and `new_data`
+# the predictors after parsnip's own encoding; post(result, object) returns, for numeric, a vector (parsnip unnames
+# it and makes .pred), for class, a vector (parsnip makes the .pred_class factor), for prob, a data frame whose
+# column names are the class levels (parsnip prefixes .pred_).
 .ml_parsnip_pred <- function(type) {
   if (type == "prob") {
     return(list(pre = NULL, post = .ml_parsnip_prob, func = c(pkg = "mojolearn", fun = "predict_proba"),
                 args = list(model = quote(object$fit), X = quote(new_data))))
   }
-  list(pre = NULL, post = NULL, func = c(pkg = "stats", fun = "predict"),
+  list(pre = NULL, post = if (type == "class") .ml_parsnip_class else NULL, func = c(pkg = "stats", fun = "predict"),
        args = list(object = quote(object$fit), newdata = quote(new_data)))
 }
 
