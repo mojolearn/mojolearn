@@ -162,6 +162,14 @@ static void biomed_combat(void) {
     biomed_attributes(est, state);
     char a[65];
     (void)digest_or_refused(est, family, state, a);
+    /* held out: one training subject alone through transform gets its own fit_transform row (the fitted parameters,
+       never re-estimated from the rows given: combat/combat.mojo TRANSFORM) */
+    float one[2];
+    OK(mojolearn_member_call(family, state, MOJOLEARN_OP_TRANSFORM, biomed_cb_table + BIOMED_CB_COLS, 1,
+                             BIOMED_CB_COLS, MOJOLEARN_DTYPE_F32, NULL, 0, 0, MOJOLEARN_DTYPE_F32, NULL, 0, 0, one, 1, 2,
+                             MOJOLEARN_DTYPE_F32, 0, NULL));
+    CHECK(memcmp(one, &fitted[2], sizeof(one)) == 0, "%s: a training subject transformed alone differs from its "
+          "fit_transform row (%g %g vs %g %g)", est, one[0], one[1], fitted[2], fitted[3]);
     /* the refusal: a held-out subject of a site never seen at fit */
     float held[BIOMED_CB_COLS] = {3, 40, 2.0f, 6.0f};
     float out[2];

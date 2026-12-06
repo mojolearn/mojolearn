@@ -255,6 +255,149 @@ def check_combat_reference() raises:
             require(out[i * 2 + f] == table[i * 3 + 1 + f], "the reference site's rows are unchanged")
 
 
+def _combat_refusal(table: List[Float32], n: Int, c: Int, spec: CombatSpec) -> String:
+    try:
+        _ = combat_fit(Int(table.unsafe_ptr()), n, c, spec, True)
+    except e:
+        return String(e)
+    return String("")
+
+
+def check_combat_reference_every_form() raises:
+    """With ref_batch the reference column of the design is all ones, so every non-reference row's adjustment adds
+    gamma*_ref: neuroCombat sets gamma*_ref = 0 and delta*_ref = 1 in all three forms (find_parametric_adjustments,
+    find_non_parametric_adjustments, find_non_eb_adjustments). Exact words, every form."""
+    var table = _combat_table()
+    for form in range(3):  # small-loop(parametric, non-parametric, least squares)
+        var spec = CombatSpec()
+        spec.batch_col = 0
+        spec.has_ref = True
+        spec.ref_label = 2.0
+        spec.parametric = form != 1
+        spec.eb = form != 2
+        var model = combat_fit(Int(table.unsafe_ptr()), 10, 3, spec, True)
+        for f in range(2):  # small-loop(features; the reference is batch index 1)
+            require(model.gamma_star[2 + f] == 0.0 and model.delta_star[2 + f] == 1.0,
+                    "form " + String(form) + ": the reference batch's gamma* is 0 and delta* is 1")
+        var out = List[Float32](length=20, fill=Float32(0))
+        combat_transform(model, spec, Int(table.unsafe_ptr()), 10, 3, Int(out.unsafe_ptr()), True)
+        for i in range(5, 10):  # small-loop(the reference site's rows)
+            for f in range(2):
+                require(out[i * 2 + f] == table[i * 3 + 1 + f], "form " + String(form)
+                        + ": the reference site's rows are unchanged")
+
+
+def check_combat_mean_only_and_fixed_point() raises:
+    """mean_only: delta* = 1 exactly and gamma* = (t2 gamma_hat + gamma_bar) / (t2 + 1) (neuroCombat's postmean with
+    n = 1, d = 1). Parametric: at convergence (relative change <= 1e-4) gamma* and delta* satisfy it_sol's equations
+    g = (t2 n gamma_hat + d gamma_bar) / (t2 n + d) and d = (sum (S - g)^2 / 2 + b) / (n / 2 + a - 1) to about the
+    tolerance, with S = (Y - grand - mod) / sqrt(var_pooled) rebuilt here from the table and the fitted words."""
+    var table = _combat_table()
+    var spec = CombatSpec()
+    spec.batch_col = 0
+    spec.mean_only = True
+    var mo = combat_fit(Int(table.unsafe_ptr()), 10, 3, spec, True)
+    for j in range(2):  # small-loop(sites)
+        for f in range(2):
+            var cell = j * 2 + f
+            require(mo.delta_star[cell] == 1.0, "mean_only: delta* is 1")
+            var want = (mo.t2[j] * mo.gamma_hat[cell] + mo.gamma_bar[j]) / (mo.t2[j] + 1.0)
+            require(_near(mo.gamma_star[cell], want, 1e-12), "mean_only: gamma* is the postmean with n = d = 1")
+    var pspec = CombatSpec()
+    pspec.batch_col = 0
+    var m = combat_fit(Int(table.unsafe_ptr()), 10, 3, pspec, True)
+    for j in range(2):  # small-loop(sites; five rows each, rows 5 j .. 5 j + 4)
+        for f in range(2):
+            var cell = j * 2 + f
+            var g = m.gamma_star[cell]
+            var dd = m.delta_star[cell]
+            var nj = 5.0
+            var wg = (m.t2[j] * nj * m.gamma_hat[cell] + dd * m.gamma_bar[j]) / (m.t2[j] * nj + dd)
+            require(abs(g - wg) <= 1e-3 * max(abs(g), 1e-3), "it_sol fixed point for gamma* (site " + String(j)
+                    + ", feature " + String(f) + ")")
+            var sum2 = 0.0
+            for i in range(5 * j, 5 * j + 5):  # small-loop(the site's rows)
+                var s = (Float64(table[i * 3 + 1 + f]) - m.grand_mean[f] - m.mod_mean[i * 2 + f]) / sqrt(m.var_pooled[f])
+                sum2 += (s - g) * (s - g)
+            var wd = (0.5 * sum2 + m.b_prior[j]) / (nj / 2.0 + m.a_prior[j] - 1.0)
+            require(abs(dd - wd) <= 1e-3 * dd, "it_sol fixed point for delta* (site " + String(j) + ", feature "
+                    + String(f) + ")")
+    require(m.scalars[10] >= 1.0, "the parametric solve ran at least one step")
+
+
+def check_combat_held_out_row() raises:
+    """TRANSFORM uses the fitted words only: a training subject transformed alone gets its fit_transform row exactly,
+    and a held-out subject's row does not depend on the other rows given with it."""
+    var table = _combat_table()
+    var spec = CombatSpec()
+    spec.batch_col = 0
+    var model = combat_fit(Int(table.unsafe_ptr()), 10, 3, spec, True)
+    var full = List[Float32](length=20, fill=Float32(0))
+    combat_transform(model, spec, Int(table.unsafe_ptr()), 10, 3, Int(full.unsafe_ptr()), True)
+    for i in range(10):  # small-loop(each training subject alone)
+        var row: List[Float32] = [table[i * 3], table[i * 3 + 1], table[i * 3 + 2]]
+        var one = List[Float32](length=2, fill=Float32(0))
+        combat_transform(model, spec, Int(row.unsafe_ptr()), 1, 3, Int(one.unsafe_ptr()), True)
+        require(one[0] == full[i * 2] and one[1] == full[i * 2 + 1], "subject " + String(i)
+                + " transformed alone equals its row of the whole table")
+
+
+def check_combat_zero_variance_and_labels() raises:
+    """convert_zeroes: feature 2 constant within site 0.1 (two rows: their mean is exactly the value, so the
+    variance is exactly 0) gives delta_hat 0 there, which becomes 1 (finite output). A ref_batch of 0.2 (a float64
+    that is not a float32) names the site column's float32(0.2). eb with one feature is refused (no prior over
+    features)."""
+    var t: List[Float32] = [
+        0.1, 1.0, 5.0, 0.1, 1.4, 5.0,
+        0.2, 3.0, 7.0, 0.2, 3.9, 8.1, 0.2, 2.4, 6.2, 0.2, 3.3, 7.8,
+    ]
+    var spec = CombatSpec()
+    spec.batch_col = 0
+    spec.has_ref = True
+    spec.ref_label = 0.2
+    var model = combat_fit(Int(t.unsafe_ptr()), 6, 3, spec, True)
+    require(model.delta_hat[1] == 1.0, "a feature constant within a site has delta_hat 1 there (convert_zeroes)")
+    var out = List[Float32](length=12, fill=Float32(0))
+    combat_transform(model, spec, Int(t.unsafe_ptr()), 6, 3, Int(out.unsafe_ptr()), True)
+    for i in range(12):  # small-loop(the harmonized words)
+        require(out[i] == out[i] and abs(Float64(out[i])) < 1.0e30, "harmonized word " + String(i) + " is finite")
+    var one: List[Float32] = [1, 1.0, 2, 1.5, 1, 0.7, 2, 2.5, 1, 1.1, 2, 2.0]
+    var ospec = CombatSpec()
+    ospec.batch_col = 0
+    var text = _combat_refusal(one, 6, 2, ospec)
+    require(text.find("needs at least two feature columns") >= 0, "eb with one feature is refused, got: " + text)
+    ospec.eb = False
+    require(_combat_refusal(one, 6, 2, ospec) == "", "eb=False with one feature is fitted")
+
+
+def check_combat_partial_confounding() raises:
+    """A continuous covariate whose mean differs by site but overlaps: not refused; site_covariate_r2_ is
+    1 - (within-site sum of squares) / (total sum of squares about the mean), here derived by hand: age 20, 30, 40,
+    50 at site 1 (mean 35, within SS 500) and 40, 50, 60, 70 at site 2 (mean 55, within SS 500); grand mean 45,
+    total SS 1800 (deviations -25 -15 -5 5 -5 5 15 25): r2 = 1 - 1000 / 1800 = 4 / 9, design column 2 (after the two
+    site indicators). The
+    same covariate equal to 10 x the site is fully confounded and refused."""
+    var t: List[Float32] = [
+        1, 20, 1.0, 9.0, 1, 30, 1.4, 9.6, 1, 40, 0.8, 9.1, 1, 50, 1.3, 9.9,
+        2, 40, 3.0, 14.0, 2, 50, 3.9, 15.1, 2, 60, 2.4, 13.2, 2, 70, 3.3, 14.8,
+    ]
+    var spec = CombatSpec()
+    spec.batch_col = 0
+    spec.continuous.append(1)
+    var model = combat_fit(Int(t.unsafe_ptr()), 8, 4, spec, True)
+    require(_near(model.scalars[11], 4.0 / 9.0, 1e-9), "site_covariate_r2_ is 1 - 1000 / 1800, got "
+            + String(model.scalars[11]))
+    require(model.scalars[12] == 2.0, "site_covariate_column_ is design column 2")
+    for i in range(8):  # small-loop(rows: age = 10 x site + 0 -> a combination of the site indicators)
+        t[i * 4 + 1] = Float32(10.0 * Float64(t[i * 4]))
+    require(_combat_refusal(t, 8, 4, spec) == COMBAT_CONFOUNDED_TEXT, "a covariate equal to a combination of the"
+            + " site indicators is refused")
+    var plain = _combat_table()
+    var m2 = combat_fit(Int(plain.unsafe_ptr()), 10, 3, CombatSpec(), True)
+    require(m2.scalars[11] == 0.0 and m2.scalars[12] == -1.0, "without covariates the diagnostic is 0 at column -1")
+    _ = len(plain)
+
+
 def check_ecg_compare_and_hrv() raises:
     var ref: List[Int32] = [100, 200, 300]
     var test: List[Int32] = [102, 205, 400]
@@ -389,6 +532,11 @@ def run_checks() raises:
     check_combat_least_squares()
     check_combat_refusals()
     check_combat_reference()
+    check_combat_reference_every_form()
+    check_combat_mean_only_and_fixed_point()
+    check_combat_held_out_row()
+    check_combat_zero_variance_and_labels()
+    check_combat_partial_confounding()
     check_ecg_compare_and_hrv()
     check_ecg_detect_and_correct()
     check_cox_path()

@@ -277,6 +277,10 @@ def gen_combat():
     combat_case(fix, "least_squares", t, [], [], eb=False, why="eb=False, no covariates")
     combat_case(fix, "mean_only", t, [], [1], mean_only=True, why="mean_only with a continuous covariate")
     combat_case(fix, "reference_batch", t, [2], [1], ref=2.0, why="ref_batch=2: its rows unchanged")
+    combat_case(fix, "least_squares_reference", t, [2], [1], eb=False, ref=3.0,
+                why="eb=False with ref_batch: find_non_eb_adjustments also sets the reference's gamma* = 0, delta* = 1")
+    combat_case(fix, "nonparametric_mean_only", t, [], [1], parametric=False, mean_only=True,
+                why="non-parametric with mean_only: delta_hat = 1 before int_eprior, so delta* = 1")
     train = combat_data(r, 25, [1, 2], 5)
     held = combat_data(r, 6, [1, 2], 5)
     combat_case(fix, "held_out", train, [], [], held=held,

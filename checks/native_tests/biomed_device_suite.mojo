@@ -74,14 +74,21 @@ def _combat_table() -> List[Float32]:
 
 def check_combat_columns() raises:
     var table = _combat_table()
-    for form in range(3):  # small-loop(parametric, non-parametric, least squares)
+    for form in range(5):  # small-loop(parametric, non-parametric, least squares; least squares and mean_only with
+        # a reference site)
         var spec = CombatSpec()
         spec.batch_col = 0
         spec.continuous.append(1)
         spec.parametric = form != 1
-        spec.eb = form != 2
+        spec.eb = form != 2 and form != 3
+        spec.mean_only = form == 4
+        spec.has_ref = form >= 3
+        spec.ref_label = 2.0
         var hm = combat_fit(Int(table.unsafe_ptr()), 30, 5, spec, True)
         var dm = combat_fit(Int(table.unsafe_ptr()), 30, 5, spec, False)
+        for i in range(len(hm.scalars)):  # small-loop(the fitted scalars: iterations, the confounding diagnostic)
+            require(hm.scalars[i] == dm.scalars[i], "ComBat form " + String(form) + ": scalar " + String(i)
+                    + " differs")
         for i in range(len(hm.gamma_star)):  # small-loop(the fitted words)
             require(hm.gamma_star[i] == dm.gamma_star[i] and hm.delta_star[i] == dm.delta_star[i],
                     "ComBat form " + String(form) + ": gamma* / delta* word " + String(i) + " differs")
