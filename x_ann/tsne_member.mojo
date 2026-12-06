@@ -57,8 +57,15 @@ from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
 from core.neighbors_entry_table_ann import ann_tsne_fit_call
 from core.decomp_entry_table_pca import pca_fit_owned_call
 from x_ann.mani_tsne_run import TSNE_INIT_ARRAY, TSNE_INIT_PCA, tsne_check_input_status, tsne_fit_tests_input
+from x_ann.mani_tsne_run import tsne_resolve_fit_words
 
 comptime TSNE_KIND = 0
+#: `call.flags` of MEMBER_OP_FIT (family-local; lane fam1-e, 2026-12-06): the state's NEW words are the SCHEMA'S
+#: (core/schema/tsne.json, made from named values by a caller with no Python: the C library, the Mojo API): this
+#: fit resolves them for its X (x_ann/mani_tsne_run.mojo `tsne_resolve_fit_words`: the 'auto' learning rate, the
+#: exploration iterations, the seed's halves, the two data refusals). 0 (the default, the Python door): the words
+#: are the door's, as before. Bit 2^56, the next family-local bit core/member_abi.mojo's note names as free.
+comptime TSNE_FIT_RESOLVE = 72057594037927936
 comptime TSNE_PARAM_COUNT = 11
 comptime TSNE_SCALAR_COUNT = 5
 comptime TSNE_BLOCK_EMBEDDING = MEMBER_BLOCK_FAMILY
@@ -178,11 +185,6 @@ def _dense(view: MemberMatrix, what: String) raises:
         raise Error("TypeError: a TSNE member reads " + what + " as a dense host float32 view")
 
 
-def _exact(slot: _SlotPtr, index: Int) -> Int:
-    """An integer word carried as its exact int64 bits (words 2 and 3)."""
-    return Int(bitcast[DType.int64](slot[].params[index]))
-
-
 def _pca_start(slot: _SlotPtr, call: _CallPtr, n: Int, d: Int, k: Int, mut start: List[Float32]) raises:
     """The old `_tsne_pca_start`'s RUN: `PCA(n_components=k).fit_transform(X)` (svd_solver='auto', the covariance
     arm, no whitening) into `start`, through the decomposition image's PCA owned-fit entry (`route.second`), with the
@@ -226,8 +228,18 @@ def _fit(slot: _SlotPtr, call: _CallPtr) raises:
     _dense(call[].x, "X")
     var n = call[].x.rows
     var d = call[].x.cols
-    var k = Int(slot[].params[1])
-    var mode = Int(slot[].params[8])
+    # THE SCHEMA'S WORDS (TSNE_FIT_RESOLVE, lane fam1-e): a caller with no Python made the NEW words from named values
+    # before X's shape was known; they are resolved into the door's words for this fit in a copy (the state keeps
+    # the schema's words, so every refit resolves them again for its own X). Without the flag (every existing
+    # caller) `w` is the state's own words: one AND per fit, no copy.
+    var resolved = List[Float64]()
+    var w = _F64P(unsafe_from_address=Int(slot[].params.unsafe_ptr()))
+    if (call[].flags & TSNE_FIT_RESOLVE) != 0:
+        resolved = slot[].params.copy()
+        tsne_resolve_fit_words(resolved, n, d)
+        w = _F64P(unsafe_from_address=Int(resolved.unsafe_ptr()))
+    var k = Int(w[1])
+    var mode = Int(w[8])
     slot[].fitted = False
     # the old door's start buffer: a 2-word placeholder for the starts x_ann builds, the PCA projection, or the
     # caller's admitted array
@@ -252,11 +264,12 @@ def _fit(slot: _SlotPtr, call: _CallPtr) raises:
     # x, y0, y_out, kl_out; n, d, max_iter, exploration_iters, init mode, random_state low, high, n_components,
     # finite flag; perplexity, early_exaggeration, learning_rate, post_exaggeration_learning_rate_factor
     var tested = ann_tsne_fit_call(call[].route.entry.call, call[].x.data, start_address, Int(embedding.unsafe_ptr()),
-                                   Int(kl.unsafe_ptr()), n, d, _exact(slot, 2), _exact(slot, 3), slot[].params[4],
-                                   slot[].params[5], slot[].params[6], slot[].params[7], mode,
-                                   Int(slot[].params[9]), Int(slot[].params[10]), k, finite_flag,
+                                   Int(kl.unsafe_ptr()), n, d, Int(bitcast[DType.int64](w[2])),
+                                   Int(bitcast[DType.int64](w[3])), w[4], w[5], w[6], w[7], mode,
+                                   Int(w[9]), Int(w[10]), k, finite_flag,
                                    Int(loop_ns.unsafe_ptr()))
     _ = start^  # read through its address by the fit above
+    _ = resolved^  # `w` read the resolved words through their address above (THE LAST-USE RULE)
     if tsne_fit_tests_input(mode):
         tsne_check_input_status(tested)
     var scalars = List[Float64](length=TSNE_SCALAR_COUNT, fill=0.0)

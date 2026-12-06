@@ -27,6 +27,7 @@ from core.host_finite_scan import host_all_finite_f32
 from core.member_abi import (
     MemberMatrix, MEMBER_F32, MEMBER_OP_FIT, MEMBER_OP_TRANSFORM, MEMBER_OP_INVERSE_TRANSFORM,
 )
+from x_ann.mani_tsne_run import tsne_check_samples
 
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
 
@@ -137,3 +138,13 @@ def xdecomp_host_admit(kind: Int, operation: Int, x: MemberMatrix, est: String) 
     if (kind == XDECOMP_HOST_KIND_IPCA or kind == XDECOMP_HOST_KIND_GRP or kind == XDECOMP_HOST_KIND_SRP
             or kind == XDECOMP_HOST_KIND_ICA or kind == XDECOMP_HOST_KIND_FA or kind == XDECOMP_HOST_KIND_LDA):
         _finite_or_refuse(x, est, "X")
+
+
+def tsne_host_admit(operation: Int, x: MemberMatrix) raises:
+    """Tsne (family 42): the door's first data check at a fit (bindings/mani_tsne_native_unpack.mojo `_tsne_fit`:
+    x_ann/mani_tsne_run.mojo `tsne_check_samples`, scikit-learn's ensure_min_samples=2), before every parameter
+    check, which the member does not repeat. X's finite test is the member's entries' own (MEMBER_CAN_TEST_ROWS).
+    The checks against the data that follow the parameters (perplexity < n_samples, the PCA start's bound) are the
+    member's with TSNE_FIT_RESOLVE (x_ann/tsne_member.mojo)."""
+    if operation == MEMBER_OP_FIT:
+        tsne_check_samples(x.rows, x.cols)
