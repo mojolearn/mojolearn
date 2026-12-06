@@ -74,10 +74,20 @@ class _ResidentLifecycle:
                 np.asarray(getattr(model, self.ARRAY))[...] = 0
             # Replaced by a caller ndarray: not freezable, the record is
             # dropped and the predict uploads per call, with the same bits.
-            setattr(model, self.ARRAY, np.array(getattr(model, self.ARRAY), copy=True))
+            # The replaced array's state (TESTS_TO_UPDATE row 9, lane w6-freeze's reading; lane tfix2-misc): the
+            # next query misses the hold, imports the fields into a NEW state and re-points the published arrays
+            # to it, so the old state's lease closes and the new state opens ONE: the count after the replace and
+            # one query is live2 (the old lease gone, one lease for the model), not live2 - 1 as when the old
+            # route dropped the record and uploaded per call. The published array is the new state's read-only
+            # Array, not the caller's ndarray. Two leases here means the old state is still pinned.
+            replaced = np.array(getattr(model, self.ARRAY), copy=True)
+            setattr(model, self.ARRAY, replaced)
             third = np.asarray(self.predict(model, X))
             live3 = self.stats()[0]
-            self.assertEqual(live3, live2 - 1, "a replaced array drops the lease")
+            self.assertEqual(live3, live2, "a replaced array closes the old lease and opens one for the new state")
+            self.assertIsNot(getattr(model, self.ARRAY), replaced)
+            with self.assertRaises(ValueError):
+                np.asarray(getattr(model, self.ARRAY))[...] = 0
             np.testing.assert_array_equal(first, third)
         # Refit: a new lease, one more upload. The model holds one lease again: the new one replaces its
         # record (live3 == live2 where the copies mirror arrays the public attribute is not).
