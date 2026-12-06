@@ -32,6 +32,7 @@ THE GIL IS RELEASED AROUND THE DEVICE WORK, and nothing inside a
 
 # DEVIATION 2486: shared byte-preserving host copies.
 from core.experiment_guards_linear import LINEAR_GUARDS_OK
+from core.device_work_lock import DeviceWorkHold, device_work_entry
 from bindings.device_plan_binding_pack import device_plan_log_binding, device_plan_native_api_v1_binding
 from core.hostptr import f32_ptr, i32_ptr
 from std.os import abort
@@ -136,8 +137,11 @@ def cd_fit_binding(
         sw = Int(py=params[10])
     var n_iter = 0
     with GILReleased(Python()):
+        # THE DEVICE-WORK LOCK (lane device-lock, core/device_work_lock.mojo; door-level, no core entry yet)
+        var hold = DeviceWorkHold(device_work_entry())
         n_iter = sv_cd_fit_device_run(x, y, coef, info, sw, nr, nc, fit_intercept, epochs, alpha,
                                       l1_ratio, tol, shuffle, has_sw, row_major)
+        hold.give()
     return PythonObject(n_iter)
 
 
@@ -170,7 +174,9 @@ def cd_predict_binding(
     var nc = Int(py=params[1])
     var intercept = Float32(Float64(py=params[2]))
     with GILReleased(Python()):
+        var hold = DeviceWorkHold(device_work_entry())
         sv_cd_predict_device_run(x, coef, dst, nr, nc, intercept)
+        hold.give()
     return PythonObject(0)
 
 
