@@ -63,7 +63,8 @@ Serial by nature: an admission is a sequence of metadata steps over a handful of
 from std.memory import bitcast
 from core.member_abi import (
     MemberPlan, MemberCall, MemberMatrix, member_call,
-    MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_EXPORT, MEMBER_OP_CAPABILITIES, MEMBER_OP_PREDICT,
+    MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_EXPORT, MEMBER_OP_IMPORT, MEMBER_OP_CAPABILITIES, MEMBER_OP_PREDICT,
+    MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE,
     MEMBER_OP_PREDICT_PROBA, MEMBER_OP_DECISION, MEMBER_OP_SCORE,
     MEMBER_CAN_FIT, MEMBER_CAN_PREDICT, MEMBER_CAN_PREDICT_PROBA, MEMBER_CAN_DECISION, MEMBER_CAN_CLASSIFIER,
     MEMBER_CAN_SCORE, MEMBER_CAN_EXPORT,
@@ -84,9 +85,11 @@ from core.member_schema_types import (
 )
 from core.member_schema_cache import schema_estimator_ref
 from core.member_schema_state import MemberSchemaRecord
-from core.member_schema_text import schema_repr_text, schema_float_repr, schema_float_fixed, schema_text_repr
-from core.member_state_table import MemberStatePtr
-from core.member_labels import MEMBER_CLASSES_LABELS, member_labels_encode
+from core.member_schema_text import (
+    schema_repr_text, schema_float_repr, schema_float_fixed, schema_text_repr, schema_parse_float,
+)
+from core.member_state_table import MemberStatePtr, member_state_mint
+from core.member_labels import MEMBER_CLASSES_LABELS, MemberLabels, member_labels_encode
 from core.member_notices import MEMBER_NOTICE_WORDS, MEMBER_NOTICE_SCORE_FAILED
 from core.member_notice_text import (
     MemberNoticeTexts, member_notice_texts, MEMBER_NOTICE_CATEGORY_USER, MEMBER_NOTICE_CATEGORY_RUNTIME,
@@ -97,9 +100,12 @@ from core.meta_admit import (
 )
 from core.ensemble_member import (
     META_SEARCH_CLASSIFIER, META_SEARCH_REGRESSOR, META_PARAM_COUNT, META_PARAM_SERVING, META_BLOCK_SEARCH,
-    META_SEARCH_HEAD,
+    META_SEARCH_HEAD, META_BLOCK_NESTED, META_RFE_CLASSIFIER, META_RFE_REGRESSOR,
     meta_plan_split, meta_plan_metric, meta_plan_metric_kernels, meta_plan_search_labels, meta_plan_refuse,
-    meta_state_plans, meta_state_notices, meta_state_search_failures,
+    meta_state_plans,
+    # read, NOT handed over (audit p3-e1c SHARED NEED A1 in core/ensemble_member.mojo): the C library renders a
+    # state's warnings at every mojolearn_estimator_notice call (count, then each index)
+    meta_state_notices_read, meta_state_search_failures_read,
 )
 from core.entry_table import EntryRef, entry_ref_unresolved
 from core.msel_scorer_run import (
@@ -107,21 +113,25 @@ from core.msel_scorer_run import (
     msel_scorer_cluster, msel_scorer_cluster_entry, msel_scorer_regression, msel_scorer_float_labels,
     msel_scorer_float_proba, msel_scorer_ap, msel_scorer_positive,
     SCORER_ACCURACY, SCORER_POSITIVE_LABEL_ONE, SCORER_POSITIVE_MARKS, SCORER_POSITIVE_ABSENT, SCORER_POSITIVE_KIND,
-    SCORER_POSITIVE_MIXED, SCORER_LABEL_NUMBER,
+    SCORER_POSITIVE_MIXED, SCORER_LABEL_NUMBER, SCORER_LABEL_TEXT, SCORER_LABEL_UNREAD,
 )
 from core.metrics_exp_rank_run import BRIER_MARK_ZERO, BRIER_MARK_ONE, BRIER_MARK_MINUS_ONE
 from core.msel_search_run import (
     SEARCH_REFUSED_SHIFT, msel_all_fits_failed_words, msel_score_failed_words, msel_some_fits_failed_words,
 )
 from core.msel_refusal_words import MSEL_NO_FITS_WORDS, MSEL_REFIT_CALLBACK_WORDS, msel_empty_scoring_words, msel_kfold_words
-from core.msel_split_spec_run import MselSplitSpec, MSEL_SPEC_NONE
-from core.msel_split_run import MselCounterRng
-from core.msel_split_plan_run import msel_draw_rows, msel_seed_refusal
-from core.arena_prog_run import MetricArenaOwner
+from core.msel_split_spec_run import MselSplitSpec, MSEL_SPEC_NONE, msel_spec_grouped
+from core.msel_split_plan_run import msel_seed_refusal
 from core.result_store import ResultArray
-# the SPLIT family's contract (lane N-SPLIT, spec 5.1 SPLIT row; RESULT "CONTRACT WITH N-SPLIT"): a splitter state
-# made by name hands its typed words as the Python door's strict reader writes them
-from core.split_member import split_member_spec
+# the SPLIT family's contract (lane N-SPLIT, core/split_member.mojo module note "THE CONTRACT FOR OTHER LANES", at
+# 90c5a5d3fb): a cv given as a SPLIT state handle as the Python door's strict reader writes its spec (the route set,
+# a random_state=None seed drawn once per admission), and ParameterSampler's draw: ONE body for both
+# (audit p3-e1c: this file imported a guessed `split_member_spec` and drew the sampler's permutation itself)
+from core.split_member import split_spec_of_handle, split_sampler_order
+# best_estimator_ as a state of the C state table (audit p3-e1c): made by name as every C state is, its fitted blocks
+# copied in from the search's refitted member
+from core.member_host_door import member_host_new_named
+from core.device_route import DEVICE_CPU
 # the public r2 kernel of this column (the Python admission's default-option kernels, `_admit_search` :5314-5355:
 # `metrics_r2_entry(MetricsEntryKey(...))` of the host image for a host candidate, the device image otherwise)
 from metrics.host.r2_entry_host import metrics_r2_host_v1
@@ -534,27 +544,14 @@ def _grid_candidates(record: MemberSchemaRecord) raises -> List[_Candidate]:
 
 def _sampled(var grid: List[_Candidate], n_iter: Int, seed: Int) raises -> List[_Candidate]:
     """`list(ParameterSampler(...))` (bindings/msel_candidates_door.mojo `msel_sampler_list`): a permutation of the
-    full grid drawn by the counter RNG of `seed` (draw 0: `MselRng(seed).permutation(len(grid))`, the same `permute`
-    stage, here through core/msel_split_plan_run.mojo `msel_draw_rows` on this column's program runner), its first
-    `n_iter` (Python's slice, so a negative n_iter counts from the end). Fewer combinations than n_iter: all of them
-    (the UserWarning is owed: RESULT c_pending)."""
-    var size = len(grid)
-    var count = n_iter
-    if count > size:
-        count = size
-    if count < 0:
-        count = max(size + count, 0)
-    var out = List[_Candidate](capacity=count)
-    if count == 0 or size == 0:
-        return out^
-    var rng = MselCounterRng(UInt64(seed), UInt64(0))
-    var arena = MetricArenaOwner(0)
-    var sizes: List[Int] = [size]
-    var offsets = msel_draw_rows(meta_route_entries().split, rng, sizes, arena)
-    var rows = _I64P(unsafe_from_address=arena.base() + 4 * offsets[0])
-    for i in range(count):  # driver-loop: over the drawn candidates (their grid rows)
-        out.append(grid[Int(rows[i])].copy())
-    _ = arena.base()  # the rows above are read through the arena's address: keep it alive past them
+    full grid drawn by the counter RNG of `seed`, its first `n_iter` (Python's slice, so a negative n_iter counts from
+    the end). THE ONE BODY of the draw is lane N-SPLIT's core/split_member.mojo `split_sampler_order` (the same
+    `permute` stage on this column's program runner; audit p3-e1c: this file drew it a second time). Fewer
+    combinations than n_iter: all of them; the sampler's UserWarning is `meta_search_notices`' (`_sampler_warning`)."""
+    var order = split_sampler_order(meta_route_entries().split, UInt64(seed), len(grid), n_iter)
+    var out = List[_Candidate](capacity=len(order))
+    for i in range(len(order)):  # small-loop(the sampled candidates, once per fit)
+        out.append(grid[order[i]].copy())
     return out^
 
 
@@ -1013,8 +1010,7 @@ def meta_search_renew(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows
         _explicit_folds(record, fold_train, fold_test)
         folds = len(fold_test)
     elif settings.splitter != 0:
-        spec = split_member_spec(settings.splitter)
-        spec.route = meta_route_entries().split
+        spec = split_spec_of_handle(settings.splitter)  # its route is this column's (N-SPLIT sets it)
     # THE CANDIDATES (:4902-4973), in candidate order; a refused one under a numeric error_score is a refusal row
     var n_labels = labels.count if classifier else 0
     var nested = List[MetaNested]()
