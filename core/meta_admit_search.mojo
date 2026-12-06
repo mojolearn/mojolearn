@@ -345,11 +345,12 @@ struct _Settings(Movable):
         self.host_folds = False
 
 
-def _scorer_names(e: SchemaEstimator, scoring: SchemaValue, mut out: _Settings) raises:
+def _scorer_names(e: SchemaEstimator, scoring: SchemaValue, mut settings: _Settings) raises:
     """`scoring` as the door reads it (`_scoring_many` :3104, `_admit_search` :4116-4148): None, one scorer name, or
     several names (D5: one TEXT joined by chr(31); a list of one name ends with the separator), one of each in the
     caller's order; an empty multi-metric scoring is refused in scikit-learn's words (`msel_empty_scoring_words`).
-    A make_scorer specification is c_pending (module note)."""
+    A make_scorer specification is c_pending (module note). (Audit p3-e1c: the parameter was named `out`, a reserved
+    word that fails the build, AGENTS.md part 6.)"""
     if scoring.kind == SCHEMA_VALUE_NONE:
         return
     if scoring.kind == SCHEMA_VALUE_ESTIMATOR or scoring.kind == SCHEMA_VALUE_ESTIMATOR_LIST:
@@ -357,22 +358,22 @@ def _scorer_names(e: SchemaEstimator, scoring: SchemaValue, mut out: _Settings) 
     if scoring.kind != SCHEMA_VALUE_TEXT:
         raise Error("TypeError: mojolearn core C API: " + e.name + "'s scoring is a scorer name, several names "
             + "joined by chr(31), or None, got " + schema_text_repr(scoring))
-    var text = scoring.text
+    var text = scoring.text.copy()
     if text.find(_SCORER_SEPARATOR) < 0:
-        out.names.append(text.copy())
+        settings.names.append(text^)
         return
-    out.many = True
+    settings.many = True
     var parts = text.split(_SCORER_SEPARATOR)
     for i in range(len(parts)):  # small-loop(the scorer names, once per fit)
         var name = String(parts[i])
         if name.byte_length() == 0:
             continue  # the separator after the last name (a list of one) or a doubled one
         var repeated = False
-        for j in range(len(out.names)):  # small-loop(the names so far: the door's dict keeps one of each)
-            repeated = repeated or out.names[j] == name
+        for j in range(len(settings.names)):  # small-loop(the names so far: the door's dict keeps one of each)
+            repeated = repeated or settings.names[j] == name
         if not repeated:
-            out.names.append(name^)
-    if len(out.names) == 0:
+            settings.names.append(name^)
+    if len(settings.names) == 0:
         # AN EMPTY MULTI-METRIC SCORING (`_admit_search` :4140-4145): scikit-learn's words, with the list's repr
         raise Error(msel_empty_scoring_words(False, String("[]")))
 
@@ -478,18 +479,17 @@ def _settings(e: SchemaEstimator, record: MemberSchemaRecord) raises -> _Setting
     return out^
 
 
-def _sampler_settings(e: SchemaEstimator, record: MemberSchemaRecord, mut out: _Settings) raises:
+def _sampler_settings(e: SchemaEstimator, record: MemberSchemaRecord, mut settings: _Settings) raises:
     """RandomizedSearchCV's sampler settings where the door reads them (`_search_prepare` :3084-3089 then
-    `msel_sampler_list` :129-130): the seed word (None: 52 fresh bits), then n_iter's words, then a refused
-    random_state's. A grid: nothing."""
-    if not out.randomized:
+    `msel_sampler_list` :129-130): n_iter's words, then a refused random_state's (None: 52 fresh bits). A grid:
+    nothing."""
+    if not settings.randomized:
         return
-    var state = _value(e, record.keys, record.values, "random_state")
     var n_iter = _value(e, record.keys, record.values, "n_iter")
     if n_iter.kind != SCHEMA_VALUE_INT and n_iter.kind != SCHEMA_VALUE_BOOL:
         raise Error("TypeError: n_iter must be an integer")  # bindings/msel_candidates_door.mojo:65-70
-    out.n_iter = Int(n_iter.integer)
-    out.seed = _seed_word(state)
+    settings.n_iter = Int(n_iter.integer)
+    settings.seed = _seed_word(_value(e, record.keys, record.values, "random_state"))
 
 
 def _seed_word(state: SchemaValue) raises -> Int:
@@ -745,7 +745,8 @@ def _fit_labels(y: MemberMatrix, classes: Int, name: String, mut fit: MetaSearch
         return out^
     if classes != MEMBER_CLASSES_LABELS or not y.given():
         return out^
-    fit.labels.append(member_labels_encode(y, name, fit.codes))
+    var encoded = member_labels_encode(y, name, fit.codes)
+    fit.labels.append(encoded^)
     ref labels = fit.labels[0]
     out.count = labels.count()
     if labels.is_text():
