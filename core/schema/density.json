@@ -145,8 +145,8 @@
           "name": "numeric_mode",
           "type": "mode",
           "default": null,
-          "kind_texts": ["numeric_mode must be fast, identical or None", "numeric_mode must be fast, identical or None", "numeric_mode must be fast, identical or None", "", ""],
-          "enum_text": "numeric_mode must be fast, identical or None",
+          "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""],
+          "enum_text": "ValueError: numeric_mode must be fast, identical or None",
           "stage": "fit",
           "value": "str|None",
           "doc": "Numeric mode for this estimator."
@@ -292,8 +292,8 @@
           "name": "numeric_mode",
           "type": "mode",
           "default": null,
-          "kind_texts": ["numeric_mode must be fast, identical or None", "numeric_mode must be fast, identical or None", "numeric_mode must be fast, identical or None", "", ""],
-          "enum_text": "numeric_mode must be fast, identical or None",
+          "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""],
+          "enum_text": "ValueError: numeric_mode must be fast, identical or None",
           "stage": "fit",
           "value": "str|None",
           "doc": "Numeric mode for this estimator."

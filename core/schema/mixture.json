@@ -60,16 +60,15 @@
           "default": "kmeans",
           "pack": {"word": 5},
           "spellings": {"kmeans": 0, "random": 1, "k-means++": 2, "random_from_data": 3},
-          "enum_text": "GaussianMixture: init_params='{str}' is not one of scikit-learn's four ('kmeans', 'k-means++', 'random', 'random_from_data'). 'kmeans' and 'random' are implemented here",
-          "route_enum_text": "init_params must be one of ['k-means++', 'kmeans', 'random', 'random_from_data'], got {repr}",
+          "enum_text": "init_params must be one of ['k-means++', 'kmeans', 'random', 'random_from_data'], got {repr}",
           "kind_texts": [
-            "TypeError: mojolearn GaussianMixture: covariance_type and init_params are scikit-learn's strings; they are decoded, and refused, by name on the Mojo host",
-            "TypeError: mojolearn GaussianMixture: covariance_type and init_params are scikit-learn's strings; they are decoded, and refused, by name on the Mojo host",
-            "TypeError: mojolearn GaussianMixture: covariance_type and init_params are scikit-learn's strings; they are decoded, and refused, by name on the Mojo host",
+            "init_params must be one of ['k-means++', 'kmeans', 'random', 'random_from_data'], got {repr}",
+            "init_params must be one of ['k-means++', 'kmeans', 'random', 'random_from_data'], got {repr}",
+            "init_params must be one of ['k-means++', 'kmeans', 'random', 'random_from_data'], got {repr}",
             "",
-            "TypeError: mojolearn GaussianMixture: covariance_type and init_params are scikit-learn's strings; they are decoded, and refused, by name on the Mojo host"
+            "init_params must be one of ['k-means++', 'kmeans', 'random', 'random_from_data'], got {repr}"
           ],
-          "stage": "fit_xy",
+          "stage": "fit",
           "value": "str",
           "doc": "How the responsibilities are initialized."
         },
@@ -137,10 +136,18 @@
         {
           "name": "random_state",
           "type": "number",
-          "truncate": true,
           "default": 0,
+          "none": 0,
           "pack": {"word_bits": 4},
-          "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"],
+          "kind_texts": [
+            "",
+            "mojolearn: random_state must be None or a non-negative int (the lane's seeded host stream; a RandomState object is not taken)",
+            "mojolearn: random_state must be None or a non-negative int (the lane's seeded host stream; a RandomState object is not taken)",
+            "mojolearn: random_state must be None or a non-negative int (the lane's seeded host stream; a RandomState object is not taken)",
+            ""
+          ],
+          "min": {"value": 0, "inclusive": true, "text": "mojolearn: random_state must be None or a non-negative int (the lane's seeded host stream; a RandomState object is not taken)"},
+          "low_bits": 63,
           "stage": "fit_xy",
           "value": "int",
           "doc": "Seed for initialization and for `sample`."
@@ -180,8 +187,8 @@
           "name": "numeric_mode",
           "type": "mode",
           "default": null,
-          "kind_texts": ["numeric_mode must be fast, identical or None", "numeric_mode must be fast, identical or None", "numeric_mode must be fast, identical or None", "", ""],
-          "enum_text": "numeric_mode must be fast, identical or None",
+          "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""],
+          "enum_text": "ValueError: numeric_mode must be fast, identical or None",
           "stage": "fit_xy",
           "value": "str|None",
           "doc": "Numeric mode for this estimator."
@@ -221,5 +228,5 @@
       ]
     }
   ],
-  "stages": "The route decision reads int(n_init) and bool(warm_start) first (fit, before X). Default route: X admitted, n_components (exact int), covariance_type and init_params (str), n_components >= 1, tol, reg_covar (real), max_iter, [the mode], random_state (fit_xy); the names are decoded at NEW by the member's entry (mixture/estimator.mojo texts). Option route: covariance_type, init_params (fit), X finite, n_components against the rows, the warm state and the three *_init arrays against k and d, reg_covar, tol, max_iter, n_init >= 1, random_state (`_seed`: None is 0) (fit_xy)."
+  "stages": "ONE WORDING, ONE RULE (audit lane afam1-d, 2026-12-06): the schema states the option route's texts and rule for BOTH routes: covariance_type and init_params refused at fit before X with the sorted-list texts (bindings/mixture_public_native_unpack.mojo:460 / :463; any non-str value takes the same text, as `py_contains` refuses it there), and random_state by `_seed` (:226-232: None is seed 0, a negative or non-int refused). Today the default route (taken only when covariance_type == 'full', init_params is 'kmeans' / 'random' / unknown, int(n_init) == 1, no warm start, no *_init) refuses an unknown init_params in mixture/estimator.mojo:266's words, a non-str name with :394's TypeError, and random_state with int() (None refused, :405 `gmm_fit_random_state`): the Python pass switches that route to these texts and this rule (its other name refusals, mixture/estimator.mojo covariance_type_from_name and the k-means++ / random_from_data texts, are unreachable behind `_gmm_needs_ext`). The route decision reads int(n_init) and bool(warm_start) first (fit, before X). Default route: X admitted, n_components (exact int), covariance_type and init_params (str), n_components >= 1, tol, reg_covar (real), max_iter, [the mode], random_state (fit_xy); the names are decoded at NEW by the member's entry (mixture/estimator.mojo texts). Option route: covariance_type, init_params (fit), X finite, n_components against the rows, the warm state and the three *_init arrays against k and d, reg_covar, tol, max_iter, n_init >= 1, random_state (`_seed`: None is 0) (fit_xy)."
 }
