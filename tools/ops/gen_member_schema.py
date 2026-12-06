@@ -2153,13 +2153,21 @@ def refusal_case(e):
     int: (param, kind, value, stage, text). A param read only under a cond, a union, a hook or a numeric string
     reading of a value that parses is not used (C29: a "bogus" str of a text_read param still fails to parse)."""
     for p in e["params"]:
-        if p["stage"] not in ("construct", "fit") or p["type"] in ("union", "hook") or "read_when" in p \
+        if p["stage"] not in ("construct", "fit") or p["type"] == "hook" or "read_when" in p \
                 or p.get("python_pending") or "refuse_when" in p or "str_as_sequence" in p:
             continue
         if "_alias" in e and p["name"] in e["_alias"]["fixed"]:
             continue
         texts = kind_texts(p)
+        # a union's form that accepts a kind decides it (its own enum_text / text): only the kinds no form takes
+        # fall to the kind texts (C15)
+        taken = set()
+        for f in p.get("forms", []):
+            taken |= {"none": {4}, "bool": {2}, "int": {0}, "float": {1}, "number": {0, 1}, "text": {3},
+                      "spelling": {3}}.get(f["accept"], set())
         for k in (3, 4, 2, 1, 0):
+            if k in taken:
+                continue
             text = texts[k]
             names = set(PLACEHOLDER_RE.findall(text))
             if not text or not names <= {"repr", "str", "type", "estimator"}:
