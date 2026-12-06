@@ -588,9 +588,12 @@ public:
         shape_[0] = labels.size();
     }
 
-    /// Text class labels, packed ONCE into one buffer this Input owns for the call.
-    Input(const std::vector<std::string> &labels) : Input(std::make_shared<const TextLabels>(labels)) {}
-    Input(const std::vector<std::string_view> &labels) : Input(std::make_shared<const TextLabels>(labels)) {}
+    /// Text class labels, packed ONCE into one buffer this Input owns for the call. (make_shared of the non-const
+    /// type: std::allocator<const T>, which make_shared<const T> would need, is not portable: libc++ removed it.)
+    Input(const std::vector<std::string> &labels)
+        : Input(std::shared_ptr<const TextLabels>(std::make_shared<TextLabels>(labels))) {}
+    Input(const std::vector<std::string_view> &labels)
+        : Input(std::shared_ptr<const TextLabels>(std::make_shared<TextLabels>(labels))) {}
 
     template <class T, detail::if_element<T> = 0>
     Input(const T *data, std::int64_t rows, std::int64_t cols, Layout layout = Layout::row_major)
@@ -1507,24 +1510,22 @@ private:
         return raw;
     }
 
-    /// The fit itself, under the caller's lock. A FIT (flags 0) forgets the labels of the fit before; after a fit on
-    /// labels it keeps their dtype, and after one on TEXT labels it reads classes_ ONCE (classes_text()).
+    /// The fit itself, under the caller's lock. A SUCCESSFUL FIT (flags 0) replaces the labels of the fit before: after
+    /// a fit on labels it keeps their dtype, and after one on TEXT labels it reads classes_ ONCE (classes_text()); a
+    /// refused fit changes nothing here.
     void fit_raw(const detail::Method &m, const Input &X, const Input &y, const Input &w, std::int64_t classes,
                  const Keywords &keywords, std::int64_t flags, const Output *dst) {
         const detail::Pack kw = detail::pack(keywords);
         const bool out = dst != nullptr;
-        if (flags == 0) {
-            labels_dtype_ = -1;
-            classes_text_.clear();
-        }
         detail::check(mojolearn_member_fit(family_, state_, X.data(), X.rows(), X.cols(), X.dtype(), y.data(), y.rows(),
                                            y.cols(), y.dtype(), w.data(), w.size(), w.dtype(), classes, flags,
                                            out ? m.fit_output : 0, out ? dst->data() : nullptr, out ? dst->rows() : 0,
                                            out ? dst->cols() : 0, out ? dst->dtype() : 0, kw.size(), kw.keys(),
                                            kw.kinds(), kw.numbers(), kw.integers(), kw.texts(), kw.tuples()),
                       "fit");
-        if (flags == 0 && classes == MOJOLEARN_CLASSES_LABELS) {
-            labels_dtype_ = y.dtype() & (MOJOLEARN_LAYOUT_COLUMN_MAJOR - 1);
+        if (flags == 0) {  // reached only after the fit succeeded
+            labels_dtype_ = classes == MOJOLEARN_CLASSES_LABELS ? y.dtype() & (MOJOLEARN_LAYOUT_COLUMN_MAJOR - 1) : -1;
+            classes_text_.clear();
             if (labels_dtype_ == MOJOLEARN_DTYPE_TEXT) classes_text_ = split_texts(read_raw("classes_"));
         }
         read_notices();
