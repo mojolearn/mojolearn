@@ -32,7 +32,12 @@ ExtraTrees image its route row names second (core/member_route_rows_fam2c.mojo; 
                                                         1.0; extra_trees.json `et_max_features_hook`'s rule
                                                         (core/extra_trees_schema.mojo): 'sqrt' -1, 'log2' -2, a
                                                         count (count, 0.0), a fraction f (0, f), and on a
-                                                        regressor a float 1.0 is None (-3, 0.0)
+                                                        regressor a float 1.0 is None (-3, 0.0); a bool (count
+                                                        word 1 beside the fraction form) is float() of it and
+                                                        stays (0, 1.0) / (0, 0.0). For splitter='random' the
+                                                        reader packs the value unchecked (tree.json range_when:
+                                                        the RF checks are the best splitter's); the ExtraTrees
+                                                        image refuses a bad count or fraction in its words
   10       min_impurity_decrease (float)                RF slot 10
   11 12    bootstrap 0, oob_score 0                     fixed
   13       random_state                                 RF slot 13 (None packed 0)
@@ -146,7 +151,9 @@ def tree_schema_finish(kind: Int, mut words: List[Float64]) raises:
         spec = Int(words[4])
     else:
         fraction = words[5]
-        if kind == _REGRESSOR_KIND and fraction == 1.0:
+        # count word 1 beside the fraction form: a BOOL max_features (the reader's random-splitter packing,
+        # tree.json's note): `_et_derive` :505 keeps an int-typed 1.0 (True), so only a float 1.0 becomes None
+        if kind == _REGRESSOR_KIND and fraction == 1.0 and words[4] == 0.0:
             spec = _ET_MF_ALL
             fraction = 0.0
     var max_depth = -1 if _rf_unread(words, _RF_MAX_DEPTH) else _rf_int(words, _RF_MAX_DEPTH)
