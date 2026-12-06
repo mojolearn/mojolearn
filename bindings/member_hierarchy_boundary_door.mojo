@@ -96,7 +96,7 @@ from bindings.classical_validate_unpack import classical_view
 from bindings.py_scalars import builtin_types
 from cluster.cfb_agglo_run import (
     agglo_check_reference_width, agglo_check_label_rank, agglo_check_label_words, AGGLO_PREDICT_RULE_TEXT,
-    AGGLO_NO_PREDICTION_DATA_TEXT,
+    AGGLO_NO_PREDICTION_DATA_TEXT, agglo_check_prediction_data,
 )
 from core.agglo_native_state import AGGLO_PAIRWISE_MAX_ROWS, agglo_linkage_code
 from core.dbscan_native_api import DBSCAN_CAP_RESIDENT
@@ -262,6 +262,7 @@ def hierarchy_member_admit(model: PythonObject, fields: PythonObject, kind: Int,
         raise Error("TypeError: mojolearn AgglomerativeClustering: prediction_data must be a bool, got "
             + String(py_type(settings.prediction_data).__name__))
     options.prediction_data = Bool(py=settings.prediction_data)
+    agglo_check_prediction_data(options)  # core's refusal: prediction_data=True with no predict rule (AUDIT-WARD)
     var solver_route = options.solver_route()
     var has_clusters = settings.n_clusters is not None
     var clusters = agglo_integer_admitted(settings.n_clusters) if has_clusters else 0
@@ -801,6 +802,9 @@ def agglo_public_fit(model: PythonObject, fields: PythonObject, settings: AggloS
         raise Error("TypeError: mojolearn AgglomerativeClustering: prediction_data must be a "
                     + "bool, got " + String(py_call(py_item(b[].t_type.__dict__, nk[].k___name__).__get__, py_type(prediction_data))))
     options.prediction_data = Bool(py=prediction_data)
+    # core's refusal (cluster/cfb_agglo_run.mojo, lane AUDIT-WARD): prediction_data=True where predict has no rule,
+    # before the rows are read and before anything is allocated
+    agglo_check_prediction_data(options)
     var n = x_snapshot.shape[0]
     var d = x_snapshot.shape[1]
     var solver_route = options.solver_route()

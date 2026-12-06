@@ -39,6 +39,17 @@ comptime AGGLO_NO_PREDICTION_DATA_TEXT = (
     "mojolearn AgglomerativeClustering.predict: prediction data was not stored. Fit with"
     " AgglomerativeClustering(linkage='single', prediction_data=True)"
 )
+#: fit's refusal of prediction_data=True where predict has no rule (lane AUDIT-WARD, 2026-12-06, the orchestrator's
+#: decision on lane LINKAGE-WARD's ANDREW'S CALL A1): a user must not fit for an hour and only then learn that predict
+#: is impossible. ONE text for every surface: the Python doors (bindings/member_hierarchy_boundary_door.mojo, after
+#: the exact-bool check, where the old door read prediction_data) and the C / Mojo path (core/schema/hierarchy.json
+#: prediction_data's refuse_when, the same words). Before: accepted; the fit kept no rows and predict / save refused.
+comptime AGGLO_PREDICTION_DATA_RULE_TEXT = (
+    "NotImplementedError: mojolearn AgglomerativeClustering: prediction_data=True needs linkage='single' with"
+    " metric='euclidean' or 'l2', the only settings with a predict rule (the cluster of the nearest training row,"
+    " DEVIATION 2740); fit with AgglomerativeClustering(linkage='single', prediction_data=True), or leave"
+    " prediction_data=False"
+)
 
 
 def agglo_linkage_refusal(linkage_repr: String) -> Error:
@@ -124,10 +135,40 @@ def agglo_solver_request(source: Int, children: Int, labels: Int, info: Int, row
     return AggloSolverRequest(source, children, labels, info, rows, features, clusters, AGGLO_SOLVER_METRIC, False)
 
 
-def agglo_check_tree_rows(rows: Int) raises:
+def agglo_linkage_name(linkage: Int) -> String:
+    """The spelling of a linkage code (the inverse of core/agglo_native_state.mojo `agglo_linkage_code`)."""
+    if linkage == AGGLO_LINKAGE_WARD:
+        return "ward"
+    if linkage == 1:
+        return "complete"
+    if linkage == 2:
+        return "average"
+    return "single"
+
+
+def agglo_check_tree_rows(rows: Int, linkage: Int) raises:
+    """The x_cluster tree route's row checks (every linkage, and single linkage off the solver route): at least two
+    points, then THE DENSE BOUND (lane AUDIT-WARD, 2026-12-06). The route keeps the n x n float32 dissimilarity
+    matrix (x_cluster/agglo.mojo `agglo_tree`: one on the GPU, the device slot and its host copy on the CPU column,
+    an n x n adjacency beside it under a connectivity matrix), and the GPU kernels index it with a 32-bit int
+    (x_cluster/device_ops.mojo `agglo_merge` / `agglo_mirror`: n * n <= 2^31 - 1), so past AGGLO_PAIRWISE_MAX_ROWS
+    the GPU column cannot run it. It is refused HERE, before any allocation, on every column alike (one answer per
+    input on every column), in the single-linkage solver route's words (`agglo_check_solver_rows`), with the
+    matrix's size and what to use instead. Before: no upper bound, so a default (ward) fit past 46,340 rows failed
+    at the allocation, or in the kernel's own check after the matrix was allocated and filled. One compare per fit."""
     if rows < 2:
         raise Error("mojolearn AgglomerativeClustering: n_rows=" + String(rows) + " < 2; a tree "
                     + "needs at least two points")
+    if rows > AGGLO_PAIRWISE_MAX_ROWS:
+        # one n x n float32 matrix in GiB, to a tenth (Float64: no Int overflow for any row count)
+        var tenths = Int(Float64(rows) * Float64(rows) * 40.0 / 1073741824.0 + 0.5)
+        raise Error("mojolearn AgglomerativeClustering: n_rows=" + String(rows) + " > "
+                    + String(AGGLO_PAIRWISE_MAX_ROWS) + "; linkage='" + agglo_linkage_name(linkage) + "' builds its "
+                    + "tree from the dense n x n float32 dissimilarity matrix (" + String(tenths // 10) + "."
+                    + String(tenths % 10) + " GiB at this n), whose 32-bit index overflows past that "
+                    + "(x_cluster/device_ops.mojo agglo_merge refuses it by name too). Fit at most "
+                    + String(AGGLO_PAIRWISE_MAX_ROWS) + " rows (a sample of X), or use a clustering that keeps no "
+                    + "n x n matrix (KMeans, MiniBatchKMeans, BisectingKMeans or HDBSCAN)")
 
 
 def agglo_check_precomputed(metric: Int, rows: Int, features: Int) raises:
@@ -187,7 +228,16 @@ def agglo_fitted_clusters(options: AggloOptions, plan: AggloTreePlan, cut_cluste
     return cut_clusters if agglo_cut_counts(options, plan) else requested
 
 
+def agglo_check_prediction_data(options: AggloOptions) raises:
+    """prediction_data=True with settings that have no predict rule is refused at fit (AGGLO_PREDICTION_DATA_RULE_TEXT),
+    before the rows are read. One compare per fit."""
+    if options.prediction_data and not agglo_predicts(options.linkage, options.metric):
+        raise Error(String(AGGLO_PREDICTION_DATA_RULE_TEXT))
+
+
 def agglo_x_predicts(options: AggloOptions) -> Bool:
+    # Kept for the member ABI's own callers (a NEW word set the schema or a door did not check): with the fit-time
+    # refusal above, every door and the C path reach it only with a predicting setting when prediction_data is set.
     return options.prediction_data and agglo_predicts(options.linkage, options.metric)
 
 

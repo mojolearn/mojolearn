@@ -585,8 +585,13 @@ static void smoke_fam2d_hierarchy_spectral(const float *fx) {
     }
     /* AgglomerativeClustering() with every default (lane LINKAGE-WARD, Andrew 2026-12-06): the default linkage is
      * 'ward', scikit-learn's (core/schema/hierarchy.json). The schema's default reads 'ward'; the default fit (the
-     * x_cluster tree route, n_clusters=2) splits the two groups; predict on it (prediction_data=True) is refused in
-     * core's words (cluster/cfb_agglo_run.mojo AGGLO_PREDICT_RULE_TEXT: ward has no predict rule) */
+     * x_cluster tree route, n_clusters=2) splits the two groups; predict on it is refused in core's words
+     * (cluster/cfb_agglo_run.mojo AGGLO_PREDICT_RULE_TEXT: ward has no predict rule). Lane AUDIT-WARD: with
+     * prediction_data=True the FIT is refused (prediction_data's refuse_when, AGGLO_PREDICTION_DATA_RULE_TEXT), and
+     * past 46,340 rows the tree route's dense n x n bound refuses before any allocation (agglo_check_tree_rows).
+     * Texts read from the core path: the member's Error text reaches mojolearn_core_last_error unchanged
+     * (capi/mojolearn_core_capi.mojo `_refused`), "NotImplementedError: " prefix included, as KNNImputer's above;
+     * mojolearn_estimator_param writes an enum default's text with kind SCHEMA_VALUE_TEXT == MOJOLEARN_VALUE_TEXT (3) */
     {
         int64_t afam = -1, akind = -1, an = 0, reads = -1, dkind = -1;
         double dnum = 0;
@@ -608,20 +613,38 @@ static void smoke_fam2d_hierarchy_spectral(const float *fx) {
     if (state) {
         fam2d_labels("AgglomerativeClustering() (ward)", family, state, fx, labels);
         fam2d_two_groups("AgglomerativeClustering() (ward)", labels);
-        OK(mojolearn_member_free(family, state));
-    }
-    fam2d_params agp = {1, {"prediction_data"}, {FAM2D_B}, {1}, {NULL}};
-    state = 0;
-    OK(fam2d_new("AgglomerativeClustering", &agp, &family, &state));
-    if (state) {
-        OK(fam2d_fit("AgglomerativeClustering", family, state, fx, 0, NULL, 0, 0));
         REFUSED(mojolearn_member_call(family, state, MOJOLEARN_OP_PREDICT, fx, FAM2D_ROWS, FAM2D_COLS, MOJOLEARN_DTYPE_F32,
                                       NULL, 0, 0, 0, NULL, 0, 0, labels, FAM2D_ROWS, 1, MOJOLEARN_DTYPE_I32, 0, NULL),
-                "AgglomerativeClustering(prediction_data=True) predict with the default linkage 'ward'");
+                "AgglomerativeClustering() predict with the default linkage 'ward'");
         EXPECT_TEXT("NotImplementedError: mojolearn AgglomerativeClustering.predict: only linkage='single' with "
                     "metric='euclidean' or 'l2' has a predict rule (the cluster of the nearest training row, DEVIATION "
                     "2740); fit with AgglomerativeClustering(linkage='single', prediction_data=True) to predict");
         OK(mojolearn_member_free(family, state));
+    }
+    /* prediction_data=True with the default linkage: NEW takes it (its stage is fit_xy), the fit refuses */
+    fam2d_params agp = {1, {"prediction_data"}, {FAM2D_B}, {1}, {NULL}};
+    fam2d_refusal("AgglomerativeClustering", &agp, fx,
+                  "NotImplementedError: mojolearn AgglomerativeClustering: prediction_data=True needs linkage='single' "
+                  "with metric='euclidean' or 'l2', the only settings with a predict rule (the cluster of the nearest "
+                  "training row, DEVIATION 2740); fit with AgglomerativeClustering(linkage='single', "
+                  "prediction_data=True), or leave prediction_data=False");
+    /* the tree route's dense bound: 46,341 rows x 1 (zeros, 185 KB) refused before the 8.0 GiB matrix is allocated */
+    {
+        static float big[46341];
+        int64_t bfam = -1, bstate = 0;
+        OK(fam2d_new("AgglomerativeClustering", &agd, &bfam, &bstate));
+        if (bstate) {
+            REFUSED(mojolearn_member_fit(bfam, bstate, big, 46341, 1, MOJOLEARN_DTYPE_F32, NULL, 0, 0,
+                                         MOJOLEARN_DTYPE_F32, NULL, 0, MOJOLEARN_DTYPE_F32, 0, 0, 0, NULL, 0, 0, 0, 0,
+                                         NULL, NULL, NULL, NULL, NULL, NULL),
+                    "AgglomerativeClustering() fit of 46,341 rows (the tree route's dense bound)");
+            EXPECT_TEXT("mojolearn AgglomerativeClustering: n_rows=46341 > 46340; linkage='ward' builds its tree from "
+                        "the dense n x n float32 dissimilarity matrix (8.0 GiB at this n), whose 32-bit index "
+                        "overflows past that (x_cluster/device_ops.mojo agglo_merge refuses it by name too). Fit at "
+                        "most 46340 rows (a sample of X), or use a clustering that keeps no n x n matrix (KMeans, "
+                        "MiniBatchKMeans, BisectingKMeans or HDBSCAN)");
+            OK(mojolearn_member_free(bfam, bstate));
+        }
     }
     fam2d_params agb = {1, {"linkage"}, {FAM2D_T}, {0}, {"bogus"}};
     fam2d_refusal("AgglomerativeClustering", &agb, fx,
