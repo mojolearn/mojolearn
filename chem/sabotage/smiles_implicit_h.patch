@@ -1,8 +1,7 @@
 diff --git a/chem/smiles.mojo b/chem/smiles.mojo
-index 8deea47..b33211f 100644
 --- a/chem/smiles.mojo
 +++ b/chem/smiles.mojo
-@@ -514,7 +514,7 @@ def implicit_h_item(m: Int, g: IP, w: IP, l: GL):
+@@ -519,7 +519,7 @@ def implicit_h_item(m: Int, g: IP, w: IP, l: GL):
                  break
              if aromatic:
                  break
@@ -10,4 +9,4 @@ index 8deea47..b33211f 100644
 +        g[l.hs() + a] = Int32(h + 1)  # SABOTAGE chem-smiles-h (lane nf-chem)
  
  
- # ------------------------------------------------------------------ aromaticity perception (RDKit's default model)
+ # ------------------------------------------------------------------ kekulisation (RDKit's Kekulize, before perception)
