@@ -171,6 +171,42 @@ def check_frank_wide() raises:
             mc_same_words(_S, name + " cdf", fc[1], _call(COP_FRANK, COP_CDF, 1, 2, raw, p, 1, True)[1])
 
 
+def check_frank_small() raises:
+    """Frank at a small |theta| of both signs (lane audit-num, 2026-12-05). The density and the distribution function
+    against the float64 forms above (exact there: every term is of theta's size, float64 keeps 1e-12): the old scaled
+    body's C cancelled to eps32 |log theta| / theta (5e-3 at 1e-4, everything at 1e-6) and its log density to about
+    eps32 2 |log theta|. Sampling (theta > 0 only, Marshall and Olkin): at 1e-6 and 2e-6 on one seed every draw is
+    the same e^{-E} to O(theta) (the limit, independence, reached continuously), where -log(1 + e^{-t} em1) / theta
+    lost about eps32 / theta of each draw (6 percent at 1e-6); host and device words equal."""
+    var thetas: List[Float32] = [1.0e-4, -1.0e-4, 1.0e-6, -1.0e-6]
+    var pts: List[Float32] = [0.3, 0.6, 0.8, 0.15]
+    for k in range(4):  # small-loop(the four thetas)
+        for j in range(2):  # small-loop(the two points)
+            var raw: List[Float32] = [thetas[k]]
+            var pt: List[Float32] = [pts[2 * j], pts[2 * j + 1]]
+            var th = Float64(thetas[k])
+            var u = Float64(pt[0])
+            var v = Float64(pt[1])
+            var name = "frank small theta " + String(th) + " at (" + String(u) + ", " + String(v) + ")"
+            var fl = _call(COP_FRANK, COP_LOGPDF, 1, 2, raw, pt, 1, False)
+            mc_close(_S, name + " logpdf", Float64(fl[1][0]), _frank_log_wide(u, v, th), 2e-6, 0.0)
+            var fc = _call(COP_FRANK, COP_CDF, 1, 2, raw, pt, 1, False)
+            mc_close(_S, name + " cdf", Float64(fc[1][0]), _frank_cdf_wide(u, v, th), 1e-6, 0.0)
+            comptime if not CPU_COLUMN_BUILD:
+                mc_same_words(_S, name + " logpdf", fl[1], _call(COP_FRANK, COP_LOGPDF, 1, 2, raw, pt, 1, True)[1])
+                mc_same_words(_S, name + " cdf", fc[1], _call(COP_FRANK, COP_CDF, 1, 2, raw, pt, 1, True)[1])
+    var n = 64
+    var a = _call(COP_FRANK, COP_RVS, n, 2, [Float32(1.0e-6)], List[Float32](), n * 2, False)
+    var b = _call(COP_FRANK, COP_RVS, n, 2, [Float32(2.0e-6)], List[Float32](), n * 2, False)
+    for i in range(n * 2):  # small-loop(check draws)
+        var x = Float64(a[1][i])
+        mc_require(_S, x > 0.0 and x < 1.0, "frank small theta rvs in (0, 1) at " + String(i))
+        mc_close(_S, "frank rvs theta 1e-6 vs 2e-6 at " + String(i), x, Float64(b[1][i]), 2e-5, 0.0)
+    comptime if not CPU_COLUMN_BUILD:
+        mc_same_words(_S, "frank small theta rvs", a[1],
+                      _call(COP_FRANK, COP_RVS, n, 2, [Float32(1.0e-6)], List[Float32](), n * 2, True)[1])
+
+
 def check_densities(mut words: List[Float32]) raises:
     var pt: List[Float32] = [0.3, 0.6]
     var mid: List[Float32] = [0.5, 0.5]
@@ -225,5 +261,6 @@ def run_checks() raises:
     check_fit_back(words)
     check_densities(words)
     check_frank_wide()
+    check_frank_small()
     print("MCRISK_COPULA digest", mc_digest(words))
     print("PASS mcrisk copula_check")

@@ -79,6 +79,19 @@ def mc_log(x: Float32) -> Float32:
 
 
 @always_inline
+def mc_log1p(x: Float32) -> Float32:
+    """log(1 + x) without the cancellation of `mc_log(1 + x)` near x = 0 (Kahan's form, the companion of
+    `mc_expm1`): u = 1 + x; x when u == 1, else log(u) x / (u - 1). x = -1 gives -inf, below it NaN (as log)."""
+    var u = mc_a(Float32(1), x)
+    if u == Float32(1):
+        return ftz(x)
+    var um = mc_s(u, Float32(1))
+    if um == Float32(-1):
+        return mc_log(u)
+    return mc_q(mc_m(mc_log(u), x), um)
+
+
+@always_inline
 def mc_sqrt(x: Float32) -> Float32:
     return ftz(identical_sqrt(ftz(x)))
 

@@ -23,8 +23,9 @@ SAMPLING (Marshall and Olkin for the Archimedean families; draws: mcrisk/streams
                theta == 1 gives V = 1 (pinned: independence); u_j = exp(-(E_j / V)^alpha)
     Frank      V ~ Logarithmic(1 - e^{-theta}) by Kemp's LK algorithm from the (0, 1] uniforms at MIX indices
                GAMMA_FREE_AT and GAMMA_FREE_AT + 1 (TIE RULES: U1 > p answers 1; U1 < q^2 answers
-               floor(1 + log U1 / log q); otherwise U1 > q answers 1, else 2); u_j = -log(1 + e^{-E_j / V}(e^{-theta}
-               - 1)) / theta
+               floor(1 + log U1 / log q); otherwise U1 > q answers 1, else 2; q = -expm1(-theta U2)); u_j =
+               -log1p(e^{-E_j / V} expm1(-theta)) / theta (log1p and expm1 without cancellation: a small theta keeps
+               its digits and theta -> 0 gives e^{-E_j}, independence, continuously)
 THE STUDENT t DISTRIBUTION: T_df(x) = 1 - I_{df / (df + x^2)}(df / 2, 1 / 2) / 2 for x > 0 (the mirror for x <= 0),
 I the regularized incomplete beta of x_prep/stats.mojo (one body for the product). Its quantile (the density needs
 it) is PINNED: the bracket [-1, 1] doubles (at most T_PPF_GROW times) until it holds p, then T_PPF_BISECT bisection
@@ -45,7 +46,7 @@ from std.math import sqrt as sqrt64, exp as exp64, log as log64
 from core.d64_words import dw, dv
 from core.d64_math import dsinpi
 from mcrisk.arith import (
-    FPtr, IPtr, LPtr, mc_m, mc_q, mc_a, mc_s, mc_exp, mc_expm1, mc_log, mc_sqrt, mc_pow, mc_ncdf, mc_nppf, mc_nan,
+    FPtr, IPtr, LPtr, mc_m, mc_q, mc_a, mc_s, mc_exp, mc_expm1, mc_log, mc_log1p, mc_sqrt, mc_pow, mc_ncdf, mc_nppf, mc_nan,
 )
 from mcrisk.streams import (
     McSeed, mc_normal_at, mc_uniform_at, mc_uniform_open_at, MC_PURPOSE_COPULA, MC_PURPOSE_MIX,
@@ -72,6 +73,11 @@ comptime T_PPF_BISECT = 48
 comptime KT_CHUNK = 4096
 comptime KT_WORDS = 4
 comptime FRANK_BISECT = 200
+#: |theta| at or below which Frank's density and distribution function take the unscaled expm1 / log1p form
+#: (`copula_density_unit`): there nothing overflows (|theta| <= 1) and the scaled form's logs near log |theta|
+#: cancel; above it the scaled form, whose terms stay in [0, 1] at any |theta|. Both are exact algebra of the same
+#: function and accurate at 1 (a numerical rule from the function, no data).
+comptime FRANK_SMALL = Float32(1)
 comptime DEBYE_NODES = 2000
 #: pi, rounded once to float32.
 comptime MC_PI = Float32(3.141592653589793)
@@ -194,15 +200,16 @@ def t_ppf(p: Float32, df: Float32) -> Float32:
 
 # ---------------------------------------------------------------- sampling
 @always_inline
-def _frank_log_series(seed: McSeed, i: Int, em1: Float32) -> Float32:
+def _frank_log_series(seed: McSeed, i: Int, theta: Float32, em1: Float32) -> Float32:
     """Kemp's LK draw of the logarithmic distribution with p = 1 - e^{-theta} = -em1 (module docstring)."""
     var p = -em1
     var u1 = mc_uniform_open_at(seed, MC_PURPOSE_MIX, i, GAMMA_FREE_AT)
     if u1 > p:
         return Float32(1)
     var u2 = mc_uniform_open_at(seed, MC_PURPOSE_MIX, i, GAMMA_FREE_AT + 1)
-    # q = 1 - (1 - p)^u2 = 1 - e^{-theta u2}; log(1 - p) = log(e^{-theta}) is computed from em1
-    var q = mc_s(Float32(1), mc_exp(mc_m(u2, mc_log(mc_a(Float32(1), em1)))))
+    # q = 1 - (1 - p)^u2 = 1 - e^{-theta u2} = -expm1(-theta u2). Lane audit-num (2026-12-05): was 1 -
+    # exp(u2 log(1 + em1)), whose log of 1 + em1 (= e^{-theta}, rounded) and 1 - exp(.) both cancel for a small theta.
+    var q = -mc_expm1(-mc_m(u2, theta))
     if u1 < mc_m(q, q):
         var k = mc_a(Float32(1), mc_q(mc_log(u1), mc_log(q)))
         return Float32(Int(k))  # floor: k >= 1 here
@@ -256,7 +263,7 @@ def copula_rvs_unit(family: Int, d: Int, prm: FPtr, seed: McSeed, dst: FPtr, i: 
     elif family == COP_GUMBEL:
         v = _gumbel_stable(seed, i, theta)
     else:
-        v = _frank_log_series(seed, i, prm[1])
+        v = _frank_log_series(seed, i, theta, prm[1])
     for j in range(d):  # the margins
         var e = mc_exponential(seed, MC_PURPOSE_COPULA, i, j)
         var t = mc_q(e, v)
@@ -265,7 +272,9 @@ def copula_rvs_unit(family: Int, d: Int, prm: FPtr, seed: McSeed, dst: FPtr, i: 
         elif family == COP_GUMBEL:
             dst[at + j] = mc_exp(-mc_pow(t, mc_q(Float32(1), theta)))
         else:
-            dst[at + j] = -mc_q(mc_log(mc_a(Float32(1), mc_m(mc_exp(-t), prm[1]))), theta)
+            # -log1p(e^{-t} em1) / theta. Lane audit-num (2026-12-05): was -log(1 + e^{-t} em1) / theta, whose
+            # 1 + (a number near -theta) lost the digits of a small theta (about eps32 / theta relative).
+            dst[at + j] = -mc_q(mc_log1p(mc_m(mc_exp(-t), prm[1])), theta)
 
 
 # ---------------------------------------------------------------- the density and the distribution function
@@ -361,6 +370,27 @@ def copula_density_unit(family: Int, task: Int, d: Int, prm: FPtr, data: FPtr, w
         var t = abs(theta)
         var u = data[at]
         var v = data[at + 1]
+        if t <= FRANK_SMALL:
+            # |theta| <= 1 (lane audit-num, 2026-12-05): the scaled body below takes C from (log br - log(1 - e^-t))
+            # / t, two logs near log t whose difference cancels (eps32 |log t| / t absolute: 5e-3 at 1e-4, all
+            # digits gone at 1e-6), and log c from four logs near log t summing to about 0. Here nothing is
+            # large: a = expm1(-theta u), b = expm1(-theta v), em1 = expm1(-theta) (prm[1]), all of theta's sign
+            # and size; C = -log1p(a b / em1) / theta and c = theta (-em1) e^{-theta (u + v)} / (em1 + a b)^2,
+            # each a product of relatively exact factors (em1 + a b adds two numbers of one sign for theta < 0 and
+            # |a b| <= |em1| (1 - e^{-t}) for theta > 0). Both signs; theta -> 0 gives uv and 1 continuously.
+            var a_s = mc_expm1(-mc_m(theta, u))
+            var b_s = mc_expm1(-mc_m(theta, v))
+            var ab = mc_m(a_s, b_s)
+            if task == COP_CDF:
+                y_out = -mc_q(mc_log1p(mc_q(ab, prm[1])), theta)
+            else:
+                var sden = mc_a(prm[1], ab)
+                var ratio = mc_q(mc_m(theta, -prm[1]), mc_m(sden, sden))
+                y_out = mc_s(mc_log(ratio), mc_m(theta, mc_a(u, v)))
+            if task == COP_PDF:
+                y_out = mc_exp(y_out)
+            dst[i] = y_out
+            return
         var w = mc_s(Float32(1), v)
         var pos = theta > Float32(0)
         var dd = mc_s(u, v) if pos else mc_s(u, w)
