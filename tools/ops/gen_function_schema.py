@@ -85,11 +85,19 @@ PARAM_PACKS = {"descriptor": ("int", "float", "address"), "words": ("word",)}
 ARRAY_KEYS = {"name", "role", "dtypes", "shape", "optional", "cast", "pack", "dtype_pack", "finite_text", "dtype_text",
               "shape_text", "doc",
               # the F0 audit (lane RECONCILE): the dtypes the core casts, the emptiness rule, an array written in place
-              "cast_from", "min_rows", "inplace"}
+              "cast_from", "min_rows", "inplace",
+              # pass 3 wave 1 (wired by W1C-GEN): the entry takes the matrix column-major (audit-p3-f9 SN A), the int
+              # receiving the caller's rank (lane P3-F9 SN 7), the array's own mismatch words (lane P3-F1 S3)
+              "order", "rank_pack", "mismatch_text"}
 #: core/function_call.mojo FUNCTION_DTYPE_*: the dtypes an array's entry takes AS GIVEN, a mask
 ARRAY_DTYPE_MASK = {"F32": 1, "F64": 2, "I32": 4, "I64": 8, "labels": 64}
 #: the MEMBER dtype codes (core/member_abi.mojo) of a cast target and of an output
 MEMBER_DTYPES = ("F32", "F64", "I32", "I64")
+#: an OUTPUT's dtypes: the four, and U8 (MEMBER_U8 4: bytes, a text's UTF-8 or a JSON document; lane P3-F9 SN 5, the
+#: FORMATS lane's SN 1; core/result_store.mojo `result_item_bytes` answers 1 for it, P3-F9 SN 6)
+OUTPUT_DTYPES = MEMBER_DTYPES + ("U8",)
+#: an output's "text" (lane P3-F9 SN 5): how an adapter decodes its U8 bytes ("json": a JSON document)
+OUTPUT_TEXTS = ("json",)
 #: core/function_call.mojo FUNCTION_RANK_MAX (ABI 9's array words: a rank 0-8 and a shape; lane RECONCILE)
 RANK_MAX = 8
 #: core/function_call.mojo FUNCTION_RANK_1_OR_2 ("[n] or [n,k]"): outside 0 .. RANK_MAX (it was 3, now a real rank)
@@ -97,13 +105,16 @@ RANK_1_OR_2 = 12
 OUTPUT_KEYS = {"name", "kind", "dtype", "shape", "pack", "result", "capacity", "elements", "bound", "count",
                "count_minus", "hidden", "doc",
                # the F0 audit (lane RECONCILE): the output exists only while a packed int param holds a value
-               "when"}
+               "when",
+               # lane P3-F9 SN 5 (wired by W1C-GEN): a U8 output's text form, carried to the manifest
+               "text"}
 #: spec 4.2 / F0: before any array is read (construct, fit), after the shapes (fit_x, fit_xy), after the contents
 FUNCTION_STAGES = ("construct", "fit", "fit_x", "fit_xy", "fit_data")
 #: estimator-param keys that name NEW words or core functions an estimator has and a function does not
 ESTIMATOR_ONLY = ("pack_also", "none_flag_word", "none_flag_bit", "none_flag_value", "fresh_word")
-#: the placeholders of the call surface's texts (core/function_call.mojo `_fill`)
-SURFACE_PLACEHOLDERS = {"fn", "name", "dim", "expected", "got", "dtype"}
+#: the placeholders of the call surface's texts (core/function_call.mojo `_fill`); lane P3-F1 S1: the F0 audit's
+#: mismatch shapes
+SURFACE_PLACEHOLDERS = {"fn", "name", "dim", "expected", "got", "dtype", "expected_shape", "got_shape"}
 CONFORMANCE_KEYS = {"refusal", "note"}
 REFUSAL_KEYS = {"param", "kind", "value", "text"}
 SYMBOL_RE = re.compile(r"^[a-z][a-z0-9_]*$")
@@ -293,14 +304,21 @@ class Request:
         return {"int": ("int", f.get("ints")), "float": ("float", f.get("floats")),
                 "address": ("address", f.get("addresses"))}.get(kind, (kind, None))
 
-    def take(self, kind, index, who):
+    def take(self, kind, index, who, when=None):
+        """Take target (kind, index) for `who`. `when` (lane P3-F1 S2): (int, value, equals) of an output's
+        condition; two outputs whose conditions are complementary on one int (one "equals" v, the other "not" v:
+        r2_score's score / scores, dpss' window / windows) may share their pack address and capacity int."""
         if not self.gen._is_int(index) or index < 0:
             return
         space, size = self.space(kind)
         key = (space, index)
         if key in self.used:
-            self.gen.problem(self.where, "%s and %s both go to %s word %d" % (self.used[key], who, space, index))
-        self.used[key] = who
+            other, other_when = self.used[key]
+            shared = (when is not None and other_when is not None and when[0] == other_when[0]
+                      and when[1] == other_when[1] and when[2] != other_when[2])
+            if not shared:
+                self.gen.problem(self.where, "%s and %s both go to %s word %d" % (other, who, space, index))
+        self.used[key] = (who, when)
         if size is not None and index >= size:
             self.gen.problem(self.where, "%s goes to %s word %d; the request has %d" % (who, space, index, size))
 
@@ -421,14 +439,23 @@ def entry_facts(refs, table):
     return facts
 
 
-def int_target(gen, pack, w, req, who):
-    """An int / word target ({"int": k}; {"word": k} with the words layout): its index (-1 on a problem)."""
+def int_target(gen, pack, w, req, who, when=None):
+    """An int / word target ({"int": k}; {"word": k} with the words layout): its index (-1 on a problem). `when`:
+    an output's condition (`Request.take`, lane P3-F1 S2)."""
     kind = "word" if req.layout == "words" else "int"
     if not isinstance(pack, dict) or set(pack) != {kind} or not gen._is_int(pack[kind]) or pack[kind] < 0:
         gen.problem(w, "%s is {\"%s\": k}" % (who, kind))
         return -1
-    req.take(kind, pack[kind], who)
+    req.take(kind, pack[kind], who, when)
     return pack[kind]
+
+
+def output_when(o):
+    """An output's condition as `Request.take` compares it: (int, value, equals) or None (lane P3-F1 S2)."""
+    c = o.get("when") if isinstance(o, dict) else None
+    if not isinstance(c, dict):
+        return None
+    return (c.get("int", c.get("word")), c.get("equals", c.get("not")), "equals" in c)
 
 
 def check_dims(gen, f, where, req):
@@ -549,6 +576,26 @@ def check_array(gen, f, a, w, req):
             gen.problem(w, "an inplace array is not optional")
         elif "cast" in a:
             gen.problem(w, "an inplace array is never cast (the entry writes the caller's own buffer): no cast")
+    if "order" in a:
+        # audit-p3-f9 SN A3: the entry takes the matrix column-major (core/function_call.mojo column_major)
+        if a["order"] not in ("C", "F"):
+            gen.problem(w, 'order is "C" (row-major, the default) or "F" (the entry takes the matrix column-major)')
+        elif a["order"] == "F" and a.get("inplace"):
+            gen.problem(w, 'an inplace array is written in the caller\'s own order: no order "F"')
+    if "rank_pack" in a:
+        # lane P3-F9 SN 7: the int receiving the caller's array rank (core/function_call.mojo rank_slot)
+        int_target(gen, a["rank_pack"], w, req, "array %s rank_pack" % a.get("name"))
+    if "mismatch_text" in a:
+        # lane P3-F1 S3: the array's own mismatch words, one text or {shape symbol: text}
+        mt = a["mismatch_text"]
+        if isinstance(mt, dict):
+            symbols = dims[1] if dims is not None else []
+            for sym, text in mt.items():
+                if sym not in symbols:
+                    gen.problem(w, "mismatch_text names %r, not a symbol of the array's shape" % sym)
+                gen.check_text(text, "%s mismatch_text[%s]" % (w, sym), as_estimator(f), SURFACE_PLACEHOLDERS)
+        else:
+            gen.check_text(mt, w + " mismatch_text", as_estimator(f), SURFACE_PLACEHOLDERS)
     if "doc" in a and not isinstance(a["doc"], str):
         gen.problem(w, "doc is text")
     check_texts(gen, a, w, f, ("finite_text", "dtype_text", "shape_text"))
@@ -576,8 +623,11 @@ def check_output(gen, f, o, w, req, outs):
     if kind not in gen.OUTPUT_KINDS:
         gen.problem(w, "kind %r (%s)" % (kind, " | ".join(gen.OUTPUT_KINDS)))
         return
-    if o.get("dtype") not in MEMBER_DTYPES:
-        gen.problem(w, "dtype %r: the dtype the entry writes (%s)" % (o.get("dtype"), " / ".join(MEMBER_DTYPES)))
+    if o.get("dtype") not in OUTPUT_DTYPES or (o.get("dtype") == "U8" and kind == "scalar"):
+        gen.problem(w, "dtype %r: the dtype the entry writes (%s; U8 an array or data output's)" % (
+            o.get("dtype"), " / ".join(OUTPUT_DTYPES)))
+    if "text" in o and (o["text"] not in OUTPUT_TEXTS or o.get("dtype") != "U8"):
+        gen.problem(w, "text is %s, on a U8 output (how an adapter decodes its bytes)" % " / ".join(OUTPUT_TEXTS))
     shape = o.get("shape")
     if kind == "scalar" and shape is not None:
         gen.problem(w, "a scalar output has no shape (it goes to `values`)")
@@ -603,9 +653,9 @@ def check_output(gen, f, o, w, req, outs):
         if not isinstance(pack, dict) or set(pack) != {pk} or not gen._is_int(pack[pk]) or pack[pk] < 0:
             gen.problem(w, "pack is {\"%s\": k}" % pk)
         else:
-            req.take(pk, pack[pk], "output " + str(o.get("name")))
+            req.take(pk, pack[pk], "output " + str(o.get("name")), output_when(o))
     if "capacity" in o:
-        int_target(gen, o["capacity"], w, req, "output %s capacity" % o.get("name"))
+        int_target(gen, o["capacity"], w, req, "output %s capacity" % o.get("name"), output_when(o))
     if "elements" in o and (not gen._is_int(o["elements"]) or o["elements"] < 1 or kind == "array"):
         gen.problem(w, "elements is a count, of a scalar or hidden output")
     if "hidden" in o and o["hidden"] is not True:
@@ -836,8 +886,10 @@ def manifest_function(gen, f):
             "devices": list(f["devices"]), "modes": list(f["modes"]), "c_pending": f.get("c_pending"),
             "signature": signature, "params": params,
             "arrays": [manifest_array(a) for a in f["arrays"]],
-            "outputs": [{"name": o["name"], "kind": o["kind"], "dtype": o["dtype"], "shape": o.get("shape"),
-                         "rank": output_rank(o), "conditional": "when" in o}
+            "outputs": [dict({"name": o["name"], "kind": o["kind"], "dtype": o["dtype"], "shape": o.get("shape"),
+                              "rank": output_rank(o), "conditional": "when" in o},
+                             # lane P3-F9 SN 5: how an adapter decodes a U8 output's bytes ("json")
+                             **({"text": o["text"]} if "text" in o else {}))
                         for o in f["outputs"] if not o.get("hidden")],
             "takes_estimator": bool(f.get("takes_estimator")), "result_object": bool(f.get("result_object")),
             "fixture": f.get("fixture")}
@@ -851,7 +903,9 @@ def manifest_array(a):
     return {"name": a["name"], "role": a["role"], "dtypes": list(a["dtypes"]), "cast": a.get("cast"),
             "cast_from": list(a.get("cast_from", MEMBER_DTYPES)) if "cast" in a else [],
             "shape": a["shape"], "rank": [1, 2] if rank == RANK_1_OR_2 else rank,
-            "optional": bool(a.get("optional")), "inplace": bool(a.get("inplace"))}
+            "optional": bool(a.get("optional")), "inplace": bool(a.get("inplace")),
+            # audit-p3-f9 SN A3: R / Julia / Fortran-order callers pass their native matrices with no copy
+            "order": a.get("order", "C")}
 
 
 def output_rank(o):
@@ -983,6 +1037,21 @@ def layout_lines(gen, i, f, abi, texts):
             out.append("    %s.min_rows = %d" % (v, a["min_rows"]))
         if a.get("inplace"):
             out.append("    %s.inplace = True" % v)
+        if a.get("order") == "F":
+            out.append("    %s.column_major = True" % v)  # audit-p3-f9 SN A3 (FunctionArraySpec.column_major)
+        if "rank_pack" in a:
+            out.append("    %s.rank_slot = %d" % (v, next(iter(a["rank_pack"].values()))))  # P3-F9 SN 7
+        if "mismatch_text" in a:
+            # lane P3-F1 S3 (FunctionArraySpec.mismatch_text / mismatch_dims / mismatch_texts)
+            mt = a["mismatch_text"]
+            base = "%s_%s_MISMATCH" % (tname, gen._what(a["name"]))
+            if isinstance(mt, dict):
+                for sym, text in mt.items():
+                    out.append("    %s.mismatch_dims.append(%d)" % (v, dims.index(sym)))
+                    out.append("    %s.mismatch_texts.append(%s)" % (v, texts.add("%s_%s" % (base, gen._what(sym)),
+                                                                                  text)))
+            else:
+                out.append("    %s.mismatch_text = %s" % (v, texts.add(base, mt)))
         out.append("    lay.arrays.append(%s^)" % v)
     names = [o["name"] for o in f["outputs"]]
     for k, o in enumerate(f["outputs"]):

@@ -229,23 +229,7 @@
          "refuse_unless_zero": {"at": 1, "text": "AttributeError: mojolearn core C API: StandardScaler.n_samples_seen_ of this fit is not served yet: it is a float (a weighted fit) or a per-feature row (NaN in X), seen kind {value}; owed: an attribute whose source follows the seen kind word SCALARS[1] (SCALARS[2] as an int or a float, the SEEN float32 row, the COUNTS int64 row)"},
          "doc": "Rows seen; served as an int for an unweighted fit without NaN."},
         {"name": "numeric_mode_", "block": "FAMILY+4", "text_codes": ["fast", "identical"], "shape": "scalar", "dtype": "text", "doc": "The numeric mode used by the fit."}
-      ],
-      "digest": {
-        "note": "spec C45 (lane CAPI-STATE): Python's digest_ of StandardScaler is its public fitted attributes (no save schema registers it; docs/api/DIGEST_FIELDS.md), as bindings/scaler_standard_public_door.mojo `_pack_views` publishes them: mean_ / var_ / scale_ float32 views (d,) of the stats block's rows (mean_ None unless with_mean or with_std, var_ / scale_ None unless with_std), n_features_in_ an int, n_samples_seen_ the int SCALARS[2] (seen kind 0; bindings/member_scaler_boundary_door.mojo `scaler_member_seen`), numeric_mode_ the answered mode text, with_mean_ / with_std_ bools (NEW words 1, 2). A float or per-feature n_samples_seen_ (a weighted fit, NaN in X) is guarded.",
-        "members": [
-          {"name": "mean_", "attribute": "mean_", "form": "vector", "when": {"words": [1, 2]}},
-          {"name": "n_features_in_", "attribute": "n_features_in_", "form": "scalar"},
-          {"name": "n_samples_seen_", "pack": "I64", "items": [{"block": "SCALARS", "at": 2}]},
-          {"name": "numeric_mode_", "text_of": "mode"},
-          {"name": "scale_", "attribute": "scale_", "form": "vector", "when": {"words": [2]}},
-          {"name": "var_", "attribute": "var_", "form": "vector", "when": {"words": [2]}},
-          {"name": "with_mean_", "pack": "BOOL", "items": [{"word": 1}]},
-          {"name": "with_std_", "pack": "BOOL", "items": [{"word": 2}]}
-        ],
-        "guards": [
-          {"block": "SCALARS", "at": 1, "equals": 0, "text": "AttributeError: StandardScaler has no digest_ through the C library yet: its n_samples_seen_ is a float or a per-feature row (a weighted fit, or NaN in X), which the core schema does not describe"}
-        ]
-      }
+      ]
     },
     {
       "name": "MinMaxScaler",
@@ -466,22 +450,7 @@
         {"name": "clip_", "block": "FAMILY+3", "at": 1, "as": "BOOL", "shape": "scalar", "dtype": "F64", "doc": "The `clip` setting captured by the fit."},
         {"name": "feature_range_", "block": "FAMILY+5", "shape": "[2]", "dtype": "F64", "doc": "`feature_range` as rounded to float32."},
         {"name": "numeric_mode_", "block": "FAMILY+4", "text_codes": ["fast", "identical"], "shape": "scalar", "dtype": "text", "doc": "The numeric mode used by the fit."}
-      ],
-      "digest": {
-        "note": "spec C45 (lane CAPI-STATE): Python's digest_ of MinMaxScaler is its public fitted attributes (docs/api/DIGEST_FIELDS.md), as bindings/scaler_minmax_public_door.mojo `_pack_views` publishes them: the five float32 rows (d,) of the stats block, n_features_in_ and n_samples_seen_ ints (SCALARS[0], [1]), numeric_mode_ the answered mode text, feature_range_ the tuple of the two float32-rounded bounds as Python floats (bindings/minmax_configuration_unpack.mojo `_configuration`: a list of floats is one '<f8' member of shape (2,)), clip_ a bool (NEW word 1).",
-        "members": [
-          {"name": "clip_", "pack": "BOOL", "items": [{"word": 1}]},
-          {"name": "data_max_", "attribute": "data_max_", "form": "vector"},
-          {"name": "data_min_", "attribute": "data_min_", "form": "vector"},
-          {"name": "data_range_", "attribute": "data_range_", "form": "vector"},
-          {"name": "feature_range_", "pack": "F64", "items": [{"word_f32": 3}, {"word_f32": 4}]},
-          {"name": "min_", "attribute": "min_", "form": "vector"},
-          {"name": "n_features_in_", "attribute": "n_features_in_", "form": "scalar"},
-          {"name": "n_samples_seen_", "pack": "I64", "items": [{"block": "SCALARS", "at": 1}]},
-          {"name": "numeric_mode_", "text_of": "mode"},
-          {"name": "scale_", "attribute": "scale_", "form": "vector"}
-        ]
-      }
+      ]
     },
     {
       "name": "HostStandardScaler",

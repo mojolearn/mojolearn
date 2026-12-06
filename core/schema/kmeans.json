@@ -335,7 +335,8 @@
             "X:F32[n,d]"
           ],
           "output": "F64"
-        }
+        },
+        {"name": "get_feature_names_out", "op": "NAMES", "inputs": [], "names": {"attribute": "cluster_centers_", "axis": 0}, "note": "decision (a) (audit-p3-m-xcl 6, wired by W1C-GEN): `kmeans<i>` for i below cluster_centers_.shape[0] (bindings/mojolearn/cluster.py:220)", "params": [{"name": "input_features", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "list|None", "doc": "Accepted for scikit-learn compatibility: checked against the fitted features, never used."}]}
       ],
       "attributes": [
         {
@@ -400,27 +401,7 @@
           "dtype": "I64",
           "doc": "Number of features seen during `fit`."
         }
-      ],
-      "digest": {
-        "note": "spec C45 (lane CAPI-STATE): Python's digest_ of KMeans is its save schema's answer members (bindings/mojolearn/cluster.py `_native_archive_bridge.register(KMeans, ...)` less `answer_steps`' fields: meta drops n_iter_ and max_iter, reals drops tol): format, estimator, numeric_mode, metric and init as saved (the str given, or the saved name of an int code: _METRIC_SAVED, _INIT_SAVED), centers (cluster_centers_, float32 k x d), labels (labels_, int32 (n,): bindings/member_kmeans_boundary_door.mojo `_pack_views`), meta <i8 [k, d, n, metric code (NEW word 6), init code (word 1), n_init (word 2), random_state (word 5, its int64 bits)], reals <f8 [inertia_, sum_scale_, weight_scale_ (SCALARS 0, 2, 3), oversampling_factor (word 7)]. init given as an array is refused by the param text (owed: its saved name 'array'). refuse_text (lane AUDIT-STATE): random_state given as a str ('5': the fit reads it with int(), bindings/kmeans_native_unpack.mojo:241) makes the save schema's int step refuse (bindings/archive_schema_native_door.mojo `_schema_int`), so Python's digest_ hashes the public fitted attributes: the C digest is refused then.",
-        "refuse_text": ["random_state"],
-        "members": [
-          {"name": "centers", "attribute": "cluster_centers_", "form": "matrix"},
-          {"name": "estimator", "text_of": "class"},
-          {"name": "format", "text": "mojolearn-kmeans-1"},
-          {"name": "init", "text_of": "param", "param": "init", "codes": ["k-means++", "random", "array"]},
-          {"name": "labels", "attribute": "labels_", "form": "vector"},
-          {"name": "meta", "pack": "I64", "items": [
-            {"block": "FAMILY", "dim": "rows"}, {"block": "FAMILY", "dim": "cols"}, {"block": "FAMILY+1", "dim": "size"},
-            {"word": 6}, {"word": 1}, {"word": 2}, {"word_bits": 5}
-          ]},
-          {"name": "metric", "text_of": "param", "param": "metric", "codes": ["euclidean", "l2_sqrt_expanded"]},
-          {"name": "numeric_mode", "text_of": "mode"},
-          {"name": "reals", "pack": "F64", "items": [
-            {"block": "SCALARS", "at": 0}, {"block": "SCALARS", "at": 2}, {"block": "SCALARS", "at": 3}, {"word": 7}
-          ]}
-        ]
-      }
+      ]
     }
   ],
   "stages": "init / init_centroids / metric / oversampling_factor: fit, before X (`kmeans_fit_init`); tol / random_state / n_clusters / max_iter / n_init: fit_xy, after X (`kmeans_fit_scalars`, member_kmeans_boundary_door.mojo public fit); device: construct. n_clusters < 1: the member's own refusal (core/kmeans_member.mojo NEW: \"ValueError: n_clusters must be at least 1, got <n>\"), which the Python door reaches at its member NEW in fit; the schema states it with the same text so the staged C / Mojo path refuses it at fit_xy, not at construction (lane ADAPTER-GEN); its range is checked after n_init's kind (\"range_after\": the member's NEW comes after the three integers' kind checks, so a call with n_clusters < 1 and a wrongly typed max_iter reports max_iter first on every path, lane CORE-ADMIT). Explicit starting centers (lane fam1-d): init='array' (code 2) or an array given as init takes init_centroids (a float32 n_clusters x features matrix) into NEW words [8] given, [9] rows, [10] columns, then the float32 words two per word (core/kmeans_member.mojo NEW, core/cluster_member_words.mojo `member_words_append_f32`, as bindings/member_kmeans_boundary_door.mojo:187 packs them); the member refuses an absent array, a wrong shape and a NaN or infinity in it at its FIT, in the door's words and order (core/kmeans_member.mojo `_start_check`)."

@@ -98,6 +98,8 @@ RUNTIME_NAMES = {
 # The runtime Model's public and protected members: a generated method or accessor of the same name would hide them
 MODEL_MEMBERS = {
     "valid", "handle", "family", "estimator", "reset", "fitted_digest", "warnings", "classes_text", "attribute",
+    # pass 3 wave 1 (W1C-GEN): the runtime methods the new C entries give (reserved before the runtime adds them)
+    "training_digest", "numeric_mode_used", "vendor_used", "save", "load", "clone", "attribute_shape", "result",
     "scalar_attribute", "integer_attribute", "texts_attribute", "text_attribute", "list_attribute", "flag_attribute",
     "bytes_attribute", "save", "restore", "create", "rebind", "apply_grid", "fit_with", "fit_output", "call_rows",
     "call_into", "call_scalar", "call_labels", "Params", "Model"}
@@ -1017,7 +1019,7 @@ def constants_hpp(manifest, top, scopes):
 #: the skip kinds of capi/tests/conformance.json whose estimator the C library refuses by name (C29), and those with no
 #: case at all (a SPEC value: no fit to replay), as the R template reads them
 REFUSED_BY_NAME = ("c_pending", "unrouted")
-WHOLE_SKIPS = REFUSED_BY_NAME + ("spec",)
+WHOLE_SKIPS = REFUSED_BY_NAME + ("spec", "nested", "own_smoke")  # lanes E1a / W1C-GEN (gen_member_schema.py)
 CONSTRUCT_KINDS = {"int", "float", "bool", "str", "None", "numbers", "array"}
 
 

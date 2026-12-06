@@ -54,7 +54,10 @@ VERSION_FILE = REPO / "bindings" / "mojolearn" / "_version.py"
 
 # The names the hand-written runtime defines on every estimator (python_capi/mojolearn_capi/_runtime.py `_Estimator`):
 # a generated method, parameter or attribute of the same name is refused.
-RUNTIME_METHODS = {"close", "get_params", "set_params", "fitted_digest", "digest_"}
+RUNTIME_METHODS = {"close", "get_params", "set_params", "fitted_digest", "digest_",
+                   # pass 3 wave 1 (wired by W1C-GEN): lane M-DIGEST's training digest (_runtime.py has both), lane
+                   # P3-F9 SN 3's numeric_mode_used / vendor_used (over mojolearn_member_used)
+                   "fitted_training_digest", "training_digest_", "numeric_mode_used", "vendor_used"}
 # The names the package defines (python_capi/mojolearn_capi/__init__.py): an estimator, a top-level function or
 # constant, or a module of the same name is refused.
 RUNTIME_NAMES = {"Array", "LibraryError", "MojolearnError", "NotFittedError", "UndefinedMetricWarning", "column",
@@ -728,7 +731,7 @@ def functions_py(manifest):
 
 #: the skip kinds whose estimator the C library refuses by name; with "spec" (no fit) the kinds with no case at all
 REFUSED_BY_NAME = ("c_pending", "unrouted")
-WHOLE_SKIPS = REFUSED_BY_NAME + ("spec",)
+WHOLE_SKIPS = REFUSED_BY_NAME + ("spec", "nested", "own_smoke")  # lanes E1a / W1C-GEN (gen_member_schema.py)
 
 
 def case_value(kind, value):

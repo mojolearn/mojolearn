@@ -7,6 +7,8 @@
     {
       "name": "UMAP",
       "conformance_construct": {"n_neighbors": 5, "target_metric": "l2"},
+      "aux_lent": true,
+      "aux_slot": "eval_x",
       "kind": 0,
       "role": "transformer",
       "python": "bindings/mojolearn/_umap_impl.py",
@@ -93,11 +95,14 @@
          "min": {"value": 0.0, "inclusive": false, "text": "ValueError: UMAP a and b must be positive"},
          "kind_texts": ["", "", "", "ValueError: UMAP b must be a finite float32 value", ""],
          "stage": "construct", "value": "float|None", "doc": "Curve parameter b; None fits it from min_dist and spread."},
-        {"name": "init", "type": "enum", "default": "spectral", "pack": {"word": 20},
-         "spellings": {"spectral": 0, "random": 1, "pca": 2, "multi_component": -1},
+        {"name": "init", "type": "union", "default": "spectral", "pack": {"aux": 0},
+         "forms": [
+           {"accept": "spelling", "spellings": {"spectral": 0, "random": 1, "pca": 2, "multi_component": -1}, "enum_text": "ValueError: UMAP init={repr} must be 'spectral', 'multi_component', 'random', 'pca' or an array", "words": {"20": "code"}},
+           {"accept": "array", "words": {"20": 3}}
+         ],
          "enum_text": "ValueError: UMAP init={repr} must be 'spectral', 'multi_component', 'random', 'pca' or an array",
-         "kind_texts": ["NotImplementedError: mojolearn core C API: init as an array (an initial embedding) is not supported yet", "NotImplementedError: mojolearn core C API: init as an array (an initial embedding) is not supported yet", "NotImplementedError: mojolearn core C API: init as an array (an initial embedding) is not supported yet", "", "NotImplementedError: mojolearn core C API: init as an array (an initial embedding) is not supported yet", "NotImplementedError: mojolearn core C API: init as an array (an initial embedding) is not supported yet", "NotImplementedError: mojolearn core C API: UMAP init as an array (an initial embedding) is not supported yet: the member reads the lent array (core/manifold_member.mojo `_start`, C path: the aux view in call.eval_x); the aux lending to eval_x for a transformer whose y is its target is owed in core/member_host_door.mojo `_aux_lend` (p3-m-mani-RESULT.md SHARED NEED 3)"],
-         "note": "lane M-MANI: when SHARED NEED 3 lands this param becomes a union (forms: spelling {spectral 0, random 1, pca 2, multi_component -1} with words {20: code}; array with words {20: 3}), pack {\"aux\": 0}, the estimator gains \"aux_lent\": true and the ARRAY kind text goes.",
+         "kind_texts": ["NotImplementedError: mojolearn core C API: init as an array (an initial embedding) is not supported yet", "NotImplementedError: mojolearn core C API: init as an array (an initial embedding) is not supported yet", "NotImplementedError: mojolearn core C API: init as an array (an initial embedding) is not supported yet", "", "NotImplementedError: mojolearn core C API: init as an array (an initial embedding) is not supported yet", "NotImplementedError: mojolearn core C API: init as an array (an initial embedding) is not supported yet", ""],
+         "note": "lane M-MANI SHARED NEED 3 (applied by W1C-GEN with the estimator's \"aux_lent\" / \"aux_slot\": \"eval_x\"): a spelling is its code in word 20; an array is code 3 and is lent to the member as auxiliary buffer 0 in call.eval_x (UMAP's y is its target), read by core/manifold_member.mojo `_start`.",
          "stage": "fit_data", "value_stage": "construct", "value": "str|array", "doc": "Start of the layout: 'spectral', 'multi_component', 'random', 'pca' or an array."},
         {"name": "neighbors", "type": "union", "default": "exact",
          "forms": [

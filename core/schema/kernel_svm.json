@@ -206,11 +206,7 @@
         {"name": "probA_", "block": "FAMILY+6", "stride": [0, 2], "shape": "[m]", "dtype": "F64", "doc": "Platt sigmoid slope per class pair, when probability=True."},
         {"name": "probB_", "block": "FAMILY+6", "stride": [1, 2], "shape": "[m]", "dtype": "F64", "doc": "Platt sigmoid offset per class pair, when probability=True."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen during fit."}
-      ],
-      "digest": {
-        "refused": "AttributeError: SVC has no digest_ through the C library yet: its digest_ hashes the save schema's kernel, gamma, hyper and meta members and, by its settings, prob_ab, labels, shape, break_ties and the one-vs-one pair_* members (docs/api/DIGEST_FIELDS.md), whose C sources are not traced into the core schema",
-        "note": "spec C45 (lane CAPI-STATE): owed: read SVC's save schema (bindings/mojolearn/_svm_impl.py, its `hyper` / `meta` packs and the conditional members) against the member's blocks (core/schema/kernel_svm.json attributes FAMILY .. FAMILY+6, INTERCEPT, COEF) and NEW words, then replace this refusal with members."
-      }
+      ]
     },
     {
       "name": "SVR",

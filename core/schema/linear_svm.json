@@ -121,7 +121,7 @@
         {"name": "retcode_", "block": "FAMILY", "at": 1, "shape": "scalar", "dtype": "F64", "doc": "The solver's return code (of the first machine when there are more than two classes)."},
         {"name": "classes_", "labels": true, "shape": "[c]", "dtype": "labels", "doc": "The sorted class labels."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "The number of features seen in `fit`."},
-        {"name": "input_copied_", "c_pending": "AttributeError: mojolearn core C API: input_copied_ is not served yet (whether the fit had to copy X to float32 C order: the core's cast, core/member_host_door.mojo member_host_cast, is not kept in the state's record; owed: the record keeps it at the fit and the attribute reads it, SHARED NEED 3 of p3-m-svm-RESULT.md)", "shape": "scalar", "dtype": "U8", "doc": "Whether `fit` had to copy `X` to float32 C order."}
+        {"name": "input_copied_", "fit_copied": true, "shape": "scalar", "dtype": "U8", "doc": "Whether `fit` had to copy `X` to float32 C order."}
       ]
     },
     {
@@ -227,7 +227,7 @@
         {"name": "objective_", "block": "FAMILY", "at": 0, "shape": "scalar", "dtype": "F64", "doc": "The final value of the minimized objective."},
         {"name": "retcode_", "block": "FAMILY", "at": 1, "shape": "scalar", "dtype": "F64", "doc": "The solver's return code, as on `LogisticRegression`."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "The number of features seen in `fit`."},
-        {"name": "input_copied_", "c_pending": "AttributeError: mojolearn core C API: input_copied_ is not served yet (whether the fit had to copy X to float32 C order: the core's cast, core/member_host_door.mojo member_host_cast, is not kept in the state's record; owed: the record keeps it at the fit and the attribute reads it, SHARED NEED 3 of p3-m-svm-RESULT.md)", "shape": "scalar", "dtype": "U8", "doc": "Whether `fit` had to copy `X` to float32 C order."}
+        {"name": "input_copied_", "fit_copied": true, "shape": "scalar", "dtype": "U8", "doc": "Whether `fit` had to copy `X` to float32 C order."}
       ]
     }
   ],

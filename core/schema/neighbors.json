@@ -121,6 +121,7 @@
           "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"],
           "note": "lane M-NBR: read by radius_neighbors / radius_neighbors_graph when their radius is None (bindings/radius_estimators_door.mojo `_csr`, `float()` at the query); its range is the query's check (core/parallel_neighbor_worker_run.mojo `neighbor_radius_admit`, made by the member at the query, as Python makes it), never a fit refusal.",
           "stage": "call",
+          "call_methods": ["radius_neighbors", "radius_neighbors_graph"],
           "value": "float",
           "doc": "Default radius of `radius_neighbors` and `radius_neighbors_graph`."
         },
@@ -311,6 +312,7 @@
           "min": {"value": 1, "inclusive": true, "text": "mojolearn: n_neighbors must be in [1, {n_samples_fit}], got {str}"},
           "fitted_rows_text": "mojolearn: n_neighbors must be in [1, {n_samples_fit}], got {str}",
           "stage": "call",
+          "call_methods": ["predict", "predict_proba", "score"],
           "value": "int",
           "doc": "Number of neighbors that vote."
         },
@@ -327,6 +329,7 @@
             "TypeError: 'NoneType' object cannot be interpreted as an integer"
           ],
           "stage": "call",
+          "call_methods": ["kneighbors", "predict", "predict_proba", "score"],
           "value": "int",
           "doc": "Queries processed per pass; it changes memory use only, never the answer (0 lets the library choose)."
         },
@@ -506,6 +509,7 @@
           "min": {"value": 1, "inclusive": true, "text": "mojolearn: n_neighbors must be in [1, {n_samples_fit}], got {str}"},
           "fitted_rows_text": "mojolearn: n_neighbors must be in [1, {n_samples_fit}], got {str}",
           "stage": "call",
+          "call_methods": ["predict", "score"],
           "value": "int",
           "doc": "Number of neighbors averaged."
         },
@@ -522,6 +526,7 @@
             "TypeError: 'NoneType' object cannot be interpreted as an integer"
           ],
           "stage": "call",
+          "call_methods": ["kneighbors", "predict", "score"],
           "value": "int",
           "doc": "Queries processed per pass; it changes memory use only, never the answer (0 lets the library choose)."
         },

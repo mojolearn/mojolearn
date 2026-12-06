@@ -594,7 +594,8 @@ def test_conformance_entry_skip_kinds():
     assert none["construct_defaults"] and none["digest"] is True and "unknown_keyword" in none  # lane M-DIGEST: the core digest is served for every estimator
     assert gen.conformance_entry(full_est([refusing], methods=[fit], c_pending="later"))["skip"] == "c_pending"
     assert gen.conformance_entry(full_est([refusing], methods=[fit], _routed=False))["skip"] == "unrouted"
-    assert set(gen.SKIP_KINDS) == {"c_pending", "unrouted", "no_refusal", "spec"}  # "spec": lane R2 (a spec-role class is construct-only)
+    # "spec": lane R2 (a spec-role class is construct-only); "nested" / "own_smoke": lanes E1a / W1C-GEN
+    assert set(gen.SKIP_KINDS) == {"c_pending", "unrouted", "no_refusal", "spec", "nested", "own_smoke"}
 
 
 def test_conformance_c_text_rows():
@@ -614,10 +615,13 @@ def test_conformance_c_text_rows():
         in text
     rows = [line for line in text.split("\n") if line.startswith('    {"A"') or line.startswith('    {"B"')
             or line.startswith('    {"C"')]
+    # (lane W1C-GEN: two trailing fields, fit_form and gpu_only)
     assert rows[0].endswith('0, 0, 0, 1, MOJOLEARN_CC0_KEYS, MOJOLEARN_CC0_KINDS, MOJOLEARN_CC0_NUMBERS, '
-                            'MOJOLEARN_CC0_INTEGERS, MOJOLEARN_CC0_TEXTS, MOJOLEARN_CC0_TUPLES},')
-    assert rows[1].startswith('    {"B", 0, 0, 0.0, 0, 0, 0, 0, ') and '"no_refusal", 3, 0, 0, 0, 0, 0, 0, 0},' in rows[1]
-    assert rows[2].endswith('"c_pending", 1, 0, 0, 0, 0, 0, 0, 0},')
+                            'MOJOLEARN_CC0_INTEGERS, MOJOLEARN_CC0_TEXTS, MOJOLEARN_CC0_TUPLES, 0, 0},')
+    assert rows[1].startswith('    {"B", 0, 0, 0.0, 0, 0, 0, 0, ') and \
+        '"no_refusal", 3, 0, 0, 0, 0, 0, 0, 0, 0, 0},' in rows[1]
+    assert rows[2].endswith('"c_pending", 1, 0, 0, 0, 0, 0, 0, 0, 0, 0},')
+    assert "#define MOJOLEARN_CONFORMANCE_FIT_LABEL_COUNTS 2" in text and "int64_t gpu_only;" in text
 
 
 # ---- the templates (spec 3.2 step 5)
@@ -724,106 +728,23 @@ def test_mojo_literal_fits():
     assert not mojo_template.literal_fits({"default": None, "required": True}, "Optional[Float64]")
 
 
-# ---- the digest's members (spec C45; lanes CAPI-STATE, AUDIT-STATE)
-
-DIGEST_ABI = dict(ABI, BLOCK_SCALARS=70, BLOCK_COEF=60)
-DIGEST_HEAD = "AttributeError: T has no digest_ through the C library yet: "
+# ---- the digest (lane M-DIGEST: the core's ONE rule; spec C45's per-schema "digest" grammar DELETED by W1C-GEN)
 
 
-def digest_problems(e, d):
-    del gen._PROBLEMS[:]
-    gen.check_digest(e, d, "T")
-    return list(gen._PROBLEMS)
-
-
-def digest_est():
-    a = {"name": "coef_", "block": "COEF", "shape": "[d]", "dtype": "F32", "doc": "C."}
-    return est([param("solver", type="enum", default="auto", value="str", spellings={"auto": 0}, enum_text="no",
-                      pack={"word": 1})], attributes=[a])
-
-
-DIGEST_RULE_ZERO = [
-    ("members or refused", {}, "\"members\" or \"refused\""),
-    ("both", {"members": [{"name": "a", "text": "x"}], "refused": DIGEST_HEAD + "owed"}, "\"members\" or \"refused\""),
-    ("refused words", {"refused": "AttributeError: T has no digest_ yet"}, "refused starts with"),
-    ("one source", {"members": [{"name": "a", "text": "x", "text_of": "class"}]}, "exactly one of"),
-    ("unknown attribute", {"members": [{"name": "a", "attribute": "nope_", "form": "vector"}]}, "not an attribute"),
-    ("param text names a param", {"members": [{"name": "a", "text_of": "param", "param": "nope"}]}, "names a parameter"),
-    ("block dtype", {"members": [{"name": "a", "block": "COEF", "dtype": "U8", "form": "vector"}]}, "dtype is one of"),
-    ("pack items", {"members": [{"name": "a", "pack": "I64", "items": []}]}, "nonempty \"items\""),
-    ("item word range", {"members": [{"name": "a", "pack": "I64", "items": [{"word": 99}]}]}, "is a NEW word"),
-    ("twice without when", {"members": [{"name": "a", "text": "x"}, {"name": "a", "text": "y"}]}, "appear twice"),
-    ("refuse_text names params", {"members": [{"name": "a", "text": "x"}], "refuse_text": ["nope"]},
-     "refuse_text lists parameters"),
-    ("refused takes no refuse_text", {"refused": DIGEST_HEAD + "owed", "refuse_text": ["solver"]},
-     "no refuse_text"),
-    ("guard words", {"members": [{"name": "a", "text": "x"}],
-                     "guards": [{"block": "COEF", "dim": "rows", "equals": 1, "text": "AttributeError: other"}]},
-     "a guard is"),
-]
-
-
-@pytest.mark.parametrize("what,d,want", DIGEST_RULE_ZERO, ids=[c[0] for c in DIGEST_RULE_ZERO])
-def test_digest_rule_zero_refuses(what, d, want):
-    assert any(want in x for x in digest_problems(digest_est(), d)), digest_problems(digest_est(), d)
-
-
-def test_digest_rule_zero_accepts():
-    d = {"members": [{"name": "format", "text": "f-1"}, {"name": "coef_", "attribute": "coef_", "form": "squeeze"},
-                     {"name": "solver", "text_of": "param", "param": "solver", "codes": ["auto"]},
-                     {"name": "meta", "pack": "I64", "items": [{"word": 1}, {"block": "SCALARS", "at": 2},
-                                                               {"block": "COEF", "dim": "rows"}]},
-                     {"name": "g", "text": "a", "when": {"words": [1]}},
-                     {"name": "g", "text": "b", "when": {"words": [1], "nonzero": False}}],
-         "guards": [{"block": "COEF", "dim": "rows", "equals": 1, "text": DIGEST_HEAD + "multi-target"}]}
-    assert digest_problems(digest_est(), d) == []
-    assert digest_problems(digest_est(), {"refused": DIGEST_HEAD + "owed"}) == []
-
-
-def test_digest_words_name_order_and_alternatives():
-    # the members in NAME order (digest_ sorts its member names), alternatives of one name in JSON order
-    e = digest_est()
-    e["digest"] = {"members": [{"name": "w", "block": "COEF", "dtype": "F32", "form": "vector"},
-                               {"name": "g", "text": "a", "when": {"words": [1]}},
-                               {"name": "c", "pack": "F64", "items": [{"block": "SCALARS", "at": 0}]},
-                               {"name": "g", "text": "b", "when": {"words": [1], "nonzero": False}}],
-                   "refuse_text": ["solver"]}
-    words = gen.digest_words(e, DIGEST_ABI)
-    assert words["refuse_text"] == [0]
-    assert [m["name"] for m in words["members"]] == ["c", "g", "g", "w"]
-    assert [m["text"] for m in words["members"][1:3]] == ["a", "b"]
-    assert words["members"][0]["items"] == [(gen.DIGEST_ITEMS["at"], 70, 0, 0.0)]
-    assert words["members"][3]["block"] == 60 and words["members"][3]["dtype"] == DIGEST_ABI["F32"]
-    assert not words["members"][2]["when_nonzero"]
-
-
-def test_digest_lines_emit_members_guards_and_refusal():
-    e = full_est([param()])
-    e["_digest"] = {"members": [{"name": "format", "source": 0, "text": "f-1", "param": -1, "codes": [],
-                                 "attribute": -1, "block": None, "dtype": None, "form": 0, "items": [],
-                                 "when_words": [], "when_nonzero": True}],
-                    "guards": [(60, 0, 0, 1.0, DIGEST_HEAD + "multi")], "refused": None, "refuse_text": [0]}
-    text = "\n".join(gen.estimator_lines(0, e, gen.Texts(), [], []))
-    assert 'var d0 = SchemaDigestMember("format", 0)' in text and "e.digest.append(d0^)" in text
-    assert "e.digest_refuse_text.append(0)" in text
-    assert "e.digest_guards.append(SchemaDigestGuard(60, 0, 0, " in text
-    e["_digest"] = {"members": [], "guards": [], "refused": DIGEST_HEAD + "owed"}
-    assert "e.digest_refused = " in "\n".join(gen.estimator_lines(0, e, gen.Texts(), [], []))
-
-
-def test_digest_lines_without_load():
-    # an estimator built without `load` has no "_digest" (lane AUDIT-STATE: was a KeyError in estimator_lines)
+def test_digest_key_is_gone():
+    # W1C-GEN (M-DIGEST's owed deletion): "digest" is no estimator key any more (rule zero refuses it), the table
+    # writes no digest line and imports no SchemaDigest* type
+    assert "digest" not in gen.ESTIMATOR_KEYS
+    assert not hasattr(gen, "check_digest") and not hasattr(gen, "digest_lines")
     text = "\n".join(gen.estimator_lines(0, full_est([param()]), gen.Texts(), [], []))
-    assert "SchemaDigestMember" not in text and "digest_refused" not in text
+    assert "digest" not in text and "SchemaDigest" not in gen.HEAD
+    assert not any(name.startswith("SCHEMA_DIGEST_") for name in gen.core_words())
 
 
 def test_conformance_digest_case():
     # lane M-DIGEST (2026-12-06; supersedes spec C45): the core defines ONE digest for every served estimator, so a
-    # case's "digest" is always True, with or without the old per-class "digest" description
-    e = full_est([param()])
-    assert gen.column_cases(e)["digest"] is True
-    e["digest"] = {"members": [{"name": "format", "text": "f-1"}]}
-    assert gen.column_cases(e)["digest"] is True
+    # case's "digest" is always True
+    assert gen.column_cases(full_est([param()]))["digest"] is True
 
 
 # ---- pass 3 (docs/plans/C_LIBRARY_PASS3_SPEC.md; lane R2 GEN-3)
@@ -1363,6 +1284,172 @@ def test_pass3_repository_constants():
     # models.FAMILIES is made from core/schema/imports/hf_architectures.json (one source), in its row order
     families = next(c for c in constants if c["name"] == "FAMILIES")
     assert "rows" in families and list(families["value"])[:2] == ["llama", "smollm"]
+
+
+# ---- pass 3 wave 1 (lane W1C-GEN: the wave's grammar; ~/mojolearn-evidence/briefs-20261206/wiring-contracts.md)
+
+W1_ABI = dict(ABI, BLOCK_SCALARS=70, BLOCK_COEF=60, U8=4, OP_PARTIAL_FIT=8)
+
+
+def test_w1_method_keyword_packs():
+    # lanes N-SPLIT R2-1, M-GP R2-1 / R2-2, M-XDEC G1: split32 / count_tail / matrix_words on a method keyword, their
+    # option words counted by method_options; a constructor-only pack stays refused
+    m = {"name": "sample", "op": "PREDICT", "query": 2, "inputs": [], "output": "F32[n]", "params": [
+        param("seed", pack={"split32": 0}), param("ks", type="int_list", value="list|None", default=None,
+                                                  length=-1, pack={"count_tail": 2}),
+        param("W", type="array", value="array|None", default=None, pack={"matrix_words": 3})]}
+    found = method_problems(est([]), m)
+    assert not any("method keyword packs" in x for x in found), found
+    assert gen.method_options(m) == 6
+    bad = dict(m, params=[param("w", pack={"word": 1})])
+    assert any("method keyword packs" in x for x in method_problems(est([]), bad))
+    overlap = dict(m, params=[param("a", pack={"option": 1}), param("W", type="array", value="array|None",
+                                                                     default=None, pack={"matrix_words": 0})])
+    assert any("packed twice" in x for x in method_problems(est([]), overlap))
+    # a none_flag_word counts toward the option words (M-GP R2-2)
+    assert gen.method_options({"params": [param("t", pack={"option": 0}, none_flag_word=1)]}) == 2
+
+
+def test_w1_count_tail_on_a_spec_estimator_param():
+    # lane M-GP R2-3: a kernel spec's words after its count
+    p = param("kernel", type="estimator", value="estimator|None", default=None, roles=["spec"],
+              pack={"count_tail": 4})
+    assert not any("count_tail packs" in x for x in problems(est([p])))
+    assert any("count_tail packs" in x for x in problems(est([param(pack={"count_tail": 4})])))
+
+
+def test_w1_attribute_sources():
+    words = gen.attribute_words({"name": "Cs_", "new_words": {"from": 7, "count_at": 6}, "shape": "[m]",
+                                 "dtype": "F64", "doc": "C."}, W1_ABI)
+    assert words[0] == 17 and words[5]["arg0"] == 7 and words[5]["arg1"] == 6
+    words = gen.attribute_words({"name": "C_", "block": "SCALARS", "at": 0, "repeat_rows_of": "COEF", "shape": "[t]",
+                                 "dtype": "F64", "doc": "C."}, W1_ABI)
+    assert words[:2] == (18, 70) and words[5]["arg1"] == 60
+    words = gen.attribute_words({"name": "numeric_mode_", "mode_text": True, "shape": "scalar", "dtype": "text",
+                                 "doc": "M."}, W1_ABI)
+    assert words[0] == 19 and words[4] == 5
+    words = gen.attribute_words({"name": "input_copied_", "fit_copied": True, "shape": "scalar", "dtype": "U8",
+                                 "doc": "I."}, W1_ABI)
+    assert words[0] == 20 and words[4] == 4
+    words = gen.attribute_words({"name": "kernel_", "block": "SCALARS", "state": True, "shape": "scalar",
+                                 "dtype": "I64", "doc": "K."}, W1_ABI)
+    assert words[:2] == (21, 70)
+    words = gen.attribute_words({"name": "c_", "block": "SCALARS", "shape": "[k,d,d]", "dtype": "F32", "doc": "C.",
+                                 "shape_by_word": {"at": 6, "shapes": ["[k,d,d]", "[d,d]", "[k,d]", "[k]"]}}, W1_ABI)
+    assert words[3] == 3 and words[5]["rank_at"] == 6 and words[5]["rank_by"] == [3, 2, 2, 1]
+    for bad in ({"name": "m", "mode_text": True, "shape": "scalar", "dtype": "F64", "doc": "M."},
+                {"name": "s", "block": "SCALARS", "shape": "[k]", "dtype": "F32", "doc": "S.",
+                 "shape_by_word": {"at": 6, "shapes": ["[d]"]}}):
+        with pytest.raises(gen.SchemaError):
+            gen.attribute_words(bad, W1_ABI)
+    e = full_est([param()], attributes=[{"name": "c_", "block": "SCALARS", "shape": "[k,d,d]", "dtype": "F32",
+                                          "doc": "C.", "shape_by_word": {"at": 6, "shapes": ["[k,d,d]", "[k]"]}}])
+    e["_attributes"] = [gen.attribute_words(a, W1_ABI) for a in e["attributes"]]
+    text = "\n".join(gen.estimator_lines(0, e, gen.Texts(), [], []))
+    assert "a0.rank_at = 6" in text and "a0.rank_by.append(3)" in text and "a0.rank_by.append(1)" in text
+
+
+def test_w1_param_keys():
+    arr = param("inducing_points", type="array", value="array|None", default=None, pack={"aux": 0},
+                ndim_text="must be 2-D, got ({array_cols},)")
+    assert not problems(est([arr]))
+    assert "p0.ndim_text = String(SCHEMA_TEXT_T_INDUCING_POINTS_NDIM)" in emitted(est([arr]))
+    assert any("ndim_text refuses" in x for x in problems(est([param(ndim_text="x")])))
+    only = param("learning_method", fit_only=True)
+    assert not problems(est([only])) and "p0.fit_only = True" in emitted(est([only]))
+    calls = param("n_neighbors", stage="call", call_methods=["predict", "nope"])
+    e = est([calls], methods=[{"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "F32[n]"}])
+    assert any("call_methods" in x for x in problems(e))
+
+
+def test_w1_const_name_keeps_a_case_twin_apart():
+    # functions/tsa.json kpss_test's d and D (lane W1C-GEN: SCHEMA_TEXT_..._D_KIND6 was given two texts)
+    e = est([param("d"), param("D")])
+    assert gen.const_name(e, e["params"][0], "KIND6") != gen.const_name(e, e["params"][1], "KIND6")
+    assert gen.const_name(e, e["params"][0], "KIND6") == "SCHEMA_TEXT_T_D_KIND6"  # the lower-case name unchanged
+
+
+NAMES_METHOD = {"name": "get_feature_names_out", "op": "NAMES", "inputs": [],
+                "names": {"attribute": "components_", "axis": 0},
+                "params": [param("input_features", type="ignored", stage="call", value="list|None", default=None)]}
+
+
+def test_w1_names_method():
+    comp = {"name": "components_", "block": "FAMILY", "shape": "[c,d]", "dtype": "F32", "doc": "C."}
+    e = est([], attributes=[comp])
+    assert method_problems(e, NAMES_METHOD) == []
+    assert any("names is" in x for x in method_problems(e, dict(NAMES_METHOD, names={"attribute": "nope_"})))
+    assert any("no output" in x for x in method_problems(e, dict(NAMES_METHOD, output="F32[n]")))
+    assert gen.method_words(NAMES_METHOD, ABI) == (gen.OP_NAMES, 0, gen.INPUT_BITS["no_x"],
+                                                     gen.OUTPUT_FORMS["result"], 5, 0)
+    full = full_est([], attributes=[comp], methods=[dict(NAMES_METHOD, names={"attribute": "components_", "axis": 1})])
+    full["_methods"] = [gen.method_words(m, ABI) for m in full["methods"]]
+    text = "\n".join(gen.estimator_lines(0, full, gen.Texts(), [], []))
+    assert "m0.names_attribute = 0" in text and "m0.names_axis = 1" in text and "out_names" not in text
+    entry = gen.manifest_method(NAMES_METHOD)
+    assert entry["output"]["dtype"] == "text" and entry["outputs"][0]["name"] == "names"
+    assert gen.core_words()["SCHEMA_OP_NAMES"] == 64
+
+
+def test_w1_second_in_weights():
+    m = {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]", "y:F32[n,t]?"],
+         "outputs": [{"name": "x_scores", "dtype": "F32", "shape": "[n,c]"},
+                     {"name": "y_scores", "dtype": "F32", "shape": "[n,c]"}]}
+    assert any("a method reading y has one dst" in x for x in method_problems(est([]), m))
+    assert not method_problems(est([]), dict(m, second_in_weights=True))
+
+
+def test_w1_optional_x_is_an_x_less_call():
+    # lane M-NBR SN 2: radius_neighbors(X=None)
+    m = {"name": "radius_neighbors", "op": "PREDICT", "inputs": ["X:F32[n,d]?"], "output": "F32[n]"}
+    mask = gen.method_words(m, ABI)[2]
+    assert mask & gen.INPUT_BITS["X"] and mask & gen.INPUT_BITS["no_x"]
+    assert gen.INPUT_RE.match("X:F32[n,1]")  # MultiLabelBinarizer's label counts
+    # audit-p3-m-xcl X3: a raw batch y (Harmony), no codes / labels bits, the manifest's "raw"
+    raw = {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:batch[n,c]"], "output": "self"}
+    mask = gen.method_words(raw, ABI)[2]
+    assert mask & gen.INPUT_BITS["y_raw"] and not mask & gen.INPUT_BITS["codes"]
+    assert gen.manifest_input("y:batch[n,c]")["raw"] is True
+
+
+def test_w1_missing_y_per_fit_method():
+    # audit-p3-m-xcl X5: every FIT-op method taking y, its own name in Python's words
+    fit = {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:F32[n]"], "output": "self"}
+    ft = {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]", "y:F32[n]"],
+          "output": "F32[n,d]"}
+    e = full_est([param()], methods=[fit, ft],
+                 fit_missing_y="TypeError: Harmony.fit() missing 1 required positional argument: 'batch'")
+    e["_methods"] = [gen.method_words(m, ABI) for m in e["methods"]]
+    texts = gen.Texts()
+    text = "\n".join(gen.estimator_lines(0, e, texts, [], []))
+    assert "m0.missing_y = String(SCHEMA_TEXT_T_FIT_MISSING_Y)" in text
+    assert "m1.missing_y = String(SCHEMA_TEXT_T_FIT_TRANSFORM_MISSING_Y)" in text
+    assert texts.items["SCHEMA_TEXT_T_FIT_TRANSFORM_MISSING_Y"].startswith("TypeError: Harmony.fit_transform()")
+
+
+def test_w1_skips_and_fit_forms():
+    fit = {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]"], "output": "self"}
+    nested = param("estimator", type="estimator", value="estimator", default=None, required=True)
+    assert gen.skip_reason(full_est([nested], methods=[fit])) == "nested"
+    kernel = param("kernel", type="estimator", value="estimator|None", default=None, roles=["spec"])
+    assert gen.skip_reason(full_est([kernel], methods=[fit])) is None  # GPR keeps its generic case
+    assert gen.skip_reason(full_est([param()], methods=[])) == "own_smoke"
+    assert gen.skip_reason(full_est([param(required=True, default=None)], methods=[fit])) == "own_smoke"
+    y_only = {"name": "fit", "op": "FIT", "inputs": ["y:labels[n]"], "output": "self"}
+    assert gen.fit_cases(full_est([], methods=[y_only]))["fit_form"] == "y_only"
+    counts = {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,1]", "y:labels[m]"], "output": "self"}
+    assert gen.fit_cases(full_est([], methods=[counts]))["fit_form"] == "label_counts"
+    plain = gen.fit_cases(full_est([], methods=[{"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:F32[n]"],
+                                                  "output": "self"}], _devices=["gpu"]))
+    assert plain == {"fit_form": "xy", "gpu_only": True}
+
+
+def test_w1_manifest_protocol_and_version():
+    m = {"name": "__len__", "op": "SCORE", "inputs": [], "output": "I64"}
+    assert gen.manifest_method(m)["protocol"] == "len"
+    assert gen.package_version().count(".") == 2
+    assert gen.manifest_estimators([])["value_kinds"]["integers"] == 11
+    assert gen.manifest_estimators([])["inputs"]["sparse"] == 4096
 
 
 # ---- the repository's own schema (the deciding test: every file obeys rule zero and the generator's checks)

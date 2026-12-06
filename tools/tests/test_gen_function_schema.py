@@ -555,6 +555,57 @@ def test_f0_audit_keys_rule_zero(repo, what, change, want):
     assert any(want in x for x in found), found
 
 
+# ---- pass 3 wave 1 (lane W1C-GEN: F1 S1-S3, P3-F9 SN 5 / 7, audit-p3-f9 SN A, audit-new-signal SN 1)
+
+
+def test_w1_complementary_outputs_share_a_buffer(repo):
+    # lane P3-F1 S2: two outputs whose `when` are complementary on one int share their address and capacity int
+    f = wide()
+    f["outputs"] = [dict(f["outputs"][0]), dict(f["outputs"][1], pack={"address": 4}, capacity={"int": 6}),
+                    f["outputs"][2]]
+    ok, found = checked(f)
+    assert ok and found == [], found
+    same = wide()
+    same["outputs"] = [dict(same["outputs"][0]), dict(same["outputs"][1], pack={"address": 4},
+                                                      when={"int": 3, "equals": 0}), same["outputs"][2]]
+    assert any("both go to address word 4" in x for x in checked(same)[1])
+
+
+def test_w1_u8_and_json_outputs(repo):
+    # lane P3-F9 SN 5: U8 for an array / data output; "text": "json" carried to the manifest
+    f = good()
+    f["outputs"] = [f["outputs"][0], dict(f["outputs"][1], dtype="U8", text="json"), f["outputs"][2]]
+    ok, found = checked(f)
+    assert ok and found == [], found
+    assert fn.manifest_function(gen, f)["outputs"][1]["text"] == "json"
+    bad = good()
+    bad["outputs"] = [dict(bad["outputs"][0], dtype="U8"), dict(bad["outputs"][1], text="json"), bad["outputs"][2]]
+    found = checked(bad)[1]
+    assert any("U8 an array or data output's" in x for x in found) and any("text is json" in x for x in found)
+
+
+def test_w1_array_order_rank_and_mismatch(repo):
+    # audit-p3-f9 SN A3 (order F), P3-F9 SN 7 (rank_pack), P3-F1 S1 / S3 (mismatch_text, {got_shape})
+    f = good()
+    f["arrays"] = [dict(f["arrays"][0], shape_text="ValueError: {name} got shape {got_shape}"),
+                   dict(f["arrays"][1], order="F", rank_pack={"int": 2},
+                        mismatch_text={"n": "ValueError: {name} has {got} rows for {expected}"})]
+    f["arrays"][0].pop("dtype_pack")
+    f["arrays"][0]["dtypes"] = ["F64"]
+    ok, found = checked(f)
+    assert ok and found == [], found
+    layout = fn.layout_lines(gen, 0, f, ABI, gen.Texts())
+    assert "    a1.column_major = True" in layout and "    a1.rank_slot = 2" in layout
+    assert "    a1.mismatch_dims.append(0)" in layout
+    assert any(x.startswith("    a1.mismatch_texts.append(String(SCHEMA_TEXT_FN_METRICS_BETA_Y_PRED_MISMATCH_N")
+               for x in layout)
+    assert fn.manifest_function(gen, f)["arrays"][1]["order"] == "F"
+    bad = good()
+    bad["arrays"] = [bad["arrays"][0], dict(bad["arrays"][1], order="K", mismatch_text={"z": "x"})]
+    found = checked(bad)[1]
+    assert any("order is \"C\"" in x for x in found) and any("mismatch_text names 'z'" in x for x in found)
+
+
 def test_repository_function_schemas_load():
     # the repository's own core/schema/functions/*.json (none before the F lanes merge) and the lanes' cases
     estimators, functions, constants, digest = gen.load_all()

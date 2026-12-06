@@ -78,7 +78,10 @@ RUNTIME_NAMES = {"ArrayData", "ArrayRef", "Attribute", "Column", "ConstValue", "
                  "Value", "Vendor", "View", "Warning", "WarningCategory"}
 #: the methods every generated estimator struct has (a manifest method or attribute may not take one)
 STRUCT_RESERVED = {"builder", "digest", "warnings", "as_estimator", "as_estimator_mut", "into_estimator", "close",
-                   "devices", "modes", "save_state", "restore_state"}
+                   "devices", "modes", "save_state", "restore_state",
+                   # pass 3 wave 1 (W1C-GEN): the methods the new C entries give (reserved before the runtime adds them)
+                   "training_digest", "numeric_mode_used", "vendor_used", "save", "load", "clone", "attribute_shape",
+                   "result"}
 #: the methods every builder has
 BUILDER_RESERVED = {"set", "build"}
 #: the methods every function call builder has
@@ -1126,7 +1129,7 @@ def constants_text(manifest):
 #: the skip kinds whose estimator the C library refuses by name (C29); "spec" has no fit to replay; "no_refusal"
 #: is served (its cases replay without the parameter refusal)
 REFUSED_BY_NAME = ("c_pending", "unrouted")
-WHOLE_SKIPS = REFUSED_BY_NAME + ("spec",)
+WHOLE_SKIPS = REFUSED_BY_NAME + ("spec", "nested", "own_smoke")  # lanes E1a / W1C-GEN (gen_member_schema.py)
 
 
 def case_value(kind, value, cols, where):

@@ -150,7 +150,7 @@
         {"name": "clamped_", "block": "FAMILY+14", "row": 0, "shape": "[q]", "dtype": "I32", "note": "lane M-GP: the last predict_std call's clamp flags, kept by the member (`_query`); before one, Python's AttributeError", "doc": "Set by predict(X, return_std=True): a per-point flag marking variances that were clamped to zero."},
         {"name": "n_clamped_", "block": "FAMILY+15", "at": 0, "as": "I64", "shape": "scalar", "dtype": "F64", "note": "lane M-GP: the count beside clamped_", "doc": "Set by predict(X, return_std=True): how many variances were clamped to zero."},
         {"name": "kernel_", "c_pending": "AttributeError: mojolearn core C API: GaussianProcessRegressor.kernel_ is a kernel object, which no C attribute form carries yet (owed: a kernel specification state minted from the fitted table, handed back as a handle); its fitted values are the export blocks FAMILY+4 (node parameters) and FAMILY+5 (length scales), and theta_ / the optimizer's free values FAMILY+6 / FAMILY+7", "shape": "scalar", "dtype": "F64", "doc": "The fitted kernel."},
-        {"name": "input_copied_", "c_pending": "AttributeError: mojolearn core C API: GaussianProcessRegressor.input_copied_ is not served yet (owed: the C fit records whether the core's cast copied X, core/member_host_door.mojo `_fit_steps`, as a field of the state's record)", "shape": "scalar", "dtype": "F64", "doc": "Whether fit had to copy X to reach float32 C order."}
+        {"name": "input_copied_", "fit_copied": true, "shape": "scalar", "dtype": "U8", "doc": "Whether fit had to copy X to reach float32 C order."}
       ]
     },
     {
@@ -289,7 +289,7 @@
         {"name": "W_sr_", "block": "FAMILY+19", "row": 0, "shape": "[n]", "dtype": "F32", "doc": "The binary model's square root of W, two classes only."},
         {"name": "kernel_", "c_pending": "AttributeError: mojolearn core C API: GaussianProcessClassifier.kernel_ is a kernel object, which no C attribute form carries yet (owed: a kernel specification state minted from the fitted table, handed back as a handle); its values are the export blocks FAMILY+4 (node parameters) and FAMILY+5 (length scales)", "shape": "scalar", "dtype": "F64", "doc": "The fitted kernel (the kernel passed, as used)."},
         {"name": "estimators_", "c_pending": "AttributeError: mojolearn core C API: GaussianProcessClassifier.estimators_ is a list of binary Laplace models, which no C attribute form carries yet (owed: a list-of-states attribute); each binary fit's arrays are the export blocks FAMILY+1 (y_train_, one row per fit), FAMILY+2 (L_), FAMILY+9 (pi_), FAMILY+10 (W_sr_) and FAMILY+11 (log marginal likelihood, n_iter, nb)", "shape": "scalar", "dtype": "F64", "doc": "The binary Laplace models: one, or one per class past two."},
-        {"name": "input_copied_", "c_pending": "AttributeError: mojolearn core C API: GaussianProcessClassifier.input_copied_ is not served yet (owed: the C fit records whether the core's cast copied X, core/member_host_door.mojo `_fit_steps`, as a field of the state's record)", "shape": "scalar", "dtype": "F64", "doc": "Whether fit had to copy X to reach float32 C order."}
+        {"name": "input_copied_", "fit_copied": true, "shape": "scalar", "dtype": "U8", "doc": "Whether fit had to copy X to reach float32 C order."}
       ]
     }
   ],

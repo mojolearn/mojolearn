@@ -1509,10 +1509,15 @@ class _Estimator:
         return out
 
     def _read_text_classes(self):
-        """classes_ of a fit on TEXT labels, read once (its whole TEXT attribute) and kept for predict's mapping."""
+        """classes_ of a fit on TEXT labels, read once (its whole TEXT attribute) and kept for predict's mapping; only
+        for an estimator that HAS classes_ (lane W1C-GEN, audit-a2-r SN 2: HighlyVariableGenes takes text batches and
+        has no classes_, so the read would refuse its fit and its restore)."""
+        d = self.__dict__
+        if "classes_" not in getattr(type(self), "_ATTRIBUTE_NAMES", ("classes_",)):
+            d["_classes"] = None
+            return
         dtype, rows, cols, data = self._attribute_bytes(b"classes_")
         values = _as_language(_texts_of(data))
-        d = self.__dict__
         d["_classes"] = values
         d["classes_"] = values
         d["_cached"].append("classes_")

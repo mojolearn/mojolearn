@@ -38,6 +38,10 @@ differs or is missing, so the header cannot drift:
                            outputs, roles, scores, device_codes, mode_codes, classes_labels, abi_version) equals the
                            header define of its name, both ways (`manifest_problems`)
 
+    pass 3 wave 1 (lane W1C-GEN): MOJOLEARN_VALUE_INTEGERS / _TEXTS / _SIZE_FIT_OUTPUT == CAPI_* capi/capi_abi.mojo;
+                           MOJOLEARN_LAYOUT_SPARSE / MOJOLEARN_SPARSE_<N> == MEMBER_LAYOUT_SPARSE / MEMBER_SPARSE_<N>
+                           core/member_csr_input.mojo; REQUIRED_ENTRIES are declared
+
 and the functions: every `int64_t mojolearn_*(...)` the header declares is an `@export` function of
 capi/mojolearn_core_capi.mojo with the same name and the same argument count, and the library exports no
 `mojolearn_*` function the header does not declare.
@@ -65,7 +69,17 @@ SOURCES = {
     "rule": "core/member_route_rule.mojo",
     "numerics": "checks/numerics.mojo",
     "function": "core/function_call.mojo",
+    # pass 3 wave 1 (decision (g), wired by W1C-GEN): the sparse input's words (docs/plans/C_LIBRARY_SPARSE_INPUT.md)
+    "csr": "core/member_csr_input.mojo",
 }
+
+#: pass 3 wave 1 (W1C-GEN; ~/mojolearn-evidence/briefs-20261206/wiring-contracts.md): the C entries the generated
+#: adapters and their runtimes call beyond ABI 9's. The header must declare each and the library export each (the
+#: both-ways rule below catches a stray one; this catches one NOT YET ADDED, which an adapter would fail to load).
+REQUIRED_ENTRIES = ("mojolearn_core_version", "mojolearn_member_training_digest", "mojolearn_member_used",
+                    "mojolearn_model_save", "mojolearn_model_load", "mojolearn_model_format",
+                    "mojolearn_estimator_clone", "mojolearn_estimator_attribute_shape", "mojolearn_estimator_result",
+                    "mojolearn_estimator_get_param_items")
 
 DEFINE_RE = re.compile(r"^#define[ \t]+(MOJOLEARN_\w+)[ \t]+(-?\d+)[ \t]*$", re.M)
 COMPTIME_RE = re.compile(r"^comptime[ \t]+(\w+)[ \t]*=[ \t]*(-?\d+)\b", re.M)
@@ -105,7 +119,14 @@ def mojo_name(define):
              "MOJOLEARN_FUNCTION_SIZE_WORDS": ("capi", "CAPI_FUNCTION_SIZE_WORDS"),
              "MOJOLEARN_OUTPUT_KIND_SCALAR": ("function", "FUNCTION_OUTPUT_SCALAR"),
              "MOJOLEARN_OUTPUT_KIND_ARRAY": ("function", "FUNCTION_OUTPUT_ARRAY"),
-             "MOJOLEARN_OUTPUT_KIND_DATA": ("function", "FUNCTION_OUTPUT_DATA")}
+             "MOJOLEARN_OUTPUT_KIND_DATA": ("function", "FUNCTION_OUTPUT_DATA"),
+             # pass 3 wave 1 (W1C-CAPI's words, wired by W1C-GEN): the integer-array and text-array value kinds
+             # (decision (c): wire kinds the core never stores as a kind), the fit-output sizing flag (decision (e)),
+             # the sparse input's layout bit (decision (g))
+             "MOJOLEARN_VALUE_INTEGERS": ("capi", "CAPI_VALUE_INTEGERS"),
+             "MOJOLEARN_VALUE_TEXTS": ("capi", "CAPI_VALUE_TEXTS"),
+             "MOJOLEARN_SIZE_FIT_OUTPUT": ("capi", "CAPI_SIZE_FIT_OUTPUT"),
+             "MOJOLEARN_LAYOUT_SPARSE": ("csr", "MEMBER_LAYOUT_SPARSE")}
     if define in named:
         return named[define]
     for prefix, key, target in (("MOJOLEARN_VENDOR_", "device", "VENDOR_"),("MOJOLEARN_FAMILY_", "families", "MEMBER_FAMILY_"),
@@ -123,6 +144,7 @@ def mojo_name(define):
                                 ("MOJOLEARN_STAGE_", "schema", "SCHEMA_STAGE_"),
                                 ("MOJOLEARN_SCORE_", "schema", "SCHEMA_SCORE_"),
                                 ("MOJOLEARN_LAYOUT_", "door", "MEMBER_LAYOUT_"),
+                                ("MOJOLEARN_SPARSE_", "csr", "MEMBER_SPARSE_"),
                                 ("MOJOLEARN_CLASSES_", "labels", "MEMBER_CLASSES_")):
         if define.startswith(prefix):
             return key, target + define[len(prefix):]
@@ -275,6 +297,9 @@ def main():
                                                                           exports[name]))
     for name in sorted(set(exports) - set(protos)) if texts["library"] is not None else ():
         problems.append("%s exports %s, which %s does not declare" % (LIBRARY, name, HEADER))
+    for name in REQUIRED_ENTRIES:
+        if name not in protos:
+            problems.append("%s does not declare %s (pass 3 wave 1: the adapters call it)" % (HEADER, name))
     for p in problems:
         print(p)
     print("check_capi_header: %d defines, %d functions, %d problems" % (len(defines), len(protos), len(problems)))

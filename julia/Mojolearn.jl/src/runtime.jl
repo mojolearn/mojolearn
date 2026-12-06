@@ -959,8 +959,11 @@ function _fit!(m::Estimator, s::_Method, X, y, w, kwargs)
     end
     if s.op != _OP_PARTIAL_FIT || ya.data !== nothing
         m.label_dtype, m.y_matrix = label_dtype, y_matrix
-        # classes_ of a fit on text labels, read ONCE here: every predict maps its class indices through it
-        m.text_classes = label_dtype == _DTYPE_TEXT ? Vector{String}(attribute(m, "classes_")) : nothing
+        # classes_ of a fit on text labels, read ONCE here: every predict maps its class indices through it; only for
+        # an estimator that HAS classes_ (lane W1C-GEN, audit-a2-r SN 1: HighlyVariableGenes takes text batches and
+        # has no classes_, so the read would refuse its fit)
+        m.text_classes = label_dtype == _DTYPE_TEXT && haskey(_attributes(typeof(m)), "classes_") ?
+                         Vector{String}(attribute(m, "classes_")) : nothing
     end
     m.fitted = true
     _has(m.mask, _CAN_NOTICES) && _warn_notices(m)
