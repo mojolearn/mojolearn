@@ -8,6 +8,15 @@ forest entry publication). The RUN is the shared forest member RUN
 route slot it reads, `route.entry` = the image's forest entry); this file
 holds only the family's store and its publication. Kind 0 is the
 classifier, kind 1 the regressor.
+
+SPLITTER='RANDOM' (lane M-TREES, pass 3): a tree made by name on the C path
+with splitter='random' hands NEW words in the ExtraTrees layout (word 1 = 1:
+its inner one-tree ExtraTrees estimator's, core/tree_schema.mojo); the shared
+RUN fits and predicts such a state on the route's `second`, the ExtraTrees
+image's forest entry (core/forest_member_run.mojo `_route_entry`,
+core/member_route_rows_fam2c.mojo `tree_route_row`). The Python door still
+fits its own inner ExtraTrees estimator on the ExtraTrees member (its routes
+carry no second), so its words never take that form.
 """
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from core.forest_member_run import fm_member, fm_store_address

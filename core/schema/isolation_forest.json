@@ -381,6 +381,14 @@
           "shape": "scalar",
           "dtype": "I64",
           "doc": "Number of features seen in `fit`."
+        },
+        {
+          "name": "fit_loop_",
+          "block": "FAMILY+6",
+          "shape": "[2]",
+          "dtype": "F64",
+          "note": "lane M-TREES: the member's (iterations, milliseconds) view of its fit words (isolation_forest/isolation_forest_member.mojo `_B_FIT_LOOP_MS`), the Python door's tuple (bindings/member_isolation_forest_boundary_door.mojo:612 `forest_fit_loop_store`); refused as the missing attribute when the fit recorded no loop.",
+          "doc": "The number of trees the last fit's loop built and the time in milliseconds the loop took."
         }
       ]
     }

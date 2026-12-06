@@ -77,6 +77,7 @@ bookkeeping.
 from std.memory import unsafe_memcpy
 from std.sys.info import size_of
 from core.entry_table import EntryRef, entry_ref_unresolved
+from core.fit_loop_clock import FitLoop
 from core.iforest_entry import (
     IFForestRunRequest, IFForestSpans, IFRunRequest, IF_CAP_RESIDENT, IF_CAP_SCORES_F64, IF_CAP_SLOT_X, IF_CAP_FIT_SLOT_X, IF_EXPORT_INFO,
     if_entry_caps, if_entry_export, if_entry_forest_run, if_entry_release, if_entry_run,
@@ -124,6 +125,8 @@ comptime _B_THRESHOLD = MEMBER_BLOCK_FAMILY + 2
 comptime _B_LEFT = MEMBER_BLOCK_FAMILY + 3
 comptime _B_RIGHT = MEMBER_BLOCK_FAMILY + 4
 comptime _B_FIT_WORDS = MEMBER_BLOCK_FAMILY + 5
+#: `fit_loop_` (lane M-TREES, pass 3), float64 1 x 2 [iterations, milliseconds], by name only (`_export`)
+comptime _B_FIT_LOOP_MS = MEMBER_BLOCK_FAMILY + 6
 comptime IF_FLAG_BORROW = 140737488355328   # 2^47
 """THE BORROWED FOREST (family-local call.flags bit of MEMBER_OP_IMPORT; lane R2-TREE, wave 7, SAVE finding F2):
 each of the five forest blocks is recorded by address and count after the same dense-row check a copy makes,
@@ -831,11 +834,20 @@ def _export(slot: MutPointer[IsolationForestMemberSlot, MutUntrackedOrigin],
     if (call[].flags & MEMBER_EXPORT_OWN) != 0:
         _own(slot)
         return
-    if call[].block == _B_FIT_WORDS and (call[].flags & MEMBER_BLOCK_BY_INDEX) == 0:
-        # THE FIT WORDS, by name: the slot's scalars, no forest read-out.
+    if (call[].block == _B_FIT_WORDS or call[].block == _B_FIT_LOOP_MS) and (call[].flags & MEMBER_BLOCK_BY_INDEX) == 0:
+        # THE FIT WORDS, by name: the slot's scalars, no forest read-out. Words 5 and 6 (lane M-TREES, pass 3) are
+        # `fit_loop_` as the Python door's tuple, (iterations, milliseconds) (bindings/forest_fit_loop_pack.mojo, the
+        # same `FitLoop.milliseconds`), the `_B_FIT_LOOP_MS` view; the FIT WORDS view is the first five, as before.
+        var milliseconds = FitLoop(slot[].loop[0], slot[].loop[1], True).milliseconds()
         slot[].fit_words = [slot[].offset, Float64(slot[].max_samples), Float64(slot[].n_features),
-                            Float64(slot[].loop[0]), Float64(slot[].loop[1])]
-        call[].dst = MemberMatrix(Int(slot[].fit_words.unsafe_ptr()), 1, 5, MEMBER_F64)
+                            Float64(slot[].loop[0]), Float64(slot[].loop[1]), Float64(slot[].loop[0]), milliseconds]
+        if call[].block == _B_FIT_LOOP_MS:
+            if slot[].loop[0] < 0:
+                # the Python door removes `fit_loop_` when the fit recorded no loop (an imported state has none)
+                raise Error("AttributeError: 'IsolationForest' object has no attribute 'fit_loop_'")
+            call[].dst = MemberMatrix(Int(slot[].fit_words.unsafe_ptr()) + 5 * 8, 1, 2, MEMBER_F64)
+        else:
+            call[].dst = MemberMatrix(Int(slot[].fit_words.unsafe_ptr()), 1, 5, MEMBER_F64)
         call[].out_cols = _BLOCKS
         return
     if not slot[].imported:

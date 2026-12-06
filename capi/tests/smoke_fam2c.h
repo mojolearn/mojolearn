@@ -10,7 +10,8 @@
  * row / 6), every method called, every attribute read, one refusal with its exact text, and the fitted digest printed
  * on an identical library (two equal fits give one digest). Expectations are properties or the Python behaviour
  * (file:line beside each), never invented numbers:
- *   DecisionTreeClassifier(max_depth=3)            splitter='random' refused (core/schema/tree.json c_refused)
+ *   DecisionTreeClassifier(max_depth=3)            max_leaf_nodes with splitter='best' (tree.json unread_text; lane
+ *                                                  M-TREES: splitter='random' is served, capi/tests/smoke_p3trees.h)
  *   DecisionTreeRegressor(max_depth=4)             criterion='poisson' on a negative y (core/forest_config_run.mojo
  *                                                  `forest_target_check`, the RandomForest words)
  *   ExtraTreesClassifier(n_estimators=5, random_state=0)   criterion='mse' (core/schema/extra_trees.json enum_text)
@@ -216,19 +217,21 @@ static void fam2c_tree_cases(void) {
         fam2c_classifier(MOJOLEARN_EST_DECISIONTREECLASSIFIER, 1, k, kk, nn, ii, NULL, 1, 0, a);
         fam2c_classifier(MOJOLEARN_EST_DECISIONTREECLASSIFIER, 1, k, kk, nn, ii, NULL, 1, 0, b);
         fam2c_same(MOJOLEARN_EST_DECISIONTREECLASSIFIER, a, b);
-        /* splitter='random': the Tree member grows best-split trees (core/schema/tree.json c_refused, stage fit_xy) */
-        const char *rk[1] = {"splitter"};
-        int64_t rkk[1] = {MOJOLEARN_VALUE_TEXT};
+        /* max_leaf_nodes with splitter='best' (lane M-TREES: splitter='random' is served since pass 3, its cases are
+           capi/tests/smoke_p3trees.h): refused by name at fit_xy, bindings/trees_public_forest_door.mojo:422-424
+           `_rf_arguments` (core/schema/tree.json max_leaf_nodes unread_text) */
+        const char *rk[1] = {"max_leaf_nodes"};
+        int64_t rkk[1] = {MOJOLEARN_VALUE_INT};
         double rnn[1] = {0};
-        const char *rt[1] = {"random"};
-        OK(mojolearn_estimator_new_named(MOJOLEARN_EST_DECISIONTREECLASSIFIER, 1, rk, rkk, rnn, NULL, rt, NULL, &family,
+        int64_t rii[1] = {4};
+        OK(mojolearn_estimator_new_named(MOJOLEARN_EST_DECISIONTREECLASSIFIER, 1, rk, rkk, rnn, rii, NULL, NULL, &family,
                                          &state));
         if (state) {
             REFUSED(fam2c_fit(family, state, labels, MOJOLEARN_DTYPE_F64, MOJOLEARN_CLASSES_LABELS),
-                    "DecisionTreeClassifier(splitter='random').fit");
-            EXPECT_TEXT("NotImplementedError: mojolearn core C API: splitter='random' is not supported yet (a "
-                        "splitter='random' tree fits on the ExtraTrees member; the Tree member grows splitter='best' "
-                        "trees)");
+                    "DecisionTreeClassifier(max_leaf_nodes=4).fit");
+            EXPECT_TEXT("NotImplementedError: max_leaf_nodes with splitter='best' is not implemented: best-first growth "
+                        "exists on the random splitter's builder (extratrees/, DEVIATIONS 466-469); pass "
+                        "splitter='random'. Refused by name rather than accepted and ignored.");
             OK(mojolearn_member_free(family, state));
         }
     }
