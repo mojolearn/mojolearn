@@ -139,13 +139,32 @@ def _family_union(mut plan: MemberPlan) raises:
     plan.member.capabilities = member_call(plan.member, MEMBER_OP_CAPABILITIES, probe)
 
 
+def _own_meta_clone(mut nested: MetaNested) raises:
+    """THE OWNED CLONES: a nested META's plan store entry (and every entry it names) deep-copied for this META
+    (core/ensemble_member.mojo `meta_plan_clone`); the nested plan names the copy, which `nested.owned` holds until
+    the META's entry adopts it. An IterativeImputer plan names no entry. Once per nested META per construction."""
+    if nested.plan.family != MEMBER_FAMILY_ENSEMBLE:
+        return
+    if len(nested.plan.params) != META_PARAM_COUNT:
+        raise Error("member ABI: a meta member takes six parameters (kind, plan, soft or passthrough, folds, "
+            + "worker bound, reserved)")
+    if Int(nested.plan.params[0]) == META_ITERIMP:
+        return
+    var copy = meta_plan_clone(Int(nested.plan.params[1]))
+    nested.plan.params[1] = Float64(copy)
+    nested.owned.append(copy)
+
+
 def meta_nested_of_plan(var plan: MemberPlan) raises -> MetaNested:
     """A nested plan built in core (its family, kind, member, route and NEW words already set): its family's
     capability union and its kind-exact mask, each asked once (`member_kind_capabilities` mints, asks and frees one
-    state, as the Python admission does)."""
+    state, as the Python admission does); a nested META plan's entry cloned as for a handle (`_own_meta_clone`), so
+    the caller may release its own plan at once."""
     _family_union(plan)
     var mask = member_kind_capabilities(plan)
-    return MetaNested(plan^, mask)
+    var nested = MetaNested(plan^, mask)
+    _own_meta_clone(nested)
+    return nested^
 
 
 def meta_nested_of_handle(handle: Int) raises -> MetaNested:
@@ -185,15 +204,7 @@ def meta_nested_of_state(entry: MemberStatePtr) raises -> MetaNested:
     nested.name = entry[].record.name.copy()
     nested.keys = entry[].record.keys.copy()
     nested.values = entry[].record.values.copy()
-    if family == MEMBER_FAMILY_ENSEMBLE:
-        if len(nested.plan.params) != META_PARAM_COUNT:
-            raise Error("member ABI: a meta member takes six parameters (kind, plan, soft or passthrough, folds, "
-                + "worker bound, reserved)")
-        if Int(nested.plan.params[0]) != META_ITERIMP:
-            # THE OWNED CLONES: the nested META's plan entry (and every entry it names) copied for this META
-            var copy = meta_plan_clone(Int(nested.plan.params[1]))
-            nested.plan.params[1] = Float64(copy)
-            nested.owned.append(copy)
+    _own_meta_clone(nested)
     return nested^
 
 
