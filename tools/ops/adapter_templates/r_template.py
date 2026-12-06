@@ -63,7 +63,9 @@ RUNTIME_EXPORTS = ["fit", "fit_predict", "fit_transform", "predict_proba", "inve
                    # ABI 10 (lane A3-R): partial_fit, the training digest, what a model runs on, the parameters as the
                    # core holds them, set_params, model files (R/model.R)
                    "partial_fit", "training_digest", "numeric_mode_used", "vendor_used", "get_params", "set_params",
-                   "save_model", "load_model", "model_format"]
+                   "save_model", "load_model", "model_format",
+                   # ABI 11 (lane W2-GEN): the manifest's package version
+                   "mojolearn_version"]
 S3 = [("fit", "mojolearn_model"), ("fit_predict", "mojolearn_model"), ("fit_transform", "mojolearn_model"),
       ("predict", "mojolearn_model"), ("transform", "mojolearn_model"), ("inverse_transform", "mojolearn_model"),
       ("predict_proba", "mojolearn_model"), ("score", "mojolearn_model"), ("partial_fit", "mojolearn_model"),
@@ -76,11 +78,19 @@ RUNTIME_METHODS = {"fit", "fit_predict", "fit_transform", "predict", "transform"
 # any other base R name of R_BASE_NAMES as name + "_model": `r_method`).
 R_METHOD_NAMES = {"sample": "sample_model", "solve": "solve_model", "search": "search_index"}
 # R's idiom for Python's protocol methods (the manifest's "protocol"; W1C-GEN section 3 (5)): len -> length(x),
-# iter -> as.list(x), getitem -> x[[i]] (R counts from 1: R/model.R `.ml_getitem`), registered for the class only.
-R_PROTOCOL = {"len": "length", "iter": "as.list", "getitem": "[["}
+# iter -> as.list(x), getitem -> x[[i]] (R counts from 1: R/model.R `.ml_getitem`), call -> x$call(...) (lane W2-GEN:
+# Python's __call__; R/model.R `.ml_dollar`), registered for the class only.
+R_PROTOCOL = {"len": "length", "iter": "as.list", "getitem": "[[", "call": "$"}
 # The inputs the R runtime passes (lane A3-R): X (none, a matrix, a sparse matrix or a rank-3 array), y (labels,
-# targets or raw), sample_weight, and partial_fit's classes (as its keyword).
-R_INPUTS = {"X", "y", "sample_weight", "classes"}
+# targets or raw), sample_weight, and (lane W2-GEN, offer.KEYWORD_INPUTS) exog, lengths and classes as array-valued
+# keywords of the call (R/model.R `.ml_values`: ARRAY / INTEGERS / TEXTS under the input's name).
+R_INPUTS = {"X", "y", "sample_weight"} | offer.KEYWORD_INPUTS
+# The value forms of the KEYWORD_INPUTS (R/model.R `.ml_values` reads a keyword by these words).
+KEYWORD_INPUT_TYPES = {"exog": "array", "lengths": "integers|array", "classes": "array|list"}
+# The function array dtypes R holds (lane W2-GEN, feature 10): an R double / integer / logical / character vector or
+# array, an R complex vector (C64 / C128), a raw vector (U8); I8 and U32 travel as R integers tagged with their dtype
+# (R/model.R `.ml_function_array`). BF16 has no R form.
+R_CASE_DTYPES = {"F32", "F64", "I32", "I64", "TEXT", "C64", "C128", "U8", "I8", "U32"}
 # The manifest's "default_number" (C7: a default JSON cannot hold) as R writes it.
 R_NUMBERS = {"inf": "Inf", "-inf": "-Inf", "nan": "NaN"}
 
@@ -163,7 +173,24 @@ def forward(params):
 
 
 def has_dots(params):
-    return any(p["keyword_only"] for p in params)
+    return any(p.get("keyword_only") for p in params)
+
+
+def estimator_dots(e):
+    """A constructor takes `...`: keyword-only parameters follow it, or (the manifest's "kwargs": true, a
+    GradientBoosting's alias names) Python's **kwargs pass through it to the core by name."""
+    return has_dots(e["params"]) or bool(e.get("kwargs"))
+
+
+def constructor_formals(e):
+    """The constructor's formals: `signature`, with `...` where only "kwargs" asks for it, and the data first where
+    the constructor takes it (the manifest's "construct_input": "data": WaveletPacket(data, ...))."""
+    text = signature(e["params"])
+    if e.get("kwargs") and not has_dots(e["params"]):
+        text = ", ".join([t for t in [text] if t] + ["..."])
+    if e.get("construct_input") == "data":
+        text = ", ".join(["data"] + [t for t in [text] if t])
+    return text
 
 
 def column_doc(e, p):
@@ -191,15 +218,28 @@ def constructor(e):
     out = ["#' %s" % doc_line(e["doc"]), "#'"]
     for p in e["params"]:
         out.append("#' @param %s %s (%s)" % (p["name"], param_doc(e, p), default_doc(p)))
-    if has_dots(e["params"]):
+    if estimator_dots(e):
         out.append("#' @param ... nothing positional: the parameters after it are given by name (Python's keyword-only"
-                   " ones); a misspelled name is refused by the core in Python's words.")
-    out.append("#' @return an unfitted model; `fit()` returns the fitted one.")
-    out.append("%s <- function(%s) {" % (name, signature(e["params"])))
+                   " ones%s); a misspelled name is refused by the core in Python's words." % (
+                       ", and its other keyword names" if e.get("kwargs") else ""))
+    data = e.get("construct_input") == "data"
+    if data:
+        out.append("#' @param data the data the model is made from (Python's constructor takes it and decomposes at"
+                   " once): a matrix, or a vector for one signal (one row).")
+    out.append("#' @return %s" % ("the model, made from `data` (no fit() to call)." if data else
+                                  "an unfitted model; `fit()` returns the fitted one."))
+    out.append("%s <- function(%s) {" % (name, constructor_formals(e)))
     extra = ""
-    if has_dots(e["params"]):
-        extra = ", .ml_extra(%s, %dL, ...)" % (json.dumps(name), sum(1 for p in e["params"] if not p["keyword_only"]))
-    out.append("  .ml_model(%s, c(list(%s)%s))" % (json.dumps(e["name"]), forward(e["params"]), extra))
+    if estimator_dots(e):
+        extra = ", .ml_extra(%s, %dL, ...)" % (json.dumps(name),
+                                               sum(1 for p in e["params"] if not p.get("keyword_only")))
+    made = ".ml_model(%s, c(list(%s)%s))" % (json.dumps(e["name"]), forward(e["params"]), extra)
+    if data:
+        # lane W2-GEN (feature 16, construct_input "data"): the C form takes the data as fit's X (a 1-D signal is X
+        # of one row), so the constructor fits at once (R/model.R `.ml_construct_data`)
+        out.append("  .ml_construct_data(%s, data)" % made)
+    else:
+        out.append("  %s" % made)
     out.append("}")
     return "\n".join(out)
 
@@ -210,15 +250,79 @@ def method_data(m):
     # a protocol method's Python name (__len__) is no syntactic R name: written quoted
     name = json.dumps(m["name"]) if m["name"].startswith("_") else m["name"]
     text = "%s = list(output = %s, shape = %s" % (name, json.dumps(m["output"]["form"]), literal(m["output"]["shape"]))
-    if any(i["name"] == "y" and i["shape"].endswith(",t]") for i in m["inputs"]):
+    if any(i["name"] == "y" and (i.get("shape") or "").endswith(",t]") for i in m["inputs"]):
         text += ", y_targets = TRUE"  # y may be a matrix, one column per target (R/model.R `.check_targets`)
     # (lane A2-R: no `y_optional` any more: a missing y always reaches the core, which refuses a required one in
     # Python's words and fits without an optional one; MOJOLEARN_INPUT_Y_OPTIONAL, ABI 9 amended)
-    if m.get("params"):
-        text += ", params = c(%s)" % ", ".join("%s = %s" % (q["name"], json.dumps(q["value"])) for q in m["params"])
+    # the keywords' value types, with the array-valued inputs (lane W2-GEN, offer.KEYWORD_INPUTS: exog, lengths,
+    # classes travel as named values under the input's name)
+    types = [(q["name"], q.get("value", "")) for q in m.get("params") or []]
+    types += [(i["name"], KEYWORD_INPUT_TYPES[i["name"]]) for i in m["inputs"]
+              if i["name"] in offer.KEYWORD_INPUTS and i["name"] not in {n for n, _ in types}]
+    if types:
+        text += ", params = c(%s)" % ", ".join("%s = %s" % (json.dumps(n) if not _r_symbol(n) else n,
+                                                            json.dumps(v)) for n, v in types)
     if m.get("query") is not None:
         text += ", query = %dL" % m["query"]  # the core's query word (C24); the glue reads it from the core too
+    # lane W2-GEN (features 2, 3): the call form R takes (R/model.R `.ml_call_named`): "result" (every output kept in
+    # a RESULT: n_dst 0), "names" (op NAMES: the RESULT's TEXT field "names"); the outputs' order (Python's tuple)
+    form = r_call(m)
+    if form:
+        text += ", call = %s" % json.dumps(form)
+        outs = [o["name"] for o in m.get("outputs") or []]
+        if len(outs) > 1:
+            text += ", outputs = c(%s)" % ", ".join(json.dumps(n) for n in outs)
+    if m.get("nested_result") == "__":
+        text += ", nested = TRUE"  # a field "a__b" is result$a$b (R/model.R `.ml_nest`)
+    ro = m.get("result_object")
+    if isinstance(ro, dict) and ro.get("attributes"):
+        # feature 6: the method returns an object of those attribute reads (STL fit's DecomposeResult)
+        text += ", result_object = c(%s), result_class = %s" % (
+            ", ".join(json.dumps(a) for a in ro["attributes"]), json.dumps(ro.get("class", "")))
+    pos = [q["name"] for q in m.get("params") or [] if q.get("positions")]
+    if pos:
+        text += ", position_params = c(%s)" % ", ".join(json.dumps(n) for n in pos)
     return text + ")"
+
+
+def _r_symbol(name):
+    """True when `name` is an R name usable unquoted as a c() element name."""
+    return bool(re.match(r"^[A-Za-z][A-Za-z0-9._]*$", name)) and name not in R_RESERVED
+
+
+#: R's reserved words (?Reserved): never an unquoted element name
+R_RESERVED = {"if", "else", "repeat", "while", "function", "for", "next", "break", "TRUE", "FALSE", "NULL", "Inf",
+              "NaN", "NA", "NA_integer_", "NA_real_", "NA_character_", "NA_complex_", "in"}
+
+
+def r_key(name):
+    """An element name of c() / list(): as it is where R reads it unquoted, else quoted (an output "_x")."""
+    return name if _r_symbol(name) else json.dumps(name)
+
+
+def safe_call_form(m):
+    """offer.call_form, or the manifest's own output form for a method the rule cannot read (never a raise)."""
+    try:
+        return offer.call_form(m)
+    except (KeyError, TypeError, AttributeError):
+        return (m.get("output") or {}).get("form")
+
+
+def r_call(m):
+    """The call form R routes the method by (R/model.R `.ml_call_named`, `.ml_fit`): "names" (op NAMES), "result"
+    (offer.call_form: several, data-sized, X-less or keyword-sized outputs, every one read from a RESULT), or None (the
+    form the core's method answer gives: a sized rows dst, a scalar, a fit). A FIT method keeps the fit path unless it
+    gives several or data-sized outputs (a label transformer's fit_transform without X stays sized by y's rows)."""
+    form = safe_call_form(m)
+    if form == "names":
+        return "names"
+    if form != "result":
+        return None
+    if m.get("op") in ("FIT", "PARTIAL_FIT"):
+        outs = m.get("outputs") or []
+        several = len(outs) > 1 or any(o.get("kind") == "data" for o in outs)
+        return "result" if several or (m.get("output") or {}).get("form") == "result" else None
+    return "result"
 
 
 def r_method_reason(m):
@@ -238,32 +342,23 @@ def r_method_reason(m):
     other = [n for n in names if n not in R_INPUTS]
     if other:
         return "takes %s: the R runtime has no form for it yet" % ", ".join(other)
-    if "classes" in names and m["op"] != "PARTIAL_FIT":
-        return "takes classes outside partial_fit: the R runtime passes classes as partial_fit's keyword only"
     x = next((i for i in m["inputs"] if i["name"] == "X"), None)
-    if x is not None and x["shape"] and x["shape"].count(",") not in (1, 2):
+    if x is not None and x.get("shape") and x["shape"].count(",") not in (1, 2):
         return "takes X of shape %s: the R runtime passes a matrix or a rank-3 array" % x["shape"]
-    form = m["output"]["form"]
-    outputs = m.get("outputs", [])
+    form = (m.get("output") or {}).get("form")
     if form == "self":
-        if m["op"] in ("FIT", "PARTIAL_FIT"):
+        if m.get("op") in ("FIT", "PARTIAL_FIT"):
             return None
         return "an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)"
-    if form in ("result", "scalar"):
+    if form in ("result", "scalar") or r_call(m) is not None:
+        # lane W2-GEN: several, data-sized, X-less and keyword-sized outputs come back in a RESULT (n_dst 0), op NAMES
+        # as its "names" field
         return None
     if form != "rows":
         return "output form %s: the R runtime has no form for it" % form
-    if x is None and "y" not in names:
-        # (a method without X that takes y, a label transformer's transform, is sized by y's rows)
-        return ("outputs of rows without X or y: the core sizes no output of a method without them "
+    if x is None and "y" not in names and m.get("op") in ("FIT", "PARTIAL_FIT"):
+        return ("a fit output of rows without X or y: the core sizes no fit output of a method without them "
                 "(mojolearn_member_outputs)")
-    if any(o.get("kind") == "data" for o in outputs):
-        return "a data-sized output of rows (%s): no RESULT holds it" % ", ".join(o["name"] for o in outputs)
-    if len(outputs) > 2:
-        return "gives %s: mojolearn_member_call_named writes two outputs at most" % ", ".join(o["name"] for o in outputs)
-    if len(outputs) == 2 and outputs[0].get("shape") != outputs[1].get("shape"):
-        return ("gives %s of different shapes: the core sizes the first output only (mojolearn_member_outputs)"
-                % ", ".join(o["name"] for o in outputs))
     return None
 
 
@@ -321,6 +416,9 @@ def protocol_text(e):
             out.append("length.%s <- function(x) as.integer(.ml_apply(x, %s, NULL))" % (cls, json.dumps(name)))
         elif generic == "as.list":
             out.append("as.list.%s <- function(x, ...) .ml_apply(x, %s, NULL)" % (cls, json.dumps(name)))
+        elif generic == "$":
+            # Python's __call__ (protocol "call"): x$call(...) calls it; every other name is the model's own field
+            out.append("`$.%s` <- function(x, name) .ml_dollar(x, name, %s)" % (cls, json.dumps(name)))
         else:
             out.append("`[[.%s` <- function(x, i, ...) .ml_getitem(x, %s, %s, i)" % (cls, json.dumps(name),
                                                                                     json.dumps(first or "ind")))
@@ -329,26 +427,50 @@ def protocol_text(e):
 
 
 def extra_methods(estimators):
-    """The offered method names the runtime has no generic for, in first-seen order: {python name: inputs}."""
+    """The offered method PUBLIC names (offer.public_name: MCMC's fit is Python's `run`) the runtime has no generic
+    for, in first-seen order: {public name: method}. A fit whose public name is not "fit" gets its own generic, which
+    fits (`generic_text`)."""
     found = {}
     for e in estimators:
         for m in e["offered_methods"]:
-            if m["name"] not in RUNTIME_METHODS and m["name"] not in found and m.get("protocol") not in R_PROTOCOL:
-                found[m["name"]] = m
+            name = offer.public_name(m)
+            if name not in RUNTIME_METHODS and name not in found and m.get("protocol") not in R_PROTOCOL:
+                found[name] = m
     return found
 
 
-def generic_text(name, m):
-    """A generated generic and its mojolearn_model method: the fitted model's method by its Python name (the core
-    resolves the operation, its query word and its output; R/model.R `.ml_apply`)."""
+def public_names(e):
+    """{public name: C name} of the estimator's offered methods whose names differ (R/model.R `.ml_public`)."""
+    return {offer.public_name(m): m["name"] for m in e["offered_methods"] if offer.public_name(m) != m["name"]}
+
+
+def generic_text(name, m, mapped=False):
+    """A generated generic and its mojolearn_model method: the fitted model's method by its public name (the core
+    resolves the operation, its query word and its output; R/model.R `.ml_apply`). `mapped`: some estimator's method
+    of this public name has another C name, read through `.ml_public` (one lookup per call, only for such names). A fit
+    under another public name (MCMC's run) fits, as fit() does."""
+    target = ".ml_public(model, %s)" % json.dumps(name) if mapped else json.dumps(m["name"])
     # one formal list for every estimator's method of this name: X NULL for a method without X (get_depth, sample),
     # y where the core's method takes it, the method's keywords by name in `...` (lane A3-R: kneighbors' n_neighbors,
-    # get_feature_names_out's input_features, a splitter's groups), checked by the core in Python's words
+    # get_feature_names_out's input_features, a splitter's groups), checked by the core in Python's words. Python's
+    # positional keywords (manifest "python_positional") are given by name here: R's `...` is matched by name
     r = r_method(name)
+    if m.get("op") in ("FIT", "PARTIAL_FIT") and m["name"] in ("fit", "partial_fit"):
+        body = ("{\n  method <- %s\n  .ml_fitted(.ml_fit(model, method, X, y, sample_weight, ...%s), method)\n}"
+                % (target, "" if m["name"] == "fit" else ", .partial = TRUE"))
+        return ["#' %s: fit a model (the Python method `%s`)" % (r, name),
+                "%s <- function(model, ...) UseMethod(%s)" % (r, json.dumps(r)), "",
+                "%s.mojolearn_model <- function(model, X = NULL, y = NULL, sample_weight = NULL, ...) %s" % (r, body),
+                ""]
     return ["#' %s of a fitted model (the Python method `%s`)" % (r, name),
             "%s <- function(model, ...) UseMethod(%s)" % (r, json.dumps(r)), "",
-            "%s.mojolearn_model <- function(model, X = NULL, y = NULL, ...) .ml_apply(model, %s, X, y, keywords = list(...))"
-            % (r, json.dumps(name)), ""]
+            "%s.mojolearn_model <- function(model, X = NULL, y = NULL, ...) "
+            ".ml_apply(model, %s, X, y, keywords = list(...))" % (r, target), ""]
+
+
+def mapped_names(estimators):
+    """The public names some offered estimator gives a method of another C name (`generic_text`'s `mapped`)."""
+    return {p for e in estimators for p in public_names(e)}
 
 
 def estimator_data(e):
@@ -384,6 +506,25 @@ def attribute_forms(e):
     positions = positions_of(e)
     if positions:
         out += ",\n    positions = c(%s)" % ", ".join(json.dumps(n) for n in positions)
+    # lane W2-GEN (feature 11): the attributes that are always Python's None ("none": true): NULL, no C read
+    nones = [a["name"] for a in e["attributes"] if a.get("none")]
+    if nones:
+        out += ",\n    nones = c(%s)" % ", ".join(json.dumps(n) for n in nones)
+    # the "compose" attributes (Python's monitor_ object): an R list of its attribute reads and parameter values
+    composes = [(a["name"], a["compose"]) for a in e["attributes"] if isinstance(a.get("compose"), dict)]
+    if composes:
+        out += ",\n    composes = list(%s)" % ", ".join(
+            "%s = list(fields = c(%s), params = c(%s))" % (
+                json.dumps(n), ", ".join("%s = %s" % (json.dumps(k), json.dumps(v))
+                                         for k, v in (c.get("fields") or {}).items()),
+                ", ".join("%s = %s" % (json.dumps(k), json.dumps(v)) for k, v in (c.get("params") or {}).items()))
+            for n, c in composes)
+    # feature 5: model files only where the core serves them (the manifest's "model_file"; absent: as before)
+    if "model_file" in e:
+        out += ",\n    model_file = %s" % ("TRUE" if e["model_file"] else "FALSE")
+    pub = public_names(e) if "offered_methods" in e else {}
+    if pub:
+        out += ",\n    public = c(%s)" % ", ".join("%s = %s" % (json.dumps(k), json.dumps(v)) for k, v in pub.items())
     return out
 
 
@@ -395,7 +536,7 @@ def positions_of(e):
     becomes NA), once per read, at the boundary, as R's cluster numbers. Empty (nothing written) until the schema marks
     them (audit-a3-r SHARED NEED: the mark)."""
     names = [a["name"] for a in e["attributes"] if a.get("positions")]
-    for m in e["methods"]:
+    for m in e.get("methods") or []:
         if (m.get("output") or {}).get("positions") and m["name"] not in names:
             names.append(m["name"])
         for o in m.get("outputs") or []:
@@ -441,8 +582,21 @@ def r_functions(manifest):
     for f in manifest.get("functions", []):
         if f.get("c_pending"):
             left.append((f["path"], None, "C path: %s" % f["c_pending"]))
-        else:
-            out.append(f)
+            continue
+        for p in f.get("params") or []:
+            if p.get("dst_of"):
+                # lane W2-GEN (feature 7): R values are never written in place (copy-on-modify), so Python's out= is
+                # not an R argument: the function returns its output as a new array
+                left.append((f["path"], p["name"], "LEFT: out= (%s): R writes no caller's array in place; the output "
+                             "%s is returned" % (p["name"], p["dst_of"])))
+        for a in f.get("arrays") or []:
+            if "BF16" in (a.get("dtypes") or []):
+                left.append((f["path"], a["name"], "LEFT: BF16: R has no bfloat16 type; the other dtypes of %s are "
+                             "passed" % a["name"]))
+            if a.get("part_of"):
+                left.append((f["path"], a["name"], "LEFT: a C-only part of %s: R passes %s whole and the core reads "
+                             "no separate %s from R" % (a["part_of"], a["part_of"], a["name"])))
+        out.append(dict(f, params=[p for p in f.get("params") or [] if not p.get("dst_of")]))
     return out, left
 
 
@@ -454,16 +608,27 @@ def function_formals(f):
     positional, keyword = [], []
     for s in f["signature"]:
         if s["array"]:
-            a = arrays[s["name"]]
-            text = "%s = NULL" % s["name"] if a["optional"] else s["name"]
+            a = arrays.get(s["name"])
+            if a is None:
+                continue
+            # (an ARRAY LIST, "none_positional" or optional, defaults to NULL: absent)
+            text = "%s = NULL" % s["name"] if a.get("optional") or a.get("none_positional") else s["name"]
         else:
+            if s["name"] not in params:
+                continue  # an out= parameter R does not take (`r_functions`)
             text = formal(params[s["name"]])
-        (keyword if s["keyword_only"] else positional).append(text)
+        (keyword if s.get("keyword_only") else positional).append(text)
     return ", ".join(positional + ["..."] + keyword)
 
 
+def signature_arrays(f):
+    """The arrays of the R signature (a "part_of" array is a C-only part of another argument: no R argument)."""
+    named = {s["name"] for s in f["signature"] if s["array"]}
+    return [a for a in f["arrays"] if a["name"] in named]
+
+
 def function_text(f):
-    arrays = ", ".join("%s = %s" % (a["name"], a["name"]) for a in f["arrays"])
+    arrays = ", ".join("%s = %s" % (a["name"], a["name"]) for a in signature_arrays(f))
     values = ", ".join("%s = %s" % (p["name"], p["name"]) for p in f["params"])
     call = ".ml_function_call(%s, list(%s), list(%s), list(...))" % (json.dumps(f["path"]), arrays, values)
     target = ("%s$%s" % (module_env(f["module"]), f["name"])) if f["module"] else f["name"]
@@ -512,11 +677,23 @@ def functions_r(manifest):
         # audit-a3-r: the outputs whose integers are 0-based positions (the manifest's `"positions": true`), from 1
         # in R (R/model.R `.ml_function_outputs`); nothing written until the schema marks them
         positions = [o["name"] for o in f["outputs"] if o.get("positions")]
+        extra = (", positions = c(%s)" % ", ".join(json.dumps(n) for n in positions)) if positions else ""
+        pos_params = [p["name"] for p in f["params"] if p.get("positions")]
+        if pos_params:
+            extra += ", position_params = c(%s)" % ", ".join(json.dumps(n) for n in pos_params)
+        # lane W2-GEN (feature 9): ARRAY LIST arguments (an R list of arrays: the key once per item, in order;
+        # "named": each item keyed "<list>.<name>" by the list's names)
+        lists = [a["name"] for a in f["arrays"] if a.get("list")]
+        if lists:
+            extra += ", lists = c(%s)" % ", ".join(json.dumps(n) for n in lists)
+        named = [a["name"] for a in f["arrays"] if a.get("list") and a.get("named")]
+        if named:
+            extra += ", named = c(%s)" % ", ".join(json.dumps(n) for n in named)
         rows.append("  %s = list(arrays = c(%s), values = c(%s), outputs = c(%s)%s)" % (
             json.dumps(f["path"]), ", ".join(json.dumps(a["name"]) for a in f["arrays"]),
-            ", ".join("%s = %s" % (p["name"], json.dumps(p["value"])) for p in f["params"]),
-            ", ".join("%s = %s" % (o["name"], json.dumps(o["kind"])) for o in f["outputs"]),
-            (", positions = c(%s)" % ", ".join(json.dumps(n) for n in positions)) if positions else ""))
+            ", ".join("%s = %s" % (r_key(p["name"]), json.dumps(p["value"])) for p in f["params"]),
+            ", ".join("%s = %s" % (r_key(o["name"]), json.dumps(o["kind"])) for o in f["outputs"]),
+            extra))
     out += [",\n".join(rows), ")", ""]
     for env in envs:
         out.append("%s <- new.env(parent = emptyenv())" % module_env(env))
@@ -570,7 +747,9 @@ def function_pages(manifest):
     for f in functions:
         if f["module"]:
             continue
-        args = [(a["name"], "an array (%s)." % "/".join(a["dtypes"])) for a in f["arrays"]]
+        args = [(a["name"], "an array (%s)%s." % ("/".join(a.get("dtypes") or []),
+                                                  ", or a list of them" if a.get("list") else ""))
+                for a in signature_arrays(f)]
         args += [(p["name"], "%s (%s)." % (doc_line(p["doc"]).rstrip("."), default_doc(p))) for p in f["params"]]
         args.append(("...", "nothing positional: the parameters after it are given by name."))
         pages[f["name"]] = rd_page(f["name"], f["doc"].rstrip("."), f["doc"], [(f["name"], None, function_formals(f))],
@@ -589,6 +768,11 @@ def generated_r(manifest):
            "# The estimator functions of the R adapter and the data its runtime (R/model.R) reads. Regenerate with",
            "# python3 tools/ops/gen_member_schema.py && python3 tools/ops/gen_adapters.py --lang r.", "#"]
     out += offer.header_lines(left + r_functions(manifest)[1], "#")
+    # lane W2-GEN (feature 16): Python's positional keywords are R keywords by name (one generic per method name serves
+    # every estimator, and R's `...` is matched by name)
+    out += ["# LEFT: %s.%s: Python's positional keywords (%s) are given by name in R" % (
+        e["name"], offer.public_name(m), ", ".join(offer.positional_keywords(m)))
+        for e in estimators for m in e["offered_methods"] if offer.positional_keywords(m)]
     out += ["",
            "# The schema the wrappers were made from: R/model.R .onLoad refuses a library built from another.",
            ".ml_schema_hash <- %s" % json.dumps(str(manifest["schema_hash"])),
@@ -599,7 +783,11 @@ def generated_r(manifest):
            ".ml_outputs <- %s" % named_ints(manifest["outputs"]),
            ".ml_roles <- %s" % named_ints(manifest["roles"]),
            "# `classes` of a fit whose y holds numeric labels the core encodes (MOJOLEARN_CLASSES_LABELS).",
-           ".ml_classes_labels <- %dL" % manifest["classes_labels"], "",
+           ".ml_classes_labels <- %dL" % manifest["classes_labels"],
+           "# ABI 11 (lane W2-GEN, decision (q)): the LENT flag or-ed into an ARRAY / INTEGERS value's kind at",
+           "# construction and set_params (0: a manifest without it; R/model.R `.ml_lend`), and the package version.",
+           ".ml_value_flags <- c(lent = %dL)" % int((manifest.get("value_flags") or {}).get("lent", 0)),
+           ".ml_package_version <- %s" % json.dumps(str(manifest.get("package_version", ""))), "",
            "# Per estimator: its R class, role, each parameter's value type (R/model.R .ml_values), its methods'",
            "# output form and shape rule, its attributes.",
            ".ml_estimators <- list(",
@@ -608,17 +796,21 @@ def generated_r(manifest):
         out += [constructor(e), ""]
     out.append("# ---- the methods the runtime has no generic for (their Python names; R_METHOD_NAMES where base R has one)")
     out.append("")
+    mapped = mapped_names(estimators)
     for name, m in extra_methods(estimators).items():
-        out += generic_text(name, m)
+        out += generic_text(name, m, name in mapped)
     protocols = [line for e in estimators for line in protocol_text(e)]
     if protocols:
-        out.append("# ---- Python's protocol methods as R's (R_PROTOCOL: length, as.list, [[), for their classes only")
+        out.append("# ---- Python's protocol methods as R's (R_PROTOCOL: length, as.list, [[, $call), for their classes "
+                   "only")
         out.append("")
         out += protocols
     out.append("# ---- R's idiom (tools/ops/adapter_templates/r_template.py FIT_NOW, DISPATCH, ACCESSORS, COEF)")
     out.append("")
     for alias, spec in FIT_NOW.items():
-        e = by_name[spec["estimator"]]
+        e = by_name.get(spec["estimator"])
+        if e is None:
+            continue  # (its estimator is not offered by this manifest: no alias)
         out.append("#' %s" % spec["doc"])
         out.append("%s <- function(X, %s) {" % (alias, signature(e["params"])))
         out.append("  fitted <- .ml_fit(%s(%s%s), %s, X, NULL, NULL)" % (
@@ -662,16 +854,24 @@ def namespace(manifest):
     s3.append(("coef", "mojolearn_model"))
     s3 += [(g, "mojolearn_model") for g in extra]
     # the protocol methods, registered for their classes only (R_PROTOCOL; "[[" quoted)
-    s3 += [(json.dumps(g) if g == "[[" else g, "mojolearn_" + snake(e["name"])) for e in estimators
+    s3 += [(json.dumps(g) if g in ("[[", "$") else g, "mojolearn_" + snake(e["name"])) for e in estimators
            for g, _, _ in protocol_methods(e)]
     out += ["S3method(%s, %s)" % (g, c) for g, c in s3]
     return "\n".join(out) + "\n"
 
 
 def fixture_r(fx):
-    return ("list(rows = %dL, cols = %dL,\n    x = c(%s),\n    y = c(%s),\n    y_codes = c(%s))" % (
-        fx["rows"], fx["cols"], ", ".join(repr(v) for v in fx["x"]), ", ".join(repr(v) for v in fx["y"]),
-        ", ".join("%dL" % v for v in fx["y_codes"])))
+    """A conformance fixture as R data: rows, cols, x, y and y_codes as before; any other field of a newer fixture
+    (lane W2-GEN: "two_features", "records", "series_times") by `r_value`, so a fixture of another form never stops
+    the generator."""
+    text ="list(rows = %dL, cols = %dL,\n    x = c(%s),\n    y = c(%s),\n    y_codes = c(%s)" % (
+        int(fx.get("rows", 0)), int(fx.get("cols", 0)),
+        ", ".join(repr(v) for v in fx.get("x") or []), ", ".join(repr(v) for v in fx.get("y") or []),
+        ", ".join("%dL" % int(v) for v in fx.get("y_codes") or []))
+    for k, v in fx.items():
+        if k not in ("rows", "cols", "x", "y", "y_codes"):
+            text += ",\n    %s = %s" % (r_key(k), r_value(v))
+    return text + ")"
 
 
 #: the skip kinds of capi/tests/conformance.json whose estimator the C library refuses by name (C29); any other
@@ -695,6 +895,15 @@ def construct_reason(e):
     return None
 
 
+def fit_keywords_reason(e):
+    """Why R cannot pass a case's "fit_keywords" (lane W2-GEN: passed on every fit of the case), or None."""
+    for c in e.get("fit_keywords") or []:
+        shown, why = stated_r(c.get("kind"), c.get("value"), c.get("cols"), plain=True)
+        if why:
+            return "R cannot pass the fit keyword %s: %s" % (c.get("param"), why)
+    return None
+
+
 def construct_r(construct):
     """A case's conformance_construct values as an R list (R/model.R `.ml_values` reads each: an int an integer, a
     float a double, a tuple a double vector, an array a matrix by rows). `construct_reason` has refused every value
@@ -702,7 +911,7 @@ def construct_r(construct):
     parts = []
     for c in construct:
         shown, _ = stated_r(c["kind"], c.get("value"), c.get("cols"), plain=True)
-        parts.append("%s = %s" % (c["param"], shown))
+        parts.append("%s = %s" % (r_key(c["param"]), shown))
     return "list(%s)" % ", ".join(parts)
 
 
@@ -724,6 +933,8 @@ def conformance_r(conformance, manifest):
             skipped.append((e["name"], reasons.get(e["name"]) or "not offered"))
         elif construct_reason(e):
             skipped.append((e["name"], construct_reason(e)))
+        elif fit_keywords_reason(e):
+            skipped.append((e["name"], fit_keywords_reason(e)))
     left = {name for name, _ in skipped}
     out = ["# SPDX-License-Identifier: Apache-2.0",
            "# GENERATED by tools/ops/gen_adapters.py --lang r from capi/tests/conformance.json; do not edit.",
@@ -734,8 +945,8 @@ def conformance_r(conformance, manifest):
     header_at, refusal_left = len(out), []
     out += ["conformance_cases <- list(",
             "  schema_hash = %s," % json.dumps(str(conformance["schema_hash"])),
-            "  fixture = %s," % fixture_r(fixtures["shared"]),
-            "  fixtures = list(%s)," % ",\n  ".join("%s = %s" % (k, fixture_r(v)) for k, v in fixtures.items()),
+            "  fixture = %s," % fixture_r(fixtures.get("shared", conformance.get("fixture") or {})),
+            "  fixtures = list(%s)," % ",\n  ".join("%s = %s" % (r_key(k), fixture_r(v)) for k, v in fixtures.items()),
             "  skipped = c(%s)," % ", ".join("%s = %s" % (json.dumps(name), json.dumps(why)) for name, why in skipped),
             "  cases = list("]
     cases = []
@@ -762,16 +973,21 @@ def conformance_r(conformance, manifest):
             json.dumps(md["param"]), json.dumps(md["stage"]), json.dumps(md["on_fast"]["text"])) if md else "NULL")
         # ABI 10 (W1C-GEN section 3 (6)): the case's fit form ("xy"; "y_only": no X, the labels or the series alone;
         # "label_counts": X a column of ones, each row's label count) and gpu_only (its fit refused on a CPU library)
+        # lane W2-GEN (feature 15): the keywords passed on EVERY fit of the case ("fit_keywords") and the call that
+        # runs first ("before_fit": "PARTIAL_FIT", an X-less keyword-free partial fit); the fit form may be a word or
+        # its number (0 xy, 1 y_only, 2 label_counts, 3 y_column, 4 y_pairs)
+        before = e.get("before_fit")
         cases.append("    list(estimator = %s, fixture = %s, param = %s, value = %s, stage = %s,\n         text = %s,\n"
-                     "         construct = %s,\n"
+                     "         construct = %s,\n         fit_keywords = %s, before_fit = %s,\n"
                      "         unknown_keyword = %s, labels = %s, targets = %dL,\n         digest = %s,\n"
                      "         fit_form = %s, gpu_only = %s,\n"
                      "         device = %s,\n         mode = %s)" % (
             json.dumps(e["name"]), json.dumps(e.get("fixture", "shared")),
             json.dumps(r["param"]) if r else "NULL", shown,
-            json.dumps(r["stage"]) if r else "NULL", json.dumps(r["text"]) if r else "NULL",
-            construct_r(e.get("construct", [])),
-            json.dumps(e["unknown_keyword"]), "TRUE" if e["labels"] else "FALSE", e["targets"],
+            json.dumps(r.get("stage")) if r else "NULL", json.dumps(r.get("text")) if r else "NULL",
+            construct_r(e.get("construct", [])), construct_r(e.get("fit_keywords") or []),
+            json.dumps(before) if before else "NULL",
+            json.dumps(e.get("unknown_keyword", "")), "TRUE" if e.get("labels") else "FALSE", int(e.get("targets", 0)),
             "TRUE" if e.get("digest") else "FALSE", json.dumps(e.get("fit_form", "xy")),
             "TRUE" if e.get("gpu_only") else "FALSE", device, mode))
     out.append(",\n".join(cases))
@@ -907,6 +1123,9 @@ RUNTIME_DOCS = [
      [("mojolearn_column", None, "")], [],
      "a list: device (\"cpu\" or \"gpu\"), vendor (\"cpu\", \"metal\", \"cuda\" or \"hip\") and numeric_mode "
      "(\"identical\" or \"fast\")."),
+    ("mojolearn_version", "The Mojolearn version this package was made for",
+     "The version of the Mojolearn core whose manifest the package's estimator functions were generated from.",
+     [("mojolearn_version", None, "")], [], "one string, \"x.y.z\"."),
     ("mojolearn_parsnip_fit", "The fit function of the tidymodels engine \"mojolearn\"",
      "parsnip calls this function when it fits a model specification with set_engine(\"mojolearn\"); you do not "
      "call it yourself. It makes the Mojolearn estimator for the parsnip model and mode, with parsnip's main "
@@ -969,6 +1188,18 @@ def man_pages(manifest):
     pages = {}
     for name, m in extra_methods(estimators).items():
         r = r_method(name)
+        if m.get("op") in ("FIT", "PARTIAL_FIT") and m["name"] in ("fit", "partial_fit"):
+            # a fit under another public name (`generic_text`)
+            pages[r] = rd_page(r, "%s: fit a model" % r,
+                               "Fits the model (the Python method %s) and returns the fitted one." % name,
+                               [(r, None, "model, ..."),
+                                (r, "mojolearn_model", "model, X = NULL, y = NULL, sample_weight = NULL, ...")],
+                               [("model", "a model."), ("X", "the data, one row per sample (NULL for a fit without X)."),
+                                ("y", "the targets or labels, where the fit takes them."),
+                                ("sample_weight", "optional weights, one per row."),
+                                ("...", "the method's keywords, by name.")],
+                               "the fitted model.")
+            continue
         pages[r] = rd_page(r, "%s of a fitted model" % r,
                            "The fitted model's %s (the Python method %s): the core runs the operation and gives its "
                            "output." % (r, name),
@@ -982,22 +1213,29 @@ def man_pages(manifest):
     protos = [(g, "mojolearn_" + snake(e["name"]), name, first) for e in estimators
               for g, name, first in protocol_methods(e)]
     if protos:
-        formals = {"length": "x", "as.list": "x, ...", "[[": "x, i, ..."}
+        formals = {"length": "x", "as.list": "x, ...", "[[": "x, i, ...", "$": "x, name"}
         pages["mojolearn_protocols"] = rd_page(
             "mojolearn_protocols", "Python's protocol methods of some estimators",
-            "length(), as.list() and [[ of an estimator whose Python class has __len__, __iter__ or __getitem__ (a "
-            "ParameterGrid): the core answers them. [[ counts from 1, as R does; a name reads the model's own field.",
+            "length(), as.list(), [[ and $call() of an estimator whose Python class has __len__, __iter__, "
+            "__getitem__ or __call__ (a ParameterGrid): the core answers them. [[ counts from 1, as R does; a name "
+            "reads the model's own field, and x$call(...) calls the model.",
             [(g, cls, formals[g]) for g, cls, _, _ in protos],
-            [("x", "the model."), ("i", "the position, from 1."), ("...", "not used.")],
-            "length: an integer; as.list: the core's outputs by name; [[: the item's outputs by name.")
+            [("x", "the model.")] + ([("i", "the position, from 1.")] if any(p[0] == "[[" for p in protos) else [])
+            + ([("name", "call, or a field of the model.")] if any(p[0] == "$" for p in protos) else [])
+            + ([("...", "not used.")] if any(p[0] in ("as.list", "[[") for p in protos) else []),
+            "length: an integer; as.list: the core's outputs by name; [[: the item's outputs by name; $call: a "
+            "function of the call's arguments.")
     for e in estimators:
         name = r_name(e["name"])
         args = [(p["name"], "%s (%s)." % (param_doc(e, p).rstrip("."), default_doc(p))) for p in e["params"]]
-        if has_dots(e["params"]):
+        data = e.get("construct_input") == "data"
+        if data:
+            args.insert(0, ("data", "the data the model is made from: a matrix, or a vector for one signal."))
+        if estimator_dots(e):
             args.append(("...", "nothing positional: the parameters after it are given by name."))
         pages[name] = rd_page(name, e["doc"].rstrip("."), "%s. The estimator %s of the mojolearn core." % (
-            e["doc"].rstrip("."), e["name"]), [(name, None, signature(e["params"]))], args,
-            "an unfitted model; fit() returns the fitted one.")
+            e["doc"].rstrip("."), e["name"]), [(name, None, constructor_formals(e))], args,
+            "the model, made from data." if data else "an unfitted model; fit() returns the fitted one.")
     for alias, spec in FIT_NOW.items():
         e = by_name[spec["estimator"]]
         args = [("X", "the training data.")] + [(p["name"], "%s (%s)." % (p["doc"].rstrip("."), default_doc(p)))
@@ -1061,15 +1299,35 @@ def case_array_r(a):
     if a["dtype"] == "TEXT":
         # ABI 10 (decision (c)): text labels, an R character vector (R/model.R `.ml_function_array`: the TEXT form)
         return "c(%s)" % ", ".join(json.dumps(x, ensure_ascii=False) for x in a["data"]) if a["data"] else "character(0)"
-    whole = a["dtype"] in ("I32", "I64") and all(not isinstance(x, str) and float(x) == int(x) and
-                                                 -2147483647 <= int(x) <= 2147483647 for x in a["data"])
-    data = "c(%s)" % ", ".join((r_int_or_double(x) if whole else r_double(x)) for x in a["data"])
-    if whole and not a["data"]:
-        data = "integer(0)"
-    elif not a["data"]:
-        data = "double(0)"
-    if a.get("cols", 0):
-        return "matrix(%s, nrow = %dL, ncol = %dL, byrow = TRUE)" % (data, a["rows"], a["cols"])
+    if a["dtype"] in ("C64", "C128"):
+        # lane W2-GEN (feature 10): (re, im) parts -> an R complex vector; C64 tagged (R holds complex as double pairs)
+        re_, im = a["data"][0::2], a["data"][1::2]
+        data = ("complex(real = c(%s), imaginary = c(%s))" % (", ".join(r_double(x) for x in re_),
+                                                              ", ".join(r_double(x) for x in im))
+                if a["data"] else "complex(0)")
+    elif a["dtype"] == "U8":
+        data = "as.raw(c(%s))" % ", ".join("%dL" % int(x) for x in a["data"]) if a["data"] else "raw(0)"
+    else:
+        whole = a["dtype"] in ("I32", "I64", "I8", "U32") and all(
+            not isinstance(x, str) and float(x) == int(x) and -2147483647 <= int(x) <= 2147483647 for x in a["data"])
+        data = "c(%s)" % ", ".join((r_int_or_double(x) if whole else r_double(x)) for x in a["data"])
+        if whole and not a["data"]:
+            data = "integer(0)"
+        elif not a["data"]:
+            data = "double(0)"
+    shape = a.get("shape")
+    if shape is not None and len(shape) != 2 and len(shape) != 1:
+        # an array of rank 0 or above 2 (row-major data): R's array of those extents (R/model.R `.ml_function_array`
+        # passes a rank above 2 row-major again)
+        data = ("aperm(array(%s, dim = c(%s)), c(%s))" % (data, ", ".join("%dL" % n for n in reversed(shape)),
+                                                           ", ".join("%dL" % (len(shape) - i) for i in range(len(shape))))
+                if shape else data)
+    elif a.get("cols", 0) or (shape is not None and len(shape) == 2):
+        rows, cols = (shape[0], shape[1]) if shape is not None and len(shape) == 2 else (a["rows"], a["cols"])
+        data = "matrix(%s, nrow = %dL, ncol = %dL, byrow = TRUE)" % (data, rows, cols)
+    if a["dtype"] in ("C64", "I8", "U32"):
+        # the dtype R has no type of its own for travels as an attribute (R/model.R `.ml_function_array`)
+        data = "structure(%s, mojolearn_dtype = %s)" % (data, json.dumps(a["dtype"]))
     return data
 
 
@@ -1095,7 +1353,8 @@ def case_value_or_reason(v):
         return "c(%s)" % ", ".join(r_double(x) for x in t), None
     if kind == "float" and isinstance(v.get("number"), str) and v["number"] in R_SPECIAL:
         return R_SPECIAL[v["number"]], None
-    field = {"int": "integer", "float": "number", "bool": "integer", "str": "text"}.get(kind)
+    field = {"int": "integer", "float": "number", "bool": "integer", "str": "text", "texts": "texts",
+             "integers": "integers"}.get(kind)
     raw = v.get(field) if field else None
     if raw is None and kind in ("int", "bool"):
         raw = v.get("number", 0)
@@ -1120,12 +1379,25 @@ def case_skip_reason(c):
             if a.get("cols", 0) or not all(isinstance(x, str) for x in a.get("data", [])):
                 return "R cannot pass the array %s: a TEXT array is a vector of texts" % a.get("key")
             continue
-        if a.get("dtype") not in ("F32", "F64", "I32", "I64"):
+        if a.get("dtype") not in R_CASE_DTYPES:
             return "R cannot pass the array %s of dtype %s" % (a.get("key"), a.get("dtype"))
         if not all(isinstance(x, str) and x in R_SPECIAL or isinstance(x, (int, float)) and not isinstance(x, bool)
                    for x in a.get("data", [])):
             return "R cannot pass the array %s: an element is no number" % a.get("key")
+        if a["dtype"] in ("C64", "C128") and len(a.get("data", [])) % 2:
+            return "R cannot pass the array %s: a complex array gives (re, im) pairs" % a.get("key")
+        if a["dtype"] in ("U8", "I8", "U32") and not all(isinstance(x, int) for x in a.get("data", [])):
+            return "R cannot pass the array %s: an element of an integer dtype is no integer" % a.get("key")
+        if a["dtype"] == "U32" and any(x > 2147483647 for x in a.get("data", [])):
+            return "R cannot pass the array %s: a U32 element beyond R's int32" % a.get("key")
+        shape = a.get("shape")
+        if shape is not None and (not isinstance(shape, list) or not all(isinstance(n, int) and n >= 0 for n in shape)):
+            return "R cannot pass the array %s: its shape %r is no list of extents" % (a.get("key"), shape)
     for x in c.get("expect", []):
+        if x.get("text") is not None and not isinstance(x["text"], str):
+            return "R cannot hold the expectation %s: its text is no string" % x.get("name")
+        if isinstance(x.get("shape"), list) and not all(isinstance(n, int) for n in x["shape"]):
+            return "R cannot hold the expectation %s: its shape is no list of extents" % x.get("name")
         if not all(isinstance(y, str) and y in R_SPECIAL or isinstance(y, (int, float)) and not isinstance(y, bool)
                    for y in list(x.get("values", [])) + [x.get("tolerance", 0)]):
             return "R cannot hold the expectation %s: an element is no number" % x.get("name")
@@ -1164,6 +1436,20 @@ def stated_r(kind, value, cols=None, plain=False):
         if len(v) == 1:
             return None, "R cannot pass a tuple of one number (`.ml_values` reads it as one number)"
         return "c(%s)" % ", ".join(double(x) for x in v), None
+    if kind == "texts":
+        # lane W2-GEN: a list of texts, an R character vector (`.ml_values`: TEXTS; one text where the parameter
+        # takes texts, else a str)
+        if not v:
+            return "character(0)", None
+        return "c(%s)" % ", ".join(json.dumps(x, ensure_ascii=False) for x in v), None
+    if kind == "integers":
+        # lane W2-GEN: exact int64 elements, an R integer vector (`.ml_values`: INTEGERS); beyond int32 R has no
+        # integer literal (bit64 is optional)
+        if len(v) == 1:
+            return None, "R cannot pass a list of one integer (`.ml_values` reads it as one int)"
+        if not all(-2147483647 <= x <= 2147483647 for x in v):
+            return None, "an integer beyond R's int32 (bit64::integer64 is optional, no literal)"
+        return ("c(%s)" % ", ".join("%dL" % x for x in v)) if v else "integer(0)", None
     # kind array: a matrix by rows (rows given), else a vector
     if v and all(isinstance(row, list) for row in v):
         width = len(v[0])
@@ -1220,10 +1506,16 @@ def function_conformance_r(function_conformance, manifest):
             arrays = "" if why else ", ".join("%s = %s" % (json.dumps(a["key"]), case_array_r(a))
                                               for a in c.get("arrays", []))
             # an empty expectation is double(0): R's c() is NULL, which identical() never matches with an empty output
-            expect = "" if why else ", ".join("list(name = %s, values = %s, tolerance = %s)" % (
+            # lane W2-GEN (feature 15): an exact TEXT expectation ("text") and the expected dtype name ("dtype": C64
+            # values are (re, im) parts) ride beside the values; a name may hold '.' (a field "<list>.<name>")
+            expect = "" if why else ", ".join("list(name = %s, values = %s, tolerance = %s%s%s%s)" % (
                 json.dumps(x["name"]),
-                ("c(%s)" % ", ".join(r_double(v) for v in x["values"])) if x["values"] else "double(0)",
-                r_double(x.get("tolerance", 0)))
+                ("c(%s)" % ", ".join(r_double(v) for v in x.get("values") or [])) if x.get("values") else "double(0)",
+                r_double(x.get("tolerance", 0)),
+                ", text = %s" % json.dumps(x["text"], ensure_ascii=False) if x.get("text") is not None else "",
+                ", dtype = %s" % json.dumps(x["dtype"]) if x.get("dtype") else "",
+                ", shape = c(%s)" % ", ".join("%dL" % int(n) for n in x["shape"])
+                if isinstance(x.get("shape"), list) else "")
                 for x in c.get("expect", []))
             cases.append("      list(source = %s, skip = %s,\n           values = list(%s),\n"
                          "           arrays = list(%s),\n           expect = list(%s),\n           refusal = %s)" % (

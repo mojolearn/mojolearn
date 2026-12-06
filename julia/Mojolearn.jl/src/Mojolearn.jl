@@ -2,7 +2,7 @@
 """
     Mojolearn
 
-Mojolearn for Julia: every estimator and function of the Mojolearn core, through its C library
+Mojolearn for Julia (beta): every estimator and function of the Mojolearn core, through its C library
 (libmojolearn_core). Models are made with keywords (`KMeans(n_clusters = 3)`), fitted with `fit!(model, X[, y])`
 and used with `predict`, `transform`, `predict_proba`, `score` and the other methods of the reference API. `X` is a
 matrix with one row per sample and one column per feature, passed to the core as it is.

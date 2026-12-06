@@ -128,19 +128,25 @@ RUNTIME_NAMES = {
 # The fields of the runtime's `Estimator` (src/runtime.jl): an attribute of the same name cannot be a property
 # (`model.name`); it stays readable as attribute(model, :name).
 MODEL_FIELDS = ("handle", "family", "mask", "session", "params", "label_dtype", "y_matrix", "fitted", "text_classes",
-                "state_lock", "grid")
-#: the Julia protocol of a method the manifest marks "protocol" (Python's __len__ / __iter__ / __getitem__): Base's
-#: function, extended for the estimator's type (not a package-level name: it shadows nothing), and the runtime body
+                "state_lock", "grid", "lent")
+#: the Julia protocol of a method the manifest marks "protocol" (Python's __len__ / __iter__ / __getitem__ / __call__):
+#: Base's function, extended for the estimator's type (not a package-level name: it shadows nothing), and the runtime
+#: body; "call" makes the model a functor (`model(X; kwargs...)`, Julia's form of Python's model(X))
 PROTOCOLS = {"len": ("Base.length", "_protocol_length"), "iter": ("Base.iterate", "_protocol_iterate"),
-             "getitem": ("Base.getindex", "_protocol_getindex")}
+             "getitem": ("Base.getindex", "_protocol_getindex"), "call": ("(model)", "_apply")}
 #: the Base functions the runtime extends for every model (src/runtime.jl: close, show, getproperty, propertynames,
 #: broadcastable, deepcopy_internal) and those a protocol method generates (PROTOCOLS, firstindex / lastindex): a Python
 #: method of one of these names is not offered (it would replace the runtime's method for its type)
 RUNTIME_BASE_METHODS = {"close", "show", "getproperty", "propertynames", "broadcastable", "deepcopy", "showerror"}
 PROTOCOL_BASE_METHODS = {"length", "iterate", "getindex", "firstindex", "lastindex"}
 #: the inputs the Julia runtime passes: X (a matrix, a rank-3 array, a sparse matrix where the method takes one, or none
-#: where it is optional), y, sample_weight, and partial_fit's `classes` (the header's partial_fit keyword `classes`)
-JULIA_INPUTS = {"X", "y", "sample_weight", "classes"}
+#: where it is optional), y, sample_weight, and (lane W2-GEN, offer.KEYWORD_INPUTS) exog, lengths and classes as
+#: array-valued keywords of the call (ARRAY / INTEGERS / TEXTS under the input's name)
+JULIA_INPUTS = {"X", "y", "sample_weight"} | offer.KEYWORD_INPUTS
+#: the value forms of the keyword inputs (src/runtime.jl `_pack!`)
+KEYWORD_INPUT_TYPES = {"exog": "array", "lengths": "integers|array", "classes": "integers|array"}
+#: the generated rank of an attribute that is always Python's None (src/runtime.jl _ATTR_NONE)
+RANK_NONE = -4
 #: the operations a call passes a y to (capi/mojolearn_core.h: SCORE's y; ABI 10 TRANSFORM's y, a label transformer's or a
 #: splitter's)
 Y_CALL_OPS = ("SCORE", "TRANSFORM")
@@ -186,10 +192,35 @@ class Refused(Exception):
 
 
 def method_name(m):
-    """The Julia generic of a method: its Python name, `!` when it changes the model (julia_offered refuses one that
-    is a Base name)."""
-    name = m["name"]
-    return name + "!" if m["op"] in ("FIT", "PARTIAL_FIT") else name
+    """The Julia generic of a method: its PUBLIC name (offer.public_name: MCMC's fit is Python's `run`, so `run!`), `!`
+    when it changes the model (julia_offered refuses one that is a Base name)."""
+    name = offer.public_name(m)
+    return name + "!" if m.get("op") in ("FIT", "PARTIAL_FIT") else name
+
+
+def call_form(m):
+    """offer.call_form, or the manifest's own output form for a method the rule cannot read (never a raise)."""
+    try:
+        return offer.call_form(m)
+    except (KeyError, TypeError, AttributeError):
+        return (m.get("output") or {}).get("form")
+
+
+def julia_call(m):
+    """The slot's call form (src/runtime.jl `_Method.call`): ":names" (op NAMES), ":result" (offer.call_form "result":
+    several, data-sized, X-less or keyword-sized outputs from a RESULT), ":core" (the core's method answer). A FIT
+    method keeps the fit path unless it gives several or data-sized outputs (a label transformer's fit_transform! without
+    X stays sized by y's rows)."""
+    form = call_form(m)
+    if form == "names":
+        return ":names"
+    if form != "result":
+        return ":core"
+    if m.get("op") in ("FIT", "PARTIAL_FIT"):
+        outs = m.get("outputs") or []
+        several = len(outs) > 1 or any(o.get("kind") == "data" for o in outs)
+        return ":result" if several or (m.get("output") or {}).get("form") == "result" else ":core"
+    return ":result"
 
 
 def keyword(name):
@@ -253,9 +284,13 @@ def default_doc(p):
         return "required"
     if "default_number" in p:
         return "default `%s`" % NUMBERS[str(p["default_number"])]
-    if p["default"] is None:
+    if p.get("default") is None:
         return "default `nothing`"
-    return "default `%s`" % jl_value(p["default"])
+    try:
+        return "default `%s`" % jl_value(p["default"])
+    except Refused:
+        # (a default with no Julia literal: documented as the core's; a template never raises on a manifest)
+        return "default: the core's"
 
 
 def doc_line(text):
@@ -305,14 +340,17 @@ def julia_method_reason(m):
     a y for TRANSFORM, partial_fit's classes, X of rank 3)."""
     if m.get("c_pending"):
         return "C path: %s" % m["c_pending"]
-    form = m["output"]["form"]
-    outputs = m.get("outputs", [])
-    if form != "result" and len(outputs) > 1:
-        # a RESULT method's outputs are read by name, however many; two outputs written into the caller's buffers need
-        # both sized, and mojolearn_member_outputs answers the method's first output only
+    form = (m.get("output") or {}).get("form")
+    outputs = m.get("outputs") or []
+    if form != "result" and len(outputs) > 1 and julia_call(m) != ":result":
+        # (lane W2-GEN: several outputs of a call come back in a RESULT, read by name: `julia_call`; a fit of several
+        # outputs too)
         return ("gives %s into the caller's buffers: the C library sizes a method's first output only "
                 "(mojolearn_member_outputs; no entry answers a second output's extents)" % ", ".join(
                     o["name"] for o in outputs))
+    if any(i.get("scalar") for i in m["inputs"]):
+        return "takes a scalar argument (%s): its C encoding is open (spec C23, Q4)" % ", ".join(
+            i["name"] for i in m["inputs"] if i.get("scalar"))
     other = [i["name"] for i in m["inputs"] if i["name"] not in JULIA_INPUTS]
     if other:
         return ("takes %s: no argument of the C library carries it (the header names its input bit, no entry takes "
@@ -330,9 +368,9 @@ def julia_method_reason(m):
         return "takes y outside fit, score and transform: the C library reads a call's y for SCORE and TRANSFORM only"
     if form == "self" and m["op"] not in ("FIT", "PARTIAL_FIT"):
         return "returns the model from an operation that is not a fit: the runtime has no such call"
-    if form == "scalar" and m["op"] != "SCORE":
+    if form == "scalar" and m["op"] != "SCORE" and julia_call(m) == ":core":
         return "one number from an operation that is not SCORE: mojolearn_member_call answers a value for SCORE only"
-    if form == "rows":
+    if form == "rows" and julia_call(m) == ":core":
         if output_shape(m["output"]["shape"]) is None:
             return "an output of shape %s: the runtime writes a vector or a matrix" % m["output"]["shape"]
         if m["output"]["dtype"] not in ("F32", "F64", "I32", "I64", "labels", None):
@@ -423,6 +461,10 @@ def julia_offered(manifest):
                     left.append((e["name"], m["name"], "Julia: %s is a Base type or module, not a function" % name))
                     continue
                 m = dict(m, julia_base=True)
+            if m["name"] == "fit" and e.get("construct_input") == "data":
+                # lane W2-GEN (feature 16): the constructor takes the data and fits (WaveletPacket(data; ...)): the fit
+                # keeps its slot for the constructor and has no fit! of its own
+                m = dict(m, julia_hidden=True)
             keep.append(m)
             if m["name"] == "fit":
                 fit = m
@@ -472,6 +514,13 @@ def julia_functions(manifest):
             left.append((f["path"], None, "Julia: %s" % why))
             continue
         names[(module, jname)] = f["path"]
+        for a in f.get("arrays") or []:
+            if a.get("part_of"):
+                left.append((f["path"], a["name"], "LEFT: a C-only part of %s: Julia passes %s whole and the core "
+                             "reads no separate %s from Julia" % (a["part_of"], a["part_of"], a["name"])))
+            if "BF16" in (a.get("dtypes") or []):
+                left.append((f["path"], a["name"], "LEFT: BF16: Julia's Base has no bfloat16 type; the other dtypes "
+                             "of %s are passed" % a["name"]))
         out.append(dict(f, julia_module=module, julia_name=jname))
     return out, left
 
@@ -529,6 +578,10 @@ def constants_jl(manifest):
             "const _OUTPUT = %s" % named_words(manifest["outputs"]),
             "const _ROLE = %s" % named_words(manifest["roles"]),
             "const _LIST_WORDS = %s" % named_words(manifest["estimator_list_words"]),
+            "# ABI 11 (decision (q)): the LENT flag or-ed into an ARRAY / INTEGERS value's kind at construction and",
+            "# set_params! (0: a manifest without it), and the Mojolearn version the package was generated for",
+            "const _VALUE_LENT = Int64(%d)" % int((manifest.get("value_flags") or {}).get("lent", 0)),
+            "const _PACKAGE_VERSION = %s" % jl_string(str(manifest.get("package_version", ""))),
             ""]
     for c in constants:
         if not c["julia_module"]:
@@ -584,8 +637,12 @@ def estimator_doc(e):
     shown = []
     for p in e["params"]:
         shown.append(keyword(p["name"]))
-    lines = ["    %s(; %s)" % (jname, ", ".join(shown)), "", doc_line(e["doc"]), "",
+    lines = ["    %s(%s; %s)" % (jname, "data" if e.get("construct_input") == "data" else "", ", ".join(shown)), "",
+             doc_line(e["doc"]), "",
              "A keyword you do not pass keeps the default shown below; `nothing` is Python's None.", ""]
+    if e.get("construct_input") == "data":
+        lines += ["The model is made from `data` (a matrix, or a Vector for one signal) at construction: there is no "
+                  "`fit!` to call.", ""]
     if e["params"]:
         lines.append("# Keywords")
         for p in e["params"]:
@@ -596,7 +653,7 @@ def estimator_doc(e):
     lines.append("# Methods")
     lines.append(", ".join("`%s`" % (PROTOCOLS[m["protocol"]][0] if m.get("protocol") else
                                      ("Base." if m.get("julia_base") else "") + method_name(m))
-                           for m in e["offered_methods"]))
+                           for m in e["offered_methods"] if not m.get("julia_hidden")))
     if e["offered_attributes"]:
         lines += ["", "# Fitted attributes (`model.name`, or `attribute(model, :name)`)"]
         for a in e["offered_attributes"]:
@@ -612,7 +669,9 @@ def attribute_entry(a):
     model: mojolearn_estimator_result), RANK_BY_STATE for one whose rank a setting decides (asked of the state:
     mojolearn_estimator_attribute_shape), else its rank (3: read through the state's shape too); the dtype the attribute
     is presented in (its "as", e.g. an iteration count stored as float64 and read as an Int64), else -1 (as stored)."""
-    if a.get("state"):
+    if a.get("none"):
+        rank = RANK_NONE        # lane W2-GEN (feature 11): always Python's None, no C read
+    elif a.get("state"):
         rank = RANK_STATE
     elif a.get("shape_by_state"):
         rank = RANK_BY_STATE
@@ -634,6 +693,31 @@ def constructor(e):
         given = "NamedTuple()"
     out = [estimator_doc(e), "const %s = %s" % (jname, T),
            "(::Type{%s})(; %s) = _construct(%s, %s, kwargs)" % (T, sig, T, given)]
+    fit = next((m for m in e["offered_methods"] if m["name"] == "fit"), None)
+    if e.get("construct_input") == "data" and fit is not None:
+        # lane W2-GEN (feature 16): Python's WaveletPacket(data, ...) decomposes at construction; the C form takes the
+        # data as fit's X (a Vector is one signal: X of one row), so this constructor makes the model and fits it
+        out.append("(::Type{%s})(data; %s) = _fit!(_construct(%s, %s, kwargs), %s, "
+                   "data isa AbstractVector ? reshape(data, 1, :) : data, nothing, nothing, NamedTuple())"
+                   % (T, sig, T, given, slot_name(e, fit)))
+    # lane W2-GEN: positions (feature 4), "compose" attributes, model files (feature 5)
+    pos = [a["name"] for a in e["offered_attributes"] if a.get("positions")]
+    if pos:
+        out.append("_positions(::Type{%s}) = (%s,)" % (T, ", ".join(jl_string(n) for n in pos)))
+    pp = [p["name"] for p in e["params"] if p.get("positions")]
+    if pp:
+        out.append("_position_params(::Type{%s}) = (%s,)" % (T, ", ".join(jl_string(n) for n in pp)))
+    composes = [(a["name"], a["compose"]) for a in e["offered_attributes"] if isinstance(a.get("compose"), dict)]
+    if composes:
+        out.append("const _C_%s = Dict{String,Tuple{Vector{Pair{Symbol,String}},Vector{Pair{Symbol,String}}}}(%s)" % (
+            e["name"], ", ".join("%s => (Pair{Symbol,String}[%s], Pair{Symbol,String}[%s])" % (
+                jl_string(n), ", ".join("Symbol(%s) => %s" % (jl_string(k), jl_string(v))
+                                        for k, v in (c.get("fields") or {}).items()),
+                ", ".join("Symbol(%s) => %s" % (jl_string(k), jl_string(v)) for k, v in (c.get("params") or {}).items()))
+                for n, c in composes)))
+        out.append("_composes(::Type{%s}) = _C_%s" % (T, e["name"]))
+    if e.get("model_file") is False:
+        out.append("_model_file(::Type{%s}) = false" % T)
     types = special_types(e["params"])
     if types:
         out.append("_param_types(::Type{%s}) = %s" % (T, "_T_%s" % e["name"]))
@@ -660,25 +744,71 @@ def constructor(e):
 
 
 def method_types(m):
-    """The value forms of a method's keywords (src/runtime.jl `_pack!`): its params' special forms, and partial_fit's
-    `classes` (an input the header passes as the keyword `classes`: whole numbers exact as INTEGERS, other numbers an
-    ARRAY, texts a TEXTS list)."""
-    types = special_types(m.get("params", []))
-    if any(i["name"] == "classes" for i in m["inputs"]):
-        types.append(("classes", "integers|array"))
+    """The value forms of a method's keywords (src/runtime.jl `_pack!`): its params' special forms, and the keyword
+    inputs (offer.KEYWORD_INPUTS: partial_fit's `classes`, whole numbers exact as INTEGERS, other numbers an ARRAY,
+    texts a TEXTS list; a forecaster's `exog` an ARRAY; `lengths` INTEGERS)."""
+    types = special_types(m.get("params") or [])
+    taken = {n for n, _ in types}
+    for i in m["inputs"]:
+        if i["name"] in KEYWORD_INPUT_TYPES and i["name"] not in taken:
+            types.append((i["name"], KEYWORD_INPUT_TYPES[i["name"]]))
     return types
+
+
+def jl_strings(names):
+    return "String[%s]" % ", ".join(jl_string(n) for n in names)
+
+
+def slot_keywords(e, m):
+    """The generated slot's manifest-read keywords (src/runtime.jl `_Method`): its call form, its outputs' order, the
+    outputs and keywords that are positions, Python's result object, a nested result and an X of its own dtype; empty
+    for a method with none of them (the slot reads as before)."""
+    out = []
+    call = julia_call(m)
+    if call != ":core":
+        out.append("call = %s" % call)
+        names = [o["name"] for o in m.get("outputs") or []]
+        if names:
+            out.append("outputs = %s" % jl_strings(names))
+    pos = []
+    if (m.get("output") or {}).get("positions"):
+        pos.append(m["name"])
+    pos += [o["name"] for o in m.get("outputs") or [] if o.get("positions") and o["name"] not in pos]
+    if pos:
+        out.append("positions = %s" % jl_strings(pos))
+    pp = [q["name"] for q in m.get("params") or [] if q.get("positions")]
+    if pp:
+        out.append("position_params = %s" % jl_strings(pp))
+    ro = m.get("result_object")
+    if isinstance(ro, dict) and ro.get("attributes"):
+        out.append("result_object = %s" % jl_strings(ro["attributes"]))
+    if m.get("nested_result") == "__":
+        out.append("nested = true")
+    x = next((i for i in m["inputs"] if i["name"] == "X"), None)
+    if x is not None and x.get("dtype") in ("given", "C64"):
+        out.append("x_dtype = :%s" % x["dtype"])
+    return out
 
 
 def method_def(e, m):
     """The slot (the method's core words, read once when the package loads) and the method itself: a generic method,
     or, for a method the manifest marks "protocol", Base's protocol function of the estimator's type."""
     slot = slot_name(e, m)
-    shape = output_shape(m["output"]["shape"]) if m["output"]["form"] == "rows" else ":none"
-    lines = ['const %s = _Method(%s, %s, %s, %s)' % (slot, jl_string(e["name"]), jl_string(m["name"]), shape,
-                                                    types_literal(method_types(m)))]
+    shape = (output_shape(m["output"].get("shape")) if m["output"].get("form") == "rows" else ":none") or ":none"
+    kws = slot_keywords(e, m)
+    lines = ['const %s = _Method(%s, %s, %s, %s%s)' % (slot, jl_string(e["name"]), jl_string(m["name"]), shape,
+                                                      types_literal(method_types(m)),
+                                                      "; " + ", ".join(kws) if kws else "")]
+    if m.get("julia_hidden"):
+        # (a construct_input estimator's fit: its constructor calls it; no fit! of its own)
+        return lines
     model = "model::%s" % e["julia_name"]
     if m.get("protocol"):
         base, body = PROTOCOLS[m["protocol"]]
+        if m["protocol"] == "call":
+            # Python's __call__: the model is a functor, model(X; kwargs...) (X optional where Python's is)
+            lines.append("(%s)(X = nothing; kwargs...) = _apply(model, %s, X, nothing, nothing, kwargs)" % (model, slot))
+            return lines
         if m["protocol"] == "len":
             lines.append("%s(%s) = %s(model, %s)" % (base, model, body, slot))
         elif m["protocol"] == "getitem":
@@ -712,6 +842,18 @@ def method_def(e, m):
         # y=None) is not sent
         call = "_apply(model, %s, %s, %s, %s, kwargs)" % (slot, x, "y" if has_y and m["op"] in Y_CALL_OPS else "nothing",
                                                           "sample_weight" if weighted else "nothing")
+    # lane W2-GEN (feature 16): Python's positional keywords (manifest "python_positional", offer.positional_keywords)
+    # are optional positional arguments after the inputs (not given: `_UNSET`, not sent), merged into the keywords
+    taken = {a.split(" = ")[0].split("::")[0] for a in args} | {k.split(" = ")[0] for k in kws}
+    extra = [k for k in offer.positional_keywords(m) if k not in taken and k not in ("kwargs", "model")]
+    if extra:
+        args += ["%s = _UNSET" % keyword(k) for k in extra]
+        call = call.replace(", kwargs)", ", _with_positional(kwargs, (%s,)))" % ", ".join(
+            "%s = %s" % (keyword(k), keyword(k)) for k in extra))
+    # feature 6: a method returning Python's result object (STL fit's DecomposeResult): the NamedTuple of its fields
+    ro = m.get("result_object")
+    if isinstance(ro, dict) and ro.get("attributes"):
+        call = "_result_object(model, %s, %s)" % (slot, call)
     lines.append("%s%s(%s; %s) = %s" % ("Base." if m.get("julia_base") else "", method_name(m), ", ".join(args),
                                          ", ".join(kws), call))
     return lines
@@ -723,8 +865,8 @@ def generic_names(estimators):
     found = {}
     for e in estimators:
         for m in e["offered_methods"]:
-            if not m.get("protocol") and not m.get("julia_base"):
-                found.setdefault(method_name(m), m["name"])
+            if not m.get("protocol") and not m.get("julia_base") and not m.get("julia_hidden"):
+                found.setdefault(method_name(m), offer.public_name(m))
     return found
 
 
@@ -758,8 +900,8 @@ def estimators_jl(manifest):
         slots += [slot_name(e, m) for m in e["offered_methods"]]
     out.append("# every slot, read once by __init__ (src/Mojolearn.jl)")
     out.append("const _METHODS = _Method[%s]" % ", ".join(slots))
-    out.append("# the offered estimators' names (src/runtime.jl `_family_names`: the class of a model the core hands back)")
-    out.append("const _ESTIMATOR_NAMES = String[%s]" % ", ".join(jl_string(e["name"]) for e in estimators))
+    # (lane W2-GEN: no estimator-name list: the class of a model the core hands back is the core's answer,
+    # mojolearn_estimator_class)
     out.append("# the model fields the name rule kept attributes off (MODEL_FIELDS); src/Mojolearn.jl compares them with")
     out.append("# the runtime's struct when the package is compiled, so an attribute never hides behind a new field")
     out.append("const _GENERATED_MODEL_FIELDS = (%s,)" % ", ".join(":%s" % f for f in MODEL_FIELDS))
@@ -778,14 +920,56 @@ def function_signature(f):
     arrays = {a["name"]: a for a in f["arrays"]}
     positional, keywords = [], []
     for s in f["signature"]:
-        if s["array"] and not arrays[s["name"]]["optional"]:
-            positional.append(keyword(s["name"]))
-        elif s["array"]:
-            keywords.append("%s = nothing" % keyword(s["name"]))
+        if s["array"]:
+            a = arrays.get(s["name"])
+            if a is None:
+                continue
+            # (an ARRAY LIST is one argument: a Vector, or a Dict / NamedTuple of arrays for a named one)
+            if not a.get("optional") and not a.get("none_positional"):
+                positional.append(keyword(s["name"]))
+            else:
+                keywords.append("%s = nothing" % keyword(s["name"]))
         else:
-            p = params[s["name"]]
-            keywords.append(keyword(p["name"]) if p.get("required") else "%s = Mojolearn._UNSET" % keyword(p["name"]))
+            p = params.get(s["name"])
+            if p is None:
+                continue
+            if p.get("dst_of"):
+                # lane W2-GEN (feature 7): Python's out=: the caller's array, written in place and returned
+                keywords.append("%s = nothing" % keyword(p["name"]))
+            else:
+                keywords.append(keyword(p["name"]) if p.get("required") else
+                                "%s = Mojolearn._UNSET" % keyword(p["name"]))
     return positional, keywords + ["kwargs..."]
+
+
+def signature_arrays(f):
+    """The arrays of the Julia signature (a "part_of" array is a C-only part of another argument: no Julia argument)."""
+    named = {s["name"] for s in f["signature"] if s["array"]}
+    return [a for a in f["arrays"] if a["name"] in named]
+
+
+def function_slot(f):
+    """The function's slot constructor (src/runtime.jl `_Function`): its value forms and, from the manifest (lane
+    W2-GEN), its ARRAY LIST arguments, its outputs and values that are positions, its out= values."""
+    kws = []
+    lists = [a["name"] for a in f["arrays"] if a.get("list")]
+    if lists:
+        kws.append("lists = %s" % jl_strings(lists))
+    named = [a["name"] for a in f["arrays"] if a.get("list") and a.get("named")]
+    if named:
+        kws.append("named = %s" % jl_strings(named))
+    pos = [o["name"] for o in f["outputs"] if o.get("positions")]
+    if pos:
+        kws.append("positions = %s" % jl_strings(pos))
+    pp = [p["name"] for p in f["params"] if p.get("positions")]
+    if pp:
+        kws.append("position_params = %s" % jl_strings(pp))
+    dst = [(p["name"], p["dst_of"]) for p in f["params"] if p.get("dst_of")]
+    if dst:
+        kws.append("dst_of = Dict{String,String}(%s)" % ", ".join("%s => %s" % (jl_string(k), jl_string(v))
+                                                                   for k, v in dst))
+    return "_Function(%s, %s%s)" % (jl_string(f["path"]), types_literal(special_types(f["params"])),
+                                    "; " + ", ".join(kws) if kws else "")
 
 
 def named_tuple(names):
@@ -800,15 +984,17 @@ def function_text(f):
     # the docstring's signature names the keywords (their defaults are listed below; `_UNSET` is internal)
     shown = [k.split(" = ")[0] for k in keywords]
     doc = ["    %s(%s; %s)" % (f["julia_name"], ", ".join(positional), ", ".join(shown)), "", doc_line(f["doc"]), ""]
-    for a in f["arrays"]:
-        doc.append("- `%s`: an array (%s)%s." % (a["name"], "/".join(a.get("dtypes", [])),
-                                                 ", optional" if a["optional"] else ""))
+    for a in signature_arrays(f):
+        doc.append("- `%s`: %s (%s)%s." % (a["name"], "a list of arrays" if a.get("list") else "an array",
+                                           "/".join(a.get("dtypes", [])), ", optional" if a.get("optional") else ""))
     for p in f["params"]:
         doc.append("- `%s` (%s): %s" % (p["name"], default_doc(p), doc_line(p["doc"])))
     doc += ["", "Returns its output, or a NamedTuple of its outputs by name (%s)." % ", ".join(
         o["name"] for o in f["outputs"])]
     call = "Mojolearn._function_call(Mojolearn.%s, %s, %s, kwargs)" % (
-        slot, named_tuple([a["name"] for a in f["arrays"]]), named_tuple([p["name"] for p in f["params"]]))
+        slot, named_tuple([a["name"] for a in signature_arrays(f)]),
+        named_tuple([p["name"] for p in f["params"] if p["name"] in {s["name"] for s in f["signature"]
+                                                                     if not s["array"]}]))
     return ['"""\n%s\n"""' % doc_text("\n".join(doc)),
             "%s(%s; %s) = %s" % (f["julia_name"], ", ".join(positional), ", ".join(keywords), call), ""]
 
@@ -825,8 +1011,7 @@ def functions_jl(manifest):
     for f in functions:
         slot = "_F_%s" % f["path"].replace(".", "_")
         slots.append(slot)
-        out.append("const %s = _Function(%s, %s)" % (slot, jl_string(f["path"]), types_literal(
-            special_types(f["params"]))))
+        out.append("const %s = %s" % (slot, function_slot(f)))
     out.append("# every function slot, found once by __init__ (src/Mojolearn.jl)")
     out.append("const _FUNCTIONS = _Function[%s]" % ", ".join(slots))
     out.append("")
@@ -872,6 +1057,12 @@ def case_value(kind, value, cols=None):
         return jl_string(value)
     if kind == "numbers":
         return "(%s%s)" % (", ".join(jl_float(x) for x in value), "," if len(value) == 1 else "")
+    if kind == "texts":
+        # lane W2-GEN: a list of texts, a Vector{String} (the runtime sends TEXTS)
+        return "String[%s]" % ", ".join(jl_string(x) for x in value)
+    if kind == "integers":
+        # lane W2-GEN: exact int64 elements, a Vector{Int64} (the runtime sends INTEGERS)
+        return "Int64[%s]" % ", ".join(jl_value(int(x)) for x in value)
     if value and isinstance(value[0], list):  # kind array: a Matrix (rows given), else a Vector
         rows, width = len(value), len(value[0])
         if not all(isinstance(row, list) and len(row) == width and
@@ -885,9 +1076,21 @@ def case_value(kind, value, cols=None):
 
 
 def fixture_jl(fx):
-    return "(rows = %d, cols = %d, x = Float64[%s], y = Float64[%s], y_codes = Int32[%s])" % (
-        fx["rows"], fx["cols"], ", ".join(jl_float(v) for v in fx["x"]), ", ".join(jl_float(v) for v in fx["y"]),
-        ", ".join(str(int(v)) for v in fx["y_codes"]))
+    """A fixture as a NamedTuple: rows, cols, x, y, y_codes as before; any other field of a newer fixture (lane W2-GEN:
+    "two_features", "records", "series_times") by `jl_value`, or LEFT out with a comment-free `nothing` when it has no
+    Julia literal (a template never raises on a fixture)."""
+    text = "(rows = %d, cols = %d, x = Float64[%s], y = Float64[%s], y_codes = Int32[%s]" % (
+        int(fx.get("rows", 0)), int(fx.get("cols", 0)), ", ".join(jl_float(v) for v in fx.get("x") or []),
+        ", ".join(jl_float(v) for v in fx.get("y") or []), ", ".join(str(int(v)) for v in fx.get("y_codes") or []))
+    for k, v in fx.items():
+        if k in ("rows", "cols", "x", "y", "y_codes") or not k.isidentifier() or k in JULIA_KEYWORDS:
+            continue
+        try:
+            shown = jl_value(v)
+        except Refused:
+            shown = "nothing"
+        text += ", %s = %s" % (k, shown)
+    return text + ")"
 
 
 def construct_jl(construct):
@@ -908,7 +1111,9 @@ def column_case(e):
 
 #: an inline case array's dtype -> its Julia eltype (capi/tests/function_conformance.json, gen_function_schema.py
 #: CASE_C_TYPES)
-CASE_ARRAY_TYPES = {"F32": "Float32", "F64": "Float64", "I32": "Int32", "I64": "Int64"}
+CASE_ARRAY_TYPES = {"F32": "Float32", "F64": "Float64", "I32": "Int32", "I64": "Int64",
+                    # lane W2-GEN (feature 10)
+                    "U8": "UInt8", "U32": "UInt32", "I8": "Int8"}
 
 
 def case_number(x, integer):
@@ -931,8 +1136,9 @@ def function_case_value(v):
             literal = "(%s%s)" % (", ".join(jl_float(float(x)) for x in t), "," if len(t) == 1 else "")
         elif kind == "float" and isinstance(v.get("number"), str):
             literal = jl_float(float(v["number"]))  # "inf" / "-inf" / "nan"
-        elif kind in ("int", "float", "bool", "str", "None"):
-            field = {"int": "integer", "float": "number", "bool": "integer", "str": "text"}.get(kind)
+        elif kind in ("int", "float", "bool", "str", "None", "texts", "integers"):
+            field = {"int": "integer", "float": "number", "bool": "integer", "str": "text", "texts": "texts",
+                     "integers": "integers"}.get(kind)
             raw = v.get(field) if field else None
             if raw is None and kind in ("int", "bool"):
                 raw = v.get("number", 0)
@@ -946,26 +1152,77 @@ def function_case_value(v):
     return "Symbol(%s) => %s" % (jl_string(v["key"]), literal)
 
 
+def function_case_array_literal(a):
+    """An inline case's array {key, dtype, rows, cols (0: a vector), data row-major, shape (lane W2-GEN: its rank and
+    extents)} as a Julia literal: a Vector, a Matrix of rows x cols built from the row-major data, or an array of rank 0
+    or above 2 viewed in its extents from the row-major data (a PermutedDimsArray, as the runtime passes it). Lane
+    W2-GEN (feature 10): TEXT a Vector{String}; C64 / C128 the (re, im) parts as ComplexF32 / ComplexF64; U8 / U32 / I8
+    their integer types. BF16 has no Julia type in Base: refused."""
+    dtype = a.get("dtype")
+    data_in = a.get("data") or []
+    if dtype == "TEXT":
+        if a.get("cols", 0) or not all(isinstance(x, str) for x in data_in):
+            raise Refused("a TEXT case array is a vector of texts")
+        return "String[%s]" % ", ".join(jl_string(x) for x in data_in)
+    if dtype in ("C64", "C128"):
+        if len(data_in) % 2:
+            raise Refused("a complex case array gives (re, im) pairs")
+        T = "ComplexF32" if dtype == "C64" else "ComplexF64"
+        data = "%s[%s]" % (T, ", ".join("complex(%s, %s)" % (jl_float(float(data_in[i])), jl_float(float(data_in[i + 1])))
+                                        for i in range(0, len(data_in), 2)))
+    else:
+        T = CASE_ARRAY_TYPES.get(dtype)
+        if T is None:
+            raise Refused("a case array of dtype %s has no Julia form" % dtype)
+        data = "%s[%s]" % (T, ", ".join(case_number(x, T.startswith("Int") or T.startswith("UInt"))
+                                         for x in data_in))
+    shape = a.get("shape")
+    if isinstance(shape, list) and len(shape) not in (1, 2):
+        if not all(isinstance(n, int) and n >= 0 for n in shape):
+            raise Refused("the shape %r is no list of extents" % (shape,))
+        if not shape:
+            return "fill(%s[1])" % data  # rank 0: a 0-dimensional array
+        rev = ", ".join(str(n) for n in reversed(shape))
+        perm = ", ".join(str(len(shape) - i) for i in range(len(shape)))
+        return "PermutedDimsArray(reshape(%s, %s), (%s,))" % (data, rev, perm)
+    if isinstance(shape, list) and len(shape) == 2:
+        rows, cols = shape
+    else:
+        rows, cols = a.get("rows", 0), a.get("cols", 0)
+    return data if not cols else "permutedims(reshape(%s, %d, %d))" % (data, cols, rows)
+
+
 def function_case_array(a):
-    """An inline case's array {key, dtype, rows, cols (0: a vector), data row-major} as `:key => literal`: a Vector, or
-    a Matrix of rows x cols built from the row-major data."""
-    T = CASE_ARRAY_TYPES.get(a["dtype"])
-    if T is None:
-        raise Refused("a case array of dtype %s has no Julia form" % a["dtype"])
-    data = "%s[%s]" % (T, ", ".join(case_number(x, T.startswith("Int")) for x in a["data"]))
-    cols = a.get("cols", 0)
-    literal = data if not cols else "permutedims(reshape(%s, %d, %d))" % (data, cols, a["rows"])
-    return "Symbol(%s) => %s" % (jl_string(a["key"]), literal)
+    return "Symbol(%s) => %s" % (jl_string(a["key"]), function_case_array_literal(a))
+
+
+def function_case_arrays(arrays):
+    """The case's arrays as `:key => literal` pairs; a key given several times (an ARRAY LIST's items, lane W2-GEN
+    feature 9) is ONE pair of a Vector of its arrays, in order (the runtime passes the key once per item)."""
+    order, items = [], {}
+    for a in arrays:
+        if a["key"] not in items:
+            order.append(a["key"])
+            items[a["key"]] = []
+        items[a["key"]].append(function_case_array_literal(a))
+    return ", ".join("Symbol(%s) => %s" % (jl_string(k), items[k][0] if len(items[k]) == 1 else
+                                           "Any[%s]" % ", ".join(items[k])) for k in order)
 
 
 def function_case_jl(c):
-    expect = ", ".join("(name = %s, values = Float64[%s], tolerance = %s)" % (
-        jl_string(x["name"]), ", ".join(case_number(v, False) for v in x["values"]),
-        jl_float(float(x.get("tolerance", 0)))) for x in c.get("expect", []))
+    # lane W2-GEN (feature 15): an exact TEXT expectation ("text"), the expected dtype name ("dtype": C64 values are
+    # (re, im) parts) and the expected shape ride beside the values
+    expect = ", ".join("(name = %s, values = Float64[%s], tolerance = %s%s%s%s)" % (
+        jl_string(x["name"]), ", ".join(case_number(v, False) for v in x.get("values") or []),
+        jl_float(float(x.get("tolerance", 0))),
+        ", text = %s" % jl_string(x["text"]) if isinstance(x.get("text"), str) else "",
+        ", dtype = %s" % jl_string(x["dtype"]) if isinstance(x.get("dtype"), str) else "",
+        ", shape = Int64[%s]" % ", ".join(str(int(n)) for n in x["shape"]) if isinstance(x.get("shape"), list) else "")
+        for x in c.get("expect", []))
     return ("(source = %s, values = Pair{Symbol,Any}[%s], arrays = Pair{Symbol,Any}[%s],\n"
             "      expect = Any[%s], refusal = %s)" % (
                 jl_string(c.get("source") or ""), ", ".join(function_case_value(v) for v in c.get("values", [])),
-                ", ".join(function_case_array(a) for a in c.get("arrays", [])), expect,
+                function_case_arrays(c.get("arrays", [])), expect,
                 jl_string(c["refusal"]) if c.get("refusal") else "nothing"))
 
 
@@ -1019,11 +1276,17 @@ def conformance_jl(conformance, manifest, function_conformance=None):
         elif e["name"] not in served:
             skipped.append((e["name"], reasons.get(e["name"]) or "not offered in Julia (see estimators_generated.jl)"))
         else:
-            # lane FIX-TEMPLATES: a construct value Julia cannot pass as its kind skips the case with its reason
+            # lane FIX-TEMPLATES: a construct value Julia cannot pass as its kind skips the case with its reason (lane
+            # W2-GEN: the case's fit_keywords too)
             try:
                 construct_jl(e.get("construct", []))
-            except Refused as why:
+            except (Refused, KeyError, ValueError, TypeError) as why:
                 skipped.append((e["name"], "LEFT: a construct value Julia cannot pass: %s" % why))
+                continue
+            try:
+                construct_jl(e.get("fit_keywords") or [])
+            except (Refused, KeyError, ValueError, TypeError) as why:
+                skipped.append((e["name"], "LEFT: a fit keyword Julia cannot pass: %s" % why))
     left = {name for name, _ in skipped}
     out = ["# SPDX-License-Identifier: Apache-2.0",
            "# GENERATED by tools/ops/gen_adapters.py --lang julia from capi/tests/conformance.json; do not edit.",
@@ -1052,20 +1315,29 @@ def conformance_jl(conformance, manifest, function_conformance=None):
                 cases_left.append("# LEFT: %s: its refusal case: %s" % (e["name"], " ".join(str(why).split())))
                 r = None
         device, mode = column_case(e)
+        fit_form = e.get("fit_form", "xy")
+        before = e.get("before_fit")
         cases.append(
             "  (estimator = %s, fixture = %s, param = %s, value = %s, stage = %s,\n   text = %s,\n"
-            "   construct = %s,\n   unknown_keyword = %s, labels = %s, targets = %d, digest = %s,\n"
+            "   construct = %s,\n   fit_keywords = %s, before_fit = %s,\n"
+            "   unknown_keyword = %s, labels = %s, targets = %d, digest = %s,\n"
             "   fit_form = %s, gpu_only = %s,\n"
             "   device = %s,\n   mode = %s)" % (
                 jl_string(e["name"]), jl_string(e.get("fixture", "shared")),
                 jl_string(r["param"]) if r else "nothing",
                 case_value(r["kind"], r.get("value")) if r else "nothing",
-                jl_string(r["stage"]) if r else "nothing", jl_string(r["text"]) if r else "nothing",
-                construct_jl(e.get("construct", [])), jl_string(e["unknown_keyword"]),
-                "true" if e["labels"] else "false", e["targets"], "true" if e.get("digest") else "false",
-                # lane W1C-GEN's fit form ("xy", "y_only", "label_counts") and column rule (gpu_only: the fit is
-                # refused on a CPU library), gen_member_schema.py `fit_cases`
-                jl_string(e.get("fit_form", "xy")), "true" if e.get("gpu_only") else "false",
+                jl_string(r.get("stage", "")) if r else "nothing", jl_string(r.get("text", "")) if r else "nothing",
+                construct_jl(e.get("construct", [])),
+                # lane W2-GEN (feature 15): the keywords passed on EVERY fit of the case, and the call run first
+                # ("PARTIAL_FIT": an X-less keyword-free partial fit)
+                construct_jl(e.get("fit_keywords") or []), jl_string(before) if before else "nothing",
+                jl_string(e.get("unknown_keyword", "")),
+                "true" if e.get("labels") else "false", int(e.get("targets", 0)),
+                "true" if e.get("digest") else "false",
+                # lane W1C-GEN's fit form ("xy", "y_only", "label_counts"; W2-GEN: or its number, 3 y_column,
+                # 4 y_pairs) and column rule (gpu_only: the fit is refused on a CPU library), gen_member_schema.py
+                jl_string(fit_form) if isinstance(fit_form, str) else str(int(fit_form)),
+                "true" if e.get("gpu_only") else "false",
                 device, mode))
     out[cases_at:cases_at] = cases_left
     out.append(",\n".join(cases))
