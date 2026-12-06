@@ -1006,6 +1006,59 @@ def _device_check_wrapper(wrapper, sig):
     return __init__
 
 
+def install_own_device_check(cls):
+    """Give the compiled `device_admit` check to a public class whose own Python
+    constructor names `device=None` and stores it (`self.device = device`) with
+    no check, whatever its base (lane tfix-a, 2026-12-05).
+
+    `install_device` reaches only the `NumericModeMixin` classes. The classes
+    of the 2026-12-01 families with a base of their own (statespace's filters
+    on `ParamsMixin`; seqmc's `_BaseHMM` and `ParticleFilter`; survx's
+    fitters, `RandomSurvivalForest` and causal's estimators on `CheckMixin`)
+    took `device='tpu'`, `device=0` and, on a CPU-only installation,
+    `device='gpu'` without a word, unlike every other class of the table.
+    Called by `_device_table.record_loaded` for each class it gives a row, in
+    the connection pass, before any snapshot of constructor identity.
+
+    The constructor is taken when it is a plain function (not a wrapper, not a
+    compiled constructor) whose code stores `device` itself: a constructor that
+    hands `device` to a compiled initializer (the sequence models, the CNN
+    layers, the host classes) checks it there and is left alone. A private base
+    (`_AFTFitter`) is not wrapped: each public class that inherits its
+    constructor gets its own wrapper, so a constructor reached through `super()`
+    is never checked twice. A class whose own `set_params` assigns fields
+    (seqmc's compiled setter, `RandomSurvivalForest`'s) gets the same check of a
+    given `device` before the setter runs; `ParamsMixin.set_params` rebuilds
+    through the constructor and needs none."""
+    # glue: class connection, once per class, never product execution
+    if cls.__name__.startswith("_"):
+        return
+    init = cls.__init__
+    if not inspect.isfunction(init) or hasattr(init, "__wrapped__") or "device" not in init.__code__.co_names:
+        return
+    sig = inspect.signature(init)
+    parameter = sig.parameters.get("device")
+    if parameter is None or parameter.default is not None:
+        return
+    cls.__init__ = _device_check_wrapper(init, sig)
+    setter = getattr(cls, "set_params", None)
+    if inspect.isfunction(setter) and setter is not ParamsMixin.set_params:
+        cls.set_params = _device_setter_check(setter)
+
+
+def _device_setter_check(setter):
+    # glue: a class's own field-assigning set_params: a given `device` is checked in compiled code before the setter
+    # changes anything (bindings/mode_metadata_native_door.mojo `device_admit`, the constructor's check). A call
+    # without `device` pays one dictionary membership test.
+    @functools.wraps(setter)
+    def set_params(self, **params):
+        if "device" in params:
+            _MODE_METADATA(self, "device_admit", _MODE_METADATA_CONTEXT, params["device"])
+        return setter(self, **params)
+
+    return set_params
+
+
 def device_report():
     """One row per estimator class of the loaded families: `(class name,
     takes device=, the device="cpu" answer beside a GPU set)`. The answer is
