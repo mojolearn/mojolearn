@@ -9,6 +9,8 @@ arrays when numpy is installed, else `mojolearn_capi.Array` objects (`numpy.asar
 The library is found at import through MOJOLEARN_LIB_DIR (and MOJOLEARN_RUNTIME_LIB_DIR, MOJOLEARN_LIB_NAME for a GPU
 column or the fast mode): see the package README. In `identical` mode, Mojolearn returns the same bits on Apple,
 NVIDIA and AMD GPUs.
+
+Mojolearn is in beta.
 """
 import sys as _sys
 import types as _types
@@ -18,7 +20,7 @@ from . import _generated_constants as _constants
 from . import _generated_estimators as _estimators
 from . import _generated_functions as _functions
 from ._runtime import (Array, LibraryError, MojolearnError, NotFittedError, UndefinedMetricWarning, column,
-                       core_text, core_version, estimator_names)
+                       core_text, core_version, estimator_names, load_model)
 
 __version__ = _constants.__version__
 
@@ -26,14 +28,16 @@ __version__ = _constants.__version__
 _runtime._resolve_all(_estimators._METHODS, _functions._FUNCTIONS)
 
 _public = ["Array", "LibraryError", "MojolearnError", "NotFittedError", "UndefinedMetricWarning", "column",
-           "core_text", "core_version", "estimator_names", "__version__"]
+           "core_text", "core_version", "estimator_names", "load_model", "__version__"]
 
-for _name in _estimators.ESTIMATORS:
+# the estimators, and the maker functions of those made by a module-level function (the manifest's python_def:
+# make_scorer); the runtime wraps a loaded model or a handle-valued attribute in its class by the core's name
+for _name in tuple(_estimators.ESTIMATORS) + tuple(getattr(_estimators, "PUBLIC_DEFS", ())):
     globals()[_name] = getattr(_estimators, _name)
     _public.append(_name)
 
-# the estimators' public submodules (the import paths of the package this one replaces: mojolearn_capi.linear_model.
-# Ridge as mojolearn.linear_model.Ridge; every estimator is also top-level)
+# the estimators' public submodules, from the manifest ONLY (mojolearn_capi.linear_model.Ridge as
+# mojolearn.linear_model.Ridge; every estimator is also top-level)
 _estimator_modules = [(_m, {_n: getattr(_estimators, _n) for _n in _ns})
                       for _m, _ns in getattr(_estimators, "MODULES", {}).items()]
 
