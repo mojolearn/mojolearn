@@ -1,0 +1,1934 @@
+# SPDX-License-Identifier: Apache-2.0
+"""THE PYTHON ADAPTER'S RUNTIME over libmojolearn_core (capi/mojolearn_core.h, ABI 9; lane A-PYTHON, 2026-12-06).
+
+The only hand-written Python of `mojolearn_capi` besides __init__.py. Nothing here names an estimator, a parameter, a
+default, a choice or an attribute's storage: estimators are made BY NAME from named values
+(mojolearn_estimator_new_with_handles: the core's defaults, checks, refusal texts and stages), fitted and called by the
+operation words the core gives for each method (read once at import), and their attributes read BY NAME. The classes
+and functions that call this file are generated from capi/mojolearn_api.json
+(tools/ops/adapter_templates/python_template.py). ctypes only: no compiled extension, no NumPy required (NumPy is used
+when it is importable, for zero-copy outputs and the conversions below), no SciPy.
+
+THE RUNTIME'S DUTIES (capi/README.md "ADDING A LANGUAGE"):
+  1. load and check: `_load` opens the Mojo runtime libraries, then the core library of the chosen column, declares
+     every C entry ONCE (argtypes / restype resolved at import, never per call) and refuses a library of another C API
+     version or estimator schema in words;
+  2. values: a Python value becomes one named value (`_pack`), packed once per call;
+  3. arrays in and out BY POINTER (`_matrix_in`, `_vector_in`, `_empty`): the copy rule is stated there;
+  4. errors: a nonzero return raises the Python exception the core's class word names, with the core's text;
+  5. lifetime: the core owns the state; an estimator holds its handle, freed once by its finalizer or by close().
+
+Cost per public call (the hot path is this glue; nothing here loops over rows or elements):
+  fit             member_fit (+ member_outputs before it for fit_predict / fit_transform; + the notice reads when the
+                  kind has MOJOLEARN_CAN_NOTICES; + 2 reads of classes_ after a fit on TEXT labels)
+  predict / transform / predict_proba / any rows method: member_outputs, then member_call (member_call_named when a
+                  keyword is given)
+  score           member_call
+  a fitted attribute: 2 calls (size, copy) at its first read after a fit; later reads are a plain instance-dict hit
+Parameters are sent at construction (mojolearn_estimator_new_with_handles) and by set_params, never re-sent per fit:
+the header keeps them with the state.
+"""
+
+import builtins
+import ctypes
+import os
+import re
+import sys
+import threading
+import warnings
+import weakref
+from ctypes import POINTER, byref, c_char_p, c_double, c_int64, c_void_p
+
+from . import _generated_constants as _K
+
+try:  # optional: zero-copy outputs as numpy arrays and one-copy conversions of foreign inputs
+    import numpy as _np
+except ImportError:  # pragma: no cover - exercised by the no-numpy tests through monkeypatching
+    _np = None
+
+# ---- the header's words this runtime uses (capi/mojolearn_core.h). The ABI version check at import refuses a library
+# of any other layout, so these cannot drift silently; the words the manifest carries (value kinds, inputs, outputs,
+# roles, list words) are generated into _generated_constants.py.
+
+DTYPE_F32, DTYPE_F64, DTYPE_I32, DTYPE_I64, DTYPE_U8, DTYPE_TEXT = 0, 1, 2, 3, 4, 5
+LAYOUT_COLUMN_MAJOR = 256
+CLASSES_LABELS = -1
+OP_SCORE = 7
+OP_PARTIAL_FIT = 11
+BLOCK_BY_INDEX = 1
+IMPORT_DONE = 2
+CAN_NOTICES = 134217728
+GIL_FREE = 268435456
+OUTPUT_KIND_SCALAR = 0
+OUTPUT_KIND_ARRAY = 1
+RANK_MAX = 8
+DEVICE_GPU = 0
+MODE_FAST = 0
+_VENDORS = ("cpu", "metal", "cuda", "hip")
+
+_VALUE = _K.VALUE_KINDS
+_IN = _K.INPUTS
+_OUT = _K.OUTPUTS
+_ROLE = _K.ROLES
+
+# element size and the numpy / buffer forms of each dtype word
+_ITEM = {DTYPE_F32: 4, DTYPE_F64: 8, DTYPE_I32: 4, DTYPE_I64: 8, DTYPE_U8: 1}
+_TYPESTR = {DTYPE_F32: "<f4", DTYPE_F64: "<f8", DTYPE_I32: "<i4", DTYPE_I64: "<i8", DTYPE_U8: "|u1"}
+_FORMAT = {DTYPE_F32: "f", DTYPE_F64: "d", DTYPE_I32: "i", DTYPE_I64: "q", DTYPE_U8: "B"}
+# an __array_interface__ typestr (native little-endian forms) -> the core's dtype word
+_TYPECODE = {"<f4": DTYPE_F32, "<f8": DTYPE_F64, "<i4": DTYPE_I32, "<i8": DTYPE_I64}
+if sys.byteorder == "big":  # pragma: no cover - the core's buffers are host order; numpy writes ">" on such a host
+    _TYPECODE = {">f4": DTYPE_F32, ">f8": DTYPE_F64, ">i4": DTYPE_I32, ">i8": DTYPE_I64}
+    _TYPESTR = {k: v.replace("<", ">") for k, v in _TYPESTR.items()}
+# a buffer-protocol format (struct syntax, native) -> the core's dtype word; checked against the item size
+_BUFFER_CODE = {"f": DTYPE_F32, "d": DTYPE_F64, "i": DTYPE_I32, "l": None, "q": DTYPE_I64}
+
+# ---- library loading
+
+
+class LibraryError(ImportError):
+    """The core library could not be loaded, or is not the one this package was generated for."""
+
+
+def _load_error(why):
+    return LibraryError(
+        "mojolearn_capi: %s. Set MOJOLEARN_LIB_DIR (the directory of libmojolearn_core; default: the package's lib/ "
+        "directory), MOJOLEARN_RUNTIME_LIB_DIR (the directory of libKGENCompilerRTShared and libAsyncRTMojoBindings, "
+        "<repo>/.pixi/envs/default/lib; default: MOJOLEARN_LIB_DIR) and, for a GPU column or the fast mode, "
+        "MOJOLEARN_LIB_NAME (mojolearn_core_<target>_<identical|fast>); see python_capi/README.md" % why)
+
+
+_LIB_NAME = re.compile(r"^mojolearn_core(_(metal|sm_[0-9]+|gfx[0-9]+)_(identical|fast))?$")
+
+
+def _ext():
+    if sys.platform == "darwin":
+        return ".dylib"
+    if sys.platform.startswith("win"):
+        return ".dll"
+    return ".so"
+
+
+# RTLD_NOW | RTLD_LOCAL: the flags the known-good loaders use for the same libraries (R's dyn.load with local = TRUE,
+# now = TRUE; the Julia adapter). Not GLOBAL: the core's symbols are reached only through this handle.
+_MODE = getattr(os, "RTLD_NOW", 2) | getattr(os, "RTLD_LOCAL", 0)
+
+
+def _open(path):
+    try:
+        return ctypes.CDLL(path, mode=_MODE)
+    except OSError as e:
+        raise _load_error("cannot open %s: %s" % (path, e)) from None
+
+
+def _load():
+    """The core library of the chosen column, its two Mojo runtime libraries opened FIRST by full path (the core names
+    them as @rpath / DT_NEEDED entries, which then match the images already loaded, as the Julia adapter does)."""
+    here = os.path.dirname(os.path.abspath(__file__))
+    libdir = os.environ.get("MOJOLEARN_LIB_DIR") or os.path.join(here, "lib")
+    rtdir_given = os.environ.get("MOJOLEARN_RUNTIME_LIB_DIR")
+    rtdir = rtdir_given or libdir
+    name = os.environ.get("MOJOLEARN_LIB_NAME", "mojolearn_core")
+    if not _LIB_NAME.match(name):
+        raise _load_error("MOJOLEARN_LIB_NAME %r is not a core library name (mojolearn_core, or "
+                          "mojolearn_core_<target>_<identical|fast>)" % name)
+    runtime = []
+    for rt in ("libKGENCompilerRTShared", "libAsyncRTMojoBindings"):
+        path = os.path.join(rtdir, rt + _ext())
+        if os.path.isfile(path):
+            runtime.append(_open(path))
+        elif rtdir_given:
+            raise _load_error("no %s%s in MOJOLEARN_RUNTIME_LIB_DIR (%s)" % (rt, _ext(), rtdir))
+        # else: not beside the core library either; the core library's own rpath must find it
+    path = os.path.join(libdir, "lib" + name + _ext())
+    if not os.path.isfile(path):
+        raise _load_error("no lib%s%s in %s" % (name, _ext(), libdir))
+    return _open(path), runtime, name
+
+
+_LIB, _RUNTIME_LIBS, LIBRARY_NAME = _load()
+
+# ---- the C entries: declared ONCE here (argtypes / restype); every call goes through these function objects.
+#
+# Argument conventions: `const char *` c_char_p (bytes); a data pointer (`void *`, and every pointer ARRAY: `const
+# double *const *`, `const int64_t *const *`, `void *const *`) c_void_p, passed as an int address; `int64_t *` / `const
+# int64_t *` POINTER(c_int64) (a byref or a c_int64 array); `double *` POINTER(c_double); `const char *const *`
+# POINTER(c_char_p) (a c_char_p array).
+
+_I, _V, _S = c_int64, c_void_p, c_char_p
+_PI, _PD, _PS = POINTER(c_int64), POINTER(c_double), POINTER(c_char_p)
+
+_SIGNATURES = {
+    "mojolearn_core_abi_version": (),
+    "mojolearn_core_schema_hash": (),
+    "mojolearn_core_last_error": (_V, _I),
+    "mojolearn_core_column": (_PI, _PI, _PI),
+    "mojolearn_member_free": (_I, _I),
+    "mojolearn_member_capabilities": (_I, _I, _PI, _PI, _PI),
+    "mojolearn_member_digest": (_I, _I, _V, _I, _PI),
+    "mojolearn_member_fit": (_I, _I, _V, _I, _I, _I, _V, _I, _I, _I, _V, _I, _I, _I, _I, _I, _V, _I, _I, _I,
+                             _I, _PS, _PI, _PD, _PI, _PS, _V),
+    "mojolearn_member_call": (_I, _I, _I, _V, _I, _I, _I, _V, _I, _I, _I, _V, _I, _I, _V, _I, _I, _I, _I, _PD),
+    "mojolearn_member_outputs": (_I, _I, _I, _I, _I, _I, _I, _PI, _PI, _PI),
+    "mojolearn_member_export": (_I, _I, _I, _I, _V, _I, _PI, _PI, _PI, _PI, _PI),
+    "mojolearn_member_import": (_I, _I, _I, _I, _V, _I, _I, _I, _I),
+    "mojolearn_member_labels_restore": (_I, _I, _V, _I, _I),
+    "mojolearn_member_shape": (_I, _I, _PI, _PI, _PI),
+    "mojolearn_member_call_named": (_I, _I, _I, _V, _I, _I, _I, _V, _I, _I, _I, _V, _I, _I,
+                                    _I, _PS, _PI, _PD, _PI, _PS, _V, _V,
+                                    _I, _PS, _V, _PI, _V, _PI,
+                                    _I, _V, _PI, _V, _PI,
+                                    _I, _PD, _PI),
+    "mojolearn_estimator_count": (),
+    "mojolearn_estimator_name": (_I, _V, _I, _PI),
+    "mojolearn_estimator_method": (_S, _S, _I, _V, _I, _PI, _PI, _PI, _PI, _PI, _PI, _PI, _PI),
+    "mojolearn_estimator_attribute_info": (_S, _S, _I, _V, _I, _PI, _PI, _PI),
+    "mojolearn_estimator_attribute": (_S, _I, _S, _V, _I, _I, _PI, _PI, _PI),
+    "mojolearn_estimator_attribute_items": (_S, _I, _S, _PI),
+    "mojolearn_estimator_attribute_item": (_S, _I, _S, _I, _V, _I, _I, _PI, _PI, _PI),
+    "mojolearn_estimator_new_with_handles": (_S, _I, _PS, _PI, _PD, _PI, _PS, _V, _V, _PI, _PI),
+    "mojolearn_estimator_set_params": (_I, _I, _PS, _PI, _PD, _PI, _PS, _V, _V),
+    "mojolearn_estimator_get_param": (_I, _S, _PI, _PD, _PI, _V, _I, _PI, _PI),
+    "mojolearn_estimator_grid": (_I, _I, _S, _I, _PI, _PD, _PI, _PS, _V, _V),
+    "mojolearn_estimator_notice": (_I, _I, _I, _V, _I, _PI, _PI, _PI),
+    "mojolearn_function_find": (_S, _PI),
+    "mojolearn_function_describe": (_I, _PI, _PI, _PI, _PI, _PI, _PI),
+    "mojolearn_function_output": (_I, _I, _V, _I, _PI, _PI, _PI, _PI),
+    "mojolearn_function_outputs": (_I, _I, _PS, _PI, _PD, _PI, _PS, _V, _V, _I, _PS, _PI, _V, _PI, _PI, _PI),
+    "mojolearn_function_call": (_I, _I, _PS, _PI, _PD, _PI, _PS, _V, _V, _I, _PS, _V, _PI, _V, _PI, _I, _V, _PI, _V,
+                                _PI, _PD, _I, _PI),
+    "mojolearn_result_get": (_I, _S, _V, _I, _I, _PI, _PI, _PI),
+    "mojolearn_result_shape": (_I, _S, _PI, _PI),
+    "mojolearn_result_free": (_I,),
+}
+
+
+def _declare(lib):
+    found = {}
+    for name, argtypes in _SIGNATURES.items():
+        try:
+            fn = getattr(lib, name)
+        except AttributeError:
+            raise _load_error("lib%s has no %s: it is not a C API version %d library"
+                              % (LIBRARY_NAME, name, _K.ABI_VERSION)) from None
+        fn.argtypes = argtypes
+        fn.restype = c_int64
+        found[name] = fn
+    return found
+
+
+_C = _declare(_LIB)
+_abi_version = _C["mojolearn_core_abi_version"]
+_schema_hash = _C["mojolearn_core_schema_hash"]
+_last_error = _C["mojolearn_core_last_error"]
+_core_column = _C["mojolearn_core_column"]
+_member_free = _C["mojolearn_member_free"]
+_member_capabilities = _C["mojolearn_member_capabilities"]
+_member_digest = _C["mojolearn_member_digest"]
+_member_fit = _C["mojolearn_member_fit"]
+_member_call = _C["mojolearn_member_call"]
+_member_outputs = _C["mojolearn_member_outputs"]
+_member_export = _C["mojolearn_member_export"]
+_member_import = _C["mojolearn_member_import"]
+_member_labels_restore = _C["mojolearn_member_labels_restore"]
+_member_shape = _C["mojolearn_member_shape"]
+_member_call_named = _C["mojolearn_member_call_named"]
+_estimator_count = _C["mojolearn_estimator_count"]
+_estimator_name = _C["mojolearn_estimator_name"]
+_estimator_method = _C["mojolearn_estimator_method"]
+_attribute_info = _C["mojolearn_estimator_attribute_info"]
+_attribute = _C["mojolearn_estimator_attribute"]
+_attribute_items = _C["mojolearn_estimator_attribute_items"]
+_attribute_item = _C["mojolearn_estimator_attribute_item"]
+_new_with_handles = _C["mojolearn_estimator_new_with_handles"]
+_set_params = _C["mojolearn_estimator_set_params"]
+_get_param = _C["mojolearn_estimator_get_param"]
+_grid = _C["mojolearn_estimator_grid"]
+_notice = _C["mojolearn_estimator_notice"]
+_function_find = _C["mojolearn_function_find"]
+_function_describe = _C["mojolearn_function_describe"]
+_function_output = _C["mojolearn_function_output"]
+_function_outputs = _C["mojolearn_function_outputs"]
+_function_call = _C["mojolearn_function_call"]
+_result_get = _C["mojolearn_result_get"]
+_result_shape = _C["mojolearn_result_shape"]
+_result_free = _C["mojolearn_result_free"]
+
+
+def _check_library():
+    abi = _abi_version()
+    if abi != _K.ABI_VERSION:
+        raise _load_error("lib%s has C API version %d but this package was generated for version %d: regenerate it "
+                          "(python3 tools/ops/gen_adapters.py --lang python) from the checkout the library was built "
+                          "from" % (LIBRARY_NAME, abi, _K.ABI_VERSION))
+    digest = _schema_hash()
+    if digest != _K.SCHEMA_HASH:
+        raise _load_error("lib%s was built from estimator schema %d but this package was generated from schema %d: "
+                          "rebuild the library and regenerate the package from one checkout"
+                          % (LIBRARY_NAME, digest, _K.SCHEMA_HASH))
+
+
+_check_library()
+
+# ---- errors
+
+
+class NotFittedError(ValueError, AttributeError):
+    """Raised when an estimator is used before it is fitted.
+
+    It subclasses both ``ValueError`` and ``AttributeError``, as scikit-learn's ``NotFittedError`` does. When
+    scikit-learn is imported, the error raised is also an instance of ``sklearn.exceptions.NotFittedError``.
+    """
+
+
+class UndefinedMetricWarning(UserWarning):
+    """A metric is ill-defined for the given data (scikit-learn's warning of the same name)."""
+
+
+class MojolearnError(RuntimeError):
+    """A refusal of the Mojolearn core whose class word is not a Python exception class. `kind` is the word, `text`
+    the core's full text."""
+
+    def __init__(self, text, kind="Error"):
+        super().__init__(text)
+        self.kind = kind
+        self.text = text
+
+
+class _CoreKeyError(KeyError):
+    """KeyError with the core's text as it is (Python's KeyError prints the repr of its argument)."""
+
+    def __str__(self):
+        return str(self.args[0]) if self.args else ""
+
+
+_CoreKeyError.__name__ = "KeyError"
+_CoreKeyError.__qualname__ = "KeyError"
+
+_BRIDGES = {}
+
+
+def _not_fitted_class():
+    """NotFittedError, or (when scikit-learn is already imported) its subclass that is also scikit-learn's: never
+    imports scikit-learn."""
+    module = sys.modules.get("sklearn.exceptions")
+    base = getattr(module, "NotFittedError", None)
+    if base is None or issubclass(NotFittedError, base):
+        return NotFittedError
+    bridge = _BRIDGES.get(base)
+    if bridge is None:
+        bridge = type("NotFittedError", (NotFittedError, base), {"__module__": __name__})
+        _BRIDGES[base] = bridge
+    return bridge
+
+
+_WORD = re.compile(r"^([A-Za-z_][A-Za-z0-9_]*): ")
+
+
+def _exception(text):
+    """The Python exception of one core refusal: the class its word names (`ValueError: ...` raises ValueError), its
+    message the core's text after the word, unchanged, so that `f"{type(e).__name__}: {e}"` is the core's text. The
+    full text is also `e.mojolearn_text`."""
+    found = _WORD.match(text)
+    word = found.group(1) if found else None
+    message = text[found.end():] if found else text
+    if word == "NotFittedError":
+        cls = _not_fitted_class()
+    elif word == "KeyError":
+        cls = _CoreKeyError
+    else:
+        cls = getattr(builtins, word, None) if word else None
+        if not (isinstance(cls, type) and issubclass(cls, Exception)):
+            cls = None
+    try:
+        e = cls(message) if cls is not None else MojolearnError(text, word or "Error")
+    except TypeError:  # a class whose constructor takes other arguments (UnicodeDecodeError, ...)
+        e = MojolearnError(text, word)
+    e.mojolearn_text = text
+    return e
+
+
+def core_text(e):
+    """The core's full text of an exception this package raised (its class word and message)."""
+    return getattr(e, "mojolearn_text", None) or "%s: %s" % (type(e).__name__, e)
+
+
+def _text_of_error(what, rc):
+    """The calling thread's refusal text (the C library keeps it per thread: read right after the failing call, on
+    the same thread)."""
+    n = _last_error(None, 0)
+    if n <= 0:
+        return "RuntimeError: mojolearn core: %s failed (code %d) with no error text" % (what, rc)
+    buf = ctypes.create_string_buffer(n + 1)
+    _last_error(ctypes.addressof(buf), n + 1)
+    return buf.raw[:n].decode("utf-8", "replace")
+
+
+def _raise(what, rc):
+    raise _exception(_text_of_error(what, rc))
+
+
+# ---- the column (ABI 7)
+
+
+def _read_column():
+    d, v, m = c_int64(), c_int64(), c_int64()
+    rc = _core_column(byref(d), byref(v), byref(m))
+    if rc:
+        _raise("core_column", rc)
+    vendor = _VENDORS[v.value] if 0 <= v.value < len(_VENDORS) else "unknown"
+    return {"device": "gpu" if d.value == DEVICE_GPU else "cpu", "vendor": vendor,
+            "numeric_mode": "fast" if m.value == MODE_FAST else "identical", "library": LIBRARY_NAME}
+
+
+_COLUMN = _read_column()
+
+
+def column():
+    """The column every estimator of this process runs on: the loaded core library's `device` ('cpu' or 'gpu'),
+    `vendor` ('cpu', 'metal', 'cuda' or 'hip'), `numeric_mode` ('identical' or 'fast') and the library's name. The
+    library is chosen at import by MOJOLEARN_LIB_NAME (default: the CPU column, identical)."""
+    return dict(_COLUMN)
+
+
+# ---- THREADS (capi/mojolearn_core.h "THREADS"). ctypes releases the GIL around every C call. Construction and free
+# need no lock (the core's state table locks itself). ONE STATE IS USED FROM ONE THREAD AT A TIME: the caller's to
+# prevent, so every estimator holds a lock taken once per public call. A kind WITHOUT MOJOLEARN_GIL_FREE is called one
+# operation at a time per process: its estimators share their FAMILY's lock instead (which also covers the one-state
+# rule). Functions: one call at a time per process unless mojolearn_function_describe answers MOJOLEARN_GIL_FREE.
+
+_FAMILY_LOCKS = {}
+_FUNCTION_LOCK = threading.RLock()
+
+
+def _lock_for(family, mask):
+    if mask & GIL_FREE:
+        return threading.RLock()
+    lock = _FAMILY_LOCKS.get(family)
+    if lock is None:
+        lock = _FAMILY_LOCKS.setdefault(family, threading.RLock())
+    return lock
+
+
+# ---- arrays (THE COPY RULE)
+#
+# X (and a function's matrix) is passed BY POINTER, never copied here, when it exposes `__array_interface__` (a numpy
+# array, a mojolearn_capi.Array, any array library that publishes it) or the buffer protocol, with a dtype the core
+# reads (float32, float64, int32, int64, native byte order) and dense memory: C order as it is, Fortran order with
+# MOJOLEARN_LAYOUT_COLUMN_MAJOR (the core casts both once into the float32 rows its members read: capi/mojolearn_core.h
+# "FLOAT64, INTEGER AND COLUMN-MAJOR X"). ANY OTHER X is copied ONCE, by numpy, when numpy is importable: a list, a
+# DataFrame, another dtype (bool, float16, uint8, ...: into float64), a strided view with gaps (into C order). Without
+# numpy such an X is refused in words. A vector (y, weights, numeric labels) follows the same rule.
+
+
+class _BufferHold:
+    """The address of an object's buffer (the buffer protocol, through the C API), held until this object is
+    released: for inputs without __array_interface__ (array.array, memoryview, bytes, ...)."""
+
+    __slots__ = ("view", "held")
+
+    class _PyBuffer(ctypes.Structure):
+        _fields_ = [("buf", c_void_p), ("obj", c_void_p), ("len", ctypes.c_ssize_t), ("itemsize", ctypes.c_ssize_t),
+                    ("readonly", ctypes.c_int), ("ndim", ctypes.c_int), ("format", c_char_p),
+                    ("shape", POINTER(ctypes.c_ssize_t)), ("strides", POINTER(ctypes.c_ssize_t)),
+                    ("suboffsets", POINTER(ctypes.c_ssize_t)), ("internal", c_void_p)]
+
+    _get = ctypes.pythonapi.PyObject_GetBuffer
+    _get.argtypes = (ctypes.py_object, POINTER(_PyBuffer), ctypes.c_int)
+    _get.restype = ctypes.c_int
+    _release = ctypes.pythonapi.PyBuffer_Release
+    _release.argtypes = (POINTER(_PyBuffer),)
+    _release.restype = None
+    _RECORDS_RO = 0x001C  # PyBUF_STRIDES | PyBUF_FORMAT, read-only allowed
+
+    def __init__(self, obj):
+        self.view = self._PyBuffer()
+        self.held = False
+        self._get(obj, byref(self.view), self._RECORDS_RO)
+        self.held = True
+
+    @property
+    def address(self):
+        return self.view.buf or 0
+
+    def __del__(self):
+        if self.held:
+            self.held = False
+            self._release(byref(self.view))
+
+
+def _contiguity(shape, strides, item):
+    """'C', 'F' or None for a 1- or 2-axis array of this shape and byte strides (None: dense C)."""
+    if strides is None:
+        return "C"
+    if len(shape) == 1:
+        return "C" if shape[0] <= 1 or strides[0] == item else None
+    rows, cols = shape
+    c_dense = (cols <= 1 or strides[1] == item) and (rows <= 1 or strides[0] == cols * item)
+    if c_dense:
+        return "C"
+    f_dense = (rows <= 1 or strides[0] == item) and (cols <= 1 or strides[1] == rows * item)
+    return "F" if f_dense else None
+
+
+class _In:
+    """One array argument as the core takes it: address, rows, cols, the dtype word (with the layout bit), the
+    objects kept alive through the call, and whether this runtime copied it."""
+
+    __slots__ = ("addr", "rows", "cols", "dtype", "keep", "copied", "ndim")
+
+    def __init__(self, addr, rows, cols, dtype, keep, copied, ndim):
+        self.addr, self.rows, self.cols, self.dtype = addr, rows, cols, dtype
+        self.keep, self.copied, self.ndim = keep, copied, ndim
+
+
+_NO_IN = _In(None, 0, 0, DTYPE_F32, None, False, 0)
+
+
+def _interface_in(obj, ai, accept, ndims, arg):
+    """An object with __array_interface__ by pointer, or None when it must be copied."""
+    shape = tuple(ai["shape"])
+    if len(shape) not in ndims:
+        return None if _np is not None else _shape_refusal(arg, len(shape), ndims)
+    code = _TYPECODE.get(ai["typestr"])
+    data = ai.get("data")
+    if code is None or code not in accept or not isinstance(data, tuple) or ai.get("mask") is not None:
+        return None
+    if ai.get("offset", 0):
+        return None
+    order = _contiguity(shape, ai.get("strides"), _ITEM[code])
+    if order is None:
+        return None
+    rows = shape[0]
+    cols = shape[1] if len(shape) == 2 else 1
+    word = code | (LAYOUT_COLUMN_MAJOR if order == "F" and len(shape) == 2 else 0)
+    return _In(data[0], rows, cols, word, obj, False, len(shape))
+
+
+def _buffer_in(obj, accept, ndims, arg):
+    """An object with the buffer protocol by pointer (no numpy), or a refusal in words."""
+    try:
+        mv = memoryview(obj)
+    except TypeError:
+        raise TypeError("%s must be an array: an object with __array_interface__ or the buffer protocol (a numpy "
+                        "array, array.array, memoryview); install numpy to pass a list or another sequence" % arg) \
+            from None
+    if mv.ndim not in ndims:
+        _shape_refusal(arg, mv.ndim, ndims)
+    fmt = mv.format
+    if fmt[:1] in ("@", "=") or fmt[:1] == ("<" if sys.byteorder == "little" else ">"):
+        fmt = fmt[1:]
+    code = _BUFFER_CODE.get(fmt, -1)
+    if fmt == "l":
+        code = DTYPE_I64 if mv.itemsize == 8 else DTYPE_I32
+    if code is None or code < 0 or code not in accept or mv.itemsize != _ITEM[code]:
+        raise TypeError("%s holds elements of format %r: without numpy the core takes float32, float64, int32 or "
+                        "int64 buffers%s" % (arg, mv.format, "" if DTYPE_I32 in accept else " of floats"))
+    order = "C" if mv.c_contiguous else ("F" if mv.f_contiguous else None)
+    if order is None:
+        raise ValueError("%s is a strided buffer with gaps: without numpy it is not copied; pass a contiguous one"
+                         % arg)
+    hold = _BufferHold(mv)
+    rows = mv.shape[0] if mv.ndim else 1
+    cols = mv.shape[1] if mv.ndim == 2 else 1
+    word = code | (LAYOUT_COLUMN_MAJOR if order == "F" and mv.ndim == 2 and not mv.c_contiguous else 0)
+    return _In(hold.address, rows, cols, word, (mv, hold), False, mv.ndim)
+
+
+def _shape_refusal(arg, got, ndims):
+    if 2 in ndims and got == 1:
+        raise ValueError("Expected a 2D array for %s, got a 1D array instead: reshape it with "
+                         "array.reshape(-1, 1) for one feature, or array.reshape(1, -1) for one sample" % arg)
+    raise ValueError("%s must have %s dimension%s, got %d" % (arg, " or ".join(str(n) for n in sorted(ndims)),
+                                                              "" if ndims == (1,) else "s", got))
+
+
+_CORE_REALS = (DTYPE_F32, DTYPE_F64, DTYPE_I32, DTYPE_I64)
+_FLOATS = (DTYPE_F32, DTYPE_F64)
+
+
+def _to_numpy(obj, accept, ndims, arg, integer_to):
+    """The one copy (numpy): of the object's own dtype when the core reads it (native order, C order), else float64
+    (int64 for integer data where `integer_to` says so)."""
+    arr = _np.asarray(obj)
+    if arr.ndim not in ndims:
+        _shape_refusal(arg, arr.ndim, ndims)
+    kind = arr.dtype.kind
+    if kind not in "biuf":
+        raise TypeError("%s holds %s values: the core takes real numbers" % (arg, arr.dtype))
+    native = arr.dtype.newbyteorder("=")
+    code = _TYPECODE.get(native.str)
+    if code is None or code not in accept:
+        target = _np.int64 if (integer_to and kind in "biu" and DTYPE_I64 in accept) else _np.float64
+    else:
+        target = native
+    out = _np.ascontiguousarray(arr, dtype=target)
+    ai = out.__array_interface__
+    found = _interface_in(out, ai, accept, ndims, arg)
+    found.copied = out is not obj
+    return found
+
+
+def _array_in(obj, accept, ndims, arg, integer_to=False):
+    ai = getattr(obj, "__array_interface__", None)
+    if ai is not None:
+        found = _interface_in(obj, ai, accept, ndims, arg)
+        if found is not None:
+            return found
+    elif _np is None:
+        return _buffer_in(obj, accept, ndims, arg)
+    elif isinstance(obj, (bytes, bytearray, memoryview)) or _has_buffer(obj):
+        # a buffer-protocol object (array.array, memoryview): by pointer when the core reads it as it is
+        try:
+            return _buffer_in(obj, accept, ndims, arg)
+        except (TypeError, ValueError):
+            pass
+    if _np is None:
+        raise TypeError("%s is not dense data of a dtype the core reads (%s, native byte order, C or Fortran order): "
+                        "without numpy it is not converted; install numpy, or pass such an array"
+                        % (arg, " / ".join(_TYPESTR[c] for c in accept)))
+    return _to_numpy(obj, accept, ndims, arg, integer_to)
+
+
+def _has_buffer(obj):
+    try:
+        memoryview(obj)
+        return True
+    except TypeError:
+        return False
+
+
+def _matrix_in(X, arg="X"):
+    """X: a matrix (rows = samples, columns = features) by pointer, or copied once (THE COPY RULE)."""
+    return _array_in(X, _CORE_REALS, (2,), arg)
+
+
+def _vector_in(v, arg, accept, integer_to=False):
+    return _array_in(v, accept, (1,), arg, integer_to)
+
+
+def _target_in(y):
+    """A regressor's y: a vector, or a matrix of one column per target (float32 / float64 by pointer; an integer y
+    would be read as class codes, so it is copied once into float64)."""
+    found = _array_in(y, _FLOATS, (1, 2), "y")
+    return found, found.ndim == 2
+
+
+def _weights_in(w):
+    return _vector_in(w, "sample_weight", _FLOATS)
+
+
+# THE LABELS RULE (capi/mojolearn_core.h `classes`; no adapter encodes labels): a classifier's y goes to the core as
+# the caller's labels with classes = MOJOLEARN_CLASSES_LABELS. NUMERIC labels (float32 / float64 / int32 / int64 by
+# pointer; any other numeric dtype copied once into int64 or float64) come back from predict as labels. TEXT labels
+# (str: a list or tuple of str, a numpy array of str or object) are packed ONCE into one buffer of NUL-ended UTF-8
+# values (the join and the encode are single C-level passes); predict writes each row's class INDEX and the runtime maps
+# it through classes_, read once after the fit (one numpy take; a list lookup without numpy).
+
+LABELS_TEXT = "text"
+
+
+def _is_text_labels(y):
+    if isinstance(y, (list, tuple)):
+        return len(y) > 0 and isinstance(y[0], str)
+    dtype = getattr(y, "dtype", None)
+    kind = getattr(dtype, "kind", None)
+    if kind in ("U", "S"):
+        return True
+    if kind == "O":  # the first value decides (a pandas Series is indexed by label: iterate, never y[0])
+        return isinstance(next(iter(y), None), str)
+    return False
+
+
+def _text_buffer(values, arg="y"):
+    """values (a sequence of str) as ONE buffer of NUL-ended UTF-8 values: (bytes, count)."""
+    if not isinstance(values, (list, tuple)):
+        values = values.tolist()
+    n = len(values)
+    joined = "\0".join(values)  # TypeError in Python's words when a value is not a str
+    if joined.count("\0") != n - 1:
+        raise ValueError("%s holds a label with a NUL character, which the core's text labels cannot carry" % arg)
+    return (joined + "\0").encode("utf-8"), n
+
+
+def _labels_in(y):
+    """(an _In of the labels, the label kind: LABELS_TEXT or the numeric dtype word)."""
+    if _is_text_labels(y):
+        if getattr(getattr(y, "dtype", None), "kind", None) == "S":
+            values = [v.decode("utf-8") for v in y.tolist()]  # bytes labels: once, as text
+        else:
+            values = y
+        buf, n = _text_buffer(values)
+        addr = ctypes.cast(c_char_p(buf), c_void_p).value
+        return _In(addr, n, 1, DTYPE_TEXT, buf, True, 1), LABELS_TEXT
+    if isinstance(y, (list, tuple)) and _np is None:
+        import array
+        try:
+            packed = array.array("q", y)
+        except TypeError:
+            packed = array.array("d", y)
+        found = _vector_in(packed, "y", _CORE_REALS)
+        found.copied = True
+        return found, found.dtype
+    found = _vector_in(y, "y", _CORE_REALS, integer_to=True)
+    return found, found.dtype
+
+
+# ---- outputs
+
+
+class Array:
+    """A dense array the core wrote, returned when numpy is not installed: a buffer with `__array_interface__`
+    (`numpy.asarray(a)` is a view, no copy), `shape`, `dtype`, `tolist()`, `tobytes()`, indexing through its
+    memoryview, and (Python 3.12+) the buffer protocol."""
+
+    __slots__ = ("_buf", "_c", "_view", "shape", "typestr", "__weakref__")
+
+    def __init__(self, buf, typestr, shape):
+        # buf: a bytearray of at least the array's bytes (one byte for an empty array); _c: a ctypes view of the same
+        # memory, whose address the core writes to
+        self._buf = buf
+        self._c = (ctypes.c_char * len(buf)).from_buffer(buf)
+        self.typestr = typestr
+        self.shape = tuple(shape)
+        code = _CODE_OF_TYPESTR[typestr]
+        n = _ITEM[code]
+        for s in self.shape:
+            n *= s
+        self._view = memoryview(buf)[:n].cast(_FORMAT[code], self.shape)
+
+    @property
+    def address(self):
+        return ctypes.addressof(self._c)
+
+    @property
+    def __array_interface__(self):
+        return {"version": 3, "shape": self.shape, "typestr": self.typestr, "data": (self.address, False),
+                "strides": None}
+
+    def __buffer__(self, flags):  # PEP 688 (Python 3.12+)
+        return self._view
+
+    @property
+    def dtype(self):
+        return self.typestr
+
+    @property
+    def ndim(self):
+        return len(self.shape)
+
+    @property
+    def size(self):
+        n = 1
+        for s in self.shape:
+            n *= s
+        return n
+
+    def __len__(self):
+        return self.shape[0] if self.shape else 0
+
+    def __getitem__(self, index):
+        return self._view[index]
+
+    def tolist(self):
+        return self._view.tolist()
+
+    def tobytes(self):
+        return self._view.tobytes()
+
+    def __eq__(self, other):
+        if isinstance(other, Array):
+            return self.typestr == other.typestr and self.shape == other.shape and self.tobytes() == other.tobytes()
+        return NotImplemented
+
+    __hash__ = None
+
+    def __reduce__(self):
+        return (_array_from_bytes, (self.tobytes(), self.typestr, self.shape))
+
+    def __repr__(self):
+        return "Array(%r, dtype=%r, shape=%r)" % (self.tolist(), self.typestr, self.shape)
+
+
+_CODE_OF_TYPESTR = {v: k for k, v in _TYPESTR.items()}
+
+
+def _array_from_bytes(data, typestr, shape):
+    return Array(bytearray(data) if data else bytearray(1), typestr, shape)
+
+
+def _empty(code, shape):
+    """(the language array, its address): numpy.empty when numpy is importable (no fill), else an Array over a
+    bytearray (zero-filled by Python)."""
+    if code == DTYPE_TEXT or code not in _ITEM:
+        code = DTYPE_F64
+    if _np is not None:
+        out = _np.empty(shape, dtype=_TYPESTR[code])
+        return out, out.__array_interface__["data"][0]
+    n = _ITEM[code]
+    for s in shape:
+        n *= s
+    out = Array(bytearray(max(n, 1)), _TYPESTR[code], shape)
+    return out, out.address
+
+
+def _texts_of(buf):
+    """NUL-ended UTF-8 values -> a list of str (one split)."""
+    return buf.decode("utf-8").split("\0")[:-1]
+
+
+def _as_language(values):
+    """A list of str as numpy's str array (scikit-learn's classes_ form) when numpy is importable."""
+    return _np.asarray(values) if _np is not None else list(values)
+
+
+# ---- values: Python values -> the core's named values (capi/mojolearn_core.h "named parameter values")
+
+
+class _Named:
+    """The named values of one call: built once per call, their C arrays made by `c()` for the call only."""
+
+    __slots__ = ("keys", "kinds", "numbers", "integers", "texts", "tuples", "handles", "keep")
+
+    def __init__(self):
+        self.keys, self.kinds, self.numbers, self.integers = [], [], [], []
+        self.texts, self.tuples, self.handles, self.keep = [], [], [], []
+
+    def push(self, key, kind, number=0.0, integer=0, text=None, tuple_addr=None, handles_addr=None):
+        self.keys.append(key)
+        self.kinds.append(kind)
+        self.numbers.append(number)
+        self.integers.append(integer)
+        self.texts.append(text)
+        self.tuples.append(tuple_addr)
+        self.handles.append(handles_addr)
+
+    def c(self):
+        """(n, keys, kinds, numbers, integers, texts, tuples address, handles address, keep-alive)."""
+        n = len(self.keys)
+        if n == 0:
+            return 0, None, None, None, None, None, None, None, None
+        tuples = (c_void_p * n)(*self.tuples)
+        handles = (c_void_p * n)(*self.handles)
+        keep = (tuples, handles, self.keep)
+        return (n, (c_char_p * n)(*self.keys), (c_int64 * n)(*self.kinds), (c_double * n)(*self.numbers),
+                (c_int64 * n)(*self.integers), (c_char_p * n)(*self.texts), ctypes.addressof(tuples),
+                ctypes.addressof(handles), keep)
+
+
+_INT64_MIN, _INT64_MAX = -(2 ** 63), 2 ** 63 - 1
+_STR_KIND = _VALUE["str"]
+
+
+def _is_bool(x):
+    return x is True or x is False or type(x).__name__ == "bool_"
+
+
+def _is_int(x):
+    if isinstance(x, int):
+        return True
+    return _np is not None and isinstance(x, _np.integer)
+
+
+def _is_real(x):
+    if isinstance(x, float):
+        return True
+    return _np is not None and isinstance(x, _np.floating)
+
+
+def _doubles(named, values):
+    """values (a sequence of numbers) as a float64 C array kept alive in `named`: its address."""
+    arr = (c_double * len(values))(*values)
+    named.keep.append(arr)
+    return ctypes.addressof(arr)
+
+
+def _estimator_list(x):
+    """(items, names or None) when x is a list / tuple of estimators (plain, or (name, estimator) pairs; 'drop' /
+    'passthrough' where the parameter takes them), else None. It counts as estimators only when one item IS one."""
+    if not isinstance(x, (list, tuple)) or not x:
+        return None
+    named = all(isinstance(e, tuple) and len(e) == 2 and isinstance(e[0], str) for e in x)
+    items = [e[1] for e in x] if named else list(x)
+    if not any(isinstance(e, _Estimator) for e in items):
+        return None
+    if not all(isinstance(e, _Estimator) or e in ("drop", "passthrough") for e in items):
+        return None
+    return items, ("\x1f".join(e[0] for e in x) if named else None)
+
+
+def _pack(named, key, x, vtype):
+    """One Python value as the core's named value `key` (bytes). `vtype`: the parameter's manifest value type where
+    it matters (array / tuple / list / dict), else ""."""
+    if x is None:
+        named.push(key, _VALUE["None"])
+    elif _is_bool(x):
+        named.push(key, _VALUE["bool"], number=1.0 if x else 0.0, integer=1 if x else 0)
+    elif _is_int(x):
+        i = int(x)
+        if not _INT64_MIN <= i <= _INT64_MAX:
+            raise OverflowError("%s=%d is outside int64" % (key.decode(), i))
+        named.push(key, _VALUE["int"], number=float(i), integer=i)  # exact: the core reads `integers`
+    elif _is_real(x):
+        named.push(key, _VALUE["float"], number=float(x))
+    elif isinstance(x, str):
+        if "\0" in x:
+            raise ValueError("%s holds a NUL character" % key.decode())
+        named.push(key, _STR_KIND, text=x.encode("utf-8"))
+    elif isinstance(x, _Estimator):
+        named.keep.append(x)
+        named.push(key, _VALUE["estimator"], integer=x._live())  # the core clones its settings at once
+    elif isinstance(x, dict):
+        _pack_dict(named, key, x)
+    else:
+        found = _estimator_list(x)
+        if found is not None:
+            items, names = found
+            words = _K.LIST_WORDS
+            handles = (c_int64 * len(items))(*[e._live() if isinstance(e, _Estimator) else words[e] for e in items])
+            named.keep.append(handles)
+            named.keep.append(items)
+            named.push(key, _VALUE["estimator_list"], integer=len(items),
+                       text=names.encode("utf-8") if names is not None else None,
+                       handles_addr=ctypes.addressof(handles))
+        elif isinstance(x, (tuple, list)) and all(_is_real(e) or (_is_int(e) and not _is_bool(e)) for e in x):
+            # a tuple / list of numbers (MinMaxScaler's feature_range, hidden_layer_sizes); an ARRAY where the
+            # parameter takes one and not a list
+            kind = _VALUE["array"] if _array_only(vtype) else _VALUE["tuple"]
+            named.push(key, kind, number=0.0, integer=len(x), tuple_addr=_doubles(named, [float(e) for e in x]))
+        elif hasattr(x, "__array_interface__") or (_np is None and _has_buffer(x)):
+            _pack_array(named, key, x, vtype)
+        else:
+            raise TypeError("%s: a %s is not a value the core takes (a number, a str, a bool, None, a tuple or list "
+                            "of numbers, an array, a dict of numbers, an estimator, or a list of estimators)"
+                            % (key.decode(), type(x).__name__))
+    return named
+
+
+def _array_only(vtype):
+    parts = vtype.split("|") if vtype else ()
+    return "array" in parts and "tuple" not in parts and "list" not in parts
+
+
+def _pack_array(named, key, x, vtype):
+    """An ARRAY value (a float64 matrix or vector, row-major: its elements, its column count; 0 for a vector), or a
+    list of numbers when the parameter takes a list and not an array. One float64 copy at most, once per call."""
+    a = _array_in(x, (DTYPE_F64,), (1, 2), key.decode())
+    if a.dtype & LAYOUT_COLUMN_MAJOR:
+        if _np is None:
+            raise ValueError("%s: a column-major array value is not converted without numpy" % key.decode())
+        a = _array_in(_np.ascontiguousarray(x, dtype=_np.float64), (DTYPE_F64,), (1, 2), key.decode())
+    named.keep.append(a.keep)
+    vector = a.ndim == 1
+    parts = vtype.split("|") if vtype else ()
+    kind = _VALUE["array"] if (not vector or "array" in parts or not parts) else _VALUE["tuple"]
+    named.push(key, kind, number=0.0 if vector else float(a.cols), integer=a.rows * (1 if vector else a.cols),
+               tuple_addr=a.addr)
+
+
+def _pack_dict(named, key, x):
+    """A DICT (class_weight={0: 1.0, 1: 2.0}, or text keys): text keys joined by the unit separator with their values;
+    numeric keys: the keys, then the values."""
+    ks = list(x.keys())
+    vals = list(x.values())
+    if not all(_is_real(v) or _is_int(v) for v in vals):
+        raise TypeError("%s: a dict parameter maps keys to numbers" % key.decode())
+    if all(isinstance(k, str) for k in ks):
+        named.push(key, _VALUE["dict"], integer=len(ks), text="\x1f".join(ks).encode("utf-8"),
+                   tuple_addr=_doubles(named, [float(v) for v in vals]))
+    elif all(_is_real(k) or _is_int(k) for k in ks):
+        named.push(key, _VALUE["dict"], integer=len(ks),
+                   tuple_addr=_doubles(named, [float(k) for k in ks] + [float(v) for v in vals]))
+    else:
+        raise TypeError("%s: a dict parameter's keys are all str or all numbers" % key.decode())
+
+
+def _keywords(given):
+    """The named values of a method's keywords given (a tuple of (key bytes, value, vtype)), or None."""
+    if not given:
+        return None
+    named = _Named()
+    for key, value, vtype in given:
+        _pack(named, key, value, vtype)
+    return named
+
+
+def _given(defaults, values, specs):
+    """The keywords of a call that are not their default object (identity: a keyword not passed is its default)."""
+    out = None
+    for d, v, spec in zip(defaults, values, specs):
+        if v is not d:
+            if out is None:
+                out = []
+            out.append((spec[0], v, spec[1]))
+    return out
+
+
+# ---- the method slots (generated, one per offered method; the core's words read ONCE at import)
+
+
+class _Method:
+    """One offered method of one estimator: its core words (mojolearn_estimator_method), read once at import.
+    `shape`: its rows output's form: 1 a vector, 2 a matrix, 3 a vector when one target column and the fit's y was a
+    vector ("[n,t]"), 0 no rows output."""
+
+    __slots__ = ("estimator", "name", "shape", "op", "fit_output", "inputs", "output", "output_dtype", "role",
+                 "query", "flags", "refused", "takes_y")
+
+    def __init__(self, estimator, name, shape):
+        self.estimator = estimator.encode("utf-8")
+        self.name = name.encode("utf-8")
+        self.shape = shape
+        self.op = self.fit_output = self.inputs = self.output = self.role = self.flags = 0
+        self.output_dtype = self.query = -1
+        self.takes_y = False
+        self.refused = "RuntimeError: mojolearn_capi: the package is not loaded"
+
+    def resolve(self):
+        op, fo, inputs, output, od, role, query = (c_int64() for _ in range(7))
+        rc = _estimator_method(self.estimator, self.name, 0, None, 0, None, byref(op), byref(fo), byref(inputs),
+                               byref(output), byref(od), byref(role), byref(query))
+        if rc:
+            self.refused = _text_of_error("estimator_method", rc)
+            return self
+        self.op, self.fit_output, self.inputs, self.output = op.value, fo.value, inputs.value, output.value
+        self.output_dtype, self.role, self.query = od.value, role.value, query.value
+        self.flags = self.query + 1 if self.query >= 0 else 0
+        self.takes_y = bool(self.inputs & _IN["y"])
+        self.refused = None
+        return self
+
+
+def _usable(slot):
+    if slot.refused is not None:
+        raise _exception(slot.refused)
+
+
+# ---- the estimator
+
+
+_REQUIRED = object()
+_FREED = 0
+
+
+def _free(family, handle):
+    """FREE once (weakref.finalize calls it at most once; close() calls the same finalizer). Construction and free may
+    run on any thread (the core's state table locks itself)."""
+    _member_free(family, handle)
+
+
+class _Attribute:
+    """A fitted attribute of a generated class, read BY NAME from the core at its first read after a fit (a
+    non-data descriptor: the value is then kept in the instance dict, so later reads cost a dict hit; a fit clears
+    it). rank: 0 a scalar, 1 a vector, 2 a matrix, -1 a list attribute; want: the dtype word it is presented in, -1
+    as stored."""
+
+    def __init__(self, name, rank, want, doc=""):
+        self.name = name
+        self.key = name.encode("utf-8")
+        self.rank = rank
+        self.want = want
+        self.__doc__ = doc
+
+    def __get__(self, obj, cls=None):
+        if obj is None:
+            return self
+        value = obj._read_attribute(self.key, self.rank, self.want)
+        d = obj.__dict__
+        d[self.name] = value
+        d["_cached"].append(self.name)
+        return value
+
+
+class _Estimator:
+    """The base of every generated estimator class: scikit-learn's surface over one core state.
+
+    The state is made at construction (the constructor's checks run then, in the core's words) and freed once: by
+    `close()` or when the estimator is collected. Parameters are the constructor's keyword arguments, kept as
+    attributes (scikit-learn's convention, read by get_params and clone); a parameter not passed keeps the core's
+    default and is not sent. Fitted attributes are read from the core by name.
+    """
+
+    _NAME = ""
+    _NAME_B = b""
+    _PARAMS = ()
+    _PARAM_KEYS = ()
+    _PARAM_SET = frozenset()
+    _DEFAULTS = ()
+    _VALUE_TYPES = {}
+    _GRID_PARAMS = frozenset()
+    _ATTRIBUTE_NAMES = ()
+    _FIT = None
+    _estimator_type = None
+
+    def __init_subclass__(cls, **kwargs):
+        """Once per generated class: the parameter keys encoded, and the default objects of its constructor (a
+        parameter whose value IS its default object was not passed, and is not sent)."""
+        super().__init_subclass__(**kwargs)
+        if "_PARAMS" not in cls.__dict__:
+            return  # a user's subclass of a generated class keeps its base's tables
+        cls._NAME_B = cls._NAME.encode("utf-8")
+        cls._PARAM_KEYS = tuple(p.encode("utf-8") for p in cls._PARAMS)
+        cls._PARAM_SET = frozenset(cls._PARAMS)
+        init = cls.__dict__.get("__init__")
+        if init is None:
+            return
+        code = init.__code__
+        names = code.co_varnames[1:code.co_argcount + code.co_kwonlyargcount]
+        if tuple(names) != tuple(cls._PARAMS):
+            raise TypeError("mojolearn_capi: %s.__init__ takes %s, its parameter table %s"
+                            % (cls.__name__, names, cls._PARAMS))
+        positional = code.co_varnames[1:code.co_argcount]
+        defaults = dict(zip(positional[len(positional) - len(init.__defaults__ or ()):], init.__defaults__ or ()))
+        defaults.update(init.__kwdefaults__ or {})
+        cls._DEFAULTS = tuple(defaults.get(p, _REQUIRED) for p in cls._PARAMS)
+
+    # ---- construction and lifetime
+
+    def _construct(self, values):
+        d = self.__dict__
+        d["_handle"] = 0
+        for name, v in zip(self._PARAMS, values):
+            d[name] = v
+        self._make(values)
+
+    def _make(self, values):
+        """A new state from the given values (those that are not their default object)."""
+        cls = type(self)
+        named = _Named()
+        grids = []
+        for key, name, v, dflt in zip(cls._PARAM_KEYS, cls._PARAMS, values, cls._DEFAULTS):
+            if v is dflt:
+                continue
+            if name in cls._GRID_PARAMS:
+                grids.append((name, v))  # handed to the core entry by entry after the construction
+            else:
+                _pack(named, key, v, cls._VALUE_TYPES.get(name, ""))
+        family, state = c_int64(-1), c_int64(0)
+        n, keys, kinds, numbers, integers, texts, tuples, handles, keep = named.c()
+        rc = _new_with_handles(cls._NAME_B, n, keys, kinds, numbers, integers, texts, tuples, handles, byref(family),
+                               byref(state))
+        if rc:
+            _raise("estimator_new", rc)
+        d = self.__dict__
+        for name in d.get("_cached", ()):  # a state made again (set_params after a fit): its fitted values go
+            d.pop(name, None)
+        fin = weakref.finalize(self, _free, family.value, state.value)
+        fin.atexit = False  # at exit the process takes the core's table with it; no C call into a closing runtime
+        d.update(_handle=state.value, _family=family.value, _finalizer=fin, _fitted=False, _labels=None,
+                 _classes=None, _y_matrix=False, _pending=None, _cached=[])
+        mask = c_int64(0)
+        rc = _member_capabilities(family.value, state.value, byref(mask), None, None)
+        if rc:
+            _raise("member_capabilities", rc)
+        d["_mask"] = mask.value
+        d["_lock"] = _lock_for(family.value, mask.value)
+        for name, g in grids:
+            self._grids(name, g)
+
+    def _grids(self, key, grid):
+        """A search's param_grid / param_distributions (one dict of candidate lists, or a list of them): each (dict,
+        key) entry to the core (mojolearn_estimator_grid), which checks the candidates in its words."""
+        nested = next((v for v in (self.__dict__[p] for p in self._PARAMS) if isinstance(v, _Estimator)), None)
+        types = type(nested)._VALUE_TYPES if nested is not None else {}
+        dicts = (grid,) if isinstance(grid, dict) else grid
+        for i, entry in enumerate(dicts):
+            if not isinstance(entry, dict):
+                raise TypeError("%s: a grid is a dict of candidate lists, or a list of them" % key)
+            for k, candidates in entry.items():
+                if isinstance(candidates, str) or not hasattr(candidates, "__len__"):
+                    raise TypeError("%s: the candidates of %s are a list or a tuple" % (key, k))
+                named = _Named()
+                kb = k.encode("utf-8")
+                for c in candidates:
+                    _pack(named, kb, c, types.get(k, ""))
+                n, _keys, kinds, numbers, integers, texts, tuples, handles, keep = named.c()
+                with self._lock:
+                    rc = _grid(self._handle, i, kb, n, kinds, numbers, integers, texts, tuples, handles)
+                if rc:
+                    _raise("estimator_grid", rc)
+
+    def _live(self):
+        h = self.__dict__.get("_handle", 0)
+        if h == _FREED:
+            raise ValueError("this %s was closed (close()): make it again" % self._NAME)
+        return h
+
+    def close(self):
+        """Free the estimator's native state now (it is freed when the estimator is collected otherwise). Safe to call
+        twice; a closed estimator refuses every later call."""
+        d = self.__dict__
+        fin = d.get("_finalizer")
+        if fin is not None and d.get("_handle", 0):
+            with d["_lock"]:
+                d["_handle"] = _FREED
+                fin()
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        self.close()
+
+    # ---- scikit-learn's parameter surface
+
+    def __setattr__(self, name, value):
+        """Setting a parameter attribute (scikit-learn allows `est.alpha = 2.0`) takes effect at the next fit, as in
+        scikit-learn: it is sent to the core then."""
+        d = self.__dict__
+        if name in self._PARAM_SET and "_handle" in d:
+            d[name] = value
+            pending = d["_pending"]
+            if pending is None:
+                d["_pending"] = {name}
+            else:
+                pending.add(name)
+            return
+        object.__setattr__(self, name, value)
+
+    @classmethod
+    def _get_param_names(cls):
+        return sorted(cls._PARAMS)
+
+    def get_params(self, deep=True):
+        """The estimator's parameters, by name: the values it was made with (scikit-learn's get_params). With
+        deep=True a nested estimator's parameters are included as `name__key`."""
+        d = self.__dict__
+        out = {}
+        for name in self._PARAMS:
+            value = d[name]
+            out[name] = value
+            if deep and hasattr(value, "get_params") and not isinstance(value, type):
+                for k, v in value.get_params(deep=True).items():
+                    out["%s__%s" % (name, k)] = v
+        return out
+
+    def set_params(self, **params):
+        """scikit-learn's set_params: the values are checked by the core now (in its words) when the estimator is not
+        fitted, and take effect at the next fit when it is; a nested estimator's `name__key` is set on that
+        estimator. Returns the estimator."""
+        if not params:
+            return self
+        d = self.__dict__
+        nested = {}
+        plain = {}
+        for key, value in params.items():
+            head, sep, rest = key.partition("__")
+            if sep and head in self._PARAM_SET:
+                nested.setdefault(head, {})[rest] = value
+            elif key in self._PARAM_SET:
+                plain[key] = value
+            else:
+                # not a parameter: the core refuses it as scikit-learn does, in its words
+                named = _pack(_Named(), key.encode("utf-8"), value, "")
+                n, keys, kinds, numbers, integers, texts, tuples, handles, keep = named.c()
+                with d["_lock"]:
+                    rc = _set_params(self._live(), n, keys, kinds, numbers, integers, texts, tuples, handles)
+                if rc:
+                    _raise("estimator_set_params", rc)
+                raise ValueError("Invalid parameter %r for estimator %r" % (key, self))  # pragma: no cover
+        for head, sub in nested.items():
+            d[head].set_params(**sub)
+            plain.setdefault(head, d[head])
+        if not d["_fitted"] and not (set(plain) & self._GRID_PARAMS):
+            named = _Named()
+            for key, value in plain.items():
+                _pack(named, key.encode("utf-8"), value, self._VALUE_TYPES.get(key, ""))
+            n, keys, kinds, numbers, integers, texts, tuples, handles, keep = named.c()
+            with d["_lock"]:
+                rc = _set_params(self._live(), n, keys, kinds, numbers, integers, texts, tuples, handles)
+            if rc:
+                _raise("estimator_set_params", rc)
+            for key, value in plain.items():
+                d[key] = value
+            pending = d["_pending"]
+            if pending:
+                pending.difference_update(plain)
+            d["_lock"] = _lock_for(d["_family"], self._read_mask())
+        else:
+            for key, value in plain.items():
+                setattr(self, key, value)
+        return self
+
+    def _read_mask(self):
+        mask = c_int64(0)
+        rc = _member_capabilities(self._family, self._live(), byref(mask), None, None)
+        if rc:
+            _raise("member_capabilities", rc)
+        self.__dict__["_mask"] = mask.value
+        return mask.value
+
+    def _apply_pending(self):
+        """Parameters set as attributes (or by set_params on a fitted estimator): the state is made again from every
+        value given (the next fit replaces the fitted state anyway; scikit-learn's set_params has the same effect)."""
+        d = self.__dict__
+        old = d["_finalizer"]
+        values = tuple(d[p] for p in self._PARAMS)
+        with d["_lock"]:
+            d["_handle"] = _FREED
+            old()
+        self._make(values)
+
+    def _core_param(self, key):
+        """get_params()[key] as the core keeps it (mojolearn_estimator_get_param): an int, float, bool, str or None;
+        the element count for a value the C library answers by its count only. For tests and diagnosis."""
+        kind, number, integer, length, handle = c_int64(), c_double(), c_int64(), c_int64(), c_int64()
+        kb = key.encode("utf-8")
+        with self._lock:
+            h = self._live()
+            rc = _get_param(h, kb, byref(kind), byref(number), byref(integer), None, 0, byref(length), byref(handle))
+            if rc:
+                _raise("estimator_get_param", rc)
+            if kind.value == _STR_KIND:
+                buf = ctypes.create_string_buffer(length.value + 1)
+                rc = _get_param(h, kb, byref(kind), byref(number), byref(integer), ctypes.addressof(buf),
+                                length.value + 1, byref(length), byref(handle))
+                if rc:
+                    _raise("estimator_get_param", rc)
+                return buf.raw[:length.value].decode("utf-8")
+        k = kind.value
+        if k == _VALUE["int"]:
+            return integer.value
+        if k == _VALUE["float"]:
+            return number.value
+        if k == _VALUE["bool"]:
+            return number.value != 0
+        if k == _VALUE["None"]:
+            return None
+        return integer.value
+
+    def __repr__(self):
+        shown = []
+        d = self.__dict__
+        for name, dflt in zip(self._PARAMS, self._DEFAULTS):
+            v = d.get(name, dflt)
+            if v is dflt or _same(v, dflt):
+                continue
+            shown.append("%s=%r" % (name, v))
+        return "%s(%s)" % (self._NAME, ", ".join(shown))
+
+    def __sklearn_is_fitted__(self):
+        return bool(self.__dict__.get("_fitted"))
+
+    def __sklearn_tags__(self):
+        """scikit-learn's tag protocol (1.6+), read only by scikit-learn (imported here, when it asks)."""
+        from sklearn.utils import (ClassifierTags, InputTags, RegressorTags, Tags, TargetTags,
+                                   TransformerTags)
+        kind = self._estimator_type
+        tags = Tags(estimator_type=kind, target_tags=TargetTags(required=kind in ("classifier", "regressor")),
+                    input_tags=InputTags(), classifier_tags=ClassifierTags() if kind == "classifier" else None,
+                    regressor_tags=RegressorTags() if kind == "regressor" else None)
+        if callable(getattr(type(self), "transform", None)):
+            tags.transformer_tags = TransformerTags()
+        return tags
+
+    # ---- pickling, copy and deepcopy: through the core's export / import (a new state, never a shared handle)
+
+    def __reduce__(self):
+        saved = self._save() if self.__dict__.get("_fitted") else None
+        return (_restore, (type(self), self.get_params(deep=False), saved))
+
+    def _save(self):
+        """Every fitted block of the state (mojolearn_member_export by index) and the labels the core keeps."""
+        d = self.__dict__
+        blocks = []
+        classes = c_int64(0)
+        with d["_lock"]:
+            h = self._live()
+            f, o = c_int64(), c_int64()
+            rc = _member_shape(d["_family"], h, byref(f), byref(o), byref(classes))
+            if rc:
+                _raise("member_shape", rc)
+            i, count = 0, c_int64(1)
+            while i < count.value:
+                rows, cols, dtype, name = c_int64(), c_int64(), c_int64(), c_int64()
+                rc = _member_export(d["_family"], h, i, BLOCK_BY_INDEX, None, 0, byref(rows), byref(cols),
+                                    byref(dtype), byref(name), byref(count))
+                if rc:
+                    _raise("member_export", rc)
+                if count.value == 0:
+                    break
+                buf = ctypes.create_string_buffer(max(rows.value * cols.value * _ITEM.get(dtype.value, 8), 1))
+                rc = _member_export(d["_family"], h, i, BLOCK_BY_INDEX, ctypes.addressof(buf), len(buf), byref(rows),
+                                    byref(cols), byref(dtype), byref(name), byref(count))
+                if rc:
+                    _raise("member_export", rc)
+                blocks.append((name.value, rows.value, cols.value, dtype.value,
+                               buf.raw[:rows.value * cols.value * _ITEM.get(dtype.value, 8)]))
+                i += 1
+            labels = None
+            if d["_labels"] is not None:
+                labels = self._attribute_bytes(b"classes_")
+        return {"abi": _K.ABI_VERSION, "schema_hash": _K.SCHEMA_HASH, "classes": classes.value, "blocks": blocks,
+                "labels": labels, "label_kind": d["_labels"], "y_matrix": d["_y_matrix"]}
+
+    def _attribute_bytes(self, key):
+        """(the stored dtype word, rows, cols, bytes) of an attribute, as stored (dst_dtype -1)."""
+        rows, cols, dtype = c_int64(), c_int64(), c_int64()
+        h = self._live()
+        rc = _attribute(self._NAME_B, h, key, None, 0, -1, byref(rows), byref(cols), byref(dtype))
+        if rc:
+            _raise("attribute", rc)
+        n = rows.value * cols.value * (1 if dtype.value == DTYPE_TEXT else _ITEM.get(dtype.value, 8))
+        buf = ctypes.create_string_buffer(max(n, 1))
+        if n:
+            rc = _attribute(self._NAME_B, h, key, ctypes.addressof(buf), n, -1, byref(rows), byref(cols),
+                            byref(dtype))
+            if rc:
+                _raise("attribute", rc)
+        return dtype.value, rows.value, cols.value, buf.raw[:n]
+
+    def _restore_from(self, saved):
+        if saved["abi"] != _K.ABI_VERSION or saved["schema_hash"] != _K.SCHEMA_HASH:
+            raise ValueError("this %s was saved with C API version %d and schema %d; the loaded library has version %d "
+                             "and schema %d: fit it again" % (self._NAME, saved["abi"], saved["schema_hash"],
+                                                              _K.ABI_VERSION, _K.SCHEMA_HASH))
+        d = self.__dict__
+        with d["_lock"]:
+            h = self._live()
+            last = len(saved["blocks"]) - 1
+            for i, (name, rows, cols, dtype, data) in enumerate(saved["blocks"]):
+                src = ctypes.create_string_buffer(data, max(len(data), 1))
+                rc = _member_import(d["_family"], h, name, IMPORT_DONE if i == last else 0, ctypes.addressof(src),
+                                    rows, cols, dtype, saved["classes"])
+                if rc:
+                    _raise("member_import", rc)
+            labels = saved["labels"]
+            if labels is not None:
+                dtype, rows, cols, data = labels
+                src = ctypes.create_string_buffer(data, max(len(data), 1))
+                count = saved["classes"]
+                rc = _member_labels_restore(d["_family"], h, ctypes.addressof(src), count, dtype)
+                if rc:
+                    _raise("member_labels_restore", rc)
+        d.update(_fitted=True, _labels=saved["label_kind"], _y_matrix=saved["y_matrix"])
+        if saved["label_kind"] == LABELS_TEXT:
+            self._read_text_classes()
+        return self
+
+    # ---- fit and calls
+
+    def _fit(self, slot, X, y, w, kw):
+        """FIT by slot (fit, fit_predict, fit_transform, partial_fit): X, the y the method takes (labels or
+        targets), the weights, the fit keywords; the training rows' output of fit_predict / fit_transform from the
+        same call (sized first by mojolearn_member_outputs on the unfitted state: the two-call protocol)."""
+        _usable(slot)
+        d = self.__dict__
+        if d["_pending"]:
+            self._apply_pending()
+        x = _matrix_in(X)
+        ya = _NO_IN
+        classes = 0
+        label_kind = None
+        y_matrix = False
+        if y is not None and slot.takes_y:
+            if slot.inputs & _IN["y_codes"]:
+                if not slot.inputs & _IN["y_labels"]:
+                    raise NotImplementedError("%s.%s takes class codes, not labels, through the C library"
+                                              % (self._NAME, slot.name.decode()))
+                ya, label_kind = _labels_in(y)
+                classes = CLASSES_LABELS
+            else:
+                ya, y_matrix = _target_in(y)
+        wa = _NO_IN if w is None else _weights_in(w)
+        named = _keywords(kw) or _EMPTY
+        n, keys, kinds, numbers, integers, texts, tuples, _h, keep = named.c()
+        flags = OP_PARTIAL_FIT if slot.op == OP_PARTIAL_FIT else 0
+        out = None
+        dst, dst_rows, dst_cols, dst_dtype = None, 0, 0, 0
+        with d["_lock"]:
+            h = self._live()
+            if slot.fit_output:
+                o_rows, o_cols, o_dtype = c_int64(), c_int64(), c_int64(-1)
+                rc = _member_outputs(d["_family"], h, slot.fit_output, 0, x.rows, x.cols, ya.cols if ya.addr else 0,
+                                     byref(o_rows), byref(o_cols), byref(o_dtype))
+                if rc:
+                    _raise("member_outputs", rc)
+                code = o_dtype.value if o_dtype.value >= 0 else (slot.output_dtype if slot.output_dtype >= 0
+                                                                 else DTYPE_F32)
+                dst_rows = o_rows.value if o_rows.value > 0 else x.rows
+                dst_cols = o_cols.value
+                vector = slot.shape == 1 or (slot.shape == 3 and dst_cols == 1 and not y_matrix)
+                out, dst = _empty(code, (dst_rows,) if vector else (dst_rows, dst_cols))
+                dst_dtype = code
+            rc = _member_fit(d["_family"], h, x.addr, x.rows, x.cols, x.dtype, ya.addr, ya.rows, ya.cols, ya.dtype,
+                             wa.addr, wa.rows, wa.dtype, classes, flags, slot.fit_output, dst, dst_rows, dst_cols,
+                             dst_dtype, n, keys, kinds, numbers, integers, texts, tuples)
+            if rc:
+                _raise("fit", rc)
+            if slot.op != OP_PARTIAL_FIT or ya.addr is not None:
+                d["_labels"], d["_y_matrix"] = label_kind, y_matrix
+            d["_fitted"] = True
+            for name in d["_cached"]:
+                d.pop(name, None)
+            d["_cached"] = []
+            d["_classes"] = None
+            if label_kind == LABELS_TEXT:
+                self._read_text_classes()
+            if d["_mask"] & CAN_NOTICES:
+                found = self._notices(h)
+        if d["_mask"] & CAN_NOTICES:
+            for text, category in found:
+                warnings.warn(text, category, stacklevel=3)
+        if out is None:
+            return self
+        if label_kind == LABELS_TEXT and slot.role == _ROLE["class_codes"]:
+            return self._map_classes(out)
+        return out
+
+    def _read_text_classes(self):
+        """classes_ of a fit on TEXT labels, read once (its whole TEXT attribute) and kept for predict's mapping."""
+        dtype, rows, cols, data = self._attribute_bytes(b"classes_")
+        values = _as_language(_texts_of(data))
+        d = self.__dict__
+        d["_classes"] = values
+        d["classes_"] = values
+        d["_cached"].append("classes_")
+
+    def _map_classes(self, index):
+        """The class index of each row through classes_ (an index lookup, not an encoding)."""
+        classes = self.__dict__["_classes"]
+        if _np is not None:
+            return classes.take(_np.asarray(index))
+        return [classes[i] for i in index.tolist()]  # without numpy: one lookup per row, no numpy take to call
+
+    def _notices(self, h):
+        """The warnings a fit left (mojolearn_estimator_notice) with their Python warning class, in Python's order."""
+        d = self.__dict__
+        count = c_int64(0)
+        rc = _notice(d["_family"], h, -1, None, 0, None, None, byref(count))
+        if rc:
+            _raise("estimator_notice", rc)
+        found = []
+        for i in range(count.value):
+            length, category = c_int64(), c_int64()
+            rc = _notice(d["_family"], h, i, None, 0, byref(length), byref(category), None)
+            if rc:
+                _raise("estimator_notice", rc)
+            buf = ctypes.create_string_buffer(length.value + 1)
+            rc = _notice(d["_family"], h, i, ctypes.addressof(buf), length.value + 1, byref(length), byref(category),
+                         None)
+            if rc:
+                _raise("estimator_notice", rc)
+            found.append((buf.raw[:length.value].decode("utf-8"), _warning_class(category.value)))
+        return found
+
+    def _score_y(self, slot, y):
+        if slot.inputs & _IN["y_codes"]:
+            return _labels_in(y)[0]
+        return _target_in(y)[0]
+
+    def _apply(self, slot, X, y, w, kw):
+        """One call of a fitted estimator by slot: a rows output sized by mojolearn_member_outputs and written by
+        the core into the array returned, or SCORE's one number."""
+        _usable(slot)
+        d = self.__dict__
+        x = _matrix_in(X)
+        named = _keywords(kw)
+        if slot.output == _OUT["scalar"]:
+            ya = _NO_IN if y is None else self._score_y(slot, y)
+            wa = _NO_IN if w is None else _weights_in(w)
+            value = c_double(0.0)
+            with d["_lock"]:
+                self._call(slot, self._live(), x, ya, wa, named, None, 0, 0, 0, byref(value))
+            return value.value
+        with d["_lock"]:
+            h = self._live()
+            o_rows, o_cols, o_dtype = c_int64(), c_int64(), c_int64(-1)
+            rc = _member_outputs(d["_family"], h, slot.op, slot.flags, x.rows, x.cols, 0, byref(o_rows),
+                                 byref(o_cols), byref(o_dtype))
+            if rc:
+                _raise("member_outputs", rc)
+            code = o_dtype.value if o_dtype.value >= 0 else (slot.output_dtype if slot.output_dtype >= 0
+                                                             else DTYPE_F32)
+            rows = o_rows.value if o_rows.value > 0 else x.rows
+            cols = o_cols.value
+            vector = slot.shape == 1 or (slot.shape == 3 and cols == 1 and not d["_y_matrix"])
+            out, dst = _empty(code, (rows,) if vector else (rows, cols))
+            self._call(slot, h, x, _NO_IN, _NO_IN, named, dst, rows, cols, code, None, vector)
+        if d["_labels"] == LABELS_TEXT and slot.role == _ROLE["class_codes"]:
+            return self._map_classes(out)
+        return out
+
+    def _call(self, slot, h, x, ya, wa, named, dst, rows, cols, code, value, vector=False):
+        """mojolearn_member_call, or mojolearn_member_call_named when a keyword is given (the core checks it and
+        refuses an unknown one in Python's words). Called under the estimator's lock."""
+        family = self.__dict__["_family"]
+        if named is None:
+            rc = _member_call(family, h, slot.op, x.addr, x.rows, x.cols, x.dtype, ya.addr, ya.rows, ya.cols,
+                              ya.dtype, wa.addr, wa.rows, wa.dtype, dst, rows, cols, code, slot.flags, value)
+            if rc:
+                _raise("call", rc)
+            return
+        n, keys, kinds, numbers, integers, texts, tuples, handles, keep = named.c()
+        result = c_int64(0)
+        if dst is None:
+            n_dst, dsts, ranks, shapes, dtypes, keep2 = 0, None, None, None, None, None
+        else:
+            shape = (c_int64 * 2)(rows, cols)
+            dst_arr = (c_void_p * 1)(dst)
+            shape_arr = (c_void_p * 1)(ctypes.addressof(shape))
+            n_dst, dsts, ranks, shapes, dtypes = (1, ctypes.addressof(dst_arr), (c_int64 * 1)(1 if vector else 2),
+                                                  ctypes.addressof(shape_arr), (c_int64 * 1)(code))
+            keep2 = (shape, dst_arr, shape_arr)
+        rc = _member_call_named(family, h, slot.op, x.addr, x.rows, x.cols, x.dtype, ya.addr, ya.rows, ya.cols,
+                                ya.dtype, wa.addr, wa.rows, wa.dtype, n, keys, kinds, numbers, integers, texts, tuples,
+                                handles, 0, None, None, None, None, None, n_dst, dsts, ranks, shapes, dtypes,
+                                slot.flags, value, byref(result))
+        if result.value:
+            _result_free(result.value)  # an offered method writes its one output into dst; a RESULT kept is freed
+        if rc:
+            _raise("call_named", rc)
+
+    # ---- attributes by name
+
+    def _read_attribute(self, key, rank, want):
+        """One fitted attribute: a Python number (a scalar), a vector or matrix in the dtype the core keeps (or the
+        attribute's presented dtype), a list of str (a TEXT attribute), a bool array (a byte attribute), or a list of
+        arrays (a list attribute)."""
+        d = self.__dict__
+        with d["_lock"]:
+            h = self._live()
+            if rank < 0:
+                items = c_int64(-1)
+                rc = _attribute_items(self._NAME_B, h, key, byref(items))
+                if rc:
+                    _raise("attribute", rc)
+                if items.value >= 0:
+                    return [self._read_one(h, key, i, -1, want) for i in range(items.value)]
+            return self._read_one(h, key, -1, rank, want)
+
+    def _read_one(self, h, key, item, rank, want):
+        rows, cols, dtype = c_int64(), c_int64(), c_int64()
+        self._attribute_copy(h, key, item, None, 0, -1, rows, cols, dtype)
+        r, c, code = rows.value, cols.value, dtype.value
+        if code in (DTYPE_TEXT, DTYPE_U8):
+            n = r * c
+            buf = ctypes.create_string_buffer(max(n, 1))
+            if n:
+                self._attribute_copy(h, key, item, ctypes.addressof(buf), n, -1, rows, cols, dtype)
+            if code == DTYPE_TEXT:
+                return _as_language(_texts_of(buf.raw[:n]))
+            data = buf.raw[:n]
+            if _np is not None:
+                flat = _np.frombuffer(data, dtype=_np.uint8).astype(bool)
+                return flat.reshape(r, c) if (rank == 2 or (rank < 0 and r > 1)) else (
+                    bool(flat[0]) if rank == 0 and n == 1 else flat)
+            return [b != 0 for b in data]
+        if want >= 0:
+            code = want
+        if rank == 0 and r * c == 1:
+            cell = c_int64() if code in (DTYPE_I32, DTYPE_I64) else c_double()
+            ask = DTYPE_I64 if code in (DTYPE_I32, DTYPE_I64) else DTYPE_F64
+            self._attribute_copy(h, key, item, ctypes.addressof(cell), 8, ask, rows, cols, dtype)
+            return cell.value
+        matrix = rank == 2 or (rank < 0 and r != 1)
+        out, addr = _empty(code, (r, c) if matrix else (r * c,))
+        if r * c:
+            self._attribute_copy(h, key, item, addr, r * c * _ITEM[code], code, rows, cols, dtype)
+        return out
+
+    def _attribute_copy(self, h, key, item, dst, nbytes, dst_dtype, rows, cols, dtype):
+        if item < 0:
+            rc = _attribute(self._NAME_B, h, key, dst, nbytes, dst_dtype, byref(rows), byref(cols), byref(dtype))
+        else:
+            rc = _attribute_item(self._NAME_B, h, key, item, dst, nbytes, dst_dtype, byref(rows), byref(cols),
+                                 byref(dtype))
+        if rc:
+            _raise("attribute", rc)
+
+    # ---- the identity digest (ABI 7)
+
+    def fitted_digest(self):
+        """The identity digest of the fitted estimator: 64 lowercase hex digits over its fitted state, the same
+        string as `mojolearn`'s `digest_` for the same fit. In `identical` mode, Mojolearn returns the same bits on
+        Apple, NVIDIA and AMD GPUs, so the same fit gives the same digest on the CPU and on every GPU. An estimator of a
+        `fast` library has none (refused in words)."""
+        d = self.__dict__
+        buf = ctypes.create_string_buffer(65)
+        length = c_int64(0)
+        with d["_lock"]:
+            rc = _member_digest(d["_family"], self._live(), ctypes.addressof(buf), 65, byref(length))
+        if rc:
+            _raise("member_digest", rc)
+        return buf.raw[:length.value].decode("ascii")
+
+    @property
+    def digest_(self):
+        """The identity digest of the fitted estimator (fitted_digest())."""
+        return self.fitted_digest()
+
+
+_EMPTY = _Named()
+
+
+def _same(a, b):
+    try:
+        return type(a) is type(b) and bool(a == b)
+    except Exception:  # an array compares element-wise
+        return False
+
+
+def _restore(cls, params, saved):
+    obj = cls(**params)
+    if saved is not None:
+        obj._restore_from(saved)
+    return obj
+
+
+def _warning_class(category):
+    if category == 2:
+        return RuntimeWarning
+    if category == 3:
+        module = sys.modules.get("sklearn.exceptions")
+        return getattr(module, "UndefinedMetricWarning", UndefinedMetricWarning)
+    return UserWarning
+
+
+def _construct_by_name(name, **params):
+    """A state of estimator `name` made by name with no Python class (the core refuses a name the C path does not
+    serve in its words): for the conformance replay of c_pending and unrouted estimators."""
+    named = _Named()
+    for k, v in params.items():
+        _pack(named, k.encode("utf-8"), v, "")
+    family, state = c_int64(-1), c_int64(0)
+    n, keys, kinds, numbers, integers, texts, tuples, handles, keep = named.c()
+    rc = _new_with_handles(name.encode("utf-8"), n, keys, kinds, numbers, integers, texts, tuples, handles,
+                           byref(family), byref(state))
+    if rc:
+        _raise("estimator_new", rc)
+    _member_free(family.value, state.value)
+    return state.value
+
+
+def estimator_names():
+    """Every estimator name the loaded library describes (mojolearn_estimator_count / _name)."""
+    out = []
+    for i in range(_estimator_count()):
+        length = c_int64(0)
+        _estimator_name(i, None, 0, byref(length))
+        buf = ctypes.create_string_buffer(length.value + 1)
+        rc = _estimator_name(i, ctypes.addressof(buf), length.value + 1, byref(length))
+        if rc:
+            _raise("estimator_name", rc)
+        out.append(buf.raw[:length.value].decode("utf-8"))
+    return out
+
+
+# ---- the public functions (ABI 9; generated wrappers in _generated_functions.py)
+
+
+class _Function:
+    """One public function: its id, found ONCE at import (a call by id looks nothing up), its visible outputs' names
+    and kinds, and its thread word."""
+
+    __slots__ = ("path", "types", "id", "out_names", "out_kinds", "lock", "refused")
+
+    def __init__(self, path, types):
+        self.path = path
+        self.types = types
+        self.id = -1
+        self.out_names = ()
+        self.out_kinds = ()
+        self.lock = _FUNCTION_LOCK
+        self.refused = "RuntimeError: mojolearn_capi: the package is not loaded"
+
+    def resolve(self):
+        fid = c_int64(-1)
+        rc = _function_find(self.path.encode("utf-8"), byref(fid))
+        if rc:
+            self.refused = _text_of_error("function_find", rc)
+            return self
+        np_, na, no, dev, mo, flags = (c_int64() for _ in range(6))
+        rc = _function_describe(fid.value, byref(np_), byref(na), byref(no), byref(dev), byref(mo), byref(flags))
+        if rc:
+            self.refused = _text_of_error("function_describe", rc)
+            return self
+        names, kinds = [], []
+        for k in range(no.value):
+            length, kind, dtype, rank = c_int64(), c_int64(), c_int64(), c_int64()
+            _function_output(fid.value, k, None, 0, byref(length), byref(kind), byref(dtype), byref(rank))
+            buf = ctypes.create_string_buffer(length.value + 1)
+            rc = _function_output(fid.value, k, ctypes.addressof(buf), length.value + 1, byref(length), byref(kind),
+                                  byref(dtype), byref(rank))
+            if rc:
+                self.refused = _text_of_error("function_output", rc)
+                return self
+            names.append(buf.raw[:length.value].decode("utf-8"))
+            kinds.append(kind.value)
+        self.id, self.out_names, self.out_kinds = fid.value, tuple(names), tuple(kinds)
+        self.lock = None if flags.value & GIL_FREE else _FUNCTION_LOCK
+        self.refused = None
+        return self
+
+
+def _function_array(a, key):
+    """One array of a function as the core takes it: (_In, rank, shape). A number is rank 0, a vector rank 1, a
+    matrix rank 2 by the copy rule; an array of rank above 2 is row-major (C order) by pointer, else copied once."""
+    if _is_int(a) or _is_real(a) or _is_bool(a):
+        code = DTYPE_I64 if (_is_int(a) and not _is_bool(a)) else DTYPE_F64
+        cell = (c_int64 if code == DTYPE_I64 else c_double)(a)
+        return _In(ctypes.addressof(cell), 1, 1, code, cell, True, 0), 0, ()
+    ai = getattr(a, "__array_interface__", None)
+    ndim = len(ai["shape"]) if ai is not None else (getattr(a, "ndim", None) if hasattr(a, "ndim") else None)
+    if ndim is None:
+        if _np is not None:
+            a = _np.asarray(a)
+            ndim = a.ndim
+        else:
+            ndim = memoryview(a).ndim
+    if ndim <= 2:
+        found = _array_in(a, _CORE_REALS, (1, 2), key, integer_to=True)
+        return found, found.ndim, (found.rows,) if found.ndim == 1 else (found.rows, found.cols)
+    if ndim > RANK_MAX:
+        raise ValueError("%s: an array has at most %d dimensions" % (key, RANK_MAX))
+    if _np is None:
+        mv = memoryview(a)
+        if not mv.c_contiguous:
+            raise ValueError("%s: an array of rank %d is passed in C order without numpy" % (key, ndim))
+        found = _buffer_in(mv.cast("B").cast(mv.format, (mv.nbytes // mv.itemsize,)), _CORE_REALS, (1,), key)
+        return found, ndim, tuple(mv.shape)
+    arr = _np.asarray(a)
+    code = _TYPECODE.get(arr.dtype.str)
+    if code is None or not arr.flags.c_contiguous:
+        arr = _np.ascontiguousarray(arr, dtype=arr.dtype if code is not None else (
+            _np.int64 if arr.dtype.kind in "biu" else _np.float64))
+        code = _TYPECODE[arr.dtype.str]
+    addr = arr.__array_interface__["data"][0]
+    return _In(addr, arr.shape[0], 1, code, arr, arr is not a, ndim), ndim, tuple(arr.shape)
+
+
+def _function_call(f, arrays, values):
+    """ONE CALL of a function: its arrays (a tuple of (key, value); None: an absent optional one), its values (a
+    tuple of (key, value, default): a value that is its default object is not sent). Returns its one output, or a dict
+    of its outputs by name (an output absent for these values is None)."""
+    if f.refused is not None:
+        raise _exception(f.refused)
+    named = _Named()
+    for key, v, dflt in values:
+        if v is not dflt:
+            _pack(named, key.encode("utf-8"), v, f.types.get(key, ""))
+    akeys, ins, ranks, shapes = [], [], [], []
+    for key, a in arrays:
+        if a is None:
+            continue
+        found, rank, shape = _function_array(a, key)
+        akeys.append(key.encode("utf-8"))
+        ins.append(found)
+        ranks.append(rank)
+        shapes.append((c_int64 * max(len(shape), 1))(*shape))
+    na = len(akeys)
+    no = len(f.out_names)
+    n, keys, kinds, numbers, integers, texts, tuples, handles, keep = named.c()
+    c_akeys = (c_char_p * na)(*akeys) if na else None
+    c_arrays = (c_void_p * max(na, 1))(*[i.addr for i in ins])
+    c_ranks = (c_int64 * max(na, 1))(*ranks)
+    c_dtypes = (c_int64 * max(na, 1))(*[i.dtype for i in ins])
+    c_shapes = (c_void_p * max(na, 1))(*[ctypes.addressof(s) for s in shapes])
+    s_ranks = (c_int64 * max(no, 1))()
+    s_dtypes = (c_int64 * max(no, 1))()
+    s_shapes = (c_int64 * (max(no, 1) * RANK_MAX))()
+    values_out = (c_double * max(no, 1))()
+    result = c_int64(0)
+    outputs = [None] * no
+    lock = f.lock or _NO_LOCK
+    with lock:
+        rc = _function_outputs(f.id, n, keys, kinds, numbers, integers, texts, tuples, handles, na, c_akeys, c_ranks,
+                               ctypes.addressof(c_shapes), s_ranks, s_shapes, s_dtypes)
+        if rc:
+            _raise("function_outputs", rc)
+        # an ARRAY output whose size is known now: written by the core into its language array (row-major)
+        dsts = [None] * no
+        d_addr = (c_void_p * max(no, 1))()
+        d_ranks = (c_int64 * max(no, 1))()
+        d_dtypes = (c_int64 * max(no, 1))()
+        d_shapes = (c_void_p * max(no, 1))()
+        for k in range(no):
+            rank = s_ranks[k]
+            ext = tuple(s_shapes[k * RANK_MAX + j] for j in range(rank))
+            if f.out_kinds[k] == OUTPUT_KIND_ARRAY and s_dtypes[k] in _CORE_REALS and all(e >= 0 for e in ext):
+                out, addr = _empty(s_dtypes[k], ext if rank else (1,))
+                dsts[k] = out
+                d_addr[k] = addr
+                d_ranks[k] = rank
+                d_dtypes[k] = s_dtypes[k]
+            d_shapes[k] = ctypes.addressof(s_shapes) + k * RANK_MAX * 8
+        rc = _function_call(f.id, n, keys, kinds, numbers, integers, texts, tuples, handles, na, c_akeys,
+                            ctypes.addressof(c_arrays), c_ranks, ctypes.addressof(c_shapes), c_dtypes, no,
+                            ctypes.addressof(d_addr), d_ranks, ctypes.addressof(d_shapes), d_dtypes, values_out, no,
+                            byref(result))
+        if rc:
+            if result.value:
+                _result_free(result.value)
+            _raise("function_call", rc)
+        try:
+            scalar = 0
+            for k in range(no):
+                if f.out_kinds[k] == OUTPUT_KIND_SCALAR:
+                    if s_dtypes[k] >= 0:
+                        outputs[k] = values_out[scalar]
+                    scalar += 1
+                elif dsts[k] is not None:
+                    outputs[k] = dsts[k][0] if s_ranks[k] == 0 else dsts[k]
+                elif s_dtypes[k] >= 0 and result.value:
+                    outputs[k] = _result_field(result.value, f.out_names[k])
+        finally:
+            if result.value:
+                _result_free(result.value)
+    del keep, ins
+    if no == 1:
+        return outputs[0]
+    return dict(zip(f.out_names, outputs))
+
+
+class _NoLock:
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        return False
+
+
+_NO_LOCK = _NoLock()
+
+
+def _result_field(result, name):
+    """A field kept in a RESULT, copied once into its language array (row-major)."""
+    key = name.encode("utf-8")
+    rank = c_int64(0)
+    shape = (c_int64 * RANK_MAX)()
+    rc = _result_shape(result, key, byref(rank), shape)
+    if rc:
+        _raise("result_shape", rc)
+    rows, cols, dtype = c_int64(), c_int64(), c_int64()
+    rc = _result_get(result, key, None, 0, -1, byref(rows), byref(cols), byref(dtype))
+    if rc:
+        _raise("result_get", rc)
+    code = dtype.value if dtype.value in _CORE_REALS else DTYPE_F64
+    r = rank.value
+    if r == 0:
+        ext = (1,)
+    elif r == 1:
+        ext = (rows.value,)
+    elif r == 2:
+        ext = (rows.value, max(cols.value, 1))
+    else:
+        ext = tuple(shape[j] for j in range(r))
+    out, addr = _empty(code, ext)
+    n = _ITEM[code]
+    for e in ext:
+        n *= e
+    if n:
+        rc = _result_get(result, key, addr, n, code, byref(rows), byref(cols), byref(dtype))
+        if rc:
+            _raise("result_get", rc)
+    return out[0] if r == 0 else out
+
+
+def _resolve_all(methods, functions):
+    """Every method's operation words and every function's id, read ONCE at import (each call then looks nothing
+    up)."""
+    for m in methods:
+        m.resolve()
+    for f in functions:
+        f.resolve()

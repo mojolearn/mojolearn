@@ -1,0 +1,68 @@
+# SPDX-License-Identifier: Apache-2.0
+"""Mojolearn for Python through the core's C library (`libmojolearn_core`), the same way the R, Julia, Rust, Go and
+C++ packages reach it.
+
+Estimators keep scikit-learn's names and signatures (`KMeans(n_clusters=3).fit(X).predict(X)`); `X` is passed to the
+core as it is when it is a dense array of float32, float64, int32 or int64 (C or Fortran order). Outputs are numpy
+arrays when numpy is installed, else `mojolearn_capi.Array` objects (`numpy.asarray` views them without a copy).
+
+The library is found at import through MOJOLEARN_LIB_DIR (and MOJOLEARN_RUNTIME_LIB_DIR, MOJOLEARN_LIB_NAME for a GPU
+column or the fast mode): see the package README. In `identical` mode, Mojolearn returns the same bits on Apple,
+NVIDIA and AMD GPUs.
+"""
+import sys as _sys
+import types as _types
+
+from . import _runtime
+from . import _generated_constants as _constants
+from . import _generated_estimators as _estimators
+from . import _generated_functions as _functions
+from ._runtime import (Array, LibraryError, MojolearnError, NotFittedError, UndefinedMetricWarning, column,
+                       core_text, estimator_names)
+
+__version__ = _constants.__version__
+
+# every method's operation words and every function's id, read ONCE here (each call then looks nothing up)
+_runtime._resolve_all(_estimators._METHODS, _functions._FUNCTIONS)
+
+_public = ["Array", "LibraryError", "MojolearnError", "NotFittedError", "UndefinedMetricWarning", "column",
+           "core_text", "estimator_names", "__version__"]
+
+for _name in _estimators.ESTIMATORS:
+    globals()[_name] = getattr(_estimators, _name)
+    _public.append(_name)
+
+# the public functions and constants: top-level ones here, the others in their module (mojolearn_capi.<module>, made
+# once here and registered so `import mojolearn_capi.metrics` and `from mojolearn_capi.metrics import r2_score` work)
+_modules = {}
+for _module, _names in list(_functions.FUNCTIONS.items()) + list(_constants.CONSTANTS.items()):
+    if not _module:
+        for _n, _v in _names.items():
+            globals()[_n] = _v
+            _public.append(_n)
+        continue
+    _m = _modules.get(_module)
+    if _m is None:
+        _parent = _sys.modules[__name__]
+        _path = []
+        for _part in _module.split("."):
+            _path.append(_part)
+            _full = __name__ + "." + ".".join(_path)
+            _m = _sys.modules.get(_full)
+            if _m is None:
+                _m = _types.ModuleType(_full, "The public module `%s` of the Mojolearn core." % ".".join(_path))
+                _m.__all__ = []
+                _sys.modules[_full] = _m
+                setattr(_parent, _part, _m)
+            _parent = _m
+        _modules[_module] = _m
+        if "." not in _module:
+            _public.append(_module)
+    for _n, _v in _names.items():
+        setattr(_m, _n, _v)
+        _m.__all__.append(_n)
+
+__all__ = _public
+for _k in ("_module", "_names", "_m", "_name", "_n", "_v", "_parent", "_path", "_part", "_full"):
+    globals().pop(_k, None)
+del _k
