@@ -15,9 +15,14 @@
  *                     labels [1, 2, 3, 2, 3]) -> classes_ [1, 2, 3], [[1, 1, 0], [0, 0, 1], [0, 1, 1]]; an unseen label
  *                     ignored; counts that do not add up refused.
  *   TargetEncoder     a property of scikit-learn's TargetEncoder: target_mean_ is the mean of a continuous y; the
- *                     one-call fit then transform equal (two fits: the same output words); target_type_ 'continuous'.
+ *                     one-call fit then transform equal (two fits: the same output words); target_type_ 'continuous';
+ *                     categories_[0] the column's sorted categories (_prep_encode.py:335); 'auto' on int64 labels above
+ *                     2^24 decided from the labels as given (the door's `_target_info`: an integer y is classes).
+ *   LabelEncoder (audit lane audit-p3-m-prep) the unseen refusal names the labels as Python's str(list) prints them;
+ *                     an infinite label is a class and NaN is refused in the ORDER RULE's words
+ *                     (bindings/classical_labels_door.mojo:600).
  *   Scrublet          properties (the class's docstring, bindings/mojolearn/_prep_stateless.py:1040-1068): one score,
- *                     error and z per cell, m = round(n * sim_doublet_ratio) simulated, doublet_parents_ m x 2 cells
+ *                     error and z per cell, m = int(n * sim_doublet_ratio) simulated, doublet_parents_ m x 2 cells
  *                     below n, predicted_doublets_ 0 / 1 and equal to fit_predict's output; two fits equal (the same
  *                     seed: the same words).
  */
@@ -75,7 +80,9 @@ static void p3prep_label_encoder(void) {
     REFUSED(p3prep_call_y(family, state, MOJOLEARN_OP_TRANSFORM, unseen, 2, MOJOLEARN_DTYPE_I64, codes, 2, 1,
                           MOJOLEARN_DTYPE_I32),
             "a label LabelEncoder did not see");
-    CHECK(strstr(last_error(), "y contains previously unseen labels") != NULL, "unseen words: %s", last_error());
+    /* the door's words name the first five unseen labels as Python prints them (bindings/prep_labels_native_door.mojo
+     * :1365: UNSEEN + ": " + str(first)); audit lane audit-p3-m-prep */
+    CHECK(strstr(last_error(), "y contains previously unseen labels: [40]") != NULL, "unseen words: %s", last_error());
     /* inverse_transform [0, 2] -> [10, 30] in the labels' dtype */
     int32_t back[2] = {0, 2};
     int64_t labels[2] = {0, 0};
@@ -98,6 +105,19 @@ static void p3prep_label_encoder(void) {
     /* continuous labels are classes too (np.unique of any y) */
     double real[3] = {0.5, -1.25, 0.5};
     OK(p3prep_fit_y(family, state, real, 3, MOJOLEARN_DTYPE_F64));
+    /* an infinite label is a class; NaN is refused in the Python door's words (bindings/classical_labels_door.mojo:600,
+     * the ORDER RULE every non-buffer label reaches); audit lane audit-p3-m-prep */
+    double wide[3] = {INFINITY, 1.0, -INFINITY};
+    OK(p3prep_fit_y(family, state, wide, 3, MOJOLEARN_DTYPE_F64));
+    double fq[1] = {2.5};
+    int32_t fcode[1] = {-9};
+    REFUSED(p3prep_call_y(family, state, MOJOLEARN_OP_TRANSFORM, fq, 1, MOJOLEARN_DTYPE_F64, fcode, 1, 1,
+                          MOJOLEARN_DTYPE_I32),
+            "a float label LabelEncoder did not see");
+    CHECK(strstr(last_error(), "unseen labels: [2.5]") != NULL, "float unseen words: %s", last_error());
+    double with_nan[2] = {1.0, NAN};
+    REFUSED(p3prep_fit_y(family, state, with_nan, 2, MOJOLEARN_DTYPE_F64), "a NaN label");
+    CHECK(strstr(last_error(), "y contains a NaN label; NaN is not a class") != NULL, "NaN words: %s", last_error());
     /* TEXT labels: classes_ in code-point order ("B" < "a" < "b") */
     const char text[] = "b\0a\0B\0a";
     OK(p3prep_fit_y(family, state, text, 4, MOJOLEARN_DTYPE_TEXT));
@@ -113,6 +133,11 @@ static void p3prep_label_encoder(void) {
                      MOJOLEARN_DTYPE_I32));
     CHECK(tcodes[0] == 2 && tcodes[1] == 0, "TEXT LabelEncoder.transform([b, B]) is [%d, %d], not [2, 0]", tcodes[0],
           tcodes[1]);
+    const char unseen_text[] = "a\0z\0it's";
+    REFUSED(p3prep_call_y(family, state, MOJOLEARN_OP_TRANSFORM, unseen_text, 3, MOJOLEARN_DTYPE_TEXT, tcodes, 3, 1,
+                          MOJOLEARN_DTYPE_I32),
+            "TEXT labels LabelEncoder did not see");
+    CHECK(strstr(last_error(), "unseen labels: ['z', \"it's\"]") != NULL, "TEXT unseen words: %s", last_error());
     OK(mojolearn_member_free(family, state));
 }
 
@@ -237,10 +262,42 @@ static void p3prep_target_encoder(void) {
     OK(mojolearn_member_fit(family, state, x, N, D, MOJOLEARN_DTYPE_F32, y, N, 1, MOJOLEARN_DTYPE_F32, NULL, 0,
                             MOJOLEARN_DTYPE_F32, 0, 0, MOJOLEARN_OP_TRANSFORM, crossed, N, D, MOJOLEARN_DTYPE_F32, 0,
                             NULL, NULL, NULL, NULL, NULL, NULL));
+    /* categories_ / encodings_: one array per column (list attributes; audit lane audit-p3-m-prep): column 0 holds
+     * the categories 0, 1, 2 (x = i % 3); a continuous target encodes each with one value */
+    int64_t items = -1;
+    OK(mojolearn_estimator_attribute_items(MOJOLEARN_EST_TARGETENCODER, state, "categories_", &items));
+    CHECK(items == D, "TargetEncoder.categories_ has %lld items, not one per column", (long long)items);
+    float cats[3] = {-1, -1, -1};
+    OK(mojolearn_estimator_attribute_item(MOJOLEARN_EST_TARGETENCODER, state, "categories_", 0, cats,
+                                          (int64_t)sizeof cats, MOJOLEARN_DTYPE_F32, &r, &c, &t));
+    CHECK(r * c == 3 && cats[0] == 0.0f && cats[1] == 1.0f && cats[2] == 2.0f,
+          "TargetEncoder.categories_[0] is not [0, 1, 2] (%lld values)", (long long)(r * c));
+    float encs[3] = {0, 0, 0};
+    OK(mojolearn_estimator_attribute_item(MOJOLEARN_EST_TARGETENCODER, state, "encodings_", 0, encs,
+                                          (int64_t)sizeof encs, MOJOLEARN_DTYPE_F32, &r, &c, &t));
+    CHECK(r * c == 3, "TargetEncoder.encodings_[0] has %lld values, not one per category", (long long)(r * c));
     REFUSED(mojolearn_member_fit(family, state, x, N, D, MOJOLEARN_DTYPE_F32, y, N - 1, 1, MOJOLEARN_DTYPE_F32, NULL, 0,
                                  MOJOLEARN_DTYPE_F32, 0, 0, 0, NULL, 0, 0, 0, 0, NULL, NULL, NULL, NULL, NULL, NULL),
             "y of another length");
     CHECK(strstr(last_error(), "X and y have different numbers of rows") != NULL, "rows words: %s", last_error());
+    OK(mojolearn_member_free(family, state));
+    /* 'auto' decides the target type from y AS GIVEN (the Python door's `_target_info`): int64 labels 2^24 and 2^24 + 1
+     * are two classes (a float32 cast would make them one), so the target is binary; classes_ are their values */
+    int64_t big[N];
+    for (int i = 0; i < N; i++) big[i] = 16777216 + (i % 2);
+    OK(mojolearn_estimator_new_named(MOJOLEARN_EST_TARGETENCODER, 0, NULL, NULL, NULL, NULL, NULL, NULL, &family,
+                                     &state));
+    OK(mojolearn_member_fit(family, state, x, N, D, MOJOLEARN_DTYPE_F32, big, N, 1, MOJOLEARN_DTYPE_I64, NULL, 0,
+                            MOJOLEARN_DTYPE_F32, 0, 0, 0, NULL, 0, 0, 0, 0, NULL, NULL, NULL, NULL, NULL, NULL));
+    OK(mojolearn_estimator_attribute(MOJOLEARN_EST_TARGETENCODER, state, "target_type_", kind, (int64_t)sizeof kind, -1,
+                                     &r, &c, &t));
+    CHECK(strcmp(kind, "binary") == 0, "TargetEncoder(auto) of two int64 classes above 2^24 is '%s', not 'binary'",
+          kind);
+    int64_t seen[2] = {0, 0};
+    OK(mojolearn_estimator_attribute(MOJOLEARN_EST_TARGETENCODER, state, "classes_", seen, (int64_t)sizeof seen,
+                                     MOJOLEARN_DTYPE_I64, &r, &c, &t));
+    CHECK(r * c == 2 && seen[0] == 16777216 && seen[1] == 16777217, "TargetEncoder(auto).classes_ are not [2^24, "
+          "2^24 + 1]");
     OK(mojolearn_member_free(family, state));
 }
 
