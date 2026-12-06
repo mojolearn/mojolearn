@@ -423,7 +423,8 @@ typedef struct mojolearn_sparse {
  *   - digest_ of such a fit is served: classes_ is hashed as its text (lane M-DIGEST);
  *   - TRANSFORM takes its y as TEXT labels in the same form too (ABI 10: a label transformer's transform, a
  *     splitter's split).
- * A TEXT y of a fit is refused unless classes is MOJOLEARN_CLASSES_LABELS. A PARTIAL fit on labels (ABI 10, lanes
+ * A TEXT y of a fit is refused unless classes is MOJOLEARN_CLASSES_LABELS; it is y_rows x 1, or y_rows x c columns for
+ * a fit whose y is taken as given (Harmony's batch: its fit input "y:batch[n,c]"). A PARTIAL fit on labels (ABI 10, lanes
  * M-NB / M-MLPSEQ) codes y against the FIRST call's classes: its `classes` (labels) travels as the partial_fit keyword
  * `classes` (an ARRAY / INTEGERS of numbers, or a TEXTS list), Python's classes=; a later call without it uses the
  * first call's. An output='sequence' recurrent predict is sized n x (T width) by mojolearn_member_outputs. Numeric
@@ -449,6 +450,8 @@ typedef struct mojolearn_sparse {
 #define MOJOLEARN_OP_SCORE_SAMPLES 13
 #define MOJOLEARN_OP_EXPORT 14
 #define MOJOLEARN_OP_IMPORT 15
+/* get_feature_names_out (decision (a)): mojolearn_member_call_named only, no X; its names in the RESULT field "names" */
+#define MOJOLEARN_OP_NAMES 64
 
 /* ---- fitted-state blocks (core/member_abi.mojo MEMBER_BLOCK_*) -------------------------------- */
 

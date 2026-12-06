@@ -102,7 +102,7 @@ from core.member_schema_types import (
     SchemaValue, SchemaEstimator, SchemaNested, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_INT, SCHEMA_VALUE_NUMBERS,
     SCHEMA_VALUE_ARRAY, SCHEMA_VALUE_DICT, SCHEMA_VALUE_NONE, SCHEMA_VALUE_ESTIMATOR, SCHEMA_VALUE_ESTIMATOR_LIST,
     SCHEMA_HANDLE_DROP, SCHEMA_HANDLE_PASSTHROUGH, SCHEMA_STAGE_CONSTRUCT, SCHEMA_DTYPE_TEXT, SCHEMA_OUTPUT_SELF,
-    SCHEMA_OUTPUT_SCALAR, SCHEMA_ATTR_STATE,
+    SCHEMA_OUTPUT_SCALAR, SCHEMA_ATTR_STATE, SCHEMA_OP_NAMES,
 )
 from core.member_schema_run import (
     schema_method_find, schema_attribute_find, schema_attribute_read, schema_attribute_copy, schema_attribute_items,
@@ -407,7 +407,7 @@ def mojolearn_member_fit(family: Int, state: Int, x: Int, rows: Int, cols: Int, 
     # (lane AUDIT-W1B: the dtype part of the word, 255, as the core reads it, core/member_labels.mojo _LAYOUT_MASK: a
     # TEXT y with a layout bit took the core's TEXT path past this check)
     if bad.byte_length() == 0 and y_rows > 0 and (y_dtype & 255) == SCHEMA_DTYPE_TEXT and (
-            classes != MEMBER_CLASSES_LABELS or y_cols != 1):
+            classes != MEMBER_CLASSES_LABELS or y_cols < 1):
         # TEXT labels (lane P3-W1B): y_rows NUL-ended UTF-8 values packed in one buffer, encoded by the core
         bad = ("a TEXT y (MOJOLEARN_DTYPE_TEXT) is y_rows labels x 1 column with classes = MOJOLEARN_CLASSES_LABELS "
             + "(the core encodes them), got classes " + String(classes) + " and y_cols " + String(y_cols))
@@ -429,6 +429,11 @@ def mojolearn_member_fit(family: Int, state: Int, x: Int, rows: Int, cols: Int, 
             + String(fit_output))
     try:
         var entry = _entry(family, state)
+        if y_rows > 0 and (y_dtype & 255) == SCHEMA_DTYPE_TEXT and y_cols != 1 and not entry[].record.y_raw:
+            # lane SFIX-CORE (sfix-misc 2): n x c TEXT columns only for a fit whose y is taken as given (Harmony's
+            # batch, SCHEMA_INPUT_Y_RAW); every other TEXT y is one label column. One compare per TEXT-y fit
+            return _arguments("mojolearn_member_fit: a TEXT y (MOJOLEARN_DTYPE_TEXT) is y_rows labels x 1 column "
+                + "(n x c TEXT columns only for a y taken as given: Harmony's batch), got y_cols " + String(y_cols))
         ref plan = entry[].plan
         var made = entry[].state
         var call = MemberCall(plan.route, made)
@@ -612,11 +617,14 @@ def mojolearn_member_call_named(family: Int, state: Int, op: Int, x: Int, rows: 
         _put(result, 0)
     if (op != MEMBER_OP_PREDICT and op != MEMBER_OP_PREDICT_PROBA and op != MEMBER_OP_DECISION
             and op != MEMBER_OP_SCORE and op != MEMBER_OP_TRANSFORM and op != MEMBER_OP_INVERSE_TRANSFORM
-            and op != MEMBER_OP_PREDICT_STD and op != MEMBER_OP_SCORE_SAMPLES and op != MEMBER_OP_FIT):
+            and op != MEMBER_OP_PREDICT_STD and op != MEMBER_OP_SCORE_SAMPLES and op != MEMBER_OP_FIT
+            and op != SCHEMA_OP_NAMES):
+        # lane SFIX-CORE (sfix-misc 1): NAMES (get_feature_names_out, decision (a)) is answered by the core's door
+        # (core/member_host_door.mojo `member_host_call`); this check refused it, so no adapter reached it
         return _arguments("mojolearn_member_call_named: operation " + String(op)
             + " is not PREDICT, PREDICT_PROBA, DECISION, SCORE, TRANSFORM, INVERSE_TRANSFORM, PREDICT_STD,"
-            + " SCORE_SAMPLES or FIT (FIT only for a fit method whose outputs are a RESULT; any other fit, with its"
-            + " keywords, is mojolearn_member_fit)")
+            + " SCORE_SAMPLES, FIT (FIT only for a fit method whose outputs are a RESULT; any other fit, with its"
+            + " keywords, is mojolearn_member_fit) or NAMES (64: get_feature_names_out, its names in a RESULT)")
     if op == MEMBER_OP_FIT and result == 0:
         return _arguments("mojolearn_member_call_named: a FIT through this call answers its outputs in a RESULT: "
             + "result must not be NULL")
