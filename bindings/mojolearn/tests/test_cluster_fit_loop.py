@@ -24,7 +24,7 @@ def _line():
 
 
 def _kmeans():
-    # tol must be positive (cuVS: "invalid parameter (tol<=0)"). 1e30 is above any
+    # tol 0 never stops on the shift (it runs max_iter steps). 1e30 is above any
     # squared shift of these rows, so every restart stops at its first Lloyd step.
     return ml.KMeans(n_clusters=2, init="random", n_init=2, max_iter=3, tol=1e30, random_state=7)
 

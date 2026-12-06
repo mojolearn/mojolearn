@@ -141,9 +141,9 @@ comptime FIT_LOOP_RESTARTS = 2
 def fit_loop_case(driver: KMeansNativeDriver) raises:
     """The fit loop counts the executed Lloyd steps, summed over the restarts.
 
-    `tol` must be positive (`KMeansParams.validate`, cuVS `RAFT_EXPECTS` at
-    `detail/kmeans.cuh:825-835`: "invalid parameter (tol<=0)"), so the two
-    stopping rules are pinned with valid tolerances instead of tol 0:
+    tol 0 never stops on the shift (no shift is below 0; scikit-learn's
+    tol >= 0, `KMeansParams.validate`), so the two stopping rules are pinned
+    with positive tolerances:
 
     1. Exhaustion: one explicit start (INIT_ARRAY, which runs one restart) on
        the points x = 0..9 from centers (0, 1). The first three Lloyd steps
