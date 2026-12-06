@@ -188,6 +188,8 @@ static int64_t call_case(int64_t function, const mojolearn_function_case *c, dou
     ranked_arrays r;
     CHECK(c->n_arrays <= FS_MAX_ARRAYS, "%s: %lld arrays, the runner holds %d", c->function, (long long)c->n_arrays,
           FS_MAX_ARRAYS);
+    /* lane AUDIT-W2-CAPI: never call with more arrays than the ranks / shapes it holds (the library read past them) */
+    if (c->n_arrays > FS_MAX_ARRAYS) return -1;
     ranked(c->n_arrays, c->rows, c->cols, &r);
     /* ABI 11: an array whose case gives its rank and extents (rank above 2, audit-p3-f6b S-CASE-RANK) is passed so; a
        repeated key is an ARRAY LIST item (the core takes it in order), a TEXT array is [values, bytes] (rows / cols) */
@@ -558,6 +560,11 @@ static void surface_case(void) {
 int main(int argc, char **argv) {
     setvbuf(stdout, NULL, _IOLBF, 0);
     const char *part = argc > 1 ? argv[1] : NULL;
+    /* lane AUDIT-W2-CAPI: a part name that matches none ran nothing and printed PASS: refused */
+    if (part && strcmp(part, "surface") && strcmp(part, "r2") && strcmp(part, "roc") && strcmp(part, "generated")) {
+        fprintf(stderr, "function_smoke: FAIL: no part named '%s' (surface, r2, roc, generated)\n", part);
+        return 2;
+    }
     CHECK(mojolearn_core_abi_version() == MOJOLEARN_CORE_ABI_VERSION, "library ABI %lld, header %d",
           (long long)mojolearn_core_abi_version(), MOJOLEARN_CORE_ABI_VERSION);
     if (!part || !strcmp(part, "surface")) surface_case();
@@ -569,6 +576,9 @@ int main(int argc, char **argv) {
        pharmadev, pharmacometrics, pharmacometrics_nmtran, model_selection, p3gbdt, biomed, new_csp, new_finance,
        new_signal): one replay each, with the ABI 11 case forms (ranks above 2, texts, dtypes, lists) */
     if (!part || !strcmp(part, "generated")) {
+        /* lane AUDIT-W2-CAPI: a generated header with no case replays nothing: a FAIL, never a pass */
+        CHECK(MOJOLEARN_FUNCTION_CASE_COUNT > 0, "capi/tests/function_conformance.h holds no case (the generator read "
+              "no capi/tests/function_conformance_*.json)");
         for (int64_t i = 0; i < MOJOLEARN_FUNCTION_CASE_COUNT; i++) replay_case(&MOJOLEARN_FUNCTION_CASES[i]);
         printf("function_smoke: replayed %lld generated cases\n", (long long)MOJOLEARN_FUNCTION_CASE_COUNT);
     }

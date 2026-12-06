@@ -1875,6 +1875,19 @@ static void restore_case(void) {
 #include "smoke_p3search.h"
 /* lane E1d (META-SELECT): RFE / IterativeImputer */
 #include "smoke_p3select.h"
+/* lane META-SAVE: every meta-estimator saved to bytes and loaded back (mojolearn_model_save / _load); lane LENT: LENT
+   construction values (capi/tests/smoke_lent.h). Each written by its lane; until merged, its part FAILS saying so (lane
+   AUDIT-W2-CAPI: guarded, so this file compiles before and after the merge) */
+#if defined(__has_include)
+#if __has_include("smoke_metasave.h")
+#include "smoke_metasave.h"
+#define MOJOLEARN_SMOKE_HAVE_METASAVE 1
+#endif
+#if __has_include("smoke_lent.h")
+#include "smoke_lent.h"
+#define MOJOLEARN_SMOKE_HAVE_LENT 1
+#endif
+#endif
 /* lane N-SURV: SURVIVAL (44) / SURVX (45); its audit's part p3sv_audit (input forms, refused refits, numeric strings) */
 #include "smoke_p3surv.h"
 /* lane N-SEQSS: SEQMC (46) / STATESPACE (47) */
@@ -2014,8 +2027,9 @@ static void names_case(void) {
               p3xcl digest    one wave-1 lane's cases (pass 3)
    capi_smoke abi10           ABI 10's entries (lane W1C-CAPI)
    capi_smoke p3hdb p3vote p3boost p3search p3select p3surv p3sv_audit p3seqss p3mixbayes p3nlme p3geo p3rand p3fcstx
-              p3prophet p3autoarima p3graph p3sigspec new_finance new_csp biomed
-                              one second-batch lane's cases (pass 3, wired by lane W2-CAPI)
+              p3prophet p3autoarima p3graph p3sigspec new_finance new_csp biomed metasave lent
+                              one second-batch lane's cases (pass 3, wired by lane W2-CAPI; metasave lane META-SAVE's,
+                              lent lane LENT's)
    capi_smoke abi11           ABI 11's entries (lane W2-CAPI: class, model format, result notices, the new words)
    (the parts exist so that tools/ops/capi_smoke_each.sh can run each in its own process) */
 int main(int argc, char **argv) {
@@ -2026,6 +2040,25 @@ int main(int argc, char **argv) {
     if (part && !strcmp(part, "est")) {
         if (argc < 3) { fprintf(stderr, "capi_smoke est NAME\n"); return 2; }
         smoke_only = argv[2];
+    }
+    /* lane AUDIT-W2-CAPI: NO PART PASSES BY DOING NOTHING. A part name that matches none below ran no case and printed
+       PASS (a typo in tools/ops/capi_smoke_each.sh's list counted as a clean part): refused here. Keep this list equal
+       to the dispatch below and to the script's list. */
+    static const char *const PARTS[] = {
+        "base", "est", "fam2a", "fam2b", "fam2c", "fam2d", "fam2e", "fam2f", "fam2g", "abi9", "w1b",
+        "p3svm", "p3nb", "p3mix", "p3xnb", "p3fcst", "p3mani", "p3xdec", "p3gp", "p3mlpseq", "save", "p3prep",
+        "p3gbdt", "p3split", "p3trees", "p3nbr", "p3xcl", "digest", "abi10",
+        "p3hdb", "p3vote", "p3boost", "p3search", "p3select", "p3surv", "p3sv_audit", "p3seqss", "p3mixbayes",
+        "p3nlme", "p3geo", "p3rand", "p3fcstx", "p3prophet", "p3autoarima", "p3graph", "p3sigspec", "new_finance",
+        "new_csp", "biomed", "abi11", "metasave", "lent"};
+    if (part) {
+        int known = 0;
+        for (size_t p = 0; p < sizeof PARTS / sizeof PARTS[0]; p++)
+            if (!strcmp(part, PARTS[p])) known = 1;
+        if (!known) {
+            fprintf(stderr, "capi_smoke: FAIL: no part named '%s' (it would run nothing)\n", part);
+            return 2;
+        }
     }
     CHECK(mojolearn_core_abi_version() == MOJOLEARN_CORE_ABI_VERSION, "library ABI %lld, header %d",
           (long long)mojolearn_core_abi_version(), MOJOLEARN_CORE_ABI_VERSION);
@@ -2096,6 +2129,20 @@ int main(int argc, char **argv) {
     if (!part || !strcmp(part, "p3boost")) smoke_p3boost();
     if (!part || !strcmp(part, "p3search")) smoke_p3search();
     if (!part || !strcmp(part, "p3select")) smoke_p3select();
+    if (!part || !strcmp(part, "metasave")) {
+#ifdef MOJOLEARN_SMOKE_HAVE_METASAVE
+        smoke_metasave();
+#else
+        CHECK(0, "metasave: capi/tests/smoke_metasave.h is absent (lane META-SAVE not merged)");
+#endif
+    }
+    if (!part || !strcmp(part, "lent")) {
+#ifdef MOJOLEARN_SMOKE_HAVE_LENT
+        smoke_lent();
+#else
+        CHECK(0, "lent: capi/tests/smoke_lent.h is absent (lane LENT not merged)");
+#endif
+    }
     if (!part || !strcmp(part, "p3surv")) smoke_p3surv(); /* its audit's cases too (p3sv_audit) */
     if (part && !strcmp(part, "p3sv_audit")) p3sv_audit(); /* the audit's cases alone */
     if (!part || !strcmp(part, "p3seqss")) smoke_p3seqss();

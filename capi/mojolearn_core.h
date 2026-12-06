@@ -139,7 +139,7 @@
  *     unless mojolearn_function_describe answers MOJOLEARN_GIL_FREE in *flags (no function answers it yet). Several threads may call different functions'
  *     describe reads at once (above).
  *   - RESULT HANDLES: minting (inside a call) and mojolearn_result_free take the result table's lock; a result may be
- *     READ (mojolearn_result_get / _shape / _count / _name) from any thread, also from several at once; freeing a
+ *     READ (mojolearn_result_get / _shape / _count / _name / _notice) from any thread, also from several at once; freeing a
  *     result while another thread reads it is the caller's error.
  *   - THE ERROR TEXT is per calling thread (keyed by pthread_self): read mojolearn_core_last_error on the thread whose
  *     call returned nonzero, before that thread's next call that may refuse.
@@ -151,6 +151,9 @@
  * (rows / n / n_keywords / n_arrays / n_dst / n_values) is 0 ("not given"); a NULL array with a count > 0 is refused.
  * Exception (ABI 11, decision (o)): y of mojolearn_member_fit / _call / _call_named with a non-NULL pointer and y_rows 0
  * is GIVEN and EMPTY (Python's y=[]: refused as an empty y in the Python words), not a missing y.
+ * COUNTS (ABI 11, lane AUDIT-W2-CAPI): a matrix whose rows x cols exceeds 2^59 elements (so its byte count would not fit
+ * an int64), a labels count above it, and more than 16777216 named values in one call are refused in words (return 2)
+ * before anything is read: no buffer of that size can exist, and the product would wrap.
  *   mojolearn_core_last_error           buf may be NULL (asks the length)
  *   mojolearn_core_column               device, vendor, mode: each may be NULL
  *   mojolearn_member_new                params NULL only with n_params 0; state may NOT be NULL
@@ -249,7 +252,8 @@ extern "C" {
  * function's or a method's RESULT carries); dtype codes MOJOLEARN_DTYPE_U32 9, _I8 10, _C64 11, _C128 12, _ESTIMATOR 13,
  * _NONE 14, _DATETIME_NS 15 (THE ONE dtype table; 8 is never used); value kinds MOJOLEARN_VALUE_DATETIMES 13 and
  * _CALLABLE 14 and the flag MOJOLEARN_VALUE_LENT (an array a state BORROWS for its life: the LENT rule below);
- * MOJOLEARN_X_AS_GIVEN / _Y_AS_GIVEN; MOJOLEARN_FUNCTION_RANK_ANY 13 / _RANK_2_OR_3 14 and the function dtype mask bits
+ * MOJOLEARN_X_AS_GIVEN / _Y_AS_GIVEN; MOJOLEARN_STAGE_UNFITTED_CALL 6 (lane AUDIT-W2-CAPI, before ABI 11 shipped: the
+ * stage the core and the manifest already carried); MOJOLEARN_FUNCTION_RANK_ANY 13 / _RANK_2_OR_3 14 and the function dtype mask bits
  * U8 .. C128; the families of the second batch's lanes BIOMED 73, SIGNAL_SPATIAL 74, COVARIANCE 75
  * (MOJOLEARN_FAMILY_COUNT 76; 62 .. 72 are the neural surface's). AMENDED (signatures unchanged): mojolearn_member_call_named
  * with n_dst 0 and result != NULL keeps EVERY output of the method in the RESULT (several outputs, outputs a keyword
@@ -767,6 +771,10 @@ typedef struct mojolearn_sparse {
 #define MOJOLEARN_STAGE_FIT_DATA 3
 #define MOJOLEARN_STAGE_FIT_X 4
 #define MOJOLEARN_STAGE_CALL 5
+/* ABI 11 (audit-p3-n-geo S-A; core/member_schema_types.mojo SCHEMA_STAGE_UNFITTED_CALL, the manifest's "stages"
+ * "unfitted_call"): checked at construction; its refusal is raised by the state's calls made BEFORE its first fit (a
+ * VariogramModel's variogram() / covariance() unfitted), and the first successful fit replaces it */
+#define MOJOLEARN_STAGE_UNFITTED_CALL 6
 /* How a SCORE method is answered (the manifest's "scores", a method's "score"): the member's own score, or the core's
  * predict then accuracy / R^2 / R^2 with sample_weight (mojolearn_member_call SCORE). */
 #define MOJOLEARN_SCORE_MEMBER 0
@@ -803,6 +811,9 @@ typedef struct mojolearn_sparse {
 #define MOJOLEARN_FUNCTION_DTYPE_I8 1024
 #define MOJOLEARN_FUNCTION_DTYPE_C64 2048
 #define MOJOLEARN_FUNCTION_DTYPE_C128 4096
+/* float16 (MOJOLEARN_DTYPE_F16 6; 1 << 13, never 1 << 6, which is LABELS): core/function_call.mojo FUNCTION_DTYPE_F16
+ * (lane AUDIT-W2-CAPI: the core declared it, the header did not) */
+#define MOJOLEARN_FUNCTION_DTYPE_F16 8192
 /* The largest rank of an array, a dst or a result field; an array that may be a vector or a matrix ([n] or [n, k])
  * answers the rank MOJOLEARN_FUNCTION_RANK_1_OR_2. ABI 11: an array of ANY rank 0 .. 8 (numpy.fft's `a`; its rank and
  * extents are read by the entry) answers MOJOLEARN_FUNCTION_RANK_ANY; one of rank 2 or 3 MOJOLEARN_FUNCTION_RANK_2_OR_3. */
@@ -1004,7 +1015,11 @@ int64_t mojolearn_member_labels_restore(int64_t family, int64_t state, const voi
  * the lane that owes it. A loaded state answers an attribute its file does not hold as Python's loaded model does
  * (AttributeError). THE ONE WAY a saved model reaches the core from C (decision (k)): a forest file Python's
  * HostForest reads loads here as its RandomForest* / ExtraTrees* state on the CPU library.
- * mojolearn_model_format: the format tag, without loading. */
+ * mojolearn_model_format: the format tag, without loading. A meta-estimator (Voting*, Stacking*, OneVsRest,
+ * CalibratedClassifierCV, MultiOutput*, Bagging*, AdaBoost*, GridSearchCV, RandomizedSearchCV, RFE, IterativeImputer)
+ * saves the format "mojolearn-meta-1" (lane META-SAVE, core/member_meta_archive.mojo): a recursive archive of its
+ * settings, its nested estimators' settings and every nested fitted state; it loads through mojolearn_model_load like
+ * any other file (the C library's own format: the Python package's save does not write it). */
 int64_t mojolearn_model_save(int64_t family, int64_t state, void *buf, int64_t cap, int64_t *length);
 int64_t mojolearn_model_load(const void *bytes, int64_t length, int64_t device, int64_t *family, int64_t *state);
 int64_t mojolearn_model_format(const void *bytes, int64_t length, char *buf, int64_t cap, int64_t *len);
@@ -1052,7 +1067,8 @@ int64_t mojolearn_estimator_param(const char *name, int64_t index, char *name_bu
 /* STAGES: each parameter's checks run where the Python surface raises them (capi/mojolearn_estimators.h
  * lists the stage per parameter): construct here; fit, fit_x (after X's shape; ABI 8), fit_xy (after X and y) and
  * fit_data (after the weights) in mojolearn_member_fit of this state; call (ABI 8) once after a successful fit, its
- * refusal raised by the state's next mojolearn_member_call. */
+ * refusal raised by the state's next mojolearn_member_call; unfitted_call (ABI 11, MOJOLEARN_STAGE_UNFITTED_CALL)
+ * checked here, its refusal raised by a call of the state before its first fit (a fit replaces it). */
 /* NEW from named parameters: keys[i] is a parameter name, its value (kinds[i], numbers[i], integers[i], texts[i],
  * tuples[i]); an INT value is integers[i], EXACT (an int64: a random_state above 2**53 keeps every bit), when
  * integers is not NULL, else numbers[i] (exact up to 2**53); a FLOAT or BOOL is numbers[i]; a NUMBERS value is the
@@ -1257,7 +1273,8 @@ int64_t mojolearn_estimator_get_param(int64_t state, const char *key, int64_t *k
  * (integers_cap words), `texts_buf` a DICT's text keys, a TEXTS value's items or an ESTIMATOR_LIST's names joined by
  * "\x1f" with a NUL (texts_cap bytes); *count the item count (as get_param's *integer), *texts_length the text's bytes
  * without the NUL. The counts are written first; a buffer too short for its part is refused before anything is
- * written into any. Every pointer but key may be NULL (that part not written). */
+ * written into any. Every pointer but key may be NULL (that part not written). ABI 11: a DATETIMES value answers as an
+ * INTEGERS value does: its int64 nanoseconds in `integers` (exact) and their float64 views in `numbers`. */
 int64_t mojolearn_estimator_get_param_items(int64_t state, const char *key, double *numbers, int64_t numbers_cap,
                                             int64_t *integers, int64_t integers_cap, char *texts_buf,
                                             int64_t texts_cap, int64_t *count, int64_t *texts_length);
@@ -1364,7 +1381,10 @@ int64_t mojolearn_function_outputs(int64_t function, int64_t n, const char *cons
 /* ONE CALL. dsts[k] is visible output k's buffer (dst_ranks[k], dst_shapes[k], dst_dtypes[k] as an array's; the
  * function's own dtype or any other, converted once), NULL to keep that output in the RESULT. `values` receives the
  * visible SCALAR outputs in order (n_values places; an output absent for these values keeps its place as NaN).
- * *result receives the RESULT handle when an output is kept (0 otherwise; result NULL: nothing is kept). */
+ * *result receives the RESULT handle when an output is kept (0 otherwise; result NULL: nothing is kept). ABI 11: a call
+ * that leaves WARNINGS keeps a RESULT for them even when every output went into a dst (its only fields then the
+ * reserved "notices" / "notice_categories": core/function_call.mojo appends them before it decides to mint), so an
+ * adapter reads mojolearn_result_notice from any nonzero *result. */
 int64_t mojolearn_function_call(int64_t function, int64_t n, const char *const *keys, const int64_t *kinds,
                                 const double *numbers, const int64_t *integers, const char *const *texts,
                                 const double *const *tuples, const int64_t *const *handles, int64_t n_arrays,

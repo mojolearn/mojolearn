@@ -71,12 +71,17 @@ from core.member_abi import (
 from std.collections import Optional
 from core.member_route_resolve import member_route, member_route_new_kind
 from core.member_host_door import (
-    member_host_fit, member_host_apply, member_host_new_named, member_host_outputs_sized, member_host_partial_fit,
+    member_host_fit, member_host_apply, member_host_outputs_sized, member_host_partial_fit,
     member_host_record, MemberNamed, member_host_clone, member_host_fit_outputs_sized, member_host_call,
     member_host_fit_result, member_host_attribute_state, member_host_call_result,
 )
 # ABI 11 (decision (r), lane W2-CORE's core/member_host_params.mojo: the C API's and this API's one body)
 from core.member_host_params import member_host_param_value, member_host_set_params
+# lane AUDIT-W2-CAPI: the one construction dispatch, a specification's fit-stage checks and a META's plan release, as the
+# C entries (no second copy here)
+from core.member_host_params import member_host_named_state, member_host_spec_nested_fit
+from core.meta_admit import meta_admit_release
+from core.member_families import MEMBER_FAMILY_ENSEMBLE
 from core.archive_member_entry import archive_class_format
 from core.member_digest import member_digest_hex, member_training_digest_hex
 # ABI 10 (lane W1C-CAPI): what a state runs on (lane F9), the model file's bytes (lane S1)
@@ -442,8 +447,22 @@ struct Member(Movable):
         var index = schema_find(estimator)
         if index < 0:
             raise mojo_api_error("no estimator named '" + estimator + "' in the core schema")
-        # the NEW state with its record (its mask read once; a refused mask frees the state in the core)
-        var made = member_host_new_named(index, keys, values)
+        # the NEW state with its record (its mask read once; a refused mask frees the state in the core), by the core's
+        # ONE construction dispatch (core/member_host_params.mojo `member_host_named_state`: a META by its admission;
+        # lane AUDIT-W2-CAPI: this called `member_host_new_named` alone, as the C entry no longer does)
+        var made = member_host_named_state(index, keys, values)
+        if made.plan.family != MEMBER_FAMILY_ENSEMBLE:
+            # a specification given as an ESTIMATOR value: checked at THIS estimator's fit stages (audit-p3-n-mixbayes
+            # R1-H), as the C entry does; a refusal frees the NEW state first
+            try:
+                member_host_spec_nested_fit(made.record, values)
+            except error:
+                var free = MemberCall(made.plan.route, made.state)
+                try:
+                    _ = member_call(made.plan.member, MEMBER_OP_FREE, free)
+                except:
+                    pass  # the spec's refusal is the one raised
+                raise error^
         self.plan = made.plan.copy()
         self.state = made.state
         self.record = MemberSchemaRecord()
@@ -530,6 +549,9 @@ struct Member(Movable):
                 _ = member_call(self.plan.member, MEMBER_OP_FREE, free)
             except:
                 pass  # a destructor cannot raise; the store's generation check refuses any later use
+            # a META state's plan store entry (with the nested clones it owns) goes after its FREE, as the C library's
+            # free does (lane AUDIT-W2-CAPI: a META made by name here kept it for the process); one compare otherwise
+            meta_admit_release(self.plan)
             # the record (labels, named values) goes with this value (lane CAPI-STATE: no store to forget it in)
 
     def family(self) -> Int:

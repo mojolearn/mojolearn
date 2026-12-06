@@ -715,7 +715,8 @@ static void smoke_p3vote(void) {
 #else /* no VotingClassifier in this schema yet */
 
 static void smoke_p3vote(void) {
-    printf("capi_smoke: p3vote: no VotingClassifier in this schema yet (lane E1a's core/schema/ensemble_vote.json)\n");
+    /* lane AUDIT-W2-CAPI: core/schema/ensemble_vote.json is in the tree, so a header without it is stale: a FAIL */
+    CHECK(0, "p3vote: no VotingClassifier in capi/mojolearn_estimators.h: regenerate (tools/ops/gen_member_schema.py)");
 }
 
 #endif /* MOJOLEARN_EST_VOTINGCLASSIFIER */
