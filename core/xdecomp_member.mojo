@@ -1413,14 +1413,24 @@ def _query_ica_rows(slot: _Slot, call: _Call, inverse: Bool, held: SeqRows) rais
 def _export_ica(slot: _Slot, call: _Call) raises:
     var block = call[].block
     var by_index = (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0
-    if by_index:
-        if block < 0 or block > 4:
-            raise Error("member ABI: a FastICA member has no fitted block index " + String(block))
-        block = MEMBER_BLOCK_SCALARS if block == 0 else XDECOMP_BLOCK_COMPONENTS + block - 1
     var nc = slot[].count
     var d = slot[].features
     var cols = Int(slot[].scalars[4])
     var whiten = slot[].scalars[3] != 0.0
+    var whitening = whiten and len(slot[].blocks[2]) == nc * d
+    # THE BLOCKS THIS STATE HOLDS, in index order (lane cfix-e): scalars, components_, mixing_, then whitening_
+    # (whitening, when kept) and mean_ (whitening). The count was 5 for every state, so a save or the fitted
+    # digest of a whiten=False state asked for blocks it has not and was refused.
+    var held = 3 + (1 if whitening else 0) + (1 if whiten else 0)
+    if by_index:
+        if block < 0 or block >= held:
+            raise Error("member ABI: a FastICA member has no fitted block index " + String(block))
+        if block == 0:
+            block = MEMBER_BLOCK_SCALARS
+        elif block < 3 or whitening:
+            block = XDECOMP_BLOCK_COMPONENTS + block - 1
+        else:
+            block = XDECOMP_BLOCK_COMPONENTS + 3  # index 3 without whitening_ kept: mean_
     if block == MEMBER_BLOCK_SCALARS and by_index:
         call[].dst = _saved_scalars(slot, 5)  # word 5: the fixed-point loop's nanoseconds
     elif block == MEMBER_BLOCK_SCALARS:
@@ -1429,14 +1439,14 @@ def _export_ica(slot: _Slot, call: _Call) raises:
         call[].dst = MemberMatrix(_address(slot, 0), nc, cols)
     elif block == XDECOMP_BLOCK_COMPONENTS + 1:
         call[].dst = MemberMatrix(_address(slot, 1), cols, nc)
-    elif block == XDECOMP_BLOCK_COMPONENTS + 2 and whiten and len(slot[].blocks[2]) == nc * d:
+    elif block == XDECOMP_BLOCK_COMPONENTS + 2 and whitening:
         call[].dst = MemberMatrix(_address(slot, 2), nc, d)
     elif block == XDECOMP_BLOCK_COMPONENTS + 3 and whiten:
         call[].dst = MemberMatrix(_address(slot, 3), 1, d)
     else:
         raise Error("member ABI: a FastICA member has no fitted block " + String(block))
     call[].block = block
-    call[].out_cols = 5
+    call[].out_cols = held
 
 
 def _import_ica(slot: _Slot, call: _Call) raises:
@@ -2796,8 +2806,12 @@ def _query_rp_rows(slot: _Slot, call: _Call, inverse: Bool, held: SeqRows) raise
 
 def _export_rp(slot: _Slot, call: _Call) raises:
     var block = call[].block
+    # THE BLOCKS THIS STATE HOLDS (lane cfix-e): scalars, components_, and inverse_components_ only when the scalars
+    # say it was computed. The count was 3 for every state, so a save or the fitted digest of a state fitted with
+    # compute_inverse_components=False asked for block 65 and was refused (capi_smoke 2026-12-05).
+    var held = 3 if slot[].scalars[3] != 0.0 else 2
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
-        if block < 0 or block > 2:
+        if block < 0 or block >= held:
             raise Error("member ABI: a random projection member has no fitted block index " + String(block))
         block = MEMBER_BLOCK_SCALARS if block == 0 else XDECOMP_BLOCK_COMPONENTS + block - 1
     if block == MEMBER_BLOCK_SCALARS:
@@ -2809,7 +2823,7 @@ def _export_rp(slot: _Slot, call: _Call) raises:
     else:
         raise Error("member ABI: a random projection member has no fitted block " + String(block))
     call[].block = block
-    call[].out_cols = 3
+    call[].out_cols = held
 
 
 def _import_rp(slot: _Slot, call: _Call) raises:
@@ -3651,10 +3665,20 @@ def _query_als(slot: _Slot, call: _Call) raises:
 def _export_als(slot: _Slot, call: _Call) raises:
     var block = call[].block
     var by_index = (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0
+    # THE BLOCKS THIS STATE HOLDS (lane cfix-e): scalars, user_factors (none in a state imported for
+    # similar_items: n_users 0), item_factors. The count was 3 for every state, so a save or the fitted digest of a
+    # state with no user block asked for it and was refused.
+    var users = slot[].count >= 1
+    var held = 3 if users else 2
     if by_index:
-        if block < 0 or block > 2:
-            raise Error("member ABI: an AlternatingLeastSquares member has three fitted blocks")
-        block = MEMBER_BLOCK_SCALARS if block == 0 else XDECOMP_BLOCK_COMPONENTS + block - 1
+        if block < 0 or block >= held:
+            raise Error("member ABI: an AlternatingLeastSquares member has no fitted block index " + String(block))
+        if block == 0:
+            block = MEMBER_BLOCK_SCALARS
+        elif users:
+            block = XDECOMP_BLOCK_COMPONENTS + block - 1
+        else:
+            block = XDECOMP_BLOCK_COMPONENTS + 1  # index 1 without a user block: item_factors
     if block == MEMBER_BLOCK_SCALARS and by_index:
         call[].dst = _saved_scalars(slot, 4)  # word 4: the sweep loop's nanoseconds
     elif block == MEMBER_BLOCK_SCALARS:
@@ -3668,7 +3692,7 @@ def _export_als(slot: _Slot, call: _Call) raises:
     else:
         raise Error("member ABI: an AlternatingLeastSquares member has no fitted block " + String(block))
     call[].block = block
-    call[].out_cols = 3
+    call[].out_cols = held
 
 
 def _import_als(slot: _Slot, call: _Call) raises:
