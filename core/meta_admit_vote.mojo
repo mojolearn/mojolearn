@@ -90,6 +90,7 @@ from core.meta_admit import (
 from core.ensemble_member import (
     META_VOTE_CLASSIFIER, META_VOTE_REGRESSOR, META_STACK_CLASSIFIER, META_STACK_REGRESSOR, META_OVR, META_CALIBRATED,
     META_MULTI_CLASSIFIER, META_MULTI_REGRESSOR, META_PARAM_COUNT, META_CAL_BINARY_MARKER_WORDS, meta_plan_refuse,
+    META_MULTI_HOST_DECODE,
     meta_plan_split, meta_state_folds, meta_state_split, meta_state_base_word,
 )
 from core.xneighbors_member import XNEIGHBORS_KIND_LABEL_PROPAGATION, XNEIGHBORS_KIND_LABEL_SPREADING, LP_MARKER_WORD
@@ -357,7 +358,13 @@ def _admit_multi(e: SchemaEstimator, given: SchemaGiven, kind: Int, cap: Int,
                else String("regressor with a native fit and predict")))
         return _refused(kind, cap, refusal^, made)
     var words: List[Float64] = [0.0]  # META_MULTI_WORDS
-    return _admitted(kind, 0.0, 0, cap, made, List[Float64](), List[Int](), words^, String(""), nested,
+    # THE HOST DOOR'S DECODE GUARD (audit-p3-e0b; core/ensemble_member.mojo META_MULTI_HOST_DECODE): a C
+    # MultiOutputClassifier's flag word says the C host door decodes its predict and codes its score's y, which reads
+    # ONE label list (labels[0]) until RESULT audit-p3-e0b SHARED NEED F lands; the member refuses predict / score of
+    # several outputs in words until then (never output 0's labels for every column). Every Python admission writes 0
+    # (its door decodes each output itself); a MultiOutputRegressor's flag is its RIDGE-ONLY word and stays 0 here.
+    var flag = META_MULTI_HOST_DECODE if classifier else 0.0
+    return _admitted(kind, flag, 0, cap, made, List[Float64](), List[Int](), words^, String(""), nested,
                      MselSplitSpec())
 
 

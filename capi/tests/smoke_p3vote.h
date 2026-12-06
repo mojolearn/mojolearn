@@ -32,8 +32,9 @@
  *               method :180, ensemble :184, cv='prefit' (a str: :76) refused in the door's words
  *   multi       MultiOutputRegressor(LinearRegression) predicts, per output, what LinearRegression fitted on that
  *               column predicts (scikit-learn's MultiOutputRegressor: one clone per column); its score is the uniform
- *               R^2 of its predict; (lane p3-e0b) MultiOutputClassifier over two labeled outputs predicts each output's
- *               labels and lists each output's sorted classes
+ *               R^2 of its predict; (lane p3-e0b) MultiOutputClassifier over two labeled outputs lists each output's
+ *               sorted classes and answers predict_proba; (audit-p3-e0b) its predict and score of two outputs are
+ *               REFUSED in words until SHARED NEED F decodes each output with its own labels (never output 0's)
  *   splitter    (lane p3-e0b) KFold as CalibratedClassifierCV's cv: fitted and predicting the groups, again after the
  *               splitter's handle is freed; calibrated_classifiers_ one base per fold
  *
@@ -629,9 +630,34 @@ static void pv_multi_case(void) {
                             NULL, 0, MOJOLEARN_DTYPE_F32, MOJOLEARN_CLASSES_LABELS, 0, 0, NULL, 0, 0, 0, 0, NULL, NULL,
                             NULL, NULL, NULL, NULL));
     double got[PV_N * 2];
-    OK(pv_call(family, state, MOJOLEARN_OP_PREDICT, PV_X, PV_N, PV_D, got, 2, MOJOLEARN_DTYPE_F64));
-    for (int i = 0; i < PV_N * 2; i++)
-        CHECK(got[i] == ylab[i], "MultiOutputClassifier cell %d: %g, expected %g", i, got[i], ylab[i]);
+    /* audit-p3-e0b: THE HOST DOOR'S DECODE GUARD. Until RESULT audit-p3-e0b SHARED NEED F (each output decoded and
+     * scored with its own labels in the host door) is applied, the host door decodes every column with output 0's
+     * labels ({10, 20} for column 1, whose labels are {-2, 3}): a silent wrong answer. The member refuses predict and
+     * score of several outputs in words instead (core/ensemble_member.mojo `_multi_decode_guard`). F's application
+     * replaces the two REFUSED blocks below by the expectation they guard:
+     *     OK(pv_call(family, state, MOJOLEARN_OP_PREDICT, PV_X, PV_N, PV_D, got, 2, MOJOLEARN_DTYPE_F64));
+     *     for (int i = 0; i < PV_N * 2; i++)
+     *         CHECK(got[i] == ylab[i], "MultiOutputClassifier cell %d: %g, expected %g", i, got[i], ylab[i]);
+     *     OK(score of (X, ylab)) == 1.0 (every row's every output right: np.mean(np.all(y == y_pred, axis=1)))
+     */
+    REFUSED(pv_call(family, state, MOJOLEARN_OP_PREDICT, PV_X, PV_N, PV_D, got, 2, MOJOLEARN_DTYPE_F64),
+            "MultiOutputClassifier.predict of two outputs before SHARED NEED F");
+    CHECK(strstr(last_error(), "MultiOutputClassifier.predict of 2 outputs is not served yet") != NULL,
+          "MultiOutputClassifier predict guard words: %s", last_error());
+    double mscore = -1.0;
+    REFUSED(mojolearn_member_call(family, state, MOJOLEARN_OP_SCORE, PV_X, PV_N, PV_D, MOJOLEARN_DTYPE_F32, ylab, PV_N,
+                                  2, MOJOLEARN_DTYPE_F64, NULL, 0, 0, NULL, 0, 0, 0, 0, &mscore),
+            "MultiOutputClassifier.score of two outputs before SHARED NEED F");
+    CHECK(strstr(last_error(), "outputs is not served yet") != NULL, "MultiOutputClassifier score guard words: %s",
+          last_error());
+    /* predict_proba is not decoded by the host door (probabilities in each output's class order): served; each
+     * output's block of two columns sums to one per row (GaussianNB's probabilities) */
+    double proba[PV_N * 4];
+    OK(pv_call(family, state, MOJOLEARN_OP_PREDICT_PROBA, PV_X, PV_N, PV_D, proba, 4, MOJOLEARN_DTYPE_F64));
+    for (int i = 0; i < PV_N; i++)
+        for (int j = 0; j < 2; j++)
+            CHECK(fabs(proba[i * 4 + 2 * j] + proba[i * 4 + 2 * j + 1] - 1.0) < 1e-9,
+                  "MultiOutputClassifier predict_proba row %d output %d does not sum to 1", i, j);
     int64_t result = 0, rows = 0, cols = 0, dtype = 0;
     double classes[4];
     int64_t counts[2];
