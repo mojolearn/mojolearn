@@ -1,6 +1,6 @@
 {
   "module": "",
-  "source": "lane P3-F2a FN-STATS (2026-12-06), docs/plans/C_LIBRARY_PASS3_SPEC.md section 4 and row F2a of 7.1: the 8 statistics functions of bindings/mojolearn/_stats.py (top-level public names) through the generic C function call, on the typed entry x_prep/stats_entry.mojo (mojolearn.stats.functions.v1), which holds the sequence of bindings/stats_tests_native_door.mojo (its layouts, programs, float64 tails, corrections and refusal words). The tests answer a RESULT the entry mints (their Python result objects: SHARED NEED S10); their arrays' ranks come through each array's rank_pack (SHARED NEED S6); a resampling method is a SPLIT state handle (lane N-SPLIT, PermutationMethod / MonteCarloMethod made by name) packed by the cv reading (SHARED NEED S8). Needs: ~/mojolearn-evidence/briefs-20261206/p3-f2a-RESULT.md SHARED NEEDS.",
+  "source": "lane P3-F2a FN-STATS (2026-12-06), docs/plans/C_LIBRARY_PASS3_SPEC.md section 4 and row F2a of 7.1: the 8 statistics functions of bindings/mojolearn/_stats.py (top-level public names) through the generic C function call, on the typed entry x_prep/stats_entry.mojo (mojolearn.stats.functions.v1), which holds the sequence of bindings/stats_tests_native_door.mojo (its layouts, programs, float64 tails, corrections and refusal words). The tests, false_discovery_control and ttest_confidence_interval answer a RESULT the entry mints (\"entry_result\" with \"entry\" outputs: p3-f3b-RESULT.md SN2, the canonical form); their arrays' ranks come through each array's rank_pack (the rank word only: p3-f9-RESULT.md SHARED NEED 7 as wiring-contracts.md applies it); a resampling method is a SPLIT state handle (lane N-SPLIT, PermutationMethod / MonteCarloMethod made by name) packed by the cv reading (\"handle_pack\"); multipletests' reject is a U8 output (F9 SN5 / F6b S-U8). Needs: ~/mojolearn-evidence/briefs-20261206/audit-p3-f2a-RESULT.md SHARED NEEDS (the one list).",
   "note": "Every row: values are the C library's named values (MOJOLEARN_VALUE_*), arrays borrowed or cast once to the entry's dtype by core/function_call.mojo (float32 for the tests, float64 for the corrections, as the door's admit_f32 / admit_family_f64), refusals in the door's words and order. A scalar popmean or x is a one-element vector (the generic call takes ranks 1 and 2).",
   "functions": [
     {
@@ -27,9 +27,9 @@
         {"name": "keepdims", "type": "number", "default": false, "pack": {"int": 9}, "kind_texts": ["", "ValueError: mannwhitneyu: `keepdims` must be one of {True, False}.", "", "ValueError: mannwhitneyu: `keepdims` must be one of {True, False}.", "ValueError: mannwhitneyu: `keepdims` must be one of {True, False}."], "min": {"value": 0, "inclusive": true, "text": "ValueError: mannwhitneyu: `keepdims` must be one of {True, False}."}, "max": {"value": 1, "inclusive": true, "text": "ValueError: mannwhitneyu: `keepdims` must be one of {True, False}."}, "stage": "fit", "value": "bool|int", "doc": "Keep the tested axis as a dimension of length one (the result fields' shapes)."}
       ],
       "outputs": [
-        {"name": "statistic", "kind": "data", "dtype": "F64", "result": true, "doc": "The U statistic of x per feature (a rank-0 field for one feature, else the door's shape)."},
-        {"name": "pvalue", "kind": "data", "dtype": "F64", "result": true, "doc": "The p-value for the chosen alternative."},
-        {"name": "zstatistic", "kind": "data", "dtype": "F64", "result": true, "doc": "The standardized statistic; present with method='asymptotic' only."}
+        {"name": "statistic", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The U statistic of x per feature (a rank-0 field for one feature, else the door's shape)."},
+        {"name": "pvalue", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The p-value for the chosen alternative."},
+        {"name": "zstatistic", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The standardized statistic; present with method='asymptotic' only."}
       ],
       "conformance": {"refusal": {"param": "alternative", "kind": "str", "value": "sideways", "text": "ValueError: mannwhitneyu: `alternative` must be one of {'two-sided', 'less', 'greater'}."}}
     },
@@ -55,8 +55,8 @@
         {"name": "keepdims", "type": "number", "default": false, "pack": {"int": 9}, "kind_texts": ["", "ValueError: ranksums: `keepdims` must be one of {True, False}.", "", "ValueError: ranksums: `keepdims` must be one of {True, False}.", "ValueError: ranksums: `keepdims` must be one of {True, False}."], "min": {"value": 0, "inclusive": true, "text": "ValueError: ranksums: `keepdims` must be one of {True, False}."}, "max": {"value": 1, "inclusive": true, "text": "ValueError: ranksums: `keepdims` must be one of {True, False}."}, "stage": "fit", "value": "bool|int", "doc": "Keep the tested axis as a dimension of length one."}
       ],
       "outputs": [
-        {"name": "statistic", "kind": "data", "dtype": "F64", "result": true, "doc": "The standardized rank-sum statistic of x."},
-        {"name": "pvalue", "kind": "data", "dtype": "F64", "result": true, "doc": "The p-value for the chosen alternative."}
+        {"name": "statistic", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The standardized rank-sum statistic of x."},
+        {"name": "pvalue", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The p-value for the chosen alternative."}
       ],
       "conformance": {"refusal": {"param": "nan_policy", "kind": "str", "value": "skip", "text": "ValueError: ranksums: `nan_policy` must be one of {'propagate', 'omit', 'raise'}."}}
     },
@@ -85,9 +85,9 @@
         {"name": "keepdims", "type": "number", "default": false, "pack": {"int": 9}, "kind_texts": ["", "ValueError: wilcoxon: `keepdims` must be one of {True, False}.", "", "ValueError: wilcoxon: `keepdims` must be one of {True, False}.", "ValueError: wilcoxon: `keepdims` must be one of {True, False}."], "min": {"value": 0, "inclusive": true, "text": "ValueError: wilcoxon: `keepdims` must be one of {True, False}."}, "max": {"value": 1, "inclusive": true, "text": "ValueError: wilcoxon: `keepdims` must be one of {True, False}."}, "stage": "fit", "value": "bool|int", "doc": "Keep the tested axis as a dimension of length one."}
       ],
       "outputs": [
-        {"name": "statistic", "kind": "data", "dtype": "F64", "result": true, "doc": "The smaller rank sum (two-sided) or the positive rank sum."},
-        {"name": "pvalue", "kind": "data", "dtype": "F64", "result": true, "doc": "The p-value for the chosen alternative."},
-        {"name": "zstatistic", "kind": "data", "dtype": "F64", "result": true, "doc": "The standardized statistic; present with method='asymptotic' only."}
+        {"name": "statistic", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The smaller rank sum (two-sided) or the positive rank sum."},
+        {"name": "pvalue", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The p-value for the chosen alternative."},
+        {"name": "zstatistic", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The standardized statistic; present with method='asymptotic' only."}
       ],
       "conformance": {"refusal": {"param": "zero_method", "kind": "str", "value": "drop", "text": "ValueError: wilcoxon: `zero_method` must be one of {'wilcox', 'pratt', 'zsplit'}."}}
     },
@@ -116,11 +116,11 @@
         {"name": "keepdims", "type": "number", "default": false, "pack": {"int": 9}, "kind_texts": ["", "ValueError: ttest_ind: `keepdims` must be one of {True, False}.", "", "ValueError: ttest_ind: `keepdims` must be one of {True, False}.", "ValueError: ttest_ind: `keepdims` must be one of {True, False}."], "min": {"value": 0, "inclusive": true, "text": "ValueError: ttest_ind: `keepdims` must be one of {True, False}."}, "max": {"value": 1, "inclusive": true, "text": "ValueError: ttest_ind: `keepdims` must be one of {True, False}."}, "stage": "fit", "value": "bool|int", "doc": "Keep the tested axis as a dimension of length one."}
       ],
       "outputs": [
-        {"name": "statistic", "kind": "data", "dtype": "F64", "result": true, "doc": "The t statistic."},
-        {"name": "pvalue", "kind": "data", "dtype": "F64", "result": true, "doc": "The p-value for the chosen alternative."},
-        {"name": "df", "kind": "data", "dtype": "F64", "result": true, "doc": "Degrees of freedom of the t distribution."},
-        {"name": "standard_error", "kind": "data", "dtype": "F64", "result": true, "doc": "Standard error of the estimate."},
-        {"name": "estimate", "kind": "data", "dtype": "F64", "result": true, "doc": "The difference of the means."}
+        {"name": "statistic", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The t statistic."},
+        {"name": "pvalue", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The p-value for the chosen alternative."},
+        {"name": "df", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "Degrees of freedom of the t distribution."},
+        {"name": "standard_error", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "Standard error of the estimate."},
+        {"name": "estimate", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The difference of the means."}
       ],
       "conformance": {"refusal": {"param": "trim", "kind": "float", "value": 0.5, "text": "ValueError: ttest_ind: Trimming percentage should be 0 <= `trim` < .5."}}
     },
@@ -146,11 +146,11 @@
         {"name": "keepdims", "type": "number", "default": false, "pack": {"int": 9}, "kind_texts": ["", "ValueError: ttest_rel: `keepdims` must be one of {True, False}.", "", "ValueError: ttest_rel: `keepdims` must be one of {True, False}.", "ValueError: ttest_rel: `keepdims` must be one of {True, False}."], "min": {"value": 0, "inclusive": true, "text": "ValueError: ttest_rel: `keepdims` must be one of {True, False}."}, "max": {"value": 1, "inclusive": true, "text": "ValueError: ttest_rel: `keepdims` must be one of {True, False}."}, "stage": "fit", "value": "bool|int", "doc": "Keep the tested axis as a dimension of length one."}
       ],
       "outputs": [
-        {"name": "statistic", "kind": "data", "dtype": "F64", "result": true, "doc": "The t statistic."},
-        {"name": "pvalue", "kind": "data", "dtype": "F64", "result": true, "doc": "The p-value for the chosen alternative."},
-        {"name": "df", "kind": "data", "dtype": "F64", "result": true, "doc": "Degrees of freedom."},
-        {"name": "standard_error", "kind": "data", "dtype": "F64", "result": true, "doc": "Standard error of the mean difference."},
-        {"name": "estimate", "kind": "data", "dtype": "F64", "result": true, "doc": "The mean difference."}
+        {"name": "statistic", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The t statistic."},
+        {"name": "pvalue", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The p-value for the chosen alternative."},
+        {"name": "df", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "Degrees of freedom."},
+        {"name": "standard_error", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "Standard error of the mean difference."},
+        {"name": "estimate", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The mean difference."}
       ],
       "conformance": {"refusal": {"param": "alternative", "kind": "int", "value": 1, "text": "ValueError: ttest_rel: `alternative` must be one of {'two-sided', 'less', 'greater'}"}}
     },
@@ -176,11 +176,11 @@
         {"name": "keepdims", "type": "number", "default": false, "pack": {"int": 9}, "kind_texts": ["", "ValueError: ttest_1samp: `keepdims` must be one of {True, False}.", "", "ValueError: ttest_1samp: `keepdims` must be one of {True, False}.", "ValueError: ttest_1samp: `keepdims` must be one of {True, False}."], "min": {"value": 0, "inclusive": true, "text": "ValueError: ttest_1samp: `keepdims` must be one of {True, False}."}, "max": {"value": 1, "inclusive": true, "text": "ValueError: ttest_1samp: `keepdims` must be one of {True, False}."}, "stage": "fit", "value": "bool|int", "doc": "Keep the tested axis as a dimension of length one."}
       ],
       "outputs": [
-        {"name": "statistic", "kind": "data", "dtype": "F64", "result": true, "doc": "The t statistic."},
-        {"name": "pvalue", "kind": "data", "dtype": "F64", "result": true, "doc": "The p-value for the chosen alternative."},
-        {"name": "df", "kind": "data", "dtype": "F64", "result": true, "doc": "Degrees of freedom."},
-        {"name": "standard_error", "kind": "data", "dtype": "F64", "result": true, "doc": "Standard error of the mean."},
-        {"name": "estimate", "kind": "data", "dtype": "F64", "result": true, "doc": "The sample mean (SciPy's estimate)."}
+        {"name": "statistic", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The t statistic."},
+        {"name": "pvalue", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The p-value for the chosen alternative."},
+        {"name": "df", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "Degrees of freedom."},
+        {"name": "standard_error", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "Standard error of the mean."},
+        {"name": "estimate", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The sample mean (SciPy's estimate)."}
       ],
       "conformance": {"refusal": {"param": "axis", "kind": "float", "value": 0.5, "text": "ValueError: ttest_1samp: `axis` must be an integer or None."}}
     },
@@ -192,6 +192,7 @@
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.stats.functions.v1", "operation": 6, "host": "x_prep/stats_entry.mojo stats_fn_entry_v1", "layout": "descriptor", "addresses": 8, "ints": 14, "floats": 1},
       "dims": {"a": {"int": 0}, "b": {"int": 1}},
+      "entry_result": true,
       "arrays": [
         {"name": "ps", "role": "pvalues", "dtypes": ["F64"], "cast": "F64", "shape": "[a] or [a,b]", "pack": {"address": 0}, "rank_pack": {"int": 4}, "doc": "The p-values, each in [0, 1] (rank 1 or 2)."}
       ],
@@ -201,7 +202,7 @@
         {"name": "method", "type": "enum", "default": "bh", "fold": "lower", "spellings": {"bh": 0, "by": 1}, "pack": {"int": 10}, "kind_texts": ["ValueError: false_discovery_control: `method` must be one of {'bh', 'by'}", "ValueError: false_discovery_control: `method` must be one of {'bh', 'by'}", "ValueError: false_discovery_control: `method` must be one of {'bh', 'by'}", "", "ValueError: false_discovery_control: `method` must be one of {'bh', 'by'}"], "enum_text": "ValueError: false_discovery_control: `method` must be one of {'bh', 'by'}", "stage": "fit", "value": "str", "doc": "'bh' (Benjamini-Hochberg) or 'by' (Benjamini-Yekutieli)."}
       ],
       "outputs": [
-        {"name": "ps_adjusted", "kind": "array", "dtype": "F64", "shape": "[a,b]", "pack": {"address": 3}, "doc": "The adjusted p-values in ps's C order, a x b (a vector: n x 1); with axis=None Python returns the same values flat."}
+        {"name": "ps_adjusted", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The adjusted p-values in Python's shape: ps's (rows, cols) along an axis of a 2-D ps, else flat (n,); an empty ps keeps its shape."}
       ],
       "conformance": {"refusal": {"param": "method", "kind": "str", "value": "holm", "text": "ValueError: false_discovery_control: `method` must be one of {'bh', 'by'}"}}
     },
@@ -225,12 +226,33 @@
         {"name": "maxiter", "type": "number", "default": 1, "pack": {"int": 13}, "none": -9223372036854775808, "truncate": true, "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", ""], "stage": "fit_data", "value": "int|float|bool|None", "doc": "Stages of the two-stage FDR methods; -1 or None iterates to convergence, 0 is the single stage."}
       ],
       "outputs": [
-        {"name": "reject", "kind": "array", "dtype": "I32", "shape": "[n]", "pack": {"address": 2}, "doc": "1 for the hypotheses rejected at alpha, else 0 (Python: a bool array)."},
+        {"name": "reject", "kind": "array", "dtype": "U8", "shape": "[n]", "pack": {"address": 2}, "doc": "1 for the hypotheses rejected at alpha, else 0, one byte each (Python: a bool array)."},
         {"name": "pvals_corrected", "kind": "array", "dtype": "F64", "shape": "[n]", "pack": {"address": 3}, "doc": "The corrected p-values."},
         {"name": "alphac_sidak", "kind": "scalar", "dtype": "F64", "pack": {"address": 4}, "elements": 1, "doc": "statsmodels' alphacSidak (an output name is lower case): the Sidak-corrected alpha, 1 - (1 - alpha) ** (1 / m)."},
         {"name": "alphac_bonf", "kind": "scalar", "dtype": "F64", "pack": {"address": 5}, "elements": 1, "doc": "statsmodels' alphacBonf: the Bonferroni-corrected alpha, alpha / m."}
       ],
       "conformance": {"refusal": {"param": "method", "kind": "str", "value": "lfdr", "text": "ValueError: multipletests: method 'lfdr' (statsmodels' support-line local FDR, an isotonic Grenander fit) is not supported; use 'fdr_bh', 'fdr_by', 'fdr_tsbh', 'fdr_tsbky' or 'fdr_gbs'"}}
+    },
+    {
+      "name": "ttest_confidence_interval",
+      "python": "mojolearn.TtestResult",
+      "note": "audit-p3-f2a: the C form of the method TtestResult.confidence_interval(confidence_level=0.95) (bindings/mojolearn/_stats.py:129-156; the door bindings/stats_tests_native_door.mojo:667-703 `stats_t_ci`): `result` is the RESULT handle a ttest_ind / ttest_rel / ttest_1samp call answered (its df, standard_error, estimate and the private _alternative field the door also keeps); a C name for a method of a result object (the public path regex takes no class segment, so `python` names the class).",
+      "doc": "Confidence interval around a t-test's estimate (TtestResult.confidence_interval): Student's quantiles of its degrees of freedom at the level, two-sided or the test's one-sided bound, times the standard error, plus the estimate; float64.",
+      "signature": ["result", "confidence_level"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.stats.functions.v1", "operation": 8, "host": "x_prep/stats_entry.mojo stats_fn_entry_v1", "layout": "descriptor", "addresses": 8, "ints": 14, "floats": 1},
+      "dims": {},
+      "result_object": true,
+      "entry_result": true,
+      "arrays": [],
+      "params": [
+        {"name": "result", "type": "number", "required": true, "pack": {"int": 0}, "kind_texts": ["", "TypeError: confidence_interval: not a result of a t-test", "TypeError: confidence_interval: not a result of a t-test", "TypeError: confidence_interval: not a result of a t-test", "TypeError: confidence_interval: not a result of a t-test"], "stage": "fit", "value": "int", "doc": "The RESULT handle of a t-test call (the method's self)."},
+        {"name": "confidence_level", "type": "number", "default": 0.95, "pack": {"float": 0}, "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"], "min": {"value": 0, "inclusive": true, "text": "ValueError: `confidence_level` must be a number between 0 and 1."}, "max": {"value": 1, "inclusive": true, "text": "ValueError: `confidence_level` must be a number between 0 and 1."}, "stage": "fit", "value": "int|float|bool", "doc": "The confidence level, in [0, 1]."}
+      ],
+      "outputs": [
+        {"name": "low", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The lower bound (minus infinity for alternative='less'), in df's shape."},
+        {"name": "high", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The upper bound (infinity for alternative='greater'), in df's shape."}
+      ]
     }
   ]
 }
