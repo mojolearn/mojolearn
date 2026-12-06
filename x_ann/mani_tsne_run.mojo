@@ -105,6 +105,7 @@ def tsne_fit_tests_input(mode: Int) -> Bool:
 #:   [2] max_iter as its exact int64 bits (as the door)      -> [3] the exploration iterations' bits (derived)
 #:   [6] learning_rate, [10] 1.0 when it was 'auto'           -> [6] max(n / early_exaggeration / 4, 50) for 'auto'
 #:   [9] random_state as its exact int64 bits                 -> [9] [10] the low and high 32 bits of seed mod 2**64
+#:                                                               (0 and 0 for an init array, as the door)
 #: and the door's two refusals that need the data, in its order: perplexity < n_samples, then the PCA start's
 #: n_components <= n_features. Words [1], [4], [5], [7], [8] are the door's already.
 comptime TSNE_WORD_AUTO_RATE = 10
@@ -121,9 +122,17 @@ def tsne_resolve_fit_words(mut words: List[Float64], n: Int, d: Int) raises:
     words[3] = bitcast[DType.float64](Int64(tsne_exploration_iterations(max_iter)))
     if words[TSNE_WORD_AUTO_RATE] != 0.0:
         words[6] = tsne_auto_learning_rate(n, words[5])
-    # Python's `seed & (2**64 - 1)`, then its two 32-bit halves: the int64 bits read as unsigned are that value
-    var seed = bitcast[DType.uint64](words[9])
-    words[9] = Float64(Int(seed & UInt64(0xFFFFFFFF)))
-    words[10] = Float64(Int(seed >> UInt64(32)))
-    if not tsne_fit_tests_input(Int(words[8])):
+    # Python's `seed & (2**64 - 1)`, then its two 32-bit halves: the int64 bits read as unsigned are that value. The
+    # door computes them for the 'random' and 'pca' starts only and leaves both words 0 for a caller's start array
+    # (bindings/mani_tsne_native_unpack.mojo `_tsne_fit`: `low = high = 0` outside `mode != TSNE_INIT_ARRAY`): the
+    # same here (audit lane afam1-e), so the words are the door's for every init mode.
+    var mode = Int(words[8])
+    if mode != TSNE_INIT_ARRAY:
+        var seed = bitcast[DType.uint64](words[9])
+        words[9] = Float64(Int(seed & UInt64(0xFFFFFFFF)))
+        words[10] = Float64(Int(seed >> UInt64(32)))
+    else:
+        words[9] = 0.0
+        words[10] = 0.0
+    if not tsne_fit_tests_input(mode):
         tsne_check_pca_components(Int(words[1]), d)

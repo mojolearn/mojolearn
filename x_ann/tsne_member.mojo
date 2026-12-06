@@ -20,6 +20,11 @@ words and order (its refusals, the 'auto' learning rate from n, the PCA start's 
   [6] learning_rate  [7] post_exaggeration_learning_rate_factor
   [8] init mode (x_ann/mani_tsne_run.mojo: TSNE_INIT_ARRAY 0, TSNE_INIT_RANDOM 1, TSNE_INIT_PCA 2)
   [9] the seed's low 32 bits  [10] its high 32 bits
+With TSNE_FIT_RESOLVE in a FIT's `call.flags` (a caller with no Python: the C library and the adapters over it), the
+state's words are instead the SCHEMA'S (core/schema/tsne.json): [2] max_iter bits, [6] learning_rate, [9] random_state
+as its exact int64 bits, [10] 1.0 when learning_rate was 'auto'; the fit resolves them into the door's words above for
+its X (x_ann/mani_tsne_run.mojo `tsne_resolve_fit_words`), in a copy, and refuses perplexity >= n_samples and the
+PCA start's n_components > n_features as the door does. Without the flag (the Python door) nothing changes.
 
 Views (host, dense row-major float32; a device-home view, a row or column index and a sample weight are refused
 in words): X rows x features. y: init 'array' (TSNE_INIT_ARRAY) only, the caller's admitted start, rows x
