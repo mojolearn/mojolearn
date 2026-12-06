@@ -24,7 +24,11 @@ def workers_environment(environment, arch, cores):
     require(type(cores) is int and cores > 0, 'positive allocated CPU count required')
     require(arch in ('host', 'sm_89', 'sm_80', 'gfx942', 'gfx950'), 'unsupported target')
     env = dict(environment)
-    env.update(MOJOLEARN_NUMERIC_MODE='identical', MOJOLEARN_COMPILE_JOBS=str(cores),
+    # ONE COMPILER THREAD PER UNIT (AGENTS.md "Compiles", Andrew 2026-12-06): the one selected group compiles with
+    # one thread unless the caller's MOJOLEARN_COMPILE_JOBS says otherwise (until then: every allocated core).
+    threads = env.get('MOJOLEARN_COMPILE_JOBS') or '1'
+    require(threads.isdigit() and int(threads) >= 1, 'MOJOLEARN_COMPILE_JOBS must be a positive integer')
+    env.update(MOJOLEARN_NUMERIC_MODE='identical', MOJOLEARN_COMPILE_JOBS=threads,
                MOJOLEARN_LINUX_CPU='x86-64-v3', MOJOLEARN_PACKAGE_BYTE_LM='1')
     if arch == 'host':
         env.pop('MOJOLEARN_GPU_ARCHS', None)
@@ -134,7 +138,7 @@ def run(args):
     record=dict(schema='mojolearn.gha-development-group.v1',source_commit=head,dirty_tracked=dirty,
                 source_root=str(root),tooling_script_sha256=hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
                 source_builder_sha256=hashlib.sha256((root/'tools/development_build.py').read_bytes()).hexdigest(),
-                command=command,arch=args.arch,group=args.group,requested_group=requested_group,compiler_workers=cores,build_jobs=1,
+                command=command,arch=args.arch,group=args.group,requested_group=requested_group,compiler_workers=int(env['MOJOLEARN_COMPILE_JOBS']),build_jobs=1,
                 affinity=sorted(os.sched_getaffinity(0)),allocated_memory_bytes=memory,
                 cgroup_cpu_max=Path('/sys/fs/cgroup/cpu.max').read_text() if Path('/sys/fs/cgroup/cpu.max').exists() else None,
                 environment={k:env[k] for k in sorted(env) if k.startswith('MOJOLEARN_') and not any(x in k for x in ('KEY','TOKEN','SECRET'))},

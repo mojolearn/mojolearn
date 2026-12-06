@@ -11,11 +11,15 @@ import pytest
 import gha_development_group as wrapper
 
 
-def test_actual_allocation_overrides_inherited_small_caps():
-    env=wrapper.workers_environment({'MOJOLEARN_COMPILE_JOBS':'2'},'sm_89',4)
-    assert env['MOJOLEARN_COMPILE_JOBS']=='4'
+def test_one_compiler_thread_unless_the_caller_overrides():
+    # ONE compiler thread per unit (Andrew 2026-12-06): never the allocation's core count by default.
+    env=wrapper.workers_environment({},'sm_89',4)
+    assert env['MOJOLEARN_COMPILE_JOBS']=='1'
     assert env['MOJOLEARN_CUDA_CODE_FORMAT']=='native'
     assert env['MOJOLEARN_GPU_ARCHS']=='sm_89'
+    assert wrapper.workers_environment({'MOJOLEARN_COMPILE_JOBS':'2'},'sm_89',4)['MOJOLEARN_COMPILE_JOBS']=='2'
+    with pytest.raises(ValueError):
+        wrapper.workers_environment({'MOJOLEARN_COMPILE_JOBS':'two'},'sm_89',4)
 
 
 def test_ptx_and_host_routing_are_explicit():
@@ -28,12 +32,11 @@ def test_ptx_and_host_routing_are_explicit():
 
 @pytest.mark.parametrize('arch', ['gfx942', 'gfx950'])
 def test_amd_routing_discards_cuda_state_and_uses_actual_allocation(arch):
-    inherited = {'MOJOLEARN_TARGET_COLUMN': 'nvidia',
-                 'MOJOLEARN_CUDA_CODE_FORMAT': 'ptx', 'MOJOLEARN_COMPILE_JOBS': '2'}
+    inherited = {'MOJOLEARN_TARGET_COLUMN': 'nvidia', 'MOJOLEARN_CUDA_CODE_FORMAT': 'ptx'}
     env = wrapper.workers_environment(inherited, arch, 8)
     assert env['MOJOLEARN_GPU_ARCHS'] == arch
     assert env['MOJOLEARN_TARGET_COLUMN'] == 'amd'
-    assert env['MOJOLEARN_COMPILE_JOBS'] == '8'
+    assert env['MOJOLEARN_COMPILE_JOBS'] == '1'
     assert 'MOJOLEARN_CUDA_CODE_FORMAT' not in env
     assert inherited['MOJOLEARN_CUDA_CODE_FORMAT'] == 'ptx'
 
