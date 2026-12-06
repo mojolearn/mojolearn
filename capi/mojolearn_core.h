@@ -432,7 +432,10 @@ int64_t mojolearn_member_fit(int64_t family, int64_t state,
  * value (value may be NULL for every other op). flags (ABI 8) is the method's QUERY field: its *query from
  * mojolearn_estimator_method plus 1 (predict_log_proba, kneighbors, sample, ...: the base op with a query word), 0 for
  * a method without one; any other value is refused in words. A state whose call-stage parameters were refused after
- * its fit (the CALL stage) is refused here with that text, as Python's first predict / transform refuses it. */
+ * its fit (the CALL stage) is refused here with that text, as Python's first predict / transform refuses it; a method
+ * the C path does not serve yet (its manifest "c_pending" words) is refused here in those words. x is never written
+ * (const): an in-place transform (StandardScaler(copy=False)) is the caller passing its own X buffer as dst, of the
+ * same dtype, layout and shape (ABI 8). */
 int64_t mojolearn_member_call(int64_t family, int64_t state, int64_t op,
                               const void *x, int64_t rows, int64_t cols, int64_t x_dtype,
                               const void *y, int64_t y_rows, int64_t y_cols, int64_t y_dtype,
