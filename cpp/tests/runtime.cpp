@@ -1,0 +1,295 @@
+// SPDX-License-Identifier: Apache-2.0
+//
+// Hand tests of the C++ runtime (cpp/include/mojolearn/mojolearn.hpp) over the linked core library: handle release,
+// moves and double frees, the error text and kind, a view versus a copy (the core casts once; the same bits from
+// either form), outputs into the caller's own buffers (in place, wider, column-major), named values and nested
+// estimators as the core takes them, numeric class labels, and the generated classes' calls.
+//
+// PARALLEL PLAN: one process of a few small fits (well under a second); ctest runs it beside the conformance shards.
+#include <cmath>
+#include <cstdint>
+#include <cstring>
+#include <string>
+#include <type_traits>
+#include <vector>
+
+#include "check.hpp"
+#include "conformance_generated.hpp"
+#include "mojolearn/estimators.hpp"
+
+using mojolearn::Error;
+using mojolearn::Input;
+using mojolearn::Keywords;
+using mojolearn::Layout;
+using mojolearn::Matrix;
+using mojolearn::MatrixView;
+using mojolearn::Output;
+using mojolearn::Value;
+
+namespace {
+
+// Two well separated groups of six rows, three features (the conformance "shared" fixture's shape).
+constexpr std::int64_t kRows = 12;
+constexpr std::int64_t kCols = 3;
+const std::vector<float> kX = {-0.25f, 0.0f,  0.25f, 0.0f,  0.25f, -0.25f, 0.25f, -0.25f, 0.0f,
+                               -0.25f, 0.25f, 0.0f,  0.0f,  -0.25f, 0.25f, 0.25f, 0.0f,  -0.25f,
+                               9.75f,  10.0f, 10.25f, 10.0f, 10.25f, 9.75f, 10.25f, 9.75f, 10.0f,
+                               9.75f,  10.25f, 10.0f, 10.0f, 9.75f, 10.25f, 10.25f, 10.0f, 9.75f};
+const std::vector<double> kY = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11};
+
+bool freed(std::int64_t family, std::int64_t handle) {
+    std::int64_t f = 0, o = 0, c = 0;
+    return mojolearn_member_shape(family, handle, &f, &o, &c) != 0;  // a freed handle is refused by the table
+}
+
+void ownership() {
+    static_assert(!std::is_copy_constructible_v<mojolearn::KMeans>, "a model is never copied");
+    static_assert(!std::is_copy_assignable_v<mojolearn::KMeans>, "a model is never copied");
+    static_assert(std::is_nothrow_move_constructible_v<mojolearn::KMeans>, "a model moves");
+    static_assert(std::is_nothrow_move_assignable_v<mojolearn::KMeans>, "a model moves");
+    static_assert(!std::is_copy_constructible_v<mojolearn::Estimator>, "a model is never copied");
+
+    // the destructor frees the state
+    std::int64_t handle = 0, family = 0;
+    {
+        mojolearn::KMeans km;
+        handle = km.handle();
+        family = km.family();
+        CHECK(km.valid() && handle != 0);
+        CHECK(!freed(family, handle));
+    }
+    CHECK(freed(family, handle));
+
+    // a moved-from model is empty; the moved-to one owns the state
+    mojolearn::KMeans a;
+    const std::int64_t ha = a.handle();
+    mojolearn::KMeans b(std::move(a));
+    CHECK(!a.valid() && a.handle() == 0);
+    CHECK(b.handle() == ha);
+    check::expect_error(__LINE__, [&] { (void)a.fitted_digest(); },
+                        "ValueError: mojolearn: this KMeans model is empty (moved from or reset): it has no core state",
+                        "a moved-from model refuses calls");
+
+    // move assignment frees the old state of its target
+    mojolearn::KMeans c;
+    const std::int64_t hc = c.handle();
+    c = std::move(b);
+    CHECK(c.handle() == ha && !b.valid());
+    CHECK(freed(family, hc));
+
+    // reset twice, then the destructor: one free only; freeing handle 0 is nothing
+    c.reset();
+    c.reset();
+    CHECK(!c.valid());
+    CHECK(freed(family, ha));
+    CHECK(mojolearn_member_free(family, 0) == 0);
+
+    // the generic estimator keeps its own name through moves
+    mojolearn::Estimator e("StandardScaler");
+    mojolearn::Estimator f(std::move(e));
+    CHECK(std::string(f.estimator()) == "StandardScaler");
+    CHECK(std::string(e.estimator()).empty() || std::string(e.estimator()) == "StandardScaler");
+}
+
+void errors() {
+    CHECK(Error("ValueError: x must be positive").kind() == "ValueError");
+    CHECK(Error("mojolearn core: no class word").kind().empty());
+    CHECK(Error("no separator").kind().empty());
+    // the core's text, whole, as Python raises it (r/mojolearn/tests/testthat/test-conformance.R asserts the same)
+    const std::string text = "TypeError: StandardScaler.__init__() got an unexpected keyword argument 'with_maen'";
+    try {
+        mojolearn::Estimator m("StandardScaler", Keywords{{"with_maen", false}});
+        check::fail(__LINE__, "an unknown constructor keyword was not refused");
+    } catch (const Error &e) {
+        CHECK(std::string(e.what()) == text);
+        CHECK(e.kind() == "TypeError");
+        CHECK(e.code() != 0);
+    }
+    // a value of the wrong kind travels as given and the core refuses it at its stage with the WHOLE text of the
+    // conformance table (capi/tests/conformance.json, KMeans' refusal case), never a substring
+    bool found = false;
+    for (const conformance::Case &c : conformance::cases()) {
+        if (std::string(c.estimator) != "KMeans" || !c.has_refusal) continue;
+        found = true;
+        const Keywords bad{{c.param, c.value}};
+        if (std::string(c.stage) == "construct") {
+            check::expect_error(__LINE__, [&] { mojolearn::Estimator m("KMeans", bad); }, c.text,
+                                "KMeans' construct refusal, whole");
+        } else {
+            check::expect_error(
+                __LINE__,
+                [&] {
+                    mojolearn::Estimator m("KMeans", bad);
+                    m.fit(Input(kX.data(), kRows, kCols));
+                },
+                c.text, "KMeans' fit refusal, whole");
+        }
+    }
+    CHECK(found);
+}
+
+void views_and_copies() {
+    // an Input is the caller's pointer: nothing is copied
+    const Input v(kX);
+    CHECK(v.data() == static_cast<const void *>(kX.data()));
+    CHECK(v.rank() == 1 && v.rows() == kRows * kCols && v.dtype() == MOJOLEARN_DTYPE_F32);
+    const MatrixView<const float> view(kX, kRows, kCols);
+    const Input x(view);
+    CHECK(x.data() == static_cast<const void *>(kX.data()) && x.rows() == kRows && x.cols() == kCols);
+    check::expect_error(__LINE__, [&] { (void)MatrixView<const float>(kX, 5, 5); },
+                        "ValueError: mojolearn: a buffer of 36 elements viewed as 5 x 5", "a view larger than its buffer");
+
+    // the same values as float32 row-major (read as they are) and as float64 column-major (cast once by the core):
+    // the same bits out
+    std::vector<double> col_major(static_cast<std::size_t>(kRows * kCols));
+    for (std::int64_t i = 0; i < kRows; ++i) {
+        for (std::int64_t j = 0; j < kCols; ++j) {
+            col_major[static_cast<std::size_t>(i + j * kRows)] = kX[static_cast<std::size_t>(i * kCols + j)];
+        }
+    }
+    const Input x64(col_major.data(), kRows, kCols, Layout::column_major);
+    CHECK(x64.dtype() == (MOJOLEARN_DTYPE_F64 | MOJOLEARN_LAYOUT_COLUMN_MAJOR));
+    mojolearn::LinearRegression a, b;
+    a.fit(x, kY);
+    b.fit(x64, kY);
+    const Matrix<float> pa = a.predict(x);
+    const Matrix<float> pb = b.predict(x64);
+    CHECK(pa.size() == kRows && pb.size() == kRows);
+    CHECK(std::memcmp(pa.data(), pb.data(), static_cast<std::size_t>(pa.size()) * sizeof(float)) == 0);
+
+    // outputs into the caller's own buffers: in place, wider, column-major
+    mojolearn::StandardScaler s;
+    s.fit(x);
+    const Matrix<float> t = s.transform(x);
+    CHECK(t.rows() == kRows && t.cols() == kCols);
+    std::vector<float> buf = kX;
+    s.transform(Input(buf.data(), kRows, kCols), Output(buf.data(), kRows, kCols));  // in place: X's own buffer
+    CHECK(std::memcmp(buf.data(), t.data(), buf.size() * sizeof(float)) == 0);
+    const Matrix<double> wide = s.transform<double>(x);
+    bool same = true;
+    for (std::int64_t k = 0; k < t.size(); ++k) same = same && wide[k] == static_cast<double>(t[k]);
+    CHECK(same);
+    std::vector<double> cm(static_cast<std::size_t>(kRows * kCols));
+    s.transform(x, MatrixView<double>(cm.data(), kRows, kCols, Layout::column_major));
+    same = true;
+    for (std::int64_t i = 0; i < kRows; ++i) {
+        for (std::int64_t j = 0; j < kCols; ++j) {
+            same = same && cm[static_cast<std::size_t>(i + j * kRows)] == static_cast<double>(t(i, j));
+        }
+    }
+    CHECK(same);
+    std::vector<float> small(4);
+    check::expect_error(__LINE__, [&] { s.transform(x, Output(small)); },
+                        "ValueError: mojolearn: the output view is 4 x 1; this output is 12 x 3",
+                        "an output view of the wrong shape");
+
+    // a Matrix is one allocation; a move leaves the source empty; a copy is deep
+    Matrix<float> m1(2, 3);
+    float *data = m1.data();
+    Matrix<float> m2(std::move(m1));
+    CHECK(m2.data() == data && m1.empty() && m1.data() == nullptr);
+    m2[0] = 1.5f;
+    const Matrix<float> m3(m2);
+    CHECK(m3.data() != m2.data() && m3[0] == 1.5f);
+}
+
+void values() {
+    CHECK(Value(3).kind() == MOJOLEARN_VALUE_INT && Value(3).integer() == 3);
+    CHECK(Value(3.0).kind() == MOJOLEARN_VALUE_FLOAT);
+    CHECK(Value(true).kind() == MOJOLEARN_VALUE_BOOL);
+    CHECK(Value("auto").kind() == MOJOLEARN_VALUE_TEXT);
+    CHECK(Value(mojolearn::none).kind() == MOJOLEARN_VALUE_NONE && Value().kind() == MOJOLEARN_VALUE_NONE);
+    CHECK(Value(std::int64_t{9007199254740993}).integer() == 9007199254740993);  // above 2**53: exact
+    const Value t = Value::numbers({0.0, 1.0});
+    CHECK(t.kind() == MOJOLEARN_VALUE_NUMBERS && t.integer() == 2);
+    const Value arr = Value::array({1, 2, 3, 4, 5, 6}, 3);
+    CHECK(arr.kind() == MOJOLEARN_VALUE_ARRAY && arr.integer() == 6 && arr.number() == 3.0);
+    const Value d = Value::dict(std::vector<std::pair<std::string, double>>{{"a", 1.0}, {"b", 2.0}});
+    CHECK(d.kind() == MOJOLEARN_VALUE_DICT && d.text() == std::string("a\x1f" "b"));
+
+    // the pack borrows every string and list: one entry per value
+    const Keywords kw{{"a", 1}, {"b", 2.5}, {"c", "x"}, {"d", mojolearn::none}, {"e", true}, {"f", t}};
+    const mojolearn::detail::Pack p = mojolearn::detail::pack(kw);
+    CHECK(p.size() == 6);
+    CHECK(p.kinds()[0] == MOJOLEARN_VALUE_INT && p.integers()[0] == 1);
+    CHECK(p.kinds()[1] == MOJOLEARN_VALUE_FLOAT && p.numbers()[1] == 2.5);
+    CHECK(p.kinds()[2] == MOJOLEARN_VALUE_TEXT && std::string(p.texts()[2]) == "x");
+    CHECK(p.kinds()[3] == MOJOLEARN_VALUE_NONE && p.kinds()[4] == MOJOLEARN_VALUE_BOOL);
+    CHECK(p.kinds()[5] == MOJOLEARN_VALUE_NUMBERS && p.tuples()[5] == kw.items()[5].second.elements().data());
+
+    // a nested estimator is its state handle; a list of them its handles and names (the core clones each at once)
+    mojolearn::KMeans km;
+    const Value nested(km);
+    CHECK(nested.kind() == MOJOLEARN_VALUE_ESTIMATOR && nested.integer() == km.handle());
+    const Value list = Value::estimators({{"a", km}, {"b", mojolearn::drop}});
+    CHECK(list.kind() == MOJOLEARN_VALUE_ESTIMATOR_LIST && list.integer() == 2);
+    CHECK(list.handles().size() == 2 && list.handles()[0] == km.handle() &&
+          list.handles()[1] == MOJOLEARN_HANDLE_DROP);
+    CHECK(list.text() == std::string("a\x1f" "b"));
+    check::expect_error(__LINE__, [&] { (void)Value::estimators({{"a", km}, {km}}); },
+                        "ValueError: mojolearn: a list of estimators names every item or none",
+                        "a half-named list of estimators");
+}
+
+void generated_calls() {
+    const Input x(kX.data(), kRows, kCols);
+    mojolearn::KMeans::Params p;
+    p.n_clusters = 2;
+    p.random_state = 0;
+    mojolearn::KMeans km(p);
+    km.fit(x);
+    const Matrix<std::int32_t> labels = km.predict(x);
+    CHECK(labels.rows() == kRows && labels.cols() == 1);
+    CHECK(labels[0] != labels[kRows - 1]);
+    CHECK(km.cluster_centers_().rows() == 2 && km.cluster_centers_().cols() == kCols);
+    CHECK(km.n_features_in_() == kCols);
+    CHECK(std::isfinite(km.inertia_()));
+    const Matrix<std::int32_t> again = mojolearn::KMeans(p).fit_predict(x);
+    CHECK(again.size() == kRows);
+    CHECK(km.warnings().empty());
+
+    // numeric labels (the only labels the C library takes): the core encodes them, keeps classes_ and predicts and
+    // scores in them; int64 labels the same way
+    std::vector<double> numeric;
+    for (std::int64_t i = 0; i < kRows; ++i) numeric.push_back(i < kRows / 2 ? 3.0 : 7.0);
+    mojolearn::LogisticRegression lr;
+    lr.fit(x, numeric);
+    const Matrix<double> classes = lr.classes_();
+    CHECK(classes.size() == 2 && classes[0] == 3.0 && classes[1] == 7.0);
+    const Matrix<double> back = lr.predict(x);
+    bool numbers = true;
+    for (std::int64_t k = 0; k < back.size(); ++k) numbers = numbers && (back[k] == 3.0 || back[k] == 7.0);
+    CHECK(numbers);
+    const double accuracy = lr.score(x, numeric);
+    CHECK(accuracy >= 0.0 && accuracy <= 1.0);
+    std::vector<std::int64_t> whole;
+    for (std::int64_t i = 0; i < kRows; ++i) whole.push_back(i < kRows / 2 ? 30 : 70);
+    lr.fit(x, whole);
+    const Matrix<std::int64_t> back64 = lr.predict<std::int64_t>(x);
+    numbers = true;
+    for (std::int64_t k = 0; k < back64.size(); ++k) numbers = numbers && (back64[k] == 30 || back64[k] == 70);
+    CHECK(numbers);
+
+    // the column, and the warning handler
+    const mojolearn::Column col = mojolearn::column();
+    CHECK(col.device == "cpu" || col.device == "gpu");
+    const mojolearn::WarningHandler old = mojolearn::set_warning_handler(nullptr);
+    CHECK(mojolearn::set_warning_handler(old) == nullptr);
+}
+
+} // namespace
+
+int main() {
+    try {
+        (void)mojolearn::column();  // the library's C API version and schema hash, first
+    } catch (const std::exception &e) {
+        check::fail(__LINE__, std::string("the library: ") + e.what());
+        return check::summary("runtime");
+    }
+    check::expect_ok(__LINE__, ownership, "ownership");
+    check::expect_ok(__LINE__, errors, "errors");
+    check::expect_ok(__LINE__, views_and_copies, "views and copies");
+    check::expect_ok(__LINE__, values, "values");
+    check::expect_ok(__LINE__, generated_calls, "generated calls");
+    return check::summary("runtime");
+}
