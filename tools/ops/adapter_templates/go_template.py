@@ -825,11 +825,24 @@ def render(manifest, conformance):
 _ONE_LINE_FUNC = re.compile(r"^(func .*) \{ return (.*) \}$")
 
 
+def _gofmt_comment(line):
+    """A comment line as gofmt leaves it: gofmt (Go 1.19+ doc comments) rewrites a pair of backquotes into a left
+    curly quote and a pair of single quotes into a right one, so the schema's reST ``code`` (and a Python '') would
+    be rewritten (the build's gofmt.diff: every hunk was a ``...`` in a doc comment). The generator writes Go's own
+    forms instead: `code` in single backquotes, and "" for an empty text. Code lines are left alone."""
+    if not line.lstrip(" \t").startswith("//"):
+        return line
+    while "``" in line:
+        line = line.replace("``", "`")
+    return line.replace("''", '""')
+
+
 def _multi_line_funcs(text):
     """Every `func ... { return X }` on three lines: gofmt keeps the one-line form only for a short body and
-    rewrites a longer one, so the generated file would not be gofmt-clean; the three-line form always is."""
+    rewrites a longer one, so the generated file would not be gofmt-clean; the three-line form always is. Every
+    comment line in gofmt's form (_gofmt_comment)."""
     out = []
     for line in text.split("\n"):
         m = _ONE_LINE_FUNC.match(line)
-        out.extend([m.group(1) + " {", "\treturn " + m.group(2), "}"] if m else [line])
+        out.extend([m.group(1) + " {", "\treturn " + m.group(2), "}"] if m else [_gofmt_comment(line)])
     return "\n".join(out)

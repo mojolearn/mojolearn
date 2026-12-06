@@ -352,15 +352,23 @@ func TestConformanceKeywordLabelsTargets(t *testing.T) {
 				if _, err := fitted.fit(info.fit, x, y, nil); err != nil {
 					t.Fatalf("fit on two targets: %v", err)
 				}
+				// one prediction column per target where the estimator has a predict: `targets` is set from the fit's y
+				// alone (tools/ops/gen_member_schema.py admit_cases), and UMAP's supervised fit takes a target axis
+				// with no predict, as in Python (cpp/tests/conformance.cpp does the same); a predict the core has and
+				// the wrappers do not offer is still a failure
 				if predict == nil {
-					t.Fatalf("%s has targets but no predict method", c.estimator)
+					if _, err := coreMethod(c.estimator, "predict"); err == nil {
+						t.Fatalf("%s has targets and a predict the generated wrappers do not offer", c.estimator)
+					}
 				}
-				p, err := fitted.call(predict, x, nil)
-				if err != nil {
-					t.Fatalf("predict: %v", err)
-				}
-				if s := p.Shape(); s[0] != fx.rows || s[1] != 2 {
-					t.Errorf("predict shape %v, want [%d 2]", s, fx.rows)
+				if predict != nil {
+					p, err := fitted.call(predict, x, nil)
+					if err != nil {
+						t.Fatalf("predict: %v", err)
+					}
+					if s := p.Shape(); s[0] != fx.rows || s[1] != 2 {
+						t.Errorf("predict shape %v, want [%d 2]", s, fx.rows)
+					}
 				}
 				hasIntercept := false
 				for _, a := range info.attributes {
@@ -440,6 +448,20 @@ func TestConformanceColumnDigestDeviceMode(t *testing.T) {
 						other, text = "cpu", c.device.onGPU
 					}
 					bad := withParam(c.construct, c.device.param, Str(other))
+					// the other column's device is refused at its stage OR already at construction: the stage is
+					// Python's, and a library of the other column refuses the device when the state is made
+					// (QuadraticDiscriminantAnalysis' device='gpu' on a CPU library). The reference replays take
+					// either: r/mojolearn/tests/testthat/test-conformance.R wraps the construction and the fit in
+					// one expect_error, cpp/tests/conformance.cpp one expect_error lambda, and
+					// capi/tests/capi_smoke.c column_conformance_case checks only a construct-stage device.
+					if c.device.stage != "construct" {
+						m, err := newModel(c.estimator, bad)
+						if err != nil {
+							expectRefusal(t, err, text)
+							return
+						}
+						_ = m.Close()
+					}
 					refusedAtStage(t, c.estimator, info, fx, bad, c.device.stage, text)
 				})
 			}
