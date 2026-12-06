@@ -704,10 +704,11 @@ SEXP ml_fit(SEXP state, SEXP X, SEXP y, SEXP weights, SEXP classes, SEXP fit_out
     int64_t dst_dtype = 0;
     int64_t orows = 0, oc = 0;
     if (op != 0) {
-        /* ASK (the unfitted state; flags 0: a fit output has no query), ALLOCATE, then the fit writes it */
+        /* ASK (ABI 10: MOJOLEARN_SIZE_FIT_OUTPUT, a fit output sized from the settings and THIS X, fitted or not: a
+           refit on wider X is never sized by the last fit), ALLOCATE, then the fit writes it */
         int64_t asked = -1;
-        ML_CHECK("outputs", mojolearn_member_outputs(h->family, h->state, op, 0, rows, cols, ycols, &orows, &oc,
-                                                     &asked));
+        ML_CHECK("outputs", mojolearn_member_outputs(h->family, h->state, op, MOJOLEARN_SIZE_FIT_OUTPUT, rows, cols,
+                                                     ycols, &orows, &oc, &asked));
         out = ml_result(orows, oc, asked >= 0 ? asked : od, &dst_dtype, &dst);
     }
     ML_CHECK("fit", mojolearn_member_fit(h->family, h->state, REAL(X), rows, cols, ML_R_MATRIX, yv, ny, ycols, y_dtype,
@@ -1001,6 +1002,32 @@ SEXP ml_digest(SEXP state) {
     int64_t length = 0;
     ML_CHECK("member_digest", mojolearn_member_digest(h->family, h->state, text, (int64_t)sizeof text, &length));
     return Rf_mkString(text);
+}
+
+/* ABI 10 (lane M-DIGEST): the digest of how the model was trained (mojolearn_member_training_digest): 64 lowercase
+ * hex digits over its training records, one string. */
+SEXP ml_training_digest(SEXP state) {
+    ml_handle *h = ml_live(state);
+    char text[80];
+    int64_t length = 0;
+    ML_CHECK("member_training_digest", mojolearn_member_training_digest(h->family, h->state, text,
+                                                                        (int64_t)sizeof text, &length));
+    return Rf_mkString(text);
+}
+
+/* ABI 10 (lane P3-F9): what the model runs on (mojolearn_member_used): list(numeric_mode = "identical" | "fast",
+ * vendor = "cpu" | "metal" | "cuda" | "hip"), Python's numeric_mode_used() / vendor_used(). */
+SEXP ml_used(SEXP state) {
+    ml_handle *h = ml_live(state);
+    int64_t vendor = -1, mode = -1;
+    ML_CHECK("member_used", mojolearn_member_used(h->family, h->state, NULL, &vendor, &mode));
+    static const char *vendors[] = {"cpu", "metal", "cuda", "hip"};
+    static const char *names[] = {"numeric_mode", "vendor"};
+    SEXP out = PROTECT(ml_named_list(2, names));
+    SET_VECTOR_ELT(out, 0, Rf_mkString(mode == MOJOLEARN_MODE_IDENTICAL ? "identical" : "fast"));
+    SET_VECTOR_ELT(out, 1, Rf_mkString(vendor >= 0 && vendor <= 3 ? vendors[vendor] : "unknown"));
+    UNPROTECT(1);
+    return out;
 }
 
 /* ---- lifetime ------------------------------------------------------------------------------------ */

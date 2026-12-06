@@ -26,6 +26,8 @@ SEXP ml_is_live(SEXP);
 SEXP ml_free(SEXP);
 SEXP ml_column(void);
 SEXP ml_digest(SEXP);
+SEXP ml_training_digest(SEXP);
+SEXP ml_used(SEXP);
 
 static const R_CallMethodDef call_methods[] = {
     {"ml_abi_check", (DL_FUNC)&ml_abi_check, 1},
@@ -47,6 +49,8 @@ static const R_CallMethodDef call_methods[] = {
     {"ml_free", (DL_FUNC)&ml_free, 1},
     {"ml_column", (DL_FUNC)&ml_column, 0},
     {"ml_digest", (DL_FUNC)&ml_digest, 1},
+    {"ml_training_digest", (DL_FUNC)&ml_training_digest, 1},
+    {"ml_used", (DL_FUNC)&ml_used, 1},
     {NULL, NULL, 0}};
 
 void R_init_mojolearn(DllInfo *dll) {
