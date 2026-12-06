@@ -395,6 +395,18 @@ def _copy_text(text: String, buf: Int, cap: Int):
     dst[n] = 0
 
 
+def _copy_name(text: String, buf: Int, cap: Int, what: String) raises:
+    """`text` and a NUL into `buf` (nothing when buf is 0). A buffer too short for the whole text is REFUSED
+    before anything is written (lane AUDIT-GEN: a truncated name with no length beside it cannot be told from a
+    shorter real one). Callers check it before writing any other output."""
+    if buf == 0:
+        return
+    if cap <= text.byte_length():
+        raise Error("ValueError: mojolearn core C API: " + what + " '" + text + "' needs "
+            + String(text.byte_length() + 1) + " bytes, the buffer holds " + String(cap))
+    _copy_text(text, buf, cap)
+
+
 def _estimator_index(name: Int) raises -> Int:
     var text = _c_text(name)
     var index = schema_find(text)
@@ -443,14 +455,16 @@ def mojolearn_estimator_param(name: Int, index: Int, name_buf: Int, name_cap: In
         if index < 0 or index >= len(e.params):
             return _arguments("mojolearn_estimator_param: index " + String(index) + " is not in 0 .. "
                 + String(len(e.params) - 1))
-        _copy_text(e.params[index].name, name_buf, name_cap)
+        if text_buf != 0 and text_cap <= e.params[index].default_value.text.byte_length():
+            _copy_name(e.params[index].default_value.text, text_buf, text_cap, "the default text")  # refuses
+        _copy_name(e.params[index].name, name_buf, name_cap, "the parameter name")
         if reads != 0:
             _put(reads, e.params[index].reads)
         if default_kind != 0:
             _put(default_kind, e.params[index].default_value.kind)
         if default_number != 0:
             MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=default_number)[] = e.params[index].default_value.number
-        _copy_text(e.params[index].default_value.text, text_buf, text_cap)
+        _copy_name(e.params[index].default_value.text, text_buf, text_cap, "the default text")
         return CAPI_OK
     except error:
         return _refused(String(error))
@@ -512,7 +526,6 @@ def mojolearn_estimator_method(estimator: Int, method: Int, index: Int, name_buf
                                role: Int) abi("C") -> Int:
     try:
         var e = schema_estimator(_estimator_index(estimator))
-        _put_or_skip(count, len(e.methods))
         var which = index
         if method != 0:
             var wanted = _c_text(method)
@@ -520,12 +533,14 @@ def mojolearn_estimator_method(estimator: Int, method: Int, index: Int, name_buf
             if which < 0:
                 raise Error("AttributeError: '" + e.name + "' object has no attribute '" + wanted + "'")
         elif index == -1 and count != 0:
+            _put(count, len(e.methods))
             return CAPI_OK  # the count alone
         elif index < 0 or index >= len(e.methods):
             return _arguments("mojolearn_estimator_method: index " + String(index) + " is not in 0 .. "
                 + String(len(e.methods) - 1))
         var m = e.methods[which].copy()
-        _copy_text(m.name, name_buf, name_cap)
+        _copy_name(m.name, name_buf, name_cap, "the method name")  # a short buffer: refused, nothing written
+        _put_or_skip(count, len(e.methods))
         _put_or_skip(op, m.op)
         _put_or_skip(fit_output, m.fit_output)
         _put_or_skip(inputs, m.inputs)
@@ -542,7 +557,6 @@ def mojolearn_estimator_attribute_info(estimator: Int, attribute: Int, index: In
                                        count: Int, rank: Int, dtype: Int) abi("C") -> Int:
     try:
         var e = schema_estimator(_estimator_index(estimator))
-        _put_or_skip(count, len(e.attributes))
         var which = index
         if attribute != 0:
             var wanted = _c_text(attribute)
@@ -550,12 +564,14 @@ def mojolearn_estimator_attribute_info(estimator: Int, attribute: Int, index: In
             if which < 0:
                 raise Error("AttributeError: '" + e.name + "' object has no attribute '" + wanted + "'")
         elif index == -1 and count != 0:
+            _put(count, len(e.attributes))
             return CAPI_OK  # the count alone
         elif index < 0 or index >= len(e.attributes):
             return _arguments("mojolearn_estimator_attribute_info: index " + String(index) + " is not in 0 .. "
                 + String(len(e.attributes) - 1))
         var a = e.attributes[which].copy()
-        _copy_text(a.name, name_buf, name_cap)
+        _copy_name(a.name, name_buf, name_cap, "the attribute name")  # a short buffer: refused, nothing written
+        _put_or_skip(count, len(e.attributes))
         _put_or_skip(rank, a.rank)
         _put_or_skip(dtype, a.dtype)
         return CAPI_OK

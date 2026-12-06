@@ -509,6 +509,14 @@ static void schema_case(void) {
     REFUSED(mojolearn_estimator_method(MOJOLEARN_EST_RIDGE, "transform", 0, NULL, 0, NULL, NULL, NULL, NULL, NULL, NULL,
                                        NULL), "Ridge.transform");
     EXPECT_TEXT("AttributeError: 'Ridge' object has no attribute 'transform'");
+    /* a name buffer too short for the whole name is refused, nothing written (never a silent truncation) */
+    char shortname[4] = {'x', 'y', 'z', '\0'};
+    count = -1;
+    REFUSED(mojolearn_estimator_method(MOJOLEARN_EST_KMEANS, "fit_predict", 0, shortname, sizeof shortname, &count,
+                                       NULL, NULL, NULL, NULL, NULL, NULL), "a 4-byte method name buffer");
+    EXPECT_TEXT("ValueError: mojolearn core C API: the method name 'fit_predict' needs 12 bytes, the buffer holds 4");
+    CHECK(strcmp(shortname, "xyz") == 0 && count == -1, "a refused short buffer was written: '%s', count %lld",
+          shortname, (long long)count);
 
     /* attribute info: Ridge.coef_ is a float32 matrix */
     int64_t rank = -1;

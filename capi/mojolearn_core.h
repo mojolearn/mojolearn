@@ -368,7 +368,8 @@ int64_t mojolearn_estimator_describe(const char *name, int64_t *family, int64_t 
 /* Parameter `index` of `name` (in the door's check order): its name into name_buf, its reading
  * (*reads: 0 ignored, 1 truthy, 2 number, 3 enum, 4 numeric mode, 5 device, 6 refused unless default,
  * 7 max_leaves, 8 max_features), its default as a value (*default_kind MOJOLEARN_VALUE_*, *default_number,
- * the text into text_buf). Either buffer may be NULL. */
+ * the text into text_buf). Either buffer may be NULL; a buffer too short for its whole text (and NUL) is refused
+ * and nothing is written (ABI 5). */
 int64_t mojolearn_estimator_param(const char *name, int64_t index, char *name_buf, int64_t name_cap,
                                   int64_t *reads, int64_t *default_kind, double *default_number,
                                   char *text_buf, int64_t text_cap);
@@ -396,13 +397,15 @@ int64_t mojolearn_estimator_new_named(const char *name, int64_t n, const char *c
  * MOJOLEARN_OP_* (FIT for fit, fit_predict, fit_transform: call mojolearn_member_fit; else mojolearn_member_call),
  * *fit_output the operation a fit also writes for the training rows (0 none), *inputs a MOJOLEARN_INPUT_* mask,
  * *output a MOJOLEARN_OUTPUT_*, *output_dtype its MOJOLEARN_DTYPE_* (-1 for OUTPUT_SELF), *role a MOJOLEARN_ROLE_*.
- * Every output pointer may be NULL. An unknown method is refused with Python's AttributeError words. */
+ * Every output pointer may be NULL. An unknown method is refused with Python's AttributeError words; a name_buf
+ * too short for the whole name (and NUL) is refused and nothing is written. */
 int64_t mojolearn_estimator_method(const char *estimator, const char *method, int64_t index, char *name_buf,
                                    int64_t name_cap, int64_t *count, int64_t *op, int64_t *fit_output,
                                    int64_t *inputs, int64_t *output, int64_t *output_dtype, int64_t *role);
 
 /* Fitted attribute `attribute` of `estimator` (by name; or by index as above): its name, *count the estimator's
- * attribute count, *rank (0 a scalar, 1 a vector, 2 a matrix) and *dtype (MOJOLEARN_DTYPE_*). */
+ * attribute count, *rank (0 a scalar, 1 a vector, 2 a matrix) and *dtype (MOJOLEARN_DTYPE_*); a name_buf too
+ * short for the whole name is refused, nothing written. */
 int64_t mojolearn_estimator_attribute_info(const char *estimator, const char *attribute, int64_t index,
                                            char *name_buf, int64_t name_cap, int64_t *count, int64_t *rank,
                                            int64_t *dtype);
