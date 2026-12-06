@@ -10,6 +10,7 @@ from `numeric_mode` and `device` (`estimator_binding_device`). RUN: mcrisk/api.m
 PACK: the result arrays, a Python float for an all-scalar call, or a SimpleNamespace of named results."""
 from std.python import Python, PythonObject
 from std.python._cpython import GILReleased
+from bindings.family_int_float_pack import family_index
 from bindings.native_loaded_module_door import NativeModules, native_loaded_module
 from bindings.py_balanced import py_call, py_type
 from bindings.admitted_input_unpack import AdmittedBuf, admit_typed, admitted_zeros
@@ -106,7 +107,7 @@ def _seed(v: PythonObject, where: String, b: PythonObject) raises -> Int:
         # seed's sibling; lane audit-t2misc: as the exact int, so a np.uint64 above 2^63 gets the int's range and
         # words, not a 64-bit read's overflow); anything else is refused in the same words.
         try:
-            exact = py_call(native_loaded_module("operator").index, v)
+            exact = family_index(v)
         except:
             raise Error("TypeError: " + where + ": random_state must be None or a non-negative int")
     if Int(py=py_call(exact.bit_length)) > 64:

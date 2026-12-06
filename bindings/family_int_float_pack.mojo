@@ -33,3 +33,17 @@ def family_float(value: PythonObject) raises -> PythonObject:
         var failure = stash_python_error()
         raise failure^
     return PythonObject(from_owned=result)
+
+
+def family_index(value: PythonObject) raises -> PythonObject:
+    """`operator.index(value)`: the exact int of an integral object, its exception unchanged (PyNumber_Index)."""
+    var result = cpython_table()[].PyNumber_Index(value._obj_ptr)
+    if not result:
+        var failure = stash_python_error()
+        raise failure^
+    return PythonObject(from_owned=result)
+
+
+def family_callable(value: PythonObject) -> Bool:
+    """`callable(value)` (PyCallable_Check: never fails)."""
+    return cpython_table()[].PyCallable_Check(value._obj_ptr) != 0

@@ -2,6 +2,7 @@
 # No Python-defined protocols are invoked by native Sequential execution.
 # Admission compares exact type identities before reading attributes or
 # walking containers, so subclass properties/iterators cannot run first.
+from bindings.family_int_float_pack import family_callable
 from bindings.batch_source_class_door import batch_source_is_handle  # lane stream-fits
 from bindings.native_loaded_module_door import native_loaded_module, NativeModules
 from std.collections import Dict
@@ -476,6 +477,6 @@ def sequential_admit(mut mods: NativeModules, model: PythonObject, operation: In
             # an admitted call pays one try.
             if (operation == SEQUENTIAL_OPN_COMPILE and len(args) == 4 and len(args[3]) > 9
                     and args[3][9] is not None
-                    and Bool(py=py_call(native_loaded_module("builtins").callable, args[3][9]))):
+                    and family_callable(args[3][9])):
                 raise Error(NN_SCALE_FN_WORDS)
             raise refused^
