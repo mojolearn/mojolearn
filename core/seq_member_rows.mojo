@@ -23,7 +23,7 @@ gathered route's and the CPU column's. A route without the store (the host image
 X on the host as before.
 """
 from std.memory import unsafe_memcpy
-from core.admitted_rows_plan import admitted_rows_range_refusal
+from core.admitted_refusals import admitted_rows_range_refusal
 from core.device_route import DeviceRoute
 from core.xseq_entry_table import XseqEntryKey, xseq_store_ref
 from core.member_abi import MemberCall, MemberMatrix, MEMBER_I32, MEMBER_I64

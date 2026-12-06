@@ -96,6 +96,7 @@ from core.prep_x_record import _x_record as prep_x_record, PrepXHeld
 from core.prep_x_record import _enc_arena_words as prep_enc_arena_words
 from core.prep_member import _whole as prep_whole, _rows as prep_rows
 from core.host_parallel import host_parallelize
+from core.admitted_refusals import admitted_rows_range_refusal
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 from core.host_zero_arena import HostZeroArena
 from core.prep_encode_prog_run import EncProgram
@@ -530,7 +531,7 @@ def _fold_y(call: _Call, n: Int) raises -> List[Int32]:
     host_parallelize(task, tasks)
     for w in range(tasks):  # driver-loop: over the workers' range flags
         if bad[w] != 0:
-            raise Error("IndexError: a row index is out of range for y's " + String(base) + " rows")
+            raise Error(admitted_rows_range_refusal(base))
     return out^
 
 

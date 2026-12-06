@@ -12,7 +12,7 @@ the fold-row words an operation owns (`PrepXHeld`), the fold's row check / widen
 the program's host arena size (`_enc_arena_words`) and one program run through the route's transport
 (`_execute`, `_execute_ranges`, `_execute_at`)."""
 from std.memory import unsafe_memcpy
-from core.admitted_rows_plan import admitted_rows_range_refusal
+from core.admitted_refusals import admitted_rows_range_refusal
 from core.x_prep_native_owner_run import XprepRunInput, XprepRoute, xprep_execute, xprep_release
 from core.prep_encode_prog_run import EncProgram
 from core.host_zero_arena import HostZeroArena
