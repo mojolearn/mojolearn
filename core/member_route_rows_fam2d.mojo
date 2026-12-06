@@ -508,7 +508,7 @@ def fam2d_route_words(family: Int, kind: Int, plan: MemberPlan, mut words: List[
             _grow(words, 10)  # [6] reserved, [7..9] the inducing points (0: picked from X) (core/xneighbors_member.mojo:3841)
         elif kind == XNEIGHBORS_KIND_KERNEL_PCA:
             # [4] the image's resident route: the x_neighbors image's KernelPCA neighbor info capability
-            # KPCA_CAP_RESIDENT (bindings/member_xneighbors_boundary_door.mojo:375 `kpca_resident(near)`,
+            # KPCA_CAP_RESIDENT (bindings/member_xneighbors_boundary_door.mojo:376 `kpca_resident(near)`,
             # x_decomp/kpca_descriptor_boundary_run.mojo:117; the info is KPCANeighborInfo[DEVICE, RESIDENT],
             # core/kpca_native_info.mojo:19-20, RESIDENT False on the host image, XN_KPCA_RESIDENT on the device image:
             # bindings/_mojolearn_x_neighbors_host.mojo:20, bindings/_mojolearn_x_neighbors.mojo:22)
