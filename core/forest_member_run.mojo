@@ -183,9 +183,12 @@ from core.member_abi import (
     MEMBER_CAN_IMPORT, MEMBER_CAN_CLASSIFIER, MEMBER_CAN_SAMPLE_WEIGHT, MEMBER_CAN_IMPORTANCES, MEMBER_CAN_NOTICES,
     MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FEATURE_IMPORTANCES, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE,
     MEMBER_BLOCK_NOTICES, member_unsupported, MEMBER_FAMILY_QUERY, MEMBER_FIT_OPTIONS,
+    MEMBER_OP_TRANSFORM, MEMBER_CAN_TRANSFORM,
 )
 from xtrees.ops import tree_shape
-from xtrees.glue_calls import xt_forest_auxiliary
+from xtrees.glue_calls import xt_forest_auxiliary, xt_apply
+from xtrees.trees_boost_run import rte_fit_run, rte_numbering_run, rte_transform_run
+from xtrees.trees_forest_run import trees_check_features
 from core.fit_loop_clock import FitLoop
 from core.host_entry_table import FH_RF_PREDICT_PROBA, FH_RF_PREDICT_REG, FH_ET_PREDICT
 from core.host_entry_table_calls import fh_vote, fh_groves_prepare, fh_groves_predict, fh_groves_release
@@ -308,6 +311,19 @@ comptime FM_QUERY_N_LEAVES = MEMBER_BLOCK_FAMILY + 16
 #: FM_FIT_FLAGS_C = 2^20 (the regressors).
 comptime FM_FIT_FLAGS_C = 1048576
 comptime FM_FIT_FLAGS_C_CLASSIFIER = 3145728
+#: RANDOMTREESEMBEDDING (lane M-TREES, pass 3; C_LIBRARY_PASS3_SPEC.md 5.1 "FOREST / EXTRA_TREES kind"): NEW word 0
+#: = 4, the ExtraTrees layout (its forest's ExtraTreesRegressor slots, core/schema/trees_extra.json), on the
+#: ExtraTrees route with the x_trees glue entry third. FIT is the door's `_rte_fit` (bindings/trees_public_dart_door.mojo
+#: :317): the uniform targets and the forest fit (xtrees/trees_boost_run.mojo `rte_fit_run`), the export, the leaf
+#: numbering (`rte_numbering_run`); TRANSFORM its `_rte_transform` (`rte_transform_run`: XT_APPLY, then the dense
+#: float64 one-hot, rows x width); a FIT with fit_output TRANSFORM is `fit_transform`; FM_QUERY_APPLY its `apply`
+#: (XT_APPLY, int32 rows x trees, the door's bindings/trees_public_auxiliary_door.mojo rte branch). Blocks by name:
+#: FM_BLOCK_RTE_NODE_COL int32 1 x nodes, FM_BLOCK_RTE_TREE_BASE int32 1 x trees, FM_BLOCK_RTE_WIDTH float64 1 x 1
+#: (`n_output_features_`). An IMPORT of the six blocks makes the numbering again at MEMBER_IMPORT_DONE.
+comptime FM_KIND_EMBEDDING = 4
+comptime FM_BLOCK_RTE_NODE_COL = MEMBER_BLOCK_FAMILY + 17
+comptime FM_BLOCK_RTE_TREE_BASE = MEMBER_BLOCK_FAMILY + 18
+comptime FM_BLOCK_RTE_WIDTH = MEMBER_BLOCK_FAMILY + 19
 comptime _HEAD = FM_HEAD
 comptime _BLOCKS = 6
 comptime _SLOTS_WORD = FM_WORD_SLOTS
@@ -368,6 +384,13 @@ struct ForestMemberSlot(Copyable, Movable, Defaultable):
     var fit_loop_ms: List[Float64]
     #: FM_BLOCK_ENGINE: [0 sequential / 1 parallel_groves], NEW word 9
     var engine_word: List[Float64]
+    #: kind 4 (FM_KIND_EMBEDDING, lane M-TREES): RandomTreesEmbedding over the ET layout; its leaf numbering
+    #: (`node_col`: each node's output column, `tree_base`: each tree's first node) and width, made at its fit or
+    #: import (xtrees/trees_boost_run.mojo `rte_numbering_run`)
+    var rte: Bool
+    var node_col: List[Int32]
+    var tree_base: List[Int32]
+    var rte_width: List[Float64]
     #: the image the snapshot lives in, and the predict route words
     var key: EntryRef
     var route: Int
@@ -447,6 +470,10 @@ struct ForestMemberSlot(Copyable, Movable, Defaultable):
         self.fit_loop = [-1.0, -1.0]
         self.fit_loop_ms = List[Float64]()
         self.engine_word = List[Float64]()
+        self.rte = False
+        self.node_col = List[Int32]()
+        self.tree_base = List[Int32]()
+        self.rte_width = List[Float64]()
         self.key = entry_ref_unresolved()
         self.route = FOREST_ROUTE_SEQUENTIAL
         self.labels = False
@@ -504,8 +531,10 @@ def _mint[name: StaticString](words: _F64P, count: Int) raises -> Int:
     var slots = Int(words[_SLOTS_WORD])
     if count != _HEAD + 3 * slots or slots < 3:
         raise Error("member ABI: a forest member takes " + String(_HEAD) + " words and three per parameter slot")
-    if words[0] != 0.0 and words[0] != 1.0 and words[0] != 2.0 and words[0] != 3.0:
+    if words[0] != 0.0 and words[0] != 1.0 and words[0] != 2.0 and words[0] != 3.0 and words[0] != Float64(FM_KIND_EMBEDDING):
         raise Error("member ABI: unknown forest member kind")
+    if words[0] == Float64(FM_KIND_EMBEDDING) and words[1] != 1.0:
+        raise Error("member ABI: a RandomTreesEmbedding member state takes the ExtraTrees layout (word 1 = 1)")
     if words[FM_WORD_IMPORTANCES] != 0.0 and words[1] != 0.0:
         raise Error("NotImplementedError: mojolearn: the ExtraTrees fit computes no feature importances")
     if words[FM_WORD_OOB] != 0.0 and words[FM_WORD_OOB] != 1.0:
@@ -530,7 +559,11 @@ def _mint[name: StaticString](words: _F64P, count: Int) raises -> Int:
         slot[].generation += 1
         slot[].live = True
         slot[].classifier = words[0] == 0.0 or words[0] == 2.0
-        slot[].predict_only = words[0] >= 2.0
+        slot[].predict_only = words[0] == 2.0 or words[0] == 3.0
+        slot[].rte = words[0] == Float64(FM_KIND_EMBEDDING)
+        slot[].node_col = List[Int32]()
+        slot[].tree_base = List[Int32]()
+        slot[].rte_width = List[Float64]()
         slot[].et = words[1] != 0.0
         slot[].criterion = Int(words[2])
         slot[].form = Int(words[3])
@@ -603,6 +636,9 @@ def _lookup[name: StaticString](handle: Int, release: Bool) raises -> Int:
             slot[].fit_loop = [-1.0, -1.0]
             slot[].fit_loop_ms = List[Float64]()
             slot[].engine_word = List[Float64]()
+            slot[].node_col = List[Int32]()
+            slot[].tree_base = List[Int32]()
+            slot[].rte_width = List[Float64]()
             store[].free.append(index)
         return address
     finally:
@@ -1271,6 +1307,40 @@ def _query_rows(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin]
     return q^
 
 
+def _store_export(slot: _SlotPtr, key: EntryRef, handle: Int, cols: Int, classes: Int, verify: Bool) raises:
+    """The fit's export into the slot's five model arrays (XF_EXPORT_SIZES / XF_EXPORT_INTO; `verify`: the
+    FM_FLAG_EXPORT_VERIFY comparison), its shape words, scalars and notices; the export handle released on every
+    path. Moved unchanged out of `_fit` (lane M-TREES: RandomTreesEmbedding's fit, `_rte_fit`, stores its forest the
+    same way); once per fit."""
+    try:
+        var sizes = xf_export_sizes(key, handle)
+        var counts = forest_export_counts(sizes)
+        _end_borrow(slot)
+        slot[].offsets = List[Int32](length=counts[0], fill=0)
+        slot[].colid = List[Int32](length=counts[1], fill=0)
+        slot[].quesval = List[Float32](length=counts[2], fill=0.0)
+        slot[].left = List[Int32](length=counts[3], fill=0)
+        slot[].leaves = List[Float32](length=counts[4], fill=0.0)
+        var dst: List[Int] = [Int(slot[].offsets.unsafe_ptr()), Int(slot[].colid.unsafe_ptr()),
+            Int(slot[].quesval.unsafe_ptr()), Int(slot[].left.unsafe_ptr()), Int(slot[].leaves.unsafe_ptr())]
+        xf_export_into(key, sizes, dst)
+        if verify:
+            forest_export_verdict_check(xf_export_verify(key, handle, dst))
+        slot[].features = cols
+        slot[].trees = sizes.trees
+        slot[].nodes = sizes.nodes
+        slot[].outputs = sizes.outputs
+        slot[].classes = classes
+        _scalars(slot, sizes.meta)
+        # The RF layout's third metadata word is the `ensemble/rf_notices.mojo`
+        # mask the door's `_rf_fit_notices` reads (ExtraTrees': its depth cap).
+        slot[].notices = List[Float64]()
+        if not slot[].et and len(sizes.meta) >= 3 and sizes.meta[2] != 0:
+            member_notice_add(slot[].notices, MEMBER_NOTICE_FOREST, Float64(sizes.meta[2]))
+    finally:
+        xf_export_release(key, handle)
+
+
 def _fit(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estimator: String) raises:
     # THE GIL RULE: the route entry is marked once per operation; the image
     # then runs its fit and walks with no release (ensemble/forest_entry.mojo).
@@ -1517,33 +1587,7 @@ def _fit(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estim
     _ = len(t_fold)
     _ = len(w_fold)
     _ = len(fold.wide)
-    try:
-        var sizes = xf_export_sizes(key, handle)
-        var counts = forest_export_counts(sizes)
-        _end_borrow(slot)
-        slot[].offsets = List[Int32](length=counts[0], fill=0)
-        slot[].colid = List[Int32](length=counts[1], fill=0)
-        slot[].quesval = List[Float32](length=counts[2], fill=0.0)
-        slot[].left = List[Int32](length=counts[3], fill=0)
-        slot[].leaves = List[Float32](length=counts[4], fill=0.0)
-        var dst: List[Int] = [Int(slot[].offsets.unsafe_ptr()), Int(slot[].colid.unsafe_ptr()),
-            Int(slot[].quesval.unsafe_ptr()), Int(slot[].left.unsafe_ptr()), Int(slot[].leaves.unsafe_ptr())]
-        xf_export_into(key, sizes, dst)
-        if (call[].flags & FM_FLAG_EXPORT_VERIFY) != 0:
-            forest_export_verdict_check(xf_export_verify(key, handle, dst))
-        slot[].features = cols
-        slot[].trees = sizes.trees
-        slot[].nodes = sizes.nodes
-        slot[].outputs = sizes.outputs
-        slot[].classes = classes
-        _scalars(slot, sizes.meta)
-        # The RF layout's third metadata word is the `ensemble/rf_notices.mojo`
-        # mask the door's `_rf_fit_notices` reads (ExtraTrees': its depth cap).
-        slot[].notices = List[Float64]()
-        if not slot[].et and len(sizes.meta) >= 3 and sizes.meta[2] != 0:
-            member_notice_add(slot[].notices, MEMBER_NOTICE_FOREST, Float64(sizes.meta[2]))
-    finally:
-        xf_export_release(key, handle)
+    _store_export(slot, key, handle, cols, classes, (call[].flags & FM_FLAG_EXPORT_VERIFY) != 0)
     if importances and not to_caller:
         slot[].imp = imp^
     slot[].fit_loop = [Float64(loop_words[0]), Float64(loop_words[1])]
@@ -1816,6 +1860,12 @@ def _export(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], es
         call[].dst = MemberMatrix(Int(slot[].fit_loop_ms.unsafe_ptr()), 1, 2, MEMBER_F64)
     elif block == FM_BLOCK_ENGINE:
         call[].dst = MemberMatrix(Int(slot[].engine_word.unsafe_ptr()), 1, 1, MEMBER_F64)
+    elif slot[].rte and block == FM_BLOCK_RTE_NODE_COL:
+        call[].dst = MemberMatrix(Int(slot[].node_col.unsafe_ptr()), 1, slot[].nodes, MEMBER_I32)
+    elif slot[].rte and block == FM_BLOCK_RTE_TREE_BASE:
+        call[].dst = MemberMatrix(Int(slot[].tree_base.unsafe_ptr()), 1, slot[].trees, MEMBER_I32)
+    elif slot[].rte and block == FM_BLOCK_RTE_WIDTH:
+        call[].dst = MemberMatrix(Int(slot[].rte_width.unsafe_ptr()), 1, 1, MEMBER_F64)
     elif block == FM_BLOCK_SNAPSHOT:
         _ensure_prepared(slot)
         call[].dst = MemberMatrix(Int(UnsafePointer(to=slot[].snapshot)), 1, 1, MEMBER_I64)
@@ -1946,6 +1996,9 @@ def _import(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], es
     slot[].has_host = slot[].predict_only and call[].route.has_fourth
     if slot[].has_host:
         slot[].host = call[].route.fourth
+    if slot[].rte:
+        # RandomTreesEmbedding: its leaf numbering made again over the imported arrays (FM_KIND_EMBEDDING note)
+        _rte_number(slot, _glue(call, estimator))
     slot[].fitted = True
 
 
@@ -2005,6 +2058,140 @@ def _tree_shape_query(call: MutPointer[MemberCall, MutUntrackedOrigin], estimato
     if lo < 0 or hi <= lo or hi > call[].y.rows * call[].y.cols:
         raise Error("tree shape offsets exceed child storage")
     tree_shape(_I32P(unsafe_from_address=call[].y.data + 4 * lo), hi - lo, _I32P(unsafe_from_address=call[].dst.data))
+
+
+def fm_saved_words(kind_word: Float64, et: Bool, groves: Bool) -> List[Float64]:
+    """MEMBER_OP_NEW words of a state that only IMPORTS a saved forest and predicts (a state reads its parameter
+    slots only at FIT): `kind_word` (0 / 1 a public classifier / regressor, 2 / 3 a HostForest's), the layout, unread
+    fit settings, the identical tier (word 8 = 0; a fast caller sets it), the engine (word 9), no importance or
+    out-of-bag fit, three empty parameter slots. Lane M-TREES, pass 3: THE ONE BODY of the Python door's
+    bindings/forest_member_common_boundary_door.mojo `forest_member_saved_words` (word for word), in core so the C
+    library's import constructors (HostForest from its arrays, a loaded forest archive: lane S1's
+    `mojolearn_model_load`) build the same state; the door switches to this function in the Python pass. Once per
+    import."""
+    var slots = 3
+    var words = List[Float64](capacity=FM_HEAD + 3 * slots)
+    words.append(kind_word)
+    words.append(1.0 if et else 0.0)
+    words.append(-1.0)
+    for _ in range(6):  # small-loop(words 3 .. 8: the unread fit settings and the identical tier)
+        words.append(0.0)
+    words.append(1.0 if groves else 0.0)
+    words.append(0.0)  # word 10 (FM_WORD_IMPORTANCES)
+    words.append(0.0)  # word 11 (FM_WORD_OOB)
+    words.append(Float64(slots))  # word 12 (FM_WORD_SLOTS)
+    for _ in range(slots):  # small-loop(slots): the three unread parameter slots
+        words.append(0.0)
+        words.append(0.0)
+        words.append(1.0)
+    return words^
+
+
+def _glue(call: MutPointer[MemberCall, MutUntrackedOrigin], estimator: String) raises -> EntryRef:
+    """The x_trees glue entry the C route rows name third (core/member_route_rows_fam2c.mojo
+    `forest_auxiliary_route`), refused in words on a route without one."""
+    if not call[].route.has_third:
+        raise Error("NotImplementedError: mojolearn: this " + estimator + " member's route names no x_trees glue "
+            + "entry (apply, staged_predict, predict_with_leaves and RandomTreesEmbedding run on the C library's route)")
+    return call[].route.third
+
+
+def _rte_number(slot: _SlotPtr, glue: EntryRef) raises:
+    """The embedding's leaf numbering over the state's model arrays (the door's `_rte_fit` PACK: `rte_numbering_run`
+    over the left children, the first `trees` offsets as `_tree_base`); once per fit or import."""
+    var model = _model_addresses(slot)
+    var nodes = slot[].nodes
+    slot[].node_col = List[Int32](length=max(nodes, 1), fill=0)
+    var width = rte_numbering_run(glue, model[3], Int(slot[].node_col.unsafe_ptr()), nodes)
+    var trees = slot[].trees
+    slot[].tree_base = List[Int32](length=max(trees, 1), fill=0)
+    unsafe_memcpy(dest=slot[].tree_base.unsafe_ptr(), src=_I32P(unsafe_from_address=model[0]), count=trees)
+    slot[].rte_width = [Float64(width)]
+
+
+def _rte_fit(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estimator: String) raises:
+    """FM_KIND_EMBEDDING's FIT (the constant note): the door's `_rte_fit` on the member's ET-layout words (its forest's
+    configuration) and the seed of slot 13; a fit_output TRANSFORM also writes the transform of X into `call.dst`
+    (`fit_transform`: X read once by the caller)."""
+    var glue = _glue(call, estimator)
+    var key = entry_ref_gil_free(_route_entry(slot, call))
+    if call[].row_index.rows > 0 or call[].column_index.rows > 0:
+        raise Error("TypeError: a " + estimator + " member reads the whole X (no row or column index)")
+    if call[].fit_output != 0 and call[].fit_output != MEMBER_OP_TRANSFORM:
+        member_unsupported(estimator, call[].fit_output)
+    if call[].weights.rows > 0:
+        raise Error("TypeError: RandomTreesEmbedding.fit() got an unexpected keyword argument 'sample_weight'")
+    _dense(call[].x, MEMBER_F32, "X", estimator)
+    var rows = call[].x.rows
+    var cols = call[].x.cols
+    _release_snapshot(slot)
+    slot[].fitted = False
+    var config = ForestConfig(slot[].et, slot[].ints.copy(), slot[].floats.copy(), slot[].bad.copy())
+    config.criterion = slot[].criterion
+    config.rows_fraction = slot[].rows_fraction
+    var device_scan = (_slot_caps(slot, key) & XF_CAP_DEVICE_SCAN) != 0
+    # The door's X: `_x_for(X, True)` borrows a C-order float32 matrix of more than one row and column (row-major
+    # entry) and copies anything else column-major; a thin X's column-major words ARE its row-major words, so the
+    # member passes the call's own words with the entry the door picks.
+    var row_major = rows > 1 and cols > 1
+    var seed = slot[].ints[13]
+    var handle = rte_fit_run(glue, key, config, call[].x.data, rows, cols, row_major, device_scan, seed)
+    _store_export(slot, key, handle, cols, 0, False)
+    slot[].imp = List[Float32]()
+    _clear_oob(slot)
+    slot[].fit_loop = [-1.0, -1.0]
+    slot[].fit_loop_ms = List[Float64]()
+    _rte_number(slot, glue)
+    _unprepared(slot, key)
+    slot[].fitted = True
+    if call[].fit_output == MEMBER_OP_TRANSFORM:
+        _rte_transform(slot, call, estimator)
+
+
+def _rte_transform(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estimator: String) raises:
+    """FM_KIND_EMBEDDING's TRANSFORM: the door's `_rte_transform` (`rte_transform_run`: the leaves of every row in
+    every tree, then the dense float64 one-hot) into `call.dst`, float64 rows x width."""
+    _require_fitted(slot, estimator)
+    var glue = _glue(call, estimator)
+    if call[].row_index.rows > 0 or call[].column_index.rows > 0:
+        raise Error("TypeError: a " + estimator + " member reads the whole X (no row or column index)")
+    _dense(call[].x, MEMBER_F32, "X", estimator)
+    var rows = call[].x.rows
+    trees_check_features(call[].x.cols, slot[].features)
+    var width = Int(slot[].rte_width[0]) if len(slot[].rte_width) > 0 else 0
+    if not call[].dst.dense_host(MEMBER_F64):
+        raise Error("TypeError: a " + estimator + " member writes its embedding as a dense host float64 view")
+    if call[].dst.rows != rows or call[].dst.cols != width:
+        raise Error("ValueError: the embedding buffer holds rows x n_output_features_ float64 values")
+    var trees = slot[].trees
+    var leaves = List[Int32](length=max(rows * trees, 1), fill=0)
+    rte_transform_run(glue, _model_addresses(slot), call[].x.data, Int(leaves.unsafe_ptr()),
+                      Int(slot[].tree_base.unsafe_ptr()), Int(slot[].node_col.unsafe_ptr()), call[].dst.data, rows,
+                      call[].x.cols, trees, width)
+    _ = len(leaves)  # written and read through its address by the run above
+
+
+def _rte_apply(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estimator: String) raises:
+    """FM_KIND_EMBEDDING's `apply` (the door's rte branch of bindings/trees_public_auxiliary_door.mojo: XT_APPLY over
+    the forest's first four arrays, its checks and words): int32 rows x trees into `call.dst`."""
+    _require_fitted(slot, estimator)
+    var glue = _glue(call, estimator)
+    _dense(call[].x, MEMBER_F32, "X", estimator)
+    var rows = call[].x.rows
+    var features = slot[].features
+    if call[].x.cols != features:
+        raise Error("X has " + String(call[].x.cols) + " features, fit saw " + String(features))
+    var trees = slot[].trees
+    if features < 1 or trees < 1 or rows > 2147483647 or features > 2147483647 or trees > 2147483647:
+        raise Error("tree embedding requires positive Int32 dimensions")
+    if rows > 0 and trees > 2305843009213693951 // rows:
+        raise Error("tree embedding output exceeds addressable bytes")
+    _dense(call[].dst, MEMBER_I32, "the leaf buffer", estimator)
+    if call[].dst.rows != rows or call[].dst.cols != trees:
+        raise Error("ValueError: the leaf buffer holds one int32 leaf id per row of X and tree")
+    var model = _model_addresses(slot)
+    _ = xt_apply(glue, model[0], model[1], model[2], model[3], call[].x.data, call[].dst.data, rows, features, 0,
+                 trees)
 
 
 def _state_shape(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], depth: Bool,
@@ -2102,6 +2289,9 @@ def fm_member[name: StaticString, rf_layout: Bool, notices: Bool](operation: Int
                 held |= MEMBER_CAN_ROW_INDEX | MEMBER_CAN_SCOPE
             return held
         var known = _SlotPtr(unsafe_from_address=_lookup[name](call[].state, False))
+        if known[].rte:
+            # RandomTreesEmbedding (FM_KIND_EMBEDDING): a transformer
+            return MEMBER_CAN_FIT | MEMBER_CAN_TRANSFORM | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT | MEMBER_GIL_FREE
         # Kind AND settings exact: the RF-layout regressor whose every fit
         # computes out-of-bag outputs refuses weights (`_fit`; lane mf-rfe6:
         # the importance fit takes them).
@@ -2130,6 +2320,13 @@ def fm_member[name: StaticString, rf_layout: Bool, notices: Bool](operation: Int
         var classifier: Bool
         if call[].state != 0:
             var known = _SlotPtr(unsafe_from_address=_lookup[name](call[].state, False))
+            if known[].rte:
+                # RandomTreesEmbedding: TRANSFORM writes float64 rows x n_output_features_ (0 before a fit)
+                call[].classes = 0
+                call[].out_cols = Int(known[].rte_width[0]) if len(known[].rte_width) > 0 else 0
+                if call[].flags == MEMBER_OP_TRANSFORM:
+                    call[].out_dtype = MEMBER_F64
+                return 0
             call[].classes = known[].classes
             classifier = known[].classifier
         else:
@@ -2151,6 +2348,22 @@ def fm_member[name: StaticString, rf_layout: Bool, notices: Bool](operation: Int
         _tree_shape_query(call, estimator)
         return 0
     var slot = _SlotPtr(unsafe_from_address=_lookup[name](call[].state, False))
+    if slot[].rte:
+        # RANDOMTREESEMBEDDING (FM_KIND_EMBEDDING): fit (fit_transform), transform, apply, export, import
+        if operation == MEMBER_OP_FIT:
+            _rte_fit(slot, call, estimator)
+        elif operation == MEMBER_OP_TRANSFORM:
+            _rte_transform(slot, call, estimator)
+        elif (operation == MEMBER_OP_PREDICT and (call[].flags & MEMBER_FAMILY_QUERY) != 0
+                and call[].block == FM_QUERY_APPLY):
+            _rte_apply(slot, call, estimator)
+        elif operation == MEMBER_OP_EXPORT:
+            _export(slot, call, estimator)
+        elif operation == MEMBER_OP_IMPORT:
+            _import(slot, call, estimator)
+        else:
+            member_unsupported("RandomTreesEmbedding", operation)
+        return 0
     if operation == MEMBER_OP_PREDICT and (call[].flags & MEMBER_FAMILY_QUERY) != 0:
         # THE C PATH'S QUERIES (lane M-TREES, module flag note): one compare on a plain predict
         var which = call[].block

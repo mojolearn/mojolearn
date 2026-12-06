@@ -1,0 +1,372 @@
+{
+  "family": "EXTRA_TREES",
+  "devices": ["cpu", "gpu"],
+  "modes": ["identical", "fast"],
+  "source": "lane M-TREES (pass 3, C_LIBRARY_PASS3_SPEC.md 7.1 row M-TREES, 5.1 'FOREST / EXTRA_TREES kind' and 'FOREST / GBDT import constructors'). RandomTreesEmbedding: bindings/mojolearn/_trees_embedding.py (the signature), bindings/trees_public_dart_door.mojo `_rte_validate` :292 (sparse_output, n_jobs / verbose / warm_start, the seed: the fit's first checks), `_rte_fit` :317 (X, the forest's ExtraTreesRegressor settings: n_estimators, max_depth, max_features=1, min_samples_split, min_samples_leaf, max_leaf_nodes, min_impurity_decrease, random_state = the seed; its config conversions after X's finite test), `_rte_transform` :386; the member is the forest member's kind 4 (core/forest_member_run.mojo FM_KIND_EMBEDDING) over the ExtraTrees layout, on the ExtraTrees route with the x_trees glue entry third. HostForest (bindings/mojolearn/_forest_host.py) and ImportedTreeModel (bindings/mojolearn/_trees_import.py): import constructors, c_pending with their owed work (see each).",
+  "estimators": [
+    {
+      "name": "RandomTreesEmbedding",
+      "kind": 4,
+      "role": "transformer",
+      "python": "bindings/mojolearn/_trees_embedding.py",
+      "doc": "An unsupervised embedding by totally random trees.",
+      "added_at_import": ["device"],
+      "signature": [
+        "n_estimators",
+        "*",
+        "max_depth",
+        "min_samples_split",
+        "min_samples_leaf",
+        "min_weight_fraction_leaf",
+        "max_leaf_nodes",
+        "min_impurity_decrease",
+        "sparse_output",
+        "n_jobs",
+        "random_state",
+        "verbose",
+        "warm_start",
+        "numeric_mode",
+        "device"
+      ],
+      "words": 13,
+      "mode_word": {"word": 8, "identical": 0.0, "fast": 1.0},
+      "note": "lane M-TREES: NEW word 0 = 4 (FM_KIND_EMBEDDING) and the ExtraTrees layout of the embedding's forest (its ExtraTreesRegressor: criterion squared_error, max_features 1 as a count, no bootstrap, min_weight_fraction_leaf 0.0: the embedding's own is stored only, as Python's), the seed in slot 13 (the targets' stream and the forest's random_state, `_rte_fit`).",
+      "slots": {
+        "head": 13,
+        "count": 22,
+        "count_word": 12
+      },
+      "fixed": {
+        "0": 4.0,
+        "1": 1.0,
+        "2": -1.0,
+        "3": 0.0,
+        "4": 0.0,
+        "5": 1.0,
+        "6": 0.0,
+        "7": 0.0,
+        "8": 0.0,
+        "9": 0.0,
+        "10": 0.0,
+        "11": 0.0
+      },
+      "fixed_slots": {
+        "0": 0,
+        "1": 0,
+        "2": 0,
+        "7": 0,
+        "8": 1,
+        "9": 0,
+        "11": 0,
+        "12": 0,
+        "14": 0,
+        "15": 0,
+        "16": 0,
+        "17": 0,
+        "18": 0,
+        "20": 1,
+        "21": 2
+      },
+      "params": [
+        {
+          "name": "device",
+          "type": "device",
+          "default": null,
+          "kind_texts": [
+            "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+            "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+            "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+            "",
+            ""
+          ],
+          "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+          "stage": "construct",
+          "value": "str|None",
+          "doc": "Where the model is fitted and transforms."
+        },
+        {
+          "name": "sparse_output",
+          "type": "refuse_unless_default",
+          "refuse_if": "truthy",
+          "default": false,
+          "refuse_text": "NotImplementedError: sparse_output=True is not implemented: the NumPy-free layer has no sparse container; the dense one-hot is returned. Refused by name rather than accepted and ignored.",
+          "kind_texts": ["", "", "", "", ""],
+          "stage": "fit",
+          "value": "bool",
+          "doc": "Only False is accepted: the embedding is a dense float64 array."
+        },
+        {
+          "name": "n_jobs",
+          "type": "refuse_unless_default",
+          "refuse_if": "not_none",
+          "default": null,
+          "refuse_text": "NotImplementedError: n_jobs/verbose/warm_start is not implemented: not carried in pass 1. Refused by name rather than accepted and ignored.",
+          "kind_texts": ["", "", "", "", ""],
+          "stage": "fit",
+          "value": "None",
+          "doc": "Only None is accepted."
+        },
+        {
+          "name": "verbose",
+          "type": "refuse_unless_default",
+          "refuse_if": "truthy",
+          "default": 0,
+          "refuse_text": "NotImplementedError: n_jobs/verbose/warm_start is not implemented: not carried in pass 1. Refused by name rather than accepted and ignored.",
+          "kind_texts": ["", "", "", "", ""],
+          "stage": "fit",
+          "value": "int",
+          "doc": "Only 0 is accepted."
+        },
+        {
+          "name": "warm_start",
+          "type": "refuse_unless_default",
+          "refuse_if": "truthy",
+          "default": false,
+          "refuse_text": "NotImplementedError: n_jobs/verbose/warm_start is not implemented: not carried in pass 1. Refused by name rather than accepted and ignored.",
+          "kind_texts": ["", "", "", "", ""],
+          "stage": "fit",
+          "value": "bool",
+          "doc": "Only False is accepted."
+        },
+        {
+          "name": "random_state",
+          "type": "number",
+          "default": null,
+          "none": 0,
+          "pack": {
+            "slot": 13
+          },
+          "kind_texts": [
+            "",
+            "random_state must be None or a nonnegative int (a RandomState object is refused: draws come from the lane's own counter RNG, xtrees/ops.mojo)",
+            "random_state must be None or a nonnegative int (a RandomState object is refused: draws come from the lane's own counter RNG, xtrees/ops.mojo)",
+            "random_state must be None or a nonnegative int (a RandomState object is refused: draws come from the lane's own counter RNG, xtrees/ops.mojo)",
+            ""
+          ],
+          "min": {"value": 0.0, "inclusive": true, "text": "random_state must be None or a nonnegative int (a RandomState object is refused: draws come from the lane's own counter RNG, xtrees/ops.mojo)"},
+          "note": "bindings/trees_meta_validate_unpack.mojo `meta_seed` (the embedding's `_seed`): None 0, a non-negative int, a bool / float / str refused",
+          "stage": "fit",
+          "value": "int|None",
+          "doc": "Seed for the random targets and the trees; None means seed 0."
+        },
+        {
+          "name": "numeric_mode",
+          "type": "mode",
+          "default": null,
+          "kind_texts": [
+            "ValueError: numeric_mode must be fast, identical or None",
+            "ValueError: numeric_mode must be fast, identical or None",
+            "ValueError: numeric_mode must be fast, identical or None",
+            "",
+            ""
+          ],
+          "enum_text": "ValueError: numeric_mode must be fast, identical or None",
+          "stage": "fit_xy",
+          "value": "str|None",
+          "doc": "Numeric mode for this estimator."
+        },
+        {
+          "name": "n_estimators",
+          "type": "number",
+          "truncate": true,
+          "default": 100,
+          "pack": {
+            "slot": 3
+          },
+          "text_read": "int",
+          "kind_texts": [
+            "",
+            "",
+            "",
+            "ValueError: invalid literal for int() with base 10: {repr}",
+            "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"
+          ],
+          "stage": "fit_x",
+          "value": "int",
+          "doc": "Number of trees."
+        },
+        {
+          "name": "max_depth",
+          "type": "number",
+          "truncate": true,
+          "default": 5,
+          "none": -1,
+          "pack": {
+            "slot": 4
+          },
+          "text_read": "int",
+          "kind_texts": [
+            "",
+            "",
+            "",
+            "ValueError: invalid literal for int() with base 10: {repr}",
+            ""
+          ],
+          "stage": "fit_data",
+          "value": "int|None",
+          "doc": "Maximum depth of each tree."
+        },
+        {
+          "name": "min_samples_split",
+          "type": "number",
+          "truncate": true,
+          "default": 2,
+          "pack": {
+            "slot": 5
+          },
+          "text_read": "int",
+          "kind_texts": [
+            "",
+            "",
+            "",
+            "ValueError: invalid literal for int() with base 10: {repr}",
+            "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"
+          ],
+          "stage": "fit_data",
+          "value": "int",
+          "doc": "Minimum number of rows a node needs before it can be split."
+        },
+        {
+          "name": "min_samples_leaf",
+          "type": "number",
+          "truncate": true,
+          "default": 1,
+          "pack": {
+            "slot": 6
+          },
+          "text_read": "int",
+          "kind_texts": [
+            "",
+            "",
+            "",
+            "ValueError: invalid literal for int() with base 10: {repr}",
+            "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"
+          ],
+          "stage": "fit_data",
+          "value": "int",
+          "doc": "Minimum number of rows in each leaf."
+        },
+        {
+          "name": "min_weight_fraction_leaf",
+          "type": "ignored",
+          "default": 0.0,
+          "kind_texts": ["", "", "", "", ""],
+          "note": "stored, never read (the embedding's forest takes the ExtraTrees default 0.0: `_rte_fit` does not pass it), as Python's",
+          "stage": "fit",
+          "value": "float",
+          "doc": "Stored for scikit-learn compatibility; not used by the fit."
+        },
+        {
+          "name": "max_leaf_nodes",
+          "type": "number",
+          "truncate": true,
+          "default": null,
+          "none": -1,
+          "pack": {
+            "slot": 19
+          },
+          "text_read": "int",
+          "kind_texts": [
+            "",
+            "",
+            "",
+            "ValueError: invalid literal for int() with base 10: {repr}",
+            ""
+          ],
+          "stage": "fit_data",
+          "value": "int|None",
+          "doc": "Grow each tree best-first to at most this many leaves."
+        },
+        {
+          "name": "min_impurity_decrease",
+          "type": "number",
+          "default": 0.0,
+          "pack": {
+            "slot": 10
+          },
+          "text_read": "float",
+          "kind_texts": [
+            "",
+            "",
+            "",
+            "ValueError: could not convert string to float: {repr}",
+            "TypeError: float() argument must be a string or a real number, not 'NoneType'"
+          ],
+          "stage": "fit_data",
+          "value": "float",
+          "doc": "A node is split only if the split decreases impurity by at least this much."
+        }
+      ],
+      "methods": [
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:F32[n]?"], "output": "self", "note": "y is ignored (Python's fit(X, y=None))"},
+        {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F64[n,w]", "note": "lane M-TREES: core/forest_member_run.mojo `_rte_transform` (the door's `rte_transform_run`); w = n_output_features_, the member's OUTPUTS"},
+        {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]", "y:F32[n]?"], "output": "F64[n,w]", "c_pending": "NotImplementedError: mojolearn core C API: RandomTreesEmbedding.fit_transform is not served yet (its width, the total leaf count, is known only after the fit, so its output cannot be sized before the call: owed, a FIT whose output is a RESULT the core sizes; call fit, then transform)", "note": "the member serves a FIT with fit_output TRANSFORM (core/forest_member_run.mojo `_rte_fit`) for a caller that sized dst"},
+        {"name": "apply", "op": "PREDICT", "query": 76, "inputs": ["X:F32[n,d]"], "output": "I32[n,t]", "note": "lane M-TREES: core/forest_member_run.mojo `_rte_apply` (XT_APPLY: the door's rte branch of bindings/trees_public_auxiliary_door.mojo)"}
+      ],
+      "attributes": [
+        {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen in `fit`."},
+        {"name": "n_trees_", "block": "SCALARS", "at": 1, "as": "I64", "shape": "scalar", "dtype": "F64", "doc": "Number of trees."},
+        {"name": "n_output_features_", "block": "FAMILY+19", "at": 0, "as": "I64", "shape": "scalar", "dtype": "F64", "doc": "Width of the embedding: the total number of leaves."},
+        {"name": "forest_", "c_pending": "AttributeError: mojolearn core C API: forest_ is not served yet (a fitted ExtraTreesRegressor object; owed: an estimator-valued attribute handing out a state handle of the embedding's forest, C_LIBRARY_PASS3_SPEC.md 3.3)", "shape": "scalar", "dtype": "F64", "doc": "The fitted forest."}
+      ]
+    },
+    {
+      "name": "HostForest",
+      "kind": 2,
+      "role": "regressor",
+      "python": "bindings/mojolearn/_forest_host.py",
+      "doc": "A saved random forest or extra-trees model that predicts on the CPU.",
+      "c_pending": "NotImplementedError: mojolearn core C API: HostForest is not served by name yet (an import constructor: owed, `HostForest.from_file` as lane S1's mojolearn_model_load of a mojolearn-randomforest-1 / -extratrees-1 (and -parallel-groves-1) archive into the forest member's predict-only kinds 2 / 3, NEW words core/forest_member_run.mojo `fm_saved_words`; the arrays constructor as mojolearn_member_new + mojolearn_member_import of the six forest blocks; model_sha256 needs a text output form for methods; n_trees, inference_engine, estimator, device as attributes of the loaded state)",
+      "note": "lane M-TREES: the forest member already holds a HostForest state (kinds 2 / 3, predict-only, its saved arrays imported, core/forest_member_run.mojo module note); what is owed is the import constructor of the C API (lane S1 SAVE-LOAD's load bodies, W1's wiring). Family: 14 for a random-forest file, 15 for an extra-trees file (bindings/mojolearn/_forest_host.py `_mojolearn_member`); listed in this EXTRA_TREES file as the one new tree schema file of the row.",
+      "signature": ["*", "estimator", "offsets", "colid", "quesval", "left_child", "leaves", "n_features", "n_trees", "num_outputs", "classes", "device", "inference_engine"],
+      "words": 1,
+      "fixed": {"0": 2.0},
+      "params": [
+        {"name": "estimator", "type": "ignored", "required": true, "default": null, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "str", "doc": "Name of the estimator class that saved the model."},
+        {"name": "offsets", "type": "ignored", "required": true, "default": null, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "array", "doc": "Tree offsets, int32."},
+        {"name": "colid", "type": "ignored", "required": true, "default": null, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "array", "doc": "Split feature of each node, int32."},
+        {"name": "quesval", "type": "ignored", "required": true, "default": null, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "array", "doc": "Split threshold of each node, float32."},
+        {"name": "left_child", "type": "ignored", "required": true, "default": null, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "array", "doc": "Left child of each node, int32."},
+        {"name": "leaves", "type": "ignored", "required": true, "default": null, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "array", "doc": "Leaf values, float32."},
+        {"name": "n_features", "type": "ignored", "required": true, "default": null, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "int", "doc": "Number of features."},
+        {"name": "n_trees", "type": "ignored", "required": true, "default": null, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "int", "doc": "Number of trees."},
+        {"name": "num_outputs", "type": "ignored", "required": true, "default": null, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "int", "doc": "Outputs per leaf."},
+        {"name": "classes", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "array|None", "doc": "Class labels (classifiers only)."},
+        {"name": "device", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "str|None", "doc": "The device recorded in the file."},
+        {"name": "inference_engine", "type": "ignored", "default": "sequential", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "str", "doc": "'sequential' or 'parallel_groves'."}
+      ],
+      "methods": [
+        {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "F32[n]"}
+      ],
+      "attributes": [
+        {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features the model expects."}
+      ]
+    },
+    {
+      "name": "ImportedTreeModel",
+      "kind": 5,
+      "role": "regressor",
+      "python": "bindings/mojolearn/_trees_import.py",
+      "doc": "A tree ensemble trained by XGBoost or LightGBM, predicted by mojolearn.",
+      "c_pending": "NotImplementedError: mojolearn core C API: ImportedTreeModel is not served yet (an import constructor from model text: owed, a member over the x_trees glue entry's XT_IMPORT_LOAD / XT_IMPORT_TEXTS / XT_IMPORT_PREDICT (bindings/trees_import_door.mojo `_construct` :74, `_predict` :312) whose NEW takes the model text as a lent byte buffer (no text value is packed into NEW words today), its predict keywords (output_margin, pred_leaf, iteration_range, raw_score, start_iteration, num_iteration, missing, pred_contribs, pred_interactions, approx_contribs, pred_contrib, validate_features, strict_shape) as call options and its text attributes (format_, objective_, feature_names))",
+      "note": "lane M-TREES: the XGBoost JSON and LightGBM text readers are core already (the glue entry's import operations); the member and its C form are owed (see c_pending).",
+      "signature": ["model_file", "*", "model_str", "format", "numeric_mode", "device"],
+      "words": 1,
+      "fixed": {"0": 5.0},
+      "params": [
+        {"name": "model_file", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "str|None", "doc": "Path of the saved model."},
+        {"name": "model_str", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "str|None", "doc": "The model's text."},
+        {"name": "format", "type": "ignored", "default": "auto", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "str", "doc": "'auto', 'xgboost' or 'lightgbm'."},
+        {"name": "numeric_mode", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "str|None", "doc": "Numeric mode for this estimator."},
+        {"name": "device", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "str|None", "doc": "Where predictions run."}
+      ],
+      "methods": [
+        {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "F32[n]"}
+      ],
+      "attributes": [
+        {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features the model reads."}
+      ]
+    }
+  ],
+  "stages": "RandomTreesEmbedding: device at construct; fit (before X: `_rte_validate`): sparse_output, n_jobs, verbose, warm_start, random_state; fit_x: n_estimators (the door's int() of it before the forest is built); fit_data: the forest's configuration conversions (max_depth, min_samples_split, min_samples_leaf, max_leaf_nodes, min_impurity_decrease), raised after the finite test of X. HostForest, ImportedTreeModel: c_pending."
+}
