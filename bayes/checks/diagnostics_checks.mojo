@@ -11,6 +11,9 @@ the TestSuite entry is checks/native_tests/bayes_check.mojo. Hand-worked values,
     ESS             independent draws (the check's own LCG): bulk ESS within (0.6, 1.4) of the draws; an AR(1)
                     chain with coefficient 0.9: mean ESS below a fifth of the draws (the theory: (1 - 0.9)/(1 + 0.9))
     MCSE            mean = sd / sqrt(ESS mean), as defined
+    ESS prob        (ArviZ 1.3's `prob`) tail with none is the (1 - 0.89, 0.89) pair; one p is sorted (p, 1 - p), so
+                    p and 1 - p give the same words; quantile with none is 0.89; z_scale is bulk; out-of-range,
+                    misplaced and missing probs refuse
     device column   (GPU builds) every diagnostic and the summary of a (4, 64, 5) array: the device words equal
                     the host words, bit for bit
 """
@@ -21,8 +24,9 @@ from core.d64_words import dw, dv
 from bayes.common import U64P
 from bayes.diagnostics import (
     diag_stride, diag_run, rhat_method, ess_method, mcse_method, quantile_sorted, sort_keys, z_scale, split_chains,
-    RHAT_IDENTITY, RHAT_SPLIT, RHAT_RANK, ESS_BULK, ESS_MEAN, ESS_TAIL, MCSE_MEAN, DIAG_RHAT, DIAG_ESS, DIAG_MCSE,
-    DIAG_SUMMARY, SUM_COUNT,
+    RHAT_IDENTITY, RHAT_SPLIT, RHAT_RANK, ESS_BULK, ESS_MEAN, ESS_TAIL, ESS_QUANTILE, ESS_LOCAL, ESS_Z_SCALE,
+    ESS_PROB_NONE, ESS_PROB_ONE, ESS_PROB_PAIR, ESS_CI_LOW, ESS_CI_HIGH, MCSE_MEAN, DIAG_RHAT, DIAG_ESS, DIAG_MCSE,
+    DIAG_SUMMARY, SUM_COUNT, ess_prob_words,
 )
 from bayes.diag_device import diag_run_device
 
@@ -112,10 +116,11 @@ def check_ess() raises:
     for i in range(m * n):
         iid[i] = rng.unit()
     var xi = _Ws(iid, m, n)
-    var bulk = dv(ess_method(xi.p(), m, n, ESS_BULK, False))
+    var bulk = dv(ess_method(xi.p(), m, n, ESS_BULK, False, UInt64(0), UInt64(0)))
     require(bulk > 0.6 * Float64(m * n) and bulk < 1.4 * Float64(m * n), "ess bulk of independent draws: "
             + String(bulk))
-    var tail = dv(ess_method(xi.p(), m, n, ESS_TAIL, False))
+    require(ess_method(xi.p(), m, n, ESS_Z_SCALE, False, UInt64(0), UInt64(0)) == dw(bulk), "ess z_scale is bulk")
+    var tail = dv(ess_method(xi.p(), m, n, ESS_TAIL, False, ESS_CI_LOW, ESS_CI_HIGH))
     require(tail > 0.5 * Float64(m * n), "ess tail of independent draws: " + String(tail))
     require(dv(rhat_method(xi.p(), m, n, RHAT_RANK)) < 1.01, "rhat of independent draws")
     var ar = List[Float64](length=m * n, fill=0.0)
@@ -125,7 +130,7 @@ def check_ess() raises:
             prev = 0.9 * prev + (rng.unit() - 0.5)
             ar[c * n + i] = prev
     var xa = _Ws(ar, m, n)
-    var mean_ess = dv(ess_method(xa.p(), m, n, ESS_MEAN, False))
+    var mean_ess = dv(ess_method(xa.p(), m, n, ESS_MEAN, False, UInt64(0), UInt64(0)))
     require(mean_ess < Float64(m * n) / 5.0, "ess of an AR(1) chain: " + String(mean_ess))
     var sd = 0.0
     var mu = 0.0
@@ -139,13 +144,59 @@ def check_ess() raises:
             "mcse mean = sd / sqrt(ess mean)")
 
 
+def _refuses(method: Int, given: Int, a: Float64, b: Float64, what: String) raises:
+    var refused = False
+    try:
+        _ = ess_prob_words(method, given, a, b)
+    except:
+        refused = True
+    require(refused, "ess prob refuses " + what)
+
+
+def check_ess_prob() raises:
+    """`ess_prob_words`, ArviZ 1.3's reading of `prob` (bayes/diagnostics.mojo docstring)."""
+    var d = ess_prob_words(ESS_TAIL, ESS_PROB_NONE, 0.0, 0.0)
+    require(d[0] == ESS_CI_LOW and d[1] == ESS_CI_HIGH, "tail default: (1 - 0.89, 0.89)")
+    require(dv(d[1]) == 0.89 and dv(d[0]) == 1.0 - 0.89, "tail default words are 0.89 and 1 - 0.89")
+    var a = ess_prob_words(ESS_TAIL, ESS_PROB_ONE, 0.89, 0.0)
+    require(a[0] == d[0] and a[1] == d[1], "tail prob 0.89 is the default")
+    var p = ess_prob_words(ESS_TAIL, ESS_PROB_ONE, 0.05, 0.0)
+    require(dv(p[0]) == 0.05 and dv(p[1]) == 1.0 - 0.05, "tail prob 0.05 sorted (0.05, 0.95)")
+    var p2 = ess_prob_words(ESS_TAIL, ESS_PROB_ONE, 1.0 - 0.05, 0.0)
+    require(dv(p2[0]) == 1.0 - (1.0 - 0.05) and dv(p2[1]) == 1.0 - 0.05, "tail prob 0.95 sorted (1 - 0.95, 0.95)")
+    var pair = ess_prob_words(ESS_TAIL, ESS_PROB_PAIR, 0.3, 0.2)
+    require(dv(pair[0]) == 0.3 and dv(pair[1]) == 0.2, "a tail pair is used as given")
+    var q = ess_prob_words(ESS_QUANTILE, ESS_PROB_NONE, 0.0, 0.0)
+    require(q[0] == ESS_CI_HIGH, "quantile default 0.89")
+    var loc = ess_prob_words(ESS_LOCAL, ESS_PROB_PAIR, 0.0, 0.5)
+    require(dv(loc[0]) == 0.0 and dv(loc[1]) == 0.5, "local pair, its lower bound may be 0")
+    var none = ess_prob_words(ESS_BULK, ESS_PROB_NONE, 0.0, 0.0)
+    require(none[0] == UInt64(0) and none[1] == UInt64(0), "bulk reads no prob")
+    _refuses(ESS_TAIL, ESS_PROB_ONE, 0.0, 0.0, "tail p = 0")
+    _refuses(ESS_TAIL, ESS_PROB_ONE, 1.5, 0.0, "tail p > 1")
+    _refuses(ESS_TAIL, ESS_PROB_ONE, bitcast[DType.float64](UInt64(0x7FF8000000000000)), 0.0, "tail p NaN")
+    _refuses(ESS_TAIL, ESS_PROB_PAIR, -0.1, 0.5, "tail pair low < 0")
+    _refuses(ESS_TAIL, ESS_PROB_PAIR, 0.1, 0.0, "tail pair high = 0")
+    _refuses(ESS_QUANTILE, ESS_PROB_PAIR, 0.1, 0.5, "quantile pair")
+    _refuses(ESS_LOCAL, ESS_PROB_NONE, 0.0, 0.0, "local without prob")
+    _refuses(ESS_LOCAL, ESS_PROB_ONE, 0.5, 0.0, "local with one number")
+    _refuses(ESS_BULK, ESS_PROB_ONE, 0.5, 0.0, "bulk with a prob")
+
+
 def _same(which: Int, method: Int, relative: Bool, addr: Int, m: Int, n: Int, k: Int, what: String) raises:
-    """The device column's words equal the host column's, every parameter."""
+    """The device column's words equal the host column's, every parameter (an ESS method reads its default
+    prob words, or the local pair (0.25, 0.75))."""
     var width = SUM_COUNT if which < 0 else 1
     var host = List[UInt64](length=k * width, fill=UInt64(0))
     var dev = List[UInt64](length=k * width, fill=UInt64(1))
-    diag_run(which, method, relative, addr, m, n, k, Int(host.unsafe_ptr()))
-    diag_run_device(which, method, relative, addr, m, n, k, Int(dev.unsafe_ptr()))
+    var q_low = UInt64(0)
+    var q_high = UInt64(0)
+    if which == DIAG_ESS:
+        var probs = ess_prob_words(method, ESS_PROB_PAIR if method == ESS_LOCAL else ESS_PROB_NONE, 0.25, 0.75)
+        q_low = probs[0]
+        q_high = probs[1]
+    diag_run(which, method, relative, q_low, q_high, addr, m, n, k, Int(host.unsafe_ptr()))
+    diag_run_device(which, method, relative, q_low, q_high, addr, m, n, k, Int(dev.unsafe_ptr()))
     for i in range(k * width):
         require(dev[i] == host[i], what + ": device vs host word " + String(i))
 
@@ -163,7 +214,7 @@ def check_device_column() raises:
         var addr = Int(v.unsafe_ptr())
         for method in range(5):  # small-loop(the R-hat methods)
             _same(DIAG_RHAT, method, False, addr, m, n, k, "rhat " + String(method))
-        for method in range(6):  # small-loop(the ESS methods)
+        for method in range(11):  # small-loop(the ESS methods, ESS_BULK .. ESS_MAD)
             _same(DIAG_ESS, method, method == 2, addr, m, n, k, "ess " + String(method))
         for method in range(2):  # small-loop(the MCSE methods)
             _same(DIAG_MCSE, method, False, addr, m, n, k, "mcse " + String(method))
@@ -175,5 +226,6 @@ def run_checks() raises:
     check_rhat()
     check_quantile_sort_and_ranks()
     check_ess()
+    check_ess_prob()
     check_device_column()
     print("bayes diagnostics: all checks passed")

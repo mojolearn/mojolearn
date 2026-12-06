@@ -25,11 +25,16 @@ A parameter's draws are a (chains m, draws n) block, chain-major. The pieces, af
     quantile(x,q)  NumPy's linear rule on the sorted values; median = quantile 0.5
   R-hat methods: rank = max(rhat(z_scale(split x)), rhat(z_scale(|split x - median|))); split = rhat(split x);
     folded = rhat(z_scale(|split x - median|)); z_scale = rhat(z_scale(split x)); identity = rhat(x)
-  ESS methods: bulk = ess(z_scale(split x)); tail = min over q in {0.05, 0.95} of ess(split(x <= quantile(x, q)))
-    (the summary's ess_tail: q in {1 - 0.89, 0.89}, arviz_stats.summary's ci_prob);
-    mean = ess(split x); sd = ess(split (x - mean x)^2); median = ess(split(x <= median(x)));
-    identity = ess(x). relative=True divides by the draws of the array the ESS was formed on. An array whose
-    max - min is below 1e-15 (numpy's float64 resolution) has ESS = its size (relative: 1), as ArviZ returns.
+  ESS methods: bulk = z_scale = ess(z_scale(split x)); tail = min over q in {q_low, q_high} of
+    ess(split(x <= quantile(x, q))) (low first on a tie); quantile = ess(split(x <= quantile(x, q_low)));
+    local = ess(split(quantile(x, q_low) <= x <= quantile(x, q_high))); folded = ess(z_scale(|split x - median|));
+    mad = ess(z_scale(split(|x - median x| <= median |x - median x|))); mean = ess(split x);
+    sd = ess(split (x - mean x)^2); median = ess(split(x <= median(x))); identity = ess(x).
+    `prob` (ArviZ 1.3's `ess(..., prob=)`, `ess_prob_words`): the q_low / q_high words, resolved and checked once per
+    call. tail: none -> ArviZ's rcParams stats.ci_prob 0.89 sorted with 1 - 0.89 (the summary's ess_tail too);
+    a number p -> sorted (p, 1 - p); a pair -> as given. quantile: none -> 0.89; a number. local: a pair.
+    relative=True divides by the draws of the array the ESS was formed on. An array whose max - min is below 1e-15
+    (numpy's float64 resolution) has ESS = its size (relative: 1), as ArviZ returns.
   MCSE: mean = sd(x) / sqrt(ess mean); sd = sqrt(((mean c^4 - E2^2) / ess sd) / E2 / 4), c = x - mean x, E2 = mean
     c^2 (ArviZ 1.x arviz_stats `_mcse_sd`, the form of the posterior R package).
 
@@ -54,7 +59,7 @@ now exp((E - 1) log(1 - 1/E)) instead of the portable pow, (b) a NaN answer, now
 Module state: none.
 """
 from core.d64_words import (
-    D64, D64_ZERO, D64_ONE, D64_NAN, D64_HALF, D64_TWO, dadd, dsub, dmul, ddiv, dsqrt, dlog, disnan, dlt, dle,
+    D64, D64_ZERO, D64_ONE, D64_NAN, D64_HALF, D64_TWO, dw, dadd, dsub, dmul, ddiv, dsqrt, dlog, disnan, dlt, dle,
     dgt, dge, dabs, dcanon, dfrom_int, dto_int,
 )
 from core.soft_f64 import SF64_SIGN
@@ -81,6 +86,16 @@ comptime ESS_MEAN = 2
 comptime ESS_SD = 3
 comptime ESS_MEDIAN = 4
 comptime ESS_IDENTITY = 5
+comptime ESS_QUANTILE = 6
+comptime ESS_LOCAL = 7
+comptime ESS_Z_SCALE = 8
+comptime ESS_FOLDED = 9
+comptime ESS_MAD = 10
+
+#: how `prob` was given (the adapter's reading of the language value): none, one number, a pair
+comptime ESS_PROB_NONE = 0
+comptime ESS_PROB_ONE = 1
+comptime ESS_PROB_PAIR = 2
 
 comptime MCSE_MEAN = 0
 comptime MCSE_SD = 1
@@ -100,12 +115,14 @@ comptime _LN10 = UInt64(0x40026BB1BBB55516)    # 2.302585092994046
 comptime _NEG_ONE = UInt64(0xBFF0000000000000)  # -1.0
 comptime _Q375 = UInt64(0x3FD8000000000000)    # 0.375
 comptime _Q25 = UInt64(0x3FD0000000000000)     # 0.25
-comptime _Q05 = UInt64(0x3FA999999999999A)     # 0.05
-comptime _Q95 = UInt64(0x3FEE666666666666)     # 0.95
 #: the summary's tail quantiles: arviz_stats.summary calls ess(method="tail") with no prob, which takes
 #: rcParams["stats.ci_prob"] = 0.89, and `_ess_tail` sorts (0.89, 1 - 0.89): 1 - 0.89 is 0.10999999999999999
 comptime _Q89 = UInt64(0x3FEC7AE147AE147B)     # 0.89
 comptime _Q11 = UInt64(0x3FBC28F5C28F5C28)     # 1 - 0.89 in float64
+#: ArviZ 1.3's tail default (rcParams stats.ci_prob 0.89 and 1 - 0.89), the words `ess_prob_words` resolves `prob`
+#: None to; the summary's ess_tail column uses the same pair
+comptime ESS_CI_LOW = _Q11
+comptime ESS_CI_HIGH = _Q89
 comptime _RESOLUTION = UInt64(0x3CD203AF9EE75616)  # 1e-15, numpy.finfo(float64).resolution
 comptime _Q4 = UInt64(0x4010000000000000)      # 4.0
 
@@ -261,6 +278,15 @@ def indicator(src: U64P, count: Int, s: U64P, q: D64, dst: U64P):
     var cut = quantile_sorted(s, count, q)
     for i in range(count):
         dst[i] = D64_ONE if dle(src[i], cut) else D64_ZERO
+
+
+def between(src: U64P, count: Int, s: U64P, q_low: D64, q_high: D64, dst: U64P):
+    """quantile(x, q_low) <= x <= quantile(x, q_high) as 1.0 or 0.0 (ArviZ's `_ess_local`), one sort for both."""
+    sort_keys(src, count, s)
+    var lo = quantile_sorted(s, count, q_low)
+    var hi = quantile_sorted(s, count, q_high)
+    for i in range(count):
+        dst[i] = D64_ONE if dle(lo, src[i]) and dle(src[i], hi) else D64_ZERO
 
 
 # ================================================================ R-hat and ESS of one (m, n) series
@@ -441,15 +467,84 @@ def _ess_tail(ws: U64P, m: Int, n: Int, q_low: D64, q_high: D64, relative: Bool)
     return _min(_ess_quantile(ws, m, n, q_low, relative), _ess_quantile(ws, m, n, q_high, relative))
 
 
-def ess_method(ws: U64P, m: Int, n: Int, method: Int, relative: Bool) -> D64:
+def _ess_local(ws: U64P, m: Int, n: Int, q_low: D64, q_high: D64, relative: Bool) -> D64:
+    """ess(split(quantile(x, q_low) <= x <= quantile(x, q_high))): the indicator of X into A, its split into B."""
     var big = m * n
     var a = ws + big
+    var b = ws + 2 * big
+    between(ws, big, ws + 3 * big, q_low, q_high, a)
+    split_chains(a, m, n, b)
+    return ess_of(b, 2 * m, n // 2, ws + 4 * big, ws + 4 * big + 2 * m, relative)
+
+
+def _prob_ok(p: Float64, allow_0: Bool) -> Bool:
+    """ArviZ's `validate_prob` (false for NaN)."""
+    if allow_0:
+        return 1.0 >= p and p >= 0.0
+    return 1.0 >= p and p > 0.0
+
+
+def _prob_check(p: Float64, allow_0: Bool) raises:
+    if not _prob_ok(p, allow_0):
+        raise Error("ValueError: mojolearn.bayes.ess: the value of prob should be in the interval "
+                    + (String("[0, 1]") if allow_0 else String("(0, 1]")) + " but got " + String(p))
+
+
+def ess_prob_words(method: Int, given: Int, a: Float64, b: Float64) raises -> Tuple[D64, D64]:
+    """`prob` of `ess` checked and resolved to the (q_low, q_high) words `ess_method` reads, once per call, as
+    ArviZ 1.3 (arviz_stats 1.3.3, the latest release) reads it for dict / Dataset input: `given` ESS_PROB_NONE,
+    ESS_PROB_ONE (a) or ESS_PROB_PAIR (a, b). tail: none -> (1 - 0.89, 0.89) (rcParams stats.ci_prob); one p in
+    (0, 1] -> sorted (p, 1 - p); a pair (low in [0, 1], high in (0, 1]) as given. quantile: none -> 0.89; one p in
+    (0, 1]; a pair is refused. local: a pair only. Every other method refuses a prob (ArviZ: an unexpected keyword).
+    The answer words of a method that reads none are zero."""
+    if method == ESS_TAIL:
+        if given == ESS_PROB_NONE:
+            return (ESS_CI_LOW, ESS_CI_HIGH)
+        if given == ESS_PROB_ONE:
+            _prob_check(a, False)
+            var other = 1.0 - a
+            if other < a:  # Python's sorted((p, 1 - p)), stable on a tie
+                return (dw(other), dw(a))
+            return (dw(a), dw(other))
+        _prob_check(a, True)
+        _prob_check(b, False)
+        return (dw(a), dw(b))
+    if method == ESS_QUANTILE:
+        if given == ESS_PROB_PAIR:
+            raise Error("TypeError: mojolearn.bayes.ess: method='quantile' takes prob as one number, not a pair")
+        if given == ESS_PROB_NONE:
+            return (ESS_CI_HIGH, ESS_CI_HIGH)
+        _prob_check(a, False)
+        return (dw(a), dw(a))
+    if method == ESS_LOCAL:
+        if given != ESS_PROB_PAIR:
+            raise Error("TypeError: mojolearn.bayes.ess: method='local' needs prob as a pair (lower, upper) of "
+                        + "probabilities")
+        _prob_check(a, True)
+        _prob_check(b, False)
+        return (dw(a), dw(b))
+    if given != ESS_PROB_NONE:
+        raise Error("TypeError: mojolearn.bayes.ess: prob is read only by method='tail', 'quantile' or 'local'")
+    return (D64_ZERO, D64_ZERO)
+
+
+def ess_method(ws: U64P, m: Int, n: Int, method: Int, relative: Bool, q_low: D64, q_high: D64) -> D64:
+    """One ESS method of the workspace's series; `q_low` / `q_high` are `ess_prob_words`' answer (read by tail,
+    quantile and local only)."""
+    var big = m * n
+    var a = ws + big
+    var b = ws + 2 * big
+    var s = ws + 3 * big
     var means = ws + 4 * big
     var rho = ws + 4 * big + 2 * m
     if method == ESS_IDENTITY:
         return ess_of(ws, m, n, means, rho, relative)
     if method == ESS_TAIL:
-        return _ess_tail(ws, m, n, _Q05, _Q95, relative)
+        return _ess_tail(ws, m, n, q_low, q_high, relative)
+    if method == ESS_QUANTILE:
+        return _ess_quantile(ws, m, n, q_low, relative)
+    if method == ESS_LOCAL:
+        return _ess_local(ws, m, n, q_low, q_high, relative)
     if method == ESS_MEDIAN:
         return _ess_quantile(ws, m, n, D64_HALF, relative)
     if method == ESS_SD:
@@ -457,10 +552,21 @@ def ess_method(ws: U64P, m: Int, n: Int, method: Int, relative: Bool) -> D64:
         return _ess_split(ws, m, n, relative)
     var half = n // 2
     var m2 = 2 * m
+    if method == ESS_MAD:
+        # ArviZ's `_ess_mad`: |x - median x| <= its median, over all draws, then z_scale(split(.))
+        fold_abs(ws, big, s, a)
+        indicator(a, big, s, D64_HALF, a)
+        split_chains(a, m, n, b)
+        z_scale(b, m2 * half, s, b)
+        return ess_of(b, m2, half, means, rho, relative)
     split_chains(ws, m, n, a)
-    if method == ESS_BULK:
-        z_scale(a, m2 * half, ws + 3 * big, a)
+    if method == ESS_BULK or method == ESS_Z_SCALE:  # ArviZ's `_ess_z_scale` is `_ess_bulk`'s computation
+        z_scale(a, m2 * half, s, a)
         return ess_of(a, m2, half, means, rho, relative)
+    if method == ESS_FOLDED:
+        fold_abs(a, m2 * half, s, b)
+        z_scale(b, m2 * half, s, b)
+        return ess_of(b, m2, half, means, rho, relative)
     return ess_of(a, m2, half, means, rho, relative)  # ESS_MEAN
 
 
@@ -491,7 +597,7 @@ def _sd_all(ws: U64P, m: Int, n: Int) -> D64:
 
 def mcse_method(ws: U64P, m: Int, n: Int, method: Int) -> D64:
     if method == MCSE_MEAN:
-        return ddiv(_sd_all(ws, m, n), dsqrt(ess_method(ws, m, n, ESS_MEAN, False)))
+        return ddiv(_sd_all(ws, m, n), dsqrt(ess_method(ws, m, n, ESS_MEAN, False, D64_ZERO, D64_ZERO)))
     # ArviZ 1.x `_mcse_sd`: c = x - mean x; E2 = mean c^2, E4 = mean c^4; sqrt(((E4 - E2^2) / ess(split c^2)) / E2 / 4)
     var big = m * n
     var a = ws + big
@@ -509,11 +615,11 @@ def mcse_method(ws: U64P, m: Int, n: Int, method: Int) -> D64:
     return dsqrt(ddiv(ddiv(varvar, e2), _Q4))
 
 
-def diag_one(ws: U64P, m: Int, n: Int, which: Int, method: Int, relative: Bool) -> D64:
+def diag_one(ws: U64P, m: Int, n: Int, which: Int, method: Int, relative: Bool, q_low: D64, q_high: D64) -> D64:
     if which == DIAG_RHAT:
         return rhat_method(ws, m, n, method)
     if which == DIAG_ESS:
-        return ess_method(ws, m, n, method, relative)
+        return ess_method(ws, m, n, method, relative, q_low, q_high)
     return mcse_method(ws, m, n, method)
 
 
@@ -527,10 +633,10 @@ def summary_one(ws: U64P, m: Int, n: Int, dst: U64P):
     dst[SUM_SD] = dcanon(_sd_all(ws, m, n))
     dst[SUM_MCSE_MEAN] = dcanon(mcse_method(ws, m, n, MCSE_MEAN))
     dst[SUM_MCSE_SD] = dcanon(mcse_method(ws, m, n, MCSE_SD))
-    dst[SUM_ESS_BULK] = dcanon(ess_method(ws, m, n, ESS_BULK, False))
-    # arviz_stats 1.3.3 summary's ess_tail is the tail ESS at its rcParams ci_prob 0.89 (quantiles 0.11 and 0.89), not
-    # ess(method='tail')'s 0.05 / 0.95 (the array interface's prob the bayes.ess fixtures pin): it was the latter here
-    dst[SUM_ESS_TAIL] = dcanon(_ess_tail(ws, m, n, _Q11, _Q89, False))
+    dst[SUM_ESS_BULK] = dcanon(ess_method(ws, m, n, ESS_BULK, False, D64_ZERO, D64_ZERO))
+    # arviz_stats 1.3.3 summary's ess_tail is the tail ESS at its rcParams ci_prob 0.89 (quantiles 0.11 and 0.89):
+    # ess(method='tail')'s default since lane numfix (2026-12-05), which made `prob` a parameter of `ess`
+    dst[SUM_ESS_TAIL] = dcanon(_ess_tail(ws, m, n, ESS_CI_LOW, ESS_CI_HIGH, False))
     dst[SUM_RHAT] = dcanon(rhat_method(ws, m, n, RHAT_RANK))
 
 
@@ -539,7 +645,7 @@ def summary_one(ws: U64P, m: Int, n: Int, dst: U64P):
 
 @always_inline
 def diag_series(src: U64P, m: Int, n: Int, k: Int, j: Int, ws: U64P, which: Int, method: Int, relative: Bool,
-                dst: U64P):
+                q_low: D64, q_high: D64, dst: U64P):
     """Parameter j of a C-order (m, n, k) float64 array `src` (as words): its draws gathered into the workspace's X,
     then one diagnostic into dst[j], or with `which` = DIAG_SUMMARY the SUM_COUNT columns into dst[j SUM_COUNT ..].
     The host loop and the device kernel call this, nothing else."""
@@ -548,10 +654,11 @@ def diag_series(src: U64P, m: Int, n: Int, k: Int, j: Int, ws: U64P, which: Int,
     if which < 0:
         summary_one(ws, m, n, dst + j * SUM_COUNT)
     else:
-        dst[j] = dcanon(diag_one(ws, m, n, which, method, relative))
+        dst[j] = dcanon(diag_one(ws, m, n, which, method, relative, q_low, q_high))
 
 
-def diag_run(which: Int, method: Int, relative: Bool, addr: Int, m: Int, n: Int, k: Int, dst: Int):
+def diag_run(which: Int, method: Int, relative: Bool, q_low: D64, q_high: D64, addr: Int, m: Int, n: Int, k: Int,
+             dst: Int):
     """The host column: one diagnostic of every parameter of a C-order (m, n, k) float64 array at `addr`, answers
     at `dst` (k words; SUM_COUNT words per parameter, parameter-major, for the summary). One host task per block of
     parameters, each with its own workspace."""
@@ -561,12 +668,12 @@ def diag_run(which: Int, method: Int, relative: Bool, addr: Int, m: Int, n: Int,
     var chunk = host_predict_chunk(k, units)
     var stride = diag_stride(m, n)
 
-    def task(unit: Int) {imm which, imm method, imm relative, imm addr, imm m, imm n, imm k, imm dst, imm chunk,
-                         imm stride}:
+    def task(unit: Int) {imm which, imm method, imm relative, imm q_low, imm q_high, imm addr, imm m, imm n, imm k,
+                         imm dst, imm chunk, imm stride}:
         var ws = List[UInt64](length=stride, fill=UInt64(0))
         var w = ws.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
         for j in range(unit * chunk, min((unit + 1) * chunk, k)):  # this task's parameters
-            diag_series(u64p(addr), m, n, k, j, w, which, method, relative, u64p(dst))
+            diag_series(u64p(addr), m, n, k, j, w, which, method, relative, q_low, q_high, u64p(dst))
         _ = len(ws)
 
     host_parallelize(task, units)

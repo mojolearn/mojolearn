@@ -45,12 +45,13 @@ def test_methods_and_refusals():
     a = (np.arange(2 * 12, dtype=np.float64).reshape(2, 12) * 0.61) % 1.0
     for method in ("rank", "split", "folded", "z_scale", "identity"):
         assert isinstance(bayes.rhat(a, method=method), float)
-    for method in ("bulk", "tail", "mean", "sd", "median", "identity"):
+    for method in ("bulk", "tail", "quantile", "mean", "sd", "median", "mad", "z_scale", "folded", "identity"):
         assert isinstance(bayes.ess(a, method=method), float)
+    assert isinstance(bayes.ess(a, method="local", prob=(0.25, 0.75)), float)
     for method in ("mean", "sd"):
         assert isinstance(bayes.mcse(a, method=method), float)
     with pytest.raises(ValueError, match="method"):
-        bayes.ess(a, method="local")
+        bayes.ess(a, method="nope")
     with pytest.raises(ValueError, match="4 draws"):
         bayes.rhat(a[:, :3])
     with pytest.raises(ValueError, match="chain, draw"):
@@ -63,3 +64,40 @@ def test_methods_and_refusals():
         np.float64(bayes.mcse(a, method="sd")).tobytes()
     with pytest.raises(ValueError, match="var_names"):
         bayes.rhat({"a": a}, var_names=["b"])
+
+
+def _bits(v):
+    return np.float64(v).tobytes()
+
+
+def test_ess_prob():
+    """`prob` as ArviZ 1.3 reads it (arviz_stats 1.3.3: `ess(..., prob=)`; None takes rcParams stats.ci_prob 0.89)."""
+    a = (np.arange(4 * 40, dtype=np.float64).reshape(4, 40) * 0.61) % 1.0
+    default = bayes.ess(a, method="tail")
+    # tail: one p means the quantiles sorted (p, 1 - p); None means 0.89, the summary's ess_tail
+    assert _bits(default) == _bits(bayes.ess(a, method="tail", prob=0.89))
+    assert _bits(default) == _bits(bayes.ess(a, method="tail", prob=(1 - 0.89, 0.89)))
+    assert _bits(default) == _bits(bayes.summary(a)["x"]["ess_tail"])
+    assert _bits(bayes.ess(a, method="tail", prob=0.05)) == _bits(bayes.ess(a, method="tail", prob=(0.05, 1 - 0.05)))
+    assert _bits(bayes.ess(a, method="quantile")) == _bits(bayes.ess(a, method="quantile", prob=0.89))
+    assert _bits(bayes.ess(a, method="z_scale")) == _bits(bayes.ess(a))
+    d = bayes.ess({"a": a, "b": a[::-1]}, method="local", prob=[0.1, 0.9])
+    assert list(d) == ["a", "b"] and isinstance(d["a"], float)
+    with pytest.raises(ValueError, match="interval"):
+        bayes.ess(a, method="tail", prob=0.0)
+    with pytest.raises(ValueError, match="interval"):
+        bayes.ess(a, method="quantile", prob=1.5)
+    with pytest.raises(ValueError, match="interval"):
+        bayes.ess(a, method="local", prob=(-0.1, 0.5))
+    with pytest.raises(ValueError, match="two probabilities"):
+        bayes.ess(a, method="tail", prob=(0.1,))
+    with pytest.raises(TypeError, match="prob"):
+        bayes.ess(a, method="bulk", prob=0.5)
+    with pytest.raises(TypeError, match="pair"):
+        bayes.ess(a, method="local")
+    with pytest.raises(TypeError, match="pair"):
+        bayes.ess(a, method="local", prob=0.5)
+    with pytest.raises(TypeError, match="not a pair"):
+        bayes.ess(a, method="quantile", prob=(0.1, 0.2))
+    with pytest.raises(TypeError, match="number"):
+        bayes.ess(a, method="tail", prob="0.5")

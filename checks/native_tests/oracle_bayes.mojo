@@ -3,8 +3,9 @@
 """The Bayesian convergence diagnostics against their pinned reference fixtures (lane oracle-G1, 2026-12-04).
 
 `bayes.rhat`, `bayes.ess`, `bayes.mcse` and `bayes.summary` each have one file under checks/oracle_fixtures/bayes/
-(written once, offline, by tools/oracle/gen_bayes.py: the float64 transcription of ArviZ 0.12's diagnostics). A case
-gives the C-order (chains, draws, parameters) float64 draws and the method words; this check runs
+(written once, offline, by tools/oracle/gen_bayes.py from ArviZ 1.3 / arviz_stats 1.3.3). A case gives the C-order
+(chains, draws, parameters) float64 draws, the method words and, for ESS, the prob words (PROB_KIND, PROB_A, PROB_B;
+absent: prob=None, the default); this check runs
 bayes/diagnostics.mojo `diag_run` (the host column the door hands an admitted CPU call to) and compares every answer
 with the case's tolerance and reason. The files are independent units across the host cores (`check_cases`).
 
@@ -15,7 +16,9 @@ from checks.native_tests.testsuite_cases import check_cases, require
 from checks.native_tests.oracle_fixture import (
     OracleCase, OracleFile, oracle_read, oracle_index, oracle_check_out, oracle_refused, oracle_answered,
 )
-from bayes.diagnostics import diag_run, DIAG_RHAT, DIAG_ESS, DIAG_MCSE, DIAG_SUMMARY, SUM_COUNT
+from bayes.diagnostics import (
+    diag_run, ess_prob_words, DIAG_RHAT, DIAG_ESS, DIAG_MCSE, DIAG_SUMMARY, SUM_COUNT, ESS_PROB_NONE,
+)
 
 #: One file per public diagnostic.
 comptime BAYES_ORACLE_FILES = 4
@@ -41,8 +44,17 @@ def _run_case(c: OracleCase) raises:
     var x = c.ins[0].wide.copy()
     var per = SUM_COUNT if which == DIAG_SUMMARY else 1
     var got = List[Float64](length=max(k * per, 1), fill=0.0)
+    var method = c.word("METHOD", 0)
     try:
-        diag_run(which, c.word("METHOD", 0), c.word("RELATIVE", 0) != 0, Int(x.unsafe_ptr()), m, n, k,
+        # an ESS case's prob as the door hands it (PROB_KIND, PROB_A, PROB_B; none: the default), resolved by core
+        var q_low = UInt64(0)
+        var q_high = UInt64(0)
+        if which == DIAG_ESS:
+            var probs = ess_prob_words(method, c.word("PROB_KIND", ESS_PROB_NONE), c.real("PROB_A", 0.0),
+                                       c.real("PROB_B", 0.0))
+            q_low = probs[0]
+            q_high = probs[1]
+        diag_run(which, method, c.word("RELATIVE", 0) != 0, q_low, q_high, Int(x.unsafe_ptr()), m, n, k,
                  Int(got.unsafe_ptr()))
     except e:
         oracle_refused(c, String(e))
