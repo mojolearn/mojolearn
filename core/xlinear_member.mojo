@@ -73,7 +73,9 @@ and link words, Huber's epsilon >= 1, BayesianRidge's compute_score, Lars' jitte
 Views: X dense row-major host float32; y and sample weights host float32
 vectors (one target); kinds 5..7 take no sample weights (a given weight is
 refused in words; MEMBER_OP_CAPABILITIES of its state says so). A device-home view, a column index and a nonzero
-`fit_output` are refused in words. FOLDS (lane vdf-scope-linear2): on a GPU image whose x_linear entry has
+`fit_output` are refused in words, except IsotonicRegression's `fit_output` MEMBER_OP_TRANSFORM (fit_transform: the
+fit, then its transform over the same X into `dst`, as the Python door's `xl_isotonic_public_fit` runs the held
+transform over the column the fit admitted; lane cfix-a). FOLDS (lane vdf-scope-linear2): on a GPU image whose x_linear entry has
 XL_HAS_SLOT_X a row index selects the fold's rows of the whole X on the device and every fit and decision entry
 reads THE FOLD X WORD (`_fold_op`, core/member_fold_x.mojo; a RidgeCV fit with a splitter cv takes each split's
 rows from the fold slot on the device, lane vdf-scope-linear3); y, THE GIVEN y and the weights are taken bitwise through the index on the host. PREDICT writes the prediction as float32,
@@ -622,7 +624,12 @@ def _fit(slot: _SlotP, call: _CallP) raises:
     var estimator = _name(slot)
     var kind = _kind(slot)
     _whole(call, estimator)
-    if call[].fit_output != 0:
+    # IsotonicRegression.fit_transform (lane cfix-a: the C path's FIT with fit_output TRANSFORM was refused, "has no
+    # transform"): the fit, then `_predict` (the transform's own body, `_op`) over the same X into `dst`, the Python
+    # door's order (bindings/member_xlinear_boundary_door.mojo `xl_isotonic_public_fit`: fit, then the held transform
+    # over the admitted column). Every other fit_output stays refused.
+    var transformed = call[].fit_output == MEMBER_OP_TRANSFORM and kind == XL_MEMBER_ISOTONIC
+    if call[].fit_output != 0 and not transformed:
         member_unsupported(estimator, call[].fit_output)
     _dense(call[].x, "X", estimator)
     _dense(call[].y, "y", estimator)
@@ -648,6 +655,8 @@ def _fit(slot: _SlotP, call: _CallP) raises:
     if kind == XL_MEMBER_ISOTONIC:
         _isotonic_fit(slot, call, p, n, y, y_size, has_sw)
         _ = joined^
+        if transformed:
+            _predict(slot, call)  # the dst checks, then the held knots' transform of X (`_isotonic_into`)
         return
     if kind == XL_MEMBER_HUBER:
         # The request words of bindings/x_linear_regressors_unpack.mojo
