@@ -122,7 +122,8 @@ pub const MOJOLEARN_LAYOUT_COLUMN_MAJOR: i64 = 256;
 /// - digest_ of such a fit is served: classes_ is hashed as its text (lane M-DIGEST);
 /// - TRANSFORM takes its y as TEXT labels in the same form too (ABI 10: a label transformer's transform, a
 /// splitter's split).
-/// A TEXT y of a fit is refused unless classes is MOJOLEARN_CLASSES_LABELS. A PARTIAL fit on labels (ABI 10, lanes
+/// A TEXT y of a fit is refused unless classes is MOJOLEARN_CLASSES_LABELS; it is y_rows x 1, or y_rows x c columns for
+/// a fit whose y is taken as given (Harmony's batch: its fit input "y:batch[n,c]"). A PARTIAL fit on labels (ABI 10, lanes
 /// M-NB / M-MLPSEQ) codes y against the FIRST call's classes: its `classes` (labels) travels as the partial_fit keyword
 /// `classes` (an ARRAY / INTEGERS of numbers, or a TEXTS list), Python's classes=; a later call without it uses the
 /// first call's. An output='sequence' recurrent predict is sized n x (T width) by mojolearn_member_outputs. Numeric
@@ -161,6 +162,8 @@ pub const MOJOLEARN_OP_SCORE_SAMPLES: i64 = 13;
 pub const MOJOLEARN_OP_EXPORT: i64 = 14;
 /// `#define MOJOLEARN_OP_IMPORT` of the header.
 pub const MOJOLEARN_OP_IMPORT: i64 = 15;
+/// get_feature_names_out (decision (a)): mojolearn_member_call_named only, no X; its names in the RESULT field "names"
+pub const MOJOLEARN_OP_NAMES: i64 = 64;
 /// `#define MOJOLEARN_BLOCK_COEF` of the header.
 pub const MOJOLEARN_BLOCK_COEF: i64 = 1;
 /// `#define MOJOLEARN_BLOCK_INTERCEPT` of the header.
@@ -177,6 +180,8 @@ pub const MOJOLEARN_BLOCK_FAMILY: i64 = 64;
 pub const MOJOLEARN_BLOCK_BY_INDEX: i64 = 1;
 /// flags of mojolearn_member_import: this is the last block; the state is checked and marked fitted
 pub const MOJOLEARN_IMPORT_DONE: i64 = 2;
+/// the name of the fitted-shape block the core adds to a SAVE walk (mojolearn_member_export; never a member's block)
+pub const MOJOLEARN_BLOCK_FITTED_SHAPE: i64 = 63;
 /// `#define MOJOLEARN_CAN_FIT` of the header.
 pub const MOJOLEARN_CAN_FIT: i64 = 1;
 /// `#define MOJOLEARN_CAN_PREDICT` of the header.
@@ -495,7 +500,7 @@ pub const MOJOLEARN_FUNCTION_SIZE_WORDS: i64 = 10;
 /// `#define MOJOLEARN_ESTIMATOR_COUNT` of the header.
 pub const MOJOLEARN_ESTIMATOR_COUNT: i64 = 200;
 /// the schema hash (mojolearn_core_schema_hash() of a library built from the same schema)
-pub const MOJOLEARN_SCHEMA_HASH: i64 = 416756556006838937;
+pub const MOJOLEARN_SCHEMA_HASH: i64 = 729954317546039547;
 /// the fit notices of a state (core/member_notices.mojo): the codes of MOJOLEARN_BLOCK_NOTICES' triples
 /// [code, a, b]; mojolearn_estimator_notice gives each warning's category and text (core/member_notice_text
 /// .mojo, the Python door's words)
@@ -3071,6 +3076,11 @@ extern "C" {
     /// Call with dst NULL to size, then again to copy. flags 0 (block is a name) or MOJOLEARN_BLOCK_BY_INDEX
     /// (block is an index 0 .. count-1). *name receives the block's name (with BY_INDEX: the name to import it
     /// under), *count the state's block count (each may be NULL). SAVE = for i in 0 .. count-1: export by index.
+    /// THE FITTED SHAPE (lane SFIX-CORE, ABI 10 amended): a state made by name whose family keeps the shape its last fit
+    /// saw (no reading of its own: naive Bayes, trees, neighbors, GP, SGD, ...) answers it as index 0 of that walk, block
+    /// MOJOLEARN_BLOCK_FITTED_SHAPE, int64 1 x 3 (features, outputs, classes); its member's blocks follow. A RESTORE that
+    /// imports every exported (name, block) gives it back, so the restored state answers n_features_in_, its shape and
+    /// mojolearn_member_labels_restore as the saved one did. A walk needs no change for it.
     pub fn mojolearn_member_export(family: i64, state: i64, block: i64, flags: i64, dst: *mut c_void, dst_bytes: i64, rows: *mut i64, cols: *mut i64, dtype: *mut i64, name: *mut i64, count: *mut i64) -> i64;
     /// IMPORT one block (by NAME) into a state made by mojolearn_member_new with the same words: src is rows x
     /// cols of dtype, COPIED in (borrowed for the call). flags MOJOLEARN_IMPORT_DONE on the last block: the

@@ -155,8 +155,6 @@
 #   AlternatingLeastSquares.similar_items: gives ids, scores: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
 #   SVGP.predict_f: gives mean, var: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
 #   SVGP.predict_y: gives mean, var: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
-#   ElasticNet.fortran_copied_: C path: AttributeError: mojolearn core C API: fortran_copied_ is not served yet (whether the fit copied X to another order: owed with input_copied_, the core's own cast of X at fit kept in the state's record, lane M-NB's SHARED NEED)
-#   Lasso.fortran_copied_: C path: AttributeError: mojolearn core C API: fortran_copied_ is not served yet (whether the fit copied X to another order: owed with input_copied_, the core's own cast of X at fit kept in the state's record, lane M-NB's SHARED NEED)
 #   GradientBoosting.fit_loop_: C path: AttributeError: mojolearn core C API: fit_loop_ is not served yet (iterations and milliseconds the Python fit door measures, bindings/trees_public_gbdt_fit_door.mojo GB_FLAG_FIT_REQUEST's last three words; the member's own fit does not export them yet)
 #   GradientBoosting.model_: C path: AttributeError: mojolearn core C API: model_ is not served yet (the model text: a UTF-8 text block attribute, spec 9.6 open; export block MEMBER_BLOCK_FAMILY gives its bytes)
 #   GradientBoostingClassifier.fit_loop_: C path: AttributeError: mojolearn core C API: fit_loop_ is not served yet (iterations and milliseconds the Python fit door measures; the member's own fit does not export them yet)
@@ -594,12 +592,14 @@ class ElasticNet(_Estimator):
         The number of features seen in `fit`.
     input_copied_ : scalar
         Whether `fit` had to copy `X` to float32.
+    fortran_copied_ : scalar
+        Whether `fit` had to copy `X` to another memory order.
     """
 
     _NAME = 'ElasticNet'
     _PARAMS = ('alpha', 'l1_ratio', 'fit_intercept', 'max_iter', 'tol', 'solver', 'selection', 'precompute', 'copy_X', 'warm_start', 'positive', 'random_state', 'numeric_mode')
     _estimator_type = 'regressor'
-    _ATTRIBUTE_NAMES = ('coef_', 'intercept_', 'n_iter_', 'n_features_in_', 'input_copied_')
+    _ATTRIBUTE_NAMES = ('coef_', 'intercept_', 'n_iter_', 'n_features_in_', 'input_copied_', 'fortran_copied_')
     _FIT = _M_ElasticNet_fit
 
     def __init__(self, alpha=1.0, *, l1_ratio=0.5, fit_intercept=True, max_iter=1000, tol=0.001, solver='auto', selection='cyclic', precompute=False, copy_X=True, warm_start=False, positive=False, random_state=None, numeric_mode=None):
@@ -662,6 +662,7 @@ class ElasticNet(_Estimator):
     n_iter_ = _Attribute('n_iter_', 0, -1, 'The number of epochs run.')
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'The number of features seen in `fit`.')
     input_copied_ = _Attribute('input_copied_', 0, -1, 'Whether `fit` had to copy `X` to float32.')
+    fortran_copied_ = _Attribute('fortran_copied_', 0, -1, 'Whether `fit` had to copy `X` to another memory order.')
 
 
 # ---- Lasso
@@ -715,12 +716,14 @@ class Lasso(_Estimator):
         The number of features seen in `fit`.
     input_copied_ : scalar
         Whether `fit` had to copy `X` to float32.
+    fortran_copied_ : scalar
+        Whether `fit` had to copy `X` to another memory order.
     """
 
     _NAME = 'Lasso'
     _PARAMS = ('alpha', 'fit_intercept', 'max_iter', 'tol', 'solver', 'selection', 'precompute', 'copy_X', 'warm_start', 'positive', 'random_state', 'numeric_mode')
     _estimator_type = 'regressor'
-    _ATTRIBUTE_NAMES = ('coef_', 'intercept_', 'n_iter_', 'n_features_in_', 'input_copied_')
+    _ATTRIBUTE_NAMES = ('coef_', 'intercept_', 'n_iter_', 'n_features_in_', 'input_copied_', 'fortran_copied_')
     _FIT = _M_Lasso_fit
 
     def __init__(self, alpha=1.0, *, fit_intercept=True, max_iter=1000, tol=0.001, solver='auto', selection='cyclic', precompute=False, copy_X=True, warm_start=False, positive=False, random_state=None, numeric_mode=None):
@@ -783,6 +786,7 @@ class Lasso(_Estimator):
     n_iter_ = _Attribute('n_iter_', 0, -1, 'The number of epochs run.')
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'The number of features seen in `fit`.')
     input_copied_ = _Attribute('input_copied_', 0, -1, 'Whether `fit` had to copy `X` to float32.')
+    fortran_copied_ = _Attribute('fortran_copied_', 0, -1, 'Whether `fit` had to copy `X` to another memory order.')
 
 
 # ---- Cholesky
@@ -3029,9 +3033,9 @@ class GradientBoosting(_Estimator):
         Read by bootstrap_type='Bayesian' only.
     subsample : float or None, default=None
         Read by Bernoulli and Poisson only (default 0.66).
-    cat_features : array or None, default=None
+    cat_features : array or tuple or None, default=None
         Column indices of the categorical features.
-    one_hot_features : array or None, default=None
+    one_hot_features : array or tuple or None, default=None
         Column indices to one-hot encode.
     od_type : str or None, default=None
         The overfitting detector.
@@ -3085,7 +3089,7 @@ class GradientBoosting(_Estimator):
         Ordered only: the permutation block size.
     max_ctr_complexity : int or None, default=None
         The largest number of features one feature combination may hold.
-    monotone_constraints : array or dict or str or None, default=None
+    monotone_constraints : array or tuple or dict or str or None, default=None
         Force the prediction to move in one direction with a feature.
     interaction_constraints : array or str or None, default=None
         Groups of features that may interact.
@@ -3130,7 +3134,7 @@ class GradientBoosting(_Estimator):
 
     _NAME = 'GradientBoosting'
     _PARAMS = ('loss', 'n_estimators', 'max_depth', 'learning_rate', 'l2_leaf_reg', 'border_count', 'random_state', 'loss_alpha', 'loss_q', 'loss_delta', 'loss_variance_power', 'loss_border', 'leaf_estimation_method', 'leaf_estimation_iterations', 'bootstrap_type', 'bagging_temperature', 'subsample', 'cat_features', 'one_hot_features', 'od_type', 'od_pvalue', 'od_wait', 'use_best_model', 'best_model_min_trees', 'score_function', 'nan_mode', 'random_strength', 'use_pointwise_searcher', 'boost_from_average', 'border_build_max_samples', 'class_weights', 'permutation_count', 'ctr_estimation_permutation_id', 'grow_policy', 'max_leaves', 'min_data_in_leaf', 'min_split_gain', 'min_child_hessian', 'feature_fraction', 'feature_border_type', 'boosting_type', 'fold_len_multiplier', 'fold_permutation_block', 'max_ctr_complexity', 'monotone_constraints', 'interaction_constraints', 'reg_alpha', 'max_delta_step', 'scale_pos_weight', 'monotone_constraints_method', 'monotone_penalty', 'numeric_mode', 'device')
-    _VALUE_TYPES = {'cat_features': 'array|None', 'one_hot_features': 'array|None', 'class_weights': 'array|tuple|None', 'monotone_constraints': 'array|dict|str|None', 'interaction_constraints': 'array|str|None'}
+    _VALUE_TYPES = {'cat_features': 'array|tuple|None', 'one_hot_features': 'array|tuple|None', 'class_weights': 'array|tuple|None', 'monotone_constraints': 'array|tuple|dict|str|None', 'interaction_constraints': 'array|str|None'}
     _estimator_type = 'regressor'
     _ATTRIBUTE_NAMES = ('n_features_in_', 'feature_importances_', 'bias_', 'best_iteration_', 'stopped_early_', 'learning_rate_', 'loss_curve_', 'test_loss_curve_', 'boosting_type_')
     _FIT = _M_GradientBoosting_fit
@@ -3293,7 +3297,7 @@ class GradientBoostingClassifier(_Estimator):
         As in GradientBoosting.
     fold_permutation_block : int or None, default=None
         As in GradientBoosting.
-    monotone_constraints : array or dict or str or None, default=None
+    monotone_constraints : array or tuple or dict or str or None, default=None
         As in GradientBoosting.
     interaction_constraints : array or str or None, default=None
         As in GradientBoosting.
@@ -3339,7 +3343,7 @@ class GradientBoostingClassifier(_Estimator):
 
     _NAME = 'GradientBoostingClassifier'
     _PARAMS = ('n_estimators', 'max_depth', 'learning_rate', 'l2_leaf_reg', 'border_count', 'random_state', 'leaf_estimation_method', 'leaf_estimation_iterations', 'bootstrap_type', 'bagging_temperature', 'subsample', 'od_type', 'od_pvalue', 'od_wait', 'use_best_model', 'best_model_min_trees', 'score_function', 'nan_mode', 'random_strength', 'use_pointwise_searcher', 'boost_from_average', 'border_build_max_samples', 'class_weights', 'grow_policy', 'max_leaves', 'min_data_in_leaf', 'min_split_gain', 'min_child_hessian', 'feature_fraction', 'feature_border_type', 'boosting_type', 'fold_len_multiplier', 'fold_permutation_block', 'monotone_constraints', 'interaction_constraints', 'reg_alpha', 'max_delta_step', 'scale_pos_weight', 'monotone_constraints_method', 'monotone_penalty', 'numeric_mode', 'device')
-    _VALUE_TYPES = {'class_weights': 'array|tuple|None', 'monotone_constraints': 'array|dict|str|None', 'interaction_constraints': 'array|str|None'}
+    _VALUE_TYPES = {'class_weights': 'array|tuple|None', 'monotone_constraints': 'array|tuple|dict|str|None', 'interaction_constraints': 'array|str|None'}
     _estimator_type = 'classifier'
     _ATTRIBUTE_NAMES = ('n_features_in_', 'n_classes_', 'classes_', 'feature_importances_', 'best_iteration_', 'stopped_early_', 'learning_rate_', 'loss_curve_', 'test_loss_curve_')
     _FIT = _M_GradientBoostingClassifier_fit
@@ -3517,7 +3521,7 @@ class GradientBoostingRegressor(_Estimator):
         As in GradientBoosting.
     fold_permutation_block : int or None, default=None
         As in GradientBoosting.
-    monotone_constraints : array or dict or str or None, default=None
+    monotone_constraints : array or tuple or dict or str or None, default=None
         As in GradientBoosting.
     interaction_constraints : array or str or None, default=None
         As in GradientBoosting.
@@ -3559,7 +3563,7 @@ class GradientBoostingRegressor(_Estimator):
 
     _NAME = 'GradientBoostingRegressor'
     _PARAMS = ('n_estimators', 'max_depth', 'learning_rate', 'l2_leaf_reg', 'border_count', 'random_state', 'leaf_estimation_method', 'leaf_estimation_iterations', 'bootstrap_type', 'bagging_temperature', 'subsample', 'od_type', 'od_pvalue', 'od_wait', 'use_best_model', 'best_model_min_trees', 'score_function', 'nan_mode', 'random_strength', 'use_pointwise_searcher', 'boost_from_average', 'border_build_max_samples', 'class_weights', 'grow_policy', 'max_leaves', 'min_data_in_leaf', 'min_split_gain', 'min_child_hessian', 'feature_fraction', 'feature_border_type', 'boosting_type', 'fold_len_multiplier', 'fold_permutation_block', 'monotone_constraints', 'interaction_constraints', 'reg_alpha', 'max_delta_step', 'scale_pos_weight', 'monotone_constraints_method', 'monotone_penalty', 'numeric_mode', 'device')
-    _VALUE_TYPES = {'class_weights': 'array|tuple|None', 'monotone_constraints': 'array|dict|str|None', 'interaction_constraints': 'array|str|None'}
+    _VALUE_TYPES = {'class_weights': 'array|tuple|None', 'monotone_constraints': 'array|tuple|dict|str|None', 'interaction_constraints': 'array|str|None'}
     _estimator_type = 'regressor'
     _ATTRIBUTE_NAMES = ('n_features_in_', 'feature_importances_', 'best_iteration_', 'stopped_early_', 'learning_rate_', 'loss_curve_', 'test_loss_curve_')
     _FIT = _M_GradientBoostingRegressor_fit

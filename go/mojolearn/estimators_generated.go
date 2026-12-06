@@ -154,9 +154,9 @@
 //   SVGP.predict_f: gives mean, var: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
 //   SVGP.predict_y: gives mean, var: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
 //   ElasticNet.input_copied_: no typed accessor for dtype U8: read it with Attribute
-//   ElasticNet.fortran_copied_: C path: AttributeError: mojolearn core C API: fortran_copied_ is not served yet (whether the fit copied X to another order: owed with input_copied_, the core's own cast of X at fit kept in the state's record, lane M-NB's SHARED NEED)
+//   ElasticNet.fortran_copied_: no typed accessor for dtype U8: read it with Attribute
 //   Lasso.input_copied_: no typed accessor for dtype U8: read it with Attribute
-//   Lasso.fortran_copied_: C path: AttributeError: mojolearn core C API: fortran_copied_ is not served yet (whether the fit copied X to another order: owed with input_copied_, the core's own cast of X at fit kept in the state's record, lane M-NB's SHARED NEED)
+//   Lasso.fortran_copied_: no typed accessor for dtype U8: read it with Attribute
 //   PCA.input_copied_: no typed accessor for dtype U8: read it with Attribute
 //   TruncatedSVD.input_copied_: no typed accessor for dtype U8: read it with Attribute
 //   LinearDiscriminantAnalysis.numeric_mode_: no typed accessor for dtype text: read it with Attribute
@@ -229,7 +229,7 @@ package mojolearn
 // built from others.
 const abiVersion = 10
 
-const schemaHash int64 = 416756556006838937
+const schemaHash int64 = 729954317546039547
 
 // IVFPQIndex is Approximate nearest-neighbor index with inverted lists and product-quantized rows (IVF-PQ).
 //
@@ -4068,24 +4068,14 @@ func GradientBoostingSubsampleNone() Option {
 	return With("subsample", None())
 }
 
-// GradientBoostingCatFeatures sets cat_features: Column indices of the categorical features. Default: None.
-func GradientBoostingCatFeatures(v *Matrix[float64]) Option {
-	return With("cat_features", MatrixValue(v))
+// GradientBoostingCatFeatures sets cat_features (array|tuple|None: give a Value, such as Int, Float, Str, Dict or None): Column indices of the categorical features. Default: None.
+func GradientBoostingCatFeatures(v Value) Option {
+	return With("cat_features", v)
 }
 
-// GradientBoostingCatFeaturesNone sets cat_features to None.
-func GradientBoostingCatFeaturesNone() Option {
-	return With("cat_features", None())
-}
-
-// GradientBoostingOneHotFeatures sets one_hot_features: Column indices to one-hot encode. Default: None.
-func GradientBoostingOneHotFeatures(v *Matrix[float64]) Option {
-	return With("one_hot_features", MatrixValue(v))
-}
-
-// GradientBoostingOneHotFeaturesNone sets one_hot_features to None.
-func GradientBoostingOneHotFeaturesNone() Option {
-	return With("one_hot_features", None())
+// GradientBoostingOneHotFeatures sets one_hot_features (array|tuple|None: give a Value, such as Int, Float, Str, Dict or None): Column indices to one-hot encode. Default: None.
+func GradientBoostingOneHotFeatures(v Value) Option {
+	return With("one_hot_features", v)
 }
 
 // GradientBoostingOdType sets od_type: The overfitting detector. Default: None.
@@ -4293,7 +4283,7 @@ func GradientBoostingMaxCtrComplexityNone() Option {
 	return With("max_ctr_complexity", None())
 }
 
-// GradientBoostingMonotoneConstraints sets monotone_constraints (array|dict|str|None: give a Value, such as Int, Float, Str, Dict or None): Force the prediction to move in one direction with a feature. Default: None.
+// GradientBoostingMonotoneConstraints sets monotone_constraints (array|tuple|dict|str|None: give a Value, such as Int, Float, Str, Dict or None): Force the prediction to move in one direction with a feature. Default: None.
 func GradientBoostingMonotoneConstraints(v Value) Option {
 	return With("monotone_constraints", v)
 }
@@ -4751,7 +4741,7 @@ func GradientBoostingClassifierFoldPermutationBlockNone() Option {
 	return With("fold_permutation_block", None())
 }
 
-// GradientBoostingClassifierMonotoneConstraints sets monotone_constraints (array|dict|str|None: give a Value, such as Int, Float, Str, Dict or None): As in GradientBoosting. Default: None.
+// GradientBoostingClassifierMonotoneConstraints sets monotone_constraints (array|tuple|dict|str|None: give a Value, such as Int, Float, Str, Dict or None): As in GradientBoosting. Default: None.
 func GradientBoostingClassifierMonotoneConstraints(v Value) Option {
 	return With("monotone_constraints", v)
 }
@@ -5217,7 +5207,7 @@ func GradientBoostingRegressorFoldPermutationBlockNone() Option {
 	return With("fold_permutation_block", None())
 }
 
-// GradientBoostingRegressorMonotoneConstraints sets monotone_constraints (array|dict|str|None: give a Value, such as Int, Float, Str, Dict or None): As in GradientBoosting. Default: None.
+// GradientBoostingRegressorMonotoneConstraints sets monotone_constraints (array|tuple|dict|str|None: give a Value, such as Int, Float, Str, Dict or None): As in GradientBoosting. Default: None.
 func GradientBoostingRegressorMonotoneConstraints(v Value) Option {
 	return With("monotone_constraints", v)
 }

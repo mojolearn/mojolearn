@@ -23,7 +23,7 @@ the labels were three process-wide stores (`MojolearnMemberSchemaStatesV2`, `Moj
 `member_state_at` read below reaches it: no lock, no scan, no copy. A fit writes what it changed into the entry
 (`MemberSchemaRecord.keep_fit`), an import forgets the fit (`forget_fit`), release drops the record.
 
-THE STORE: one process-wide named slot (`MojolearnMemberStateTableV4`, core/shared_slot.mojo) of fixed chunks of 256
+THE STORE: one process-wide named slot (`MojolearnMemberStateTableV5`, core/shared_slot.mojo) of fixed chunks of 256
 entries that never move (the member stores' form: hdbscan/hdbscan_member.mojo "a process-wide store of fixed chunks"),
 found through `addresses`, a list of _CHUNKS chunk addresses sized once at creation and never grown, so a reader takes
 no lock: the slot index picks the chunk word, the entry is compared by generation and family. One lock word, taken
@@ -111,7 +111,8 @@ struct MemberStateTable(Defaultable, Movable):
 # loaded in the same process never reads a V3 entry
 # V4 (lane fix-slots, 2026-12-06): MemberSchemaRecord grew again (lane W1C-CORE: `fitted`, `copied`, the keyword,
 # call-scoped and save stores, `aux_eval_x`, `call_stage_unfitted`, `y_raw`); name and version move together
-comptime _TABLE = SharedSlot[MemberStateTable, "MojolearnMemberStateTableV4", 4]
+# V5 (lane SFIX-CORE, 2026-12-06): the record keeps the fitted shape across a save / restore; name and version move together
+comptime _TABLE = SharedSlot[MemberStateTable, "MojolearnMemberStateTableV5", 5]
 comptime MemberStatePtr = MutPointer[MemberStateEntry, MutUntrackedOrigin]
 
 

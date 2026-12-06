@@ -158,8 +158,6 @@ One public call is one member operation (serial by nature; the member's RUN is p
    AlternatingLeastSquares.similar_items: gives ids, scores: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
    SVGP.predict_f: gives mean, var: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
    SVGP.predict_y: gives mean, var: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
-   ElasticNet.fortran_copied_: C path: AttributeError: mojolearn core C API: fortran_copied_ is not served yet (whether the fit copied X to another order: owed with input_copied_, the core's own cast of X at fit kept in the state's record, lane M-NB's SHARED NEED)
-   Lasso.fortran_copied_: C path: AttributeError: mojolearn core C API: fortran_copied_ is not served yet (whether the fit copied X to another order: owed with input_copied_, the core's own cast of X at fit kept in the state's record, lane M-NB's SHARED NEED)
    CNNClassifier.weights: a list attribute: no Member accessor for it yet
    LinearDiscriminantAnalysis.numeric_mode_: a text attribute: no Member accessor for it
    QuadraticDiscriminantAnalysis.numeric_mode_: a text attribute: no Member accessor for it
@@ -241,6 +239,7 @@ One public call is one member operation (serial by nature; the member's RUN is p
    OneClassSVM.fit_predict: an output of dtype I64 has no Mojo form here
    OneClassSVM.predict: an output of dtype I64 has no Mojo form here
    SVGP.precision_: a text attribute: no Member accessor for it
+   PredefinedSplit: its conformance construct values test_fold have no Mojo argument here
 """
 from std.collections import Optional
 from core.member_abi import (
@@ -257,7 +256,7 @@ from mojo_api.member import (
 )
 
 #: The schema these structs were generated from (mojolearn_core_schema_hash of the core built with them).
-comptime MOJO_API_SCHEMA_HASH = 416756556006838937
+comptime MOJO_API_SCHEMA_HASH = 729954317546039547
 
 
 struct IVFPQIndex(Movable):
@@ -681,6 +680,10 @@ struct ElasticNet(Movable):
         """Whether `fit` had to copy `X` to float32 (a scalar, U8, as float64)."""
         return self.member.attribute_as_f64(String("input_copied_"))[0]
 
+    def fortran_copied_(self) raises -> Float64:
+        """Whether `fit` had to copy `X` to another memory order (a scalar, U8, as float64)."""
+        return self.member.attribute_as_f64(String("fortran_copied_"))[0]
+
     def digest(self) raises -> String:
         """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
         return self.member.digest()
@@ -768,6 +771,10 @@ struct Lasso(Movable):
     def input_copied_(self) raises -> Float64:
         """Whether `fit` had to copy `X` to float32 (a scalar, U8, as float64)."""
         return self.member.attribute_as_f64(String("input_copied_"))[0]
+
+    def fortran_copied_(self) raises -> Float64:
+        """Whether `fit` had to copy `X` to another memory order (a scalar, U8, as float64)."""
+        return self.member.attribute_as_f64(String("fortran_copied_"))[0]
 
     def digest(self) raises -> String:
         """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
@@ -2462,8 +2469,8 @@ struct GradientBoosting(Movable):
 
     var member: Member
 
-    def __init__(out self, loss: String = "RMSE", n_estimators: Optional[Int] = None, max_depth: Optional[Int] = 6, learning_rate: Optional[Float64] = None, l2_leaf_reg: Optional[Float64] = None, border_count: Int = 128, random_state: Int = 0, loss_alpha: Optional[Float64] = None, loss_q: Optional[Float64] = None, loss_delta: Optional[Float64] = None, loss_variance_power: Optional[Float64] = None, loss_border: Optional[Float64] = None, leaf_estimation_method: Optional[String] = None, leaf_estimation_iterations: Optional[Int] = None, bootstrap_type: Optional[String] = None, bagging_temperature: Float64 = 1.0, subsample: Optional[Float64] = None, cat_features: Optional[List[Float64]] = None, cat_features_cols: Int = 0, one_hot_features: Optional[List[Float64]] = None, one_hot_features_cols: Int = 0, od_type: Optional[String] = None, od_pvalue: Optional[Float64] = None, od_wait: Optional[Int] = None, use_best_model: Optional[Value] = None, best_model_min_trees: Int = 1, score_function: Optional[String] = None, nan_mode: String = "Min", random_strength: Optional[Float64] = None, use_pointwise_searcher: Bool = False, boost_from_average: Optional[Value] = None, border_build_max_samples: Int = 200000, class_weights: Optional[Value] = None, permutation_count: Optional[Int] = None, ctr_estimation_permutation_id: Optional[Int] = None, grow_policy: Optional[String] = None, max_leaves: Optional[Int] = None, min_data_in_leaf: Int = 1, min_split_gain: Optional[Float64] = None, min_child_hessian: Optional[Float64] = None, feature_fraction: Float64 = 1.0, feature_border_type: String = "GreedyLogSum", boosting_type: Optional[String] = None, fold_len_multiplier: Float64 = 2.0, fold_permutation_block: Optional[Int] = None, max_ctr_complexity: Optional[Int] = None, monotone_constraints: Optional[String] = None, interaction_constraints: Optional[String] = None, reg_alpha: Optional[Float64] = None, max_delta_step: Optional[Float64] = None, scale_pos_weight: Optional[Float64] = None, monotone_constraints_method: Optional[String] = "basic", monotone_penalty: Float64 = 0.0, *, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
-        """Gradient-boosted decision trees with CatBoost's GPU defaults (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: cat_features=None, one_hot_features=None, use_best_model=None, boost_from_average=None, class_weights=None; `Value.none()` is Python's None)."""
+    def __init__(out self, loss: String = "RMSE", n_estimators: Optional[Int] = None, max_depth: Optional[Int] = 6, learning_rate: Optional[Float64] = None, l2_leaf_reg: Optional[Float64] = None, border_count: Int = 128, random_state: Int = 0, loss_alpha: Optional[Float64] = None, loss_q: Optional[Float64] = None, loss_delta: Optional[Float64] = None, loss_variance_power: Optional[Float64] = None, loss_border: Optional[Float64] = None, leaf_estimation_method: Optional[String] = None, leaf_estimation_iterations: Optional[Int] = None, bootstrap_type: Optional[String] = None, bagging_temperature: Float64 = 1.0, subsample: Optional[Float64] = None, cat_features: Optional[Value] = None, one_hot_features: Optional[Value] = None, od_type: Optional[String] = None, od_pvalue: Optional[Float64] = None, od_wait: Optional[Int] = None, use_best_model: Optional[Value] = None, best_model_min_trees: Int = 1, score_function: Optional[String] = None, nan_mode: String = "Min", random_strength: Optional[Float64] = None, use_pointwise_searcher: Bool = False, boost_from_average: Optional[Value] = None, border_build_max_samples: Int = 200000, class_weights: Optional[Value] = None, permutation_count: Optional[Int] = None, ctr_estimation_permutation_id: Optional[Int] = None, grow_policy: Optional[String] = None, max_leaves: Optional[Int] = None, min_data_in_leaf: Int = 1, min_split_gain: Optional[Float64] = None, min_child_hessian: Optional[Float64] = None, feature_fraction: Float64 = 1.0, feature_border_type: String = "GreedyLogSum", boosting_type: Optional[String] = None, fold_len_multiplier: Float64 = 2.0, fold_permutation_block: Optional[Int] = None, max_ctr_complexity: Optional[Int] = None, monotone_constraints: Optional[Value] = None, interaction_constraints: Optional[String] = None, reg_alpha: Optional[Float64] = None, max_delta_step: Optional[Float64] = None, scale_pos_weight: Optional[Float64] = None, monotone_constraints_method: Optional[String] = "basic", monotone_penalty: Float64 = 0.0, *, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+        """Gradient-boosted decision trees with CatBoost's GPU defaults (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: cat_features=None, one_hot_features=None, use_best_model=None, boost_from_average=None, class_weights=None, monotone_constraints=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         keys.append(String("loss"))
@@ -2502,10 +2509,10 @@ struct GradientBoosting(Movable):
         values.append(named_opt_float(subsample))
         if cat_features:
             keys.append(String("cat_features"))
-            values.append(named_array(cat_features.value(), cat_features_cols))
+            values.append(cat_features.value().named())
         if one_hot_features:
             keys.append(String("one_hot_features"))
-            values.append(named_array(one_hot_features.value(), one_hot_features_cols))
+            values.append(one_hot_features.value().named())
         keys.append(String("od_type"))
         values.append(named_opt_text(od_type))
         keys.append(String("od_pvalue"))
@@ -2559,8 +2566,9 @@ struct GradientBoosting(Movable):
         values.append(named_opt_int(fold_permutation_block))
         keys.append(String("max_ctr_complexity"))
         values.append(named_opt_int(max_ctr_complexity))
-        keys.append(String("monotone_constraints"))
-        values.append(named_opt_text(monotone_constraints))
+        if monotone_constraints:
+            keys.append(String("monotone_constraints"))
+            values.append(monotone_constraints.value().named())
         keys.append(String("interaction_constraints"))
         values.append(named_opt_text(interaction_constraints))
         keys.append(String("reg_alpha"))
@@ -2649,8 +2657,8 @@ struct GradientBoostingClassifier(Movable):
 
     var member: Member
 
-    def __init__(out self, *, n_estimators: Optional[Int] = None, max_depth: Optional[Int] = 6, learning_rate: Optional[Float64] = None, l2_leaf_reg: Optional[Float64] = None, border_count: Int = 128, random_state: Int = 0, leaf_estimation_method: Optional[String] = None, leaf_estimation_iterations: Optional[Int] = None, bootstrap_type: Optional[String] = None, bagging_temperature: Float64 = 1.0, subsample: Optional[Float64] = None, od_type: Optional[String] = None, od_pvalue: Optional[Float64] = None, od_wait: Optional[Int] = None, use_best_model: Optional[Value] = None, best_model_min_trees: Int = 1, score_function: Optional[String] = None, nan_mode: String = "Min", random_strength: Optional[Float64] = None, use_pointwise_searcher: Bool = False, boost_from_average: Optional[Value] = None, border_build_max_samples: Int = 200000, class_weights: Optional[Value] = None, grow_policy: Optional[String] = None, max_leaves: Optional[Int] = None, min_data_in_leaf: Int = 1, min_split_gain: Optional[Float64] = None, min_child_hessian: Optional[Float64] = None, feature_fraction: Float64 = 1.0, feature_border_type: String = "GreedyLogSum", boosting_type: Optional[String] = None, fold_len_multiplier: Float64 = 2.0, fold_permutation_block: Optional[Int] = None, monotone_constraints: Optional[String] = None, interaction_constraints: Optional[String] = None, reg_alpha: Optional[Float64] = None, max_delta_step: Optional[Float64] = None, scale_pos_weight: Optional[Float64] = None, monotone_constraints_method: Optional[String] = "basic", monotone_penalty: Float64 = 0.0, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
-        """Binary gradient-boosted tree classifier with a scikit-learn interface (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: use_best_model=None, boost_from_average=None, class_weights=None; `Value.none()` is Python's None)."""
+    def __init__(out self, *, n_estimators: Optional[Int] = None, max_depth: Optional[Int] = 6, learning_rate: Optional[Float64] = None, l2_leaf_reg: Optional[Float64] = None, border_count: Int = 128, random_state: Int = 0, leaf_estimation_method: Optional[String] = None, leaf_estimation_iterations: Optional[Int] = None, bootstrap_type: Optional[String] = None, bagging_temperature: Float64 = 1.0, subsample: Optional[Float64] = None, od_type: Optional[String] = None, od_pvalue: Optional[Float64] = None, od_wait: Optional[Int] = None, use_best_model: Optional[Value] = None, best_model_min_trees: Int = 1, score_function: Optional[String] = None, nan_mode: String = "Min", random_strength: Optional[Float64] = None, use_pointwise_searcher: Bool = False, boost_from_average: Optional[Value] = None, border_build_max_samples: Int = 200000, class_weights: Optional[Value] = None, grow_policy: Optional[String] = None, max_leaves: Optional[Int] = None, min_data_in_leaf: Int = 1, min_split_gain: Optional[Float64] = None, min_child_hessian: Optional[Float64] = None, feature_fraction: Float64 = 1.0, feature_border_type: String = "GreedyLogSum", boosting_type: Optional[String] = None, fold_len_multiplier: Float64 = 2.0, fold_permutation_block: Optional[Int] = None, monotone_constraints: Optional[Value] = None, interaction_constraints: Optional[String] = None, reg_alpha: Optional[Float64] = None, max_delta_step: Optional[Float64] = None, scale_pos_weight: Optional[Float64] = None, monotone_constraints_method: Optional[String] = "basic", monotone_penalty: Float64 = 0.0, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+        """Binary gradient-boosted tree classifier with a scikit-learn interface (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: use_best_model=None, boost_from_average=None, class_weights=None, monotone_constraints=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         keys.append(String("n_estimators"))
@@ -2722,8 +2730,9 @@ struct GradientBoostingClassifier(Movable):
         values.append(named_float(fold_len_multiplier))
         keys.append(String("fold_permutation_block"))
         values.append(named_opt_int(fold_permutation_block))
-        keys.append(String("monotone_constraints"))
-        values.append(named_opt_text(monotone_constraints))
+        if monotone_constraints:
+            keys.append(String("monotone_constraints"))
+            values.append(monotone_constraints.value().named())
         keys.append(String("interaction_constraints"))
         values.append(named_opt_text(interaction_constraints))
         keys.append(String("reg_alpha"))
@@ -2860,8 +2869,8 @@ struct GradientBoostingRegressor(Movable):
 
     var member: Member
 
-    def __init__(out self, *, n_estimators: Optional[Int] = None, max_depth: Optional[Int] = 6, learning_rate: Optional[Float64] = None, l2_leaf_reg: Optional[Float64] = None, border_count: Int = 128, random_state: Int = 0, leaf_estimation_method: Optional[String] = None, leaf_estimation_iterations: Optional[Int] = None, bootstrap_type: Optional[String] = None, bagging_temperature: Float64 = 1.0, subsample: Optional[Float64] = None, od_type: Optional[String] = None, od_pvalue: Optional[Float64] = None, od_wait: Optional[Int] = None, use_best_model: Optional[Value] = None, best_model_min_trees: Int = 1, score_function: Optional[String] = None, nan_mode: String = "Min", random_strength: Optional[Float64] = None, use_pointwise_searcher: Bool = False, boost_from_average: Optional[Value] = None, border_build_max_samples: Int = 200000, class_weights: Optional[Value] = None, grow_policy: Optional[String] = None, max_leaves: Optional[Int] = None, min_data_in_leaf: Int = 1, min_split_gain: Optional[Float64] = None, min_child_hessian: Optional[Float64] = None, feature_fraction: Float64 = 1.0, feature_border_type: String = "GreedyLogSum", boosting_type: Optional[String] = None, fold_len_multiplier: Float64 = 2.0, fold_permutation_block: Optional[Int] = None, monotone_constraints: Optional[String] = None, interaction_constraints: Optional[String] = None, reg_alpha: Optional[Float64] = None, max_delta_step: Optional[Float64] = None, scale_pos_weight: Optional[Float64] = None, monotone_constraints_method: Optional[String] = "basic", monotone_penalty: Float64 = 0.0, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
-        """Gradient-boosted tree regressor with a scikit-learn interface (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: use_best_model=None, boost_from_average=None, class_weights=None; `Value.none()` is Python's None)."""
+    def __init__(out self, *, n_estimators: Optional[Int] = None, max_depth: Optional[Int] = 6, learning_rate: Optional[Float64] = None, l2_leaf_reg: Optional[Float64] = None, border_count: Int = 128, random_state: Int = 0, leaf_estimation_method: Optional[String] = None, leaf_estimation_iterations: Optional[Int] = None, bootstrap_type: Optional[String] = None, bagging_temperature: Float64 = 1.0, subsample: Optional[Float64] = None, od_type: Optional[String] = None, od_pvalue: Optional[Float64] = None, od_wait: Optional[Int] = None, use_best_model: Optional[Value] = None, best_model_min_trees: Int = 1, score_function: Optional[String] = None, nan_mode: String = "Min", random_strength: Optional[Float64] = None, use_pointwise_searcher: Bool = False, boost_from_average: Optional[Value] = None, border_build_max_samples: Int = 200000, class_weights: Optional[Value] = None, grow_policy: Optional[String] = None, max_leaves: Optional[Int] = None, min_data_in_leaf: Int = 1, min_split_gain: Optional[Float64] = None, min_child_hessian: Optional[Float64] = None, feature_fraction: Float64 = 1.0, feature_border_type: String = "GreedyLogSum", boosting_type: Optional[String] = None, fold_len_multiplier: Float64 = 2.0, fold_permutation_block: Optional[Int] = None, monotone_constraints: Optional[Value] = None, interaction_constraints: Optional[String] = None, reg_alpha: Optional[Float64] = None, max_delta_step: Optional[Float64] = None, scale_pos_weight: Optional[Float64] = None, monotone_constraints_method: Optional[String] = "basic", monotone_penalty: Float64 = 0.0, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+        """Gradient-boosted tree regressor with a scikit-learn interface (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: use_best_model=None, boost_from_average=None, class_weights=None, monotone_constraints=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         keys.append(String("n_estimators"))
@@ -2933,8 +2942,9 @@ struct GradientBoostingRegressor(Movable):
         values.append(named_float(fold_len_multiplier))
         keys.append(String("fold_permutation_block"))
         values.append(named_opt_int(fold_permutation_block))
-        keys.append(String("monotone_constraints"))
-        values.append(named_opt_text(monotone_constraints))
+        if monotone_constraints:
+            keys.append(String("monotone_constraints"))
+            values.append(monotone_constraints.value().named())
         keys.append(String("interaction_constraints"))
         values.append(named_opt_text(interaction_constraints))
         keys.append(String("reg_alpha"))

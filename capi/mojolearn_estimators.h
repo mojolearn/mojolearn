@@ -10,7 +10,7 @@
 
 #define MOJOLEARN_ESTIMATOR_COUNT 200
 /* the schema hash (mojolearn_core_schema_hash() of a library built from the same schema) */
-#define MOJOLEARN_SCHEMA_HASH 416756556006838937LL
+#define MOJOLEARN_SCHEMA_HASH 729954317546039547LL
 
 /* the fit notices of a state (core/member_notices.mojo): the codes of MOJOLEARN_BLOCK_NOTICES' triples
  * [code, a, b]; mojolearn_estimator_notice gives each warning's category and text (core/member_notice_text
@@ -194,7 +194,7 @@
  *   n_iter_                MOJOLEARN_BLOCK_SCALARS scalar F64
  *   n_features_in_         mojolearn_member_shape features scalar I64
  *   input_copied_          a constant scalar U8
- *   fortran_copied_        not served yet scalar U8
+ *   fortran_copied_        a constant scalar U8
  */
 
 #define MOJOLEARN_EST_LASSO "Lasso"
@@ -226,7 +226,7 @@
  *   n_iter_                MOJOLEARN_BLOCK_SCALARS scalar F64
  *   n_features_in_         mojolearn_member_shape features scalar I64
  *   input_copied_          a constant scalar U8
- *   fortran_copied_        not served yet scalar U8
+ *   fortran_copied_        a constant scalar U8
  */
 
 #define MOJOLEARN_EST_CHOLESKY "Cholesky"

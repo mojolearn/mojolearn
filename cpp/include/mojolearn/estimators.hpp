@@ -152,8 +152,6 @@
 //   AlternatingLeastSquares.similar_items: gives ids, scores: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
 //   SVGP.predict_f: gives mean, var: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
 //   SVGP.predict_y: gives mean, var: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
-//   ElasticNet.fortran_copied_ (attribute): C path: AttributeError: mojolearn core C API: fortran_copied_ is not served yet (whether the fit copied X to another order: owed with input_copied_, the core's own cast of X at fit kept in the state's record, lane M-NB's SHARED NEED)
-//   Lasso.fortran_copied_ (attribute): C path: AttributeError: mojolearn core C API: fortran_copied_ is not served yet (whether the fit copied X to another order: owed with input_copied_, the core's own cast of X at fit kept in the state's record, lane M-NB's SHARED NEED)
 //   QuadraticDiscriminantAnalysis.rotations_ (attribute): C++ runtime: an attribute of rank 3 has no C++ form in this pass
 //   QuadraticDiscriminantAnalysis.covariance_ (attribute): C++ runtime: an attribute of rank 3 has no C++ form in this pass
 //   GradientBoosting.fit_loop_ (attribute): C path: AttributeError: mojolearn core C API: fit_loop_ is not served yet (iterations and milliseconds the Python fit door measures, bindings/trees_public_gbdt_fit_door.mojo GB_FLAG_FIT_REQUEST's last three words; the member's own fit does not export them yet)
@@ -194,7 +192,7 @@ namespace mojolearn {
 
 namespace generated {
 /// The estimator schema and C API version these wrappers were generated from (capi/mojolearn_api.json).
-inline constexpr std::int64_t schema_hash = 416756556006838937LL;
+inline constexpr std::int64_t schema_hash = 729954317546039547LL;
 inline constexpr std::int64_t abi_version = 10;
 static_assert(schema_hash == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
               "estimators.hpp was generated from another estimator schema than capi/mojolearn_estimators.h: regenerate (python3 tools/ops/gen_adapters.py --lang cpp)");
@@ -633,6 +631,9 @@ public:
 
     /// input_copied_: Whether `fit` had to copy `X` to float32.
     bool input_copied_() { return flag_attribute("input_copied_"); }
+
+    /// fortran_copied_: Whether `fit` had to copy `X` to another memory order.
+    bool fortran_copied_() { return flag_attribute("fortran_copied_"); }
 };
 
 /// Linear regression with an l1 penalty, fitted by coordinate descent.
@@ -726,6 +727,9 @@ public:
 
     /// input_copied_: Whether `fit` had to copy `X` to float32.
     bool input_copied_() { return flag_attribute("input_copied_"); }
+
+    /// fortran_copied_: Whether `fit` had to copy `X` to another memory order.
+    bool fortran_copied_() { return flag_attribute("fortran_copied_"); }
 };
 
 /// Cholesky factorization ``A + jitter * I = L @ L.T`` of a symmetric positive-definite matrix, then solves.
@@ -2525,9 +2529,9 @@ public:
         std::optional<Value> bagging_temperature;
         /// float or None, default None: Read by Bernoulli and Poisson only (default 0.66).
         std::optional<Value> subsample;
-        /// array or None, default None: Column indices of the categorical features.
+        /// array or tuple of numbers or None, default None: Column indices of the categorical features.
         std::optional<Value> cat_features;
-        /// array or None, default None: Column indices to one-hot encode.
+        /// array or tuple of numbers or None, default None: Column indices to one-hot encode.
         std::optional<Value> one_hot_features;
         /// str or None, default None: The overfitting detector.
         std::optional<Value> od_type;
@@ -2579,7 +2583,7 @@ public:
         std::optional<Value> fold_permutation_block;
         /// int or None, default None: The largest number of features one feature combination may hold.
         std::optional<Value> max_ctr_complexity;
-        /// array or dict or str or None, default None: Force the prediction to move in one direction with a feature.
+        /// array or tuple of numbers or dict or str or None, default None: Force the prediction to move in one direction with a feature.
         std::optional<Value> monotone_constraints;
         /// array or str or None, default None: Groups of features that may interact.
         std::optional<Value> interaction_constraints;
@@ -2800,7 +2804,7 @@ public:
         std::optional<Value> fold_len_multiplier;
         /// int or None, default None: As in GradientBoosting.
         std::optional<Value> fold_permutation_block;
-        /// array or dict or str or None, default None: As in GradientBoosting.
+        /// array or tuple of numbers or dict or str or None, default None: As in GradientBoosting.
         std::optional<Value> monotone_constraints;
         /// array or str or None, default None: As in GradientBoosting.
         std::optional<Value> interaction_constraints;
@@ -3020,7 +3024,7 @@ public:
         std::optional<Value> fold_len_multiplier;
         /// int or None, default None: As in GradientBoosting.
         std::optional<Value> fold_permutation_block;
-        /// array or dict or str or None, default None: As in GradientBoosting.
+        /// array or tuple of numbers or dict or str or None, default None: As in GradientBoosting.
         std::optional<Value> monotone_constraints;
         /// array or str or None, default None: As in GradientBoosting.
         std::optional<Value> interaction_constraints;

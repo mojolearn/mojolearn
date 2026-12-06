@@ -1,6 +1,6 @@
 {
   "generated": "tools/ops/gen_member_schema.py from core/schema/*.json; do not edit",
-  "schema_hash": 416756556006838937,
+  "schema_hash": 729954317546039547,
   "fixture": {
     "rows": 12,
     "cols": 3,
@@ -521,6 +521,11 @@
           "param": "pq_dim",
           "kind": "int",
           "value": 3
+        },
+        {
+          "param": "pq_bits",
+          "kind": "int",
+          "value": 2
         }
       ],
       "construct_defaults": true,
@@ -1685,12 +1690,120 @@
     {
       "name": "OrderedRMSE",
       "fixture": "shared",
-      "skip": "own_smoke"
+      "construct": [
+        {
+          "param": "n_estimators",
+          "kind": "int",
+          "value": 10
+        },
+        {
+          "param": "max_depth",
+          "kind": "int",
+          "value": 3
+        }
+      ],
+      "fit_keywords": [
+        {
+          "param": "permutation",
+          "kind": "numbers",
+          "value": [
+            11,
+            3,
+            7,
+            0,
+            5,
+            9,
+            1,
+            10,
+            2,
+            8,
+            4,
+            6
+          ]
+        }
+      ],
+      "construct_defaults": true,
+      "refusal": {
+        "param": "border_count",
+        "kind": "str",
+        "value": "bogus",
+        "stage": "construct",
+        "text": "mojolearn: border_count must be an integer in 1..255"
+      },
+      "unknown_keyword": "TypeError: OrderedRMSE.fit() got an unexpected keyword argument 'bogus'",
+      "labels": false,
+      "targets": 0,
+      "digest": true,
+      "device": {
+        "param": "device",
+        "stage": "construct",
+        "on_cpu": {
+          "value": "gpu",
+          "text": "ValueError: device='gpu' needs a GPU build of mojolearn, and this installation is CPU only. Use device='cpu', or leave device=None to run on this installation's device"
+        },
+        "on_gpu": {
+          "value": "cpu",
+          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+        }
+      },
+      "mode": {
+        "param": "numeric_mode",
+        "stage": "fit",
+        "on_fast": {
+          "value": "identical",
+          "text": "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None"
+        }
+      },
+      "fit_form": "xy",
+      "gpu_only": false
     },
     {
       "name": "ExperimentalTwoLevelFeatureFreq",
-      "fixture": "shared",
-      "skip": "own_smoke"
+      "fixture": "counts",
+      "construct": [
+        {
+          "param": "sources",
+          "kind": "numbers",
+          "value": [
+            0,
+            1
+          ]
+        }
+      ],
+      "construct_defaults": true,
+      "refusal": {
+        "param": "device",
+        "kind": "bool",
+        "value": true,
+        "stage": "construct",
+        "text": "ValueError: device must be 'gpu', 'cpu' or None, got True"
+      },
+      "unknown_keyword": "TypeError: ExperimentalTwoLevelFeatureFreq.fit() got an unexpected keyword argument 'bogus'",
+      "labels": false,
+      "targets": 0,
+      "digest": true,
+      "device": {
+        "param": "device",
+        "stage": "construct",
+        "on_cpu": {
+          "value": "gpu",
+          "text": "ValueError: device='gpu' needs a GPU build of mojolearn, and this installation is CPU only. Use device='cpu', or leave device=None to run on this installation's device"
+        },
+        "on_gpu": {
+          "value": "cpu",
+          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+        }
+      },
+      "mode": {
+        "param": "numeric_mode",
+        "stage": "fit",
+        "on_fast": {
+          "value": "identical",
+          "text": "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None"
+        }
+      },
+      "fit_form": "xy",
+      "gpu_only": false
     },
     {
       "name": "HostGBDT",
@@ -1778,42 +1891,48 @@
     {
       "name": "ConstantKernel",
       "fixture": "shared",
-      "skip": "spec"
+      "skip": "spec",
+      "construct": []
     },
     {
       "name": "WhiteKernel",
       "fixture": "shared",
-      "skip": "spec"
+      "skip": "spec",
+      "construct": []
     },
     {
       "name": "RBF",
       "fixture": "shared",
-      "skip": "spec"
+      "skip": "spec",
+      "construct": []
     },
     {
       "name": "Matern",
       "fixture": "shared",
-      "skip": "spec"
+      "skip": "spec",
+      "construct": []
     },
     {
       "name": "TanimotoKernel",
       "fixture": "shared",
-      "skip": "spec"
+      "skip": "spec",
+      "construct": []
     },
     {
       "name": "MinMaxKernel",
       "fixture": "shared",
-      "skip": "spec"
+      "skip": "spec",
+      "construct": []
     },
     {
       "name": "Sum",
       "fixture": "shared",
-      "skip": "spec"
+      "skip": "own_smoke"
     },
     {
       "name": "Product",
       "fixture": "shared",
-      "skip": "spec"
+      "skip": "own_smoke"
     },
     {
       "name": "HDBSCAN",
@@ -4382,97 +4501,145 @@
     {
       "name": "KFold",
       "fixture": "shared",
-      "skip": "spec"
+      "skip": "spec",
+      "construct": []
     },
     {
       "name": "StratifiedKFold",
       "fixture": "shared",
-      "skip": "spec"
+      "skip": "spec",
+      "construct": []
     },
     {
       "name": "GroupKFold",
       "fixture": "shared",
-      "skip": "spec"
+      "skip": "spec",
+      "construct": []
     },
     {
       "name": "StratifiedGroupKFold",
       "fixture": "shared",
-      "skip": "spec"
+      "skip": "spec",
+      "construct": []
     },
     {
       "name": "TimeSeriesSplit",
       "fixture": "shared",
-      "skip": "spec"
+      "skip": "spec",
+      "construct": []
     },
     {
       "name": "LeaveOneOut",
       "fixture": "shared",
-      "skip": "spec"
+      "skip": "spec",
+      "construct": []
     },
     {
       "name": "LeavePOut",
       "fixture": "shared",
-      "skip": "spec"
+      "skip": "spec",
+      "construct": [
+        {
+          "param": "p",
+          "kind": "int",
+          "value": 2
+        }
+      ]
     },
     {
       "name": "LeaveOneGroupOut",
       "fixture": "shared",
-      "skip": "spec"
+      "skip": "spec",
+      "construct": []
     },
     {
       "name": "LeavePGroupsOut",
       "fixture": "shared",
-      "skip": "spec"
+      "skip": "spec",
+      "construct": [
+        {
+          "param": "n_groups",
+          "kind": "int",
+          "value": 2
+        }
+      ]
     },
     {
       "name": "PredefinedSplit",
       "fixture": "shared",
-      "skip": "spec"
+      "skip": "spec",
+      "construct": [
+        {
+          "param": "test_fold",
+          "kind": "numbers",
+          "value": [
+            0,
+            1,
+            2,
+            0,
+            1,
+            2,
+            0,
+            1,
+            2,
+            0,
+            1,
+            -1
+          ]
+        }
+      ]
     },
     {
       "name": "ShuffleSplit",
       "fixture": "shared",
-      "skip": "spec"
+      "skip": "spec",
+      "construct": []
     },
     {
       "name": "GroupShuffleSplit",
       "fixture": "shared",
-      "skip": "spec"
+      "skip": "spec",
+      "construct": []
     },
     {
       "name": "StratifiedShuffleSplit",
       "fixture": "shared",
-      "skip": "spec"
+      "skip": "spec",
+      "construct": []
     },
     {
       "name": "RepeatedKFold",
       "fixture": "shared",
-      "skip": "spec"
+      "skip": "spec",
+      "construct": []
     },
     {
       "name": "RepeatedStratifiedKFold",
       "fixture": "shared",
-      "skip": "spec"
+      "skip": "spec",
+      "construct": []
     },
     {
       "name": "ParameterGrid",
       "fixture": "shared",
-      "skip": "spec"
+      "skip": "own_smoke"
     },
     {
       "name": "ParameterSampler",
       "fixture": "shared",
-      "skip": "spec"
+      "skip": "own_smoke"
     },
     {
       "name": "PermutationMethod",
       "fixture": "shared",
-      "skip": "spec"
+      "skip": "spec",
+      "construct": []
     },
     {
       "name": "MonteCarloMethod",
       "fixture": "shared",
-      "skip": "spec"
+      "skip": "spec",
+      "construct": []
     },
     {
       "name": "DecisionTreeClassifier",

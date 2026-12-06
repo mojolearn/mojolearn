@@ -111,7 +111,7 @@ pub struct FunctionCase {
     pub cases: &'static [FnCase],
 }
 
-pub const SCHEMA_HASH: i64 = 416756556006838937;
+pub const SCHEMA_HASH: i64 = 729954317546039547;
 
 pub static FIXTURES: &[Fixture] = &[
     Fixture {
@@ -183,7 +183,7 @@ pub static CASES: &[Case] = &[
     Case {
         estimator: "IVFPQIndex",
         fixture: "shared",
-        construct: &[("n_lists", CaseValue::Int(2)), ("n_probes", CaseValue::Int(1)), ("pq_dim", CaseValue::Int(3))],
+        construct: &[("n_lists", CaseValue::Int(2)), ("n_probes", CaseValue::Int(1)), ("pq_dim", CaseValue::Int(3)), ("pq_bits", CaseValue::Int(2))],
         refusal: Some(Refusal { param: "device", value: CaseValue::Bool(true), stage: "construct", text: "ValueError: device must be 'gpu', 'cpu' or None, got True" }),
         unknown_keyword: "TypeError: IVFPQIndex.fit() got an unexpected keyword argument 'bogus'",
         labels: false,
@@ -450,6 +450,30 @@ pub static CASES: &[Case] = &[
         construct: &[],
         refusal: Some(Refusal { param: "device", value: CaseValue::Bool(true), stage: "construct", text: "ValueError: device must be 'gpu', 'cpu' or None, got True" }),
         unknown_keyword: "TypeError: GradientBoostingRegressor.fit() got an unexpected keyword argument 'bogus'",
+        labels: false,
+        targets: 0,
+        digest: true,
+        device: Some(DeviceCase { param: "device", stage: "construct", on_cpu: "ValueError: device='gpu' needs a GPU build of mojolearn, and this installation is CPU only. Use device='cpu', or leave device=None to run on this installation's device", on_gpu: "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device" }),
+        mode: Some(ModeCase { param: "numeric_mode", stage: "fit", on_fast: "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None" }),
+    },
+    Case {
+        estimator: "OrderedRMSE",
+        fixture: "shared",
+        construct: &[("n_estimators", CaseValue::Int(10)), ("max_depth", CaseValue::Int(3))],
+        refusal: Some(Refusal { param: "border_count", value: CaseValue::Str("bogus"), stage: "construct", text: "mojolearn: border_count must be an integer in 1..255" }),
+        unknown_keyword: "TypeError: OrderedRMSE.fit() got an unexpected keyword argument 'bogus'",
+        labels: false,
+        targets: 0,
+        digest: true,
+        device: Some(DeviceCase { param: "device", stage: "construct", on_cpu: "ValueError: device='gpu' needs a GPU build of mojolearn, and this installation is CPU only. Use device='cpu', or leave device=None to run on this installation's device", on_gpu: "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device" }),
+        mode: Some(ModeCase { param: "numeric_mode", stage: "fit", on_fast: "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None" }),
+    },
+    Case {
+        estimator: "ExperimentalTwoLevelFeatureFreq",
+        fixture: "counts",
+        construct: &[("sources", CaseValue::Numbers(&[0.0, 1.0]))],
+        refusal: Some(Refusal { param: "device", value: CaseValue::Bool(true), stage: "construct", text: "ValueError: device must be 'gpu', 'cpu' or None, got True" }),
+        unknown_keyword: "TypeError: ExperimentalTwoLevelFeatureFreq.fit() got an unexpected keyword argument 'bogus'",
         labels: false,
         targets: 0,
         digest: true,
@@ -1979,8 +2003,6 @@ pub static SKIPPED: &[(&str, &str)] = &[
     ("DynamicOptimizedTheta", "fit takes no X (a y-only call): not offered in this pass (spec 3.2)"),
     ("ETS", "fit takes no X (a y-only call): not offered in this pass (spec 3.2)"),
     ("DampedETS", "fit takes no X (a y-only call): not offered in this pass (spec 3.2)"),
-    ("OrderedRMSE", "own_smoke"),
-    ("ExperimentalTwoLevelFeatureFreq", "own_smoke"),
     ("HostGBDT", "own_smoke"),
     ("ConstantKernel", "spec"),
     ("WhiteKernel", "spec"),
@@ -1988,8 +2010,8 @@ pub static SKIPPED: &[(&str, &str)] = &[
     ("Matern", "spec"),
     ("TanimotoKernel", "spec"),
     ("MinMaxKernel", "spec"),
-    ("Sum", "spec"),
-    ("Product", "spec"),
+    ("Sum", "own_smoke"),
+    ("Product", "own_smoke"),
     ("HDBSCAN", "c_pending"),
     ("LabelEncoder", "fit takes no X (a y-only call): not offered in this pass (spec 3.2)"),
     ("LabelBinarizer", "fit takes no X (a y-only call): not offered in this pass (spec 3.2)"),
@@ -2016,8 +2038,8 @@ pub static SKIPPED: &[(&str, &str)] = &[
     ("StratifiedShuffleSplit", "spec"),
     ("RepeatedKFold", "spec"),
     ("RepeatedStratifiedKFold", "spec"),
-    ("ParameterGrid", "spec"),
-    ("ParameterSampler", "spec"),
+    ("ParameterGrid", "own_smoke"),
+    ("ParameterSampler", "own_smoke"),
     ("PermutationMethod", "spec"),
     ("MonteCarloMethod", "spec"),
     ("HostForest", "c_pending"),

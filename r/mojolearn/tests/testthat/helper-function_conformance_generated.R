@@ -4,7 +4,7 @@
 # row-major, refusal texts; doubles as hexadecimal constants, read back to the same bits);
 # test-function-conformance.R replays them.
 function_conformance <- list(
-  schema_hash = "416756556006838937",
+  schema_hash = "729954317546039547",
   functions = list(
     list(path = "ensemble.catboost_auto_learning_rate", skip = NULL, unknown_keyword = "TypeError: catboost_auto_learning_rate() got an unexpected keyword argument 'bogus'", refusal = list(param = "n_rows", value = "bogus", text = "ValueError: could not convert string to float: 'bogus'"),
          required_arrays = 0L, owes_case = FALSE, twice = TRUE,

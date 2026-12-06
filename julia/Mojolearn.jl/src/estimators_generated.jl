@@ -154,8 +154,6 @@
 #   AlternatingLeastSquares.similar_items: gives ids, scores: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
 #   SVGP.predict_f: gives mean, var: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
 #   SVGP.predict_y: gives mean, var: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
-#   ElasticNet.fortran_copied_: C path: AttributeError: mojolearn core C API: fortran_copied_ is not served yet (whether the fit copied X to another order: owed with input_copied_, the core's own cast of X at fit kept in the state's record, lane M-NB's SHARED NEED)
-#   Lasso.fortran_copied_: C path: AttributeError: mojolearn core C API: fortran_copied_ is not served yet (whether the fit copied X to another order: owed with input_copied_, the core's own cast of X at fit kept in the state's record, lane M-NB's SHARED NEED)
 #   GradientBoosting.fit_loop_: C path: AttributeError: mojolearn core C API: fit_loop_ is not served yet (iterations and milliseconds the Python fit door measures, bindings/trees_public_gbdt_fit_door.mojo GB_FLAG_FIT_REQUEST's last three words; the member's own fit does not export them yet)
 #   GradientBoosting.model_: C path: AttributeError: mojolearn core C API: model_ is not served yet (the model text: a UTF-8 text block attribute, spec 9.6 open; export block MEMBER_BLOCK_FAMILY gives its bytes)
 #   GradientBoostingClassifier.fit_loop_: C path: AttributeError: mojolearn core C API: fit_loop_ is not served yet (iterations and milliseconds the Python fit door measures; the member's own fit does not export them yet)
@@ -551,13 +549,14 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 - `n_iter_` (scalar): The number of epochs run.
 - `n_features_in_` (scalar): The number of features seen in `fit`.
 - `input_copied_` (scalar): Whether `fit` had to copy `X` to float32.
+- `fortran_copied_` (scalar): Whether `fit` had to copy `X` to another memory order.
 """
 const ElasticNet = Estimator{:ElasticNet}
 (::Type{Estimator{:ElasticNet}})(; alpha = _UNSET, l1_ratio = _UNSET, fit_intercept = _UNSET, max_iter = _UNSET, tol = _UNSET, solver = _UNSET, selection = _UNSET, precompute = _UNSET, copy_X = _UNSET, warm_start = _UNSET, positive = _UNSET, random_state = _UNSET, numeric_mode = _UNSET, kwargs...) = _construct(Estimator{:ElasticNet}, (alpha = alpha, l1_ratio = l1_ratio, fit_intercept = fit_intercept, max_iter = max_iter, tol = tol, solver = solver, selection = selection, precompute = precompute, copy_X = copy_X, warm_start = warm_start, positive = positive, random_state = random_state, numeric_mode = numeric_mode), kwargs)
 _param_names(::Type{Estimator{:ElasticNet}}) = ("alpha", "l1_ratio", "fit_intercept", "max_iter", "tol", "solver", "selection", "precompute", "copy_X", "warm_start", "positive", "random_state", "numeric_mode")
-const _A_ElasticNet = Dict{String,Tuple{Int64,Int64}}("coef_" => (1, -1), "intercept_" => (0, -1), "n_iter_" => (0, -1), "n_features_in_" => (0, -1), "input_copied_" => (0, -1))
+const _A_ElasticNet = Dict{String,Tuple{Int64,Int64}}("coef_" => (1, -1), "intercept_" => (0, -1), "n_iter_" => (0, -1), "n_features_in_" => (0, -1), "input_copied_" => (0, -1), "fortran_copied_" => (0, -1))
 _attributes(::Type{Estimator{:ElasticNet}}) = _A_ElasticNet
-_attribute_names(::Type{Estimator{:ElasticNet}}) = (Symbol("coef_"), Symbol("intercept_"), Symbol("n_iter_"), Symbol("n_features_in_"), Symbol("input_copied_"))
+_attribute_names(::Type{Estimator{:ElasticNet}}) = (Symbol("coef_"), Symbol("intercept_"), Symbol("n_iter_"), Symbol("n_features_in_"), Symbol("input_copied_"), Symbol("fortran_copied_"))
 _methods(::Type{Estimator{:ElasticNet}}) = ("fit", "predict", "score")
 const _M_ElasticNet_fit = _Method("ElasticNet", "fit", :none, _NO_TYPES)
 fit!(model::ElasticNet, X, y = nothing; sample_weight = nothing, kwargs...) = _fit!(model, _M_ElasticNet_fit, X, y, sample_weight, kwargs)
@@ -597,13 +596,14 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 - `n_iter_` (scalar): The number of epochs run.
 - `n_features_in_` (scalar): The number of features seen in `fit`.
 - `input_copied_` (scalar): Whether `fit` had to copy `X` to float32.
+- `fortran_copied_` (scalar): Whether `fit` had to copy `X` to another memory order.
 """
 const Lasso = Estimator{:Lasso}
 (::Type{Estimator{:Lasso}})(; alpha = _UNSET, fit_intercept = _UNSET, max_iter = _UNSET, tol = _UNSET, solver = _UNSET, selection = _UNSET, precompute = _UNSET, copy_X = _UNSET, warm_start = _UNSET, positive = _UNSET, random_state = _UNSET, numeric_mode = _UNSET, kwargs...) = _construct(Estimator{:Lasso}, (alpha = alpha, fit_intercept = fit_intercept, max_iter = max_iter, tol = tol, solver = solver, selection = selection, precompute = precompute, copy_X = copy_X, warm_start = warm_start, positive = positive, random_state = random_state, numeric_mode = numeric_mode), kwargs)
 _param_names(::Type{Estimator{:Lasso}}) = ("alpha", "fit_intercept", "max_iter", "tol", "solver", "selection", "precompute", "copy_X", "warm_start", "positive", "random_state", "numeric_mode")
-const _A_Lasso = Dict{String,Tuple{Int64,Int64}}("coef_" => (1, -1), "intercept_" => (0, -1), "n_iter_" => (0, -1), "n_features_in_" => (0, -1), "input_copied_" => (0, -1))
+const _A_Lasso = Dict{String,Tuple{Int64,Int64}}("coef_" => (1, -1), "intercept_" => (0, -1), "n_iter_" => (0, -1), "n_features_in_" => (0, -1), "input_copied_" => (0, -1), "fortran_copied_" => (0, -1))
 _attributes(::Type{Estimator{:Lasso}}) = _A_Lasso
-_attribute_names(::Type{Estimator{:Lasso}}) = (Symbol("coef_"), Symbol("intercept_"), Symbol("n_iter_"), Symbol("n_features_in_"), Symbol("input_copied_"))
+_attribute_names(::Type{Estimator{:Lasso}}) = (Symbol("coef_"), Symbol("intercept_"), Symbol("n_iter_"), Symbol("n_features_in_"), Symbol("input_copied_"), Symbol("fortran_copied_"))
 _methods(::Type{Estimator{:Lasso}}) = ("fit", "predict", "score")
 const _M_Lasso_fit = _Method("Lasso", "fit", :none, _NO_TYPES)
 fit!(model::Lasso, X, y = nothing; sample_weight = nothing, kwargs...) = _fit!(model, _M_Lasso_fit, X, y, sample_weight, kwargs)
@@ -1378,7 +1378,7 @@ const _M_RandomForestRegressor_staged_predict = _Method("RandomForestRegressor",
 staged_predict(model::RandomForestRegressor, X; kwargs...) = _apply(model, _M_RandomForestRegressor_staged_predict, X, nothing, nothing, kwargs)
 export RandomForestRegressor
 
-const _T_GradientBoosting = Dict{String,String}("cat_features" => "array|None", "one_hot_features" => "array|None", "class_weights" => "array|tuple|None", "monotone_constraints" => "array|dict|str|None", "interaction_constraints" => "array|str|None")
+const _T_GradientBoosting = Dict{String,String}("cat_features" => "array|tuple|None", "one_hot_features" => "array|tuple|None", "class_weights" => "array|tuple|None", "monotone_constraints" => "array|tuple|dict|str|None", "interaction_constraints" => "array|str|None")
 """
     GradientBoosting(; loss, n_estimators, max_depth, learning_rate, l2_leaf_reg, border_count, random_state, loss_alpha, loss_q, loss_delta, loss_variance_power, loss_border, leaf_estimation_method, leaf_estimation_iterations, bootstrap_type, bagging_temperature, subsample, cat_features, one_hot_features, od_type, od_pvalue, od_wait, use_best_model, best_model_min_trees, score_function, nan_mode, random_strength, use_pointwise_searcher, boost_from_average, border_build_max_samples, class_weights, permutation_count, ctr_estimation_permutation_id, grow_policy, max_leaves, min_data_in_leaf, min_split_gain, min_child_hessian, feature_fraction, feature_border_type, boosting_type, fold_len_multiplier, fold_permutation_block, max_ctr_complexity, monotone_constraints, interaction_constraints, reg_alpha, max_delta_step, scale_pos_weight, monotone_constraints_method, monotone_penalty, numeric_mode, device)
 
@@ -1473,7 +1473,7 @@ const _M_GradientBoosting_predict_classes = _Method("GradientBoosting", "predict
 predict_classes(model::GradientBoosting, X; kwargs...) = _apply(model, _M_GradientBoosting_predict_classes, X, nothing, nothing, kwargs)
 export GradientBoosting
 
-const _T_GradientBoostingClassifier = Dict{String,String}("class_weights" => "array|tuple|None", "monotone_constraints" => "array|dict|str|None", "interaction_constraints" => "array|str|None")
+const _T_GradientBoostingClassifier = Dict{String,String}("class_weights" => "array|tuple|None", "monotone_constraints" => "array|tuple|dict|str|None", "interaction_constraints" => "array|str|None")
 """
     GradientBoostingClassifier(; n_estimators, max_depth, learning_rate, l2_leaf_reg, border_count, random_state, leaf_estimation_method, leaf_estimation_iterations, bootstrap_type, bagging_temperature, subsample, od_type, od_pvalue, od_wait, use_best_model, best_model_min_trees, score_function, nan_mode, random_strength, use_pointwise_searcher, boost_from_average, border_build_max_samples, class_weights, grow_policy, max_leaves, min_data_in_leaf, min_split_gain, min_child_hessian, feature_fraction, feature_border_type, boosting_type, fold_len_multiplier, fold_permutation_block, monotone_constraints, interaction_constraints, reg_alpha, max_delta_step, scale_pos_weight, monotone_constraints_method, monotone_penalty, numeric_mode, device)
 
@@ -1559,7 +1559,7 @@ const _M_GradientBoostingClassifier_score = _Method("GradientBoostingClassifier"
 score(model::GradientBoostingClassifier, X, y = nothing; kwargs...) = _apply(model, _M_GradientBoostingClassifier_score, X, y, nothing, kwargs)
 export GradientBoostingClassifier
 
-const _T_GradientBoostingRegressor = Dict{String,String}("class_weights" => "array|tuple|None", "monotone_constraints" => "array|dict|str|None", "interaction_constraints" => "array|str|None")
+const _T_GradientBoostingRegressor = Dict{String,String}("class_weights" => "array|tuple|None", "monotone_constraints" => "array|tuple|dict|str|None", "interaction_constraints" => "array|str|None")
 """
     GradientBoostingRegressor(; n_estimators, max_depth, learning_rate, l2_leaf_reg, border_count, random_state, leaf_estimation_method, leaf_estimation_iterations, bootstrap_type, bagging_temperature, subsample, od_type, od_pvalue, od_wait, use_best_model, best_model_min_trees, score_function, nan_mode, random_strength, use_pointwise_searcher, boost_from_average, border_build_max_samples, class_weights, grow_policy, max_leaves, min_data_in_leaf, min_split_gain, min_child_hessian, feature_fraction, feature_border_type, boosting_type, fold_len_multiplier, fold_permutation_block, monotone_constraints, interaction_constraints, reg_alpha, max_delta_step, scale_pos_weight, monotone_constraints_method, monotone_penalty, numeric_mode, device)
 

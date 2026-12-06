@@ -7,7 +7,7 @@
 #define MOJOLEARN_FUNCTIONS_H
 
 #define MOJOLEARN_FUNCTION_COUNT 16
-#define MOJOLEARN_FUNCTION_SCHEMA_HASH 416756556006838937LL
+#define MOJOLEARN_FUNCTION_SCHEMA_HASH 729954317546039547LL
 
 #define MOJOLEARN_FN_ENSEMBLE_CATBOOST_AUTO_LEARNING_RATE "ensemble.catboost_auto_learning_rate"
 /* ensemble.catboost_auto_learning_rate: The learning rate GradientBoosting picks when learning_rate is unset: CatBoost's automatic learning rate for its GPU learner, exp(A * log(n_rows) + B) scaled by the iteration count, capped at 0.5 and rounded to six decimals, for the 'RMSE', 'Logloss' and 'MultiClass' losses; has_rate is 0 (Python's None) when CatBoost has no rate for this loss and setting.

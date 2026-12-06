@@ -10,7 +10,7 @@ from mojo_api.member import named_int, named_float, named_bool, named_text, name
 from mojo_api.functions import FunctionArray, FunctionOutputs, function_id, function_call
 
 #: The schema the cases were generated from (the manifest's; mojolearn_core_schema_hash of the core).
-comptime FUNCTION_CONFORMANCE_SCHEMA_HASH = 416756556006838937
+comptime FUNCTION_CONFORMANCE_SCHEMA_HASH = 729954317546039547
 
 
 def _numbers(values: List[Float64]) -> List[Float64]:

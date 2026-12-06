@@ -14,7 +14,7 @@
 
 namespace conformance {
 
-inline constexpr std::int64_t schema_hash = 416756556006838937LL;
+inline constexpr std::int64_t schema_hash = 729954317546039547LL;
 
 struct Fixture {
     const char *name;
@@ -95,8 +95,8 @@ struct Case {
 
 inline std::vector<Case> cases() {
     std::vector<Case> out;
-    out.reserve(149);
-    out.push_back(Case{"IVFPQIndex", &fixtures[0], mojolearn::Keywords{{"n_lists", mojolearn::Value(std::int64_t(2LL))}, {"n_probes", mojolearn::Value(std::int64_t(1LL))}, {"pq_dim", mojolearn::Value(std::int64_t(3LL))}},
+    out.reserve(151);
+    out.push_back(Case{"IVFPQIndex", &fixtures[0], mojolearn::Keywords{{"n_lists", mojolearn::Value(std::int64_t(2LL))}, {"n_probes", mojolearn::Value(std::int64_t(1LL))}, {"pq_dim", mojolearn::Value(std::int64_t(3LL))}, {"pq_bits", mojolearn::Value(std::int64_t(2LL))}},
                        true, "device", mojolearn::Value(true), "construct", "ValueError: device must be 'gpu', 'cpu' or None, got True",
                        "TypeError: IVFPQIndex.fit() got an unexpected keyword argument 'bogus'", false, 0LL, true, FitY::none,
                        Served::absent, Served::absent,
@@ -232,6 +232,18 @@ inline std::vector<Case> cases() {
                        true, "device", mojolearn::Value(true), "construct", "ValueError: device must be 'gpu', 'cpu' or None, got True",
                        "TypeError: GradientBoostingRegressor.fit() got an unexpected keyword argument 'bogus'", false, 0LL, true, FitY::targets,
                        Served::served, Served::absent,
+                       true, ColumnCase{"device", "construct", "gpu", "ValueError: device='gpu' needs a GPU build of mojolearn, and this installation is CPU only. Use device='cpu', or leave device=None to run on this installation's device"}, ColumnCase{"device", "construct", "cpu", "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"},
+                       true, ColumnCase{"numeric_mode", "fit", "identical", "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None"}});
+    out.push_back(Case{"OrderedRMSE", &fixtures[0], mojolearn::Keywords{{"n_estimators", mojolearn::Value(std::int64_t(10LL))}, {"max_depth", mojolearn::Value(std::int64_t(3LL))}},
+                       true, "border_count", mojolearn::Value("bogus"), "construct", "mojolearn: border_count must be an integer in 1..255",
+                       "TypeError: OrderedRMSE.fit() got an unexpected keyword argument 'bogus'", false, 0LL, true, FitY::targets,
+                       Served::absent, Served::absent,
+                       true, ColumnCase{"device", "construct", "gpu", "ValueError: device='gpu' needs a GPU build of mojolearn, and this installation is CPU only. Use device='cpu', or leave device=None to run on this installation's device"}, ColumnCase{"device", "construct", "cpu", "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"},
+                       true, ColumnCase{"numeric_mode", "fit", "identical", "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None"}});
+    out.push_back(Case{"ExperimentalTwoLevelFeatureFreq", &fixtures[1], mojolearn::Keywords{{"sources", mojolearn::Value::numbers({0.0, 1.0})}},
+                       true, "device", mojolearn::Value(true), "construct", "ValueError: device must be 'gpu', 'cpu' or None, got True",
+                       "TypeError: ExperimentalTwoLevelFeatureFreq.fit() got an unexpected keyword argument 'bogus'", false, 0LL, true, FitY::targets,
+                       Served::absent, Served::absent,
                        true, ColumnCase{"device", "construct", "gpu", "ValueError: device='gpu' needs a GPU build of mojolearn, and this installation is CPU only. Use device='cpu', or leave device=None to run on this installation's device"}, ColumnCase{"device", "construct", "cpu", "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"},
                        true, ColumnCase{"numeric_mode", "fit", "identical", "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None"}});
     out.push_back(Case{"GaussianProcessRegressor", &fixtures[0], mojolearn::Keywords{},
@@ -1002,7 +1014,7 @@ struct Skipped {
     const char *text;
 };
 
-inline constexpr std::array<Skipped, 51> skipped = {{
+inline constexpr std::array<Skipped, 49> skipped = {{
     Skipped{"ARIMA", "fit takes no X (a y-only call): not offered in this pass (spec 3.2)", false, nullptr},
     Skipped{"AutoTheta", "fit takes no X (a y-only call): not offered in this pass (spec 3.2)", false, nullptr},
     Skipped{"Theta", "fit takes no X (a y-only call): not offered in this pass (spec 3.2)", false, nullptr},
@@ -1011,8 +1023,6 @@ inline constexpr std::array<Skipped, 51> skipped = {{
     Skipped{"DynamicOptimizedTheta", "fit takes no X (a y-only call): not offered in this pass (spec 3.2)", false, nullptr},
     Skipped{"ETS", "fit takes no X (a y-only call): not offered in this pass (spec 3.2)", false, nullptr},
     Skipped{"DampedETS", "fit takes no X (a y-only call): not offered in this pass (spec 3.2)", false, nullptr},
-    Skipped{"OrderedRMSE", "own_smoke", false, nullptr},
-    Skipped{"ExperimentalTwoLevelFeatureFreq", "own_smoke", false, nullptr},
     Skipped{"HostGBDT", "own_smoke", false, nullptr},
     Skipped{"ConstantKernel", "spec", false, nullptr},
     Skipped{"WhiteKernel", "spec", false, nullptr},
@@ -1020,8 +1030,8 @@ inline constexpr std::array<Skipped, 51> skipped = {{
     Skipped{"Matern", "spec", false, nullptr},
     Skipped{"TanimotoKernel", "spec", false, nullptr},
     Skipped{"MinMaxKernel", "spec", false, nullptr},
-    Skipped{"Sum", "spec", false, nullptr},
-    Skipped{"Product", "spec", false, nullptr},
+    Skipped{"Sum", "own_smoke", false, nullptr},
+    Skipped{"Product", "own_smoke", false, nullptr},
     Skipped{"HDBSCAN", "c_pending", true, "NotImplementedError: mojolearn core C API: HDBSCAN is not served yet (its member fit writes labels_, core_distances_ and probabilities_ into three caller-owned buffers named by the fit's parameter words, which the C fit does not hand, and approximate_predict / membership vectors run on a separate query state whose route entry is the query entry: member work)"},
     Skipped{"LabelEncoder", "fit takes no X (a y-only call): not offered in this pass (spec 3.2)", false, nullptr},
     Skipped{"LabelBinarizer", "fit takes no X (a y-only call): not offered in this pass (spec 3.2)", false, nullptr},
@@ -1048,8 +1058,8 @@ inline constexpr std::array<Skipped, 51> skipped = {{
     Skipped{"StratifiedShuffleSplit", "spec", false, nullptr},
     Skipped{"RepeatedKFold", "spec", false, nullptr},
     Skipped{"RepeatedStratifiedKFold", "spec", false, nullptr},
-    Skipped{"ParameterGrid", "spec", false, nullptr},
-    Skipped{"ParameterSampler", "spec", false, nullptr},
+    Skipped{"ParameterGrid", "own_smoke", false, nullptr},
+    Skipped{"ParameterSampler", "own_smoke", false, nullptr},
     Skipped{"PermutationMethod", "spec", false, nullptr},
     Skipped{"MonteCarloMethod", "spec", false, nullptr},
     Skipped{"HostForest", "c_pending", true, "NotImplementedError: mojolearn core C API: HostForest is not served by name yet (an import constructor: owed, `HostForest.from_file` as lane S1's mojolearn_model_load of a mojolearn-randomforest-1 / -extratrees-1 (and -parallel-groves-1) archive into the forest member's predict-only kinds 2 / 3, NEW words core/forest_member_run.mojo `fm_saved_words`; the arrays constructor as mojolearn_member_new + mojolearn_member_import of the six forest blocks; model_sha256 needs a text output form for methods; n_trees, inference_engine, estimator, device as attributes of the loaded state)"},

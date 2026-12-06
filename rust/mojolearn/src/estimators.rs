@@ -154,8 +154,6 @@
 //!   AlternatingLeastSquares.similar_items: gives ids, scores: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
 //!   SVGP.predict_f: gives mean, var: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
 //!   SVGP.predict_y: gives mean, var: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
-//!   ElasticNet.fortran_copied_: C path: AttributeError: mojolearn core C API: fortran_copied_ is not served yet (whether the fit copied X to another order: owed with input_copied_, the core's own cast of X at fit kept in the state's record, lane M-NB's SHARED NEED)
-//!   Lasso.fortran_copied_: C path: AttributeError: mojolearn core C API: fortran_copied_ is not served yet (whether the fit copied X to another order: owed with input_copied_, the core's own cast of X at fit kept in the state's record, lane M-NB's SHARED NEED)
 //!   GradientBoosting.fit_loop_: C path: AttributeError: mojolearn core C API: fit_loop_ is not served yet (iterations and milliseconds the Python fit door measures, bindings/trees_public_gbdt_fit_door.mojo GB_FLAG_FIT_REQUEST's last three words; the member's own fit does not export them yet)
 //!   GradientBoosting.model_: C path: AttributeError: mojolearn core C API: model_ is not served yet (the model text: a UTF-8 text block attribute, spec 9.6 open; export block MEMBER_BLOCK_FAMILY gives its bytes)
 //!   GradientBoostingClassifier.fit_loop_: C path: AttributeError: mojolearn core C API: fit_loop_ is not served yet (iterations and milliseconds the Python fit door measures; the member's own fit does not export them yet)
@@ -189,7 +187,7 @@ use crate::runtime::{
 
 /// The estimator schema these wrappers were generated from: the linked library must be of the same
 /// (`mojolearn_core_schema_hash`), else every construction is refused in words.
-pub const SCHEMA_HASH: i64 = 416756556006838937;
+pub const SCHEMA_HASH: i64 = 729954317546039547;
 
 /// Approximate nearest-neighbor index with inverted lists and product-quantized rows (IVF-PQ).
 ///
@@ -1169,6 +1167,11 @@ impl ElasticNet {
         self.inner.attribute_i64(c"input_copied_")
     }
 
+    /// Whether `fit` had to copy `X` to another memory order (`scalar`, U8).
+    pub fn fortran_copied_(&self) -> Result<i64> {
+        self.inner.attribute_i64(c"fortran_copied_")
+    }
+
     /// The fitted digest: 64 lowercase hex digits, the same string as Python's `digest_` for the same fit
     /// (refused in words in `fast` mode and before a fit).
     pub fn digest(&self) -> Result<String> {
@@ -1398,6 +1401,11 @@ impl Lasso {
     /// Whether `fit` had to copy `X` to float32 (`scalar`, U8).
     pub fn input_copied_(&self) -> Result<i64> {
         self.inner.attribute_i64(c"input_copied_")
+    }
+
+    /// Whether `fit` had to copy `X` to another memory order (`scalar`, U8).
+    pub fn fortran_copied_(&self) -> Result<i64> {
+        self.inner.attribute_i64(c"fortran_copied_")
     }
 
     /// The fitted digest: 64 lowercase hex digits, the same string as Python's `digest_` for the same fit

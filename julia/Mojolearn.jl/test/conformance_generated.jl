@@ -3,7 +3,7 @@
 # The language-neutral conformance cases as Julia data; test/runtests.jl replays them (a case's fixture:
 # FIXTURES[case.fixture]; its construct values: case.construct).
 
-const CONFORMANCE_SCHEMA_HASH = 416756556006838937
+const CONFORMANCE_SCHEMA_HASH = 729954317546039547
 
 const FIXTURES = Dict{String,Any}(
   "shared" => (rows = 12, cols = 3, x = Float64[-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0], y = Float64[0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0], y_codes = Int32[0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1]),
@@ -25,8 +25,6 @@ const SKIPPED = Pair{String,String}[
   "DynamicOptimizedTheta" => "fit takes no X (a y-only call): not offered in this pass (spec 3.2)",
   "ETS" => "fit takes no X (a y-only call): not offered in this pass (spec 3.2)",
   "DampedETS" => "fit takes no X (a y-only call): not offered in this pass (spec 3.2)",
-  "OrderedRMSE" => "own_smoke",
-  "ExperimentalTwoLevelFeatureFreq" => "own_smoke",
   "HostGBDT" => "own_smoke",
   "ConstantKernel" => "spec",
   "WhiteKernel" => "spec",
@@ -34,8 +32,8 @@ const SKIPPED = Pair{String,String}[
   "Matern" => "spec",
   "TanimotoKernel" => "spec",
   "MinMaxKernel" => "spec",
-  "Sum" => "spec",
-  "Product" => "spec",
+  "Sum" => "own_smoke",
+  "Product" => "own_smoke",
   "HDBSCAN" => "c_pending",
   "LabelEncoder" => "fit takes no X (a y-only call): not offered in this pass (spec 3.2)",
   "LabelBinarizer" => "fit takes no X (a y-only call): not offered in this pass (spec 3.2)",
@@ -62,8 +60,8 @@ const SKIPPED = Pair{String,String}[
   "StratifiedShuffleSplit" => "spec",
   "RepeatedKFold" => "spec",
   "RepeatedStratifiedKFold" => "spec",
-  "ParameterGrid" => "spec",
-  "ParameterSampler" => "spec",
+  "ParameterGrid" => "own_smoke",
+  "ParameterSampler" => "own_smoke",
   "PermutationMethod" => "spec",
   "MonteCarloMethod" => "spec",
   "HostForest" => "c_pending",
@@ -73,7 +71,7 @@ const SKIPPED = Pair{String,String}[
 const CASES = Any[
   (estimator = "IVFPQIndex", fixture = "shared", param = "device", value = true, stage = "construct",
    text = "ValueError: device must be 'gpu', 'cpu' or None, got True",
-   construct = Pair{Symbol,Any}[Symbol("n_lists") => 2, Symbol("n_probes") => 1, Symbol("pq_dim") => 3],
+   construct = Pair{Symbol,Any}[Symbol("n_lists") => 2, Symbol("n_probes") => 1, Symbol("pq_dim") => 3, Symbol("pq_bits") => 2],
    unknown_keyword = "TypeError: IVFPQIndex.fit() got an unexpected keyword argument 'bogus'", labels = false, targets = 0, digest = true,
    device = (param = "device", stage = "construct", on_cpu = "ValueError: device='gpu' needs a GPU build of mojolearn, and this installation is CPU only. Use device='cpu', or leave device=None to run on this installation's device", on_gpu = "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"),
    mode = nothing),
@@ -207,6 +205,18 @@ const CASES = Any[
    text = "ValueError: device must be 'gpu', 'cpu' or None, got True",
    construct = Pair{Symbol,Any}[],
    unknown_keyword = "TypeError: GradientBoostingRegressor.fit() got an unexpected keyword argument 'bogus'", labels = false, targets = 0, digest = true,
+   device = (param = "device", stage = "construct", on_cpu = "ValueError: device='gpu' needs a GPU build of mojolearn, and this installation is CPU only. Use device='cpu', or leave device=None to run on this installation's device", on_gpu = "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"),
+   mode = (param = "numeric_mode", stage = "fit", on_fast = "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None")),
+  (estimator = "OrderedRMSE", fixture = "shared", param = "border_count", value = "bogus", stage = "construct",
+   text = "mojolearn: border_count must be an integer in 1..255",
+   construct = Pair{Symbol,Any}[Symbol("n_estimators") => 10, Symbol("max_depth") => 3],
+   unknown_keyword = "TypeError: OrderedRMSE.fit() got an unexpected keyword argument 'bogus'", labels = false, targets = 0, digest = true,
+   device = (param = "device", stage = "construct", on_cpu = "ValueError: device='gpu' needs a GPU build of mojolearn, and this installation is CPU only. Use device='cpu', or leave device=None to run on this installation's device", on_gpu = "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"),
+   mode = (param = "numeric_mode", stage = "fit", on_fast = "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None")),
+  (estimator = "ExperimentalTwoLevelFeatureFreq", fixture = "counts", param = "device", value = true, stage = "construct",
+   text = "ValueError: device must be 'gpu', 'cpu' or None, got True",
+   construct = Pair{Symbol,Any}[Symbol("sources") => (0.0, 1.0)],
+   unknown_keyword = "TypeError: ExperimentalTwoLevelFeatureFreq.fit() got an unexpected keyword argument 'bogus'", labels = false, targets = 0, digest = true,
    device = (param = "device", stage = "construct", on_cpu = "ValueError: device='gpu' needs a GPU build of mojolearn, and this installation is CPU only. Use device='cpu', or leave device=None to run on this installation's device", on_gpu = "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"),
    mode = (param = "numeric_mode", stage = "fit", on_fast = "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None")),
   (estimator = "GaussianProcessRegressor", fixture = "shared", param = "device", value = true, stage = "construct",

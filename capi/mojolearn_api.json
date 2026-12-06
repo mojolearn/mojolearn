@@ -1,7 +1,7 @@
 {
   "generated": "tools/ops/gen_member_schema.py from core/schema/*.json; do not edit",
   "abi_version": 10,
-  "schema_hash": 416756556006838937,
+  "schema_hash": 729954317546039547,
   "value_kinds": {
     "int": 0,
     "float": 1,
@@ -1293,8 +1293,7 @@
           "shape": "scalar",
           "rank": 0,
           "dtype": "U8",
-          "doc": "Whether `fit` had to copy `X` to another memory order.",
-          "c_pending": "AttributeError: mojolearn core C API: fortran_copied_ is not served yet (whether the fit copied X to another order: owed with input_copied_, the core's own cast of X at fit kept in the state's record, lane M-NB's SHARED NEED)"
+          "doc": "Whether `fit` had to copy `X` to another memory order."
         }
       ]
     },
@@ -1565,8 +1564,7 @@
           "shape": "scalar",
           "rank": 0,
           "dtype": "U8",
-          "doc": "Whether `fit` had to copy `X` to another memory order.",
-          "c_pending": "AttributeError: mojolearn core C API: fortran_copied_ is not served yet (whether the fit copied X to another order: owed with input_copied_, the core's own cast of X at fit kept in the state's record, lane M-NB's SHARED NEED)"
+          "doc": "Whether `fit` had to copy `X` to another memory order."
         }
       ]
     },
@@ -8752,7 +8750,7 @@
         },
         {
           "name": "cat_features",
-          "value": "array|None",
+          "value": "array|tuple|None",
           "default": null,
           "keyword_only": false,
           "stage": "construct",
@@ -8760,7 +8758,7 @@
         },
         {
           "name": "one_hot_features",
-          "value": "array|None",
+          "value": "array|tuple|None",
           "default": null,
           "keyword_only": false,
           "stage": "construct",
@@ -8997,7 +8995,7 @@
         },
         {
           "name": "monotone_constraints",
-          "value": "array|dict|str|None",
+          "value": "array|tuple|dict|str|None",
           "default": null,
           "keyword_only": false,
           "stage": "fit_x",
@@ -9649,7 +9647,7 @@
         },
         {
           "name": "monotone_constraints",
-          "value": "array|dict|str|None",
+          "value": "array|tuple|dict|str|None",
           "default": null,
           "keyword_only": true,
           "stage": "fit_x",
@@ -10286,7 +10284,7 @@
         },
         {
           "name": "monotone_constraints",
-          "value": "array|dict|str|None",
+          "value": "array|tuple|dict|str|None",
           "default": null,
           "keyword_only": true,
           "stage": "fit_x",
@@ -11108,7 +11106,8 @@
           "dtype": "F64",
           "doc": "Always False."
         }
-      ]
+      ],
+      "fixture": "counts"
     },
     {
       "name": "HostGBDT",
@@ -11196,7 +11195,7 @@
         },
         {
           "name": "category_map",
-          "value": "array|None",
+          "value": "array|tuple|None",
           "default": null,
           "keyword_only": true,
           "stage": "construct",

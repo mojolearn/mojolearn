@@ -58,7 +58,7 @@ from core.xlinear_schema import xlinear_schema_finish
 
 comptime SCHEMA_ESTIMATOR_COUNT = 200
 # The schema hash (tools/ops/gen_member_schema.py `schema_hash`; capi mojolearn_core_schema_hash).
-comptime SCHEMA_HASH = 416756556006838937
+comptime SCHEMA_HASH = 729954317546039547
 # The package version (bindings/mojolearn/_version.py __version__; lane P3-F9).
 comptime SCHEMA_PACKAGE_VERSION: StaticString = "0.9.1"
 # The fit flags an estimator or a union form ORs into a staged fit's call.flags (C19), read from the
@@ -576,7 +576,6 @@ comptime SCHEMA_TEXT_ELASTICNET_TOL_KIND4: StaticString = "TypeError: float() ar
 comptime SCHEMA_TEXT_ELASTICNET_TOL_KIND5: StaticString = "TypeError: {estimator}: tol takes float, not a tuple of numbers; got {repr}"
 comptime SCHEMA_TEXT_ELASTICNET_TOL_KIND6: StaticString = "TypeError: {estimator}: tol takes float, not an array"
 comptime SCHEMA_TEXT_ELASTICNET_TOL_KIND7: StaticString = "TypeError: {estimator}: tol takes float, not a dict"
-comptime SCHEMA_TEXT_ELASTICNET_ATTR_FORTRAN_COPIED__PENDING: StaticString = "AttributeError: mojolearn core C API: fortran_copied_ is not served yet (whether the fit copied X to another order: owed with input_copied_, the core's own cast of X at fit kept in the state's record, lane M-NB's SHARED NEED)"
 comptime SCHEMA_TEXT_LASSO_NUMERIC_MODE_KIND0: StaticString = "ValueError: numeric_mode must be fast, identical or None"
 comptime SCHEMA_TEXT_LASSO_NUMERIC_MODE_KIND1: StaticString = "ValueError: numeric_mode must be fast, identical or None"
 comptime SCHEMA_TEXT_LASSO_NUMERIC_MODE_KIND2: StaticString = "ValueError: numeric_mode must be fast, identical or None"
@@ -648,7 +647,6 @@ comptime SCHEMA_TEXT_LASSO_TOL_KIND5: StaticString = "TypeError: {estimator}: to
 comptime SCHEMA_TEXT_LASSO_TOL_KIND6: StaticString = "TypeError: {estimator}: tol takes float, not an array"
 comptime SCHEMA_TEXT_LASSO_TOL_KIND7: StaticString = "TypeError: {estimator}: tol takes float, not a dict"
 comptime SCHEMA_TEXT_LASSO_FIT_MISSING_Y: StaticString = "TypeError: ElasticNet.fit() missing 1 required positional argument: 'y'"
-comptime SCHEMA_TEXT_LASSO_ATTR_FORTRAN_COPIED__PENDING: StaticString = "AttributeError: mojolearn core C API: fortran_copied_ is not served yet (whether the fit copied X to another order: owed with input_copied_, the core's own cast of X at fit kept in the state's record, lane M-NB's SHARED NEED)"
 comptime SCHEMA_TEXT_CHOLESKY_JITTER_KIND2: StaticString = "TypeError: mojolearn Cholesky: jitter must be a float, 0.0 or None"
 comptime SCHEMA_TEXT_CHOLESKY_JITTER_KIND3: StaticString = "TypeError: mojolearn Cholesky: jitter must be a float, 0.0 or None"
 comptime SCHEMA_TEXT_CHOLESKY_JITTER_KIND5: StaticString = "TypeError: mojolearn Cholesky: jitter must be a float, 0.0 or None"
@@ -2505,7 +2503,6 @@ comptime SCHEMA_TEXT_GRADIENTBOOSTING_MONOTONE_PENALTY_KIND6: StaticString = "Ty
 comptime SCHEMA_TEXT_GRADIENTBOOSTING_MONOTONE_PENALTY_KIND7: StaticString = "TypeError: {estimator}: monotone_penalty takes float, not a dict"
 comptime SCHEMA_TEXT_GRADIENTBOOSTING_MONOTONE_PENALTY_LOW: StaticString = "mojolearn: monotone_penalty must be a finite nonnegative number or None, got {repr}"
 comptime SCHEMA_TEXT_GRADIENTBOOSTING_MONOTONE_PENALTY_HIGH: StaticString = "mojolearn: monotone_penalty must be a finite nonnegative number or None, got {repr}"
-comptime SCHEMA_TEXT_GRADIENTBOOSTING_MONOTONE_CONSTRAINTS_KIND5: StaticString = "TypeError: {estimator}: monotone_constraints takes array or dict or str or None, not a tuple of numbers; got {repr}"
 comptime SCHEMA_TEXT_GRADIENTBOOSTING_INTERACTION_CONSTRAINTS_KIND5: StaticString = "TypeError: {estimator}: interaction_constraints takes array or str or None, not a tuple of numbers; got {repr}"
 comptime SCHEMA_TEXT_GRADIENTBOOSTING_INTERACTION_CONSTRAINTS_KIND7: StaticString = "TypeError: {estimator}: interaction_constraints takes array or str or None, not a dict"
 comptime SCHEMA_TEXT_GRADIENTBOOSTING_BOOTSTRAP_TYPE_KIND0: StaticString = "mojolearn: bootstrap_type must be one of ('Bayesian', 'Bernoulli', 'Poisson', 'No'), got {repr}"
@@ -2547,10 +2544,8 @@ comptime SCHEMA_TEXT_GRADIENTBOOSTING_FEATURE_FRACTION_KIND6: StaticString = "Ty
 comptime SCHEMA_TEXT_GRADIENTBOOSTING_FEATURE_FRACTION_KIND7: StaticString = "TypeError: {estimator}: feature_fraction takes float, not a dict"
 comptime SCHEMA_TEXT_GRADIENTBOOSTING_FEATURE_FRACTION_LOW: StaticString = "mojolearn: feature_fraction must be finite and in (0, 1]"
 comptime SCHEMA_TEXT_GRADIENTBOOSTING_FEATURE_FRACTION_HIGH: StaticString = "mojolearn: feature_fraction must be finite and in (0, 1]"
-comptime SCHEMA_TEXT_GRADIENTBOOSTING_CAT_FEATURES_KIND5: StaticString = "TypeError: {estimator}: cat_features takes array or None, not a tuple of numbers; got {repr}"
-comptime SCHEMA_TEXT_GRADIENTBOOSTING_CAT_FEATURES_KIND7: StaticString = "TypeError: {estimator}: cat_features takes array or None, not a dict"
-comptime SCHEMA_TEXT_GRADIENTBOOSTING_ONE_HOT_FEATURES_KIND5: StaticString = "TypeError: {estimator}: one_hot_features takes array or None, not a tuple of numbers; got {repr}"
-comptime SCHEMA_TEXT_GRADIENTBOOSTING_ONE_HOT_FEATURES_KIND7: StaticString = "TypeError: {estimator}: one_hot_features takes array or None, not a dict"
+comptime SCHEMA_TEXT_GRADIENTBOOSTING_CAT_FEATURES_KIND7: StaticString = "TypeError: {estimator}: cat_features takes array or tuple or None, not a dict"
+comptime SCHEMA_TEXT_GRADIENTBOOSTING_ONE_HOT_FEATURES_KIND7: StaticString = "TypeError: {estimator}: one_hot_features takes array or tuple or None, not a dict"
 comptime SCHEMA_TEXT_GRADIENTBOOSTING_MIN_SPLIT_GAIN_KIND2: StaticString = "mojolearn: min_split_gain must be finite and nonnegative or None"
 comptime SCHEMA_TEXT_GRADIENTBOOSTING_MIN_SPLIT_GAIN_KIND3: StaticString = "mojolearn: min_split_gain must be finite and nonnegative or None"
 comptime SCHEMA_TEXT_GRADIENTBOOSTING_MIN_SPLIT_GAIN_KIND5: StaticString = "mojolearn: min_split_gain must be finite and nonnegative or None"
@@ -2786,7 +2781,6 @@ comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_MONOTONE_PENALTY_KIND6: StaticSt
 comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_MONOTONE_PENALTY_KIND7: StaticString = "TypeError: {estimator}: monotone_penalty takes float, not a dict"
 comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_MONOTONE_PENALTY_LOW: StaticString = "mojolearn: monotone_penalty must be a finite nonnegative number or None, got {repr}"
 comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_MONOTONE_PENALTY_HIGH: StaticString = "mojolearn: monotone_penalty must be a finite nonnegative number or None, got {repr}"
-comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_MONOTONE_CONSTRAINTS_KIND5: StaticString = "TypeError: {estimator}: monotone_constraints takes array or dict or str or None, not a tuple of numbers; got {repr}"
 comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_INTERACTION_CONSTRAINTS_KIND5: StaticString = "TypeError: {estimator}: interaction_constraints takes array or str or None, not a tuple of numbers; got {repr}"
 comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_INTERACTION_CONSTRAINTS_KIND7: StaticString = "TypeError: {estimator}: interaction_constraints takes array or str or None, not a dict"
 comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_BOOTSTRAP_TYPE_KIND0: StaticString = "mojolearn: bootstrap_type must be one of ('Bayesian', 'Bernoulli', 'Poisson', 'No'), got {repr}"
@@ -3023,7 +3017,6 @@ comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_MONOTONE_PENALTY_KIND6: StaticStr
 comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_MONOTONE_PENALTY_KIND7: StaticString = "TypeError: {estimator}: monotone_penalty takes float, not a dict"
 comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_MONOTONE_PENALTY_LOW: StaticString = "mojolearn: monotone_penalty must be a finite nonnegative number or None, got {repr}"
 comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_MONOTONE_PENALTY_HIGH: StaticString = "mojolearn: monotone_penalty must be a finite nonnegative number or None, got {repr}"
-comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_MONOTONE_CONSTRAINTS_KIND5: StaticString = "TypeError: {estimator}: monotone_constraints takes array or dict or str or None, not a tuple of numbers; got {repr}"
 comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_INTERACTION_CONSTRAINTS_KIND5: StaticString = "TypeError: {estimator}: interaction_constraints takes array or str or None, not a tuple of numbers; got {repr}"
 comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_INTERACTION_CONSTRAINTS_KIND7: StaticString = "TypeError: {estimator}: interaction_constraints takes array or str or None, not a dict"
 comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_BOOTSTRAP_TYPE_KIND0: StaticString = "mojolearn: bootstrap_type must be one of ('Bayesian', 'Bernoulli', 'Poisson', 'No'), got {repr}"
@@ -3349,8 +3342,7 @@ comptime SCHEMA_TEXT_HOSTGBDT_NUMERIC_MODE_KIND7: StaticString = "TypeError: {es
 comptime SCHEMA_TEXT_HOSTGBDT_BIAS_KIND5: StaticString = "TypeError: {estimator}: bias takes float or None, not a tuple of numbers; got {repr}"
 comptime SCHEMA_TEXT_HOSTGBDT_BIAS_KIND6: StaticString = "TypeError: {estimator}: bias takes float or None, not an array"
 comptime SCHEMA_TEXT_HOSTGBDT_BIAS_KIND7: StaticString = "TypeError: {estimator}: bias takes float or None, not a dict"
-comptime SCHEMA_TEXT_HOSTGBDT_CATEGORY_MAP_KIND5: StaticString = "TypeError: {estimator}: category_map takes array or None, not a tuple of numbers; got {repr}"
-comptime SCHEMA_TEXT_HOSTGBDT_CATEGORY_MAP_KIND7: StaticString = "TypeError: {estimator}: category_map takes array or None, not a dict"
+comptime SCHEMA_TEXT_HOSTGBDT_CATEGORY_MAP_KIND7: StaticString = "TypeError: {estimator}: category_map takes array or tuple or None, not a dict"
 comptime SCHEMA_TEXT_HOSTGBDT_METHOD_MODEL_SHA256_CPENDING: StaticString = "NotImplementedError: mojolearn core C API: HostGBDT.model_sha256 is not served yet (its value is a hex str: SHA-256 of the model text, then the category map's int64 words, bindings/host_tree_native_door.mojo host_tree_hash; a method's text output has no schema form: METHOD output dtypes are F32 / F64 / I32 / I64 / labels, tools/ops/gen_member_schema.py OUTPUT_DTYPES)"
 comptime SCHEMA_TEXT_HOSTGBDT_ATTR_MODEL__PENDING: StaticString = "AttributeError: mojolearn core C API: model_ is not served yet (the model text: a UTF-8 text block attribute, spec 9.6 open; the state holds it and its export block MEMBER_BLOCK_FAMILY gives its bytes)"
 comptime SCHEMA_TEXT_HOSTGBDT_ATTR_FEATURE_IMPORTANCES__PENDING: StaticString = "AttributeError: this HostGBDT holds no feature_importances_: its model was saved without them (built from model text, not by GradientBoosting.save after a fit)"
@@ -9307,6 +9299,7 @@ comptime SCHEMA_TEXT_DECISIONTREECLASSIFIER_MAX_FEATURES_KIND6: StaticString = "
 comptime SCHEMA_TEXT_DECISIONTREECLASSIFIER_MAX_FEATURES_KIND7: StaticString = "TypeError: {estimator}: max_features takes str or int or float or None, not a dict"
 comptime SCHEMA_TEXT_DECISIONTREECLASSIFIER_MAX_FEATURES_HIGH: StaticString = "max_features={str} is outside (0, 1]"
 comptime SCHEMA_TEXT_DECISIONTREECLASSIFIER_MAX_FEATURES_ENUM: StaticString = "max_features={repr} is not a recognised form; accepted are 'sqrt', 'log2', None, a float fraction or an int count"
+comptime SCHEMA_TEXT_DECISIONTREECLASSIFIER_MAX_FEATURES_REFUSE: StaticString = "max_features={repr} is not a recognised form; sklearn accepts 'sqrt', 'log2', None, a float fraction or an int count"
 comptime SCHEMA_TEXT_DECISIONTREECLASSIFIER_MAX_FEATURES_COUNT: StaticString = "max_features={repr} is outside [1, {n_features}]"
 comptime SCHEMA_TEXT_DECISIONTREECLASSIFIER_N_BINS_KIND3: StaticString = "ValueError: invalid literal for int() with base 10: {repr}"
 comptime SCHEMA_TEXT_DECISIONTREECLASSIFIER_N_BINS_KIND4: StaticString = "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"
@@ -9404,6 +9397,7 @@ comptime SCHEMA_TEXT_DECISIONTREEREGRESSOR_MAX_FEATURES_KIND6: StaticString = "T
 comptime SCHEMA_TEXT_DECISIONTREEREGRESSOR_MAX_FEATURES_KIND7: StaticString = "TypeError: {estimator}: max_features takes str or int or float or None, not a dict"
 comptime SCHEMA_TEXT_DECISIONTREEREGRESSOR_MAX_FEATURES_HIGH: StaticString = "max_features={str} is outside (0, 1]"
 comptime SCHEMA_TEXT_DECISIONTREEREGRESSOR_MAX_FEATURES_ENUM: StaticString = "max_features={repr} is not a recognised form; accepted are 'sqrt', 'log2', None, a float fraction or an int count"
+comptime SCHEMA_TEXT_DECISIONTREEREGRESSOR_MAX_FEATURES_REFUSE: StaticString = "max_features={repr} is not a recognised form; sklearn accepts 'sqrt', 'log2', None, a float fraction or an int count"
 comptime SCHEMA_TEXT_DECISIONTREEREGRESSOR_MAX_FEATURES_COUNT: StaticString = "max_features={repr} is outside [1, {n_features}]"
 comptime SCHEMA_TEXT_DECISIONTREEREGRESSOR_N_BINS_KIND3: StaticString = "ValueError: invalid literal for int() with base 10: {repr}"
 comptime SCHEMA_TEXT_DECISIONTREEREGRESSOR_N_BINS_KIND5: StaticString = "ValueError: invalid literal for int() with base 10: {repr}"
@@ -14830,8 +14824,7 @@ def _estimator_4() -> SchemaEstimator:
     e.attributes.append(a3^)
     var a4 = SchemaAttribute("input_copied_", 20, 0, 0, 0, 4)
     e.attributes.append(a4^)
-    var a5 = SchemaAttribute("fortran_copied_", 13, 0, 0, 0, 4)
-    a5.text = String(SCHEMA_TEXT_ELASTICNET_ATTR_FORTRAN_COPIED__PENDING)
+    var a5 = SchemaAttribute("fortran_copied_", 20, 0, 0, 0, 4)
     e.attributes.append(a5^)
     return e^
 
@@ -15035,8 +15028,7 @@ def _estimator_5() -> SchemaEstimator:
     e.attributes.append(a3^)
     var a4 = SchemaAttribute("input_copied_", 20, 0, 0, 0, 4)
     e.attributes.append(a4^)
-    var a5 = SchemaAttribute("fortran_copied_", 13, 0, 0, 0, 4)
-    a5.text = String(SCHEMA_TEXT_LASSO_ATTR_FORTRAN_COPIED__PENDING)
+    var a5 = SchemaAttribute("fortran_copied_", 20, 0, 0, 0, 4)
     e.attributes.append(a5^)
     return e^
 
@@ -21589,6 +21581,7 @@ def _estimator_28() -> SchemaEstimator:
     p2.kind_texts[5] = String(SCHEMA_TEXT_GRADIENTBOOSTING_REG_ALPHA_KIND5)
     p2.kind_texts[6] = String(SCHEMA_TEXT_GRADIENTBOOSTING_REG_ALPHA_KIND6)
     p2.kind_texts[7] = String(SCHEMA_TEXT_GRADIENTBOOSTING_REG_ALPHA_KIND7)
+    p2.hook_default = True
     p2.stage = SCHEMA_STAGE_CONSTRUCT
     p2.value_stage = SCHEMA_STAGE_CONSTRUCT
     p2.hook = 10
@@ -21599,6 +21592,7 @@ def _estimator_28() -> SchemaEstimator:
     p3.kind_texts[5] = String(SCHEMA_TEXT_GRADIENTBOOSTING_OD_TYPE_KIND5)
     p3.kind_texts[6] = String(SCHEMA_TEXT_GRADIENTBOOSTING_OD_TYPE_KIND6)
     p3.kind_texts[7] = String(SCHEMA_TEXT_GRADIENTBOOSTING_OD_TYPE_KIND7)
+    p3.hook_default = True
     p3.stage = SCHEMA_STAGE_FIT
     p3.value_stage = SCHEMA_STAGE_FIT
     p3.hook = 8
@@ -21647,7 +21641,6 @@ def _estimator_28() -> SchemaEstimator:
     # monotone_constraints
     var p6 = SchemaParam("monotone_constraints", SCHEMA_HOOK)
     p6.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    p6.kind_texts[5] = String(SCHEMA_TEXT_GRADIENTBOOSTING_MONOTONE_CONSTRAINTS_KIND5)
     p6.stage = SCHEMA_STAGE_FIT_X
     p6.value_stage = SCHEMA_STAGE_FIT_X
     p6.hook = 11
@@ -21770,7 +21763,6 @@ def _estimator_28() -> SchemaEstimator:
     # cat_features
     var p14 = SchemaParam("cat_features", SCHEMA_IGNORED)
     p14.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    p14.kind_texts[5] = String(SCHEMA_TEXT_GRADIENTBOOSTING_CAT_FEATURES_KIND5)
     p14.kind_texts[7] = String(SCHEMA_TEXT_GRADIENTBOOSTING_CAT_FEATURES_KIND7)
     p14.stage = SCHEMA_STAGE_CONSTRUCT
     p14.value_stage = SCHEMA_STAGE_CONSTRUCT
@@ -21778,7 +21770,6 @@ def _estimator_28() -> SchemaEstimator:
     # one_hot_features
     var p15 = SchemaParam("one_hot_features", SCHEMA_IGNORED)
     p15.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    p15.kind_texts[5] = String(SCHEMA_TEXT_GRADIENTBOOSTING_ONE_HOT_FEATURES_KIND5)
     p15.kind_texts[7] = String(SCHEMA_TEXT_GRADIENTBOOSTING_ONE_HOT_FEATURES_KIND7)
     p15.stage = SCHEMA_STAGE_CONSTRUCT
     p15.value_stage = SCHEMA_STAGE_CONSTRUCT
@@ -22435,6 +22426,7 @@ def _estimator_29() -> SchemaEstimator:
     p2.kind_texts[5] = String(SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_REG_ALPHA_KIND5)
     p2.kind_texts[6] = String(SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_REG_ALPHA_KIND6)
     p2.kind_texts[7] = String(SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_REG_ALPHA_KIND7)
+    p2.hook_default = True
     p2.stage = SCHEMA_STAGE_FIT
     p2.value_stage = SCHEMA_STAGE_FIT
     p2.hook = 10
@@ -22445,6 +22437,7 @@ def _estimator_29() -> SchemaEstimator:
     p3.kind_texts[5] = String(SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_OD_TYPE_KIND5)
     p3.kind_texts[6] = String(SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_OD_TYPE_KIND6)
     p3.kind_texts[7] = String(SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_OD_TYPE_KIND7)
+    p3.hook_default = True
     p3.stage = SCHEMA_STAGE_FIT
     p3.value_stage = SCHEMA_STAGE_FIT
     p3.hook = 8
@@ -22493,7 +22486,6 @@ def _estimator_29() -> SchemaEstimator:
     # monotone_constraints
     var p6 = SchemaParam("monotone_constraints", SCHEMA_HOOK)
     p6.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    p6.kind_texts[5] = String(SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_MONOTONE_CONSTRAINTS_KIND5)
     p6.stage = SCHEMA_STAGE_FIT_X
     p6.value_stage = SCHEMA_STAGE_FIT_X
     p6.hook = 11
@@ -23138,6 +23130,7 @@ def _estimator_30() -> SchemaEstimator:
     p3.kind_texts[5] = String(SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_REG_ALPHA_KIND5)
     p3.kind_texts[6] = String(SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_REG_ALPHA_KIND6)
     p3.kind_texts[7] = String(SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_REG_ALPHA_KIND7)
+    p3.hook_default = True
     p3.stage = SCHEMA_STAGE_FIT
     p3.value_stage = SCHEMA_STAGE_FIT
     p3.hook = 10
@@ -23148,6 +23141,7 @@ def _estimator_30() -> SchemaEstimator:
     p4.kind_texts[5] = String(SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_OD_TYPE_KIND5)
     p4.kind_texts[6] = String(SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_OD_TYPE_KIND6)
     p4.kind_texts[7] = String(SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_OD_TYPE_KIND7)
+    p4.hook_default = True
     p4.stage = SCHEMA_STAGE_FIT
     p4.value_stage = SCHEMA_STAGE_FIT
     p4.hook = 8
@@ -23196,7 +23190,6 @@ def _estimator_30() -> SchemaEstimator:
     # monotone_constraints
     var p7 = SchemaParam("monotone_constraints", SCHEMA_HOOK)
     p7.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    p7.kind_texts[5] = String(SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_MONOTONE_CONSTRAINTS_KIND5)
     p7.stage = SCHEMA_STAGE_FIT_X
     p7.value_stage = SCHEMA_STAGE_FIT_X
     p7.hook = 11
@@ -23979,6 +23972,7 @@ def _estimator_32() -> SchemaEstimator:
     e.role = SCHEMA_ESTIMATOR_REGRESSOR
     e.devices = 3
     e.modes = 3
+    e.fixture = 1
     e.fixed_index.append(0)
     e.fixed_value.append(3.0)
     # device
@@ -24189,7 +24183,6 @@ def _estimator_33() -> SchemaEstimator:
     # category_map
     var p8 = SchemaParam("category_map", SCHEMA_IGNORED)
     p8.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    p8.kind_texts[5] = String(SCHEMA_TEXT_HOSTGBDT_CATEGORY_MAP_KIND5)
     p8.kind_texts[7] = String(SCHEMA_TEXT_HOSTGBDT_CATEGORY_MAP_KIND7)
     p8.stage = SCHEMA_STAGE_CONSTRUCT
     p8.value_stage = SCHEMA_STAGE_CONSTRUCT
@@ -48126,6 +48119,9 @@ def _estimator_140() -> SchemaEstimator:
     c3.children.append(1)
     c3.children.append(2)
     e.conds.append(c3^)
+    var c4 = SchemaCond(SCHEMA_COND_IN, 3)
+    c4.texts.append("best")
+    e.conds.append(c4^)
     # device
     var p0 = SchemaParam("device", SCHEMA_DEVICE)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -48334,9 +48330,11 @@ def _estimator_140() -> SchemaEstimator:
     p11.high_inclusive = True
     p11.high_text = String(SCHEMA_TEXT_DECISIONTREECLASSIFIER_MAX_FEATURES_HIGH)
     p11.enum_text = String(SCHEMA_TEXT_DECISIONTREECLASSIFIER_MAX_FEATURES_ENUM)
+    p11.refuse_text = String(SCHEMA_TEXT_DECISIONTREECLASSIFIER_MAX_FEATURES_REFUSE)
     p11.count_text = String(SCHEMA_TEXT_DECISIONTREECLASSIFIER_MAX_FEATURES_COUNT)
     p11.stage = SCHEMA_STAGE_FIT_DATA
     p11.value_stage = SCHEMA_STAGE_FIT_DATA
+    p11.range_when = 4
     e.params.append(p11^)
     # n_bins
     var p12 = SchemaParam("n_bins", SCHEMA_NUMBER)
@@ -48547,8 +48545,11 @@ def _estimator_141() -> SchemaEstimator:
     c6.children.append(4)
     c6.children.append(5)
     e.conds.append(c6^)
-    var c7 = SchemaCond(SCHEMA_COND_NONE, 11)
+    var c7 = SchemaCond(SCHEMA_COND_IN, 3)
+    c7.texts.append("best")
     e.conds.append(c7^)
+    var c8 = SchemaCond(SCHEMA_COND_NONE, 11)
+    e.conds.append(c8^)
     # device
     var p0 = SchemaParam("device", SCHEMA_DEVICE)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -48748,9 +48749,11 @@ def _estimator_141() -> SchemaEstimator:
     p10.high_inclusive = True
     p10.high_text = String(SCHEMA_TEXT_DECISIONTREEREGRESSOR_MAX_FEATURES_HIGH)
     p10.enum_text = String(SCHEMA_TEXT_DECISIONTREEREGRESSOR_MAX_FEATURES_ENUM)
+    p10.refuse_text = String(SCHEMA_TEXT_DECISIONTREEREGRESSOR_MAX_FEATURES_REFUSE)
     p10.count_text = String(SCHEMA_TEXT_DECISIONTREEREGRESSOR_MAX_FEATURES_COUNT)
     p10.stage = SCHEMA_STAGE_FIT_DATA
     p10.value_stage = SCHEMA_STAGE_FIT_DATA
+    p10.range_when = 7
     e.params.append(p10^)
     # n_bins
     var p11 = SchemaParam("n_bins", SCHEMA_NUMBER)
@@ -48766,7 +48769,7 @@ def _estimator_141() -> SchemaEstimator:
     p11.stage = SCHEMA_STAGE_FIT_XY
     p11.value_stage = SCHEMA_STAGE_FIT_XY
     p11.text_read = 1
-    var p11_g0 = SchemaGate(7)
+    var p11_g0 = SchemaGate(8)
     p11_g0.words_index.append(6)
     p11_g0.words_value.append(1.0)
     p11.gates.append(p11_g0^)
