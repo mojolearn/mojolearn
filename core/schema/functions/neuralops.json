@@ -1,0 +1,383 @@
+{
+  "module": "neuralops",
+  "source": "lane P3-F4 FN-SIGNAL (2026-12-06), rewritten by audit P3-F4 onto the function surface's settled mechanisms: the 16 public functions of mojolearn.neuralops (bindings/mojolearn/neuralops.py __all__) through the generic C function call, every one SERVED by the typed entry neuralops/fn_entry.mojo (bindings/neuralops_door.mojo's sequence, moved into core) on the column's table mojolearn.neuralops.v1. Needs, to pass GEN: rank_pack / extents_pack and the any-rank shape \"[...]\" (audit-p3-f3b SN1), entry_result with \"entry\": true outputs (audit-p3-f3b SN2), the ARRAY LIST with \"named\" / \"any_rank\" / \"per_item\" (audit-p3-f3a L1 = audit-p3-f8 R2-F8e'), and \"none_positional\" (audit-p3-f4-part-neuralops.md SN-NP).",
+  "note": "Python values in C (neuralops/fn_entry.mojo's module note): mpnn's graph record and params dict are NAMED ARRAY LISTs (keys \"graph.<column>\", \"params.<state_dict key>\"); deeponet's four lists of layer arrays are UNNAMED ARRAY LISTs (the plain key once per layer, in order). Every output is a field of the RESULT the entry mints, in Python's shapes, float32: mpnn_backward's fields are named by the state_dict keys (Python's dict), deeponet_backward's \"<list>_<layer>\" and \"grad_bias\" (rank 0); a backward's bias gradient with bias=False is no field (Python's None). Every float array is cast once to float32, the indices to int32.",
+  "functions": [
+    {
+      "name": "gcn_conv", "python": "bindings/mojolearn/neuralops.py",
+      "doc": "Graph convolution (PyTorch Geometric's GCNConv) as a function of its parameters.",
+      "signature": ["x", "edge_index", "weight", "bias", "*", "edge_weight", "improved", "add_self_loops", "normalize", "device"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.neuralops.functions.v1", "operation": 0, "host": "neuralops/fn_entry.mojo neuralops_fn_entry_v1", "layout": "descriptor", "addresses": 9, "ints": 91, "floats": 3},
+      "dims": {}, "entry_result": true,
+      "arrays": [
+        {"name": "x", "role": "features", "dtypes": ["F32"], "cast": "F32", "shape": "[...]", "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "pack": {"address": 1}, "doc": "(nodes, in_channels)."},
+        {"name": "edge_index", "role": "edges", "dtypes": ["I32"], "cast": "I32", "cast_from": ["I64"], "shape": "[...]", "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "pack": {"address": 2}, "doc": "(2, E): row 0 the sources, row 1 the targets."},
+        {"name": "weight", "role": "parameter", "dtypes": ["F32"], "cast": "F32", "shape": "[...]", "rank_pack": {"int": 45}, "extents_pack": {"int": 46}, "pack": {"address": 5}, "doc": "(out_channels, in_channels)."},
+        {"name": "bias", "role": "parameter", "dtypes": ["F32"], "cast": "F32", "shape": "[...]", "rank_pack": {"int": 54}, "extents_pack": {"int": 55}, "optional": true, "pack": {"address": 6}, "doc": "(out_channels,) or None."},
+        {"name": "edge_weight", "role": "weights", "dtypes": ["F32"], "cast": "F32", "shape": "[...]", "rank_pack": {"int": 63}, "extents_pack": {"int": 64}, "optional": true, "pack": {"address": 7}, "doc": "(E,) or None."}
+      ],
+      "params": [
+        {"name": "improved", "type": "truthy", "default": false, "pack": {"int": 82}, "kind_texts": ["", "", "", "", ""], "stage": "fit_x", "value": "bool", "doc": "Self loops of weight 2."},
+        {"name": "add_self_loops", "type": "truthy", "default": true, "pack": {"int": 83}, "kind_texts": ["", "", "", "", ""], "stage": "fit_x", "value": "bool", "doc": "Add self loops (with normalize)."},
+        {"name": "normalize", "type": "truthy", "default": true, "pack": {"int": 84}, "kind_texts": ["", "", "", "", ""], "stage": "fit_x", "value": "bool", "doc": "The symmetric normalisation."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
+      ],
+      "outputs": [{"name": "y", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "(nodes, out_channels), float32."}],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    },
+    {
+      "name": "gcn_conv_backward", "python": "bindings/mojolearn/neuralops.py",
+      "doc": "The gradients of gcn_conv: grad_x, grad_weight, grad_bias (no field with bias=False: Python's None).",
+      "signature": ["grad_out", "x", "edge_index", "weight", "*", "bias", "edge_weight", "improved", "add_self_loops", "normalize", "device"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.neuralops.functions.v1", "operation": 1, "host": "neuralops/fn_entry.mojo neuralops_fn_entry_v1", "layout": "descriptor", "addresses": 9, "ints": 91, "floats": 3},
+      "dims": {}, "entry_result": true,
+      "arrays": [
+        {"name": "grad_out", "role": "gradient", "dtypes": ["F32"], "cast": "F32", "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "pack": {"address": 0}, "doc": "(nodes, out_channels)."},
+        {"name": "x", "role": "features", "dtypes": ["F32"], "cast": "F32", "shape": "[...]", "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "pack": {"address": 1}, "doc": "(nodes, in_channels)."},
+        {"name": "edge_index", "role": "edges", "dtypes": ["I32"], "cast": "I32", "cast_from": ["I64"], "shape": "[...]", "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "pack": {"address": 2}, "doc": "(2, E)."},
+        {"name": "weight", "role": "parameter", "dtypes": ["F32"], "cast": "F32", "shape": "[...]", "rank_pack": {"int": 45}, "extents_pack": {"int": 46}, "pack": {"address": 5}, "doc": "(out_channels, in_channels)."},
+        {"name": "edge_weight", "role": "weights", "dtypes": ["F32"], "cast": "F32", "shape": "[...]", "rank_pack": {"int": 63}, "extents_pack": {"int": 64}, "optional": true, "pack": {"address": 7}, "doc": "(E,) or None."}
+      ],
+      "params": [
+        {"name": "bias", "type": "truthy", "default": true, "pack": {"int": 81}, "kind_texts": ["", "", "", "", ""], "stage": "fit_x", "value": "bool", "doc": "The layer has a bias (its gradient is returned)."},
+        {"name": "improved", "type": "truthy", "default": false, "pack": {"int": 82}, "kind_texts": ["", "", "", "", ""], "stage": "fit_x", "value": "bool", "doc": "Self loops of weight 2."},
+        {"name": "add_self_loops", "type": "truthy", "default": true, "pack": {"int": 83}, "kind_texts": ["", "", "", "", ""], "stage": "fit_x", "value": "bool", "doc": "Add self loops."},
+        {"name": "normalize", "type": "truthy", "default": true, "pack": {"int": 84}, "kind_texts": ["", "", "", "", ""], "stage": "fit_x", "value": "bool", "doc": "The symmetric normalisation."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
+      ],
+      "outputs": [
+        {"name": "grad_x", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "(nodes, in_channels): the gradient of x."},
+        {"name": "grad_weight", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "(out_channels, in_channels): the gradient of weight."},
+        {"name": "grad_bias", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "(out_channels,): the gradient of the bias; no field with bias=False (Python's None)."}
+      ],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    },
+    {
+      "name": "sage_conv", "python": "bindings/mojolearn/neuralops.py",
+      "doc": "GraphSAGE with mean aggregation (PyTorch Geometric's SAGEConv) as a function of its parameters.",
+      "signature": ["x", "edge_index", "lin_l_weight", "lin_l_bias", "lin_r_weight", "*", "device"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.neuralops.functions.v1", "operation": 2, "host": "neuralops/fn_entry.mojo neuralops_fn_entry_v1", "layout": "descriptor", "addresses": 9, "ints": 91, "floats": 3},
+      "dims": {}, "entry_result": true,
+      "arrays": [
+        {"name": "x", "role": "features", "dtypes": ["F32"], "cast": "F32", "shape": "[...]", "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "pack": {"address": 1}, "doc": "(nodes, in_channels)."},
+        {"name": "edge_index", "role": "edges", "dtypes": ["I32"], "cast": "I32", "cast_from": ["I64"], "shape": "[...]", "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "pack": {"address": 2}, "doc": "(2, E)."},
+        {"name": "lin_l_weight", "role": "parameter", "dtypes": ["F32"], "cast": "F32", "shape": "[...]", "rank_pack": {"int": 45}, "extents_pack": {"int": 46}, "pack": {"address": 5}, "doc": "(out_channels, in_channels): the neighbours' weight."},
+        {"name": "lin_l_bias", "role": "parameter", "dtypes": ["F32"], "cast": "F32", "shape": "[...]", "rank_pack": {"int": 54}, "extents_pack": {"int": 55}, "optional": true, "none_positional": true, "pack": {"address": 6}, "doc": "(out_channels,), or not given for Python's None (Python takes it positionally, with no default)."},
+        {"name": "lin_r_weight", "role": "parameter", "dtypes": ["F32"], "cast": "F32", "shape": "[...]", "rank_pack": {"int": 63}, "extents_pack": {"int": 64}, "pack": {"address": 7}, "doc": "(out_channels, in_channels): the root weight."}
+      ],
+      "params": [
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
+      ],
+      "outputs": [{"name": "y", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "(nodes, out_channels), float32."}],
+      "conformance": {"refusal": {"param": "device", "kind": "int", "value": 0, "text": "ValueError: device must be 'gpu', 'cpu' or None, got 0"}}
+    },
+    {
+      "name": "sage_conv_backward", "python": "bindings/mojolearn/neuralops.py",
+      "doc": "The gradients of sage_conv: grad_x, grad_lin_l_weight, grad_lin_l_bias (no field with bias=False), grad_lin_r_weight.",
+      "signature": ["grad_out", "x", "edge_index", "lin_l_weight", "lin_r_weight", "*", "bias", "device"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.neuralops.functions.v1", "operation": 3, "host": "neuralops/fn_entry.mojo neuralops_fn_entry_v1", "layout": "descriptor", "addresses": 9, "ints": 91, "floats": 3},
+      "dims": {}, "entry_result": true,
+      "arrays": [
+        {"name": "grad_out", "role": "gradient", "dtypes": ["F32"], "cast": "F32", "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "pack": {"address": 0}, "doc": "(nodes, out_channels)."},
+        {"name": "x", "role": "features", "dtypes": ["F32"], "cast": "F32", "shape": "[...]", "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "pack": {"address": 1}, "doc": "(nodes, in_channels)."},
+        {"name": "edge_index", "role": "edges", "dtypes": ["I32"], "cast": "I32", "cast_from": ["I64"], "shape": "[...]", "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "pack": {"address": 2}, "doc": "(2, E)."},
+        {"name": "lin_l_weight", "role": "parameter", "dtypes": ["F32"], "cast": "F32", "shape": "[...]", "rank_pack": {"int": 45}, "extents_pack": {"int": 46}, "pack": {"address": 5}, "doc": "(out_channels, in_channels)."},
+        {"name": "lin_r_weight", "role": "parameter", "dtypes": ["F32"], "cast": "F32", "shape": "[...]", "rank_pack": {"int": 63}, "extents_pack": {"int": 64}, "pack": {"address": 7}, "doc": "(out_channels, in_channels)."}
+      ],
+      "params": [
+        {"name": "bias", "type": "truthy", "default": true, "pack": {"int": 81}, "kind_texts": ["", "", "", "", ""], "stage": "fit_x", "value": "bool", "doc": "The layer has a bias (its gradient is returned)."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
+      ],
+      "outputs": [
+        {"name": "grad_x", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "(nodes, in_channels): the gradient of x."},
+        {"name": "grad_lin_l_weight", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "(out_channels, in_channels): the gradient of lin_l_weight."},
+        {"name": "grad_lin_l_bias", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "(out_channels,): the gradient of the bias; no field with bias=False (Python's None)."},
+        {"name": "grad_lin_r_weight", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "(out_channels, in_channels): the gradient of lin_r_weight."}
+      ],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    },
+    {
+      "name": "gat_conv", "python": "bindings/mojolearn/neuralops.py",
+      "doc": "Graph attention (PyTorch Geometric's GATConv), one or several heads, as a function of its parameters.",
+      "signature": ["x", "edge_index", "weight", "att_src", "att_dst", "bias", "*", "heads", "concat", "negative_slope", "add_self_loops", "device"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.neuralops.functions.v1", "operation": 4, "host": "neuralops/fn_entry.mojo neuralops_fn_entry_v1", "layout": "descriptor", "addresses": 9, "ints": 91, "floats": 3},
+      "dims": {}, "entry_result": true,
+      "arrays": [
+        {"name": "x", "role": "features", "dtypes": ["F32"], "cast": "F32", "shape": "[...]", "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "pack": {"address": 1}, "doc": "(nodes, in_channels)."},
+        {"name": "edge_index", "role": "edges", "dtypes": ["I32"], "cast": "I32", "cast_from": ["I64"], "shape": "[...]", "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "pack": {"address": 2}, "doc": "(2, E)."},
+        {"name": "weight", "role": "parameter", "dtypes": ["F32"], "cast": "F32", "shape": "[...]", "rank_pack": {"int": 45}, "extents_pack": {"int": 46}, "pack": {"address": 5}, "doc": "(heads * out_channels, in_channels)."},
+        {"name": "att_src", "role": "parameter", "dtypes": ["F32"], "cast": "F32", "shape": "[...]", "rank_pack": {"int": 54}, "extents_pack": {"int": 55}, "pack": {"address": 6}, "doc": "heads * out_channels attention words of the sources."},
+        {"name": "att_dst", "role": "parameter", "dtypes": ["F32"], "cast": "F32", "shape": "[...]", "rank_pack": {"int": 63}, "extents_pack": {"int": 64}, "pack": {"address": 7}, "doc": "heads * out_channels attention words of the targets."},
+        {"name": "bias", "role": "parameter", "dtypes": ["F32"], "cast": "F32", "shape": "[...]", "rank_pack": {"int": 72}, "extents_pack": {"int": 73}, "optional": true, "pack": {"address": 8}, "doc": "The output's bias or None."}
+      ],
+      "params": [
+        {"name": "heads", "type": "number", "default": 1, "pack": {"int": 85}, "kind_texts": ["", "TypeError: mojolearn.neuralops.gat_conv: heads must be an integer, got {repr}", "TypeError: mojolearn.neuralops.gat_conv: heads must be an integer, not bool", "TypeError: mojolearn.neuralops.gat_conv: heads must be an integer, got {repr}", "TypeError: mojolearn.neuralops.gat_conv: heads must be an integer, got {repr}"], "stage": "fit_x", "value": "int", "doc": "The number of heads (at least 1)."},
+        {"name": "concat", "type": "truthy", "default": true, "pack": {"int": 86}, "kind_texts": ["", "", "", "", ""], "stage": "fit_x", "value": "bool", "doc": "Concatenate the heads (else average them)."},
+        {"name": "negative_slope", "type": "number", "default": 0.2, "pack": {"float": 0}, "kind_texts": ["", "", "TypeError: mojolearn.neuralops.gat_conv: negative_slope must be a number, not bool", "TypeError: mojolearn.neuralops.gat_conv: negative_slope must be a number, got {repr}", "TypeError: mojolearn.neuralops.gat_conv: negative_slope must be a number, got {repr}"], "stage": "fit_x", "value": "int|float", "doc": "The leaky ReLU's slope (finite, at least 0)."},
+        {"name": "add_self_loops", "type": "truthy", "default": true, "pack": {"int": 83}, "kind_texts": ["", "", "", "", ""], "stage": "fit_x", "value": "bool", "doc": "Add self loops."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
+      ],
+      "outputs": [{"name": "y", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "(nodes, heads * out_channels or out_channels), float32."}],
+      "conformance": {"refusal": {"param": "heads", "kind": "bool", "value": true, "text": "TypeError: mojolearn.neuralops.gat_conv: heads must be an integer, not bool"}}
+    },
+    {
+      "name": "gat_conv_backward", "python": "bindings/mojolearn/neuralops.py",
+      "doc": "The gradients of gat_conv: grad_x, grad_weight, grad_att_src, grad_att_dst (each (1, heads, out_channels)), grad_bias (no field with bias=False).",
+      "signature": ["grad_out", "x", "edge_index", "weight", "att_src", "att_dst", "*", "bias", "heads", "concat", "negative_slope", "add_self_loops", "device"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.neuralops.functions.v1", "operation": 5, "host": "neuralops/fn_entry.mojo neuralops_fn_entry_v1", "layout": "descriptor", "addresses": 9, "ints": 91, "floats": 3},
+      "dims": {}, "entry_result": true,
+      "arrays": [
+        {"name": "grad_out", "role": "gradient", "dtypes": ["F32"], "cast": "F32", "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "pack": {"address": 0}, "doc": "(nodes, output width)."},
+        {"name": "x", "role": "features", "dtypes": ["F32"], "cast": "F32", "shape": "[...]", "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "pack": {"address": 1}, "doc": "(nodes, in_channels)."},
+        {"name": "edge_index", "role": "edges", "dtypes": ["I32"], "cast": "I32", "cast_from": ["I64"], "shape": "[...]", "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "pack": {"address": 2}, "doc": "(2, E)."},
+        {"name": "weight", "role": "parameter", "dtypes": ["F32"], "cast": "F32", "shape": "[...]", "rank_pack": {"int": 45}, "extents_pack": {"int": 46}, "pack": {"address": 5}, "doc": "(heads * out_channels, in_channels)."},
+        {"name": "att_src", "role": "parameter", "dtypes": ["F32"], "cast": "F32", "shape": "[...]", "rank_pack": {"int": 54}, "extents_pack": {"int": 55}, "pack": {"address": 6}, "doc": "The sources' attention words."},
+        {"name": "att_dst", "role": "parameter", "dtypes": ["F32"], "cast": "F32", "shape": "[...]", "rank_pack": {"int": 63}, "extents_pack": {"int": 64}, "pack": {"address": 7}, "doc": "The targets' attention words."}
+      ],
+      "params": [
+        {"name": "bias", "type": "truthy", "default": true, "pack": {"int": 81}, "kind_texts": ["", "", "", "", ""], "stage": "fit_x", "value": "bool", "doc": "The layer has a bias (its gradient is returned)."},
+        {"name": "heads", "type": "number", "default": 1, "pack": {"int": 85}, "kind_texts": ["", "TypeError: mojolearn.neuralops.gat_conv_backward: heads must be an integer, got {repr}", "TypeError: mojolearn.neuralops.gat_conv_backward: heads must be an integer, not bool", "TypeError: mojolearn.neuralops.gat_conv_backward: heads must be an integer, got {repr}", "TypeError: mojolearn.neuralops.gat_conv_backward: heads must be an integer, got {repr}"], "stage": "fit_x", "value": "int", "doc": "The number of heads."},
+        {"name": "concat", "type": "truthy", "default": true, "pack": {"int": 86}, "kind_texts": ["", "", "", "", ""], "stage": "fit_x", "value": "bool", "doc": "Concatenate the heads."},
+        {"name": "negative_slope", "type": "number", "default": 0.2, "pack": {"float": 0}, "kind_texts": ["", "", "TypeError: mojolearn.neuralops.gat_conv_backward: negative_slope must be a number, not bool", "TypeError: mojolearn.neuralops.gat_conv_backward: negative_slope must be a number, got {repr}", "TypeError: mojolearn.neuralops.gat_conv_backward: negative_slope must be a number, got {repr}"], "stage": "fit_x", "value": "int|float", "doc": "The leaky ReLU's slope."},
+        {"name": "add_self_loops", "type": "truthy", "default": true, "pack": {"int": 83}, "kind_texts": ["", "", "", "", ""], "stage": "fit_x", "value": "bool", "doc": "Add self loops."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
+      ],
+      "outputs": [
+        {"name": "grad_x", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "(nodes, in_channels): the gradient of x."},
+        {"name": "grad_weight", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "(heads * out_channels, in_channels): the gradient of weight."},
+        {"name": "grad_att_src", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "(1, heads, out_channels): the gradient of att_src."},
+        {"name": "grad_att_dst", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "(1, heads, out_channels): the gradient of att_dst."},
+        {"name": "grad_bias", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The gradient of the bias; no field with bias=False (Python's None)."}
+      ],
+      "conformance": {"refusal": {"param": "negative_slope", "kind": "bool", "value": true, "text": "TypeError: mojolearn.neuralops.gat_conv_backward: negative_slope must be a number, not bool"}}
+    },
+    {
+      "name": "gin_conv", "python": "bindings/mojolearn/neuralops.py",
+      "doc": "The graph isomorphism network layer (PyTorch Geometric's GINConv with a two-layer perceptron).",
+      "signature": ["x", "edge_index", "weight1", "bias1", "weight2", "bias2", "*", "eps", "device"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.neuralops.functions.v1", "operation": 6, "host": "neuralops/fn_entry.mojo neuralops_fn_entry_v1", "layout": "descriptor", "addresses": 9, "ints": 91, "floats": 3},
+      "dims": {}, "entry_result": true,
+      "arrays": [
+        {"name": "x", "role": "features", "dtypes": ["F32"], "cast": "F32", "shape": "[...]", "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "pack": {"address": 1}, "doc": "(nodes, in_channels)."},
+        {"name": "edge_index", "role": "edges", "dtypes": ["I32"], "cast": "I32", "cast_from": ["I64"], "shape": "[...]", "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "pack": {"address": 2}, "doc": "(2, E)."},
+        {"name": "weight1", "role": "parameter", "dtypes": ["F32"], "cast": "F32", "shape": "[...]", "rank_pack": {"int": 45}, "extents_pack": {"int": 46}, "pack": {"address": 5}, "doc": "(hidden, in_channels)."},
+        {"name": "bias1", "role": "parameter", "dtypes": ["F32"], "cast": "F32", "shape": "[...]", "rank_pack": {"int": 54}, "extents_pack": {"int": 55}, "pack": {"address": 6}, "doc": "(hidden,)."},
+        {"name": "weight2", "role": "parameter", "dtypes": ["F32"], "cast": "F32", "shape": "[...]", "rank_pack": {"int": 63}, "extents_pack": {"int": 64}, "pack": {"address": 7}, "doc": "(out_channels, hidden)."},
+        {"name": "bias2", "role": "parameter", "dtypes": ["F32"], "cast": "F32", "shape": "[...]", "rank_pack": {"int": 72}, "extents_pack": {"int": 73}, "pack": {"address": 8}, "doc": "(out_channels,)."}
+      ],
+      "params": [
+        {"name": "eps", "type": "number", "default": 0.0, "pack": {"float": 1}, "kind_texts": ["", "", "TypeError: mojolearn.neuralops.gin_conv: eps must be a number, not bool", "TypeError: mojolearn.neuralops.gin_conv: eps must be a number, got {repr}", "TypeError: mojolearn.neuralops.gin_conv: eps must be a number, got {repr}"], "stage": "fit_x", "value": "int|float", "doc": "The self term's (1 + eps) factor (finite)."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
+      ],
+      "outputs": [{"name": "y", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "(nodes, out_channels), float32."}],
+      "conformance": {"refusal": {"param": "eps", "kind": "str", "value": "small", "text": "TypeError: mojolearn.neuralops.gin_conv: eps must be a number, got 'small'"}}
+    },
+    {
+      "name": "gin_conv_backward", "python": "bindings/mojolearn/neuralops.py",
+      "doc": "The gradients of gin_conv: grad_x, grad_weight1, grad_bias1, grad_weight2, grad_bias2.",
+      "signature": ["grad_out", "x", "edge_index", "weight1", "bias1", "weight2", "*", "eps", "device"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.neuralops.functions.v1", "operation": 7, "host": "neuralops/fn_entry.mojo neuralops_fn_entry_v1", "layout": "descriptor", "addresses": 9, "ints": 91, "floats": 3},
+      "dims": {}, "entry_result": true,
+      "arrays": [
+        {"name": "grad_out", "role": "gradient", "dtypes": ["F32"], "cast": "F32", "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "pack": {"address": 0}, "doc": "(nodes, out_channels)."},
+        {"name": "x", "role": "features", "dtypes": ["F32"], "cast": "F32", "shape": "[...]", "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "pack": {"address": 1}, "doc": "(nodes, in_channels)."},
+        {"name": "edge_index", "role": "edges", "dtypes": ["I32"], "cast": "I32", "cast_from": ["I64"], "shape": "[...]", "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "pack": {"address": 2}, "doc": "(2, E)."},
+        {"name": "weight1", "role": "parameter", "dtypes": ["F32"], "cast": "F32", "shape": "[...]", "rank_pack": {"int": 45}, "extents_pack": {"int": 46}, "pack": {"address": 5}, "doc": "(hidden, in_channels)."},
+        {"name": "bias1", "role": "parameter", "dtypes": ["F32"], "cast": "F32", "shape": "[...]", "rank_pack": {"int": 54}, "extents_pack": {"int": 55}, "pack": {"address": 6}, "doc": "(hidden,)."},
+        {"name": "weight2", "role": "parameter", "dtypes": ["F32"], "cast": "F32", "shape": "[...]", "rank_pack": {"int": 63}, "extents_pack": {"int": 64}, "pack": {"address": 7}, "doc": "(out_channels, hidden)."}
+      ],
+      "params": [
+        {"name": "eps", "type": "number", "default": 0.0, "pack": {"float": 1}, "kind_texts": ["", "", "TypeError: mojolearn.neuralops.gin_conv_backward: eps must be a number, not bool", "TypeError: mojolearn.neuralops.gin_conv_backward: eps must be a number, got {repr}", "TypeError: mojolearn.neuralops.gin_conv_backward: eps must be a number, got {repr}"], "stage": "fit_x", "value": "int|float", "doc": "The self term's (1 + eps) factor."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
+      ],
+      "outputs": [
+        {"name": "grad_x", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "(nodes, in_channels): the gradient of x."},
+        {"name": "grad_weight1", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "(hidden, in_channels): the gradient of weight1."},
+        {"name": "grad_bias1", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "(hidden,): the gradient of bias1."},
+        {"name": "grad_weight2", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "(out_channels, hidden): the gradient of weight2."},
+        {"name": "grad_bias2", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "(out_channels,): the gradient of bias2."}
+      ],
+      "conformance": {"refusal": {"param": "eps", "kind": "None", "value": null, "text": "TypeError: mojolearn.neuralops.gin_conv_backward: eps must be a number, got None"}}
+    },
+    {
+      "name": "mpnn", "python": "bindings/mojolearn/neuralops.py",
+      "doc": "The message-passing neural network of Gilmer et al. over molecular graphs (PyTorch Geometric's QM9 example: edge network, GRU update, Set2Set readout).",
+      "signature": ["graph", "params", "*", "steps", "processing_steps", "aggr", "device"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.neuralops.functions.v1", "operation": 8, "host": "neuralops/fn_entry.mojo neuralops_fn_entry_v1", "layout": "descriptor", "addresses": 9, "ints": 91, "floats": 3},
+      "dims": {}, "entry_result": true,
+      "arrays": [
+        {"name": "graph", "role": "graph", "dtypes": ["I32", "I64"], "shape": "[...]", "list": true, "named": true, "any_rank": true, "pack": {"address": 6}, "doc": "The molecular graph record of mojolearn.chem.read_smiles as a named list: its columns under the keys graph.atom_ptr, graph.atomic_num, graph.formal_charge, graph.is_aromatic, graph.num_hs, graph.bond_begin, graph.bond_end, graph.bond_type (int32, or int64 converted once); other columns are ignored."},
+        {"name": "params", "role": "parameter", "dtypes": ["F32", "F64", "I32", "I64"], "shape": "[...]", "list": true, "named": true, "any_rank": true, "pack": {"address": 5}, "doc": "Python's dict of the network's arrays as a named list: each under the key params.<state_dict name> (params.lin0.weight, ..., params.lin2.bias); float32, or converted once. Other names are ignored, as Python ignores other keys."}
+      ],
+      "params": [
+        {"name": "steps", "type": "number", "default": 3, "pack": {"int": 87}, "kind_texts": ["", "TypeError: mojolearn.neuralops.mpnn: steps must be an integer, got {repr}", "TypeError: mojolearn.neuralops.mpnn: steps must be an integer, not bool", "TypeError: mojolearn.neuralops.mpnn: steps must be an integer, got {repr}", "TypeError: mojolearn.neuralops.mpnn: steps must be an integer, got {repr}"], "stage": "construct", "value": "int", "doc": "Message-passing steps (at least 0)."},
+        {"name": "processing_steps", "type": "number", "default": 3, "pack": {"int": 88}, "kind_texts": ["", "TypeError: mojolearn.neuralops.mpnn: processing_steps must be an integer, got {repr}", "TypeError: mojolearn.neuralops.mpnn: processing_steps must be an integer, not bool", "TypeError: mojolearn.neuralops.mpnn: processing_steps must be an integer, got {repr}", "TypeError: mojolearn.neuralops.mpnn: processing_steps must be an integer, got {repr}"], "stage": "construct", "value": "int", "doc": "Set2Set steps (at least 0)."},
+        {"name": "aggr", "type": "enum", "default": "mean", "pack": {"int": 89}, "spellings": {"add": 0, "mean": 1}, "enum_text": "ValueError: mojolearn.neuralops.mpnn: aggr must be 'add' or 'mean', got '{str}'", "kind_texts": ["TypeError: mojolearn.neuralops.mpnn: aggr must be 'add' or 'mean'", "TypeError: mojolearn.neuralops.mpnn: aggr must be 'add' or 'mean'", "TypeError: mojolearn.neuralops.mpnn: aggr must be 'add' or 'mean'", "", "TypeError: mojolearn.neuralops.mpnn: aggr must be 'add' or 'mean'"], "stage": "construct", "value": "str", "doc": "The neighbourhood aggregation."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
+      ],
+      "outputs": [{"name": "y", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "(molecules, out_features), float32."}],
+      "conformance": {"refusal": {"param": "aggr", "kind": "str", "value": "max", "text": "ValueError: mojolearn.neuralops.mpnn: aggr must be 'add' or 'mean', got 'max'"}}
+    },
+    {
+      "name": "mpnn_backward", "python": "bindings/mojolearn/neuralops.py",
+      "doc": "The gradients of mpnn with respect to its parameters: a field per parameter named by its state_dict key (Python's dict).",
+      "signature": ["grad_out", "graph", "params", "*", "steps", "processing_steps", "aggr", "device"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.neuralops.functions.v1", "operation": 9, "host": "neuralops/fn_entry.mojo neuralops_fn_entry_v1", "layout": "descriptor", "addresses": 9, "ints": 91, "floats": 3},
+      "dims": {}, "entry_result": true,
+      "arrays": [
+        {"name": "grad_out", "role": "gradient", "dtypes": ["F32"], "cast": "F32", "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "pack": {"address": 0}, "doc": "(molecules, out_features)."},
+        {"name": "graph", "role": "graph", "dtypes": ["I32", "I64"], "shape": "[...]", "list": true, "named": true, "any_rank": true, "pack": {"address": 6}, "doc": "The graph record as a named list (graph.<column>), as for mpnn."},
+        {"name": "params", "role": "parameter", "dtypes": ["F32", "F64", "I32", "I64"], "shape": "[...]", "list": true, "named": true, "any_rank": true, "pack": {"address": 5}, "doc": "The network's arrays as a named list (params.<state_dict name>), as for mpnn."}
+      ],
+      "params": [
+        {"name": "steps", "type": "number", "default": 3, "pack": {"int": 87}, "kind_texts": ["", "TypeError: mojolearn.neuralops.mpnn_backward: steps must be an integer, got {repr}", "TypeError: mojolearn.neuralops.mpnn_backward: steps must be an integer, not bool", "TypeError: mojolearn.neuralops.mpnn_backward: steps must be an integer, got {repr}", "TypeError: mojolearn.neuralops.mpnn_backward: steps must be an integer, got {repr}"], "stage": "construct", "value": "int", "doc": "Message-passing steps."},
+        {"name": "processing_steps", "type": "number", "default": 3, "pack": {"int": 88}, "kind_texts": ["", "TypeError: mojolearn.neuralops.mpnn_backward: processing_steps must be an integer, got {repr}", "TypeError: mojolearn.neuralops.mpnn_backward: processing_steps must be an integer, not bool", "TypeError: mojolearn.neuralops.mpnn_backward: processing_steps must be an integer, got {repr}", "TypeError: mojolearn.neuralops.mpnn_backward: processing_steps must be an integer, got {repr}"], "stage": "construct", "value": "int", "doc": "Set2Set steps."},
+        {"name": "aggr", "type": "enum", "default": "mean", "pack": {"int": 89}, "spellings": {"add": 0, "mean": 1}, "enum_text": "ValueError: mojolearn.neuralops.mpnn_backward: aggr must be 'add' or 'mean', got '{str}'", "kind_texts": ["TypeError: mojolearn.neuralops.mpnn_backward: aggr must be 'add' or 'mean'", "TypeError: mojolearn.neuralops.mpnn_backward: aggr must be 'add' or 'mean'", "TypeError: mojolearn.neuralops.mpnn_backward: aggr must be 'add' or 'mean'", "", "TypeError: mojolearn.neuralops.mpnn_backward: aggr must be 'add' or 'mean'"], "stage": "construct", "value": "str", "doc": "The neighbourhood aggregation."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
+      ],
+      "outputs": [
+        {"name": "grads", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "per_item": "params", "doc": "One gradient per parameter, the field named by its state_dict key (lin0.weight, ..., lin2.bias: Python's dict), of the parameter's shape."}
+      ],
+      "conformance": {"refusal": {"param": "steps", "kind": "float", "value": 1.5, "text": "TypeError: mojolearn.neuralops.mpnn_backward: steps must be an integer, got 1.5"}}
+    },
+    {
+      "name": "spectral_conv1d", "python": "bindings/mojolearn/neuralops.py",
+      "doc": "The Fourier neural operator's spectral convolution in one dimension (neuraloperator's SpectralConv).",
+      "signature": ["x", "weight", "*", "device"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.neuralops.functions.v1", "operation": 10, "host": "neuralops/fn_entry.mojo neuralops_fn_entry_v1", "layout": "descriptor", "addresses": 9, "ints": 91, "floats": 3},
+      "dims": {}, "entry_result": true,
+      "arrays": [
+        {"name": "x", "role": "features", "dtypes": ["F32"], "cast": "F32", "shape": "[...]", "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "pack": {"address": 1}, "doc": "(batch, in_channels, points)."},
+        {"name": "weight", "role": "parameter", "dtypes": ["F32"], "cast": "F32", "shape": "[...]", "rank_pack": {"int": 45}, "extents_pack": {"int": 46}, "pack": {"address": 5}, "doc": "(in_channels, out_channels, modes, 2): complex weights as (re, im), Python's form (torch.view_as_real)."}
+      ],
+      "params": [
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
+      ],
+      "outputs": [{"name": "y", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "(batch, out_channels, points), float32."}],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    },
+    {
+      "name": "spectral_conv1d_backward", "python": "bindings/mojolearn/neuralops.py",
+      "doc": "The gradients of spectral_conv1d: grad_x, grad_weight.",
+      "signature": ["grad_out", "x", "weight", "*", "device"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.neuralops.functions.v1", "operation": 11, "host": "neuralops/fn_entry.mojo neuralops_fn_entry_v1", "layout": "descriptor", "addresses": 9, "ints": 91, "floats": 3},
+      "dims": {}, "entry_result": true,
+      "arrays": [
+        {"name": "grad_out", "role": "gradient", "dtypes": ["F32"], "cast": "F32", "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "pack": {"address": 0}, "doc": "(batch, out_channels, points)."},
+        {"name": "x", "role": "features", "dtypes": ["F32"], "cast": "F32", "shape": "[...]", "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "pack": {"address": 1}, "doc": "(batch, in_channels, points)."},
+        {"name": "weight", "role": "parameter", "dtypes": ["F32"], "cast": "F32", "shape": "[...]", "rank_pack": {"int": 45}, "extents_pack": {"int": 46}, "pack": {"address": 5}, "doc": "(in_channels, out_channels, modes, 2)."}
+      ],
+      "params": [
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
+      ],
+      "outputs": [
+        {"name": "grad_x", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "(batch, in_channels, points): the gradient of x."},
+        {"name": "grad_weight", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "(in_channels, out_channels, modes, 2): the gradient of weight."}
+      ],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    },
+    {
+      "name": "spectral_conv2d", "python": "bindings/mojolearn/neuralops.py",
+      "doc": "The Fourier neural operator's spectral convolution in two dimensions (neuraloperator's SpectralConv).",
+      "signature": ["x", "weight", "*", "device"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.neuralops.functions.v1", "operation": 12, "host": "neuralops/fn_entry.mojo neuralops_fn_entry_v1", "layout": "descriptor", "addresses": 9, "ints": 91, "floats": 3},
+      "dims": {}, "entry_result": true,
+      "arrays": [
+        {"name": "x", "role": "features", "dtypes": ["F32"], "cast": "F32", "shape": "[...]", "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "pack": {"address": 1}, "doc": "(batch, in_channels, height, width)."},
+        {"name": "weight", "role": "parameter", "dtypes": ["F32"], "cast": "F32", "shape": "[...]", "rank_pack": {"int": 45}, "extents_pack": {"int": 46}, "pack": {"address": 5}, "doc": "(in_channels, out_channels, 2 * modes1, modes2, 2)."}
+      ],
+      "params": [
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
+      ],
+      "outputs": [{"name": "y", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "(batch, out_channels, height, width), float32."}],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    },
+    {
+      "name": "spectral_conv2d_backward", "python": "bindings/mojolearn/neuralops.py",
+      "doc": "The gradients of spectral_conv2d: grad_x, grad_weight.",
+      "signature": ["grad_out", "x", "weight", "*", "device"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.neuralops.functions.v1", "operation": 13, "host": "neuralops/fn_entry.mojo neuralops_fn_entry_v1", "layout": "descriptor", "addresses": 9, "ints": 91, "floats": 3},
+      "dims": {}, "entry_result": true,
+      "arrays": [
+        {"name": "grad_out", "role": "gradient", "dtypes": ["F32"], "cast": "F32", "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "pack": {"address": 0}, "doc": "(batch, out_channels, height, width)."},
+        {"name": "x", "role": "features", "dtypes": ["F32"], "cast": "F32", "shape": "[...]", "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "pack": {"address": 1}, "doc": "(batch, in_channels, height, width)."},
+        {"name": "weight", "role": "parameter", "dtypes": ["F32"], "cast": "F32", "shape": "[...]", "rank_pack": {"int": 45}, "extents_pack": {"int": 46}, "pack": {"address": 5}, "doc": "(in_channels, out_channels, 2 * modes1, modes2, 2)."}
+      ],
+      "params": [
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
+      ],
+      "outputs": [
+        {"name": "grad_x", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "(batch, in_channels, height, width): the gradient of x."},
+        {"name": "grad_weight", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "(in_channels, out_channels, 2 * modes1, modes2, 2): the gradient of weight."}
+      ],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    },
+    {
+      "name": "deeponet", "python": "bindings/mojolearn/neuralops.py",
+      "doc": "DeepONet (DeepXDE's unstacked DeepONet): the branch net on u, the trunk net on the query points y, their dot product plus a bias.",
+      "signature": ["u", "y", "branch_weights", "branch_biases", "trunk_weights", "trunk_biases", "bias", "*", "activation", "device"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.neuralops.functions.v1", "operation": 14, "host": "neuralops/fn_entry.mojo neuralops_fn_entry_v1", "layout": "descriptor", "addresses": 9, "ints": 91, "floats": 3},
+      "dims": {}, "entry_result": true,
+      "arrays": [
+        {"name": "u", "role": "features", "dtypes": ["F32"], "cast": "F32", "shape": "[...]", "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "pack": {"address": 1}, "doc": "(batch, sensors)."},
+        {"name": "y", "role": "points", "dtypes": ["F32"], "cast": "F32", "shape": "[...]", "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "pack": {"address": 2}, "doc": "(points, dims): the query points."},
+        {"name": "branch_weights", "role": "parameter", "dtypes": ["F32", "F64", "I32", "I64"], "shape": "[...]", "list": true, "any_rank": true, "min_items": 1, "min_text": "ValueError: mojolearn.neuralops.deeponet: branch_weights must hold at least one array", "pack": {"address": 5}, "doc": "Python's list of the branch net's weights, (out_features, in_features) each, in layer order (the key once per layer)."},
+        {"name": "branch_biases", "role": "parameter", "dtypes": ["F32", "F64", "I32", "I64"], "shape": "[...]", "list": true, "any_rank": true, "min_items": 1, "min_text": "ValueError: mojolearn.neuralops.deeponet: branch_biases must hold at least one array", "pack": {"address": 6}, "doc": "Python's list of the branch net's biases, (out_features,) each."},
+        {"name": "trunk_weights", "role": "parameter", "dtypes": ["F32", "F64", "I32", "I64"], "shape": "[...]", "list": true, "any_rank": true, "min_items": 1, "min_text": "ValueError: mojolearn.neuralops.deeponet: trunk_weights must hold at least one array", "pack": {"address": 7}, "doc": "Python's list of the trunk net's weights."},
+        {"name": "trunk_biases", "role": "parameter", "dtypes": ["F32", "F64", "I32", "I64"], "shape": "[...]", "list": true, "any_rank": true, "min_items": 1, "min_text": "ValueError: mojolearn.neuralops.deeponet: trunk_biases must hold at least one array", "pack": {"address": 8}, "doc": "Python's list of the trunk net's biases."}
+      ],
+      "params": [
+        {"name": "bias", "type": "number", "default": 0.0, "pack": {"float": 2}, "kind_texts": ["", "", "TypeError: mojolearn.neuralops.deeponet: bias must be a number, not bool", "TypeError: mojolearn.neuralops.deeponet: bias must be a number, got {repr}", "TypeError: mojolearn.neuralops.deeponet: bias must be a number, got {repr}"], "stage": "fit_x", "value": "int|float", "doc": "The output's scalar bias (finite)."},
+        {"name": "activation", "type": "enum", "default": "relu", "pack": {"int": 90}, "spellings": {"relu": 1, "tanh": 2}, "enum_text": "ValueError: mojolearn.neuralops.deeponet: activation must be 'relu' or 'tanh', got '{str}'", "kind_texts": ["TypeError: mojolearn.neuralops.deeponet: activation must be a string, got {repr}", "TypeError: mojolearn.neuralops.deeponet: activation must be a string, got {repr}", "TypeError: mojolearn.neuralops.deeponet: activation must be a string, got {repr}", "", "TypeError: mojolearn.neuralops.deeponet: activation must be a string, got {repr}"], "stage": "fit_x", "value": "str", "doc": "The hidden layers' activation."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
+      ],
+      "outputs": [{"name": "out", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "(batch, points), float32."}],
+      "conformance": {"refusal": {"param": "activation", "kind": "str", "value": "gelu", "text": "ValueError: mojolearn.neuralops.deeponet: activation must be 'relu' or 'tanh', got 'gelu'"}}
+    },
+    {
+      "name": "deeponet_backward", "python": "bindings/mojolearn/neuralops.py",
+      "doc": "The gradients of deeponet: the four parameter lists (a field per layer) and the bias's gradient.",
+      "signature": ["grad_out", "u", "y", "branch_weights", "branch_biases", "trunk_weights", "trunk_biases", "bias", "*", "activation", "device"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.neuralops.functions.v1", "operation": 15, "host": "neuralops/fn_entry.mojo neuralops_fn_entry_v1", "layout": "descriptor", "addresses": 9, "ints": 91, "floats": 3},
+      "dims": {}, "entry_result": true,
+      "arrays": [
+        {"name": "grad_out", "role": "gradient", "dtypes": ["F32"], "cast": "F32", "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "pack": {"address": 0}, "doc": "(batch, points)."},
+        {"name": "u", "role": "features", "dtypes": ["F32"], "cast": "F32", "shape": "[...]", "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "pack": {"address": 1}, "doc": "(batch, sensors)."},
+        {"name": "y", "role": "points", "dtypes": ["F32"], "cast": "F32", "shape": "[...]", "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "pack": {"address": 2}, "doc": "(points, dims)."},
+        {"name": "branch_weights", "role": "parameter", "dtypes": ["F32", "F64", "I32", "I64"], "shape": "[...]", "list": true, "any_rank": true, "min_items": 1, "min_text": "ValueError: mojolearn.neuralops.deeponet_backward: branch_weights must hold at least one array", "pack": {"address": 5}, "doc": "Python's list of the branch net's weights, in layer order."},
+        {"name": "branch_biases", "role": "parameter", "dtypes": ["F32", "F64", "I32", "I64"], "shape": "[...]", "list": true, "any_rank": true, "min_items": 1, "min_text": "ValueError: mojolearn.neuralops.deeponet_backward: branch_biases must hold at least one array", "pack": {"address": 6}, "doc": "Python's list of the branch net's biases."},
+        {"name": "trunk_weights", "role": "parameter", "dtypes": ["F32", "F64", "I32", "I64"], "shape": "[...]", "list": true, "any_rank": true, "min_items": 1, "min_text": "ValueError: mojolearn.neuralops.deeponet_backward: trunk_weights must hold at least one array", "pack": {"address": 7}, "doc": "Python's list of the trunk net's weights."},
+        {"name": "trunk_biases", "role": "parameter", "dtypes": ["F32", "F64", "I32", "I64"], "shape": "[...]", "list": true, "any_rank": true, "min_items": 1, "min_text": "ValueError: mojolearn.neuralops.deeponet_backward: trunk_biases must hold at least one array", "pack": {"address": 8}, "doc": "Python's list of the trunk net's biases."}
+      ],
+      "params": [
+        {"name": "bias", "type": "number", "default": 0.0, "pack": {"float": 2}, "kind_texts": ["", "", "TypeError: mojolearn.neuralops.deeponet_backward: bias must be a number, not bool", "TypeError: mojolearn.neuralops.deeponet_backward: bias must be a number, got {repr}", "TypeError: mojolearn.neuralops.deeponet_backward: bias must be a number, got {repr}"], "stage": "fit_x", "value": "int|float", "doc": "The output's scalar bias."},
+        {"name": "activation", "type": "enum", "default": "relu", "pack": {"int": 90}, "spellings": {"relu": 1, "tanh": 2}, "enum_text": "ValueError: mojolearn.neuralops.deeponet_backward: activation must be 'relu' or 'tanh', got '{str}'", "kind_texts": ["TypeError: mojolearn.neuralops.deeponet_backward: activation must be a string, got {repr}", "TypeError: mojolearn.neuralops.deeponet_backward: activation must be a string, got {repr}", "TypeError: mojolearn.neuralops.deeponet_backward: activation must be a string, got {repr}", "", "TypeError: mojolearn.neuralops.deeponet_backward: activation must be a string, got {repr}"], "stage": "fit_x", "value": "str", "doc": "The hidden layers' activation."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
+      ],
+      "outputs": [
+        {"name": "branch_weights", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "per_item": "branch_weights", "doc": "grad_branch_weights: a field per layer, branch_weights_<l>, of that layer's weight shape."},
+        {"name": "branch_biases", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "per_item": "branch_biases", "doc": "grad_branch_biases: a field per layer, branch_biases_<l>."},
+        {"name": "trunk_weights", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "per_item": "trunk_weights", "doc": "grad_trunk_weights: a field per layer, trunk_weights_<l>."},
+        {"name": "trunk_biases", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "per_item": "trunk_biases", "doc": "grad_trunk_biases: a field per layer, trunk_biases_<l>."},
+        {"name": "grad_bias", "kind": "data", "dtype": "F32", "shape": "[]", "entry": true, "doc": "The bias's gradient (rank 0; Python's float)."}
+      ],
+      "conformance": {"refusal": {"param": "bias", "kind": "bool", "value": true, "text": "TypeError: mojolearn.neuralops.deeponet_backward: bias must be a number, not bool"}}
+    }
+  ]
+}
