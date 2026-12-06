@@ -25,7 +25,7 @@ nature (a handful of names).
 from core.member_abi import MemberPlan, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64
 from core.member_schema_state import MemberSchemaRecord
 from core.member_schema_types import SchemaEstimator, SchemaValue, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NONE, SCHEMA_DTYPE_TEXT
-from core.member_schema_run import schema_attribute_read, SchemaAttributeRead
+from core.member_schema_run import schema_attribute_read, schema_attribute_rank, SchemaAttributeRead
 from core.member_host_surface import member_host_shape
 from core.result_store import ResultArray
 
@@ -79,18 +79,26 @@ def member_feature_names(plan: MemberPlan, record: MemberSchemaRecord, state: In
     if m.names_axis != MEMBER_NAMES_AXIS_ONE:
         if m.names_attribute < 0 or m.names_attribute >= len(e.attributes):
             raise Error("RuntimeError: mojolearn core: " + e.name + "." + m.name + " names no attribute to count")
-        var read = schema_attribute_read(plan, record, state, e, m.names_attribute)
-        if read.held:
-            count = Int(read.value)  # a held fitted-shape int
-        elif e.attributes[m.names_attribute].rank == 0:
+        var got = schema_attribute_read(plan, record, state, e, m.names_attribute)
+        var rank = schema_attribute_rank(record, e.attributes[m.names_attribute])
+        if got.held:
+            count = Int(got.value)  # a held fitted-shape int
+        elif rank == 0:
             # a SCALAR attribute's VALUE (n_components_ of the random projections, a SCALARS word: Python's
             # `_prefixed` reads `self.n_components_`, bindings/feature_names_pack.mojo). Lane SFIX-RESTORE: before,
             # its 1 x 1 view fell to the axis rule below and answered ONE name (capi smoke fam2d:72, p3xdec:494)
-            count = _scalar_value(read, e.name, m.name)
+            count = _scalar_value(got, e.name, m.name)
+        elif rank == 1:
+            # a VECTOR attribute (RBFSampler's random_offset_, a 1 x q row of its block): Python's shape[0] of a 1-D
+            # array is its length, rows * cols of the view whichever way it lies (`schema_attribute_shape`'s rank-1
+            # extent); its shape has no axis 1. Lane SFIX-RESTORE2: before, the 1 x q view's rows answered ONE name
+            if m.names_axis != 0:
+                raise Error("IndexError: tuple index out of range")
+            count = got.rows * got.cols
         elif m.names_axis == 0:
-            count = read.rows
+            count = got.rows
         elif m.names_axis == 1:
-            count = read.cols
+            count = got.cols
         else:
             raise Error("IndexError: tuple index out of range")
     # input_features (scikit-learn's `_check_feature_names_in`): checked against n_features_in_, not used
