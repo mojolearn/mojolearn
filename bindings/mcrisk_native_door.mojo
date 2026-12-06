@@ -12,6 +12,7 @@ from std.python import Python, PythonObject
 from std.python._cpython import GILReleased
 from bindings.native_loaded_module_door import NativeModules
 from bindings.py_balanced import py_call, py_type
+from bindings.boundary_read_door import read_index
 from bindings.admitted_input_unpack import AdmittedBuf, admit_typed, admitted_zeros
 from bindings.classical_attributes_door import classical_connect_numpy
 from bindings.mcrisk_opnames import (
@@ -97,8 +98,20 @@ def _seed(v: PythonObject, where: String, b: PythonObject) raises -> Int:
     """`random_state`: None (seed 0) or an int in [0, 2^64), as one 64-bit word (low 32 bits | high 32 bits << 32)."""
     if v is None:
         return 0
-    if py_type(v) is b.bool or not (py_type(v) is b.int):
+    if py_type(v) is b.bool:
         raise Error("TypeError: " + where + ": random_state must be None or a non-negative int")
+    if not (py_type(v) is b.int):
+        # A NumPy integer seed (np.int64(7)), as scikit-learn's check_random_state takes any numbers.Integral: read
+        # once by `operator.index` (read_index; lane tfix2-misc, the conformal seed's sibling); anything else is
+        # refused in the same words.
+        var word = 0
+        try:
+            word = read_index(v)
+        except:
+            raise Error("TypeError: " + where + ": random_state must be None or a non-negative int")
+        if word < 0:
+            raise Error("ValueError: " + where + ": random_state must be a non-negative int")
+        return word
     if Int(py=py_call(v.bit_length)) > 64:
         raise Error("ValueError: " + where + ": random_state must be below 2**64")
     # the two 32-bit words through Python's exact integers (divmod: no dunder attribute, an int above 2^63 is fine)

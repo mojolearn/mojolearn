@@ -7,6 +7,7 @@ import math
 import numpy as np
 import pytest
 
+import mojolearn
 from mojolearn import conformal
 
 Y_CAL = [1.0, 2.0, 3.0, 4.0]
@@ -51,8 +52,16 @@ def test_interval_refusals():
         conformal.split_conformal_interval([1.0], Y_CAL, P_CAL[:3])
     with pytest.raises(ValueError, match="finite"):
         conformal.split_conformal_interval([float("nan")], Y_CAL, P_CAL)
-    with pytest.raises(ValueError, match="gpu|GPU"):
-        conformal.split_conformal_interval([1.0], Y_CAL, P_CAL, device="gpu")
+    # device="gpu" (lane tfix2-misc): refused only where there is no GPU. The conformal family gained its GPU
+    # column after this test was written (2775932a0f, conformal GPU-gap: _CONF_HAS_GPU), so on a GPU installation
+    # the call runs there and answers the host column's words.
+    if str(mojolearn.vendor()) == "cpu":
+        with pytest.raises(ValueError, match="gpu|GPU"):
+            conformal.split_conformal_interval([1.0], Y_CAL, P_CAL, device="gpu")
+    else:
+        gpu = np.asarray(conformal.split_conformal_interval([1.0], Y_CAL, P_CAL, device="gpu"))
+        cpu = np.asarray(conformal.split_conformal_interval([1.0], Y_CAL, P_CAL, device="cpu"))
+        assert gpu.tobytes() == cpu.tobytes()
     with pytest.raises(TypeError):
         conformal.split_conformal_interval([1.0], Y_CAL, P_CAL, allow_infinite_bounds=1)
 
