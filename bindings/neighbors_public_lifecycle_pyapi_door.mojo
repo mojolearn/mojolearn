@@ -24,7 +24,7 @@ from bindings.classical_exceptions_door import classical_not_fitted_class
 from bindings.classical_labels_door import labels_shape_of, _flatten_labels
 from bindings.label_integer_storage_unpack import labels_integer_storage, labels_float_storage
 from bindings.label_input_sources_unpack import labels_storage_source, labels_list_integer_storage, labels_text_storage
-from core.label_storage_impl import LABELS_FLOAT_OK, LABELS_FLOAT_NONFINITE, LABELS_FLOAT_CONTINUOUS
+from core.label_storage_impl import LABELS_FLOAT_OK, LABELS_FLOAT_NONFINITE, LABELS_FLOAT_CONTINUOUS, LABELS_CONTINUOUS_WORDS
 from bindings.classical_warnings_unpack import classical_warn_column
 from bindings.classifier_public_lifecycle_door import _public_labels
 from bindings.host_inference_scalars_door import host_inference_scalar
@@ -126,7 +126,7 @@ def _target(source: PythonObject, rows: Int, name: String, classifier: Bool, req
         if refusal == LABELS_FLOAT_NONFINITE:
             raise Error(admitted_finite_wording(name, "y"))
         if refusal == LABELS_FLOAT_CONTINUOUS:
-            raise Error("Unknown label type: continuous. Maybe you are trying to fit a classifier, which expects discrete classes on a regression target with continuous values.")
+            raise Error(LABELS_CONTINUOUS_WORDS)
         if refusal == LABELS_FLOAT_OK:
             return source
     # p3-neighbors-cluster: an exact flat list / tuple of exact floats is
@@ -136,7 +136,7 @@ def _target(source: PythonObject, rows: Int, name: String, classifier: Bool, req
     if verdict == P3NC_REAL_NONFINITE:
         raise Error(admitted_finite_wording(name, "y"))
     if verdict == P3NC_REAL_CONTINUOUS:
-        raise Error("Unknown label type: continuous. Maybe you are trying to fit a classifier, which expects discrete classes on a regression target with continuous values.")
+        raise Error(LABELS_CONTINUOUS_WORDS)
     if verdict == P3NC_REAL_OK:
         return source
     var flat = _flatten_labels(source, context)
@@ -150,7 +150,7 @@ def _target(source: PythonObject, rows: Int, name: String, classifier: Bool, req
             if not isfinite(number):
                 raise Error(admitted_finite_wording(name, "y"))
             if classifier and floor(number) != number:
-                raise Error("Unknown label type: continuous. Maybe you are trying to fit a classifier, which expects discrete classes on a regression target with continuous values.")
+                raise Error(LABELS_CONTINUOUS_WORDS)
     if (not multioutput and len(shape) == 2 and shape[1] == 1 and py_type(source) is not b[].t_list
             and py_type(source) is not b[].t_tuple and py_type(source) is not b[].t_memoryview):
         classical_warn_column(context)
