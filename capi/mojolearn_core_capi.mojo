@@ -866,12 +866,13 @@ def mojolearn_estimator_attribute(estimator: Int, state: Int, attribute: Int, ds
         if which < 0:
             raise Error("AttributeError: '" + e.name + "' object has no attribute '" + wanted + "'")
         var entry = _entry(e.family, state)
-        var read = schema_attribute_read(entry[].plan, entry[].state, e, which)
-        _put(rows, read.rows)
-        _put(cols, read.cols)
-        _put(dtype, read.dtype)
+        # `attr`, never `read` (AGENTS.md part 6, 2026-12-06: the parser still claims the word)
+        var attr = schema_attribute_read(entry[].plan, entry[].state, e, which)
+        _put(rows, attr.rows)
+        _put(cols, attr.cols)
+        _put(dtype, attr.dtype)
         if dst != 0:
-            schema_attribute_copy(read, dst, dst_bytes, dst_dtype)  # dst_dtype -1: as stored (ABI 6)
+            schema_attribute_copy(attr, dst, dst_bytes, dst_dtype)  # dst_dtype -1: as stored (ABI 6)
         return CAPI_OK
     except error:
         return _refused(String(error))

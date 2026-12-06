@@ -406,10 +406,10 @@ struct Member(Movable):
         var which = schema_attribute_find(e, name)
         if which < 0:
             raise Error("AttributeError: '" + e.name + "' object has no attribute '" + name + "'")
-        var read = schema_attribute_read(self.plan, self.state, e, which)
-        var bytes = List[UInt8](length=read.bytes(), fill=0)
+        var attr = schema_attribute_read(self.plan, self.state, e, which)  # never `read` (AGENTS.md part 6)
+        var bytes = List[UInt8](length=attr.bytes(), fill=0)
         if len(bytes) > 0:
-            schema_attribute_copy(read, Int(bytes.unsafe_ptr()), len(bytes))
+            schema_attribute_copy(attr, Int(bytes.unsafe_ptr()), len(bytes))
         return bytes^
 
     def attribute_f32(self, name: String) raises -> List[Float32]:
@@ -437,10 +437,10 @@ struct Member(Movable):
         var which = schema_attribute_find(e, name)
         if which < 0:
             raise Error("AttributeError: '" + e.name + "' object has no attribute '" + name + "'")
-        var read = schema_attribute_read(self.plan, self.state, e, which)
-        var out = List[Float64](length=read.rows * read.cols, fill=0.0)
+        var attr = schema_attribute_read(self.plan, self.state, e, which)  # never `read` (AGENTS.md part 6)
+        var out = List[Float64](length=attr.rows * attr.cols, fill=0.0)
         if len(out) > 0:
-            schema_attribute_copy(read, Int(out.unsafe_ptr()), len(out) * 8, MEMBER_F64)
+            schema_attribute_copy(attr, Int(out.unsafe_ptr()), len(out) * 8, MEMBER_F64)
         return out^
 
     def attribute_int(self, name: String) raises -> Int:
