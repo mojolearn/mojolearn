@@ -402,7 +402,7 @@ def _has_stage(e: SchemaEstimator, stage: Int) -> Bool:
     return False
 
 
-def member_host_nested_fit(mut record: MemberSchemaRecord, index: Int, keys: List[String], values: List[SchemaValue]):
+def member_host_nested_fit(mut record: MemberSchemaRecord, index: Int, keys: List[String], values: List[SchemaValue]) raises:
     """A META's nested estimator, kept in the META's `record` at its construction (lane RECONCILE; E0 SHARED NEED 2,
     spec 3.5): its schema `index` (core/member_schema_table.mojo; -1, a state not made by name, keeps nothing), the
     fit stages its params are checked at (read once here, so a fit builds the nested schema only for a stage it

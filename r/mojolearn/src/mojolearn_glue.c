@@ -519,7 +519,8 @@ SEXP ml_function_call(SEXP id_, SEXP keys, SEXP kinds, SEXP numbers, SEXP intege
     double *values = (double *)ml_alloc(n_out > 0 ? n_out : 1, sizeof(double));
     int64_t result = 0;
     ML_CHECK("function_call", mojolearn_function_call(id, v.n, v.keys, v.kinds, v.numbers, v.integers, v.texts,
-                                                      v.tuples, v.handles, na, akeys, adata, aranks, ashapes, n_out,
+                                                      v.tuples, v.handles, na, akeys, adata, aranks, ashapes, adtypes,
+                                                      n_out,
                                                       (void *const *)dsts, dranks, dshapes, ddtypes, values, n_out,
                                                       &result));
     int64_t scalar = 0;
