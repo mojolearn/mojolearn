@@ -87,7 +87,8 @@ JULIA_BASE_NAMES = {
     "reset", "run", "seek", "show", "showerror", "skip", "split", "sprint", "startswith", "string", "strip",
     "summary", "tryparse", "uppercase", "write", "mark", "peek",
     # tasks, locks, memory, reflection
-    "atexit", "convert", "copy", "deepcopy", "eltype", "eval", "fetch", "fieldnames", "finalize", "finalizer",
+    "atexit", "convert", "copy", "deepcopy", "eltype", "enumerate", "eval", "fetch", "fieldnames", "finalize",
+    "finalizer", "getfield", "getpid", "unsafe_string", "PermutedDimsArray",
     "getproperty", "hasfield", "hash", "hasmethod", "identity", "include", "isready", "lock", "methods", "nameof",
     "notify", "pointer", "propertynames", "schedule", "setproperty!", "sizeof", "sleep", "take!", "put!", "time",
     "time_ns", "transpose", "trylock", "typeof", "unlock", "wait", "yield",
