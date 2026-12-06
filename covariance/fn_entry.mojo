@@ -28,8 +28,8 @@ from x_prep.transport_host import x_prep_transport_host_v1
 from x_prep.transport_device import x_prep_transport_device_v1
 from x_prep.transport_abi import XP_OP_COUNT
 from covariance.words import (
-    COVARIANCE_FN_ABI, COV_FN_FIT, COV_FN_SHRUNK, COV_FN_LOGLIK, COVARIANCE_FN_OPERATION_COUNT, COV_FN_ADDRESSES,
-    COV_FN_INTS, COV_FN_FLOATS, COV_KINDS, COV_KIND_SHRUNK,
+    COVARIANCE_FN_ABI, COV_FN_FIT, COV_FN_SHRUNK, COV_FN_LOGLIK, COVARIANCE_FN_OPERATION_COUNT, COVARIANCE_FN_ADDRESSES,
+    COVARIANCE_FN_INTS, COVARIANCE_FN_FLOATS, COV_KINDS, COV_KIND_SHRUNK,
 )
 from covariance.run import cov_fit_run, cov_shrunk_run, cov_loglik_run
 
@@ -85,14 +85,14 @@ def _operation[DEVICE: Bool](operation: Int, a: _I, p: _I, f: _F64P) raises:
             raise Error("RuntimeError: mojolearn covariance entry: log_likelihood needs the precision")
         var ll = cov_loglik_run(plan, a[0], a[1], d)
         if a[3]:
-            _F64P(unsafe_from_address=a[3])[1] = ll
+            _F64P(unsafe_from_address=a[3])[0] = ll
 
 
 def covariance_fn_v1[DEVICE: Bool](operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int,
                                    result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
     """The entry of "mojolearn.covariance.v1" on the column DEVICE names (module note)."""
     try:
-        if (na != COV_FN_ADDRESSES or np != COV_FN_INTS or nf != COV_FN_FLOATS or not aa or not pp or not ff
+        if (na != COVARIANCE_FN_ADDRESSES or np != COVARIANCE_FN_INTS or nf != COVARIANCE_FN_FLOATS or not aa or not pp or not ff
                 or not result):
             raise Error("RuntimeError: covariance entry: the request layout differs")
         if operation < 0 or operation >= COVARIANCE_FN_OPERATION_COUNT:

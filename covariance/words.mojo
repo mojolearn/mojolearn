@@ -71,15 +71,15 @@ comptime COV_FN_LOGLIK = 2       # emp_cov, precision -> log_likelihood
 comptime COVARIANCE_FN_OPERATION_COUNT = 3
 
 #: THE REQUEST of every operation (descriptor layout; all words borrowed until return):
-#:   addresses (COV_FN_ADDRESSES):
+#:   addresses (COVARIANCE_FN_ADDRESSES):
 #:     0 the input matrix: X (n x d float32) for FIT; the covariances (batch x d x d) for SHRUNK; emp_cov (d x d)
 #:       for LOGLIK
 #:     1 the second input: precision (d x d float32) for LOGLIK; not read otherwise (0)
-#:     2 the matrix out (d x d float32; batch x d x d for SHRUNK; 0 for LOGLIK)
-#:     3 the scalars out: float64 [shrinkage, log_likelihood] (2 words)
-#:   ints (COV_FN_INTS): 0 n (rows of X; the batch for SHRUNK; 1 for LOGLIK), 1 d, 2 kind (COV_KIND_*; FIT only),
+#:     2 the matrix out (d x d float32; batch x d x d for SHRUNK; 0: not written, ledoit_wolf_shrinkage)
+#:     3 the scalar out: one float64, the shrinkage (FIT) or the log-likelihood (LOGLIK); 0: not written
+#:   ints (COVARIANCE_FN_INTS): 0 n (rows of X; the batch for SHRUNK; 1 for LOGLIK), 1 d, 2 kind (COV_KIND_*; FIT only),
 #:     3 assume_centered (0 / 1), 4 block_size (accepted for scikit-learn's signature; see covariance/run.mojo)
-#:   floats (COV_FN_FLOATS): 0 shrinkage (SHRUNK, and FIT of COV_KIND_SHRUNK)
-comptime COV_FN_ADDRESSES = 4
-comptime COV_FN_INTS = 5
-comptime COV_FN_FLOATS = 1
+#:   floats (COVARIANCE_FN_FLOATS): 0 shrinkage (SHRUNK, and FIT of COV_KIND_SHRUNK)
+comptime COVARIANCE_FN_ADDRESSES = 4
+comptime COVARIANCE_FN_INTS = 5
+comptime COVARIANCE_FN_FLOATS = 1
