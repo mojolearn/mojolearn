@@ -614,10 +614,16 @@ struct MetaPlanSlot(Copyable, Movable, Defaultable):
     # Lane mf-del5b: THE FORWARDED EXPORT's hops of a dotted importance_getter (empty: none), copied into
     # every state NEW makes from it (`_fit_rfe` hands them to the rounds' plan).
     var rfe_hops: List[Float64]
+    # Lane p3-e0 (THE OWNED CLONES): the handles of the plan entries this entry OWNS and releases with itself
+    # (`meta_plan_release`): the nested META plans a C admission cloned for it (core/meta_admit.mojo
+    # `meta_nested_of_state`), so the caller may free its nested handle at once. Empty for every entry the Python
+    # admission mints (its nested entries are released by their own capsules, kept in the owner's pins).
+    var owned: List[Int]
 
     def __init__(out self):
         self.generation = 0
         self.live = False
+        self.owned = List[Int]()
         self.plans = List[MemberPlan]()
         self.weights = List[Float64]()
         self.stack_kinds = List[Int]()
@@ -650,7 +656,10 @@ struct MetaPlanStore(Defaultable, Movable):
         self.count = 0
 
 
-comptime _PLANS = SharedSlot[MetaPlanStore, "MojolearnEnsembleMemberPlanStoreV1", 1]
+# V2 (lane p3-e0): MetaPlanSlot gained `owned`; a new name, so no binary built with the V1 slot layout (a Python
+# image and the C library share the store by name in one process) ever shares this store (THE RULE,
+# core/shared_slot.mojo).
+comptime _PLANS = SharedSlot[MetaPlanStore, "MojolearnEnsembleMemberPlanStoreV2", 2]
 comptime _PlanSlotPtr = MutPointer[MetaPlanSlot, MutUntrackedOrigin]
 
 
@@ -675,6 +684,30 @@ def meta_plan_mint_with(var plans: List[MemberPlan], var weights: List[Float64],
     a stack's user cv folds (int32 train / test row numbers per fold, in
     the order the user's list gives them; empty: the int cv of the
     parameter words)."""
+    # A minted slot starts whole from the default (lane w3f5-d, gate
+    # 3cda8a05b3): the optional words (`split`, `metric`, `other`,
+    # `cluster` / `label_words`, `rfe_run`, `refusal`) are written only by
+    # the admissions that have them (`meta_plan_split` ...), so a search
+    # with a user's index list (no splitter spec) read the previous
+    # entry's splitter: its folds and fit count were another plan's (a
+    # GridSearchCV over listed folds scored other rows, a member's inner
+    # listed cv indexed rows the stale folds did not hold), depending on
+    # which entry the free list handed back. One slot write per admission
+    # (`_plan_mint_slot`; lane p3-e0: the entry is built here, off the lock).
+    var entry = MetaPlanSlot()
+    entry.plans = plans^
+    entry.weights = weights^
+    entry.stack_kinds = stack_kinds^
+    entry.masks = masks^
+    entry.words = words^
+    entry.fold_train = fold_train^
+    entry.fold_test = fold_test^
+    return _plan_mint_slot(entry^)
+
+
+def _plan_mint_slot(var entry: MetaPlanSlot) raises -> Int:
+    """Keep the whole entry `entry` in a free slot (its generation bumped, marked live) and return its handle: the
+    one slot write of every mint (`meta_plan_mint_with`, `meta_plan_clone`). Once per admission."""
     var store = _PLANS.get_or_create_ptr()
     var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
     shared_slot_lock(lock)
@@ -690,27 +723,100 @@ def meta_plan_mint_with(var plans: List[MemberPlan], var weights: List[Float64],
             index = store[].count
             store[].count += 1
         var slot = _PlanSlotPtr(unsafe_from_address=_plan_slot_address(index))
-        # A reused slot starts whole from the default (lane w3f5-d, gate
-        # 3cda8a05b3): the optional words (`split`, `metric`, `other`,
-        # `cluster` / `label_words`, `rfe_run`, `refusal`) are written only by
-        # the admissions that have them (`meta_plan_split` ...), so a search
-        # with a user's index list (no splitter spec) read the previous
-        # entry's splitter: its folds and fit count were another plan's (a
-        # GridSearchCV over listed folds scored other rows, a member's inner
-        # listed cv indexed rows the stale folds did not hold), depending on
-        # which entry the free list handed back. One slot write per admission.
         var generation = slot[].generation + 1
-        slot[] = MetaPlanSlot()
-        slot[].generation = generation
-        slot[].live = True
-        slot[].plans = plans^
-        slot[].weights = weights^
-        slot[].stack_kinds = stack_kinds^
-        slot[].masks = masks^
-        slot[].words = words^
-        slot[].fold_train = fold_train^
-        slot[].fold_test = fold_test^
-        return slot[].generation * _INDEX_SPAN + index + 1
+        entry.generation = generation
+        entry.live = True
+        slot[] = entry^
+        return generation * _INDEX_SPAN + index + 1
+    finally:
+        shared_slot_unlock(lock)
+
+
+def meta_plan_clone(handle: Int) raises -> Int:
+    """THE OWNED CLONES (lane p3-e0; docs/plans/C_LIBRARY_PASS3_SPEC.md 3.3: "the META clones the nested handle's
+    unfitted specification"): a DEEP copy of the plan entry `handle` names, as a new entry, and of every nested
+    META plan entry it names (a nested plan of family ENSEMBLE names its entry in params[1]): each copy's nested
+    META plans name the copies, which the copy OWNS (`owned`), so releasing the returned handle releases the
+    whole copied tree and nothing of the source's. The source may then be released at once (the C caller frees
+    its nested handle). Raises the store's words; on a raise nothing is left minted. Once per nested META
+    estimator per construction (core/meta_admit.mojo `meta_nested_of_state`), never per call."""
+    var root = _plan_clone_one(handle)
+    try:
+        var pending: List[Int] = [root]
+        while len(pending) > 0:  # driver-loop: over the copied entries (the nesting depth x the nested METAs)
+            var current = pending.pop()
+            var sources = _plan_nested_meta(current)
+            for j in range(len(sources) // 2):  # small-loop(this entry's nested META plans)
+                var copy = _plan_clone_one(sources[2 * j + 1])
+                try:
+                    _plan_own_nested(current, sources[2 * j], copy)
+                except error:
+                    meta_plan_release(copy)  # not owned by any copy yet
+                    raise error^
+                pending.append(copy)
+    except error:
+        meta_plan_release(root)  # with every copy made so far (each is owned by its parent copy)
+        raise error^
+    return root
+
+
+def _plan_clone_one(handle: Int) raises -> Int:
+    """A copy of the one entry `handle` names (every field; it owns nothing yet), minted as a new entry."""
+    var store = _PLANS.get_or_create_ptr()
+    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
+    var entry = MetaPlanSlot()
+    shared_slot_lock(lock)
+    try:
+        entry = _PlanSlotPtr(unsafe_from_address=_plan_live_address(handle, store[].count))[].copy()
+    finally:
+        shared_slot_unlock(lock)
+    entry.owned = List[Int]()
+    return _plan_mint_slot(entry^)
+
+
+def _plan_nested_meta(handle: Int) raises -> List[Int]:
+    """The nested META plans of entry `handle`: pairs (nested index, the entry handle its params[1] names). An
+    IterativeImputer plan (kind word META_ITERIMP) names no entry (`_new_iterimp`: its word 1 is 0)."""
+    var store = _PLANS.get_or_create_ptr()
+    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
+    var pairs = List[Int]()
+    shared_slot_lock(lock)
+    try:
+        var entry = _PlanSlotPtr(unsafe_from_address=_plan_live_address(handle, store[].count))
+        for u in range(len(entry[].plans)):  # small-loop(the entry's nested plans)
+            if (entry[].plans[u].family == MEMBER_FAMILY_ENSEMBLE and len(entry[].plans[u].params) >= 2
+                    and Int(entry[].plans[u].params[0]) != META_ITERIMP):
+                pairs.append(u)
+                pairs.append(Int(entry[].plans[u].params[1]))
+    finally:
+        shared_slot_unlock(lock)
+    return pairs^
+
+
+def _plan_own_nested(handle: Int, u: Int, copy: Int) raises:
+    """Entry `handle`'s nested plan `u` names the copied entry `copy`, which `handle` now owns."""
+    var store = _PLANS.get_or_create_ptr()
+    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
+    shared_slot_lock(lock)
+    try:
+        var entry = _PlanSlotPtr(unsafe_from_address=_plan_live_address(handle, store[].count))
+        entry[].plans[u].params[1] = Float64(copy)
+        entry[].owned.append(copy)
+    finally:
+        shared_slot_unlock(lock)
+
+
+def meta_plan_adopt(handle: Int, owned: List[Int]) raises:
+    """THE OWNED CLONES (lane p3-e0): entry `handle` owns the entries `owned` (core/meta_admit.mojo: the nested
+    META clones its admission made before minting it), released with it by `meta_plan_release`. Once per
+    admission."""
+    var store = _PLANS.get_or_create_ptr()
+    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
+    shared_slot_lock(lock)
+    try:
+        var entry = _PlanSlotPtr(unsafe_from_address=_plan_live_address(handle, store[].count))
+        for i in range(len(owned)):  # small-loop(the nested META clones)
+            entry[].owned.append(owned[i])
     finally:
         shared_slot_unlock(lock)
 
@@ -720,7 +826,7 @@ def meta_plan_split(handle: Int, spec: MselSplitSpec) raises:
     mf-split4, mf-split5): THE SPLITTER CV of a minted plan entry, copied
     into every state NEW makes from it."""
     var store = _PLANS.get_or_create_ptr()
-    var address = _plan_lookup(handle, False)
+    var address = _plan_lookup(handle)
     var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
     shared_slot_lock(lock)
     try:
@@ -734,7 +840,7 @@ def meta_plan_metric(handle: Int, route: MetricRoute) raises:
     """UNPACK (THE SEARCH KIND's admission): the metric program route of a
     minted plan entry, copied into every state NEW makes from it."""
     var store = _PLANS.get_or_create_ptr()
-    var address = _plan_lookup(handle, False)
+    var address = _plan_lookup(handle)
     var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
     shared_slot_lock(lock)
     try:
@@ -749,7 +855,7 @@ def meta_plan_metric_other(handle: Int, var other: MselOtherTier) raises:
     entry and the candidates' host flags; core/msel_search_run.mojo
     `MselOtherTier`), copied into every state NEW makes from it."""
     var store = _PLANS.get_or_create_ptr()
-    var address = _plan_lookup(handle, False)
+    var address = _plan_lookup(handle)
     var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
     shared_slot_lock(lock)
     try:
@@ -766,7 +872,7 @@ def meta_plan_metric_kernels(handle: Int, var kernels: List[EntryRef], var kerne
     score, written into the plan entry's tier record after
     `meta_plan_metric_other` (which replaces that record whole)."""
     var store = _PLANS.get_or_create_ptr()
-    var address = _plan_lookup(handle, False)
+    var address = _plan_lookup(handle)
     var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
     shared_slot_lock(lock)
     try:
@@ -783,7 +889,7 @@ def meta_plan_search_labels(handle: Int, cluster: EntryRef, var label_words: Lis
     resolved once; its image pinned by the admission) and the fit's labels'
     reprs by class code, copied into every state NEW makes from it."""
     var store = _PLANS.get_or_create_ptr()
-    var address = _plan_lookup(handle, False)
+    var address = _plan_lookup(handle)
     var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
     shared_slot_lock(lock)
     try:
@@ -802,7 +908,7 @@ def meta_plan_search_x_refusal(handle: Int, var words: String) raises:
     `MselSearchPlan.x_refusal`). Written on that refusal path only: a plan
     is one admission's (`_plan_mint` resets its slot), so it starts empty."""
     var store = _PLANS.get_or_create_ptr()
-    var address = _plan_lookup(handle, False)
+    var address = _plan_lookup(handle)
     var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
     shared_slot_lock(lock)
     try:
@@ -819,7 +925,7 @@ def meta_plan_rfe(handle: Int, run: ClsRunPlan, var refusal: String, var hops: L
     (META_BLOCK_FORWARD's words over the nested META base; empty: a leaf base), copied into every state NEW
     makes from it."""
     var store = _PLANS.get_or_create_ptr()
-    var address = _plan_lookup(handle, False)
+    var address = _plan_lookup(handle)
     var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
     shared_slot_lock(lock)
     try:
@@ -857,7 +963,7 @@ def meta_plan_leaf_importances(plan: MemberPlan, hops: List[Float64]) raises -> 
         var next_kinds = List[Int]()
         var next_handles = List[Int]()
         for h in range(len(handles)):  # driver-loop: over this step's plan entries (a search's candidates)
-            var address = _plan_lookup(handles[h], False)
+            var address = _plan_lookup(handles[h])
             var served = True
             shared_slot_lock(lock)
             try:
@@ -906,7 +1012,7 @@ def meta_plan_refuse(handle: Int, var words: String, late: Bool) raises:
     answers `_refused_mask`). Words come from the door's own check (bindings/
     trees_meta_validate_unpack.mojo), never written here."""
     var store = _PLANS.get_or_create_ptr()
-    var address = _plan_lookup(handle, False)
+    var address = _plan_lookup(handle)
     var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
     shared_slot_lock(lock)
     try:
@@ -941,7 +1047,7 @@ def _plan_first(handle: Int) raises -> MemberPlan:
     """The FIRST nested plan of a plan entry (a search's first candidate),
     copied under the store's lock."""
     var store = _PLANS.get_or_create_ptr()
-    var address = _plan_lookup(handle, False)
+    var address = _plan_lookup(handle)
     var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
     shared_slot_lock(lock)
     try:
@@ -956,7 +1062,7 @@ def _plan_first(handle: Int) raises -> MemberPlan:
 def _plan_words(handle: Int) raises -> List[Float64]:
     """A plan entry's settings words, copied under the store's lock."""
     var store = _PLANS.get_or_create_ptr()
-    var address = _plan_lookup(handle, False)
+    var address = _plan_lookup(handle)
     var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
     shared_slot_lock(lock)
     try:
@@ -965,37 +1071,73 @@ def _plan_words(handle: Int) raises -> List[Float64]:
         shared_slot_unlock(lock)
 
 
-def _plan_lookup(handle: Int, release: Bool) raises -> Int:
+def _plan_live_address(handle: Int, count: Int) raises -> Int:
+    """The slot address of the live entry `handle` names, refused in words for a released or made-up handle.
+    The caller holds the store's lock and passes the store's `count` (`_plan_lookup`, `_plan_release`): audit
+    p3-e0-audit, so the check fetches the named slot no more often than the old `_plan_lookup` did (one fetch by
+    the caller, one in `_plan_slot_address`)."""
+    var index = handle % _INDEX_SPAN - 1
+    if handle <= 0 or index < 0 or index >= count:
+        raise Error("RuntimeError: mojolearn: this meta member plan was released")
+    var address = _plan_slot_address(index)
+    var slot = _PlanSlotPtr(unsafe_from_address=address)
+    if not slot[].live or slot[].generation != handle // _INDEX_SPAN:
+        raise Error("RuntimeError: mojolearn: this meta member plan was released")
+    return address
+
+
+def _plan_lookup(handle: Int) raises -> Int:
     var store = _PLANS.get_or_create_ptr()
     var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
     shared_slot_lock(lock)
     try:
-        var index = handle % _INDEX_SPAN - 1
-        if handle <= 0 or index < 0 or index >= store[].count:
-            raise Error("RuntimeError: mojolearn: this meta member plan was released")
-        var address = _plan_slot_address(index)
+        return _plan_live_address(handle, store[].count)
+    finally:
+        shared_slot_unlock(lock)
+
+
+def _plan_release(handle: Int) raises -> List[Int]:
+    """Release the live entry `handle` names (one locked section, as `_plan_lookup(handle, True)` was) and hand
+    back the handles of the entries it OWNED (`MetaPlanSlot.owned`: the clones a C admission minted for it; empty
+    for every entry the Python admission mints)."""
+    var store = _PLANS.get_or_create_ptr()
+    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
+    shared_slot_lock(lock)
+    try:
+        var address = _plan_live_address(handle, store[].count)
         var slot = _PlanSlotPtr(unsafe_from_address=address)
-        if not slot[].live or slot[].generation != handle // _INDEX_SPAN:
-            raise Error("RuntimeError: mojolearn: this meta member plan was released")
-        if release:
-            # Every word goes (lane w3f5-d): the generation alone is kept, so
-            # a released handle stays refused and the next mint starts clean.
-            var generation = slot[].generation
-            slot[] = MetaPlanSlot()
-            slot[].generation = generation
-            store[].free.append(index)
-        return address
+        var owned = List[Int]()
+        swap(owned, slot[].owned)
+        # Every word goes (lane w3f5-d): the generation alone is kept, so
+        # a released handle stays refused and the next mint starts clean.
+        var generation = slot[].generation
+        slot[] = MetaPlanSlot()
+        slot[].generation = generation
+        store[].free.append(handle % _INDEX_SPAN - 1)
+        return owned^
     finally:
         shared_slot_unlock(lock)
 
 
 def meta_plan_release(handle: Int):
-    """The admission's capsule destructor: the plan entry goes. A state made
-    from it copied what it reads. Never raises."""
+    """The admission's capsule destructor (and the C owner's, core/meta_admit.mojo `meta_admit_release`): the plan
+    entry goes, with every entry it owns (lane p3-e0: the nested META clones a C admission minted, `owned`; none
+    for a Python admission's entry, whose nested entries its own capsules release). A state made from it copied
+    what it reads. Never raises."""
+    # The entry first: an entry that owns nothing (every Python admission's) allocates nothing here.
+    var pending = List[Int]()
     try:
-        _ = _plan_lookup(handle, True)
+        pending = _plan_release(handle)
     except:
-        pass
+        return
+    while len(pending) > 0:  # driver-loop: over the entries it owns, and theirs (the nesting depth)
+        var current = pending.pop()
+        try:
+            var owned = _plan_release(current)
+            for i in range(len(owned)):  # small-loop(the nested META clones this entry owns)
+                pending.append(owned[i])
+        except:
+            pass
 
 
 def _plan_refused_first(handle: Int) raises -> Bool:
@@ -1005,7 +1147,7 @@ def _plan_refused_first(handle: Int) raises -> Bool:
     no kind: the caller tests the member's kind word (`_outputs`: never an
     RFE kind here)."""
     var store = _PLANS.get_or_create_ptr()
-    var address = _plan_lookup(handle, False)
+    var address = _plan_lookup(handle)
     var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
     shared_slot_lock(lock)
     try:
@@ -1019,7 +1161,7 @@ def _plan_final(handle: Int) raises -> MemberPlan:
     """The LAST nested plan of a plan entry (a stack's final estimator), copied
     under the store's lock."""
     var store = _PLANS.get_or_create_ptr()
-    var address = _plan_lookup(handle, False)
+    var address = _plan_lookup(handle)
     var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
     shared_slot_lock(lock)
     try:
@@ -1698,6 +1840,21 @@ def _set_word(mask: Int) -> UInt8:
 # ------------------------------------------------------------------ NEW
 
 
+def _glue_of(call: _CallPtr) raises -> EntryRef:
+    """THE TREES GLUE A STATE RUNS ON, once per NEW (lane p3-e0, pass 3; the precedent of lane cfix-c for DART,
+    core/trees_dart_rounds_run.mojo): the entry the META plan's route CARRIES in `second` when it carries one (the
+    C library's route row, core/member_route_rows_meta.mojo `meta_route`: x_trees_glue_v1 named at compile time,
+    no table read), else the entry resolved by key from the x_trees table a Python image published, as every
+    state resolved it before (the Python admission, bindings/member_ensemble_boundary_door.mojo `_finish`, builds a
+    route with no `second`). Both name the same function with the same layout word (xtrees/glue_calls.mojo `xt_ref`,
+    `entry_ref_word(mode, vendor, XT_OP_COUNT)`): the same runs, the same bits. The table branch is removed with the
+    Python door's switch to the generated adapter (spec 7.4 PY2), or when that door's `_finish` sets `route.second`
+    itself (RESULT p3-e0 "REMOVAL OWED")."""
+    if call[].route.has_second:
+        return call[].route.second
+    return xt_ref(TreesEntryKey(call[].route.mode, call[].route.vendor))
+
+
 def _new(call: _CallPtr) raises:
     if call[].param_count != META_PARAM_COUNT or not call[].params:
         raise Error("member ABI: a meta member takes six parameters (kind, plan, soft or passthrough, folds, "
@@ -1709,7 +1866,7 @@ def _new(call: _CallPtr) raises:
         return
     if kind < META_VOTE_CLASSIFIER or kind > META_KIND_LAST:
         raise Error("member ABI: unknown meta member kind")
-    var plan_address = _plan_lookup(Int(words[1]), False)
+    var plan_address = _plan_lookup(Int(words[1]))
     var state = _mint()
     var store = _PLANS.get_or_create_ptr()
     var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
@@ -1743,7 +1900,7 @@ def _new(call: _CallPtr) raises:
     try:
         if _refused_first(slot):
             # THE DOOR'S REFUSAL (lane mf-refuse5): its FIT raises the words first; nothing to check.
-            slot[].glue = xt_ref(TreesEntryKey(call[].route.mode, call[].route.vendor))
+            slot[].glue = _glue_of(call)
             call[].state = state
             return
         # A RIDGE-ONLY MultiOutputRegressor plan (lane 7 wave 5; the flag word, a public fit over a plain
@@ -1824,8 +1981,8 @@ def _new(call: _CallPtr) raises:
         elif not _stack_kind_code(kind) and len(slot[].weights) != len(slot[].plans):
             raise Error("member ABI: a voting member needs one weight per member")
         # The glue entry of the x_trees image this META entry runs on,
-        # resolved once per state (never per call).
-        slot[].glue = xt_ref(TreesEntryKey(call[].route.mode, call[].route.vendor))
+        # resolved once per state (never per call): the plan's (`_glue_of`).
+        slot[].glue = _glue_of(call)
     except error:
         _ = _lookup(state, True)
         raise error^
