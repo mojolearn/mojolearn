@@ -10,7 +10,7 @@ Cost: once per refusal text or per numeric string of a construction or fit stage
 from std.memory import bitcast
 from core.member_schema_types import (
     SchemaValue, SchemaEstimator, SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NUMBERS,
-    SCHEMA_VALUE_ARRAY, SCHEMA_VALUE_DICT,
+    SCHEMA_VALUE_ARRAY, SCHEMA_VALUE_DICT, SCHEMA_VALUE_ESTIMATOR, SCHEMA_VALUE_ESTIMATOR_LIST,
 )
 
 
@@ -531,6 +531,27 @@ def schema_text_repr(value: SchemaValue) -> String:
             else:
                 shown += schema_float_repr(value.numbers[k]) + ": " + schema_float_repr(value.numbers[n + k])
         return shown + "}"
+    if value.kind == SCHEMA_VALUE_ESTIMATOR or value.kind == SCHEMA_VALUE_ESTIMATOR_LIST:
+        # a nested estimator (ABI 9, lane R1 READER-3): its class with no arguments shown (Python's repr lists the
+        # non-default ones, which the core does not keep apart; the resolver's `text`, used above when it gave one,
+        # is the display), or the handle when nothing resolved it
+        var shown = String("[") if value.kind == SCHEMA_VALUE_ESTIMATOR_LIST else String("")
+        for k in range(len(value.handles)):  # small-loop(the entries of one estimator value, in a refusal text)
+            if k > 0:
+                shown += ", "
+            var one = String("")
+            if value.handles[k] == Int64(-1):
+                one = String("'drop'")
+            elif value.handles[k] == Int64(-2):
+                one = String("'passthrough'")
+            elif k < len(value.nested) and value.nested[k].name.byte_length() > 0:
+                one = value.nested[k].name + "()"
+            else:
+                one = "<state " + String(Int(value.handles[k])) + ">"
+            if k < len(value.keys):
+                one = "(" + schema_repr_text(value.keys[k]) + ", " + one + ")"
+            shown += one
+        return shown + "]" if value.kind == SCHEMA_VALUE_ESTIMATOR_LIST else shown
     return String("None")
 
 
@@ -556,6 +577,13 @@ def schema_text_type(value: SchemaValue) -> String:
         return String("ndarray")
     if value.kind == SCHEMA_VALUE_DICT:
         return String("dict")
+    if value.kind == SCHEMA_VALUE_ESTIMATOR:
+        # type(estimator).__name__: its class (lane R1 READER-3)
+        if len(value.nested) > 0 and value.nested[0].name.byte_length() > 0:
+            return value.nested[0].name.copy()
+        return String("object")
+    if value.kind == SCHEMA_VALUE_ESTIMATOR_LIST:
+        return String("list")
     return String("NoneType")
 
 
