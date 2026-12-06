@@ -220,7 +220,7 @@ def test_resident_owner_stays_out_of_serialization_and_does_not_retain_model(cop
     assert reference() is None
 
 
-def test_resident_lease_reuses_then_releases_on_failed_refit():
+def test_resident_lease_reuses_then_survives_refused_refit():
     from mojolearn import _backend
 
     binding = _backend.binding("_mojolearn_decomp", "identical")  # lane binding-split-2
@@ -229,16 +229,32 @@ def test_resident_lease_reuses_then_releases_on_failed_refit():
     gc.collect()
     before = binding.tsvd_resident_stats()
     model = _model().fit(_data())
-    scores = model.transform(_data())
+    scores = np.asarray(model.transform(_data())).copy()
     first = binding.tsvd_resident_stats()
     assert first[0] == before[0] + 1
     assert first[3] == before[3] + 1
     model.transform(_data())
     model.inverse_transform(scores)
     assert binding.tsvd_resident_stats()[3] == first[3]
+    components = np.asarray(model.components_).copy()
     model.tol = 1
     with pytest.raises(NotImplementedError, match="tol is ARPACK"):
         model.fit(_data())
+    # Accepted (orchestrator under Andrew's "do what you think is best",
+    # 2026-12-05; lane AUDIT-T2NEIGH): a refused fit publishes nothing and
+    # changes nothing. The previous fitted state and its device copy stay:
+    # the lease is still open, nothing is uploaded again, and the model
+    # answers as before. (The former door dropped the lease at fit entry.)
+    kept = binding.tsvd_resident_stats()
+    assert kept[0] == first[0]
+    assert kept[3] == first[3]
+    np.testing.assert_array_equal(np.asarray(model.components_), components)
+    model.tol = 0.0
+    np.testing.assert_array_equal(np.asarray(model.transform(_data())), scores)
+    assert binding.tsvd_resident_stats()[3] == first[3]
+    # The lease goes with the model.
+    del model
+    gc.collect()
     assert binding.tsvd_resident_stats()[0] == before[0]
 
 
