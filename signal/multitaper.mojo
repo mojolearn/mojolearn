@@ -269,6 +269,16 @@ def mt_ftest_point(spec: SigPtr, fstat: SigPtr, amp: SigPtr, s: Int, fo: Int, f_
     amp.unsafe_store(2 * o + 1, mi)
 
 
+@always_inline
+def mt_adaptive_d_point(ws: SigPtr, per: Int, dk: SigPtr, e: Int, kk: Int, nf: Int):
+    """Word e = (s K' + k) nf + fo of the adaptive weights handed out (audit-new-csp, MNE `_psd_from_mt_adaptive(...,
+    return_weights=True)`: the last d_k of the iterations, the one the convergence test read): signal s's d_k at its
+    kept frequency fo, from its workspace (`per` words a signal)."""
+    var s = e // (kk * nf)
+    var kf = e - s * kk * nf
+    dk.unsafe_store(e, mt_adaptive_ws_d(ws + s * per).unsafe_load(kf))
+
+
 # ---------------------------------------------------------------- the host decisions (once per call)
 
 
@@ -298,9 +308,10 @@ def _py_float(v: Float64) -> String:
     return String(v)
 
 
-def mt_plan(n_times: Int, sfreq: Float64, has_bandwidth: Bool, bandwidth: Float64, fmin: Float64, fmax: Float64
-            ) raises -> MtPlan:
-    """MNE `_compute_mt_params` and psd_array_multitaper's frequency mask, in MNE's order and words."""
+def mt_plan(n_times: Int, sfreq: Float64, has_bandwidth: Bool, bandwidth: Float64, fmin: Float64, fmax: Float64,
+            n_fft: Int = 0) raises -> MtPlan:
+    """MNE `_compute_mt_params` and psd_array_multitaper's frequency mask, in MNE's order and words. n_fft > 0 (the
+    CSD's, audit-new-csp): the tapers stay n_times long, the grid is rfftfreq(n_fft) (MtRequest.nfft)."""
     var p = MtPlan()
     if has_bandwidth:
         p.half_nbw = bandwidth * Float64(n_times) / (2.0 * sfreq)
@@ -318,10 +329,10 @@ def mt_plan(n_times: Int, sfreq: Float64, has_bandwidth: Bool, bandwidth: Float6
             raise Error("ValueError: Kmax must be greater than 0 and less than M")
         if p.half_nbw >= Float64(n_times) / 2.0:
             raise Error("ValueError: NW must be less than M/2.")
-    p.nfft = n_times
-    p.keep = n_times // 2 + 1
+    p.nfft = n_fft if n_fft > 0 else n_times
+    p.keep = p.nfft // 2 + 1
     # numpy rfftfreq(n, d): val = 1.0 / (n * d); results = arange(N) * val
-    var val = 1.0 / (Float64(n_times) * (1.0 / sfreq))
+    var val = 1.0 / (Float64(p.nfft) * (1.0 / sfreq))
     var lo = -1
     for i in range(p.keep):  # the grid (once per call; the mask is a contiguous range)
         var f = Float64(i) * val

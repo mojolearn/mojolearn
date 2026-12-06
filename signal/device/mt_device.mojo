@@ -32,7 +32,7 @@ from signal.sig_plan import welch_centre, welch_sxx
 from signal.multitaper import (
     MT_OUTPUT_COMPLEX, MT_WARN_NOT_CONVERGED, MT_ADAPTIVE_TOL, mt_adaptive_ws_words, mt_power_point, mt_complex_point,
     mt_start_scale, mt_adaptive_grid_point, mt_adaptive_sigma, mt_adaptive_start_point, mt_adaptive_weights_point,
-    mt_adaptive_update_point, mt_adaptive_out_point, mt_ftest_point,
+    mt_adaptive_update_point, mt_adaptive_out_point, mt_ftest_point, mt_adaptive_d_point,
 )
 from std.memory import stack_allocation
 from max.gpu.memory import AddressSpace
@@ -187,6 +187,24 @@ def mt_adaptive_kernel(spec: SigPtr, y: SigPtr, S: Int32, nf: Int32, f_lo: Int32
         flags[s] = Int32(1 if late else 0)
 
 
+def mt_d_kernel(ws: SigPtr, per: Int32, dk: SigPtr, words: Int32, kk: Int32, nf: Int32):
+    """The adaptive weights handed out (signal/multitaper.mojo `mt_adaptive_d_point`), one thread a word."""
+    var e = _tid()
+    if e < Int(words):
+        mt_adaptive_d_point(ws, Int(per), dk, e, Int(kk), Int(nf))
+
+
+def _give(ctx: DeviceContext, var buf: DeviceBuffer[DType.float32], n: Int, dst_addr: Int, on_device: Bool,
+          mut kept: List[DeviceBuffer[DType.float32]]) raises:
+    """A result: down into the caller's words (`_down`), or kept on the device for the caller's next launches (the
+    CSD / jackknife kernels read the spectra where they are: no round trip through the host)."""
+    if on_device:
+        kept.append(buf^)
+    else:
+        _down(ctx, buf, n, dst_addr)
+        _ = buf^
+
+
 def _down(ctx: DeviceContext, buf: DeviceBuffer[DType.float32], n: Int, dst_addr: Int) raises:
     """`n` words down into the caller's words at `dst_addr` (waits inside); nothing for an empty output (no kept
     frequency), whose address may be NULL (AUDIT FIX, audit-new-signal: the address was turned into a pointer by
@@ -206,7 +224,17 @@ def _up32(ctx: DeviceContext, values: List[Float32]) raises -> DeviceBuffer[DTyp
 
 
 def mt_run_device(ctx: DeviceContext, mut req: MtRequest) raises:
-    """psd_array_multitaper (power / complex) and the F-test on the device (module note)."""
+    """psd_array_multitaper (power / complex) and the F-test on the device (module note), into the caller's host
+    words."""
+    var none = List[DeviceBuffer[DType.float32]]()
+    mt_run_device_kept(ctx, req, False, none)
+
+
+def mt_run_device_kept(ctx: DeviceContext, mut req: MtRequest, on_device: Bool,
+                       mut kept: List[DeviceBuffer[DType.float32]]) raises:
+    """The device run; with `on_device` the results stay on the device, appended to `kept` in the order y, then
+    psd (req.psd != 0), then the adaptive weights (req.dk != 0 and the run stayed adaptive), each the size the host
+    form would have downloaded (audit-new-csp: the cross-spectral functions read the spectra in place)."""
     var S = req.signals
     var T = req.n_times
     var K = req.kmax
@@ -248,7 +276,9 @@ def mt_run_device(ctx: DeviceContext, mut req: MtRequest) raises:
     ctx.enqueue_function[mt_row_kernel](x.unsafe_ptr(), segs.unsafe_ptr(), t32.unsafe_ptr(), stats.unsafe_ptr(),
                                         Int32(rows * T), Int32(kk), Int32(T), Int32(detrend), centre,
                                         grid_dim=_grid(rows * T), block_dim=_TPB)
-    var keep = T // 2 + 1
+    # the FFT length (the spectra stage, audit-new-csp; signal/host/mt_host.mojo the same)
+    var NF = req.nfft if req.nfft > 0 else T
+    var keep = NF // 2 + 1
     var spec = ctx.enqueue_create_buffer[DType.float32](max(2 * rows * keep, 1))
     var hold = List[DeviceBuffer[DType.float32]]()
     if rows > 0:
@@ -256,21 +286,29 @@ def mt_run_device(ctx: DeviceContext, mut req: MtRequest) raises:
         dims.append(rows)
         dims.append(T)
         fft_device_pass(ctx, segs.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), True, dims,
-                        FftPass(1, T, keep, False, False, Float32(1), False), False, False, False,
+                        FftPass(1, NF, keep, False, False, Float32(1), False), False, False, False,
                         spec.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), hold)
     var nf = req.nf
     var sd = req.sfreq_div
     var lam = _up32(ctx, lam32)
     var rt = _up32(ctx, rt32)
-    if req.output == MT_OUTPUT_COMPLEX:
+    var complex_out = req.output == MT_OUTPUT_COMPLEX
+    if complex_out:
         var pairs = rows * nf
         var y = ctx.enqueue_create_buffer[DType.float32](max(2 * pairs, 1))
         ctx.enqueue_function[mt_complex_kernel](spec.unsafe_ptr(), y.unsafe_ptr(), Int32(pairs), Int32(nf),
-                                                Int32(kk), Int32(req.f_lo), Int32(keep), Int32(T),
+                                                Int32(kk), Int32(req.f_lo), Int32(keep), Int32(NF),
                                                 Float32(1.0 / sqrt(2.0)), sd, grid_dim=_grid(pairs), block_dim=_TPB)
-        _down(ctx, y, 2 * pairs, req.y)
-        _ = y^
-    elif req.output == MT_OUTPUT_FTEST:
+        _give(ctx, y^, 2 * pairs, req.y, on_device, kept)
+        if req.psd != 0:
+            var pouts = S * nf
+            var py = ctx.enqueue_create_buffer[DType.float32](max(pouts, 1))
+            ctx.enqueue_function[mt_power_kernel](spec.unsafe_ptr(), py.unsafe_ptr(), Int32(pouts), Int32(nf),
+                                                  Int32(req.f_lo), Int32(kk), Int32(keep), Int32(NF),
+                                                  lam.unsafe_ptr(), two_over, sd, grid_dim=_grid(pouts),
+                                                  block_dim=_TPB)
+            _give(ctx, py^, pouts, req.psd, on_device, kept)
+    if req.output == MT_OUTPUT_FTEST:
         var outs = S * nf
         var u0 = ctx.enqueue_create_buffer[DType.float32](max(kk, 1))
         ctx.enqueue_function[mt_u0_kernel](Int32(kk), Int32(T), kd, tp, u0.unsafe_ptr(), grid_dim=_grid(kk),
@@ -280,25 +318,34 @@ def mt_run_device(ctx: DeviceContext, mut req: MtRequest) raises:
         ctx.enqueue_function[mt_ftest_kernel](spec.unsafe_ptr(), y.unsafe_ptr(), amp.unsafe_ptr(), Int32(outs),
                                               Int32(nf), Int32(req.f_lo), Int32(kk), Int32(keep), u0.unsafe_ptr(),
                                               grid_dim=_grid(outs), block_dim=_TPB)
-        _down(ctx, y, outs, req.y)
+        _give(ctx, y^, outs, req.y, on_device, kept)
         _down(ctx, amp, 2 * outs, req.amp)
         _ = u0^
-        _ = y^
         _ = amp^
-    elif req.adaptive:
+    elif req.adaptive and (not complex_out or req.dk != 0):
         var per = mt_adaptive_ws_words(kk, nf, keep)
         var ws = ctx.enqueue_create_buffer[DType.float32](max(S * per, 1))
         var flags = ctx.enqueue_create_buffer[DType.int32](max(S, 1))
+        # with output complex the estimate is a scratch (the weights are the result)
         var y = ctx.enqueue_create_buffer[DType.float32](max(S * nf, 1))
         ctx.enqueue_function[mt_adaptive_kernel](spec.unsafe_ptr(), y.unsafe_ptr(), Int32(S), Int32(nf),
-                                                 Int32(req.f_lo), Int32(kk), Int32(keep), Int32(T), lam.unsafe_ptr(),
+                                                 Int32(req.f_lo), Int32(kk), Int32(keep), Int32(NF), lam.unsafe_ptr(),
                                                  rt.unsafe_ptr(), two_over,
                                                  mt_start_scale(lam32.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()),
                                                  Int32(req.max_iter), ws.unsafe_ptr(), Int32(per), sd,
                                                  flags.unsafe_ptr(), grid_dim=max(S, 1), block_dim=_ADAPT_TPB)
         var fl = List[Int32](length=max(S, 1), fill=Int32(0))
         ctx.enqueue_copy(dst_ptr=fl.unsafe_ptr(), src_buf=flags)
-        _down(ctx, y, S * nf, req.y)
+        if complex_out:
+            var dwords = S * kk * nf
+            var dkb = ctx.enqueue_create_buffer[DType.float32](max(dwords, 1))
+            ctx.enqueue_function[mt_d_kernel](ws.unsafe_ptr(), Int32(per), dkb.unsafe_ptr(), Int32(dwords),
+                                              Int32(kk), Int32(nf), grid_dim=_grid(dwords), block_dim=_TPB)
+            _give(ctx, dkb^, dwords, req.dk, on_device, kept)
+            ctx.synchronize()
+            _ = y^  # the kernel's scratch estimate, named past the wait
+        else:
+            _give(ctx, y^, S * nf, req.y, on_device, kept)
         ctx.synchronize()
         for s in range(S):  # the signals' warning flags (one pass, after the wait)
             if fl[s] != 0:
@@ -306,15 +353,13 @@ def mt_run_device(ctx: DeviceContext, mut req: MtRequest) raises:
                 break
         _ = ws^
         _ = flags^
-        _ = y^
-    else:
+    elif not complex_out:
         var outs = S * nf
         var y = ctx.enqueue_create_buffer[DType.float32](max(outs, 1))
         ctx.enqueue_function[mt_power_kernel](spec.unsafe_ptr(), y.unsafe_ptr(), Int32(outs), Int32(nf),
-                                              Int32(req.f_lo), Int32(kk), Int32(keep), Int32(T), lam.unsafe_ptr(),
+                                              Int32(req.f_lo), Int32(kk), Int32(keep), Int32(NF), lam.unsafe_ptr(),
                                               two_over, sd, grid_dim=_grid(outs), block_dim=_TPB)
-        _down(ctx, y, outs, req.y)
-        _ = y^
+        _give(ctx, y^, outs, req.y, on_device, kept)
     # every buffer below was read by launches the downloads' waits drained
     _ = hold^
     _ = hold64^
