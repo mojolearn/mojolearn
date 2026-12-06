@@ -1238,6 +1238,7 @@
       "words": 4,
       "fixed": {"0": 18.0, "1": 1.0, "2": 0.0, "3": 0.0},
       "route_words": {"1": "R3 work region: xprep_r3(\"work\")", "2": "the packed category route + 1 (0: none), the fast image's", "3": "the fallback category route"},
+      "c_pending": "NotImplementedError: mojolearn core C API: LabelEncoder is not served yet (a y-only transformer: the C path encodes labels for fit and score only, and the Prep member kind 18 reads raw label words with a load-kind word)",
       "params": [
         {
           "name": "device", "type": "device", "default": null,
@@ -1267,6 +1268,7 @@
       "words": 4,
       "fixed": {"0": 18.0, "1": 1.0, "2": 0.0, "3": 0.0},
       "route_words": {"1": "R3 work region: xprep_r3(\"work\")", "2": "the packed category route + 1 (0: none)", "3": "the fallback category route"},
+      "c_pending": "NotImplementedError: mojolearn core C API: LabelBinarizer is not served yet (a y-only transformer: the C path encodes labels for fit and score only, and the Prep member kind 18 binarizes under PREP_LABEL_BINARIZE with per-call words [K, W, neg_label, pos_label])",
       "params": [
         {
           "name": "device", "type": "device", "default": null,

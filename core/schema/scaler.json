@@ -190,7 +190,8 @@
             "X:F32[n,d]",
             "sample_weight:F32[n]?"
           ],
-          "output": "self"
+          "output": "self",
+          "c_pending": "NotImplementedError: mojolearn core C API: StandardScaler.partial_fit is not served yet (the C library has no PARTIAL_FIT call; the member serves it)"
         }
       ],
       "attributes": [
@@ -384,7 +385,8 @@
           "inputs": [
             "X:F32[n,d]"
           ],
-          "output": "self"
+          "output": "self",
+          "c_pending": "NotImplementedError: mojolearn core C API: MinMaxScaler.partial_fit is not served yet (the C library has no PARTIAL_FIT call; the member serves it)"
         }
       ],
       "attributes": [
