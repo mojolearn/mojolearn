@@ -611,7 +611,7 @@ static void smoke_fam2d_hierarchy_spectral(const float *fx) {
     fam2d_params agd = {0, {NULL}, {0}, {0}, {NULL}};
     fam2d_run("AgglomerativeClustering", &agd, fx, "predict", &family, &state);
     if (state) {
-        fam2d_labels("AgglomerativeClustering() (ward)", family, state, fx, labels);
+        fam2d_labels("AgglomerativeClustering", family, state, fx, labels);  /* est is the NAME (it reads the fit method) */
         fam2d_two_groups("AgglomerativeClustering() (ward)", labels);
         REFUSED(mojolearn_member_call(family, state, MOJOLEARN_OP_PREDICT, fx, FAM2D_ROWS, FAM2D_COLS, MOJOLEARN_DTYPE_F32,
                                       NULL, 0, 0, 0, NULL, 0, 0, labels, FAM2D_ROWS, 1, MOJOLEARN_DTYPE_I32, 0, NULL),
