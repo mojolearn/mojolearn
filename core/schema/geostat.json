@@ -119,6 +119,7 @@
       "signature": ["x", "y", "z", "mean", "variogram_model", "variogram_parameters", "variogram_function", "nlags", "weight", "anisotropy_scaling", "anisotropy_angle", "verbose", "enable_plotting", "enable_statistics", "coordinates_type", "exact_values", "pseudo_inv", "pseudo_inv_type", "*", "device"],
       "words": 32,
       "fixed": {"0": 1},
+      "fixture": "two_features",
       "conformance_construct": {
         "x": [0.0, 1.0, 2.0, 3.0, 0.0, 1.0, 2.0, 3.0, 0.0, 1.0, 2.0, 3.0],
         "y": [0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 1.0, 2.0, 2.0, 2.0, 2.0],
@@ -247,8 +248,8 @@
             "stage": "call", "value": "int|None", "doc": "Krige each point from its nearest data points only (a moving window; ties go to the lower data index)."}
          ],
          "outputs": [
-           {"name": "zvalues", "kind": "data", "dtype": "F32", "block": "FAMILY+5", "doc": "The kriged estimates: (len(ypoints), len(xpoints)) for 'grid', one per point for 'points'."},
-           {"name": "sigmasq", "kind": "data", "dtype": "F32", "block": "FAMILY+6", "doc": "The kriging variances, in the shape of zvalues."}
+           {"name": "zvalues", "kind": "data", "dtype": "F32", "block": "FAMILY+5", "rank": "call", "doc": "The kriged estimates: (len(ypoints), len(xpoints)) for 'grid', one per point for 'points'."},
+           {"name": "sigmasq", "kind": "data", "dtype": "F32", "block": "FAMILY+6", "rank": "call", "doc": "The kriging variances, in the shape of zvalues."}
          ],
          "note": "No X: the targets are the keywords (matrix_words headers 0, 3; option words 12-15), the door's `geo_krige_exec` (geostat/geostat_member.mojo `_krige_execute`); the two outputs are a RESULT (export blocks FAMILY+5, +6) in Python's shape: the member's export says the rank (1 points, 2 a grid) in its out_cols and, for a three-dimensional grid, the middle extent in its view's steps (audit-p3-n-geo SHARED NEED S-B: the RESULT reads them)."}
       ],
@@ -278,6 +279,7 @@
       "signature": ["x", "y", "z", "variogram_model", "variogram_parameters", "variogram_function", "nlags", "weight", "anisotropy_scaling", "anisotropy_angle", "verbose", "enable_plotting", "enable_statistics", "coordinates_type", "exact_values", "pseudo_inv", "pseudo_inv_type", "*", "device"],
       "words": 32,
       "fixed": {"0": 2},
+      "fixture": "two_features",
       "conformance_construct": {
         "x": [0.0, 1.0, 2.0, 3.0, 0.0, 1.0, 2.0, 3.0, 0.0, 1.0, 2.0, 3.0],
         "y": [0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 1.0, 2.0, 2.0, 2.0, 2.0],
@@ -402,8 +404,8 @@
             "stage": "call", "value": "int|None", "doc": "Krige each point from its nearest data points only (a moving window; ties go to the lower data index)."}
          ],
          "outputs": [
-           {"name": "zvalues", "kind": "data", "dtype": "F32", "block": "FAMILY+5", "doc": "The kriged estimates: (len(ypoints), len(xpoints)) for 'grid', one per point for 'points'."},
-           {"name": "sigmasq", "kind": "data", "dtype": "F32", "block": "FAMILY+6", "doc": "The kriging variances, in the shape of zvalues."}
+           {"name": "zvalues", "kind": "data", "dtype": "F32", "block": "FAMILY+5", "rank": "call", "doc": "The kriged estimates: (len(ypoints), len(xpoints)) for 'grid', one per point for 'points'."},
+           {"name": "sigmasq", "kind": "data", "dtype": "F32", "block": "FAMILY+6", "rank": "call", "doc": "The kriging variances, in the shape of zvalues."}
          ]}
       ],
       "attributes": [
@@ -432,6 +434,7 @@
       "signature": ["x", "y", "z", "variogram_model", "variogram_parameters", "variogram_function", "nlags", "weight", "anisotropy_scaling", "anisotropy_angle", "drift_terms", "point_drift", "external_drift", "external_drift_x", "external_drift_y", "specified_drift", "functional_drift", "verbose", "enable_plotting", "exact_values", "pseudo_inv", "pseudo_inv_type", "*", "device"],
       "words": 32,
       "fixed": {"0": 3},
+      "fixture": "two_features",
       "conformance_construct": {
         "x": [0.0, 1.0, 2.0, 3.0, 0.0, 1.0, 2.0, 3.0, 0.0, 1.0, 2.0, 3.0],
         "y": [0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 1.0, 2.0, 2.0, 2.0, 2.0],
@@ -577,8 +580,8 @@
             "doc": "Values of each specified drift at the points: one row per specified drift, one value per output cell (in the order of the result's cells)."}
          ],
          "outputs": [
-           {"name": "zvalues", "kind": "data", "dtype": "F32", "block": "FAMILY+5", "doc": "The kriged estimates: (len(ypoints), len(xpoints)) for 'grid', one per point for 'points'."},
-           {"name": "sigmasq", "kind": "data", "dtype": "F32", "block": "FAMILY+6", "doc": "The kriging variances, in the shape of zvalues."}
+           {"name": "zvalues", "kind": "data", "dtype": "F32", "block": "FAMILY+5", "rank": "call", "doc": "The kriged estimates: (len(ypoints), len(xpoints)) for 'grid', one per point for 'points'."},
+           {"name": "sigmasq", "kind": "data", "dtype": "F32", "block": "FAMILY+6", "rank": "call", "doc": "The kriging variances, in the shape of zvalues."}
          ]}
       ],
       "attributes": [
@@ -750,8 +753,8 @@
             "stage": "call", "value": "int|None", "doc": "Krige each point from its nearest data points only."}
          ],
          "outputs": [
-           {"name": "kvalues", "kind": "data", "dtype": "F32", "block": "FAMILY+5", "doc": "The kriged estimates: (len(zpoints), len(ypoints), len(xpoints)) for 'grid', one per point for 'points'."},
-           {"name": "sigmasq", "kind": "data", "dtype": "F32", "block": "FAMILY+6", "doc": "The kriging variances, in the shape of kvalues."}
+           {"name": "kvalues", "kind": "data", "dtype": "F32", "block": "FAMILY+5", "rank": "call", "doc": "The kriged estimates: (len(zpoints), len(ypoints), len(xpoints)) for 'grid', one per point for 'points'."},
+           {"name": "sigmasq", "kind": "data", "dtype": "F32", "block": "FAMILY+6", "rank": "call", "doc": "The kriging variances, in the shape of kvalues."}
          ]}
       ],
       "attributes": [
