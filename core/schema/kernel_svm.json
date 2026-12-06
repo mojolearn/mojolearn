@@ -23,19 +23,16 @@
         },
         {
           "name": "kernel", "type": "enum", "default": "rbf", "fold": "lower", "pack": {"word": 1},
-          "spellings": {"linear": 0, "poly": 1, "rbf": 2, "sigmoid": 3, "precomputed": 4, "tanimoto": 4, "minmax": 4},
+          "spellings": {"linear": 0, "poly": 1, "rbf": 2, "sigmoid": 3, "precomputed": 4, "tanimoto": 5, "minmax": 6},
           "refused": {
             "polynomial": "NotImplementedError: mojolearn SVC: kernel={repr} is refused; cuML and scikit-learn spell this kernel 'poly', which SVC implements",
             "tanh": "NotImplementedError: mojolearn SVC: kernel={repr} is refused; cuML and scikit-learn spell this kernel 'sigmoid', which SVC implements"
           },
-          "c_refused": {
-            "tanimoto": "NotImplementedError: mojolearn core C API: kernel={repr} (fingerprint rows and their Gram matrix) is not supported yet",
-            "minmax": "NotImplementedError: mojolearn core C API: kernel={repr} (fingerprint rows and their Gram matrix) is not supported yet"
-          },
+          "note": "lane M-SVM (pass 3): 'tanimoto' / 'minmax' are served on the C path. Their NEW word 1 is 5 / 6 (svm/kernel_svm_member.mojo KSVM_KERNEL_TANIMOTO / KSVM_KERNEL_MINMAX): the member stores the precomputed code 4 in the word (the solver reads their Gram matrix as a precomputed kernel, as the Python door's state, whose words carry 4 and the fingerprint bits per fit) and the metric in the state, which OWNS its fitted rows (one copy per fit). X is the fingerprint rows: MOJOLEARN_DTYPE_U8 packed bytes (numpy.packbits rows, or boolean rows as 0 / 1 bytes; wider integer words as their bytes) for 'tanimoto', float32 (or a dtype the core casts to float32) non-negative counts for 'minmax'. Was c_refused (lane cfix).",
           "enum_text": "mojolearn SVC: kernel={repr} is not a kernel name; this implementation carries ['linear', 'minmax', 'poly', 'precomputed', 'rbf', 'sigmoid', 'tanimoto'] and refuses the others by name (['polynomial', 'tanh'])",
           "kind_texts": ["mojolearn SVC: kernel is a name", "mojolearn SVC: kernel is a name", "mojolearn SVC: kernel is a name", "", "mojolearn SVC: kernel is a name"],
           "stage": "fit", "value": "str",
-          "doc": "The kernel: 'linear', 'poly', 'rbf', 'sigmoid', 'precomputed' (X is the kernel matrix), or 'tanimoto' / 'minmax' on fingerprint rows."
+          "doc": "The kernel: 'linear', 'poly', 'rbf', 'sigmoid', 'precomputed' (X is the kernel matrix), or 'tanimoto' / 'minmax' on fingerprint rows (bit-packed bytes for 'tanimoto', non-negative counts for 'minmax'; the n x n training kernel is evaluated once at fit)."
         },
         {
           "name": "gamma", "type": "union", "default": "auto", "fold": "lower",
@@ -194,13 +191,13 @@
         {"name": "decision_function", "op": "DECISION", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]"},
         {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "I32[n]", "role": "class_codes"},
         {"name": "predict_proba", "op": "PREDICT_PROBA", "inputs": ["X:F32[n,d]"], "output": "F64[n,k]"},
-        {"name": "predict_log_proba", "op": "PREDICT_PROBA", "query": 4, "size_as": "predict_proba", "note": "query 4 (KSVM_Q_LOG's bit, svm/kernel_svm_member.mojo:226) only tells this pending method apart from predict_proba: a pending method is refused by its (op, query) (core/member_host_door.mojo:554-557), and without a query it took predict_proba's (PREDICT_PROBA, -1), refusing every SVC.predict_proba on the C path (lane cfix-b)", "inputs": ["X:F32[n,d]"], "output": "F64[n,k]", "c_pending": "NotImplementedError: mojolearn core C API: SVC.predict_log_proba is not served yet (the member's per-call words combine the log mode with decision_function_shape and break_ties: call.block = KSVM_QUERY_WORDS - (ovo | ties | log), svm/kernel_svm_member.mojo:122-126; not one MEMBER_FAMILY_QUERY code)"},
+        {"name": "predict_log_proba", "op": "PREDICT_PROBA", "query": 4, "size_as": "predict_proba", "note": "lane M-SVM (pass 3): served. Query 4 is the member's KSVM_QUERY_LOG_PROBA (svm/kernel_svm_member.mojo `_predict`: PREDICT_PROBA with MEMBER_FAMILY_QUERY and block 4 runs the probability epilogue in its log mode, the same epilogue the public adapter's KSVM_Q_LOG word runs; decision_function_shape and break_ties from the NEW words, neither changes a probability). Sized as predict_proba (classes columns, float64); a float64 dst reaches the member through the door's size_as dtype rule (SHARED NEED of p3-m-svm-RESULT.md). Before: c_pending (lane cfix-b gave it query 4 so it did not shadow predict_proba).", "inputs": ["X:F32[n,d]"], "output": "F64[n,k]"},
         {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]", "y:labels[n]"], "output": "F64"}
       ],
       "attributes": [
         {"name": "classes_", "labels": true, "shape": "[k]", "dtype": "labels", "doc": "The distinct labels, sorted ascending."},
         {"name": "support_", "block": "FAMILY", "row": 0, "shape": "[s]", "dtype": "I32", "doc": "Indices of the support vectors in the training data."},
-        {"name": "support_vectors_", "block": "FAMILY+1", "shape": "[s,d]", "dtype": "F32", "doc": "The support vectors."},
+        {"name": "support_vectors_", "block": "FAMILY+1", "shape": "[s,d]", "dtype": "F32", "doc": "The support vectors; under 'tanimoto' and 'minmax' the support rows of X as float32 (packed bytes as their values 0 to 255)."},
         {"name": "dual_coef_", "block": "FAMILY+2", "shape": "[c,s]", "dtype": "F32", "doc": "Dual coefficients, in scikit-learn's layout."},
         {"name": "intercept_", "block": "INTERCEPT", "row": 0, "shape": "[m]", "dtype": "F32", "doc": "Intercepts of the decision functions."},
         {"name": "coef_", "block": "COEF", "shape": "[m,d]", "dtype": "F32", "doc": "Primal weights, only for kernel='linear'."},
@@ -234,19 +231,16 @@
         },
         {
           "name": "kernel", "type": "enum", "default": "rbf", "fold": "lower", "pack": {"word": 1},
-          "spellings": {"linear": 0, "poly": 1, "rbf": 2, "sigmoid": 3, "precomputed": 4, "tanimoto": 4, "minmax": 4},
+          "spellings": {"linear": 0, "poly": 1, "rbf": 2, "sigmoid": 3, "precomputed": 4, "tanimoto": 5, "minmax": 6},
           "refused": {
             "polynomial": "NotImplementedError: mojolearn SVR: kernel={repr} is refused; cuML and scikit-learn spell this kernel 'poly', which SVR implements",
             "tanh": "NotImplementedError: mojolearn SVR: kernel={repr} is refused; cuML and scikit-learn spell this kernel 'sigmoid', which SVR implements"
           },
-          "c_refused": {
-            "tanimoto": "NotImplementedError: mojolearn core C API: kernel={repr} (fingerprint rows and their Gram matrix) is not supported yet",
-            "minmax": "NotImplementedError: mojolearn core C API: kernel={repr} (fingerprint rows and their Gram matrix) is not supported yet"
-          },
+          "note": "lane M-SVM (pass 3): as SVC's kernel note (NEW word 1 = 5 / 6, served on the C path; was c_refused).",
           "enum_text": "mojolearn SVR: kernel={repr} is not a kernel name; this implementation carries ['linear', 'minmax', 'poly', 'precomputed', 'rbf', 'sigmoid', 'tanimoto'] and refuses the others by name (['polynomial', 'tanh'])",
           "kind_texts": ["mojolearn SVR: kernel is a name", "mojolearn SVR: kernel is a name", "mojolearn SVR: kernel is a name", "", "mojolearn SVR: kernel is a name"],
           "stage": "fit", "value": "str",
-          "doc": "The kernel: 'linear', 'poly', 'rbf', 'sigmoid', 'precomputed' (X is the kernel matrix), or 'tanimoto' / 'minmax' on fingerprint rows."
+          "doc": "The kernel: 'linear', 'poly', 'rbf', 'sigmoid', 'precomputed' (X is the kernel matrix), or 'tanimoto' / 'minmax' on fingerprint rows (bit-packed bytes for 'tanimoto', non-negative counts for 'minmax'; the n x n training kernel is evaluated once at fit)."
         },
         {
           "name": "gamma", "type": "union", "default": "auto", "fold": "lower",
@@ -363,7 +357,7 @@
       ],
       "attributes": [
         {"name": "support_", "block": "FAMILY", "row": 0, "shape": "[s]", "dtype": "I32", "doc": "Indices of the support vectors in the training data."},
-        {"name": "support_vectors_", "block": "FAMILY+1", "shape": "[s,d]", "dtype": "F32", "doc": "The support vectors."},
+        {"name": "support_vectors_", "block": "FAMILY+1", "shape": "[s,d]", "dtype": "F32", "doc": "The support vectors; under 'tanimoto' and 'minmax' the support rows of X as float32 (packed bytes as their values 0 to 255)."},
         {"name": "dual_coef_", "block": "FAMILY+2", "shape": "[c,s]", "dtype": "F32", "doc": "Dual coefficients."},
         {"name": "intercept_", "block": "INTERCEPT", "row": 0, "shape": "[m]", "dtype": "F32", "doc": "Intercept of the decision function."},
         {"name": "coef_", "block": "COEF", "shape": "[m,d]", "dtype": "F32", "doc": "Primal weights, only for kernel='linear'."},
