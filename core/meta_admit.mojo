@@ -9,8 +9,10 @@ THE CONTRACT (the E1 lanes write against it):
 
   MetaNested                         one nested estimator, CLONED: its unfitted specification (family, kind, the
                                      member entry with its family's capability union, this library's route, the NEW
-                                     words it was made with), its kind-exact capability mask, its class name and
-                                     named values, and the plan entries cloned for it (a nested META: `owned`)
+                                     words it was made with), its kind-exact capability mask, whether its CLASS is a
+                                     classifier (`type_classifier`, the schema role: the door's `plan["classifier"]`),
+                                     its class name and named values, and the plan entries cloned for it (a nested
+                                     META: `owned`)
   meta_nested_of_handle(handle)      the clone of a nested C state handle of THIS library (spec 3.3: the caller may
                                      free its handle at once). Refused in words: 0, a stale or made-up handle, a handle
                                      of another library (another column or mode), a state not made by name, and a
@@ -18,9 +20,10 @@ THE CONTRACT (the E1 lanes write against it):
   meta_nested_of_state(entry)        the same from the state-table entry a caller already holds
   meta_nested_of_plan(plan)          a nested plan built in core (a schema's `default_estimator`, a native check):
                                      its family's capability union and its kind-exact mask asked once
-  meta_nested_serves(n, needs, cls)  the Python admission's test of a nested member (`_admit_nested` :410-492: every
-                                     bit of `needs`, the classifier bit equal to `cls`; THE TARGET-FREE MEMBER rule):
-                                     False means the C caller refuses in the Python class's words (no second path)
+  meta_nested_serves(n, needs, cls)  the Python admission's test of a nested member (`_admit_nested` :410-492: the
+                                     class type equal to `cls`, then every bit of `needs` and the kind's classifier bit
+                                     equal to `cls`; a nested META by its mask; THE TARGET-FREE MEMBER rule): False
+                                     means the C caller refuses in the Python class's words (no second path)
   meta_nested_release(n)             a failed admission's cleanup: the plan entries cloned for `n` go
   meta_admit_cap(n_jobs)             the nested sets' worker bound from `n_jobs` (the Python admission's `_cap_of`)
   meta_admit_plan(...)               the META's plan: core/member_route_rows_meta.mojo `meta_route` (the trees glue in
@@ -68,8 +71,8 @@ SECOND BINARY: this file is compiled only into the C library (it reads the C sta
 own (the plan store is core/ensemble_member.mojo's, shared by name with a Python image: one lock).
 
 Cost (AGENTS.md "Care"): everything here runs once per META construction, per nested estimator: one table read,
-one member route (compile-time names), one capability call (the family's union; the kind mask is the record's), a
-list copy of the words, and for a nested META one locked copy per plan entry of its tree. Nothing per call, per fit
+one member route (compile-time names), one capability call (the family's union; the kind mask is the record's), one
+schema estimator read for a leaf's class type (its role), a list copy of the words, and for a nested META one locked copy per plan entry of its tree. Nothing per call, per fit
 or per row. Serial by nature: the nested estimators of one META are a handful and each step is a metadata call.
 """
 from core.member_abi import (
@@ -80,7 +83,8 @@ from core.member_families import MEMBER_FAMILY_ENSEMBLE
 from core.member_route_rule import MEMBER_ROUTE_DEVICE_DEFAULT, MEMBER_ROUTE_MODE_DEFAULT, member_route_column_name
 from core.member_route_resolve import member_route
 from core.member_route_rows_meta import meta_route
-from core.member_schema_types import SchemaValue
+from core.member_schema_types import SchemaValue, SCHEMA_ESTIMATOR_CLASSIFIER
+from core.member_schema_table import schema_estimator
 from core.member_state_table import MemberStatePtr, member_state_find
 from core.native_resolve import native_resolve_word
 from core.native_unit_os_threads_run import native_unit_cores
@@ -105,9 +109,13 @@ struct MetaNested(Copyable, Movable):
     its family's capability union (core/ensemble_member.mojo `_nested_outputs` asks `plan.member.can`); `mask` is its
     kind-exact capability mask (what the Python admission asks with `member_kind_capabilities`); `owned` the plan
     store entries cloned for a nested META (adopted by the META's entry in `meta_admit_plan`, released by
-    `meta_nested_release` when the admission fails first)."""
+    `meta_nested_release` when the admission fails first). `type_classifier`: the nested CLASS is a classifier, what
+    the Python door reads as `plan["classifier"]` (the class's `_estimator_type`, bindings/member_ensemble_boundary_
+    door.mojo:433): the schema estimator's role for a state made by name (`meta_nested_of_state`), else the kind's
+    classifier bit (a plan built in core with no schema estimator: the caller may set it from the schema it read)."""
     var plan: MemberPlan
     var mask: Int
+    var type_classifier: Bool
     var index: Int
     var name: String
     var keys: List[String]
@@ -117,6 +125,7 @@ struct MetaNested(Copyable, Movable):
     def __init__(out self, var plan: MemberPlan, mask: Int):
         self.plan = plan^
         self.mask = mask
+        self.type_classifier = (mask & MEMBER_CAN_CLASSIFIER) != 0
         self.index = -1
         self.name = String("")
         self.keys = List[String]()
@@ -124,7 +133,11 @@ struct MetaNested(Copyable, Movable):
         self.owned = List[Int]()
 
     def classifier(self) -> Bool:
-        """The nested estimator's kind is a classifier (its kind-exact mask)."""
+        """The nested estimator's CLASS is a classifier (`type_classifier`: the door's `plan["classifier"]`)."""
+        return self.type_classifier
+
+    def kind_classifier(self) -> Bool:
+        """The nested estimator's KIND reads y as class codes (its kind-exact mask's MEMBER_CAN_CLASSIFIER bit)."""
         return (self.mask & MEMBER_CAN_CLASSIFIER) != 0
 
     def has(self, needs: Int) -> Bool:
@@ -206,6 +219,12 @@ def meta_nested_of_state(entry: MemberStatePtr) raises -> MetaNested:
     plan.classes = 0
     _family_union(plan)
     var nested = MetaNested(plan^, entry[].record.mask)
+    if family != MEMBER_FAMILY_ENSEMBLE:
+        # THE CLASS'S TYPE (audit p3-e0-audit): the door matches a leaf by its class's estimator type
+        # (bindings/member_ensemble_boundary_door.mojo:433 `plan["classifier"]`), not by the kind's bit: a
+        # SelectKBest(f_classif) kind carries MEMBER_CAN_CLASSIFIER (core/select_member.mojo:1101-1103) and is a
+        # transformer. The schema role is the C library's word for that type (C23). Once per nested estimator.
+        nested.type_classifier = schema_estimator(entry[].record.index).role == SCHEMA_ESTIMATOR_CLASSIFIER
     nested.index = entry[].record.index
     nested.name = entry[].record.name.copy()
     nested.keys = entry[].record.keys.copy()
@@ -224,14 +243,14 @@ def meta_nested_release(mut nested: MetaNested):
 
 def meta_nested_serves(nested: MetaNested, needs: Int, classifier: Bool) -> Bool:
     """The Python admission's test of one nested member (bindings/member_ensemble_boundary_door.mojo `_admit_nested`
-    :410-492), on the kind-exact mask: every bit of `needs` and the classifier bit equal to `classifier`; a nested
-    META by its mask alone. THE TARGET-FREE MEMBER: a fit-only admission (`needs` without MEMBER_CAN_PREDICT) of a
-    classifier meta-estimator takes a non-classifier leaf whose fit reads no target (MEMBER_IGNORES_Y). False: the C
-    caller refuses in the Python class's words (no second path exists in C). The Python door decides the leaf's
-    classifier match by its class's estimator type, here by the kind's classifier bit (the same answer for every
-    member kind: a kind is a classifier exactly when its class is; RESULT p3-e0 doubt 2)."""
-    var is_classifier = nested.classifier()
-    if nested.plan.family == MEMBER_FAMILY_ENSEMBLE or is_classifier == classifier:
+    :410-492), in its order: a nested META by its kind-exact mask alone (:447-448: every bit of `needs`, the
+    classifier bit equal to `classifier`); a leaf whose CLASS type matches `classifier` (:433-434, `classifier()`)
+    by the same mask test (:487); a leaf whose class type does not match only on THE TARGET-FREE MEMBER path
+    (:430, :455-467: a fit-only admission, `needs` without MEMBER_CAN_PREDICT, of a classifier meta-estimator takes
+    a leaf whose fit reads no target, MEMBER_IGNORES_Y, with every other bit of `needs`). False: the C caller
+    refuses in the Python class's words (no second path exists in C)."""
+    var is_classifier = nested.kind_classifier()
+    if nested.plan.family == MEMBER_FAMILY_ENSEMBLE or nested.classifier() == classifier:
         return nested.has(needs) and is_classifier == classifier
     if classifier and (needs & MEMBER_CAN_PREDICT) == 0:
         var plain = needs & ~MEMBER_CAN_CLASSIFIER

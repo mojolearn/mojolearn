@@ -23,7 +23,9 @@ answers fitted directly), with the glue entry the route row names:
    and equals the door's words over an inner vote fitted directly; `meta_admit_release(outer)` releases the clone
    (a later clone of it is refused with the store's "released" words);
 5. `meta_admit_cap` (the door's `_cap_of`) and `meta_nested_serves` (the door's `_admit_nested` test: a classifier
-   leaf is no regressor member; THE TARGET-FREE rule does not take a classifier leaf for a regressor).
+   leaf is no regressor member; THE TARGET-FREE rule does not take a classifier leaf for a regressor; audit
+   p3-e0-audit: the class type decides before the kind's bit, so a transformer class whose kind reads class codes is
+   served by neither, and a target-free leaf serves a classifier's fit-only admission only).
 
 FAIL-PROOF EDITS (each must make a case fail): return `xt_ref(...)` unconditionally in core/ensemble_member.mojo
 `_glue_of` (cases 3, 4: the table is not published); drop `meta_plan_adopt(handle, owned)` in core/meta_admit.mojo
@@ -41,8 +43,11 @@ from core.member_abi import (
     MemberCall, MemberMatrix, MemberPlan, MemberRef, member_call, member_call_of, member_new, member_free,
     MEMBER_OP_CAPABILITIES, MEMBER_OP_FIT, MEMBER_OP_OUTPUTS, MEMBER_OP_PREDICT, MEMBER_OP_PREDICT_PROBA,
     MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_CAN_FIT, MEMBER_CAN_PREDICT, MEMBER_CAN_PREDICT_PROBA,
+    MEMBER_CAN_TRANSFORM, MEMBER_CAN_CLASSIFIER, MEMBER_IGNORES_Y,
 )
-from core.member_families import MEMBER_FAMILY_ENSEMBLE, MEMBER_FAMILY_SEARCH
+from core.member_families import (
+    MEMBER_FAMILY_ENSEMBLE, MEMBER_FAMILY_SEARCH, MEMBER_FAMILY_SELECT, MEMBER_FAMILY_NEIGHBORS,
+)
 from core.member_route_rule import MEMBER_ROUTE_DEVICE_DEFAULT, MEMBER_ROUTE_MODE_DEFAULT
 from core.member_route_rows_meta import meta_route, meta_route_entries, meta_route_glue
 from core.meta_admit import (
@@ -329,6 +334,30 @@ def check_cap_and_serves() raises:
     require(not meta_nested_serves(leaf, needs, False), "a classifier leaf served a regressor meta-estimator")
     require(not meta_nested_serves(leaf, MEMBER_CAN_FIT, False),
             "THE TARGET-FREE rule took a classifier leaf for a regressor meta-estimator")
+    # Audit p3-e0-audit: the door matches a leaf by its CLASS type first (bindings/member_ensemble_boundary_door.mojo
+    # :433-434 `plan["classifier"]`), then by the kind mask (:487). A SelectKBest(f_classif) is a transformer class
+    # whose kind reads class codes (core/select_member.mojo:1101-1103: MEMBER_CAN_CLASSIFIER): for a classifier
+    # meta-estimator's fit-only admission the door takes the TARGET-FREE path (:455-467), which needs
+    # MEMBER_IGNORES_Y (a selector reads y): not served; for a regressor meta-estimator the kind's classifier bit
+    # differs (:487): not served.
+    var select_plan = MemberPlan()
+    select_plan.family = MEMBER_FAMILY_SELECT
+    var select = MetaNested(select_plan^, MEMBER_CAN_FIT | MEMBER_CAN_TRANSFORM | MEMBER_CAN_CLASSIFIER)
+    select.type_classifier = False
+    require(not meta_nested_serves(select, MEMBER_CAN_FIT, True),
+            "a transformer class with a class-code kind served a classifier meta-estimator's fit (not target-free)")
+    require(not meta_nested_serves(select, MEMBER_CAN_FIT, False),
+            "a class-code kind served a regressor meta-estimator")
+    # THE TARGET-FREE MEMBER (:430, :455-467): a NearestNeighbors-like leaf (not a classifier class, its fit reads no
+    # target) serves a classifier meta-estimator's FIT-ONLY admission, and nothing that needs predict.
+    var free_plan = MemberPlan()
+    free_plan.family = MEMBER_FAMILY_NEIGHBORS
+    var target_free = MetaNested(free_plan^, MEMBER_CAN_FIT | MEMBER_IGNORES_Y)
+    require(not target_free.classifier(), "a kind without MEMBER_CAN_CLASSIFIER defaults to a non-classifier class")
+    require(meta_nested_serves(target_free, MEMBER_CAN_FIT, True),
+            "THE TARGET-FREE rule refused a fit-only leaf whose fit reads no target")
+    require(not meta_nested_serves(target_free, MEMBER_CAN_FIT | MEMBER_CAN_PREDICT, True),
+            "THE TARGET-FREE rule served a leaf for a predicting classifier meta-estimator")
 
 
 def test_p3_e0_meta_admit() raises:
