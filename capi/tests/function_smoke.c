@@ -14,7 +14,9 @@
  *                      a zero residual sum); the same numbers as float32 and as float64 give the same bits (float64
  *                      input is converted to float32 once, _metrics_impl.py:614-616, and these are exact in both);
  *                      a NaN in y_true is refused with "mojolearn r2_score: y_true contains NaN or infinity" (the
- *                      Python door's words, core/metrics_reg_run.mojo:689 `reg_check_target`).
+ *                      Python door's words, core/metrics_reg_run.mojo:689 `reg_check_target`); multioutput=
+ *                      'raw_values' on the docstring's two-output data answers 'scores' (2 values, by the
+ *                      definition) and no 'score' (an output that exists only for a param value; audit P3-F0-AUDIT).
  *   metrics.roc_curve  y_true [0, 0, 1, 1], y_score float32 [0.1, 0.4, 0.35, 0.8], drop_intermediate True: fpr
  *                      [0, 0, 0.5, 0.5, 1], tpr [0, 0.5, 0.5, 1, 1], thresholds [inf, 0.8, 0.4, 0.35, 0.1] as the
  *                      float32 scores widened (scikit-learn's roc_curve docstring example, sklearn/metrics/
@@ -272,11 +274,14 @@ static void r2_case(void) {
     int64_t function = -1;
     OK(mojolearn_function_find("metrics.r2_score", &function));
     if (function < 0) return;
-    /* the sizes before the call: one scalar, (1, 0) */
+    /* the sizes before the call: one scalar, (1, 0); the raw_values array absent (dtype -1) */
     int64_t dst_rows[8] = {0}, dst_cols[8] = {0}, dst_dtypes[8] = {0};
-    OK(mojolearn_function_outputs(function, 2, R2_KEYS, R2_ROWS, R2_COLS, dst_rows, dst_cols, dst_dtypes));
+    OK(mojolearn_function_outputs(function, 0, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 2, R2_KEYS, R2_ROWS, R2_COLS,
+                                  dst_rows, dst_cols, dst_dtypes));
     CHECK(dst_rows[0] == 1 && dst_cols[0] == 0, "r2_score's score is %lld x %lld, expected a scalar (1 x 0)",
           (long long)dst_rows[0], (long long)dst_cols[0]);
+    CHECK(dst_dtypes[1] == -1, "r2_score's scores exist without multioutput='raw_values' (dtype %lld)",
+          (long long)dst_dtypes[1]);
     /* float32 and float64 inputs of the same (exact) numbers: the same bits */
     double v64[64], v32[64];
     int64_t result = 0;
@@ -300,6 +305,44 @@ static void r2_case(void) {
     REFUSED_WITH(mojolearn_function_call(function, 0, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 1, R2_KEYS, docs,
                                          R2_ROWS, R2_COLS, R2_F64, 0, NULL, NULL, NULL, NULL, v64, 64, &result),
                  "TypeError: r2_score() missing 1 required positional argument: 'y_pred'");
+
+    /* multioutput='raw_values' (audit P3-F0-AUDIT: an output that exists only for a param value): scikit-learn's
+       two-output docstring data (sklearn/metrics/_regression.py r2_score: y_true [[0.5, 1], [-1, 1], [7, -6]],
+       y_pred [[0, 2], [-1, 2], [8, -5]]), each column's R^2 by the definition 1 - SSres / SStot, exact fractions:
+       column 0 1 - 1.25 / (217 / 6) = 209.5 / 217, column 1 1 - 3 / (98 / 3) = 89 / 98 (their mean is the
+       docstring's uniform_average 0.936...), to 1e-5 (float32 sums). The scalar 'score' does not exist then: its
+       place in `values` holds NaN and the sizes answer it dtype -1; 'scores' is 2 float64 values. */
+    static const double MO_TRUE[] = {0.5, 1.0, -1.0, 1.0, 7.0, -6.0};
+    static const double MO_PRED[] = {0.0, 2.0, -1.0, 2.0, 8.0, -5.0};
+    static const int64_t MO_ROWS[] = {3, 3};
+    static const int64_t MO_COLS[] = {2, 2};
+    static const char *const MO_KEY[] = {"multioutput"};
+    static const int64_t MO_KIND[] = {MOJOLEARN_VALUE_TEXT};
+    static const double MO_NUMBER[] = {0.0};
+    static const int64_t MO_INTEGER[] = {0};
+    static const char *const MO_TEXT[] = {"raw_values"};
+    const void *mo_arrays[] = {MO_TRUE, MO_PRED};
+    static const char *const MO_OUT[] = {"scores"};
+    static const double MO_SCORES[] = {209.5 / 217.0, 89.0 / 98.0};
+    static const double *const MO_VALUES[] = {MO_SCORES};
+    static const int64_t MO_COUNT[] = {2};
+    static const double TOL_F32[] = {1e-5};
+    mojolearn_function_case raw = {
+        "metrics.r2_score", "scikit-learn r2_score two-output docstring data, multioutput='raw_values', the definition",
+        1, MO_KEY, MO_KIND, MO_NUMBER, MO_INTEGER, MO_TEXT, NULL,
+        2, R2_KEYS, mo_arrays, MO_ROWS, MO_COLS, R2_F64,
+        1, MO_OUT, MO_VALUES, MO_COUNT, TOL_F32, NULL};
+    replay_case(&raw);
+    OK(mojolearn_function_outputs(function, 1, MO_KEY, MO_KIND, MO_NUMBER, MO_INTEGER, MO_TEXT, NULL, NULL, 2, R2_KEYS,
+                                  MO_ROWS, MO_COLS, dst_rows, dst_cols, dst_dtypes));
+    CHECK(dst_dtypes[0] == -1 && dst_rows[1] == 2 && dst_cols[1] == 0 && dst_dtypes[1] == MOJOLEARN_DTYPE_F64,
+          "r2_score raw_values sizes: score dtype %lld, scores %lld x %lld dtype %lld", (long long)dst_dtypes[0],
+          (long long)dst_rows[1], (long long)dst_cols[1], (long long)dst_dtypes[1]);
+    double raw_values[64];
+    OK(mojolearn_function_call(function, 1, MO_KEY, MO_KIND, MO_NUMBER, MO_INTEGER, MO_TEXT, NULL, NULL, 2, R2_KEYS,
+                               mo_arrays, MO_ROWS, MO_COLS, R2_F64, 0, NULL, NULL, NULL, NULL, raw_values, 64, &result));
+    CHECK(isnan(raw_values[0]), "r2_score raw_values: the absent 'score' place holds %.17g, not NaN", raw_values[0]);
+    OK(mojolearn_result_free(result));
 }
 
 /* ---- metrics.roc_curve ------------------------------------------------------------------------------------- */
@@ -341,7 +384,8 @@ static void roc_case(void) {
     if (function < 0) return;
     /* the sizes before the call: three data-sized outputs (rows -1: known after the call) */
     int64_t dst_rows[8] = {0}, dst_cols[8] = {0}, dst_dtypes[8] = {0};
-    OK(mojolearn_function_outputs(function, 2, ROC_KEYS, ROC_ROWS, ROC_COLS, dst_rows, dst_cols, dst_dtypes));
+    OK(mojolearn_function_outputs(function, 0, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 2, ROC_KEYS, ROC_ROWS,
+                                  ROC_COLS, dst_rows, dst_cols, dst_dtypes));
     for (int i = 0; i < 3; i++)
         CHECK(dst_rows[i] == -1 && dst_dtypes[i] == MOJOLEARN_DTYPE_F64,
               "roc_curve output %d: rows %lld dtype %lld, expected data-sized (-1) float64", i, (long long)dst_rows[i],
