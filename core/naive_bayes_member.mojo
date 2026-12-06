@@ -190,6 +190,13 @@ comptime NB_BLOCK_FEATURE_COUNT = MEMBER_BLOCK_FAMILY + 8
 comptime NB_BLOCK_W = MEMBER_BLOCK_FAMILY + 9
 comptime NB_BLOCK_BIAS = MEMBER_BLOCK_FAMILY + 10
 comptime NB_BLOCK_CATEGORIES = MEMBER_BLOCK_FAMILY + 11
+# CategoricalNB's two LIST attributes (lane M-NB, C_LIBRARY_PASS3_SPEC.md 2.3 / 9.1 D12; core/schema/naive_bayes.json
+# category_count_ and feature_log_prob_ with "list": {"count_at": 0, "step": 2}): EXPORT only, never saved or
+# imported, not in the kind's block index (`_block_at`). Item j of category_count_ is block NB_BLOCK_CAT_ITEMS + 2j,
+# item j of feature_log_prob_ NB_BLOCK_CAT_ITEMS + 2j + 1: a VIEW (no copy) of feature j's classes x n_categories_[j]
+# words of `_cc` / `_flp` ((features x classes) x cmax, row stride cmax), the door's `_cat_blocks`
+# (bindings/member_naive_bayes_boundary_door.mojo:261: per feature j, row k from word (j * K + k) * cmax).
+comptime NB_BLOCK_CAT_ITEMS = MEMBER_BLOCK_FAMILY + 12
 comptime NB_GAUSSIAN_SCALARS = 3
 comptime NB_DISCRETE_SCALARS = 2
 comptime NB_CATEGORICAL_SCALARS = 3
@@ -1776,6 +1783,30 @@ def _block_words(slot: _Slot, block: Int) -> Int:
     return len(slot[].bias)
 
 
+def _cat_item_view(slot: _Slot, block: Int) raises -> MemberMatrix:
+    """One item of CategoricalNB's category_count_ (even offset from NB_BLOCK_CAT_ITEMS) or feature_log_prob_ (odd):
+    feature j's classes x n_categories_[j] float32 words of `_cc` / `_flp`, a view with row stride cmax (the note at
+    NB_BLOCK_CAT_ITEMS). A feature outside the fit is refused in words; a block a scoring state does not hold
+    (NB_IMPORT_SCORED: `_cc` may be absent) answers zero rows, as `_export` does for a whole block. Once per item read
+    (the C library's mojolearn_estimator_attribute_item); no copy."""
+    var offset = block - NB_BLOCK_CAT_ITEMS
+    var j = offset // 2
+    var d = slot[].features
+    var K = slot[].classes
+    if j >= d:
+        raise Error("member ABI: a CategoricalNB member has no fitted block " + String(block) + " (feature " + String(j)
+                    + " of " + String(d) + ")")
+    var cmax = Int(slot[].scalars[2])
+    var counts = offset % 2 == 0
+    var words = len(slot[].feature_count) if counts else len(slot[].log_prob)
+    var base = Int(slot[].feature_count.unsafe_ptr()) if counts else Int(slot[].log_prob.unsafe_ptr())
+    var view = MemberMatrix(base + j * K * cmax * size_of[Float32](), K, Int(slot[].categories[j]))
+    view.stride = cmax
+    if words != d * K * cmax:
+        view.rows = 0  # NB_IMPORT_SCORED without `_cc`: nothing to read
+    return view^
+
+
 def _held(words: Int, full: Int, scored: Bool) -> Bool:
     """A block's completeness at MEMBER_IMPORT_DONE: whole, or (a scoring state, NB_IMPORT_SCORED, for a block
     its scoring does not read) not held at all."""
@@ -1796,6 +1827,8 @@ def _export(slot: _Slot, call: _Call) raises:
         block = _block_at(kind, block)
     if block == MEMBER_BLOCK_SCALARS:
         call[].dst = MemberMatrix(Int(slot[].scalars.unsafe_ptr()), 1, len(slot[].scalars), MEMBER_F64)
+    elif kind == NB_KIND_CATEGORICAL and block >= NB_BLOCK_CAT_ITEMS:
+        call[].dst = _cat_item_view(slot, block)
     elif _has_block(kind, block):
         call[].dst = _block_view(slot, block)
         if _block_words(slot, block) == 0:

@@ -373,8 +373,8 @@
         {"name": "classes_", "labels": true, "shape": "[k]", "dtype": "labels", "doc": "Class labels."},
         {"name": "class_count_", "block": "FAMILY+3", "row": 0, "shape": "[k]", "dtype": "F32", "doc": "Number (or weighted number) of training rows per class."},
         {"name": "class_log_prior_", "block": "FAMILY+7", "row": 0, "shape": "[k]", "dtype": "F32", "doc": "Log prior of each class."},
-        {"name": "category_count_", "c_pending": "AttributeError: mojolearn core C API: category_count_ is not served yet (a list of per-feature arrays: block FAMILY+8 split by FAMILY+11's category counts)", "shape": "[d,k,c]", "dtype": "F32", "doc": "Per feature, the (n_classes, n_categories) category counts."},
-        {"name": "feature_log_prob_", "c_pending": "AttributeError: mojolearn core C API: feature_log_prob_ is not served yet (a list of per-feature arrays: block FAMILY+6 split by FAMILY+11's category counts)", "shape": "[d,k,c]", "dtype": "F32", "doc": "Per feature, the (n_classes, n_categories) smoothed log probabilities."},
+        {"name": "category_count_", "block": "FAMILY+12", "list": {"count_at": 0, "step": 2}, "shape": "[k,c]", "dtype": "F32", "doc": "Per feature, the (n_classes, n_categories) category counts."},
+        {"name": "feature_log_prob_", "block": "FAMILY+13", "list": {"count_at": 0, "step": 2}, "shape": "[k,c]", "dtype": "F32", "doc": "Per feature, the (n_classes, n_categories) smoothed log probabilities."},
         {"name": "n_categories_", "block": "FAMILY+11", "row": 0, "as": "I64", "shape": "[d]", "dtype": "F64", "doc": "Number of categories of each feature."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of columns seen in fit."}
       ]
