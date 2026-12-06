@@ -114,6 +114,10 @@ if(MOJOLEARN_CPP_TESTS)
     target_link_libraries(mojolearn_cpp_headers_cxx${_std} PRIVATE mojolearn_cpp)
   endforeach()
 
+  if(NOT EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/conformance_generated.hpp")
+    message(FATAL_ERROR "mojolearn C++: tests/conformance_generated.hpp is not generated yet: run "
+                        "python3 tools/ops/gen_adapters.py --lang cpp from the repository")
+  endif()
   foreach(_test runtime conformance)
     add_executable(mojolearn_cpp_${_test} tests/${_test}.cpp)
     set_target_properties(mojolearn_cpp_${_test} PROPERTIES CXX_STANDARD 17 CXX_STANDARD_REQUIRED ON
