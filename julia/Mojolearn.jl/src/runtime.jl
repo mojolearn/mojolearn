@@ -1087,8 +1087,12 @@ function _fit!(m::Estimator, s::_Method, X, y, w, kwargs)
     dst_dtype = Int64(0)
     if s.fit_output != 0
         # the training rows' output: sized by the core (the two-call protocol, ABI 10's refit flag), never by a width
-        # guessed here
-        orows, oc, said = _ask_fit_output(m, s, xa.rows, xa.cols, ya.cols, steps)
+        # guessed here. A fit without X (a label transformer's fit_transform!) asks with y's rows, as `_apply` does for a
+        # call without X (audit-a3-julia F1: X's 0 rows were asked); the targets are y's columns as the caller gave y
+        # (not the 1 x n row form a series fit hands the core)
+        nrows = xa.data !== nothing ? xa.rows : (y === nothing ? Int64(0) : Int64(size(y, 1)))
+        targets = y === nothing || ya.data === nothing ? Int64(0) : (y isa AbstractMatrix ? Int64(size(y, 2)) : Int64(1))
+        orows, oc, said = _ask_fit_output(m, s, nrows, xa.cols, targets, steps)
         T = _out_type(s, label_dtype, said)
         out = _out_array(T, _out_vector(s, oc, y_matrix), orows, oc)
         dst_dtype = _code(T) | _LAYOUT_COLUMN_MAJOR
@@ -1774,9 +1778,12 @@ save_model(path::AbstractString, m::Estimator) = (write(path, save_model(m)); pa
     load_model(Estimator, path) -> model
 
 A fitted model of the class `Estimator` (`load_model(KMeans, "model.mojolearn")`) from a model file's bytes, or from
-the file at `path`, as `save_model` (or the Python package's `save`) wrote it. A file of another class is refused in
-words.
+the file at `path`, as `save_model` (or the Python package's `save`) wrote it. Name the class the file was saved
+from: a file of another member family is refused in words.
 """
+# audit-a3-julia F2: the core answers the loaded state's member FAMILY, not its class (SHARED NEED 4), so a file of
+# another class of the SAME family (a Ridge file loaded as LinearRegression) is not told apart here; the wrong-class
+# model then refuses its attribute reads in the core's words ("of that estimator's own kind, else refused").
 function load_model(::Type{Estimator{N}}, bytes::AbstractVector{UInt8}) where {N}
     data = bytes isa Vector{UInt8} ? bytes : Vector{UInt8}(bytes)
     family, state = Ref{Int64}(-1), Ref{Int64}(0)

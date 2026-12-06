@@ -674,8 +674,27 @@ using SparseArrays, LinearAlgebra
     d = a.data.ref[]
     @test d.layout == Mojolearn._SPARSE_CSC && d.nnz == 3 && d.flags == Mojolearn._SPARSE_ONE_BASED
     @test d.data_dtype == Mojolearn._DTYPE_F64 && d.index_dtype == Mojolearn._DTYPE_I64
+    # the C struct mojolearn_sparse: twelve 8-byte words in the header's field order (audit-a3-julia F6: a field out of
+    # order is a wrong read in the core, not an error)
+    @test sizeof(Mojolearn._Sparse) == 8 * 12
+    @test [fieldoffset(Mojolearn._Sparse, i) for i in 1:12] == [8 * (i - 1) for i in 1:12]
+    @test fieldnames(Mojolearn._Sparse) == (:layout, :rows, :cols, :nnz, :data, :data_dtype, :indices, :index_dtype,
+                                            :pointers, :pointer_dtype, :flags, :reserved)
+    # passed where Julia holds them, never copied: values, row indices (CSC minor), column pointers (CSC major), from 1
+    @test d.data == Ptr{Cvoid}(pointer(S.nzval)) && d.indices == Ptr{Cvoid}(pointer(S.rowval)) &&
+          d.pointers == Ptr{Cvoid}(pointer(S.colptr)) && d.reserved == 0
+    @test S.colptr[1] == 1 && d.pointer_dtype == Mojolearn._DTYPE_I64
     t, _ = Mojolearn._x_arg(transpose(S), s)
     @test t.data.ref[].layout == Mojolearn._SPARSE_CSR && t.rows == 2 && t.cols == 3
+    # the transpose's CSR arrays are S's own CSC arrays (no copy), its nnz S's
+    td = t.data.ref[]
+    @test td.pointers == d.pointers && td.indices == d.indices && td.nnz == 3 && td.flags == Mojolearn._SPARSE_ONE_BASED
+    # Int32 indices are passed as they are; Float32 values too
+    S32 = SparseArrays.SparseMatrixCSC{Float32,Int32}(S)
+    a32, _ = Mojolearn._x_arg(S32, s)
+    d32 = a32.data.ref[]
+    @test d32.index_dtype == Mojolearn._DTYPE_I32 && d32.pointer_dtype == Mojolearn._DTYPE_I32 &&
+          d32.data_dtype == Mojolearn._DTYPE_F32 && d32.pointers == Ptr{Cvoid}(pointer(S32.colptr))
     # a method that takes no sparse X: the copy rule (a dense Matrix, once)
     s.inputs = Mojolearn._INPUT.X
     dense, _ = Mojolearn._x_arg(S, s)
@@ -690,6 +709,10 @@ end
         le = fit!(LabelEncoder(), ["b", "a", "b"])
         @test le.classes_ == ["a", "b"]
         @test vec(transform(le, ["a", "b", "b"])) == [0, 1, 1]
+        if offers(:LabelEncoder, "fit_transform")
+            # a fit output of a fit without X: sized from y's rows (audit-a3-julia F1: X's 0 rows were asked)
+            @test vec(fit_transform!(LabelEncoder(), ["b", "a", "b", "c"])) == [1, 0, 1, 2]
+        end
     else
         @info "LabelEncoder.transform is not offered at this schema"
     end
