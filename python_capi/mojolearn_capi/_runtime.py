@@ -1428,6 +1428,20 @@ def _with_inputs(named, inputs):
     return named
 
 
+def _columns(columns, names):
+    """X given as its columns one by one (the manifest's "input_names": NonlinearMixedEffects.fit(ID, TIME, DV)):
+    one float64 C-order matrix of them, copied ONCE per call (the old package's own stacking); every column None:
+    no X."""
+    if all(c is None for c in columns):
+        return None
+    if any(c is None for c in columns):
+        raise TypeError("%s are given together" % names.replace("/", ", "))
+    if _np is None:
+        raise TypeError("%s given column by column need numpy (or pass X with them as its columns)"
+                        % names.replace("/", ", "))
+    return _np.column_stack([_np.asarray(c, dtype=_np.float64).reshape(-1) for c in columns])
+
+
 def _given(defaults, values, specs):
     """The keywords of a call that are not their default object (identity: a keyword not passed is its default)."""
     out = None

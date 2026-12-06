@@ -116,7 +116,11 @@ def fit_case(model, X, y, **kw):
     if form == "label_counts":
         X = np.ones((np.asarray(X).shape[0], 1))
     X = as_x(model._FIT, X)
-    return model.fit(X, **kw) if y is None else model.fit(X, y, **kw)
+    xs = (X,)
+    if case and case.get("x_columns"):
+        # a fit taking X column by column (input_names: NonlinearMixedEffects.fit(ID, TIME, DV))
+        xs = tuple(np.asarray(X)[:, j] for j in range(case["x_columns"]))
+    return model.fit(*xs, **kw) if y is None else model.fit(*xs, y, **kw)
 
 
 def as_x(slot, X):
