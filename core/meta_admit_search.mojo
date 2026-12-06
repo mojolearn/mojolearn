@@ -22,23 +22,26 @@ THE CONTRACT (core/meta_admit_named.mojo; the wiring lane adds the two dispatch 
                                        settings at fit, and so does Mojolearn's Python door (`_admit_search` runs at
                                        every fit); so does this file (`meta_search_renew`)
   meta_search_renews(plan)             a state of this kind (one compare on the six words; the C owner's fit asks it)
-  meta_search_renew(entry, y, classes, rows, cols)
+  meta_search_renew(entry, y, classes, rows, cols, fit_keys, fit_values) -> MetaSearchFit
                                        THE FIT'S ADMISSION, once per fit, BEFORE the member fit (the C owner calls it
-                                       first in its fit): the settings read and refused in the Python admission's
-                                       order and words, the candidates expanded from the grid the caller gave
+                                       first in its fit): the settings read and refused in the Python fit's order
+                                       and words, the labels encoded ONCE (handed to the member fit as class codes),
+                                       the candidates expanded from the grid the caller gave
                                        (`mojolearn_estimator_grid`, ParameterGrid's order; RandomizedSearchCV: the
-                                       sampler's permutation of the same grid, core/msel_split_plan_run.mojo
-                                       `msel_draw_rows`), each candidate cloned from the base with its parameters
-                                       (the base's schema estimator, its construct and fit stages checked), the
-                                       scorers' word groups with the fit labels' positive words, the cv (an int, a
-                                       SPLIT state handle, or the folds given with `mojolearn_estimator_folds`), a
-                                       new plan minted (`meta_admit_plan`), a NEW state made from it and SWAPPED into
-                                       the entry: the previous state is freed and its plan store entry released
+                                       sampler's permutation of the same grid, lane N-SPLIT's `split_sampler_order`),
+                                       each candidate cloned from the base with its parameters (the base's schema
+                                       estimator, its construct and fit stages checked), the scorers' word groups with
+                                       the fit labels' positive words, the cv (an int, a SPLIT state handle with the
+                                       fit's `groups`, or the folds given with `mojolearn_estimator_folds`), a new plan
+                                       minted (`meta_admit_plan`), a NEW state made from it and SWAPPED into the entry:
+                                       the previous state is freed and its plan store entry released
   meta_search_attribute(entry, name)   a fitted search's PACK attributes as RESULT arrays: cv_results_, best_params_,
-                                       best_index_, best_score_, n_splits_, multimetric_ (the C entry that mints a
-                                       result of them is the wiring lane's: RESULT "WIRING LINES")
-  meta_search_notices(entry)           the warnings a fitted search raises (its units' notices with the failed
-                                       scores' words, the FitFailedWarning, the non-finite means) in the PACK's order
+                                       best_index_, best_score_, best_estimator_ (a NEW state handle the caller owns),
+                                       n_splits_, multimetric_ (the C entry that mints a result of them is the wiring
+                                       lane's: RESULT "WIRING LINES")
+  meta_search_notices(entry)           the warnings a fitted search raises (the sampler's, its units' notices with the
+                                       failed scores' words, the FitFailedWarning, the non-finite means) in the fit's
+                                       order, read (not taken) at each call
 
 THE TWO-STEP FIT. The C ABI gives a search's grid AFTER its construction (`mojolearn_estimator_grid(state, ...)`,
 spec 3.3) and its folds likewise; the plan store entry NEW copies is fixed at NEW (core/ensemble_member.mojo `_new`).
@@ -46,19 +49,25 @@ So the plan of a fit is minted by that fit, as the Python door mints it at each 
 fit there): `meta_search_renew` makes the fit's state from it and the entry's member fit then runs on that state. One
 NEW and one FREE of a META state per fit (a handful of metadata calls), never per candidate, fold or row.
 
-C_PENDING (refused in words, never silently different; each with its owed work, RESULT "c_pending"): a make_scorer
-specification (an ESTIMATOR or a named ESTIMATOR_LIST `scoring`: lane F8's core/schema/scorer.json SPEC record read
-into `MselScorerOptions`); a grid over a meta-estimator base, or a grid key `a__b` (the nested META re-admitted per
-candidate from its construction values); a search over a multi-output target; text labels under a regression scorer;
-`groups` (the fit keyword that becomes `MemberCall.groups`: W1 / R1); best_estimator_ and scorer_ as attributes.
+C_PENDING (refused in words, never silently different; each with its owed work and owner, RESULT "c_pending"): a
+make_scorer specification (an ESTIMATOR or a named ESTIMATOR_LIST `scoring`: lane F8's core/schema/scorer.json SPEC
+record read into `MselScorerOptions`); a grid over a meta-estimator base, its own keys or nested `a__b` keys (lane E0:
+a META re-admitted from clones of its nested estimators); a named scorer over a multi-output CLASSIFIER (per-output
+label words); best_estimator_ of a META base (a whole META state's import); scorer_ (a scorer object; the names are
+get_param('scoring')); score() with a scoring (lane E0: the search kind's SCORE through its refit scorer). Served by
+the audit (were c_pending): `groups`, best_estimator_ of a leaf base, a regression scorer over TEXT labels, a 2-D
+regression target, `a__b` / unknown keys over a leaf base (the door's set_params words), the sampler's warning.
 
 SECOND BINARY: compiled into the C library only (it reads the C state table); no state of its own.
 
 Cost (AGENTS.md "Care"): construction: one clone and one plan (as every META kind). Fit: once per fit, the reading
 of the settings, one clone per candidate (its schema words, route and capability mask: metadata calls, as the Python
-admission makes per candidate), one label encoding of y for a classifier (the encoder the fit runs, over the host's
-cores), one plan mint, one NEW, one FREE. Nothing here runs per fold, per unit or per row; the units run in the RUN.
-Serial by nature: an admission is a sequence of metadata steps over a handful of candidates and scorers.
+admission makes per candidate), ONE label encoding of y for a classifier (the encoder the fit runs, over the host's
+cores; its codes are the member fit's y, so the fit does not encode again), one pass over the groups when a group
+splitter reads them, one plan mint, one NEW, one FREE. Nothing here runs per fold, per unit or per row; the units run
+in the RUN (across the host's workers, or batched on the device: core/msel_search_run.mojo). best_estimator_: one new
+state and one copy of the refitted best's fitted blocks per read. Serial by nature: an admission is a sequence of
+metadata steps over a handful of candidates and scorers.
 """
 from std.memory import bitcast
 from core.member_abi import (
@@ -153,15 +162,16 @@ comptime _PENDING = "NotImplementedError: mojolearn core C API: "
 comptime _SPEC_SCORER_PENDING = (_PENDING + "a make_scorer specification as `scoring` is not served yet (owed: lane "
     + "F8's scorer SPEC estimator, core/schema/scorer.json, read into the search's scorer options, "
     + "core/msel_scorer_run.mojo `MselScorerOptions`); pass a scorer name, several names joined by chr(31), or None")
-comptime _META_GRID_PENDING = (_PENDING + "a parameter grid over a meta-estimator base is not served yet (owed: the "
-    + "nested meta-estimator re-admitted per candidate from its construction values, core/meta_admit_search.mojo); "
-    + "search its nested estimator's parameters with a leaf base, or give no grid")
-comptime _NESTED_KEY_PENDING = (_PENDING + "a grid key that names a parameter of a nested estimator ('a__b') is not "
-    + "served yet (owed: set_params through a nested meta-estimator, spec 3.3 `estimator__C`): ")
-comptime _MULTI_OUTPUT_PENDING = (_PENDING + "a search over a target of several outputs is not served yet (owed: the "
-    + "per-output label words of the Python admission, `_multi_label_values`)")
-comptime _TEXT_REGRESSION_PENDING = (_PENDING + "a regression scorer over text class labels is not served yet "
-    + "(owed: each label's float() value, `_label_values`); fit with numeric labels or class codes")
+comptime _META_GRID_PENDING = (_PENDING + "a parameter grid over a meta-estimator base (its own parameters or a "
+    + "nested 'a__b' key) is not served yet (owed: the meta-estimator re-admitted per candidate from clones of its "
+    + "nested estimators, core/meta_admit.mojo `meta_readmit` (lane E0, audit p3-e1c SHARED NEED A3)); search the "
+    + "nested estimator's parameters with a leaf base, or give no grid")
+comptime _MULTI_OUTPUT_PENDING = (_PENDING + "a named scorer over a multi-output classifier's labels is not served yet "
+    + "(owed: the per-output label words of the Python admission, `_multi_label_values`, over a per-output label "
+    + "encoding the C fit does not make yet); score it with scoring=None")
+comptime _META_BEST_PENDING = (_PENDING + "best_estimator_ of a search over a meta-estimator base is not served yet "
+    + "(owed: a META state's fitted blocks copied into a new state, core/ensemble_member.mojo IMPORT of a whole "
+    + "META state); predict, predict_proba, decision_function, transform and score of the search answer with it")
 
 
 # ------------------------------------------------------------ who this file serves
@@ -311,9 +321,11 @@ struct _Settings(Movable):
     var randomized: Bool
     var n_iter: Int
     var seed: Int                # the sampler's seed word (-1: a grid)
-    var host_folds: Bool         # the search's own device='cpu' (`msel_member_host_folds`)
+    var host_folds: Bool         # the fold rows stay on the host (`msel_member_host_folds`, `_host_folds`)
+    var refit_callback: Bool     # refit is no bool or str: refused after the candidates (`_refit_callback_refusal`)
 
     def __init__(out self):
+        self.refit_callback = False
         self.names = List[String]()
         self.many = False
         self.refit_false = False
@@ -375,13 +387,33 @@ def _scorer_known(name: String) raises:
             + "sklearn.metrics.get_scorer_names() to get valid options.")
 
 
-def _settings(e: SchemaEstimator, record: MemberSchemaRecord, candidates_known: Bool) raises -> _Settings:
+def _unit_jobs_first(e: SchemaEstimator, keys: List[String], values: List[SchemaValue]) raises:
+    """THE SEARCH FIT'S FIRST WORDS (bindings/msel_search_door.mojo `msel_search_fit` :256 -> bindings/msel_cv_door.mojo
+    `msel_unit_jobs` :511-523), before anything else of the fit is read: error_score (scikit-learn's parameter
+    validation words: 'raise' or a real, a bool included), then n_jobs (None, or an exact int that is not 0: a bool,
+    a float or a text is refused in the door's TypeError, 0 in joblib's words). Audit p3-e1c: the C path took any
+    n_jobs (n_jobs=0, True, 1.5 fitted) where the Python fit refuses it. Once per fit."""
+    var error_score = _value(e, keys, values, "error_score")
+    var real = (error_score.kind == SCHEMA_VALUE_FLOAT or error_score.kind == SCHEMA_VALUE_INT
+                or error_score.kind == SCHEMA_VALUE_BOOL)
+    if not real and not (error_score.kind == SCHEMA_VALUE_TEXT and error_score.text == "raise"):
+        raise Error("ValueError: The 'error_score' parameter of " + e.name + " must be a str among {'raise'} or an "
+            + "instance of 'float'. Got " + schema_text_repr(error_score) + " instead.")
+    var n_jobs = _value(e, keys, values, "n_jobs")
+    if n_jobs.kind == SCHEMA_VALUE_NONE:
+        return
+    if n_jobs.kind != SCHEMA_VALUE_INT:
+        raise Error("TypeError: " + e.name + ": n_jobs must be None or an integer")
+    if n_jobs.integer == 0:
+        raise Error("ValueError: n_jobs == 0 in Parallel has no meaning")
+
+
+def _settings(e: SchemaEstimator, record: MemberSchemaRecord) raises -> _Settings:
     """The settings of a fit, read and refused in `_admit_search`'s order (:4116-4280): the scorers, refit (a
-    callback refused in the door's order: no candidates, then the scorers, then the refit words), refit=<name>
-    among a multi-metric's names, the cv (an int below 2 in KFold's words; a SPLIT handle; the explicit folds),
-    error_score (scikit-learn's parameter validation words), return_train_score, n_jobs, and the sampler's n_iter
-    and random_state (RandomizedSearchCV: `_search_seed_word`, `msel_sampler_list`'s checks). `candidates_known`:
-    the grid gives at least one candidate (the refit callback's first words)."""
+    callback is only MARKED here: the door refuses it after the base and the candidates, `meta_search_renew`),
+    refit=<name> among a multi-metric's names, the cv (an int below 2 in KFold's words; a SPLIT handle; the explicit
+    folds), error_score (scikit-learn's parameter validation words), return_train_score, n_jobs. The sampler's n_iter
+    and random_state are read with the candidates (`_sampler_settings`), where the door reads them."""
     ref keys = record.keys
     ref values = record.values
     var out = _Settings()
@@ -389,12 +421,11 @@ def _settings(e: SchemaEstimator, record: MemberSchemaRecord, candidates_known: 
     _scorer_names(e, _value(e, keys, values, "scoring"), out)
     var refit = _value(e, keys, values, "refit")
     if refit.kind != SCHEMA_VALUE_BOOL and refit.kind != SCHEMA_VALUE_TEXT:
-        if not candidates_known:
-            raise Error(MSEL_NO_FITS_WORDS)
-        if out.many:
-            for j in range(len(out.names)):  # small-loop(the scorer names: the door's admission of each)
-                _scorer_known(out.names[j])
-        raise Error(MSEL_REFIT_CALLBACK_WORDS)
+        # THE DOOR'S REFUSAL of a refit callback (:4149-4161), in its order: the base, the candidates (none: the
+        # no-fits words), the scorers' names, then the refit words (audit p3-e1c: the candidates were counted before
+        # RandomizedSearchCV's sampling, so n_iter=0 gave the refit words where Python gives the no-fits words)
+        out.refit_callback = True
+        return out^
     out.refit_false = refit.kind == SCHEMA_VALUE_BOOL and refit.integer == 0
     if out.many and not out.refit_false:
         out.refit_scorer = -1
@@ -406,7 +437,14 @@ def _settings(e: SchemaEstimator, record: MemberSchemaRecord, candidates_known: 
             # the door's words exactly (bindings/member_ensemble_boundary_door.mojo:4171: no class word)
             raise Error("For multi-metric scoring, refit must be False or a scorer key.")
     var device = _value(e, keys, values, "device")
-    out.host_folds = device.kind == SCHEMA_VALUE_TEXT and device.text == "cpu"
+    # `msel_member_host_folds` (bindings/msel_member_device_unpack.mojo:63-70): the search's own 'cpu' keeps the fold
+    # rows on the host only in a process with a GPU set; on the CPU column (vendor 0) they stay where they are (audit
+    # p3-e1c: the CPU column wrote flag 0 where the Python admission writes 1). A candidate naming a device:
+    # `_host_folds`, after the candidates are drawn.
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        out.host_folds = False
+    else:
+        out.host_folds = device.kind == SCHEMA_VALUE_TEXT and device.text == "cpu"
     var cv = _value(e, keys, values, "cv")
     out.explicit = len(record.fold_test_ends) > 0
     if out.explicit:
@@ -437,13 +475,21 @@ def _settings(e: SchemaEstimator, record: MemberSchemaRecord, candidates_known: 
     out.return_train = _truthy(_value(e, keys, values, "return_train_score"))
     var n_jobs = _value(e, keys, values, "n_jobs")
     out.cap = meta_admit_cap(Int(n_jobs.integer) if _exact_int(n_jobs) else -1)
-    if out.randomized:
-        var n_iter = _value(e, keys, values, "n_iter")
-        if n_iter.kind != SCHEMA_VALUE_INT and n_iter.kind != SCHEMA_VALUE_BOOL:
-            raise Error("TypeError: n_iter must be an integer")  # bindings/msel_candidates_door.mojo:65-70
-        out.n_iter = Int(n_iter.integer)
-        out.seed = _seed_word(_value(e, keys, values, "random_state"))
     return out^
+
+
+def _sampler_settings(e: SchemaEstimator, record: MemberSchemaRecord, mut out: _Settings) raises:
+    """RandomizedSearchCV's sampler settings where the door reads them (`_search_prepare` :3084-3089 then
+    `msel_sampler_list` :129-130): the seed word (None: 52 fresh bits), then n_iter's words, then a refused
+    random_state's. A grid: nothing."""
+    if not out.randomized:
+        return
+    var state = _value(e, record.keys, record.values, "random_state")
+    var n_iter = _value(e, record.keys, record.values, "n_iter")
+    if n_iter.kind != SCHEMA_VALUE_INT and n_iter.kind != SCHEMA_VALUE_BOOL:
+        raise Error("TypeError: n_iter must be an integer")  # bindings/msel_candidates_door.mojo:65-70
+    out.n_iter = Int(n_iter.integer)
+    out.seed = _seed_word(state)
 
 
 def _seed_word(state: SchemaValue) raises -> Int:
@@ -565,18 +611,35 @@ def _value_start(record: MemberSchemaRecord, entry: Int) -> Int:
     return start
 
 
-def _candidate_values(record: MemberSchemaRecord, c: _Candidate, base_keys: List[String],
+def _is_param(ne: SchemaEstimator, key: String) -> Bool:
+    """`key` is a constructor parameter of the base's class (its schema lists every one)."""
+    for j in range(len(ne.params)):  # small-loop(the class's parameters)
+        if ne.params[j].name == key:
+            return True
+    return False
+
+
+def _candidate_values(ne: SchemaEstimator, record: MemberSchemaRecord, c: _Candidate, base_keys: List[String],
                       base_values: List[SchemaValue], mut keys: List[String], mut values: List[SchemaValue]) raises:
     """The base's named values with candidate `c`'s parameters set (`msel_native_set_params(clone, candidate)`):
-    a given key's value replaced, another key appended. A key `a__b` is c_pending (module note)."""
+    a given key's value replaced, another key appended. A key that is no parameter of the base's class (a typo, or
+    a nested `a__b` key over a leaf base, which has no nested estimator) is refused in the door's set_params words
+    before anything changes, the first in the candidate dict's (sorted) key order (bindings/msel_estimator_native_door
+    .mojo:824-826; audit p3-e1c: the C path refused `a__b` as c_pending and any other unknown key in the reader's
+    `__init__()` words). `a__b` over a META base is refused before (`_META_GRID_PENDING`)."""
+    var unknown = String("")
+    for k in range(len(c.picks)):  # small-loop(the grid entries)
+        if c.picks[k] >= 0 and not _is_param(ne, record.grid_keys[k]):
+            if unknown.byte_length() == 0 or _byte_less(record.grid_keys[k], unknown):
+                unknown = record.grid_keys[k].copy()
+    if unknown.byte_length() > 0:
+        raise Error("ValueError: invalid native estimator parameter " + unknown)
     keys = base_keys.copy()
     values = base_values.copy()
     for k in range(len(c.picks)):  # small-loop(the grid entries)
         if c.picks[k] < 0:
             continue
         ref key = record.grid_keys[k]
-        if key.find("__") >= 0:
-            raise Error(String(_NESTED_KEY_PENDING) + schema_repr_text(key))
         var value = record.grid_values[_value_start(record, k) + c.picks[k]].copy()
         var at = _at(keys, key)
         if at >= 0:
@@ -589,17 +652,56 @@ def _candidate_values(record: MemberSchemaRecord, c: _Candidate, base_keys: List
 # ------------------------------------------------------------ THE FIT LABELS
 
 
+struct MetaSearchFit(Movable):
+    """WHAT THE FIT'S ADMISSION HANDS THE C OWNER'S FIT (`meta_search_renew`'s answer; audit p3-e1c). The labels of
+    a classifier fit on the caller's numeric or TEXT labels, ENCODED ONCE HERE (core/member_labels.mojo
+    `member_labels_encode`, the encoder the member fit would run): `codes` the rows' int32 class codes, `labels` the
+    classes (one item; empty when nothing was encoded: class codes given, a regressor, no y). The C owner hands the
+    codes to the member fit as y with `classes()` (so its own encode does not run: the Python door encodes once too)
+    and keeps `labels` as the fit's (predict, score and classes_ answer in labels). `groups`: the fit's `groups`
+    keyword as int64 ids for a splitter that reads groups (empty: none), handed to the member as `MemberCall.groups`.
+    Owned by the caller's frame for the whole fit: the views below point into it (AGENTS.md part 6: name it again
+    after the member fit)."""
+    var codes: List[Int32]
+    var labels: List[MemberLabels]
+    var groups: List[Int64]
+
+    def __init__(out self):
+        self.codes = List[Int32]()
+        self.labels = List[MemberLabels]()
+        self.groups = List[Int64]()
+
+    def encoded(self) -> Bool:
+        """The labels were encoded here: the fit takes `y_codes()` with `classes()`."""
+        return len(self.labels) > 0
+
+    def classes(self) -> Int:
+        return self.labels[0].count() if len(self.labels) > 0 else 0
+
+    def y_codes(self) -> MemberMatrix:
+        """The rows' class codes as the member fit's y (int32, rows x 1), a view into `codes`."""
+        return MemberMatrix(Int(self.codes.unsafe_ptr()), len(self.codes), 1, MEMBER_I32)
+
+    def groups_view(self) -> MemberMatrix:
+        """The groups as `MemberCall.groups` (int64, rows x 1; rows 0: none), a view into `groups`."""
+        if len(self.groups) == 0:
+            return MemberMatrix()
+        return MemberMatrix(Int(self.groups.unsafe_ptr()), len(self.groups), 1, MEMBER_I64)
+
+
 struct _Labels(Movable):
     """A classifier fit's labels as the Python admission reads them (`labels`): their count, their kind as the
     metric doors read them (`_door_kind`: 1 integral, 2 strings, 0 another: a real), the class code of the label 1
-    (`_positive_code`), the brier marks (`_brier_marks`), each label's word (`_label_words`) and, for numeric
-    labels, each value as a float32 (`_label_values`)."""
+    (`_positive_code`), the brier marks (`_brier_marks`), each label's word (`_label_words`) and each label's value
+    as a float32 with its kind (`_label_values`: SCORER_LABEL_NUMBER, SCORER_LABEL_TEXT for a str float() converts,
+    SCORER_LABEL_UNREAD for one it does not)."""
     var count: Int
     var kind: Int
     var one: Int
     var marks: Int
     var words: List[String]
     var values: List[Float32]
+    var value_kinds: List[Int]
 
     def __init__(out self):
         self.count = 0
@@ -608,6 +710,7 @@ struct _Labels(Movable):
         self.marks = 0
         self.words = List[String]()
         self.values = List[Float32]()
+        self.value_kinds = List[Int]()
 
 
 def _marks_of(value: Int, i: Int) -> Int:
@@ -624,11 +727,11 @@ def _marks_of(value: Int, i: Int) -> Int:
     return mark << (2 * i)
 
 
-def _fit_labels(y: MemberMatrix, classes: Int, name: String) raises -> _Labels:
+def _fit_labels(y: MemberMatrix, classes: Int, name: String, mut fit: MetaSearchFit) raises -> _Labels:
     """The labels of this fit: class codes 0 .. classes-1 (an integer label set), or the caller's numeric or TEXT
-    labels encoded by the encoder the fit runs (core/member_labels.mojo `member_labels_encode`, once per fit; the
-    fit encodes them again for the member: RESULT Care row). No y or no classes: none (the fit refuses in its
-    words)."""
+    labels ENCODED ONCE (core/member_labels.mojo `member_labels_encode`, over the host's cores) into `fit` for the
+    member fit (audit p3-e1c: the C fit encoded them twice, here and again in the member fit; the Python door
+    encodes once). No y or no classes: none (the fit refuses in its words)."""
     var out = _Labels()
     if classes > 0:
         out.count = classes
@@ -636,13 +739,14 @@ def _fit_labels(y: MemberMatrix, classes: Int, name: String) raises -> _Labels:
         out.one = 1 if classes > 1 else -1
         for i in range(classes):  # small-loop(the class codes, once per fit)
             out.words.append(String(i))
-            out.values.append(Float32(i))
+            out.values.append(Float32(Float64(i)))
+            out.value_kinds.append(SCORER_LABEL_NUMBER)
             out.marks |= _marks_of(i, i)
         return out^
     if classes != MEMBER_CLASSES_LABELS or not y.given():
         return out^
-    var codes = List[Int32]()
-    var labels = member_labels_encode(y, name, codes)
+    fit.labels.append(member_labels_encode(y, name, fit.codes))
+    ref labels = fit.labels[0]
     out.count = labels.count()
     if labels.is_text():
         out.kind = 2
@@ -655,13 +759,20 @@ def _fit_labels(y: MemberMatrix, classes: Int, name: String) raises -> _Labels:
                 text = String(from_utf8=bytes)
             _ = len(item)  # read through its address above: keep it alive past the copy
             out.words.append(schema_repr_text(text))
+            # `_label_values` (:5885-5897): a str label's float(label) when that converts (kind TEXT), else UNREAD
+            # (the side raises NumPy's words over its repr). Audit p3-e1c: a regression scorer over TEXT labels was
+            # refused in C (c_pending) where Python serves it
+            var parsed = schema_parse_float(text)
+            out.values.append(Float32(parsed.number) if parsed.ok else Float32(0.0))
+            out.value_kinds.append(SCORER_LABEL_TEXT if parsed.ok else SCORER_LABEL_UNREAD)
         return out^
     if labels.dtype == MEMBER_I64:
         out.kind = 1
         for i in range(out.count):  # small-loop(the classes, once per fit)
             var value = Int(bitcast[DType.int64](labels.words[i]))
             out.words.append(String(value))
-            out.values.append(Float32(value))
+            out.values.append(Float32(Float64(value)))  # float(label), then float32: Python's two roundings
+            out.value_kinds.append(SCORER_LABEL_NUMBER)
             out.marks |= _marks_of(value, i)
             if value == 1:
                 out.one = i
@@ -673,6 +784,7 @@ def _fit_labels(y: MemberMatrix, classes: Int, name: String) raises -> _Labels:
         var value = bitcast[DType.float64](labels.words[i])
         out.words.append("np.float64(" + schema_float_repr(value) + ")")
         out.values.append(Float32(value))
+        out.value_kinds.append(SCORER_LABEL_NUMBER)
         if value == 1.0:
             out.one = i
     return out^
@@ -746,6 +858,8 @@ def _scorers(e: SchemaEstimator, ne: SchemaEstimator, settings: _Settings, class
             out.needs &= ~MEMBER_CAN_PREDICT
         return out^
     if multi_y:
+        # a multi-output CLASSIFIER only (`multi_lab` :4388): a regressor's 2-D target is scored as the door scores
+        # it (audit p3-e1c: every 2-D y was refused here, a regressor's too, which Python serves)
         raise Error(_MULTI_OUTPUT_PENDING)
     var has_decision = _has_op(ne, MEMBER_OP_DECISION)
     out.all_missing = True
@@ -782,14 +896,13 @@ def _scorers(e: SchemaEstimator, ne: SchemaEstimator, settings: _Settings, class
         if not classifier and msel_scorer_cluster(row):
             pass  # a clusterer scored by a clustering scorer (:4639-4640)
         elif classifier and msel_scorer_regression(row):
-            # A REGRESSION SCORER ON A CLASSIFIER (:4641-4648): each fit label's value, two words each
-            if labels.kind == 2:
-                raise Error(_TEXT_REGRESSION_PENDING)
+            # A REGRESSION SCORER ON A CLASSIFIER (:4641-4648, `_label_values` :5873-5897): each fit label's value
+            # and its kind, two words each (a TEXT label: its float() value, or UNREAD)
             opts.lv_from = len(out.sels)
             opts.lv_n = labels.count
             for i in range(labels.count):  # small-loop(the fit labels' values, once per fit)
                 out.sels.append(bitcast[DType.int32](labels.values[i]))
-                out.sels.append(Int32(SCORER_LABEL_NUMBER))
+                out.sels.append(Int32(labels.value_kinds[i]))
         elif not classifier and msel_scorer_float_labels(row):
             pass  # a label scorer on a non-classifier (:4649-4655): each side checks its targets
         elif msel_scorer_regression(row) == classifier:
@@ -836,14 +949,22 @@ def _float_one(mut opts: MselScorerOptions, n_labels: Int, mut extra: List[Strin
     return SCORER_POSITIVE_ABSENT
 
 
+def _no_score_refusal(ne: SchemaEstimator) raises:
+    """`_no_score_refusal` (:5490-5501): scoring None on a class with no `score`, in scikit-learn's words, raised
+    BEFORE the candidates are drawn (`check_scoring` in the search's `_get_scorers`; the door calls it at :4285, before
+    `_search_prepare`). The estimator's repr is its class name with '()' (RESULT doubt: Python prints its full repr
+    with the non-default parameters)."""
+    if not _has_op(ne, MEMBER_OP_SCORE):
+        raise Error("TypeError: If no scoring is specified, the estimator passed should have a 'score' method. The "
+            + "estimator " + ne.name + "() does not.")
+
+
 def _own_score(ne: SchemaEstimator, classifier: Bool) raises -> Int:
     """`_no_score_refusal` (:5490-5501) then `_own_score` (:5457-5487): a class with no `score` is refused in
     scikit-learn's words; a nested search scores by its own scorer (its member's score); a classifier or an outlier
     detector by the accuracy of its predict, a regressor (an RFE over one) by its R^2; any other class by its
     member's score."""
-    if not _has_op(ne, MEMBER_OP_SCORE):
-        raise Error("TypeError: If no scoring is specified, the estimator passed should have a 'score' method. The "
-            + "estimator " + ne.name + "() does not.")
+    _no_score_refusal(ne)
     if ne.family == MEMBER_FAMILY_ENSEMBLE and (ne.kind == META_SEARCH_CLASSIFIER or ne.kind == META_SEARCH_REGRESSOR):
         return _OWN_MEMBER
     if classifier:
@@ -852,6 +973,10 @@ def _own_score(ne: SchemaEstimator, classifier: Bool) raises -> Int:
         return _OWN_R2
     if ne.role == SCHEMA_ESTIMATOR_OUTLIER_DETECTOR:
         return _OWN_ACCURACY
+    if ne.family == MEMBER_FAMILY_ENSEMBLE and (ne.kind == META_RFE_CLASSIFIER or ne.kind == META_RFE_REGRESSOR):
+        # an RFE over a regressor scores its estimator's R^2 on the kept columns (:5485-5486; audit p3-e1c: this
+        # case was missing, so a C search over an RFE without the score op was refused as _OWN_MEMBER)
+        return _OWN_R2
     return _OWN_MEMBER
 
 
@@ -885,10 +1010,10 @@ def _candidate_checks(ne: SchemaEstimator, keys: List[String], values: List[Sche
 
 def _candidate_nested(ne: SchemaEstimator, index: Int, keys: List[String], values: List[SchemaValue]) raises -> MetaNested:
     """One leaf candidate cloned from the base's schema estimator with its parameters (`msel_native_clone` +
-    `msel_native_set_params`): the set_params check (the construct stage), the staged NEW words of this library's
-    route (as `member_host_new_named` packs them), its family union and kind-exact mask (core/meta_admit.mojo
-    `meta_nested_of_plan`). Fit- or call-stage options and lent arrays are refused as for a nested handle."""
-    schema_check_on(ne, keys, values, SCHEMA_STAGE_CONSTRUCT, True)
+    `msel_native_set_params`; their set_params check, the construct stage, ran for every candidate before the
+    scorers: `meta_search_renew`), the staged NEW words of this library's route (as `member_host_new_named` packs
+    them), its family union and kind-exact mask (core/meta_admit.mojo `meta_nested_of_plan`). Fit- or call-stage
+    options and lent arrays are refused as for a nested handle."""
     var packed = schema_words_staged_on(ne, keys, values)
     if len(packed.fit_words) > 0 or packed.fit_flags != 0 or len(packed.call_words) > 0:
         raise Error(String(META_NESTED_OPTIONS) + ne.name)
@@ -964,29 +1089,105 @@ def _explicit_folds(record: MemberSchemaRecord, mut fold_train: List[List[Int32]
 # ------------------------------------------------------------ THE FIT'S ADMISSION
 
 
-def meta_search_renew(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows: Int, cols: Int) raises:
+def _host_folds(record: MemberSchemaRecord, candidates: List[_Candidate]) -> Bool:
+    """A drawn candidate names a `device` (its own, or a nested member's `<step>__device`: bindings/
+    msel_member_device_unpack.mojo `msel_params_name_device`, read over the door's candidates :4292-4297): the fold
+    rows stay on the host. Audit p3-e1c: this read every grid key (a RandomizedSearchCV's undrawn dicts too) and
+    missed `__device`."""
+    for c in range(len(candidates)):  # driver-loop: over the drawn candidates (their keys' names, once per fit)
+        for k in range(len(candidates[c].picks)):  # small-loop(the grid entries)
+            if candidates[c].picks[k] >= 0:
+                ref key = record.grid_keys[k]
+                if key == "device" or key.endswith("__device"):
+                    return True
+    return False
+
+
+def _fit_groups(fit_keys: List[String], fit_values: List[SchemaValue], spec: MselSplitSpec, rows: Int,
+                mut fit: MetaSearchFit) raises:
+    """THE FIT'S `groups` (audit p3-e1c: refused before; the Python fit takes them, bindings/msel_search_door.mojo
+    `msel_search_fit` args[2]): read only by a splitter that reads groups (Group*, LeaveOneGroupOut,
+    LeavePGroupsOut, GroupShuffleSplit: core/msel_split_spec_run.mojo `msel_spec_grouped`), as the door's split reads
+    them (bindings/msel_split_door.mojo:1220-1244; any other cv ignores them, as scikit-learn does). The C form is an
+    array of integer group ids (MOJOLEARN_VALUE_ARRAY): each id exactly as given, int64; a group id that is not a
+    whole number is refused in words (a C caller codes its group labels as integers; the member codes them in
+    sorted order, as the door's MselGroups does). Their count must be the fit's rows: MselGroups' words
+    (bindings/msel_common_door.mojo:607). Once per fit; one pass over the groups."""
+    var at = _at(fit_keys, String("groups"))
+    if at < 0 or fit_values[at].kind == SCHEMA_VALUE_NONE:
+        return
+    if spec.kind == MSEL_SPEC_NONE or not msel_spec_grouped(spec.kind):
+        return
+    ref given = fit_values[at].numbers
+    if len(given) != rows:
+        raise Error("groups has " + String(len(given)) + " labels for " + String(rows) + " samples")
+    fit.groups = List[Int64](capacity=len(given))
+    for i in range(len(given)):  # driver-loop: over the group ids (once per fit, one compare and one append each)
+        var v = given[i]
+        if not (v == v) or v > 9.0e15 or v < -9.0e15 or v != Float64(Int(v)):
+            raise Error("TypeError: mojolearn core C API: groups are integer group ids (MOJOLEARN_VALUE_ARRAY of "
+                + "whole numbers); group " + String(i) + " is " + schema_float_repr(v))
+        fit.groups.append(Int64(Int(v)))
+
+
+def meta_search_renew(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows: Int, cols: Int,
+                      fit_keys: List[String], fit_values: List[SchemaValue]) raises -> MetaSearchFit:
     """THE FIT'S ADMISSION (module note), called by the C owner once per fit of a search state, BEFORE the member fit
     (`meta_search_renews(entry.plan)`): `y` and `classes` as the caller gives them to the fit (class codes with
     their count, MEMBER_CLASSES_LABELS numeric or TEXT labels, or a regressor's targets), `rows` x `cols` X's shape
-    (the candidates' fit-stage checks). On success the entry holds a NEW state of the fit's plan (the previous state
-    freed, its plan store entry released), its record's words and mask follow; on a refusal nothing changed."""
+    (the candidates' fit-stage checks), the fit's keywords (`groups`). On success the entry holds a NEW state of the
+    fit's plan (the previous state freed, its plan store entry released), its record's words, mask and role follow,
+    and the answer hands the fit its encoded labels and groups (`MetaSearchFit`: the C owner's fit takes the codes,
+    so the labels are encoded ONCE per fit, as the Python door encodes them); on a refusal nothing changed but the
+    base's construction-time fit-stage checks, switched off (`_nested_checks_off`).
+
+    THE ORDER (audit p3-e1c: the Python fit's, bindings/msel_search_door.mojo `msel_search_fit` then
+    bindings/member_ensemble_boundary_door.mojo `_admit_search` :4116-4973): error_score and n_jobs
+    (`msel_unit_jobs`), the labels, the search's own fit-stage values (scoring's and cv's kinds, in the schema's
+    words, before this file reads them), scoring / refit / cv / error_score / return_train_score, scoring None on a
+    class with no score, the base, the sampler (seed, n_iter, random_state) and the candidates, a refit callback's
+    words, every candidate's set_params (never tolerated), the scorers, then each candidate's admission (tolerated as
+    a refusal row under a numeric error_score)."""
     ref record = entry[].record
     ref e = schema_estimator_ref(record.index)[]
+    _unit_jobs_first(e, record.keys, record.values)
+    var fit = MetaSearchFit()
+    var classifier = Int(entry[].plan.params[0]) == META_SEARCH_CLASSIFIER
+    var labels = _Labels()
+    if classifier:
+        labels = _fit_labels(y, classes, e.name, fit)
+    var stage_at = SchemaAt()
+    stage_at.input_y = y.given()
+    schema_check_at(e, record.keys, record.values, SCHEMA_STAGE_FIT, True, stage_at)
     _nested_checks_off(record)
     var base_value = _value(e, record.keys, record.values, "estimator")
-    var candidates = _grid_candidates(record)
-    var settings = _settings(e, record, len(candidates) > 0)
-    if base_value.kind != SCHEMA_VALUE_ESTIMATOR or len(record.nested_index) != 1:
+    var settings = _settings(e, record)
+    var has_base = base_value.kind == SCHEMA_VALUE_ESTIMATOR and len(record.nested_index) == 1
+    if has_base and len(settings.names) == 0 and not settings.refit_callback:
+        _no_score_refusal(schema_estimator_ref(record.nested_index[0])[])
+    if not has_base:
         raise Error(_estimator_words(e.name, base_value))
+    _sampler_settings(e, record, settings)
+    var candidates = _grid_candidates(record)
     if settings.randomized:
         candidates = _sampled(candidates^, settings.n_iter, settings.seed)
     if len(candidates) == 0:
         raise Error(MSEL_NO_FITS_WORDS)
+    if settings.refit_callback:
+        if settings.many:
+            for j in range(len(settings.names)):  # small-loop(the scorer names: the door's admission of each)
+                _scorer_known(settings.names[j])
+        raise Error(MSEL_REFIT_CALLBACK_WORDS)
     ref ne = schema_estimator_ref(record.nested_index[0])[]
     ref base_keys = record.nested_keys[0]
     ref base_values = record.nested_values[0]
     var meta_base = ne.family == MEMBER_FAMILY_ENSEMBLE
     var base_plan = MemberPlan()
+    # EVERY CANDIDATE'S set_params (`_search_prepare` :3090-3098, before the scorers): its keys checked against the
+    # base's class and its construct stage, in the door's words; never a refusal row (the door's clone raises them
+    # whatever error_score is). Audit p3-e1c: these ran inside the tolerated admission, after the scorers.
+    var cand_keys = List[List[String]](capacity=len(candidates))
+    var cand_values = List[List[SchemaValue]](capacity=len(candidates))
     if meta_base:
         # a nested META base: its clone is the current state's candidate (every candidate is the base: no grid)
         if len(record.grid_dicts) > 0:
@@ -996,13 +1197,18 @@ def meta_search_renew(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows
             raise Error(_estimator_words(e.name, base_value))
         base_plan = plans[0].copy()
         base_plan.classes = 0
-    var classifier = Int(entry[].plan.params[0]) == META_SEARCH_CLASSIFIER
+    else:
+        for c in range(len(candidates)):  # driver-loop: over the candidates (set_params, once each per fit)
+            var keys = List[String]()
+            var values = List[SchemaValue]()
+            _candidate_values(ne, record, candidates[c], base_keys, base_values, keys, values)
+            schema_check_on(ne, keys, values, SCHEMA_STAGE_CONSTRUCT, True)
+            cand_keys.append(keys^)
+            cand_values.append(values^)
     # where the fold rows live (the docstring of `_admit_search`): the search's own device, or a candidate naming one
-    for k in range(len(record.grid_keys)):  # small-loop(the grid entries' keys)
-        if record.grid_keys[k] == "device":
-            settings.host_folds = True
-    var labels = _fit_labels(y, classes, e.name) if classifier else _Labels()
-    var multi_y = y.given() and y.cols > 1
+    if _host_folds(record, candidates):
+        settings.host_folds = True
+    var multi_y = classifier and y.given() and y.cols > 1
     var scoring = _scorers(e, ne, settings, classifier, labels, multi_y)
     var folds = settings.folds
     var fold_train = List[List[Int32]]()
@@ -1013,6 +1219,7 @@ def meta_search_renew(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows
         folds = len(fold_test)
     elif settings.splitter != 0:
         spec = split_spec_of_handle(settings.splitter)  # its route is this column's (N-SPLIT sets it)
+        _fit_groups(fit_keys, fit_values, spec, rows, fit)
     # THE CANDIDATES (:4902-4973), in candidate order; a refused one under a numeric error_score is a refusal row
     var n_labels = labels.count if classifier else 0
     var nested = List[MetaNested]()
@@ -1032,12 +1239,9 @@ def meta_search_renew(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows
                     clone.name = ne.name.copy()
                     nested.append(clone^)
                 else:
-                    var keys = List[String]()
-                    var values = List[SchemaValue]()
-                    _candidate_values(record, candidates[c], base_keys, base_values, keys, values)
-                    _candidate_checks(ne, keys, values, rows, cols, classes if classes > 0 else labels.count,
-                                      y.given())
-                    nested.append(_candidate_nested(ne, record.nested_index[0], keys, values))
+                    _candidate_checks(ne, cand_keys[c], cand_values[c], rows, cols,
+                                      classes if classes > 0 else labels.count, y.given())
+                    nested.append(_candidate_nested(ne, record.nested_index[0], cand_keys[c], cand_values[c]))
                 admitted = meta_nested_serves(nested[len(nested) - 1], scoring.needs, classifier)
                 if not admitted:
                     words = _member_refusal(ne, nested[len(nested) - 1].mask, scoring.needs, classifier)
@@ -1102,6 +1306,10 @@ def meta_search_renew(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows
         for u in range(len(slots)):  # small-loop(the slots' clones not adopted yet)
             meta_nested_release(slots[u])
         raise error^
+    # A SEARCH'S TYPE IS ITS BASE'S (scikit-learn's BaseSearchCV `_estimator_type` delegates to the estimator; audit
+    # p3-e1c: the schema's static role is a placeholder, "regressor" for both classes): the record says the base's
+    record.role = ne.role
+    return fit^
 
 
 def _renew_with(entry: MemberStatePtr, mut slots: List[MetaNested], scoring: _Scoring, settings: _Settings,
@@ -1142,11 +1350,17 @@ def _renew_with(entry: MemberStatePtr, mut slots: List[MetaNested], scoring: _Sc
         if len(scoring.codes) > 0:
             var kernels = List[EntryRef](capacity=len(slots))
             var kernel_ok = List[UInt8](capacity=len(slots))
-            for c in range(len(slots)):  # small-loop(the candidates: this column's r2 kernel each)
+            for c in range(len(slots)):  # small-loop(the candidates: the r2 kernel of each one's route)
+                # the image the door picks PER CANDIDATE (:5333-5354): the CPU image for a host route (a candidate
+                # with device='cpu' on a GPU column included; audit p3-e1c: this took the column's kernel for every
+                # candidate), else this column's device image; the CPU column has no device image to name
                 comptime if MEMBER_ROUTE_COLUMN_HOST:
                     kernels.append(EntryRef(metrics_r2_host_v1, 0))
                 else:
-                    kernels.append(EntryRef(metrics_r2_device_v1, 0))
+                    if slots[c].plan.route.device == DEVICE_CPU:
+                        kernels.append(EntryRef(metrics_r2_host_v1, 0))
+                    else:
+                        kernels.append(EntryRef(metrics_r2_device_v1, 0))
                 kernel_ok.append(UInt8(1))
             meta_plan_metric_kernels(handle, kernels^, kernel_ok^, scoring.own_row)
         var call = MemberCall(plan.route)
@@ -1301,6 +1515,8 @@ def meta_search_attribute(entry: MemberStatePtr, name: String) raises -> List[Re
     if name == "multimetric_":
         out.append(_i64_array(String("multimetric_"), [1 if many else 0], 0))
         return out^
+    if name == "best_estimator_":
+        return _best_estimator(entry, e, fitted)
     var has_best = fitted.refitted() or not many
     if name == "best_index_" or name == "best_score_" or name == "best_params_":
         if not has_best:
@@ -1326,8 +1542,8 @@ def meta_search_attribute(entry: MemberStatePtr, name: String) raises -> List[Re
         return out^
     if name != "cv_results_":
         raise Error("AttributeError: mojolearn core C API: " + e.name + " has no result attribute "
-            + schema_repr_text(name) + " (cv_results_, best_params_, best_index_, best_score_, n_splits_, "
-            + "multimetric_)")
+            + schema_repr_text(name) + " (cv_results_, best_params_, best_index_, best_score_, best_estimator_, "
+            + "n_splits_, multimetric_)")
     var candidates = _drawn(entry, e, fitted)
     var m = fitted.m()
     var folds = fitted.folds()
@@ -1381,6 +1597,99 @@ def meta_search_attribute(entry: MemberStatePtr, name: String) raises -> List[Re
     return out^
 
 
+def _refitted_state(entry: MemberStatePtr) raises -> Int:
+    """The member state word of the search's refitted best (its EXPORT of META_BLOCK_NESTED: one int64 word, as the
+    PACK reads it through `_export_i64`, :6228-6230)."""
+    var call = MemberCall(entry[].plan.route, entry[].state)
+    call.block = META_BLOCK_NESTED
+    _ = member_call(entry[].plan.member, MEMBER_OP_EXPORT, call)
+    if call.dst.rows * call.dst.cols != 1 or call.dst.dtype != MEMBER_I64 or call.dst.data == 0:
+        raise Error("RuntimeError: mojolearn: the search member state does not match its best estimator")
+    var word = Int(_I64P(unsafe_from_address=call.dst.data)[0])
+    if word == 0:
+        raise Error("RuntimeError: mojolearn: the search member state holds no refitted best")
+    return word
+
+
+def _copy_fitted(src: MemberPlan, src_state: Int, dst: MemberPlan, dst_state: Int) raises:
+    """THE FITTED STATE COPIED (the save / restore walk of capi/mojolearn_core.h `mojolearn_member_export` /
+    `_import`, in core): every block of `src_state` exported by index and imported by its name into `dst_state`, the
+    last with MEMBER_IMPORT_DONE and the fit's class count. Once per best_estimator_ read; one copy of the fitted
+    blocks (the member's IMPORT copies them in)."""
+    var probe = MemberCall(src.route, src_state)
+    probe.block = 0
+    probe.flags = MEMBER_BLOCK_BY_INDEX
+    _ = member_call(src.member, MEMBER_OP_EXPORT, probe)
+    var count = probe.out_cols
+    if count < 1:
+        raise Error("RuntimeError: mojolearn: the search's refitted best exports no fitted block")
+    for i in range(count):  # driver-loop: over the refitted best's fitted blocks (once per read)
+        var out = MemberCall(src.route, src_state)
+        out.block = i
+        out.flags = MEMBER_BLOCK_BY_INDEX
+        _ = member_call(src.member, MEMBER_OP_EXPORT, out)
+        var view = out.dst
+        if view.stride != view.cols or view.offset != 0:
+            raise Error("RuntimeError: mojolearn core C API: block " + String(i) + " of the refitted best is not a "
+                + "dense row-major view (stride " + String(view.stride) + ")")
+        var into = MemberCall(dst.route, dst_state)
+        into.block = out.block  # the block's name, as the walk answers it
+        into.flags = MEMBER_IMPORT_DONE if i == count - 1 else 0
+        into.classes = src.classes
+        into.x = MemberMatrix(view.data, view.rows, view.cols, view.dtype)
+        _ = member_call(dst.member, MEMBER_OP_IMPORT, into)
+
+
+def _best_estimator(entry: MemberStatePtr, e: SchemaEstimator, fitted: _Fitted) raises -> List[ResultArray]:
+    """best_estimator_ AS A STATE HANDLE (audit p3-e1c: c_pending before; the Python PACK's `best_estimator_`,
+    :6326-6336, is the best candidate's clone holding the refit state): a NEW C state of the base's class made by
+    name with the best candidate's parameters (core/member_host_door.mojo `member_host_new_named`, the one
+    construction every C state takes), the search's refitted member's fitted blocks copied into it
+    (`_copy_fitted`), the fit's labels kept with it (a classifier fitted on labels predicts labels), minted in the
+    state table. The RESULT holds `best_estimator_` (int64: the handle) and `family` (int64: its family, for
+    mojolearn_member_* calls). The caller OWNS the state: free it with mojolearn_member_free(family, handle); it is
+    independent of the search (a later fit or free of the search does not touch it). Each read makes a new state:
+    read it once and keep the handle. Refused in words: refit=False (Python's AttributeError, the attribute does not
+    exist) and a META base (`_META_BEST_PENDING`). Once per read; one copy of the fitted blocks."""
+    if not fitted.refitted():
+        raise Error("AttributeError: '" + e.name + "' object has no attribute 'best_estimator_'")
+    ref record = entry[].record
+    if len(record.nested_index) != 1:
+        raise Error("RuntimeError: mojolearn: the search member state does not match its best estimator")
+    ref ne = schema_estimator_ref(record.nested_index[0])[]
+    if ne.family == MEMBER_FAMILY_ENSEMBLE:
+        raise Error(_META_BEST_PENDING)
+    var plans = meta_state_plans(entry[].state)
+    if len(plans) != 1:
+        raise Error("RuntimeError: mojolearn: the search member state does not match its best estimator")
+    var source = _refitted_state(entry)
+    var candidates = _drawn(entry, e, fitted)
+    var keys = List[String]()
+    var values = List[SchemaValue]()
+    _candidate_values(ne, record, candidates[fitted.best()], record.nested_keys[0], record.nested_values[0], keys,
+                      values)
+    var made = member_host_new_named(record.nested_index[0], keys, values)
+    var handle = 0
+    try:
+        _copy_fitted(plans[0], source, made.plan, made.state)
+        if len(record.labels) > 0:
+            made.record.keep_labels(record.labels[0].copy())
+        var kept = MemberSchemaRecord()
+        swap(kept, made.record)
+        handle = member_state_mint(made.plan.copy(), made.state, kept^)
+    except error:
+        var free = MemberCall(made.plan.route, made.state)
+        try:
+            _ = member_call(made.plan.member, MEMBER_OP_FREE, free)
+        except:
+            pass  # best effort: the first refusal is raised
+        raise error^
+    var out = List[ResultArray]()
+    out.append(_i64_array(String("best_estimator_"), [handle], 0))
+    out.append(_i64_array(String("family"), [ne.family], 0))
+    return out^
+
+
 def _sorted_keys(record: MemberSchemaRecord, candidates: List[_Candidate]) -> List[String]:
     """The keys of every candidate, one of each, sorted (Python's `sorted(set(chain.from_iterable(candidates)))`)."""
     var keys = List[String]()
@@ -1410,13 +1719,15 @@ def _pick(record: MemberSchemaRecord, c: _Candidate, key: String) -> Int:
 
 
 def meta_search_notices(entry: MemberStatePtr) raises -> MemberNoticeTexts:
-    """The warnings of a fitted search in its PACK's order (`_search_pack` :6353-6389): each unit's notices (a
-    failed score: scikit-learn's "Scoring failed ..." UserWarning with the failure's own words, `msel_score_failed_
-    words`; every other notice its core text, core/member_notice_text.mojo), then the FitFailedWarning when some
-    fits failed under a numeric error_score (`msel_some_fits_failed_words`, category RuntimeWarning: its base
-    class), then one UserWarning per scorer table whose means hold a non-finite value. Handed over once (the state's
-    notices and failures are taken, as the PACK takes them). This replaces `member_notices_render` for a search state
-    (RESULT WIRING LINES)."""
+    """The warnings of a fitted search in its fit's order: RandomizedSearchCV's sampler warning (raised at the
+    admission: `_sampler_warning`), then the PACK's (`_search_pack` :6353-6389): each unit's notices (a failed score:
+    scikit-learn's "Scoring failed ..." UserWarning with the failure's own words, `msel_score_failed_words`; every
+    other notice its core text, core/member_notice_text.mojo), then the FitFailedWarning when some fits failed under
+    a numeric error_score (`msel_some_fits_failed_words`, category RuntimeWarning: its base class), then one
+    UserWarning per scorer table whose means hold a non-finite value. READ, not handed over (audit p3-e1c: they were
+    taken at the first read, so the C protocol's second call, `mojolearn_estimator_notice` index i after index -1's
+    count, found none), as `member_notices_render` reads every other state's: they stay until the next fit makes a
+    new state. This replaces `member_notices_render` for a search state (RESULT WIRING LINES)."""
     ref record = entry[].record
     ref e = schema_estimator_ref(record.index)[]
     var settings = _Settings()
@@ -1427,11 +1738,13 @@ def meta_search_notices(entry: MemberStatePtr) raises -> MemberNoticeTexts:
         settings.error_fixed = schema_float_fixed(error_score.number, 6)
     var owners = List[Int]()
     var notices = List[List[Float64]]()
-    meta_state_notices(entry[].state, owners, notices)
+    meta_state_notices_read(entry[].state, owners, notices)
     var fit_failed = List[String]()
     var score_failed = List[String]()
-    meta_state_search_failures(entry[].state, fit_failed, score_failed)
+    meta_state_search_failures_read(entry[].state, fit_failed, score_failed)
     var found = MemberNoticeTexts()
+    var fitted = _fitted(entry)
+    _sampler_warning(found, e, record, fitted)
     for i in range(len(notices)):  # driver-loop: over the units' notices (a few warnings each)
         var plain = List[Float64]()
         var count = len(notices[i]) // MEMBER_NOTICE_WORDS
@@ -1447,11 +1760,26 @@ def meta_search_notices(entry: MemberStatePtr) raises -> MemberNoticeTexts:
             var shown = settings.error_fixed.copy() if settings.many else settings.error_shown.copy()
             found.add(MEMBER_NOTICE_CATEGORY_USER, msel_score_failed_words(shown, details))
         _plain_into(found, plain)
-    var fitted = _fitted(entry)
     if len(fit_failed) > 0:
         found.add(MEMBER_NOTICE_CATEGORY_RUNTIME, msel_some_fits_failed_words(fitted.m() * fitted.folds(), fit_failed, settings.error_shown))
     _nonfinite_into(found, fitted)
     return found^
+
+
+def _sampler_warning(mut found: MemberNoticeTexts, e: SchemaEstimator, record: MemberSchemaRecord, fitted: _Fitted):
+    """RandomizedSearchCV's UserWarning when the grid has fewer combinations than n_iter (bindings/
+    msel_candidates_door.mojo `msel_sampler_list` :133-137, raised at the admission, so before every fit notice):
+    "The total space of parameters <N> is smaller than n_iter=<n_iter>. Running <N> iterations. For exhaustive
+    searches, use GridSearchCV." The fit drew min(n_iter, N) = m candidates (META_BLOCK_SEARCH word 3), so the
+    warning was due exactly when m < n_iter (then N = m). Audit p3-e1c: the C path was silent here (c_pending 6)."""
+    if e.name != "RandomizedSearchCV":
+        return
+    var n_iter = _value(e, record.keys, record.values, "n_iter")
+    var m = fitted.m()
+    if m < Int(n_iter.integer):
+        found.add(MEMBER_NOTICE_CATEGORY_USER, "The total space of parameters " + String(m) + " is smaller than n_iter="
+            + _python_str(n_iter) + ". Running " + String(m) + " iterations. For exhaustive searches, use "
+            + "GridSearchCV.")
 
 
 def _plain_into(mut found: MemberNoticeTexts, mut plain: List[Float64]) raises:
