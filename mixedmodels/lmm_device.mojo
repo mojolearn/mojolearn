@@ -9,7 +9,8 @@ q (q + 1) / 2 words) uploaded, the factor L (one thread), the leaves (one thread
 the tree levels (one launch each), the finish (one thread: the p x p Cholesky, beta, RSS, the objective); the driver
 reads the three result words. The Nelder-Mead decisions (mixedmodels/nm.mojo) are the driver loop of both columns:
 they read one objective word per evaluation and write the next trial point, on the host. AFTER THE OPTIMIZER: the
-best point once more, the covariances (one thread), the BLUPs (one thread per group), the fitted values (one thread
+best point once more, the covariances (one thread; the fixed effects' from the observed information: its leaves, the
+tree, one thread), the BLUPs (one thread per group), the fitted values (one thread
 per row), one download. The group layout is admission (mixedmodels/gee_device.mojo's note).
 """
 from max.gpu.host import DeviceBuffer, DeviceContext
@@ -24,6 +25,7 @@ from mixedmodels.device_common import (
 from mixedmodels.lmm_words import (
     I32W, lmm_stat_width, lmm_eval_width, lmm_work_width, mmw_theta_lower, lmm_suff_body_w, lmm_leaf_w,
     lmm_finish_w, lmm_cov_w, lmm_blup_w, mm_fitted_row_w, LMM_EV_F, LMM_EV_RSS, LMM_EV_LEN,
+    lmm_hess_width, lmm_hess_work_width, lmm_hess_finish_width, lmm_hess_leaf_w, lmm_hess_cov_w,
 )
 from mixedmodels.lmm import LmmFit, lmm_singular_text, lmm_info_singular_text
 from mixedmodels.nm import MmNelderMead
@@ -58,12 +60,28 @@ def lmm_finish_kernel(parts: WP, p: Int32, n: Int32, reml: Int32, work: WP, beta
     lmm_finish_w(parts, Int(p), Int(n), reml != 0, work, beta, ev)
 
 
-def lmm_cov_kernel(parts: WP, p: Int32, q: Int32, lw: WP, ev: WP, n: Int32, reml: Int32, work: WP, cov_fe: WP,
+def lmm_cov_kernel(parts: WP, p: Int32, q: Int32, lw: WP, ev: WP, n: Int32, reml: Int32, work: WP, xinv: WP,
                    cov_re: WP, scale: WP, flag: WP):
     if mmw_gid() != 0:
         return
-    var ok = lmm_cov_w(parts, Int(p), Int(q), lw, ev[LMM_EV_RSS], Int(n), reml != 0, work, cov_fe, cov_re, scale)
+    var ok = lmm_cov_w(parts, Int(p), Int(q), lw, ev[LMM_EV_RSS], Int(n), reml != 0, work, xinv, cov_re, scale)
     flag[0] = D64_ZERO if ok else D64_ONE
+
+
+def lmm_hess_leaf_kernel(g_count: Int32, st: WP, p: Int32, q: Int32, lw: WP, beta: WP, xinv: WP, reml: Int32,
+                         ws: WP, parts: WP, leaves: Int32):
+    var leaf = mmw_gid()
+    if leaf >= Int(leaves):
+        return
+    lmm_hess_leaf_w(leaf, Int(g_count), st, Int(p), Int(q), lw, beta, xinv, reml != 0, ws, parts)
+
+
+def lmm_hess_cov_kernel(hp: WP, xvx: WP, xinv: WP, ev: WP, n: Int32, p: Int32, q: Int32, reml: Int32, work: WP,
+                        cov_fe: WP, flag: WP):
+    if mmw_gid() != 0:
+        return
+    if not lmm_hess_cov_w(hp, xvx, xinv, ev[LMM_EV_RSS], Int(n), Int(p), Int(q), reml != 0, work, cov_fe):
+        flag[0] = D64_ONE
 
 
 def lmm_blup_kernel(st: WP, p: Int32, q: Int32, lw: WP, beta: WP, ws: WP, dst: WP, groups: Int32):
@@ -163,6 +181,14 @@ def lmm_fit_device(y: F64P, x: F64P, z: F64P, codes: I32P, n: Int, p: Int, q: In
     lmm_eval_device(ctx, b, theta, g_count, n, p, q, reml, ev)
     var fit = LmmFit()
     var d_cov_fe = mmw_zeros(ctx, p * p)
+    # statsmodels' bse_fe (lane oracle-2): (X'V^-1X)^-1 from the covariance step, then the observed information's
+    # leaves (one thread each), the fixed tree and its finishing thread (mixedmodels/lmm_words.mojo, the note above
+    # lmm_re_count)
+    var leaves = mm_leaf_count(g_count)
+    var d_xinv = mmw_zeros(ctx, p * p)
+    var d_hparts = mmw_zeros(ctx, leaves * lmm_hess_width(p, q))
+    var d_hws = mmw_zeros(ctx, leaves * lmm_hess_work_width(p, q))
+    var d_hwork = mmw_zeros(ctx, lmm_hess_finish_width(p, q))
     var d_cov_re = mmw_zeros(ctx, q * q)
     var d_scale = mmw_zeros(ctx, 1)
     var d_flag = mmw_zeros(ctx, 1)
@@ -171,8 +197,17 @@ def lmm_fit_device(y: F64P, x: F64P, z: F64P, codes: I32P, n: Int, p: Int, q: In
     var d_resid = mmw_zeros(ctx, n)
     ctx.enqueue_function[lmm_cov_kernel](b.parts.unsafe_ptr(), Int32(p), Int32(q), b.lw.unsafe_ptr(),
                                          b.ev.unsafe_ptr(), Int32(n), Int32(1 if reml else 0), b.work.unsafe_ptr(),
-                                         d_cov_fe.unsafe_ptr(), d_cov_re.unsafe_ptr(), d_scale.unsafe_ptr(),
+                                         d_xinv.unsafe_ptr(), d_cov_re.unsafe_ptr(), d_scale.unsafe_ptr(),
                                          d_flag.unsafe_ptr(), grid_dim=1, block_dim=1)
+    ctx.enqueue_function[lmm_hess_leaf_kernel](Int32(g_count), b.st.unsafe_ptr(), Int32(p), Int32(q),
+                                               b.lw.unsafe_ptr(), b.beta.unsafe_ptr(), d_xinv.unsafe_ptr(),
+                                               Int32(1 if reml else 0), d_hws.unsafe_ptr(), d_hparts.unsafe_ptr(),
+                                               Int32(leaves), grid_dim=mmw_grid(leaves), block_dim=MMW_TPB)
+    mmw_tree_device(ctx, d_hparts, lmm_hess_width(p, q), leaves)
+    ctx.enqueue_function[lmm_hess_cov_kernel](d_hparts.unsafe_ptr(), b.parts.unsafe_ptr(), d_xinv.unsafe_ptr(),
+                                              b.ev.unsafe_ptr(), Int32(n), Int32(p), Int32(q),
+                                              Int32(1 if reml else 0), d_hwork.unsafe_ptr(), d_cov_fe.unsafe_ptr(),
+                                              d_flag.unsafe_ptr(), grid_dim=1, block_dim=1)
     ctx.enqueue_function[lmm_blup_kernel](b.st.unsafe_ptr(), Int32(p), Int32(q), b.lw.unsafe_ptr(),
                                           b.beta.unsafe_ptr(), b.ws.unsafe_ptr(), d_blups.unsafe_ptr(),
                                           Int32(g_count), grid_dim=mmw_grid(g_count), block_dim=MMW_TPB)
@@ -217,6 +252,10 @@ def lmm_fit_device(y: F64P, x: F64P, z: F64P, codes: I32P, n: Int, p: Int, q: In
     _ = d_z^
     _ = b^
     _ = d_cov_fe^
+    _ = d_xinv^
+    _ = d_hparts^
+    _ = d_hws^
+    _ = d_hwork^
     _ = d_cov_re^
     _ = d_scale^
     _ = d_flag^
