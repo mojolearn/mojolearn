@@ -540,14 +540,17 @@ def _family_words(names: List[String], values: List[SchemaValue]) raises -> List
     w[NW_N_THETA] = Float64(len(theta))
     for i in range(min(len(theta), _THETA_KEPT)):  # small-loop(the structural parameters)
         w[NW_THETA + i] = theta[i]
-    # eta: which parameters carry one, in OMEGA's order
-    for i in range(MKMAX):  # small-loop(the parameter slots)
-        w[NW_ETA_OF + i] = -1.0
+    # eta: which parameters carry one, in OMEGA's order. `eta_of` holds every structural parameter (k may exceed the
+    # MKMAX word slots: a three-compartment oral model with ALAG1 and F1 has 9, which nlme_request refuses by its count
+    # before reading a slot); only the first MKMAX reach the words (audit p3-n-nlme: the slots were written past
+    # NW_ETA_OF + MKMAX into NW_ETA_KIND and NW_THETA, and a 9th parameter named in eta read NW_ETA_KIND's word and
+    # was refused as "named twice")
+    var eta_of = List[Int](length=max(k, MKMAX), fill=-1)
     var eta = _value(names, values, "eta")
     var q = 0
     if eta.kind == SCHEMA_VALUE_NONE:
         for i in range(k):  # small-loop(the structural parameters)
-            w[NW_ETA_OF + i] = Float64(i)
+            eta_of[i] = i
         q = k
     else:
         var items = List[String]()
@@ -564,9 +567,11 @@ def _family_words(names: List[String], values: List[SchemaValue]) raises -> List
             raise Error("TypeError: each eta name must be a string")
         for a in range(q):  # small-loop(the etas)
             var pk = _index_of(pnames, items[a].lower(), "eta")
-            if w[NW_ETA_OF + pk] >= 0.0:
+            if eta_of[pk] >= 0:
                 raise Error("ValueError: eta names " + pnames[pk] + " twice")
-            w[NW_ETA_OF + pk] = Float64(a)
+            eta_of[pk] = a
+    for i in range(MKMAX):  # small-loop(the parameter slots)
+        w[NW_ETA_OF + i] = Float64(eta_of[i])
     w[NW_Q] = Float64(q)
     var em = _value(names, values, "eta_model")
     var kinds = List[Int](length=q, fill=ETA_EXPONENTIAL)
@@ -590,8 +595,8 @@ def _family_words(names: List[String], values: List[SchemaValue]) raises -> List
             raise Error("TypeError: each eta_model must be a string")
         for a in range(q):  # small-loop(the etas)
             kinds[a] = _eta_kind(items[a].lower())
-    for i in range(k):  # small-loop(the structural parameters)
-        var a = Int(w[NW_ETA_OF + i])
+    for i in range(min(k, MKMAX)):  # small-loop(the structural parameters' slots)
+        var a = eta_of[i]
         w[NW_ETA_KIND + i] = Float64(kinds[a]) if a >= 0 else 0.0
     # OMEGA: q variances (diagonal) or a q x q matrix (full block)
     var omega = _floats(_value(names, values, "omega"), "omega", ndim, cols)
@@ -671,8 +676,9 @@ def _family_words(names: List[String], values: List[SchemaValue]) raises -> List
 def _saem_words(names: List[String], values: List[SchemaValue], mut w: List[Float64]) raises:
     """`saem_settings` (bindings/nlme_saem_unpack.mojo:52-89): SAEM's values, read only with method='saem'."""
     var at = NW_SAEM
-    var n_exploratory = _exact_int(_value(names, values, "n_exploratory"), "n_exploratory")
+    # the door's order (bindings/nlme_saem_unpack.mojo:55-56): n_burn is read (and refused) before n_exploratory
     w[at] = Float64(_exact_int(_value(names, values, "n_burn"), "n_burn"))
+    var n_exploratory = _exact_int(_value(names, values, "n_exploratory"), "n_exploratory")
     w[at + 1] = Float64(n_exploratory)
     w[at + 2] = Float64(_exact_int(_value(names, values, "n_smoothing"), "n_smoothing"))
     w[at + 3] = _number(_value(names, values, "exploratory_alpha"), "exploratory_alpha")
