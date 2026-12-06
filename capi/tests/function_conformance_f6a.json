@@ -82,6 +82,17 @@
     {"function": "resample.resample", "fixture": "bindings/resample_rows_operation_pyapi_pack.mojo:28-30 (stratify refused by name)",
      "values": [{"key": "stratify", "kind": "numbers", "tuple": [0.0, 1.0, 0.0]}],
      "arrays": [{"key": "arrays", "dtype": "F64", "rows": 3, "cols": 0, "data": [1.0, 2.0, 3.0]}],
-     "refusal": "mojolearn resample: stratify= is refused by name (resample/NOT_IMPLEMENTED.tsv): scikit-learn's per-class allocation (_approximate_mode) breaks ties with its RNG stream"}
+     "refusal": "mojolearn resample: stratify= is refused by name (resample/NOT_IMPLEMENTED.tsv): scikit-learn's per-class allocation (_approximate_mode) breaks ties with its RNG stream"},
+    {"function": "resample.resample", "fixture": "audit p3-f6a (the array list, N6'): bindings/resample_rows_operation_pyapi_pack.mojo:58-77 with n = 1, replace=False, n_samples None: the one row drawn is row 0 of every array, its bytes as given in its own dtype (an int32 array comes back int32, a float64 one float64; the lane cast every array to float64)",
+     "values": [{"key": "replace", "kind": "bool", "number": 0.0}],
+     "arrays": [{"key": "arrays", "dtype": "I32", "rows": 1, "cols": 0, "data": [7]}, {"key": "arrays", "dtype": "F64", "rows": 1, "cols": 0, "data": [2.5]}],
+     "expect": [{"name": "arrays_resampled_0", "values": [7], "tolerance": 0}, {"name": "arrays_resampled_1", "values": [2.5], "tolerance": 0}]},
+    {"function": "resample.resample", "fixture": "bindings/resample_rows_operation_pyapi_pack.mojo:51-53 (every array's rows compared, Python's list of lengths printed)",
+     "arrays": [{"key": "arrays", "dtype": "F64", "rows": 3, "cols": 0, "data": [1.0, 2.0, 3.0]}, {"key": "arrays", "dtype": "F64", "rows": 2, "cols": 0, "data": [1.0, 2.0]}],
+     "refusal": "mojolearn resample: Found input variables with inconsistent numbers of samples: [3, 2]"},
+    {"function": "resample.bootstrap", "fixture": "bindings/linalg_ops_resample_door.mojo:248-250 (the unpaired arm's statistic by name; data=(x, y), paired=False)",
+     "values": [{"key": "statistic", "kind": "str", "text": "mean"}, {"key": "paired", "kind": "bool", "number": 0.0}],
+     "arrays": [{"key": "data", "dtype": "F64", "rows": 3, "cols": 0, "data": [1.0, 2.0, 3.0]}, {"key": "data", "dtype": "F64", "rows": 2, "cols": 0, "data": [4.0, 5.0]}],
+     "refusal": "mojolearn bootstrap(paired=False): statistic 'mean' is refused by name: the unpaired bootstrap's two-sample statistic is 'diff_means' (a one-sample statistic has no pairing; pearson needs pairs)"}
   ]
 }

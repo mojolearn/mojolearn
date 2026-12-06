@@ -1,7 +1,7 @@
 {
   "module": "resample",
   "source": "lane P3-F6a FN-CONFCAUSAL (2026-12-06), docs/plans/C_LIBRARY_PASS3_SPEC.md section 4 and row F6a of 7.1: the five functions of mojolearn.resample (bindings/mojolearn/resample.py __all__) through the generic C function call. Every row is SERVED by the typed entry resample/fn_entry.mojo (the door's choice of operation and its PACK, bindings/linalg_ops_resample_door.mojo, moved into core), which calls the column's resample table: resample/host/resample_native.mojo on the CPU column, resample/resample_native.mojo on a GPU column (core/function_rows_f6a.mojo). BootstrapResult, PermutationTestResult and MonteCarloResult (the CU rows) are the RESULT handles of bootstrap, permutation_test and monte_carlo_integrate (result_object), their fields the Python attributes; ConfidenceInterval is the two-element field confidence_interval (low, high). STATISTICS, METHODS, ALTERNATIVES and INTEGRANDS (the CONST rows) are in core/schema/constants/constants.json.",
-  "note": "Samples are float32 (cast once by the core, as the door's `_rs_typed(..., '<f4')`); resample's array float64 (its rows are gathered whole: a caller's float32 / int32 dst receives them converted once, exact). The refusal texts are the door's (bindings/linalg_ops_resample_door.mojo, bindings/resample_rows_operation_pyapi_pack.mojo) or the table's own. The unpaired bootstrap's data=(x, y) has no C form: p3-f6a-RESULT.md OWED 3.",
+  "note": "Samples are float32 (cast once by the core, as the door's `_rs_typed(..., '<f4')`); resample's arrays are taken as given and their bytes moved (each output in its array's dtype and rank, as Python's). bootstrap's data and resample's arrays are ARRAY LISTS (audit-p3-f6a-RESULT.md N6', the one list form with audit-p3-f8's R2-F8e'): GEN and the call read the keys list / same_rows / min_items / per_item / as_item once N6' is applied. The refusal texts are the door's (bindings/linalg_ops_resample_door.mojo, bindings/resample_rows_operation_pyapi_pack.mojo) or the table's own.",
   "functions": [
     {
       "name": "bootstrap",
@@ -11,11 +11,12 @@
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.resample.functions.v1", "operation": 0, "host": "resample/fn_entry.mojo resample_fn_entry_v1", "layout": "descriptor", "addresses": 13, "ints": 29, "floats": 2},
       "result_object": true,
-      "dims": {"n": {"int": 0}, "d": {"int": 1}, "r": null, "two": null},
+      "dims": {"n": null, "d": null, "r": null, "two": null},
       "dim_params": {"r": {"int": 5, "fallback": null}, "two": {"int": 24, "fallback": null}},
       "fixed": [{"int": 24, "value": 2}],
+      "texts": [{"param": "statistic", "address": 12, "length": {"int": 28}}],
       "arrays": [
-        {"name": "data", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n] or [n,d]", "pack": {"address": 0}, "shape_text": "mojolearn bootstrap: data must be 1-D or 2-D, got {got}-D", "doc": "The sample, (n,) or (n, 2) (paired rows). Its finiteness is the table's refusal, as in Python."}
+        {"name": "data", "role": "data", "list": true, "same_rows": false, "min_items": 1, "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n] or [n,d]", "pack": {"address": 0}, "shape_text": "mojolearn bootstrap: data must be 1-D or 2-D, got {got}-D", "doc": "THE ARRAY LIST (audit-p3-f6a-RESULT.md N6'): the key once per array. One array is the sample, (n,) or (n, 2) (paired rows); two with paired=False are the unpaired samples (x, y) (Python's data=(x, y)), each 1-D, their lengths free. Finiteness is the table's refusal, as in Python."}
       ],
       "params": [
         {"name": "statistic", "type": "union", "default": "mean", "pack": {"int": 4}, "forms": [{"accept": "spelling", "spellings": {"mean": 0, "std": 1, "quantile": 2, "pearson": 3, "diff_means": 4, "trimmed_mean": 5}, "enum_text": "mojolearn bootstrap: statistic must be one of ['diff_means', 'mean', 'pearson', 'quantile', 'std', 'trimmed_mean'], got {repr}"}, {"accept": "int"}], "kind_texts": ["", "TypeError: mojolearn bootstrap: statistic must be a name or its code", "TypeError: mojolearn bootstrap: statistic must be a name or its code", "", "TypeError: mojolearn bootstrap: statistic must be a name or its code", "TypeError: mojolearn bootstrap: statistic must be a name or its code", "TypeError: mojolearn bootstrap: statistic must be a name or its code"], "stage": "fit_data", "value": "str|int", "doc": "A name of STATISTICS or its code (an unknown code is the table's refusal)."},
@@ -27,7 +28,7 @@
         {"name": "q_or_prop", "type": "number", "default": 0.5, "pack": {"float": 1}, "kind_texts": ["", "", "TypeError: mojolearn bootstrap: q_or_prop must be a real number, got {type}", "TypeError: mojolearn bootstrap: q_or_prop must be a real number, got {type}", "TypeError: mojolearn bootstrap: q_or_prop must be a real number, got {type}", "TypeError: mojolearn bootstrap: q_or_prop must be a real number, got {type}", "TypeError: mojolearn bootstrap: q_or_prop must be a real number, got {type}"], "stage": "fit_data", "value": "float|int", "doc": "q of 'quantile', proportiontocut of 'trimmed_mean'; ignored otherwise."},
         {"name": "r_first", "type": "number", "default": 0, "truncate": true, "pack": {"int": 9}, "kind_texts": ["", "TypeError: mojolearn bootstrap: r_first must be an int, got {type}", "TypeError: mojolearn bootstrap: r_first must be an int, got {type}", "TypeError: mojolearn bootstrap: r_first must be an int, got {type}", "TypeError: mojolearn bootstrap: r_first must be an int, got {type}", "TypeError: mojolearn bootstrap: r_first must be an int, got {type}", "TypeError: mojolearn bootstrap: r_first must be an int, got {type}"], "stage": "fit_data", "value": "int", "doc": "Index of the first replicate (a slice equals the same slice of one whole run)."},
         {"name": "numeric_mode", "type": "mode", "default": null, "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""], "enum_text": "ValueError: numeric_mode must be fast, identical or None", "stage": "fit_data", "value": "str|None", "doc": "Numeric mode of this call: None or this library's own."},
-        {"name": "paired", "type": "truthy", "default": true, "pack": {"int": 10}, "kind_texts": ["", "", "", "", "", "", ""], "stage": "fit_data", "value": "bool", "doc": "False with data=(x, y) runs the unpaired bootstrap (no C form of the pair yet: p3-f6a-RESULT.md OWED 3); one array ignores it, as in Python."},
+        {"name": "paired", "type": "truthy", "default": true, "pack": {"int": 10}, "kind_texts": ["", "", "", "", "", "", ""], "stage": "fit_data", "value": "bool", "doc": "False with two arrays in data (x, y) runs the unpaired bootstrap (its statistic must be the name 'diff_means'); one array ignores it, as in Python."},
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
       ],
       "outputs": [
@@ -133,10 +134,10 @@
       "signature": ["arrays", "*", "replace", "n_samples", "random_state", "stratify", "sample_weight", "numeric_mode", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.resample.functions.v1", "operation": 4, "host": "resample/fn_entry.mojo resample_fn_entry_v1", "layout": "descriptor", "addresses": 13, "ints": 29, "floats": 2},
-      "dims": {"n": {"int": 0}, "c": {"int": 1}, "m": null},
+      "dims": {"n": null, "c": null, "m": null},
       "dim_params": {"m": {"int": 15, "fallback": "n"}},
       "arrays": [
-        {"name": "arrays", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[n] or [n,c]", "pack": {"address": 0}, "shape_text": "ValueError: mojolearn core C API: resample(): {name} is one array of rank 1 or 2 a call (Python's *arrays: call once per array with the same random_state), got rank {got}", "doc": "Python's *arrays, one array a call (the Python signature is variadic: python names the public path, GEN does not compare it)."}
+        {"name": "arrays", "role": "data", "list": true, "min_items": 0, "optional": true, "dtypes": ["F32", "F64", "I32", "I64"], "cast_from": [], "shape": "[n] or [n,c]", "pack": {"address": 0}, "mismatch_text": "mojolearn resample: Found input variables with inconsistent numbers of samples: {lengths}", "shape_text": "ValueError: mojolearn core C API: resample(): each of {name} is an array of rank 1 or 2, got rank {got}", "doc": "Python's *arrays: THE ARRAY LIST (audit-p3-f6a-RESULT.md N6'), the key once per array in order; each taken AS GIVEN in its dtype (no cast: its bytes are moved, an int64 above 2**53 stays exact) with the same n rows; none given is Python's resample() (None: no output). The Python signature is variadic: python names the public path, GEN does not compare it."}
       ],
       "params": [
         {"name": "replace", "type": "truthy", "default": true, "pack": {"int": 16}, "kind_texts": ["", "", "", "", "", "", ""], "stage": "fit_data", "value": "bool", "doc": "Draw with replacement (Python's truthiness)."},
@@ -148,7 +149,8 @@
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
       ],
       "outputs": [
-        {"name": "rows", "kind": "array", "dtype": "F64", "shape": "[m,c]", "pack": {"address": 5}, "capacity": {"int": 18}, "doc": "The drawn rows ((n_samples, 1) for a vector: p3-f6a-RESULT.md DOUBTS)."}
+        {"name": "resampled", "kind": "data", "per_item": "arrays", "dtype": "as_item", "bound": "m", "count": {"output": "drawn", "at": 0}, "doc": "Per array of the list, RESULT field arrays_resampled_<i>: its n_samples drawn rows in its own dtype and rank ((m,) for a vector, (m, c) for a matrix), the same rows for every array."},
+        {"name": "drawn", "kind": "scalar", "dtype": "I64", "pack": {"address": 6}, "elements": 1, "hidden": true, "doc": "The rows drawn (0: the empty outputs)."}
       ],
       "conformance": {"refusal": {"param": "random_state", "kind": "float", "value": 1.5, "text": "TypeError: mojolearn resample: random_state must be an int"}}
     }

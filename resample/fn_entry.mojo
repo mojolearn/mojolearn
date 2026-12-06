@@ -22,16 +22,25 @@ WHAT THE GENERIC CALL ALREADY DID (core/schema/functions/resample.json): the arr
 (the door's `_rs_typed(..., "<f4", ...)`); the names by table (STATISTICS, METHODS (case-insensitive), ALTERNATIVES,
 INTEGRANDS) or their codes, the int / real kinds (`rs_int`, `rs_real`), permutation_type and its 'pairings' refusal,
 stratify / sample_weight, numeric_mode and device (the reader, in the door's words). What is left is here: the empty
-inputs (the door's `_rs_refuse_shape` words), the 'samples' arm's statistic by NAME (lent as its text: an int code is
-refused there, as the door refuses a non-str), the corners' count and rounding, the operation, and the result's fields.
-The unpaired bootstrap's data=(x, y) pair has no C form (an array argument holding two arrays): p3-f6a-RESULT.md OWED
-3; a C bootstrap with paired=False on one array runs the paired arm, as Python does for one ndarray.
+inputs (the door's `_rs_refuse_shape` words), the arm's statistic by NAME where the door reads it by name (the
+'samples' permutation, the unpaired bootstrap: lent as its text, an int code refused as the door refuses a non-str),
+the corners' count and rounding, the operation, and the result's fields.
+
+THE ARRAY LIST (audit p3-f6a, 2026-12-06; the ONE list form of audit-p3-f8-RESULT.md R2-F8e' / F0-F8e', amended there
+by this audit's N6' so one table serves both lanes): bootstrap's `data` and resample's `*arrays` are LIST arrays: the
+C caller gives the key once per array, in order; the call lends at address 0 a table of Int64 words: the item count,
+then RS_FN_ITEM_WORDS words per item: its address, its columns (0: a vector), its MEMBER dtype, the address and the
+capacity (elements) of each per-item output (resample: one, `resampled`; bootstrap: none), then its rows. bootstrap's
+items are cast to float32 by the call (its "cast"); resample's are taken AS GIVEN (float32, float64, int32, int64) and
+moved as bytes by table operation 8 (an int64 above 2**53 stays exact; the output keeps the item's dtype and rank, as
+Python's `resample` does). One item of data is the paired arm (Python's one ndarray); two with paired=False the
+unpaired two-sample arm (Python's data=(x, y), table operation 1).
 
 THE REQUEST (all words borrowed until return; the generic call keeps the buffers):
   addresses (RS_FN_ADDRESSES):
-    0 data / x / arrays (float32; resample: float64), 1 y (float32, 0: None), 2 lower, 3 upper (float64 lists),
-    4 .. 10 outputs 0 .. 6 (per function, below), 11 the column's resample table (`NativeDescriptorCall`),
-    12 the statistic's text (its UTF-8 bytes when given as a str; length in ints 28)
+    0 bootstrap's / resample's array list table (above), or x (float32: permutation_test), 1 y (float32, 0: None),
+    2 lower, 3 upper (float64 lists), 4 .. 10 outputs 0 .. 6 (per function, below), 11 the column's resample table
+    (`NativeDescriptorCall`), 12 the statistic's text (its UTF-8 bytes when given as a str; length in ints 28)
   ints (RS_FN_INTS):
     0 1 data / x rows, cols; 2 3 y rows, cols; 4 statistic / integrand code; 5 n_resamples / n_samples (mc);
     6 random_state; 7 method; 8 alternative; 9 r_first / i_first; 10 paired; 11 permutation_type (0 independent,
@@ -41,16 +50,23 @@ THE REQUEST (all words borrowed until return; the generic call keeps the buffers
   outputs: bootstrap point_estimate, distribution (float32, n_resamples), sorted_distribution, standard_error,
   confidence_interval (low, high), order_low, order_high; permutation_test statistic, null_distribution (float32),
   pvalue, count_less, count_greater; monte_carlo_integrate integral, mean, volume, closed_form; resample_indices the
-  indices (int32); resample the rows.
+  indices (int32); resample: each item's rows in its own output (the list table) and the rows drawn (out 2, hidden:
+  0 for the empty outputs).
 THE RESULT: 0. A refusal is the native error sink's text: the door's words, or the table's own (the same table).
 
-CARE: once per call: the operation choice, one table call, the result fields copied from six scalar words (the
-door's PACK). The replicates and the gathers run inside the table across the cores or on the device; nothing per
-row here. State: none.
+CARE: once per call: the operation choice, ONE table call (resample: every array of the list in one operation 8, as the
+door's `resample_rows_run`), the result fields copied from six scalar words (the door's PACK). The replicates and the
+gathers run inside the table across the cores or on the device; nothing per row here (the only gather here is the
+door's own fallback for an array too wide for the device kernels' int32 word index, across the host cores). State:
+none.
 """
+from std.memory import unsafe_memcpy
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.entry_table import EntryRef, entry_ref_call
+from core.host_parallel import host_parallelize
+from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
+from core.member_abi import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64
 
 comptime RS_FN_ABI = "mojolearn.resample.functions.v1"
 comptime RS_FN_BOOTSTRAP = 0
@@ -70,6 +86,7 @@ comptime RS_FN_OPERATIONS = "0 bootstrap confidence_level,q_or_prop;1 permutatio
 
 # the table's operations (resample/host/resample_native.mojo, resample/resample_native.mojo)
 comptime _OP_BOOTSTRAP = 0
+comptime _OP_BOOTSTRAP_UNPAIRED = 1
 comptime _OP_PERMUTATION_TEST = 2
 comptime _OP_PERMUTATION_SAMPLES = 3
 comptime _OP_RESAMPLE_INDICES = 4
@@ -91,6 +108,7 @@ comptime _I_SEED = 6
 comptime _I_METHOD = 7
 comptime _I_ALT = 8
 comptime _I_FIRST = 9
+comptime _I_PAIRED = 10
 comptime _I_PTYPE = 11
 comptime _I_LOWER = 12
 comptime _I_UPPER = 13
@@ -102,6 +120,16 @@ comptime _I_TEXT = 28
 
 comptime WP = MutPointer[Int, MutUntrackedOrigin]
 comptime FP = MutPointer[Float64, MutUntrackedOrigin]
+comptime I64P = MutPointer[Int64, MutUntrackedOrigin]
+
+#: THE ARRAY LIST's table (module note): word 0 the item count, then per item its address, columns (0: a vector),
+#: MEMBER dtype, (output address, output capacity) per per-item output, rows. bootstrap's data has no per-item output,
+#: resample's arrays one.
+comptime RS_FN_ITEM_WORDS_BOOTSTRAP = 4
+comptime RS_FN_ITEM_WORDS_RESAMPLE = 6
+#: the device gather kernels index 4-byte words with int32 (bindings/resample_rows_pyapi_door.mojo `_INT32_MAX`): an
+#: array whose n or n_samples rows exceed it is gathered here instead, as the door gathers it
+comptime _INT32_MAX = 2147483647
 
 
 def _table(a: WP, op: Int, addresses: List[Int], ints: List[Int], floats: List[Float64]) raises -> Int:
@@ -133,18 +161,70 @@ def _i64_at(address: Int) -> MutPointer[Int64, MutUntrackedOrigin]:
     return MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=address)
 
 
+def _item(a: WP, i: Int, words: Int) -> I64P:
+    """Item i's words in the array list table at address 0 (module note)."""
+    return _i64_at(a[_A_X]) + 1 + words * i
+
+
+def _items(a: WP) -> Int:
+    """The array list's item count (0: no table, the list not given)."""
+    if a[_A_X] == 0:
+        return 0
+    return Int(_i64_at(a[_A_X])[0])
+
+
+def _one_dimensional(item: I64P, name: String) raises -> Int:
+    """`_rs_typed(..., ndim=1, name)`: the rank refusal, then the empty one, in `_rs_refuse_shape`'s words. Rows."""
+    var rows = Int(item[RS_FN_ITEM_WORDS_BOOTSTRAP - 1])
+    var cols = Int(item[1])
+    if cols != 0:
+        raise Error("mojolearn: " + name + " must be 1-D, got 2-D shape (" + String(rows) + ", " + String(cols) + ")")
+    if rows == 0:
+        _empty(name, rows, 0, False)
+    return rows
+
+
 def _bootstrap(a: WP, q: WP, f: FP) raises:
-    """The paired arm (table operation 0), the door's `_rs_bootstrap`."""
-    var n = q[_I_X]
-    var d = q[_I_X + 1]
-    if n * d == 0:
-        # a vector binds d to 1 ("[n] or [n,d]"): its shape prints as (n,)
-        _empty("data", n, d, d != 1)
+    """The door's `_rs_bootstrap`: one array is the paired arm (table operation 0, `paired` not read, as Python reads
+    it only for a tuple or list); two with paired=False the unpaired arm (`_rs_bootstrap_unpaired`, operation 1)."""
+    var m = _items(a)
+    if m < 1:
+        raise Error("RuntimeError: resample function entry: bootstrap's data list holds no array")
     var r = q[_I_R]
     var scalars = List[Float64](length=6, fill=0.0)
-    var ints: List[Int] = [n, d, q[_I_CODE], r, q[_I_SEED], q[_I_METHOD], q[_I_ALT], q[_I_FIRST]]
-    _ = _table(a, _OP_BOOTSTRAP, [a[_A_X], _out(a, 1), _out(a, 2), Int(scalars.unsafe_ptr())], ints,
-               [f[0], f[1]])
+    if m == 1:
+        var item = _item(a, 0, RS_FN_ITEM_WORDS_BOOTSTRAP)
+        var n = Int(item[RS_FN_ITEM_WORDS_BOOTSTRAP - 1])
+        var cols = Int(item[1])
+        var d = cols if cols > 0 else 1
+        if n * d == 0:
+            _empty("data", n, cols, cols != 0)
+        var ints: List[Int] = [n, d, q[_I_CODE], r, q[_I_SEED], q[_I_METHOD], q[_I_ALT], q[_I_FIRST]]
+        _ = _table(a, _OP_BOOTSTRAP, [Int(item[0]), _out(a, 1), _out(a, 2), Int(scalars.unsafe_ptr())], ints,
+                   [f[0], f[1]])
+    elif q[_I_PAIRED] == 0:
+        var where = String("bootstrap(paired=False)")
+        if m != 2:
+            raise Error("mojolearn " + where + ": data must be two samples (x, y), got " + String(m))
+        if not _statistic_is(a, q, "diff_means"):
+            raise Error("mojolearn " + where + ": statistic " + _statistic_repr(a, q) + " is refused by name: the"
+                        + " unpaired bootstrap's two-sample statistic is 'diff_means' (a one-sample statistic has no"
+                        + " pairing; pearson needs pairs)")
+        var x = _item(a, 0, RS_FN_ITEM_WORDS_BOOTSTRAP)
+        var y = _item(a, 1, RS_FN_ITEM_WORDS_BOOTSTRAP)
+        var nx = _one_dimensional(x, "x")
+        var ny = _one_dimensional(y, "y")
+        # ORDER of resample/resample_native.mojo operation 1: x, y, distribution, sorted, scalars; n_x, n_y,
+        # n_resamples, seed, method, alternative, r_first; confidence_level
+        var ints: List[Int] = [nx, ny, r, q[_I_SEED], q[_I_METHOD], q[_I_ALT], q[_I_FIRST]]
+        _ = _table(a, _OP_BOOTSTRAP_UNPAIRED, [Int(x[0]), Int(y[0]), _out(a, 1), _out(a, 2),
+                   Int(scalars.unsafe_ptr())], ints, [f[0]])
+    else:
+        # Python turns a tuple of arrays with paired=True into ONE array (its rows the arrays: numpy's stacking); the
+        # C list keeps the arrays apart, so the caller stacks them (one buffer) and gives that one array
+        raise Error("ValueError: mojolearn core C API: bootstrap(): data holds " + String(m) + " arrays with "
+                    + "paired=True; Python reads them as one stacked array (numpy.asarray(data)): give that array as "
+                    + "the one item of data, or paired=False with two samples (x, y)")
     # PACK: the door's `_rs_bootstrap_result` fields off the six scalar words
     _f64_at(_out(a, 0))[] = scalars[0]
     _f64_at(_out(a, 3))[] = scalars[1]
@@ -264,13 +344,47 @@ def _indices(a: WP, q: WP) raises:
     _ = _table(a, _OP_RESAMPLE_INDICES, [_out(a, 0)], ints, List[Float64]())
 
 
+def _element_words(dtype: Int) raises -> Int:
+    """4-byte words of one element of a list item's MEMBER dtype (the call admits only these four)."""
+    if dtype == MEMBER_F32 or dtype == MEMBER_I32:
+        return 1
+    if dtype == MEMBER_F64 or dtype == MEMBER_I64:
+        return 2
+    raise Error("RuntimeError: resample function entry: an array of MEMBER dtype " + String(dtype))
+
+
+def _gather_rows(src: Int, row_bytes: Int, idx: List[Int32], count: Int, dst: Int):
+    """The door's fallback gather (`ResampleRows.take`) of one array whose word index would pass int32 on the device:
+    row idx[i] of `src` into row i of `dst`, bytes as given, the rows split across the host cores."""
+    var units = host_predict_task_count_work(count, count * row_bytes)
+    if units < 1:
+        units = 1
+    var chunk = host_predict_chunk(count, units)
+    var ip = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=Int(idx.unsafe_ptr()))
+
+    def rows(unit: Int) {imm chunk, imm count, imm ip, imm src, imm dst, imm row_bytes}:
+        for i in range(unit * chunk, min((unit + 1) * chunk, count)):  # this task's drawn rows: one copy a row
+            unsafe_memcpy(dest=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=dst + i * row_bytes),
+                          src=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=src + Int(ip[i]) * row_bytes),
+                          count=row_bytes)
+
+    host_parallelize(rows, units)
+    _ = len(idx)  # read through `ip` above
+
+
 def _resample(a: WP, q: WP) raises:
-    """`resample_rows_operation` for one array (the C form of *arrays: one call per array with the same random_state
-    gives the same rows, as Python's one call gives every array the same rows): the size refusal of the table's
-    operation 4 when the count is negative or exceeds n without replacement, then operation 8 (the table draws the
-    rows and gathers the array's float64 rows into the output)."""
-    var n = q[_I_X]
-    var cols = q[_I_X + 1]
+    """`resample_rows_operation` (bindings/resample_rows_operation_pyapi_pack.mojo) over THE ARRAY LIST (module
+    note): no array, nothing (Python returns None); every array has the n rows of item 0 (the call refused a mismatch in
+    the door's words); the size refusal of the table's operation 4 when the count is negative or exceeds n without
+    replacement; then ONE operation 8 that draws the rows once and moves every array's rows, bytes as given, into its
+    output (`resample_rows_run`). The rows drawn go to out 2 (0 for the door's empty outputs)."""
+    var drawn = _i64_at(_out(a, 2))
+    drawn[] = 0
+    var m = _items(a)
+    if m < 1:
+        return
+    var first = _item(a, 0, RS_FN_ITEM_WORDS_RESAMPLE)
+    var n = Int(first[RS_FN_ITEM_WORDS_RESAMPLE - 1])
     var count = n if q[_I_COUNT] == RS_FN_NONE else q[_I_COUNT]
     var replace = 1 if q[_I_REPLACE] != 0 else 0
     if count < 0 or (replace == 0 and count > n):
@@ -279,13 +393,38 @@ def _resample(a: WP, q: WP) raises:
         _ = _table(a, _OP_RESAMPLE_INDICES, [Int(idx.unsafe_ptr())], [n, count, replace, q[_I_SEED]], List[Float64]())
         _ = len(idx)
     if n <= 0 or count <= 0:
-        return  # the empty output, as the door's (no rows to gather)
-    if q[_I_CAP + 1] < count * max(cols, 1):
-        raise Error("RuntimeError: resample function entry: the rows buffer is shorter than n_samples rows")
-    # one array: idx not wanted (0), its source and its output; its row words (a float64 element is two words) and
-    # no store slot (-1)
-    var ints: List[Int] = [n, count, replace, q[_I_SEED], 2 * max(cols, 1), -1]
-    _ = _table(a, _OP_RESAMPLE_ROWS, [0, a[_A_X], _out(a, 1)], ints, List[Float64]())
+        return  # the empty outputs, as the door's (no rows to gather)
+    # operation 8: a[0] the row numbers (wanted only for a fallback array), then (source, output) per array; ints n,
+    # n_samples, replace, seed, then (row words, store slot -1) per array: 0 words leaves that array to the fallback
+    var addresses: List[Int] = [0]
+    var ints: List[Int] = [n, count, replace, q[_I_SEED]]
+    var fallback = False
+    for i in range(m):  # driver-loop: over the caller's arrays (a handful): their words, once per call
+        var w = _item(a, i, RS_FN_ITEM_WORDS_RESAMPLE)
+        var cols = Int(w[1]) if Int(w[1]) > 0 else 1
+        if Int(w[4]) < count * cols:
+            raise Error("RuntimeError: resample function entry: output " + String(i) + " holds " + String(Int(w[4]))
+                        + " elements, " + String(count * cols) + " are needed")
+        var words = cols * _element_words(Int(w[2]))
+        if n > _INT32_MAX // words or count > _INT32_MAX // words:
+            words = 0  # the device kernels index words with int32: the door gathers this array itself
+            fallback = True
+        addresses.append(Int(w[0]))
+        addresses.append(Int(w[3]))
+        ints.append(words)
+        ints.append(-1)
+    var idx = List[Int32](length=count if fallback else 1, fill=0)
+    if fallback:
+        addresses[0] = Int(idx.unsafe_ptr())
+    _ = _table(a, _OP_RESAMPLE_ROWS, addresses, ints, List[Float64]())
+    if fallback:
+        for i in range(m):  # driver-loop: over the caller's arrays whose words passed int32 (each gathered in parallel)
+            if ints[4 + 2 * i] == 0:
+                var w = _item(a, i, RS_FN_ITEM_WORDS_RESAMPLE)
+                var cols = Int(w[1]) if Int(w[1]) > 0 else 1
+                _gather_rows(Int(w[0]), 4 * cols * _element_words(Int(w[2])), idx, count, Int(w[3]))
+    _ = len(idx)  # written through its address by the table above
+    drawn[] = Int64(count)
 
 
 def resample_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
