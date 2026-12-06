@@ -37,3 +37,20 @@ test_that("RandomForest argument checks", {
   x <- smoke_kmeans_x(); x[1, 1] <- NaN
   expect_error(fit(random_forest("regressor"), x, rep(1, 12L)), "Input X contains NaN or infinity")
 })
+
+test_that("an integer above 2**53 reaches the core exact (a whole double, or a bit64::integer64), never zeroed", {
+  # random_state is an int64 slot word: 2^60 is a whole double and travels as the int64 2^60 (the glue sent 0 for
+  # any whole double above 2**53 before lane AUDIT-GEN); outside int64 it is refused in words
+  x <- smoke_kmeans_x()
+  y <- factor(rep(c("low", "high"), each = 6L))
+  expect_s3_class(fit(random_forest("classifier", n_estimators = 5L, random_state = 2^60), x, y), "mojolearn_model")
+  expect_error(random_forest("classifier", random_state = 2^64), "is not a whole number an int64 holds", fixed = TRUE)
+  # max_features = 3 is a count (a whole double above 1 for a parameter taking int and float), as before the
+  # wrappers were generated; 0.5 a fraction
+  expect_s3_class(fit(random_forest("classifier", n_estimators = 5L, max_features = 3), x, y), "mojolearn_model")
+  expect_s3_class(fit(random_forest("classifier", n_estimators = 5L, max_features = 0.5), x, y), "mojolearn_model")
+  skip_if_not_installed("bit64")
+  seed <- bit64::as.integer64("9007199254740993")
+  expect_s3_class(fit(random_forest("classifier", n_estimators = 5L, random_state = seed), x, y), "mojolearn_model")
+  expect_error(random_forest("classifier", random_state = bit64::NA_integer64_), "random_state is NA", fixed = TRUE)
+})
