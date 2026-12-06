@@ -72,7 +72,8 @@ FOLDS (lane vdf-scope-gp): MEMBER_CAN_ROW_INDEX | MEMBER_CAN_SCOPE on a GPU
 route whose fit and queries all read a device fold slot (`_route_fold`).
 
 CLASSIFIER BLOCKS (MEMBER_BLOCK_BY_INDEX order; m = binary fits): 0 scalars
-(16 float64: kind, rows, features, classes, m, max_iter_predict, then 0,
+(16 float64: kind, rows, features, classes, m, max_iter_predict, the
+log_marginal_likelihood_value_ (`_gpc_lml_value`, lane M-GP), then 0,
 word 15 = N); 1 X_train_ (rows x features f32); 2 the fits' y_train_ (m x
 rows f32); 3 their L_ (m * rows x rows f32); 4 pi_ (m x rows); 5 W_sr_ (m x
 rows); 6 kernel node parameters (N f32); 7 length scales (max(1, S) f32);
@@ -107,6 +108,9 @@ from core.gp_native_api import (
     GP_CAP_OVR, GP_CAP_POINTER, GP_CAP_RESIDENT, GP_CAP_OPTIMIZE,
     GP_CAP_COVARIANCE, GP_CAP_SAMPLE, GP_CAP_GRADIENT, GP_CAP_THETA,
 )
+from core.gp_native_fit_summary import GPCFitSummary
+from core.gp_schema import gp_spec_is_kernel, gp_spec_counts, GP_SPEC_HEAD
+from gaussian_process.gp_kernel_public_native_run import _kernel_log
 from core.gp_native_normalization import GPRNormalizeRequest, gp_normalize_targets
 from core.gp_native_storage import GPKernelStorage, GPCQueryScratch
 from core.hotpath_impl import cast_elements, HP_I32, HP_I64
@@ -122,6 +126,9 @@ from core.member_abi import (
 )
 from core.member_abi import MEMBER_BORROWS_FIT, MEMBER_EXPORT_OWN, MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE
 from core.member_abi import MEMBER_REFS_LENT
+# the C path's method keywords as option words (lane M-GP's sample_y / log_marginal_likelihood; audit-p3-m-gp: used
+# but never imported, a first-build compile error)
+from core.member_abi import MEMBER_FIT_OPTIONS
 from core.member_abi import (
     MEMBER_X_TESTED, MEMBER_ENTRY_TESTS, MEMBER_FAMILY_QUERY, MEMBER_HOME_DEVICE, MEMBER_I64, MEMBER_NO_RESIDENT,
 )
@@ -155,11 +162,30 @@ comptime _B_RUNS = MEMBER_BLOCK_FAMILY + 8
 comptime _B_PI = MEMBER_BLOCK_FAMILY + 9
 comptime _B_WSR = MEMBER_BLOCK_FAMILY + 10
 comptime _B_MEMBERS = MEMBER_BLOCK_FAMILY + 11
+# Lane M-GP (pass 3): blocks exported BY NAME only (MEMBER_BLOCK_BY_INDEX walks _BLOCKS / _GPC_BLOCKS as before):
+# the last log_marginal_likelihood call's value (1 float64) and gradient (F float64, empty without eval_gradient),
+# the RESULT outputs of that method on the C path; the regressor's last predict(return_std=True) clamp flags (rows
+# int32) and their count (1 float64); the classifier's binary-only views of y_train_ / L_ / pi_ / W_sr_ (Python sets
+# them only for two classes); a kernel specification's theta (F float64) and bounds (F x 2 float64)
+comptime _B_LML_CALL = MEMBER_BLOCK_FAMILY + 12
+comptime _B_GRAD_CALL = MEMBER_BLOCK_FAMILY + 13
+comptime _B_CLAMPED = MEMBER_BLOCK_FAMILY + 14
+comptime _B_N_CLAMPED = MEMBER_BLOCK_FAMILY + 15
+comptime _B_Y_BINARY = MEMBER_BLOCK_FAMILY + 16
+comptime _B_L_BINARY = MEMBER_BLOCK_FAMILY + 17
+comptime _B_PI_BINARY = MEMBER_BLOCK_FAMILY + 18
+comptime _B_WSR_BINARY = MEMBER_BLOCK_FAMILY + 19
+comptime _B_SPEC_THETA = MEMBER_BLOCK_FAMILY + 20
+comptime _B_SPEC_BOUNDS = MEMBER_BLOCK_FAMILY + 21
 comptime _GPC_BLOCKS = 9
 comptime _KIND_GPR = 0
 comptime _KIND_GPC = 1
 comptime _GPR = "GaussianProcessRegressor"
 comptime _GPC = "GaussianProcessClassifier"
+# The public classes' own prefix (bindings/gpr_member_public_door.mojo `_GPR`, gpc_member_public_door.mojo `_NAME`):
+# the words of the C path's refusals this member now makes for the methods moved from the doors (lane M-GP)
+comptime _GPR_PUBLIC = "mojolearn GaussianProcessRegressor"
+comptime _GPC_PUBLIC = "mojolearn GaussianProcessClassifier"
 
 
 struct GpMemberSlot(Copyable, Movable, Defaultable):
@@ -226,6 +252,15 @@ struct GpMemberSlot(Copyable, Movable, Defaultable):
     var t_pis: List[Int]
     var t_wsrs: List[Int]
     var t_scalars: List[Int]
+    # THE C PATH'S ANSWERS KEPT FOR EXPORT (lane M-GP, pass 3): the last log_marginal_likelihood call's value and
+    # gradient (export blocks _B_LML_CALL / _B_GRAD_CALL, the method's RESULT outputs) and the last
+    # predict(return_std=True)'s clamp flags and their count (_B_CLAMPED / _B_N_CLAMPED: the public `clamped_`,
+    # `n_clamped_`), the scratch the query already filled when no caller buffer was given, now kept instead of dropped.
+    # Cleared by the next fit or import.
+    var call_lml: List[Float64]
+    var call_grad: List[Float64]
+    var clamped: List[Int32]
+    var n_clamped: List[Float64]
 
     def __init__(out self):
         self.generation = 0
@@ -276,6 +311,10 @@ struct GpMemberSlot(Copyable, Movable, Defaultable):
         self.t_pis = List[Int]()
         self.t_wsrs = List[Int]()
         self.t_scalars = List[Int]()
+        self.call_lml = List[Float64]()
+        self.call_grad = List[Float64]()
+        self.clamped = List[Int32]()
+        self.n_clamped = List[Float64]()
 
     def clear(mut self):
         self.fitted = False
@@ -315,6 +354,10 @@ struct GpMemberSlot(Copyable, Movable, Defaultable):
         self.t_pis = List[Int]()
         self.t_wsrs = List[Int]()
         self.t_scalars = List[Int]()
+        self.call_lml = List[Float64]()
+        self.call_grad = List[Float64]()
+        self.clamped = List[Int32]()
+        self.n_clamped = List[Float64]()
 
 
 struct GpMemberStore(Defaultable, Movable):
@@ -331,7 +374,10 @@ struct GpMemberStore(Defaultable, Movable):
         self.count = 0
 
 
-comptime _STORE = SharedSlot[GpMemberStore, "MojolearnGpMemberStoreV2", 2]
+# V3 (lane M-GP, pass 3): GpMemberSlot gained the C path's kept answers (call_lml, call_grad, clamped, n_clamped); a
+# new name, so a binary built with the V2 slot layout (the Python image and the C library load this store by name in
+# one process) never reads a V3 slot
+comptime _STORE = SharedSlot[GpMemberStore, "MojolearnGpMemberStoreV3", 3]
 comptime _Slot = MutPointer[GpMemberSlot, MutUntrackedOrigin]
 comptime _Call = MutPointer[MemberCall, MutUntrackedOrigin]
 comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
@@ -506,9 +552,27 @@ def _finite_of(view: MemberMatrix, name: String, est: String) raises:
         raise Error("ValueError: " + admitted_finite_wording(est, name))
 
 
+def _parse_spec(call: _Call) raises -> Int:
+    """NEW of a KERNEL SPECIFICATION (kinds 2-9, core/schema/gp_kernels.json; lane M-GP): its canonical words
+    (core/gp_schema.mojo module note: kind, N, S, F, B, then the table) checked and kept as the state's params. It
+    holds no fit: an estimator reads its words through its own construction (gp.json `kernel`), never this state."""
+    var count = call[].param_count
+    var source = _F64P(unsafe_from_address=call[].params)
+    var words = List[Float64](length=count, fill=0.0)
+    for i in range(count):  # small-loop(the specification's words, once per construction)
+        words[i] = source[i]
+    try:
+        _ = gp_spec_counts(words, 0, count)
+    except:
+        raise Error("member ABI: a Gp kernel specification's words do not match their counts")
+    return _mint(words^, GPKernelStorage(), List[Int32](), List[Float32](), List[Int]())
+
+
 def _parse(call: _Call) raises -> Int:
     """NEW: check the parameter words, build the kernel table, mint."""
     var count = call[].param_count
+    if count >= 1 and call[].params and gp_spec_is_kernel(Int(_F64P(unsafe_from_address=call[].params)[0])):
+        return _parse_spec(call)
     if count < _HEADER or not call[].params:
         raise Error("member ABI: a Gp member takes at least " + String(_HEADER) + " parameters")
     var source = _F64P(unsafe_from_address=call[].params)
@@ -695,7 +759,11 @@ def _fold_query(call: _Call) -> Bool:
 
 def _query(slot: _Slot, call: _Call, want_std: Bool) raises:
     if not slot[].fitted:
-        raise Error("NotFittedError: this GaussianProcessRegressor member is not fitted yet")
+        # predict / predict(return_std=True) / score: the public method's words (audit-p3-m-gp, the sibling of the
+        # family queries' fix: the C path reaches this member without the door's `_gpr_predict_result` check,
+        # bindings/gpr_member_public_door.mojo:787, which every door caller passes first)
+        raise Error(String(_GPR_PUBLIC) + ": call fit() first (the unfitted-prior arm of sklearn's predict is not "
+                    + "implemented)")
     var route = call[].route
     var caps = route.flags
     var resident = (caps & GP_CAP_RESIDENT) == GP_CAP_RESIDENT
@@ -785,6 +853,12 @@ def _query(slot: _Slot, call: _Call, want_std: Bool) raises:
             admitted_finite_refuse(answer.finite, _GPR)
     if want_std:
         call[].value = Float64(answer.value)
+        if len(clamped) == q:
+            # the flags the entry wrote into this call's scratch (no `weights` given: the C path), KEPT as the public
+            # `clamped_` / `n_clamped_` instead of dropped (lane M-GP; moved, not copied; a caller giving `weights`,
+            # the Python door, keeps its own and this costs it nothing)
+            swap(slot[].clamped, clamped)
+            slot[].n_clamped = List[Float64](length=1, fill=Float64(answer.value))
     _ = mean^
     _ = variance^
     _ = clamped^
@@ -814,17 +888,17 @@ comptime GP_QUERY_SAMPLE = 2
 comptime GP_QUERY_LML = 3
 
 
-def _lml(slot: _Slot, call: _Call) raises:
+def _lml_at(slot: _Slot, call: _Call, theta: Int, count: Int, mut gradient: List[Float64]) raises -> Float64:
+    """THE ONE BODY of log_marginal_likelihood(theta) (both forms of `_lml`): `count` float64 words of theta (log
+    space) at `theta` -> the log marginal likelihood of the fitted kernel with its free values at exp(theta) (the
+    provider's transform) over X_train_, y_train_ and the ridge used, and `gradient` (max(1, F) words). A failed
+    factorization answers -inf and a zero gradient, as scikit-learn (_gpr.py:593). The length check is the public
+    method's (bindings/gpr_member_public_door.mojo `_gpr_log_marginal_likelihood`: theta's length against kernel_'s
+    n_dims, the member's F)."""
     var free = Int(slot[].params[10])
-    var count = call[].x.rows * call[].x.cols
-    if count > 0:  # a kernel with no free hyperparameter takes an empty theta
-        _dense(call[].x, MEMBER_F64, "theta")
     if count != free:
-        raise Error(String(_GPR) + ": theta has " + String(count) + " entries, kernel_ has " + String(free)
+        raise Error(String(_GPR_PUBLIC) + ": theta has " + String(count) + " entries, kernel_ has " + String(free)
                     + " free hyperparameters")
-    _dense(call[].dst, MEMBER_F64, "the gradient output")
-    if call[].dst.rows * call[].dst.cols != max(free, 1):
-        raise Error("member ABI: a Gp log_marginal_likelihood gradient holds max(1, F) float64 words")
     if slot[].y_fit == 0:
         raise Error("member ABI: this Gp state holds no y_train_ (import it before log_marginal_likelihood)")
     var route = call[].route
@@ -832,31 +906,118 @@ def _lml(slot: _Slot, call: _Call) raises:
         raise Error("ImportError: the connected GP provider does not support gp_theta_params")
     var driver = GPDriver(route.entry.call)
     var params = List[Float64](length=count, fill=0.0)
-    _ = driver.theta(GPThetaRequest(call[].x.data, Int(params.unsafe_ptr()), count))
+    _ = driver.theta(GPThetaRequest(theta, Int(params.unsafe_ptr()), count))
     if (route.flags & GP_CAP_GRADIENT) == 0:
         raise Error("ImportError: the connected GP provider does not support gpr_lml_grad")
     var kernel = _with_values(slot, params, True)
-    var gradient = List[Float64](length=max(count, 1), fill=0.0)
+    gradient = List[Float64](length=max(count, 1), fill=0.0)
     var scalars = List[Float64](length=2, fill=0.0)
     var info = driver.gpr_gradient(GPRGradientRequest(_x_train_words(slot), slot[].y_fit,
         Int(slot[].flags.unsafe_ptr()), Int(gradient.unsafe_ptr()), Int(scalars.unsafe_ptr()), slot[].rows,
         slot[].cols, kernel.view(), slot[].alpha_used))
     var lml = scalars[1]
-    var dst = _F64P(unsafe_from_address=call[].dst.data)
-    for i in range(max(count, 1)):  # small-loop(the free hyperparameters' gradient words)
-        dst[i] = 0.0 if info != 0 else gradient[i]
     if info != 0:
+        for i in range(max(count, 1)):  # small-loop(the free hyperparameters' gradient words)
+            gradient[i] = 0.0
         lml = -inf[DType.float64]()
-    call[].value = lml
     _ = params^
     _ = kernel^
     _ = scalars^
+    return lml
+
+
+def _lml(slot: _Slot, call: _Call) raises:
+    """log_marginal_likelihood of the regressor, in its two forms (one body, `_lml_at`). THE DOOR'S (a `dst` given):
+    x float64 1 x F theta -> dst the gradient (max(1, F) words), `call.value` the value. THE C PATH'S (no `dst`: the
+    method's outputs are RESULT blocks, gp.json; lane M-GP): `_lml_call`."""
+    if (call[].flags & MEMBER_FIT_OPTIONS) != 0 or not call[].dst.given():
+        _lml_call(slot, call)
+        return
+    var free = Int(slot[].params[10])
+    var count = call[].x.rows * call[].x.cols
+    if count > 0:  # a kernel with no free hyperparameter takes an empty theta
+        _dense(call[].x, MEMBER_F64, "theta")
+    _dense(call[].dst, MEMBER_F64, "the gradient output")
+    if call[].dst.rows * call[].dst.cols != max(free, 1):
+        raise Error("member ABI: a Gp log_marginal_likelihood gradient holds max(1, F) float64 words")
+    var gradient = List[Float64]()
+    var lml = _lml_at(slot, call, call[].x.data, count, gradient)
+    var dst = _F64P(unsafe_from_address=call[].dst.data)
+    for i in range(max(count, 1)):  # small-loop(the free hyperparameters' gradient words)
+        dst[i] = gradient[i]
+    call[].value = lml
+
+
+#: The C path's option words of log_marginal_likelihood (gp.json, the method's keywords; lane M-GP): word 0
+#: eval_gradient's value, word 1 whether it was given other than None (none_flag_word), word 2 whether theta was
+#: given other than None (none_flag_word), word 3 theta's length (count_tail); theta's values follow the four words
+comptime _LML_WORDS = 4
+
+
+def _lml_call(slot: _Slot, call: _Call) raises:
+    """GaussianProcessRegressor.log_marginal_likelihood(theta=None, eval_gradient=False, clone_kernel=True) on the C
+    path, moved from the Python door (bindings/gpr_member_public_door.mojo `_gpr_log_marginal_likelihood`, whose
+    refusals and order it keeps; the door switches to this body in the Python pass): its value and gradient kept as
+    the call's RESULT blocks _B_LML_CALL / _B_GRAD_CALL. theta None: eval_gradient truthy is refused, a failed fit
+    (info_ != 0) is refused, else the fitted value (log_marginal_likelihood_value_, the same word). theta given:
+    eval_gradient must be one of True / False (Python's `in (True, False)`: 0, 1, 0.0, 1.0 too), then `_lml_at`;
+    the gradient is kept only when eval_gradient is true. The keywords' DEFAULTS (theta None, eval_gradient False)
+    have ONE source, the schema (gp.json): the host packs them for a C call given no keyword (audit-p3-m-gp SHARED
+    NEED S1), so a call without option words is refused here. clone_kernel is read by no one (kernel_ is never
+    modified)."""
+    if (call[].flags & MEMBER_FIT_OPTIONS) == 0 or call[].param_count < _LML_WORDS or not call[].params:
+        raise Error("member ABI: a Gp log_marginal_likelihood call takes " + String(_LML_WORDS)
+                    + " option words (MEMBER_FIT_OPTIONS; the schema packs the keywords' defaults), then theta")
+    var words = _F64P(unsafe_from_address=call[].params)
+    var eval_value = words[0]
+    var eval_given = words[1] != 0.0
+    var theta_given = words[2] != 0.0
+    var count = Int(words[3])
+    if theta_given and (count < 0 or call[].param_count < _LML_WORDS + count):
+        raise Error("member ABI: a Gp log_marginal_likelihood call's theta words do not match its count")
+    slot[].call_lml = List[Float64](length=1, fill=0.0)
+    slot[].call_grad = List[Float64]()
+    if not theta_given:
+        if eval_given and eval_value != 0.0:  # Python's bool(eval_gradient) (NaN is truthy)
+            raise Error(String(_GPR_PUBLIC) + ": eval_gradient=True needs a theta, scikit-learn's rule (_gpr.py:582)")
+        if slot[].info != 0:
+            raise Error("RuntimeError: " + String(_GPR_PUBLIC) + ": the factorization "
+                        + "failed (info=" + String(slot[].info) + "), so the leading minor of order "
+                        + String(slot[].info) + " of K + alpha*I was not positive definite and "
+                        + "there is no marginal likelihood to report. For a Gaussian "
+                        + "process that is a RESULT and not a bug: this kernel and "
+                        + "this ridge do not describe these points. The usual causes "
+                        + "are duplicate or near-duplicate training rows, a length "
+                        + "scale far larger than the spread of the data, and alpha=0. "
+                        + "sklearn's optimizer answers -inf here (_gpr.py:593) "
+                        + "because it is comparing candidates; there is no optimizer "
+                        + "in this lane (DEVIATION 1761), so this refuses instead. "
+                        + "DEVIATION 1634")
+        slot[].call_lml[0] = slot[].lml
+        return
+    if not eval_given or not (eval_value == 0.0 or eval_value == 1.0):
+        raise Error("TypeError: " + String(_GPR_PUBLIC) + ": eval_gradient must be a bool")
+    var gradient = List[Float64]()
+    var lml = _lml_at(slot, call, call[].params + _LML_WORDS * size_of[Float64](), count, gradient)
+    slot[].call_lml[0] = lml
+    if eval_value != 0.0:
+        gradient.resize(count, 0.0)  # max(1, F) words -> F: the public gradient has one entry per theta entry
+        slot[].call_grad = gradient^
 
 
 def _family_query(slot: _Slot, call: _Call) raises:
-    if not slot[].fitted:
-        raise Error("NotFittedError: this GaussianProcessRegressor member is not fitted yet")
     var which = call[].block
+    if not slot[].fitted:
+        # the public method's own words (lane M-GP: the C path reaches this member without the Python door, whose
+        # `_gpr_fitted` raised them first, bindings/gpr_member_public_door.mojo:855, :882, :934)
+        if which == GP_QUERY_COVARIANCE:
+            raise Error(String(_GPR_PUBLIC) + ": call fit() first (the unfitted-prior arm of sklearn's predict is not "
+                        + "implemented)")
+        if which == GP_QUERY_SAMPLE:
+            raise Error(String(_GPR_PUBLIC) + ": call fit() first (sampling the unfitted prior is not implemented)")
+        if which == GP_QUERY_LML:
+            raise Error(String(_GPR_PUBLIC) + ": call fit() first")
+        raise Error("NotFittedError: this GaussianProcessRegressor member is not fitted yet")
     if which == GP_QUERY_LML:
         _lml(slot, call)
         return
@@ -878,26 +1039,69 @@ def _family_query(slot: _Slot, call: _Call) raises:
         if (route.flags & GP_CAP_COVARIANCE) == 0:
             raise Error("ImportError: the connected GP provider does not support gpr_predict_cov")
         _dense(call[].dst, MEMBER_F32, "the covariance output")
-        _dense(call[].y, MEMBER_F32, "the mean output")
-        if call[].dst.rows != q or call[].dst.cols != q or call[].y.rows != q or call[].y.cols != 1:
+        # The mean output is the method's SECOND output (C_LIBRARY_PASS3_SPEC.md 2.6, gp.json predict_cov "outputs"):
+        # optional on the C path, where a caller asking the covariance alone gives none; the request then writes it
+        # into this call's own scratch (one q-word buffer, only for such a call). The Python door always gives it.
+        var mean_scratch = List[Float32]()
+        var mean_address = call[].y.data
+        if call[].y.given():
+            _dense(call[].y, MEMBER_F32, "the mean output")
+        else:
+            mean_scratch = List[Float32](length=max(q, 1), fill=Float32(0))
+            mean_address = Int(mean_scratch.unsafe_ptr())
+        if (call[].dst.rows != q or call[].dst.cols != q
+                or (call[].y.given() and (call[].y.rows != q or call[].y.cols != 1))):
             raise Error("ValueError: the covariance output is rows x rows and the mean output one value per row of X")
         _ = driver.gpr_covariance(GPRCovarianceRequest(training, Int(slot[].factor.unsafe_ptr()),
-            Int(slot[].dual.unsafe_ptr()), call[].x.data, call[].y.data, call[].dst.data, slot[].rows, d, q,
+            Int(slot[].dual.unsafe_ptr()), call[].x.data, mean_address, call[].dst.data, slot[].rows, d, q,
             slot[].kernel.view(), slot[].info, normalize, slot[].y_std, slot[].y_mean))
+        _ = len(mean_scratch)  # written by the request through `mean_address`: named again past it
         return
+    # Two forms of the same request (one body below). THE DOOR'S: n in `call.classes`, the seed's two 32-bit halves
+    # in `y` (a host int64 1 x 2 view). THE C PATH'S (lane M-GP; core/member_host_door.mojo `member_host_call`): the
+    # method's keywords as its option words (gp.json sample_y: word 0 n_samples, words 1-2 random_state split in two
+    # 32-bit halves, SPLIT32), with MEMBER_FIT_OPTIONS. The keywords' DEFAULTS have ONE source, the schema (gp.json
+    # sample_y: n_samples=1, random_state=0, Python's signature): the host packs them for a C call given no keyword
+    # (audit-p3-m-gp SHARED NEED S1, core/member_host_door.mojo `member_host_call`); a call carrying neither form is
+    # refused here, never answered with defaults stated a second time
     var n = call[].classes
-    _dense(call[].dst, MEMBER_F32, "the sample output")
-    if call[].dst.rows * call[].dst.cols < max(q * n, 1):
-        raise Error("ValueError: the sample output holds max(1, rows * n_samples) values")
-    _dense(call[].y, MEMBER_I64, "the seed words")
-    if call[].y.rows * call[].y.cols != 2:
-        raise Error("member ABI: a Gp sample_y seed is two int64 words (low, high)")
-    var seed = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=call[].y.data)
+    var seed_low = 0
+    var seed_high = 0
+    if (call[].flags & MEMBER_FIT_OPTIONS) != 0:
+        if call[].param_count < 3 or not call[].params:
+            raise Error("member ABI: a Gp sample_y call takes three option words (n_samples, seed low, seed high)")
+        var words = _F64P(unsafe_from_address=call[].params)
+        n = Int(words[0])
+        seed_low = Int(words[1])
+        seed_high = Int(words[2])
+    elif call[].y.given():
+        _dense(call[].y, MEMBER_I64, "the seed words")
+        if call[].y.rows * call[].y.cols != 2:
+            raise Error("member ABI: a Gp sample_y seed is two int64 words (low, high)")
+        var seed = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=call[].y.data)
+        seed_low = Int(seed[0])
+        seed_high = Int(seed[1])
+    else:
+        raise Error("member ABI: a Gp sample_y call carries its keywords' option words (MEMBER_FIT_OPTIONS: n_samples, "
+                    + "seed low, seed high; the schema packs their defaults) or the door's seed words in y")
+    # Never a zero-length destination: n_samples < 1 still addresses one real word, so the provider refuses it in
+    # its own words (gaussian_process/checks/sample_y.mojo `gp_sample_y_validate`), as the door's 1-word buffer does
+    # (a C caller then has no output to give)
+    var one = List[Float32]()
+    var destination = call[].dst.data
+    if q * n >= 1:
+        _dense(call[].dst, MEMBER_F32, "the sample output")
+        if call[].dst.rows * call[].dst.cols < q * n:
+            raise Error("ValueError: the sample output holds max(1, rows * n_samples) values")
+    else:
+        one = List[Float32](length=1, fill=Float32(0))
+        destination = Int(one.unsafe_ptr())
     if (route.flags & GP_CAP_SAMPLE) == 0:
         raise Error("ImportError: the connected GP provider does not support gpr_sample_y")
     _ = driver.gpr_sample(GPRSampleRequest(training, Int(slot[].factor.unsafe_ptr()),
-        Int(slot[].dual.unsafe_ptr()), call[].x.data, call[].dst.data, slot[].rows, d, q, slot[].kernel.view(),
-        slot[].info, n, Int(seed[0]), Int(seed[1]), normalize, slot[].y_std, slot[].y_mean))
+        Int(slot[].dual.unsafe_ptr()), call[].x.data, destination, slot[].rows, d, q, slot[].kernel.view(),
+        slot[].info, n, seed_low, seed_high, normalize, slot[].y_std, slot[].y_mean))
+    _ = len(one)  # the provider's destination when n_samples < 1: named again past the request
 
 
 def _own_views(slot: _Slot):
@@ -998,10 +1202,35 @@ def _export(slot: _Slot, call: _Call) raises:
     elif block == _B_RUNS:
         var runs = slot[].run_count if slot[].optimized else 0
         call[].dst = MemberMatrix(Int(slot[].runs.unsafe_ptr()), runs, 4, MEMBER_F64)
+    elif block == _B_LML_CALL or block == _B_GRAD_CALL:
+        _call_lml_export(slot, call, block)
+    elif block == _B_CLAMPED or block == _B_N_CLAMPED:
+        # the last predict(return_std=True)'s clamp flags and their count (the public `clamped_` / `n_clamped_`,
+        # which Python sets on that call: before one, the attribute does not exist)
+        if len(slot[].n_clamped) == 0:
+            raise Error("AttributeError: 'GaussianProcessRegressor' object has no attribute '"
+                        + (String("clamped_") if block == _B_CLAMPED else String("n_clamped_")) + "'")
+        if block == _B_CLAMPED:
+            call[].dst = MemberMatrix(Int(slot[].clamped.unsafe_ptr()), 1, len(slot[].clamped), MEMBER_I32)
+        else:
+            call[].dst = MemberMatrix(Int(slot[].n_clamped.unsafe_ptr()), 1, 1, MEMBER_F64)
     else:
         raise Error("member ABI: a Gp member has no fitted block " + String(block))
     call[].block = block
     call[].out_cols = _BLOCKS
+
+
+def _call_lml_export(slot: _Slot, call: _Call, block: Int) raises:
+    """The last log_marginal_likelihood call's RESULT blocks (either kind; lane M-GP): its value (1 float64) and its
+    gradient (F float64; empty when eval_gradient was false or no theta was given). Read right after that call by
+    core/member_host_door.mojo `member_host_call` (the method's `out_blocks`)."""
+    if len(slot[].call_lml) == 0:
+        raise Error("member ABI: this Gp state answered no log_marginal_likelihood call yet")
+    if block == _B_LML_CALL:
+        call[].dst = MemberMatrix(Int(slot[].call_lml.unsafe_ptr()), 1, 1, MEMBER_F64)
+    else:
+        var count = len(slot[].call_grad)
+        call[].dst = MemberMatrix(Int(slot[].call_grad.unsafe_ptr()), 1 if count > 0 else 0, count, MEMBER_F64)
 
 
 def _copy_f32(view: MemberMatrix, what: String) raises -> List[Float32]:
@@ -1195,7 +1424,9 @@ def _gpc_query(slot: _Slot, call: _Call, proba: Bool) raises:
     classes): `_gpc_predict_all` through the one-vs-rest entry, else
     `_gpc_latent` per fit and `_gpc_ovr_combine` past two classes."""
     if not slot[].fitted:
-        raise Error("NotFittedError: this GaussianProcessClassifier member is not fitted yet")
+        # predict / predict_proba / score: the public method's words (audit-p3-m-gp; the door's `_gpc_fitted`,
+        # bindings/gpc_member_public_door.mojo:444-447, checked by every door caller first)
+        raise Error(String(_GPC_PUBLIC) + ": call fit() or load() first")
     var route = call[].route
     var caps = route.flags
     # A DeviceRows fold (`_fold_query`): the one-vs-rest entry gathers and
@@ -1327,6 +1558,30 @@ def _gpc_query(slot: _Slot, call: _Call, proba: Bool) raises:
 comptime GP_QUERY_LATENT = 4
 
 
+def _gpc_family_query(slot: _Slot, call: _Call) raises:
+    """The classifier's family queries: 4 LATENT (`_gpc_latent_query`) and 3 LML (log_marginal_likelihood, the C
+    path's RESULT: `_gpc_lml_call`; lane M-GP). Unfitted: the public method's words (the Python door's
+    `_gpc_fitted`, bindings/gpc_member_public_door.mojo:447, and its log_marginal_likelihood arm, :663)."""
+    if not slot[].fitted:
+        if call[].block == GP_QUERY_LML:
+            raise Error(String(_GPC_PUBLIC) + ": call fit() first")
+        if call[].block == GP_QUERY_LATENT:
+            raise Error(String(_GPC_PUBLIC) + ": call fit() or load() first")
+        raise Error("NotFittedError: this GaussianProcessClassifier member is not fitted yet")
+    if call[].block == GP_QUERY_LML:
+        _gpc_lml_call(slot)
+        return
+    _gpc_latent_query(slot, call)
+
+
+def _gpc_lml_call(slot: _Slot) raises:
+    """GaussianProcessClassifier.log_marginal_likelihood() on the C path: `log_marginal_likelihood_value_`
+    (`_gpc_lml_value`) kept as the call's RESULT block _B_LML_CALL (gp.json: theta must be None and eval_gradient
+    falsy, refused by the method's keywords in the Python door's words before this runs)."""
+    slot[].call_lml = List[Float64](length=1, fill=_gpc_lml_value(slot))
+    slot[].call_grad = List[Float64]()
+
+
 def _gpc_latent_query(slot: _Slot, call: _Call) raises:
     if not slot[].fitted:
         raise Error("NotFittedError: this GaussianProcessClassifier member is not fitted yet")
@@ -1342,17 +1597,44 @@ def _gpc_latent_query(slot: _Slot, call: _Call) raises:
     if call[].x.cols != d:
         raise Error(String(_GPC) + ": X has " + String(call[].x.cols) + " features, fit saw " + String(d))
     _dense(call[].dst, MEMBER_F32, "the latent mean output")
-    _dense(call[].y, MEMBER_F32, "the latent variance output")
-    if call[].dst.rows != q or call[].dst.cols != 1 or call[].y.rows != q or call[].y.cols != 1:
+    # The variance is the method's SECOND output (gp.json latent_mean_and_variance "outputs"): optional on the C path
+    # (a caller asking the mean alone gives none; the pass then writes it into this call's scratch). The Python door
+    # always gives it (lane M-GP).
+    var variance_scratch = List[Float32]()
+    var variance_address = call[].y.data
+    if call[].y.given():
+        _dense(call[].y, MEMBER_F32, "the latent variance output")
+    else:
+        variance_scratch = List[Float32](length=max(q, 1), fill=Float32(0))
+        variance_address = Int(variance_scratch.unsafe_ptr())
+    if (call[].dst.rows != q or call[].dst.cols != 1
+            or (call[].y.given() and (call[].y.rows != q or call[].y.cols != 1))):
         raise Error("ValueError: the latent outputs hold one value per row of X")
     if (call[].flags & MEMBER_X_TESTED) == 0:
         _finite_of(call[].x, "X", _GPC)
     var driver = GPDriver(call[].route.entry.call)
     var scratch = GPCQueryScratch(q, 3)
     _ = driver.gpc_query(GPCQueryRequest(slot[].x_fit, slot[].t_targets[0], slot[].t_pis[0], slot[].t_wsrs[0],
-        slot[].t_factors[0], call[].x.data, call[].dst.data, call[].y.data, Int(scratch.probability.unsafe_ptr()),
+        slot[].t_factors[0], call[].x.data, call[].dst.data, variance_address, Int(scratch.probability.unsafe_ptr()),
         slot[].rows, d, q, slot[].kernel.view(), True, 0, 0))
     _ = scratch^
+    _ = len(variance_scratch)  # written by the request through `variance_address`: named again past it
+
+
+def _gpc_lml_value(slot: _Slot) raises -> Float64:
+    """The classifier's `log_marginal_likelihood_value_` (lane M-GP, pass 3): the binary fit's own value, or past
+    two classes the mean of the one-vs-rest fits' values by core/gp_native_fit_summary.mojo
+    `GPCFitSummary.likelihood` (summed ascending from +0.0, then divided by K): the one body the Python door
+    publishes (bindings/gp_classifier_native_door.mojo `_gpc_set_fitted`: the binary member's value, else
+    `fits.summary.likelihood()` over the same member scalars). Read once per SCALARS export or log_marginal_likelihood
+    call, never per row."""
+    var m = slot[].members
+    if m == 1:
+        return slot[].member_scalars[0]
+    var summary = GPCFitSummary(m)
+    for i in range(m):  # small-loop(one likelihood per one-vs-rest fit)
+        summary.set(i, slot[].member_scalars[3 * i])
+    return summary.likelihood()
 
 
 def _gpc_block(block: Int) raises -> Int:
@@ -1396,6 +1678,9 @@ def _gpc_export(slot: _Slot, call: _Call) raises:
         slot[].scalars[3] = Float64(slot[].classes)
         slot[].scalars[4] = Float64(m)
         slot[].scalars[5] = slot[].params[1]
+        # word 6 (lane M-GP, pass 3; was 0): log_marginal_likelihood_value_, the C attribute's word (gp.json "at": 6).
+        # IMPORT reads words 0-4 and 15 only, so a scalars block written before this change still imports
+        slot[].scalars[6] = _gpc_lml_value(slot)
         slot[].scalars[15] = Float64(len(slot[].kernel.kinds))
         call[].dst = MemberMatrix(Int(slot[].scalars.unsafe_ptr()), 1, _SCALARS, MEMBER_F64)
     elif block == _B_X:
@@ -1414,6 +1699,28 @@ def _gpc_export(slot: _Slot, call: _Call) raises:
         call[].dst = MemberMatrix(Int(slot[].kernel.scales.unsafe_ptr()), 1, len(slot[].kernel.scales))
     elif block == _B_MEMBERS:
         call[].dst = MemberMatrix(Int(slot[].member_scalars.unsafe_ptr()), m, 3, MEMBER_F64)
+    elif block == _B_LML_CALL or block == _B_GRAD_CALL:
+        _call_lml_export(slot, call, block)
+    elif block == _B_Y_BINARY or block == _B_L_BINARY or block == _B_PI_BINARY or block == _B_WSR_BINARY:
+        # the binary model's own arrays (lane M-GP): Python publishes y_train_, L_, pi_ and W_sr_ only for two classes
+        # (bindings/gp_classifier_native_door.mojo `_gpc_set_fitted`); past two the attribute does not exist
+        if m != 1:
+            var name = String("y_train_")
+            if block == _B_L_BINARY:
+                name = "L_"
+            elif block == _B_PI_BINARY:
+                name = "pi_"
+            elif block == _B_WSR_BINARY:
+                name = "W_sr_"
+            raise Error("AttributeError: 'GaussianProcessClassifier' object has no attribute '" + name + "'")
+        if block == _B_Y_BINARY:
+            call[].dst = MemberMatrix(Int(slot[].y01.unsafe_ptr()), 1, n)
+        elif block == _B_L_BINARY:
+            call[].dst = MemberMatrix(Int(slot[].factor.unsafe_ptr()), n, n)
+        elif block == _B_PI_BINARY:
+            call[].dst = MemberMatrix(Int(slot[].pis.unsafe_ptr()), 1, n)
+        else:
+            call[].dst = MemberMatrix(Int(slot[].wsrs.unsafe_ptr()), 1, n)
     else:
         raise Error("member ABI: a Gp classifier member has no fitted block " + String(block))
     call[].block = block
@@ -1498,6 +1805,82 @@ def _gpc(slot: _Slot) -> Bool:
     return Int(slot[].params[0]) == _KIND_GPC
 
 
+def _spec(slot: _Slot) -> Bool:
+    """A kernel specification's state (kinds 2-9; lane M-GP)."""
+    return gp_spec_is_kernel(Int(slot[].params[0]))
+
+
+comptime _SPEC_NAMES = "ConstantKernel / WhiteKernel / RBF / Matern / TanimotoKernel / MinMaxKernel / Sum / Product"
+
+
+def _spec_export(slot: _Slot, call: _Call) raises:
+    """A kernel specification's blocks (lane M-GP; Python's Kernel properties, bindings/mojolearn/_gp_impl.py:
+    n_dims, theta, bounds, computed as the door computes them, bindings/gp_kernel_public_native_door.mojo
+    `gp_kernel_operation`): SCALARS (16 float64: kind, n_dims, N, S, F, B, then 0); _B_SPEC_THETA the natural log of
+    every free value in postfix order (a free node's parameter, or its length scales) by `_kernel_log` (the door's,
+    with its math-domain refusal); _B_SPEC_BOUNDS the log of each free value's (low, high). By index: 0 SCALARS,
+    1 theta, 2 bounds. Computed per export (a handful of words, never per row)."""
+    var block = call[].block
+    if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
+        if block < 0 or block > 2:
+            raise Error("member ABI: a Gp kernel specification has 3 blocks")
+        block = MEMBER_BLOCK_SCALARS if block == 0 else (_B_SPEC_THETA if block == 1 else _B_SPEC_BOUNDS)
+    var counts = gp_spec_counts(slot[].params, 0, len(slot[].params))
+    var n = counts[0]
+    var s = counts[1]
+    var f = counts[2]
+    var b = counts[3]
+    if block == MEMBER_BLOCK_SCALARS:
+        slot[].scalars = List[Float64](length=_SCALARS, fill=0.0)
+        slot[].scalars[0] = slot[].params[0]
+        slot[].scalars[1] = Float64(f)
+        slot[].scalars[2] = Float64(n)
+        slot[].scalars[3] = Float64(s)
+        slot[].scalars[4] = Float64(f)
+        slot[].scalars[5] = Float64(b)
+        call[].dst = MemberMatrix(Int(slot[].scalars.unsafe_ptr()), 1, _SCALARS, MEMBER_F64)
+    elif block == _B_SPEC_THETA:
+        # a spec state never fits: its `theta` list holds the logs (the fitted regressor's theta_ is another state's)
+        slot[].theta = List[Float64](capacity=f)
+        var parameters = GP_SPEC_HEAD + n
+        var lengths = GP_SPEC_HEAD + 2 * n
+        var scales = GP_SPEC_HEAD + 3 * n
+        var targets = GP_SPEC_HEAD + 3 * n + s
+        var offset = 0
+        for i in range(n):  # driver-loop: over the kernel's postfix nodes
+            var target = Int(slot[].params[targets + i])
+            var length = Int(slot[].params[lengths + i])
+            if target == 1:
+                slot[].theta.append(_kernel_log(slot[].params[parameters + i]))
+            elif target == 2:
+                for j in range(length):  # driver-loop: over one node's length scales
+                    slot[].theta.append(_kernel_log(slot[].params[scales + offset + j]))
+            offset += length
+        # one row always (a fixed kernel's theta is the empty row: Python's [], read as row 0 of 1 x 0)
+        call[].dst = MemberMatrix(Int(slot[].theta.unsafe_ptr()), 1, f, MEMBER_F64)
+    elif block == _B_SPEC_BOUNDS:
+        var first = GP_SPEC_HEAD + 4 * n + s
+        slot[].values = List[Float64](capacity=b)
+        for i in range(b):  # small-loop(two bound words per free value)
+            slot[].values.append(_kernel_log(slot[].params[first + i]))
+        call[].dst = MemberMatrix(Int(slot[].values.unsafe_ptr()), b // 2, 2, MEMBER_F64)
+    else:
+        raise Error("member ABI: a Gp kernel specification has no block " + String(block))
+    call[].block = block
+    call[].out_cols = 3
+
+
+def _spec_operation(slot: _Slot, call: _Call, operation: Int) raises:
+    """Every operation of a kernel specification's state besides NEW, FREE and CAPABILITIES (lane M-GP): EXPORT its
+    blocks; anything else is refused in words (it has no fit and no prediction: it is a GaussianProcessRegressor's
+    or GaussianProcessClassifier's `kernel`)."""
+    if operation == MEMBER_OP_EXPORT:
+        _spec_export(slot, call)
+        return
+    raise Error("TypeError: mojolearn core: a kernel specification (" + String(_SPEC_NAMES) + ") has no fit and "
+                + "no prediction: pass it as the kernel of a GaussianProcessRegressor or GaussianProcessClassifier")
+
+
 # MEMBER_CAN_TEST_ROWS (both kinds): FIT tests X and the regressor's y
 # (`_fit`, `_gpc_fit`: `_finite`); every query tests X, through the resident
 # entry's status word or here (`_query`, `_gpc_query`). Codes are integers.
@@ -1543,7 +1926,7 @@ def _gp_member(operation: Int, address: Int) raises -> Int:
     var call = _Call(unsafe_from_address=address)
     if operation == MEMBER_OP_CAPABILITIES:
         var bits = _gp_member_whole(operation, address)
-        if _route_fold(call, _asked_kind(call)):
+        if bits != 0 and _route_fold(call, _asked_kind(call)):  # a kernel specification (bits 0) reads no fold
             bits |= MEMBER_CAN_ROW_INDEX | MEMBER_CAN_SCOPE
         return bits
     # (A DeviceRows fold of the public door, `_fold_query`, is the resident
@@ -1663,12 +2046,17 @@ def _gp_member_whole(operation: Int, address: Int) raises -> Int:
     var call = _Call(unsafe_from_address=address)
     if operation == MEMBER_OP_CAPABILITIES:
         if call[].state == 0:
-            # Kind-exact from the NEW words when given (item 17).
+            # Kind-exact from the NEW words when given (item 17); a kernel specification (lane M-GP) can nothing.
             if call[].params and call[].param_count >= 1:
-                return _CAN_GPC if Int(_F64P(unsafe_from_address=call[].params)[0]) == _KIND_GPC else _CAN_GPR
+                var asked = Int(_F64P(unsafe_from_address=call[].params)[0])
+                if gp_spec_is_kernel(asked):
+                    return 0
+                return _CAN_GPC if asked == _KIND_GPC else _CAN_GPR
             return _CAN_GPR | _CAN_GPC
         # A live state answers for its own kind.
         var held = _Slot(unsafe_from_address=_lookup(call[].state, False))
+        if _spec(held):
+            return 0
         return _CAN_GPC if _gpc(held) else _CAN_GPR
     if operation == MEMBER_OP_NEW:
         call[].state = _parse(call)
@@ -1680,6 +2068,8 @@ def _gp_member_whole(operation: Int, address: Int) raises -> Int:
         var kind = _KIND_GPR
         if call[].params and call[].param_count >= 1:
             kind = Int(_F64P(unsafe_from_address=call[].params)[0])
+        if gp_spec_is_kernel(kind):
+            member_unsupported(String(_SPEC_NAMES), operation)
         var classifier = kind == _KIND_GPC
         _gp_outputs(call, classifier, call[].classes)
         return 0
@@ -1688,6 +2078,9 @@ def _gp_member_whole(operation: Int, address: Int) raises -> Int:
         call[].state = 0
         return 0
     var slot = _Slot(unsafe_from_address=_lookup(call[].state, False))
+    if _spec(slot):
+        _spec_operation(slot, call, operation)  # a kernel specification (lane M-GP): its blocks, else refused
+        return 0
     var classifier = _gpc(slot)
     if operation == MEMBER_OP_EXPORT and call[].block == MEMBER_BLOCK_NOTICES and (call[].flags & MEMBER_BLOCK_BY_INDEX) == 0:
         # FIT NOTICES, by name, either kind (the classifier's are empty).
@@ -1701,7 +2094,7 @@ def _gp_member_whole(operation: Int, address: Int) raises -> Int:
         if operation == MEMBER_OP_FIT:
             _gpc_fit(slot, call)
         elif operation == MEMBER_OP_PREDICT and (call[].flags & MEMBER_FAMILY_QUERY) != 0:
-            _gpc_latent_query(slot, call)
+            _gpc_family_query(slot, call)
         elif operation == MEMBER_OP_PREDICT:
             _gpc_query(slot, call, False)
         elif operation == MEMBER_OP_PREDICT_PROBA:
