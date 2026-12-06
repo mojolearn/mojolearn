@@ -147,6 +147,7 @@ from core.member_schema_types import (
     SchemaNested, SCHEMA_INPUT_NO_X, SCHEMA_INPUT_Y, SCHEMA_OUTPUT_RESULT, SCHEMA_ESTIMATOR, SCHEMA_PARAM_GRID,
 )
 from core.member_schema_table import schema_estimator
+from core.member_schema_text import schema_repr_text
 from core.member_route_resolve import member_route, member_route_words
 from core.member_route_rule import MEMBER_ROUTE_MODE_DEFAULT
 
@@ -931,7 +932,11 @@ def member_host_grid(mut record: MemberSchemaRecord, grid: Int, key: String, val
     if grid < 0:
         raise Error("ValueError: mojolearn core C API: grid " + String(grid) + " is not the index of a dict in a list")
     if len(values) == 0:
-        raise Error("Parameter grid for parameter '" + key + "' need to be a non-empty sequence.")
+        # the Python door's words with Python's repr of the key (bindings/msel_parameter_grid_door.mojo:37) and the
+        # class scikit-learn's ParameterGrid raises, as every C refusal names its class (lane P3-R1-AUDIT: the
+        # prefix was missing and the key was quoted by hand)
+        raise Error("ValueError: Parameter grid for parameter " + schema_repr_text(key)
+            + " need to be a non-empty sequence.")
     if key.find("__") < 0:
         if nested_index < 0:
             raise Error("ValueError: mojolearn core C API: " + e.name + "'s grid keys are checked by the nested "
