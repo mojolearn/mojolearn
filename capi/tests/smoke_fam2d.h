@@ -513,8 +513,10 @@ static void smoke_fam2d_mixture_density(const float *fx) {
     int64_t family = -1, state = 0;
     int32_t labels[FAM2D_ROWS];
     /* GaussianMixture(n_components=2, random_state=0): the groups split; predict_proba rows sum to one */
+    /* sample: X-less with its n_samples keyword and two outputs, which this loop does not size (lane P3-M-MIX:
+     * capi/tests/smoke_p3mix.h runs it); bic / aic run here as SCORE queries */
     fam2d_params gm = {2, {"n_components", "random_state"}, {FAM2D_I, FAM2D_I}, {2, 0}, {NULL, NULL}};
-    fam2d_run("GaussianMixture", &gm, fx, NULL, &family, &state);
+    fam2d_run("GaussianMixture", &gm, fx, "sample", &family, &state);
     if (state) {
         fam2d_predict(family, state, fx, labels);
         fam2d_two_groups("GaussianMixture", labels);
@@ -530,15 +532,21 @@ static void smoke_fam2d_mixture_density(const float *fx) {
     fam2d_params gmb = {1, {"init_params"}, {FAM2D_T}, {0}, {"bogus"}};
     fam2d_refusal("GaussianMixture", &gmb, fx,
                   "init_params must be one of ['k-means++', 'kmeans', 'random', 'random_from_data'], got 'bogus'");
-    /* the option route's settings: refused on the C path in words (core/schema/mixture.json c_refuse_unless_default) */
-    fam2d_params gmd = {1, {"covariance_type"}, {FAM2D_T}, {0}, {"diag"}};
-    fam2d_refusal("GaussianMixture", &gmd, fx,
-                  "NotImplementedError: mojolearn core C API: GaussianMixture with covariance_type other than 'full' is "
-                  "not supported yet (it fits on the option route, the x_cluster member's kind 5 in plain mode, which the "
-                  "C path does not choose yet)");
-    /* KernelDensity(bandwidth=0.5): score is the sum of score_samples */
+    /* the option route's settings (lane P3-M-MIX: served, was refused in words): covariance_type='diag' fits on the
+     * x_cluster member's kind 5 inside the mixture member; every method and attribute (sample: the default fit's,
+     * refused in the Python door's words, run by capi/tests/smoke_p3mix.h) */
+    fam2d_params gmd = {3, {"n_components", "covariance_type", "random_state"}, {FAM2D_I, FAM2D_T, FAM2D_I}, {2, 0, 0},
+                        {NULL, "diag", NULL}};
+    fam2d_run("GaussianMixture", &gmd, fx, "sample", &family, &state);
+    if (state) {
+        fam2d_predict(family, state, fx, labels);
+        fam2d_two_groups("GaussianMixture(covariance_type='diag')", labels);
+        OK(mojolearn_member_free(family, state));
+    }
+    /* KernelDensity(bandwidth=0.5): score is the sum of score_samples (sample: refused in the class's words, lane
+     * P3-M-MIX, run by capi/tests/smoke_p3mix.h) */
     fam2d_params kd = {1, {"bandwidth"}, {FAM2D_F}, {0.5}, {NULL}};
-    fam2d_run("KernelDensity", &kd, fx, NULL, &family, &state);
+    fam2d_run("KernelDensity", &kd, fx, "sample", &family, &state);
     if (state) {
         float dens[FAM2D_ROWS];
         double score = NAN, sum = 0.0;
