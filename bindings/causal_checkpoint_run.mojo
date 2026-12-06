@@ -18,7 +18,19 @@ they return.
 Parallel plan: none here. Each function is a handful of integer checks for
 one tensor; the door's loops over header entries and tensor names are the
 units, and each publishes a Python record under the GIL.
+
+THE DTYPES (lane FORMATS, 2026-12-06): which safetensors dtypes the reader
+admits, their bytes per element and the code their stored words are read as
+are the rows of core/schema/imports/weight_formats.json, read here from the
+generated core/import_formats_table.mojo (the same rows Python's
+`models.safetensors.DTYPES` and every adapter's manifest are generated from).
+The literal list this file held (F32 / F16 / BF16 / I32 / I64 and their sizes
+and codes) is gone; the lookup is the same chain of at most five compares, once
+per tensor header or read.
 """
+from core.import_formats_table import (
+    import_safetensors_row, import_safetensors_itemsize, import_safetensors_storage, IMPORT_SAFETENSORS_DTYPES_TEXT,
+)
 
 comptime _INT_MAX = 9223372036854775807
 comptime CHECKPOINT_HEADER_LIMIT = 100 * 1024 * 1024
@@ -44,7 +56,8 @@ def checkpoint_offsets_check(name: String, begin: Int, end: Int, total: Int, hea
 
 def checkpoint_itemsize(dtype: String) -> Int:
     """Bytes per element of a safetensors dtype the reader sizes (0 when unsized)."""
-    return 8 if dtype == "I64" else (4 if dtype == "F32" or dtype == "I32" else (2 if dtype == "BF16" or dtype == "F16" else 0))
+    var row = import_safetensors_row(dtype)
+    return import_safetensors_itemsize(row) if row >= 0 else 0
 
 
 def checkpoint_info_count(dtype: String, shape: List[Int], begin: Int, end: Int) raises -> Int:
@@ -78,11 +91,13 @@ def checkpoint_read_plan(name: String, dtype: String, format: String, begin: Int
     """Admit one read and name its storage and conversion."""
     if format != "widen" and format != "bits":
         raise Error("safetensors: bf16 must be widen or bits")
-    if dtype != "F32" and dtype != "F16" and dtype != "BF16" and dtype != "I32" and dtype != "I64":
-        raise Error("TypeError: tensor " + name + " dtype " + dtype + " refuses by name (the reader admits F32, F16, BF16, I32 and I64)")
+    var row = import_safetensors_row(dtype)
+    if row < 0:
+        raise Error("TypeError: tensor " + name + " dtype " + dtype + " refuses by name (the reader admits "
+            + String(IMPORT_SAFETENSORS_DTYPES_TEXT) + ")")
     if data_start < 0 or data_size < 0 or end > data_size or data_start > _INT_MAX - end:
         raise Error("ValueError: safetensors data offsets exceed the retained file")
-    var code = "f" if dtype == "F32" else ("q" if dtype == "I64" else ("i" if dtype == "I32" else "H"))
+    var code = import_safetensors_storage(row)
     var widen = dtype == "F16" or (dtype == "BF16" and format == "widen")
     var packed = dtype == "BF16" and format == "bits" and ndim == 2
     return CheckpointReadPlan(code, data_start + begin, data_start + end, widen, packed)
