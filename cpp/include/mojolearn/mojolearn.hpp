@@ -19,9 +19,12 @@
 //     (float64, int32, int64, or a column-major matrix) ONCE, inside the core, into its own row-major float32
 //     (capi/mojolearn_core.h "FLOAT64, INTEGER AND COLUMN-MAJOR X"); y and sample weights the same way. An output is
 //     written by the core straight into the Matrix a method returns (one allocation, no zero fill) or into the caller's
-//     own Output view, in the element type and layout the caller names. The adapter copies only what the core cannot
-//     take as it is: text class labels (std::vector<std::string>) become one int32 code array per call, and the
-//     scalars of named values go into the pack's flat arrays.
+//     own Output view, in the element type and layout the caller names. The adapter copies only the scalars of named
+//     values into the pack's flat arrays.
+//   - Class labels are NUMERIC (float, double, int32, int64): the core encodes them, keeps classes_ and predicts and
+//     scores in them (MOJOLEARN_CLASSES_LABELS). Text labels are not taken: encoding them is a sort, which is the
+//     core's work, and the C library takes no text labels yet (the core need is "text labels through C"); the
+//     adapter does not encode them itself.
 //   - Each core state is owned by a move-only RAII handle (Model): the destructor calls mojolearn_member_free; a
 //     moved-from or reset() model is empty and frees nothing; there are no copies.
 //   - A refusal becomes mojolearn::Error (a std::runtime_error): what() is the core's full text, kind() its Python class
@@ -833,38 +836,6 @@ inline Pack pack(const Keywords &keywords) {
     return p;
 }
 
-// ---- text class labels (a language's own labels: the core takes numeric labels or int32 codes) ---------------------
-
-/// The sorted distinct labels of `y` (byte order, which is Unicode code point order for UTF-8: Python's sorted()) into
-/// `classes`, and each row's int32 code. One sort per fit, one binary search per row: paid only by a caller fitting
-/// text labels.
-inline std::vector<std::int32_t> encode_text(const std::vector<std::string> &y, std::vector<std::string> &classes) {
-    classes = y;
-    std::sort(classes.begin(), classes.end());
-    classes.erase(std::unique(classes.begin(), classes.end()), classes.end());
-    if (classes.size() > static_cast<std::size_t>(std::numeric_limits<std::int32_t>::max())) {
-        throw Error("ValueError: mojolearn: more classes than an int32 code holds");
-    }
-    std::vector<std::int32_t> codes(y.size());
-    for (std::size_t i = 0; i < y.size(); ++i) {
-        codes[i] = static_cast<std::int32_t>(std::lower_bound(classes.begin(), classes.end(), y[i]) - classes.begin());
-    }
-    return codes;
-}
-
-/// The codes of `y` under the classes a fit saw; a label the fit did not see is refused.
-inline std::vector<std::int32_t> codes_of(const std::vector<std::string> &y, const std::vector<std::string> &classes) {
-    std::vector<std::int32_t> codes(y.size());
-    for (std::size_t i = 0; i < y.size(); ++i) {
-        const auto at = std::lower_bound(classes.begin(), classes.end(), y[i]);
-        if (at == classes.end() || *at != y[i]) {
-            throw Error("ValueError: mojolearn: y holds the label '" + y[i] + "', which the fit did not see");
-        }
-        codes[i] = static_cast<std::int32_t>(at - classes.begin());
-    }
-    return codes;
-}
-
 /// The method `method` of `estimator` as the core describes it (the generic Estimator's path: one lookup per call).
 inline Method method_of(const char *estimator, const char *method) {
     std::int64_t op = 0, fit_output = 0, inputs = 0, output = 0, dtype = 0, role = 0, query = -1, rank = 0;
@@ -956,9 +927,8 @@ public:
 
     /// Frees the core state now (safe to call again: an empty model frees nothing).
     void reset() noexcept {
-        if (state_ != 0) (void)mojolearn_member_free(family_, state_);
+        if (state_ != 0) (void)mojolearn_member_free(family_, state_);  // a refused free is ignored: never thrown
         state_ = 0;
-        text_classes_.clear();
     }
 
     /// The identity digest of the fitted model: 64 lowercase hex digits, the same string as Python's `digest_` for the
@@ -974,9 +944,6 @@ public:
 
     /// The warnings the last fit left, in the order Python raises them.
     const std::vector<Warning> &warnings() const noexcept { return warnings_; }
-
-    /// The classes of a fit on text labels, sorted (the class codes index them); empty after a fit on numbers.
-    const std::vector<std::string> &classes_text() const noexcept { return text_classes_; }
 
     /// A fitted attribute by its Python name ("coef_", "cluster_centers_", ...) as a rows x cols Matrix of T (a number
     /// is 1 x 1, a vector 1 x n), converted once by the core; the core refuses an unknown name in Python's words.
@@ -1094,19 +1061,6 @@ protected:
     void fit_with(const detail::Method &m, const Input &X, const Input &y, const Input &w, const Keywords &keywords,
                   std::int64_t flags = 0) {
         fit_raw(m, X, y, w, labels_word(m, y, flags), keywords, flags, nullptr);
-        text_classes_.clear();
-    }
-
-    /// FIT on text labels: their sorted classes are kept here, the core gets int32 codes and their count.
-    void fit_text(const detail::Method &m, const Input &X, const std::vector<std::string> &y, const Input &w,
-                  const Keywords &keywords) {
-        if ((m.inputs & MOJOLEARN_INPUT_Y_CODES) == 0) {
-            throw Error("TypeError: mojolearn: " + std::string(estimator_) + " takes no class labels");
-        }
-        std::vector<std::string> classes;
-        const std::vector<std::int32_t> codes = detail::encode_text(y, classes);
-        fit_raw(m, X, Input(codes), w, static_cast<std::int64_t>(classes.size()), keywords, 0, nullptr);
-        text_classes_ = std::move(classes);
     }
 
     /// FIT that also writes the training rows' output (fit_predict, fit_transform) into a new Matrix of T.
@@ -1124,7 +1078,6 @@ protected:
         Matrix<T> result(X.rows(), cols);
         const Output dst(result);
         fit_raw(m, X, y, w, labels_word(m, y, 0), keywords, 0, &dst);
-        text_classes_.clear();
         return result;
     }
 
@@ -1150,23 +1103,6 @@ protected:
         invoke(m, X, Input(), Input(), dst.data(), dst.rows(), dst.cols(), dst.dtype(), keywords, nullptr);
     }
 
-    /// A class-code output of a model fitted on text labels, as those labels.
-    std::vector<std::string> call_text(const detail::Method &m, const Input &X, const Keywords &keywords) {
-        require_text();
-        const Matrix<std::int32_t> codes = call_rows<std::int32_t>(m, X, keywords);
-        std::vector<std::string> labels;
-        labels.reserve(static_cast<std::size_t>(codes.size()));
-        for (std::int64_t i = 0; i < codes.size(); ++i) {
-            const std::int32_t c = codes[i];
-            if (c < 0 || static_cast<std::size_t>(c) >= text_classes_.size()) {
-                throw Error("RuntimeError: mojolearn: the core answered class code " + std::to_string(c) + " of " +
-                            std::to_string(text_classes_.size()) + " classes");
-            }
-            labels.push_back(text_classes_[static_cast<std::size_t>(c)]);
-        }
-        return labels;
-    }
-
     /// One operation answering one number (score): y and sample_weight as the method takes them.
     double call_scalar(const detail::Method &m, const Input &X, const Input &y, const Input &w,
                        const Keywords &keywords) {
@@ -1176,39 +1112,21 @@ protected:
         return value;
     }
 
-    /// As call_scalar, y the text labels of a model fitted on text labels.
-    double call_scalar_text(const detail::Method &m, const Input &X, const std::vector<std::string> &y, const Input &w,
-                            const Keywords &keywords) {
-        require_text();
-        const std::vector<std::int32_t> codes = detail::codes_of(y, text_classes_);
-        return call_scalar(m, X, Input(codes), w, keywords);
-    }
-
 private:
     void steal(Model &other) noexcept {
         family_ = other.family_;
         state_ = other.state_;
         estimator_ = other.estimator_;
         warnings_ = std::move(other.warnings_);
-        text_classes_ = std::move(other.text_classes_);
         other.family_ = -1;
         other.state_ = 0;
         other.warnings_.clear();
-        other.text_classes_.clear();
     }
 
     void require() const {
         if (state_ == 0) {
             throw Error("ValueError: mojolearn: this " + std::string(estimator_) +
                         " model is empty (moved from or reset): it has no core state");
-        }
-    }
-
-    void require_text() const {
-        require();
-        if (text_classes_.empty()) {
-            throw Error("ValueError: mojolearn: this " + std::string(estimator_) +
-                        " was not fitted on text labels: read its labels as numbers");
         }
     }
 
@@ -1316,7 +1234,6 @@ private:
     std::int64_t state_ = 0;
     const char *estimator_ = "";
     std::vector<Warning> warnings_;
-    std::vector<std::string> text_classes_;
 };
 
 inline Value::Value(const Model &model) : kind_(MOJOLEARN_VALUE_ESTIMATOR), integer_(model.handle()) {}
@@ -1357,31 +1274,16 @@ public:
         return *this;
     }
 
-    Estimator &fit(const Input &X, const std::vector<std::string> &y, const Input &sample_weight = Input(),
-                   const Keywords &keywords = Keywords()) {
-        fit_text(detail::method_of(name_.c_str(), "fit"), X, y, sample_weight, keywords);
-        return *this;
-    }
-
     /// A method answering rows (predict, transform, predict_proba, ...) by its Python name, as a Matrix of T.
     template <class T = double>
     Matrix<T> call(const char *method, const Input &X, const Keywords &keywords = Keywords()) {
         return call_rows<T>(detail::method_of(name_.c_str(), method), X, keywords);
     }
 
-    std::vector<std::string> call_labels(const char *method, const Input &X, const Keywords &keywords = Keywords()) {
-        return call_text(detail::method_of(name_.c_str(), method), X, keywords);
-    }
-
     /// A method answering one number (score) by its Python name.
     double call_number(const char *method, const Input &X, const Input &y = Input(),
                        const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) {
         return call_scalar(detail::method_of(name_.c_str(), method), X, y, sample_weight, keywords);
-    }
-
-    double call_number(const char *method, const Input &X, const std::vector<std::string> &y,
-                       const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) {
-        return call_scalar_text(detail::method_of(name_.c_str(), method), X, y, sample_weight, keywords);
     }
 
 private:

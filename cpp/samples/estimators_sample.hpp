@@ -198,13 +198,9 @@ public:
     explicit LogisticRegression(const Params &params = Params()) : Model("LogisticRegression", params.pack()) {
     }
 
-    /// fit(X, y, sample_weight): fits the model in place and returns it; y is the class labels, numbers (encoded by the core) or text.
+    /// fit(X, y, sample_weight): fits the model in place and returns it; y is the numeric class labels (float, double, int32 or int64), encoded by the core.
     LogisticRegression &fit(const Input &X, const Input &y, const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) {
         fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_CODES | MOJOLEARN_INPUT_Y_LABELS | MOJOLEARN_INPUT_WEIGHTS, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1, detail::width_none}, X, y, sample_weight, keywords);
-        return *this;
-    }
-    LogisticRegression &fit(const Input &X, const std::vector<std::string> &y, const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) {
-        fit_text(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_CODES | MOJOLEARN_INPUT_Y_LABELS | MOJOLEARN_INPUT_WEIGHTS, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1, detail::width_none}, X, y, sample_weight, keywords);
         return *this;
     }
 
@@ -225,10 +221,6 @@ public:
     void predict(const Input &X, const Output &out, const Keywords &keywords = Keywords()) {
         call_into(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_CLASS_CODES, 1, detail::width_none}, X, out, keywords);
     }
-    /// predict(X) of a model fitted on text labels: those labels.
-    std::vector<std::string> predict_text(const Input &X, const Keywords &keywords = Keywords()) {
-        return call_text(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_CLASS_CODES, 1, detail::width_none}, X, keywords);
-    }
 
     /// predict_proba(X): F64 [n,c] rows, role values; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = double>
@@ -239,12 +231,9 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_PREDICT_PROBA, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2, detail::width_none}, X, out, keywords);
     }
 
-    /// score(X, y): one number.
+    /// score(X, y): one number; y is the numeric class labels.
     double score(const Input &X, const Input &y, const Keywords &keywords = Keywords()) {
         return call_scalar(detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_CODES | MOJOLEARN_INPUT_Y_LABELS, MOJOLEARN_OUTPUT_SCALAR, -1, MOJOLEARN_ROLE_VALUES, 0, detail::width_none}, X, y, Input(), keywords);
-    }
-    double score(const Input &X, const std::vector<std::string> &y, const Keywords &keywords = Keywords()) {
-        return call_scalar_text(detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_CODES | MOJOLEARN_INPUT_Y_LABELS, MOJOLEARN_OUTPUT_SCALAR, -1, MOJOLEARN_ROLE_VALUES, 0, detail::width_none}, X, y, Input(), keywords);
     }
 
     /// coef_: Coefficients: one row for two classes, one row per class (in `classes_` order) for more.

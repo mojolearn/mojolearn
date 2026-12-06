@@ -62,8 +62,8 @@ written into the program as run-time search paths.
   the element type you ask for (`km.transform<double>(X)`); by default the model's own. Or pass your own writable view
   as the second argument (`scaler.transform(X, out)`): it is written in place, in its element type and layout, and it
   may be `X`'s own buffer.
-- **Labels.** A classifier takes numeric labels (`std::vector<double>`, ...) and predicts them back, or text labels
-  (`std::vector<std::string>`): then `predict_text(X)` returns them and `classes_text()` lists them.
+- **Labels.** A classifier takes numeric labels (`std::vector<double>`, `std::vector<int64_t>`, ...), predicts them
+  back and lists them in `classes_()`. Map text labels to numbers yourself.
 - **Keywords of a method** go by name: `forest.fit(X, y, {}, {{"feature_importances", true}})`.
 - **Fitted attributes** are methods of the same name (`km.cluster_centers_()`), and `attribute<T>("name")` reads any
   of them by name.

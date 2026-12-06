@@ -47,15 +47,12 @@ Keywords with(const Case &c, const char *param, const Value &value) {
     return k;
 }
 
-/// The fit of a case as R makes it: a classifier's y is the fixture's codes as R's factor gives them (text labels,
-/// their codes 0 .. classes-1), a regressor's y the fixture's targets, else no y.
+/// The fit of a case: a classifier's y is the fixture's class codes 0 .. classes-1 given as NUMERIC int32 labels (the
+/// core encodes them: the same classes, in the same order), a regressor's y the fixture's targets, else no y.
 void fit_case(Estimator &m, const Case &c, const Keywords &keywords = Keywords()) {
     const Input X = case_x(c);
     if (c.fit_y == FitY::labels) {
-        std::vector<std::string> y;
-        y.reserve(static_cast<std::size_t>(c.fixture->n_codes));
-        for (std::int64_t i = 0; i < c.fixture->n_codes; ++i) y.push_back(std::to_string(c.fixture->y_codes[i]));
-        m.fit(X, y, Input(), keywords);
+        m.fit(X, Input(c.fixture->y_codes, {c.fixture->n_codes}), Input(), keywords);
     } else if (c.fit_y == FitY::targets) {
         m.fit(X, Input(c.fixture->y, {c.fixture->n_y}), Input(), keywords);
     } else {

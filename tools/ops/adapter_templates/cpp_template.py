@@ -26,7 +26,7 @@ public module "models.config" is the namespace mojolearn::models::config (a top-
 namespace mojolearn); a name that is a C++ keyword or alternative token takes a trailing underscore (class -> class_).
 Refused in words: a name that is not an identifier, a reserved identifier (a double underscore, or an underscore and a
 capital first), a macro of the standard headers or of the C API (MOJOLEARN_*), or two names that meet in one scope (in
-a class: its methods, the `<method>_text` forms, its attribute accessors and the runtime Model's members; in a
+a class: its methods, its attribute accessors and the runtime Model's members; in a
 namespace: its classes, functions, `<function>_params` structs, constants and sub-namespaces, and the runtime's names).
 
 WHAT IS OFFERED: what tools/ops/adapter_templates/offer.py offers (the same set as every language), less what C++ has
@@ -79,10 +79,10 @@ RUNTIME_NAMES = {
     "Estimator", "Column", "column", "AnyArray", "Outputs", "detail", "generated"}
 # The runtime Model's public and protected members: a generated method or accessor of the same name would hide them
 MODEL_MEMBERS = {
-    "valid", "handle", "family", "estimator", "reset", "fitted_digest", "warnings", "classes_text", "attribute",
-    "scalar_attribute", "integer_attribute", "texts_attribute", "text_attribute", "list_attribute", "create",
-    "rebind", "apply_grid", "fit_with", "fit_text", "fit_output", "call_rows", "call_into", "call_text",
-    "call_scalar", "call_scalar_text", "Params", "Model"}
+    "valid", "handle", "family", "estimator", "reset", "fitted_digest", "warnings", "attribute",
+    "scalar_attribute", "integer_attribute", "texts_attribute", "text_attribute", "list_attribute", "flag_attribute",
+    "bytes_attribute", "create", "rebind", "apply_grid", "fit_with", "fit_output", "call_rows", "call_into",
+    "call_scalar", "Params", "Model"}
 # Names every generated scope keeps free: a member or field of one of these names would hide the type or namespace the
 # generated declarations after it name (std::optional<Value> ...)
 SCOPE_RESERVED = RUNTIME_NAMES | {"std", "mojolearn"}
@@ -392,17 +392,17 @@ def keyword_doc(m):
         "%s (%s, %s): %s" % (q["name"], value_doc(q), default_doc(q), q.get("doc", "")) for q in m["params"]))]
 
 
-def signature(m, text_y=False):
+def signature(m):
     """(C++ parameters, call arguments X, y, w) of a method's inputs in the manifest's order: a required input after
-    an optional one is given a default too (absent: the core refuses its absence in its words)."""
+    an optional one is given a default too (absent: the core refuses its absence in its words). A classifier's y is
+    its NUMERIC labels, which the core encodes (MOJOLEARN_CLASSES_LABELS): text labels are not taken by the C library
+    (orchestrator decision 2026-12-06: the adapter does not encode them; the core need is "text labels through C")."""
     params, given, optional_seen = [], {}, False
     for i in m["inputs"]:
         name = i["name"]
         if name not in INPUT_ORDER:
             raise Refused("cpp_template: input %s has no C++ form" % name)
-        if name == "y" and text_y:
-            params.append("const std::vector<std::string> &y")
-        elif i.get("optional") or optional_seen:
+        if i.get("optional") or optional_seen:
             params.append("const Input &%s = Input()" % name)
             optional_seen = True
         else:
@@ -419,24 +419,19 @@ def method_lines(e, cls, m, form, names):
     claim("class %s" % cls, names, name, "method %s" % m["name"])
     lit = method_literal(m, form)
     y = input_of(m, "y")
-    text_y = y is not None and y.get("class_codes")
+    labels_y = y is not None and y.get("class_codes")
     params, (X, yy, w) = signature(m)
     out = []
     if form == "fit":
         out.append("    /// fit(%s): fits the model in place and returns it%s." % (
             ", ".join(i["name"] for i in m["inputs"]),
-            "; y is the class labels, numbers (encoded by the core) or text" if text_y else ""))
+            "; y is the numeric class labels (float, double, int32 or int64), encoded by the core" if labels_y
+            else ""))
         out += keyword_doc(m)
         out.append("    %s &%s(%s) {" % (cls, name, params))
         out.append("        fit_with(%s, %s, %s, %s, keywords);" % (lit, X, yy, w))
         out.append("        return *this;")
         out.append("    }")
-        if text_y:
-            tparams, (X, _, w) = signature(m, text_y=True)
-            out.append("    %s &%s(%s) {" % (cls, name, tparams))
-            out.append("        fit_text(%s, %s, y, %s, keywords);" % (lit, X, w))
-            out.append("        return *this;")
-            out.append("    }")
     elif form == "partial_fit":
         out.append("    /// %s(%s): one more batch over the fitted state; returns the model." % (
             m["name"], ", ".join(i["name"] for i in m["inputs"])))
@@ -468,24 +463,13 @@ def method_lines(e, cls, m, form, names):
         out.append("    void %s(const Input &X, const Output &out, const Keywords &keywords = Keywords()) {" % name)
         out.append("        call_into(%s, X, out, keywords);" % lit)
         out.append("    }")
-        if m["output"].get("role") == "class_codes":
-            text = cpp_name(m["name"] + "_text", "method")
-            claim("class %s" % cls, names, text, "the text-label form of method %s" % m["name"])
-            out.append("    /// %s(X) of a model fitted on text labels: those labels." % m["name"])
-            out.append("    std::vector<std::string> %s(const Input &X, const Keywords &keywords = Keywords()) {" % text)
-            out.append("        return call_text(%s, X, keywords);" % lit)
-            out.append("    }")
     elif form == "scalar":
-        out.append("    /// %s(%s): one number." % (m["name"], ", ".join(i["name"] for i in m["inputs"])))
+        out.append("    /// %s(%s): one number%s." % (m["name"], ", ".join(i["name"] for i in m["inputs"]),
+                                                   "; y is the numeric class labels" if labels_y else ""))
         out += keyword_doc(m)
         out.append("    double %s(%s) {" % (name, params))
         out.append("        return call_scalar(%s, %s, %s, %s, keywords);" % (lit, X, yy, w))
         out.append("    }")
-        if text_y:
-            tparams, (X, _, w) = signature(m, text_y=True)
-            out.append("    double %s(%s) {" % (name, tparams))
-            out.append("        return call_scalar_text(%s, %s, y, %s, keywords);" % (lit, X, w))
-            out.append("    }")
     return out
 
 

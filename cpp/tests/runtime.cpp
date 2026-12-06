@@ -3,7 +3,7 @@
 // Hand tests of the C++ runtime (cpp/include/mojolearn/mojolearn.hpp) over the linked core library: handle release,
 // moves and double frees, the error text and kind, a view versus a copy (the core casts once; the same bits from
 // either form), outputs into the caller's own buffers (in place, wider, column-major), named values and nested
-// estimators as the core takes them, text class labels, and the generated classes' calls.
+// estimators as the core takes them, numeric class labels, and the generated classes' calls.
 //
 // PARALLEL PLAN: one process of a few small fits (well under a second); ctest runs it beside the conformance shards.
 #include <cmath>
@@ -232,33 +232,27 @@ void generated_calls() {
     CHECK(again.size() == kRows);
     CHECK(km.warnings().empty());
 
-    // text class labels: kept here, the core gets their codes; predictions back as the labels
-    std::vector<std::string> y;
-    for (std::int64_t i = 0; i < kRows; ++i) y.push_back(i < kRows / 2 ? "cat" : "dog");
-    mojolearn::LogisticRegression lr;
-    lr.fit(x, y);
-    CHECK(lr.classes_text() == std::vector<std::string>({"cat", "dog"}));
-    const std::vector<std::string> named = lr.predict_text(x);
-    CHECK(named.size() == static_cast<std::size_t>(kRows));
-    bool known = true;
-    for (const std::string &label : named) known = known && (label == "cat" || label == "dog");
-    CHECK(known);
-    const double accuracy = lr.score(x, y);
-    CHECK(accuracy >= 0.0 && accuracy <= 1.0);
-    check::expect_error(__LINE__, [&] { (void)lr.score(x, std::vector<std::string>(kRows, "bird")); },
-                        "which the fit did not see", "a label the fit did not see");
-
-    // numeric labels: the core encodes them and predicts them back
+    // numeric labels (the only labels the C library takes): the core encodes them, keeps classes_ and predicts and
+    // scores in them; int64 labels the same way
     std::vector<double> numeric;
     for (std::int64_t i = 0; i < kRows; ++i) numeric.push_back(i < kRows / 2 ? 3.0 : 7.0);
+    mojolearn::LogisticRegression lr;
     lr.fit(x, numeric);
-    CHECK(lr.classes_text().empty());
+    const Matrix<double> classes = lr.classes_();
+    CHECK(classes.size() == 2 && classes[0] == 3.0 && classes[1] == 7.0);
     const Matrix<double> back = lr.predict(x);
     bool numbers = true;
     for (std::int64_t k = 0; k < back.size(); ++k) numbers = numbers && (back[k] == 3.0 || back[k] == 7.0);
     CHECK(numbers);
-    check::expect_error(__LINE__, [&] { (void)lr.predict_text(x); }, "not fitted on text labels",
-                        "text predictions of a model fitted on numbers");
+    const double accuracy = lr.score(x, numeric);
+    CHECK(accuracy >= 0.0 && accuracy <= 1.0);
+    std::vector<std::int64_t> whole;
+    for (std::int64_t i = 0; i < kRows; ++i) whole.push_back(i < kRows / 2 ? 30 : 70);
+    lr.fit(x, whole);
+    const Matrix<std::int64_t> back64 = lr.predict<std::int64_t>(x);
+    numbers = true;
+    for (std::int64_t k = 0; k < back64.size(); ++k) numbers = numbers && (back64[k] == 30 || back64[k] == 70);
+    CHECK(numbers);
 
     // the column, and the warning handler
     const mojolearn::Column col = mojolearn::column();
