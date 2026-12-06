@@ -502,6 +502,21 @@ def test_named_members_of_a_list_parameter():
     assert v.get_params(deep=True)["lr"] is inner
 
 
+def test_a_user_subclass_keeps_its_own_parameters():
+    # lane AUDIT-A3-PYTHON: scikit-learn reads a subclass's own signature (the old package connects it too)
+    class Tagged(gen.KMeans):
+        def __init__(self, n_clusters=2, random_state=7, tag="t"):
+            super().__init__(n_clusters=n_clusters, random_state=random_state)
+            self.tag = tag
+
+    m = Tagged(tag="x")
+    assert m.get_params()["tag"] == "x" and "tag" in Tagged._get_param_names()
+    m.set_params(tag="y")
+    assert m.tag == "y"
+    for c in (m.__sklearn_clone__(), pickle.loads(pickle.dumps(m))):
+        assert type(c) is Tagged and c.tag == "y" and c.get_params()["n_clusters"] == 2
+
+
 def test_get_param_items():
     cls = need("MinMaxScaler")
     m = cls(feature_range=(-1.0, 2.0))

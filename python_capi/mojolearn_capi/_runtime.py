@@ -1349,6 +1349,8 @@ class _Estimator:
     _FOLD_PARAMS = frozenset()
     # the constructor takes **kwargs (another library's spelling of a parameter: the manifest's "kwargs")
     _KWARGS = False
+    # a user subclass's own constructor parameters (set by __init_subclass__; never sent to the core)
+    _OWN_PARAMS = ()
     _ATTRIBUTE_NAMES = ()
     _FIT = None
     _estimator_type = None
@@ -1358,7 +1360,16 @@ class _Estimator:
         parameter whose value IS its default object was not passed, and is not sent)."""
         super().__init_subclass__(**kwargs)
         if "_PARAMS" not in cls.__dict__:
-            return  # a user's subclass of a generated class keeps its base's tables
+            # a user's subclass of a generated class keeps its base's tables; the parameters its own __init__ adds
+            # (scikit-learn reads a subclass's signature) are its own: get_params, clone and pickling carry them,
+            # the core never sees them. Read once, at class creation.
+            init = cls.__dict__.get("__init__")
+            if init is not None:
+                import inspect
+                names = [p.name for p in inspect.signature(init).parameters.values()
+                         if p.name != "self" and p.kind not in (p.VAR_POSITIONAL, p.VAR_KEYWORD)]
+                cls._OWN_PARAMS = tuple(n for n in names if n not in cls._PARAM_SET)
+            return
         cls._NAME_B = cls._NAME.encode("utf-8")
         cls._PARAM_KEYS = tuple(p.encode("utf-8") for p in cls._PARAMS)
         cls._PARAM_SET = frozenset(cls._PARAMS)
@@ -1514,7 +1525,7 @@ class _Estimator:
 
     @classmethod
     def _get_param_names(cls):
-        return sorted(cls._PARAMS)
+        return sorted(cls._PARAMS + cls._OWN_PARAMS)
 
     def get_params(self, deep=True):
         """The estimator's parameters, by name: the values it was made with (scikit-learn's get_params). With
@@ -1527,6 +1538,8 @@ class _Estimator:
             if deep and hasattr(value, "get_params") and not isinstance(value, type):
                 for k, v in value.get_params(deep=True).items():
                     out["%s__%s" % (name, k)] = v
+        for name in self._OWN_PARAMS:
+            out[name] = getattr(self, name, None)
         if deep:
             # the named members of a list parameter (scikit-learn's _BaseComposition: VotingClassifier's
             # estimators=[('lr', ...)] answers 'lr' and 'lr__C'), so a search's grid can name them
@@ -1578,6 +1591,8 @@ class _Estimator:
                 plain[param] = [(n, value if n == key else e) for n, e in plain.get(param, d[param])]
             elif key in self._PARAM_SET:
                 plain[key] = value
+            elif key in self._OWN_PARAMS:
+                object.__setattr__(self, key, value)  # a user subclass's own parameter: the core never sees it
             elif self._KWARGS:
                 # a **kwargs class (the manifest's "kwargs"): another library's spelling, which the core maps onto
                 # the class's own parameter or refuses in its words
@@ -2527,6 +2542,9 @@ class _Estimator:
         for name in cls._PARAMS:
             v = d[name]
             od[name] = v.__sklearn_clone__() if isinstance(v, _Estimator) else v
+        for name in cls._OWN_PARAMS:  # a user subclass's own parameters, as scikit-learn's clone copies them
+            if name in d:
+                od[name] = d[name]
         od["_extra"] = dict(d["_extra"]) if d.get("_extra") else None
         return obj
 
