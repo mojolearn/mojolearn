@@ -150,7 +150,10 @@ centers <- function(model, ...) UseMethod("centers")
       handles[[i]] <- .ml_nested_state(v)
       next
     }
+    # (a list counts as estimators only when at least one element IS a model: a plain list of the words "drop" /
+    # "passthrough" stays the list value it was before ABI 9; audit P3-W1-AUDIT)
     if (is.list(v) && length(v) > 0L && !is.null(names(v)) && all(names(v) != "") &&
+        any(vapply(v, .ml_is_model, logical(1))) &&
         all(vapply(v, function(e) .ml_is_model(e) || identical(e, "drop") || identical(e, "passthrough"), logical(1)))) {
       # a named list of models: (name, model) pairs
       kinds[i] <- .ml_value_kinds[["estimator_list"]]
@@ -158,13 +161,14 @@ centers <- function(model, ...) UseMethod("centers")
       texts[i] <- paste(names(v), collapse = "\x1f")
       next
     }
-    if (is.list(v) && length(v) > 0L && all(vapply(v, .ml_is_pair, logical(1)))) {
+    if (is.list(v) && length(v) > 0L && all(vapply(v, .ml_is_pair, logical(1))) &&
+        any(vapply(v, function(p) .ml_is_model(p[[2L]]), logical(1)))) {
       kinds[i] <- .ml_value_kinds[["estimator_list"]]
       handles[[i]] <- lapply(v, function(p) if (.ml_is_model(p[[2L]])) .ml_nested_state(p[[2L]]) else p[[2L]])
       texts[i] <- paste(vapply(v, function(p) p[[1L]], character(1)), collapse = "\x1f")
       next
     }
-    if (is.list(v) && length(v) > 0L &&
+    if (is.list(v) && length(v) > 0L && any(vapply(v, .ml_is_model, logical(1))) &&
         all(vapply(v, function(e) .ml_is_model(e) || identical(e, "drop") || identical(e, "passthrough"), logical(1)))) {
       kinds[i] <- .ml_value_kinds[["estimator_list"]]
       handles[[i]] <- lapply(v, function(e) if (.ml_is_model(e)) .ml_nested_state(e) else e)
