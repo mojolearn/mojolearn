@@ -92,6 +92,7 @@ from core.member_schema_state import (
 from core.member_score import (
     member_score_accuracy, member_score_accuracy_weighted, member_score_r2, member_score_r2_weighted,
 )
+from core.metrics_reg_run import reg_check_weights
 from core.member_route_resolve import member_route_refusal, member_route_serves
 from core.member_labels import (
     MemberLabels, MEMBER_CLASSES_LABELS, member_labels_encode, member_labels_put, member_labels_get,
@@ -635,6 +636,29 @@ def _needs_settings(family: Int) -> Bool:
             or family == MEMBER_FAMILY_SELECT)
 
 
+def _score_weights(mut call: MemberCall, rows: Int, caller: String, mut held: List[Float32]) raises -> Int:
+    """The composed SCORE's sample_weight (`call.weights`; not given: 0), admitted by the SCORE's own rule, where and as
+    Python's score admits it: after the predict ran (scikit-learn's `score` calls `accuracy_score(y, self.predict(X),
+    sample_weight=...)` / `r2_score(...)`), by `_metrics_impl._sample_weight_f32` (bindings/metrics_reg_door.mojo:179
+    `_reg_weights`, bindings/metrics_matrix_input_pyapi_unpack.mojo:16-22 for an exact vector): n entries, cast to
+    float32, finite and nonnegative, a positive total, in the texts `mojolearn <caller>: sample_weight ...`
+    (core/metrics_reg_run.mojo `reg_check_weights`). `caller`: "accuracy_score" (bindings/mcls_classify_door.mojo:947)
+    or "r2_score" (bindings/mcls_cluster_door.mojo:669). Lane AUDIT-WIRE: lane PASS2-WIRE admitted them by the
+    FAMILY'S FIT rule before the predict (another order and other words; a zero total was not refused). Returns the
+    float32 words' address; `held` keeps a cast. Once per score call."""
+    if not call.weights.given():
+        return 0
+    if call.weights.rows != rows:
+        raise Error("mojolearn " + caller + ": sample_weight has " + String(call.weights.rows) + " entries for "
+            + String(rows) + " samples")
+    call.weights = member_host_cast(call.weights, False, held)
+    if not call.weights.dense_host(MEMBER_F32):
+        raise Error("mojolearn " + caller + ": sample_weight must be 1-D, got " + String(call.weights.cols)
+            + " columns")
+    reg_check_weights(call.weights.data, rows, caller)
+    return call.weights.data
+
+
 def _score_composed(plan: MemberPlan, mut call: MemberCall, peek: MemberSchemaPeek,
                     record: List[MemberSchemaRecord]) raises:
     """SCORE through PREDICT and a metric (spec C25): the member's PREDICT into a core buffer (its class codes, or
@@ -664,14 +688,6 @@ def _score_composed(plan: MemberPlan, mut call: MemberCall, peek: MemberSchemaPe
         raise Error("ValueError: Found input variables with inconsistent numbers of samples: [" + String(rows) + ", "
             + String(call.y.rows) + "]")
     var weights = 0
-    if call.weights.given():
-        # sample_weight cast once (float64 as the caller holds it) and admitted after X and y, as a fit's are
-        call.weights = member_host_cast(call.weights, False, w_held)
-        member_host_admit_weights(plan.family, peek.kind, call.weights, rows)
-        if call.weights.rows != rows or not call.weights.dense_host(MEMBER_F32):
-            raise Error("ValueError: Found input variables with inconsistent numbers of samples: [" + String(rows)
-                + ", " + String(call.weights.rows) + "]")
-        weights = call.weights.data
     var predict = MemberCall(plan.route, call.state)
     predict.x = call.x
     var call_words = List[Float64]()
@@ -700,6 +716,7 @@ def _score_composed(plan: MemberPlan, mut call: MemberCall, peek: MemberSchemaPe
             if deferred:
                 member_host_entry_refuse(error, est, plan.family)  # the deferred test's refusal in the door's words
             raise error^
+        weights = _score_weights(call, rows, "accuracy_score", w_held)
         if weights != 0:
             # the fit's class count: the labels' (a fit on numeric labels) or the fitted state's
             var k = classes[0].count() if len(classes) > 0 else member_host_shape(plan, call.state, mask, peek.kind)[2]
@@ -726,6 +743,7 @@ def _score_composed(plan: MemberPlan, mut call: MemberCall, peek: MemberSchemaPe
             if deferred:
                 member_host_entry_refuse(error, est, plan.family)  # the deferred test's refusal in the door's words
             raise error^
+        weights = _score_weights(call, rows, "r2_score", w_held)
         # the door's own program for the class (core/member_score.mojo module note): bits equal on the column; with
         # sample_weight the R^2 table's weighted body (scikit-learn's r2_score(sample_weight=...))
         if peek.score == SCHEMA_SCORE_R2 and weights == 0:
