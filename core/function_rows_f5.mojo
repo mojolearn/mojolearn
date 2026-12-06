@@ -31,9 +31,13 @@ from pharmadev.pharmadev_device import pharmadev_device_v1
 from core.mcrisk_fn_entry import mcrisk_fn_entry_v1, MCRISK_FN_ABI, MCRISK_FN_OPERATION_COUNT
 from mcrisk.host import mcrisk_host_v1
 from mcrisk.device import mcrisk_device_v1
+# optimize (core/optimize_fn_entry.mojo; the family tables optimize/host/native.mojo and optimize/native.mojo)
+from core.optimize_fn_entry import optimize_fn_entry_v1, OPTIMIZE_FN_ABI, OPTIMIZE_FN_OPERATION_COUNT
+from optimize.host.native import optimize_native_v1 as optimize_table_host_v1
+from optimize.native import optimize_native_v1 as optimize_table_device_v1
 
 #: the tables this file routes, for the refusal's words (one line)
-comptime FN_F5_ROUTE_TABLES = "mojolearn.astro.functions.v1, mojolearn.pde.functions.v1, mojolearn.portfolio.functions.v1, mojolearn.pharmadev.functions.v1, mojolearn.mcrisk.functions.v1"
+comptime FN_F5_ROUTE_TABLES = "mojolearn.astro.functions.v1, mojolearn.pde.functions.v1, mojolearn.portfolio.functions.v1, mojolearn.pharmadev.functions.v1, mojolearn.mcrisk.functions.v1, mojolearn.optimize.functions.v1"
 
 #: the companion slot of each typed entry (its request's address of the column's family table)
 comptime _ASTRO_TABLE_SLOT = 12
@@ -41,12 +45,13 @@ comptime _PDE_TABLE_SLOT = 7
 comptime _PORTFOLIO_TABLE_SLOT = 12
 comptime _PHARMADEV_TABLE_SLOT = 22
 comptime _MCRISK_TABLE_SLOT = 10
+comptime _OPTIMIZE_TABLE_SLOT = 9
 
 
 def fn_f5_route_serves(table: String) -> Bool:
     """One compare per table; no state."""
     return (table == ASTRO_FN_ABI or table == PDE_FN_ABI or table == PORTFOLIO_FN_ABI
-            or table == PHARMADEV_FN_ABI or table == MCRISK_FN_ABI)
+            or table == PHARMADEV_FN_ABI or table == MCRISK_FN_ABI or table == OPTIMIZE_FN_ABI)
 
 
 def fn_f5_route(table: String) raises -> FunctionRoute:
@@ -90,5 +95,12 @@ def fn_f5_route(table: String) raises -> FunctionRoute:
             route.companion(_MCRISK_TABLE_SLOT, mcrisk_host_v1)
         else:
             route.companion(_MCRISK_TABLE_SLOT, mcrisk_device_v1)
+        return route^
+    if table == OPTIMIZE_FN_ABI:
+        var route = FunctionRoute(EntryRef(optimize_fn_entry_v1, entry_ref_word(m, v, OPTIMIZE_FN_OPERATION_COUNT)))
+        comptime if MEMBER_ROUTE_COLUMN_HOST:
+            route.companion(_OPTIMIZE_TABLE_SLOT, optimize_table_host_v1)
+        else:
+            route.companion(_OPTIMIZE_TABLE_SLOT, optimize_table_device_v1)
         return route^
     raise Error("RuntimeError: mojolearn core: no P3-F5 row for table '" + table + "'")

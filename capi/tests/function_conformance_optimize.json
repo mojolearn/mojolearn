@@ -1,0 +1,24 @@
+{
+  "source": "lane P3-F5 FN-SCI (2026-12-06): the conformance cases of core/schema/functions/optimize.json, inline. checks/oracle_fixtures/optimize/linprog.oracle holds float bit words no case can carry by hand; the expectations are optima fixed by the definitions (a linear objective with positive costs over x >= 1 is minimized at x = 1; Rosenbrock's minimum (1, 1) with value 0, from which L-BFGS-B does not move), the refusals the door's words with file:line. solve_qp's P is (B, n, n), which the case format (rows and cols) cannot carry: its case is a refusal made before the arrays are read.",
+  "cases": [
+    {"function": "optimize.solve_qp", "fixture": "bindings/optimize_door.mojo:107-112 _opt_real (a str is not a real number)",
+     "values": [{"key": "rho", "kind": "str", "text": "0.1"}],
+     "arrays": [{"key": "P", "dtype": "F64", "rows": 2, "cols": 2, "data": [1.0, 0.0, 0.0, 1.0]}, {"key": "q", "dtype": "F64", "rows": 1, "cols": 2, "data": [1.0, 1.0]}],
+     "refusal": "TypeError: mojolearn.optimize.solve_qp: rho must be a real number, got str"},
+    {"function": "optimize.linprog", "fixture": "definition: minimize x1 + x2 over x >= 1 (bounds (1, None) for every variable; NaN is the pair's None in the C form) is x = (1, 1), fun 2; the simplex method's words are float64 and its vertex exact",
+     "arrays": [{"key": "c", "dtype": "F64", "rows": 1, "cols": 2, "data": [1.0, 1.0]}, {"key": "bounds", "dtype": "F64", "rows": 2, "cols": 0, "data": [1.0, "nan"]}],
+     "expect": [{"name": "x", "values": [1.0, 1.0], "tolerance": 1e-9}, {"name": "fun", "values": [2.0], "tolerance": 1e-9}, {"name": "status", "values": [0], "tolerance": 0}, {"name": "success", "values": [1], "tolerance": 0}]},
+    {"function": "optimize.linprog", "fixture": "bindings/optimize_door.mojo:654-658 (scipy's HiGHS refused by name)",
+     "values": [{"key": "method", "kind": "str", "text": "highs"}],
+     "arrays": [{"key": "c", "dtype": "F64", "rows": 1, "cols": 2, "data": [1.0, 1.0]}],
+     "refusal": "ValueError: mojolearn.optimize.linprog: method 'highs' is not available: use 'simplex' (Bland's rule, exact vertices, batched on the GPU) or 'pdlp' (first-order, batched on the GPU)"},
+    {"function": "optimize.minimize", "fixture": "definition (scipy.optimize.rosen): Rosenbrock's minimum is x = (1, 1) with value 0 and gradient 0; L-BFGS-B started there stops there, successfully",
+     "values": [{"key": "fun", "kind": "str", "text": "rosenbrock"}],
+     "arrays": [{"key": "x0", "dtype": "F64", "rows": 1, "cols": 2, "data": [1.0, 1.0]}],
+     "expect": [{"name": "x", "values": [1.0, 1.0], "tolerance": 0}, {"name": "fun", "values": [0.0], "tolerance": 0}, {"name": "success", "values": [1], "tolerance": 0}]},
+    {"function": "optimize.minimize", "fixture": "bindings/optimize_door.mojo:1060-1062 (an unknown method)",
+     "values": [{"key": "fun", "kind": "str", "text": "rosenbrock"}, {"key": "method", "kind": "str", "text": "BFGS"}],
+     "arrays": [{"key": "x0", "dtype": "F64", "rows": 1, "cols": 2, "data": [0.0, 0.0]}],
+     "refusal": "ValueError: mojolearn.optimize.minimize: method 'BFGS' is not available: use 'L-BFGS-B', 'Nelder-Mead' or 'SLSQP'"}
+  ]
+}
