@@ -18,7 +18,7 @@ from . import _generated_constants as _constants
 from . import _generated_estimators as _estimators
 from . import _generated_functions as _functions
 from ._runtime import (Array, LibraryError, MojolearnError, NotFittedError, UndefinedMetricWarning, column,
-                       core_text, estimator_names)
+                       core_text, core_version, estimator_names)
 
 __version__ = _constants.__version__
 
@@ -26,16 +26,22 @@ __version__ = _constants.__version__
 _runtime._resolve_all(_estimators._METHODS, _functions._FUNCTIONS)
 
 _public = ["Array", "LibraryError", "MojolearnError", "NotFittedError", "UndefinedMetricWarning", "column",
-           "core_text", "estimator_names", "__version__"]
+           "core_text", "core_version", "estimator_names", "__version__"]
 
 for _name in _estimators.ESTIMATORS:
     globals()[_name] = getattr(_estimators, _name)
     _public.append(_name)
 
+# the estimators' public submodules (the import paths of the package this one replaces: mojolearn_capi.linear_model.
+# Ridge as mojolearn.linear_model.Ridge; every estimator is also top-level)
+_estimator_modules = [(_m, {_n: getattr(_estimators, _n) for _n in _ns})
+                      for _m, _ns in getattr(_estimators, "MODULES", {}).items()]
+
 # the public functions and constants: top-level ones here, the others in their module (mojolearn_capi.<module>, made
 # once here and registered so `import mojolearn_capi.metrics` and `from mojolearn_capi.metrics import r2_score` work)
 _modules = {}
-for _module, _names in list(_functions.FUNCTIONS.items()) + list(_constants.CONSTANTS.items()):
+for _module, _names in (list(_functions.FUNCTIONS.items()) + list(_constants.CONSTANTS.items())
+                        + _estimator_modules):
     if not _module:
         for _n, _v in _names.items():
             globals()[_n] = _v
@@ -62,7 +68,18 @@ for _module, _names in list(_functions.FUNCTIONS.items()) + list(_constants.CONS
         setattr(_m, _n, _v)
         _m.__all__.append(_n)
 
+# the old package's `mojolearn.exceptions` (its NotFittedError, which is this package's: `from mojolearn.exceptions import
+# NotFittedError` keeps catching what an estimator raises)
+exceptions = _types.ModuleType(__name__ + ".exceptions", "The exceptions of the package.")
+exceptions.NotFittedError = NotFittedError
+exceptions.UndefinedMetricWarning = UndefinedMetricWarning
+exceptions.MojolearnError = MojolearnError
+exceptions.__all__ = ["NotFittedError", "UndefinedMetricWarning", "MojolearnError"]
+_sys.modules[exceptions.__name__] = exceptions
+_public.append("exceptions")
+
 __all__ = _public
-for _k in ("_module", "_names", "_m", "_name", "_n", "_v", "_parent", "_path", "_part", "_full"):
+for _k in ("_module", "_names", "_m", "_name", "_n", "_ns", "_v", "_parent", "_path", "_part", "_full",
+           "_estimator_modules"):
     globals().pop(_k, None)
 del _k

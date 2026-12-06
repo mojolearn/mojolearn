@@ -33,9 +33,14 @@ THE NAME RULE (one rule, collisions refused in words):
   - a function keeps its Python name in the module of its Python module (`mojolearn_capi.metrics.r2_score`); a
     top-level one in the package.
 
-What is offered: tools/ops/adapter_templates/offer.py (shared by every language), less what the Python runtime has no
-form for (`python_offered`, each listed with its reason).
+What is offered: the Python rule `python_method_reason` (lane A3-PYTHON, ABI 10; offer.py's rule less what this runtime
+now serves: RESULT methods through mojolearn_member_call_named, fits without X, a TRANSFORM's y, partial_fit's
+classes, required method keywords, the protocol methods), each method left out listed with its reason
+(`python_offered`). The public module layout is the manifest's (each estimator's "modules", `public_layout`), and
+until the schema carries it the existing package's (`old_layout`, read from bindings/mojolearn: a fallback only, so
+deleting bindings/ never silently flattens the import paths once the schema has the key).
 """
+import ast
 import json
 import keyword
 import re
@@ -57,13 +62,23 @@ VERSION_FILE = REPO / "bindings" / "mojolearn" / "_version.py"
 RUNTIME_METHODS = {"close", "get_params", "set_params", "fitted_digest", "digest_",
                    # pass 3 wave 1 (wired by W1C-GEN): lane M-DIGEST's training digest (_runtime.py has both), lane
                    # P3-F9 SN 3's numeric_mode_used / vendor_used (over mojolearn_member_used)
-                   "fitted_training_digest", "training_digest_", "numeric_mode_used", "vendor_used"}
+                   "fitted_training_digest", "training_digest_", "numeric_mode_used", "vendor_used",
+                   # lane A3-PYTHON (ABI 10): model files (mojolearn_model_save / _load) and scikit-learn's clone
+                   "save", "load", "save_bytes", "load_bytes"}
 # The names the package defines (python_capi/mojolearn_capi/__init__.py): an estimator, a top-level function or
 # constant, or a module of the same name is refused.
 RUNTIME_NAMES = {"Array", "LibraryError", "MojolearnError", "NotFittedError", "UndefinedMetricWarning", "column",
-                 "core_text", "estimator_names", "__version__"}
-# the inputs the runtime passes (X, y, sample_weight); a method argument of another name is not a keyword name
-INPUT_NAMES = ("X", "y", "sample_weight")
+                 "core_text", "core_version", "estimator_names", "__version__",
+                 # lane AUDIT-A3-PYTHON: the package's `exceptions` module (the old package's mojolearn.exceptions)
+                 "exceptions"}
+# the inputs the runtime passes (X, y, sample_weight; partial_fit's classes as its keyword); a method argument of
+# another name is not a keyword name
+INPUT_NAMES = ("X", "y", "sample_weight", "classes")
+# the methods offered as Python's own protocol (the manifest's "protocol": lane W1C-GEN RESULT 3 (5))
+PROTOCOLS = {"len": "__len__", "iter": "__iter__", "getitem": "__getitem__"}
+# the operations whose call passes y (capi/mojolearn_core.h ABI 10: SCORE's y; a TRANSFORM's labels; a label
+# transformer's methods of y)
+Y_OPS = ("FIT", "PARTIAL_FIT", "SCORE", "TRANSFORM", "INVERSE_TRANSFORM")
 ATTR_DTYPES = {"F32": 0, "F64": 1, "I32": 2, "I64": 3}
 ESTIMATOR_TYPES = {"classifier": "classifier", "regressor": "regressor", "clusterer": "clusterer",
                    "outlier_detector": "outlier_detector", "density_estimator": "density_estimator"}
@@ -97,6 +112,8 @@ INPUT_DOCS = {
     "y_ignored": "y : None\n    Ignored; present for scikit-learn compatibility.",
     "sample_weight": "sample_weight : array-like of shape (n_samples,), default=None\n    Weight of each row; None "
                      "weighs every row equally.",
+    "classes": "classes : array-like of shape (n_classes,), default=None\n    Every class label the batches will "
+               "hold; required on the first call.",
 }
 
 
@@ -194,55 +211,126 @@ def output_shape(shape):
     return 3 if dims[1].strip() == "t" else 2
 
 
+def method_form(m):
+    """How the runtime calls a method: 'fit' (mojolearn_member_fit), 'named' (mojolearn_member_call_named into a
+    RESULT read by name: the manifest's output form "result"), or 'apply' (mojolearn_member_call: a rows output sized
+    by mojolearn_member_outputs, or SCORE's value)."""
+    if m["output"]["form"] == "result":
+        return "named"
+    if m["op"] in ("FIT", "PARTIAL_FIT"):
+        return "fit"
+    return "apply"
+
+
 def python_method_reason(m):
-    """Why the Python runtime has no form for an offered method, or None."""
+    """Why the Python runtime has no form for a method, or None (lane A3-PYTHON, ABI 10: the Python rule replaces
+    offer.py's `method_reason` for this template, which leaves out every RESULT and X-less method for the runtimes
+    that have no call_named path yet; each refusal names what the C library does not give)."""
+    if m.get("c_pending"):
+        return "C path: %s" % m["c_pending"]
     names = {i["name"]: i for i in m["inputs"]}
-    y = names.get("y")
-    if y is not None and y.get("class_codes") and not y.get("labels"):
-        # the core takes a classifier's labels and encodes them (MOJOLEARN_CLASSES_LABELS); class codes would be the
-        # adapter's encoding (a sort of the distinct labels: computation), which no adapter does
-        return "its y is class codes the core does not take as labels here: encoding labels is the core's"
-    if m["op"] == "PARTIAL_FIT" and y is not None and y.get("class_codes"):
-        return ("partial_fit of a classifier: the C path takes class codes only (labels refused) and the runtime has "
-                "no class list fixed before the first batch")
-    if m["op"] not in ("FIT", "PARTIAL_FIT", "SCORE"):
-        if y is not None and not y.get("optional"):
-            return "takes y outside fit and score: mojolearn_member_call reads y for SCORE only"
-        if "sample_weight" in names:
-            return "takes sample_weight outside fit and score: mojolearn_member_call reads weights for SCORE only"
     form = m["output"]["form"]
-    if form == "self" and m["op"] not in ("FIT", "PARTIAL_FIT"):
+    op = m["op"]
+    protocol = m.get("protocol")
+    if protocol is not None:
+        if protocol not in PROTOCOLS:
+            return "its protocol %r has no Python form" % protocol
+        if protocol == "len" and form != "scalar":
+            return "__len__ answers one number: the manifest gives its output as %s" % form
+        if protocol in ("iter", "getitem") and form != "result":
+            return "a grid's %s reads a RESULT: the manifest gives its output as %s" % (m["name"], form)
+    y = names.get("y")
+    if any(i.get("scalar") for i in m["inputs"]):
+        return "takes a scalar argument (%s): its C encoding is open (spec C23, Q4)" % ", ".join(
+            i["name"] for i in m["inputs"] if i.get("scalar"))
+    other = [n for n in names if n not in INPUT_NAMES or (n == "classes" and op != "PARTIAL_FIT")]
+    if other:
+        # CORE STILL LACKS: the header names no argument that carries a forecaster's exog or a sequence's lengths
+        return "takes %s: capi/mojolearn_core.h names no argument that carries it" % ", ".join(other)
+    x = names.get("X")
+    if x is not None and x["shape"] and x["shape"].count(",") not in (1, 2):
+        # a matrix, or X of rank 3 (n x t x f) passed as n rows of t * f columns with MOJOLEARN_X_STEPS(t)
+        return "takes X of shape %s: the runtime passes a matrix or a rank-3 array" % x["shape"]
+    if y is not None and y.get("class_codes") and not y.get("labels") and op in ("FIT", "PARTIAL_FIT", "SCORE"):
+        # the core takes a classifier's labels and encodes them (MOJOLEARN_CLASSES_LABELS); class codes would be the
+        # adapter's encoding (a sort of the distinct labels: computation), which no adapter does (a label
+        # transformer's inverse_transform takes codes as its DATA: no encoding, offered)
+        return "its y is class codes the core does not take as labels here: encoding labels is the core's"
+    if op not in Y_OPS:
+        if y is not None and not y.get("optional"):
+            return ("takes y outside fit, score, transform and inverse_transform: mojolearn_member_call reads y for "
+                    "those only")
+    if op not in ("FIT", "PARTIAL_FIT", "SCORE") and "sample_weight" in names:
+        return "takes sample_weight outside fit and score: mojolearn_member_call reads weights for SCORE only"
+    if form == "self" and op not in ("FIT", "PARTIAL_FIT"):
         return "returns the estimator from an operation that is not a fit: the runtime has no such call"
-    if form == "scalar" and m["op"] != "SCORE":
+    if form == "scalar" and op != "SCORE":
         return "one number from an operation that is not SCORE: mojolearn_member_call answers a value for SCORE only"
+    outputs = m.get("outputs", [])
+    if form != "result" and (len(outputs) > 1 or any(o["kind"] == "data" for o in outputs)):
+        # CORE STILL LACKS: mojolearn_member_outputs sizes ONE output (and refuses a query whose shape names a size
+        # the inputs do not give: kneighbors' k), and the core keeps no RESULT for a method whose form is not "result"
+        return ("gives %s: mojolearn_member_outputs sizes one output only and the core keeps no RESULT for this "
+                "method" % ", ".join(o["name"] for o in outputs))
     if form == "rows":
         if output_shape(m["output"]["shape"]) is None:
             return "an output of shape %s: the runtime writes a vector or a matrix" % m["output"]["shape"]
         if m["output"]["dtype"] not in ("F32", "F64", "I32", "I64", "U8", "labels", None):
             return "an output of dtype %s has no array form here" % m["output"]["dtype"]
+        label_y = y is not None and (y.get("class_codes") or y.get("labels"))
+        if x is None and not label_y:
+            # CORE STILL LACKS: core/member_host_door.mojo member_host_outputs_sized refuses a method without X (its
+            # rows come from its keywords, which the sizing call does not take); a label transformer's methods of y
+            # are sized by its member (the rows of y), so those are offered
+            return ("a rows output of a method without X: mojolearn_member_outputs does not size it (it takes no "
+                    "keywords), and the core keeps no RESULT for it")
     if "positional" not in m:
         return ("the manifest gives no positional order (it predates lane P3-W1B): run python3 "
                 "tools/ops/gen_member_schema.py")
+    keywords = {p["name"]: p for p in m.get("params", [])}
     for name in m["positional"]:
-        if name not in INPUT_NAMES:
+        # lane AUDIT-A3-PYTHON: a method keyword the manifest lists in its positional order (a splitter's `groups`,
+        # scikit-learn's split(X, y=None, groups=None)) is taken by position too and sent as its named value
+        if name not in INPUT_NAMES and name not in keywords:
             return "takes the positional argument %s, which the runtime does not pass" % name
-    seen_default = False
-    for name in m["positional"]:
-        required = name in names and not names[name].get("optional")
-        if required and seen_default:
-            return "its required argument %s follows an optional one: no Python signature has that order" % name
-        if not required:
-            seen_default = True
+    if protocol is None:
+        seen_default = False
+        for name in m["positional"]:
+            if name in keywords:
+                required = bool(keywords[name].get("required"))
+            else:
+                required = name in names and not names[name].get("optional")
+            if required and seen_default:
+                return "its required argument %s follows an optional one: no Python signature has that order" % name
+            if not required:
+                seen_default = True
     for p in m.get("params", []):
         try:
             identifier(p["name"], "the keyword")
         except Refused as why:
             return str(why)
-        if p["name"] in INPUT_NAMES or p["name"] in m["positional"] or p["name"] == "self":
+        if p["name"] in INPUT_NAMES or p["name"] == "self":
             return "its keyword %s is also an input's name" % p["name"]
-        if p.get("required"):
-            return "its keyword %s is required: a method keyword has a default in Python" % p["name"]
+    if protocol == "getitem" and len(m.get("params", [])) != 1:
+        return "__getitem__ takes one index: the manifest gives %d keywords" % len(m.get("params", []))
     return None
+
+
+def python_estimator_reason(e):
+    """offer.py's `estimator_reason` with the Python method rule for its fit (a fit without X is offered here)."""
+    if e.get("c_pending"):
+        return "C path: %s" % e["c_pending"]
+    if e.get("alias_of"):
+        return offer.estimator_reason(e)
+    if not e.get("routed", True):
+        return "its family has no core route yet"
+    if e.get("role") in ("spec", "splitter"):
+        return None
+    fit = next((m for m in e["methods"] if m["name"] == "fit"), None)
+    if fit is None:
+        return "no fit method"
+    reason = python_method_reason(fit)
+    return "fit %s" % reason if reason else None
 
 
 def check_signature(params):
@@ -262,13 +350,20 @@ def check_signature(params):
 
 
 def python_offered(manifest):
-    """offer.offered less what the Python runtime has no form for, the name rule applied: (estimators, left). Each
-    offered estimator carries `offered_methods` and `offered_attributes`."""
-    estimators, left = offer.offered(manifest)
+    """What the Python runtime offers (the Python method rule: `python_method_reason`), the name rule applied:
+    (estimators, left). Each offered estimator carries `offered_methods` and `offered_attributes`."""
+    estimators, left = [], []
+    for e in manifest["estimators"]:
+        reason = python_estimator_reason(e)
+        if reason:
+            left.append((e["name"], None, reason))
+            continue
+        estimators.append(dict(e, offered_methods=list(e["methods"])))
     out = []
     seen = {}
     modules = {f["module"].split(".")[0] for f in manifest.get("functions", []) if f.get("module")}
     modules |= {c["module"].split(".")[0] for c in manifest.get("constants", []) if c.get("module")}
+    modules |= set(public_layout(manifest))
     for e in estimators:
         name = e["name"]
         try:
@@ -288,7 +383,11 @@ def python_offered(manifest):
         params = {p["name"] for p in e["params"]}
         for m in e["offered_methods"]:
             why = python_method_reason(m)
-            if why is None:
+            if why is None and m.get("protocol") is not None:
+                if m["name"] != PROTOCOLS[m["protocol"]]:
+                    why = "the protocol %s is offered as %s, not %s" % (m["protocol"], PROTOCOLS[m["protocol"]],
+                                                                        m["name"])
+            elif why is None:
                 try:
                     identifier(m["name"], "the method")
                     if m["name"] in RUNTIME_METHODS:
@@ -299,7 +398,7 @@ def python_offered(manifest):
                 except Refused as w:
                     why = str(w)
             if why:
-                left.append((name, m["name"], "Python: %s" % why))
+                left.append((name, m["name"], why if why.startswith("C path: ") else "Python: %s" % why))
                 continue
             keep.append(m)
             method_names.add(m["name"])
@@ -315,9 +414,11 @@ def python_offered(manifest):
                 left.append((name, a["name"], "C path: %s" % a["c_pending"]))
                 continue
             if a.get("state"):
-                # lane FIX-TEMPLATES (W1C-GEN RESULT 3 (4)): a handle the caller frees (mojolearn_estimator_result)
-                left.append((name, a["name"], "Python: a state attribute (a handle, mojolearn_estimator_result) has "
-                                              "no accessor yet"))
+                # CORE STILL LACKS (lane A3-PYTHON): mojolearn_estimator_result answers each handle's FAMILY only, and
+                # a family holds several estimators: the runtime cannot tell which class to wrap a handle in (no
+                # entry names a state's estimator)
+                left.append((name, a["name"], "Python: a state attribute (mojolearn_estimator_result) gives handles "
+                                              "and families, not each state's estimator name, so no class wraps it"))
                 continue
             try:
                 identifier(a["name"], "the attribute")
@@ -333,12 +434,126 @@ def python_offered(manifest):
     return out, left
 
 
+# ---- the public module layout of the existing package (read, never imported; lane A3-PYTHON)
+
+OLD_PKG = REPO / "bindings" / "mojolearn"
+_LAYOUT_CACHE = []
+
+
+def _literal(node):
+    try:
+        return ast.literal_eval(node)
+    except (ValueError, SyntaxError, TypeError):
+        return None
+
+
+def _static_all(path, sklearn_layout):
+    """The names a module's `__all__` lists statically: its list literals, `+=` of list literals and of
+    `_SKLEARN_LAYOUT["<module>"]` (bindings/mojolearn/_sklearn_modules.py LAYOUT)."""
+    try:
+        tree = ast.parse(path.read_text())
+    except (OSError, SyntaxError):
+        return set()
+    names = set()
+    for node in tree.body:
+        value = None
+        if isinstance(node, ast.Assign) and any(isinstance(t, ast.Name) and t.id == "__all__" for t in node.targets):
+            value = node.value
+        elif isinstance(node, ast.AugAssign) and isinstance(node.target, ast.Name) and node.target.id == "__all__":
+            value = node.value
+        if value is None:
+            continue
+        found = _literal(value)
+        if isinstance(found, (list, tuple)):
+            names |= {n for n in found if isinstance(n, str)}
+        elif isinstance(value, ast.Subscript):
+            key = _literal(value.slice)
+            names |= set(sklearn_layout.get(key, ()))
+    return names
+
+
+def public_layout(manifest):
+    """{public submodule: the estimator names it holds}: THE MANIFEST'S, when its estimators carry "modules" (the
+    public submodules of the package each one is also importable from, e.g. ["linear_model"]; every estimator is
+    top-level too: SHARED NEED of lane AUDIT-A3-PYTHON, a schema key read by tools/ops/gen_member_schema.py and written
+    into capi/mojolearn_api.json), so the generator never reads the tree it is meant to replace. Until the schema
+    carries it, the existing package's layout read from bindings/mojolearn (`old_layout`); with neither, every name is
+    top-level only. A manifest that gives "modules" for some estimators and not others is read as given (an estimator
+    without the key is top-level only): the schema check, not this template, says every estimator has it."""
+    estimators = manifest.get("estimators", [])
+    if any("modules" in e for e in estimators):
+        layout = {}
+        for e in estimators:
+            for module in e.get("modules") or ():
+                layout.setdefault(module, set()).add(e["name"])
+        return layout
+    return old_layout()
+
+
+def old_layout():
+    """{public submodule of the existing package: the public names it holds} (bindings/mojolearn/__init__.py
+    `_LAZY_NAMES`: a key whose value is None is a submodule, a name whose value is '.<submodule>' lives there; each
+    submodule file's static `__all__`; _sklearn_modules.py LAYOUT). Read ONCE per generation, never imported, so the
+    generated package reproduces the import paths of the package it replaces (mojolearn.linear_model.Ridge).
+    SHARED NEED: when bindings/ is retired this layout must be the manifest's (a "module" per estimator); without
+    bindings/mojolearn every name is top-level only."""
+    if _LAYOUT_CACHE:
+        return _LAYOUT_CACHE[0]
+    layout = {}
+    init = OLD_PKG / "__init__.py"
+    try:
+        tree = ast.parse(init.read_text())
+    except (OSError, SyntaxError):
+        _LAYOUT_CACHE.append(layout)
+        return layout
+    lazy = {}
+    for node in tree.body:
+        if isinstance(node, ast.Assign) and any(isinstance(t, ast.Name) and t.id == "_LAZY_NAMES"
+                                                for t in node.targets):
+            found = _literal(node.value)
+            if isinstance(found, dict):
+                lazy = found
+    sk = {}
+    try:
+        sk_tree = ast.parse((OLD_PKG / "_sklearn_modules.py").read_text())
+        for node in sk_tree.body:
+            if isinstance(node, ast.Assign) and any(isinstance(t, ast.Name) and t.id == "LAYOUT" for t in node.targets):
+                found = _literal(node.value)
+                if isinstance(found, dict):
+                    sk = found
+    except (OSError, SyntaxError):
+        pass
+    modules = [m for m, where in lazy.items() if where is None]
+    # lane AUDIT-A3-PYTHON: the public module FILES too (naive_bayes.py, gaussian_process.py, tree/...: scikit-learn's
+    # modules the package added as their own files, importable as mojolearn.naive_bayes without a _LAZY_NAMES entry)
+    for path in sorted(OLD_PKG.iterdir()) if OLD_PKG.is_dir() else ():
+        stem = path.stem if path.suffix == ".py" else (path.name if (path / "__init__.py").is_file() else None)
+        if stem and stem not in modules and stem != "__init__":
+            modules.append(stem)
+    for module in modules:
+        if module.startswith("_") or not module.isidentifier():
+            continue
+        names = {n for n, w in lazy.items() if w == "." + module}
+        names |= set(sk.get(module, ()))
+        for path in (OLD_PKG / (module + ".py"), OLD_PKG / module / "__init__.py"):
+            if path.is_file():
+                names |= _static_all(path, sk)
+        layout[module] = names
+    _LAYOUT_CACHE.append(layout)
+    return layout
+
+
 # ---- the constants (_generated_constants.py)
 
 
-def package_version():
-    """The release's version (bindings/mojolearn/_version.py `__version__`, read): the C library has no version entry
-    yet (SHARED NEED: mojolearn_core_version, spec 7.2 W1)."""
+def package_version(manifest=None):
+    """The release's version: the manifest's "package_version" when it carries one (SHARED NEED of lane
+    AUDIT-A3-PYTHON: the string tools/ops/gen_member_schema.py writes into core/member_schema_table.mojo
+    SCHEMA_PACKAGE_VERSION, which the library answers by mojolearn_core_version), else bindings/mojolearn/_version.py
+    `__version__`, read (the file the schema generator reads today; it must move out of bindings/ before bindings/ is
+    deleted). The runtime's test compares it with mojolearn_core_version at run time."""
+    if manifest and isinstance(manifest.get("package_version"), str):
+        return manifest["package_version"]
     try:
         found = re.search(r'^__version__\s*=\s*"([^"]+)"', VERSION_FILE.read_text(), re.M)
     except OSError:
@@ -410,8 +625,8 @@ def constants_py(manifest):
            "# constants by module.", REGEN, "#"]
     out += offer.header_lines(left, "#")
     out += ['"""The core\'s words and the public constants (generated)."""', "",
-            "#: the version of the release this package was generated with (bindings/mojolearn/_version.py)",
-            "__version__ = %r" % package_version(),
+            "#: the version of the release this package was generated with (the manifest's package_version)",
+            "__version__ = %r" % package_version(manifest),
             "#: the hash of the estimator schema this package was generated from: the loaded library must have been",
             "#: built from the same (checked at import)",
             "SCHEMA_HASH = %d" % manifest["schema_hash"],
@@ -421,7 +636,8 @@ def constants_py(manifest):
             "OUTPUTS = %s" % words(manifest["outputs"]),
             "ROLES = %s" % words(manifest["roles"]),
             "LIST_WORDS = %s" % words(manifest["estimator_list_words"]),
-            "CLASSES_LABELS = %d" % manifest["classes_labels"], "",
+            "CLASSES_LABELS = %d" % manifest["classes_labels"],
+            "DEVICE_CODES = %s" % words(manifest.get("device_codes", {})), "",
             "#: the public constants: {module ('' the package itself): {name: value}}",
             "CONSTANTS = {"]
     modules = {}
@@ -494,38 +710,73 @@ def special_types(params):
     return found
 
 
-def constructor_signature(params):
+def constructor_signature(params, kwargs=False):
     positional, kwonly = [], []
     for p in params:
         text = p["name"] if p.get("required") else "%s=%s" % (p["name"], default_literal(p))
         (kwonly if p.get("keyword_only") else positional).append(text)
-    return ", ".join(["self"] + positional + (["*"] + kwonly if kwonly else []))
+    return ", ".join(["self"] + positional + (["*"] + kwonly if kwonly else []) + (["**kwargs"] if kwargs else []))
+
+
+def protocol_lines(e, m):
+    """A method offered as Python's protocol (the manifest's "protocol"): __len__ (SCORE's value, an int),
+    __iter__ / __getitem__ (a grid's candidates from a RESULT)."""
+    slot = slot_name(e, m)
+    proto = m["protocol"]
+    if proto == "len":
+        return ["    def __len__(self):", '        """The number of candidates (the core counts them)."""',
+                "        return int(self._apply(%s, None, None, None, None))" % slot]
+    if proto == "iter":
+        return ["    def __iter__(self):", '        """Each candidate as a dict of the values given (the core orders them, '
+                'as scikit-learn does)."""',
+                "        return self._named(%s, None, None, None, None)" % slot]
+    p = m["params"][0]
+    return ["    def __getitem__(self, %s):" % p["name"],
+            '        """The candidate at `%s` (a negative index counts from the end) as a dict of the values given."""'
+            % p["name"],
+            "        return self._named(%s, None, None, None, ((%r, %s, %r),))" % (
+                slot, p["name"].encode("utf-8"), p["name"], special_types([p]).get(p["name"], ""))]
 
 
 def method_lines(e, m):
     """The method of one offered method: its signature in the manifest's positional order, its keyword parameters
-    keyword-only with their defaults, its docstring, the runtime call with its slot."""
+    keyword-only with their defaults (a required one without), its docstring, the runtime call with its slot."""
+    if m.get("protocol"):
+        return protocol_lines(e, m)
     slot = slot_name(e, m)
     names = {i["name"]: i for i in m["inputs"]}
     args = ["self"]
+    kw = m.get("params", [])
+    index = {p["name"]: k for k, p in enumerate(kw)}
     for n in m["positional"]:
+        if n in index:
+            # a keyword the manifest orders by position (split's `groups`): positional here, sent as its value
+            p = kw[index[n]]
+            args.append(n if p.get("required") else "%s=_D%s[%d]" % (n, slot, index[n]))
+            continue
         required = n in names and not names[n].get("optional")
         args.append(n if required else "%s=None" % n)
-    kw = m.get("params", [])
-    if kw:
+    kwonly = [(k, p) for k, p in enumerate(kw) if p["name"] not in m["positional"]]
+    if kwonly:
         args.append("*")
-        for k, p in enumerate(kw):
-            args.append("%s=_D%s[%d]" % (p["name"], slot, k))
+        for k, p in kwonly:
+            args.append(p["name"] if p.get("required") else "%s=_D%s[%d]" % (p["name"], slot, k))
+    form = method_form(m)
     is_fit = m["op"] in ("FIT", "PARTIAL_FIT")
-    takes_y = "y" in names and (is_fit or m["op"] == "SCORE")
+    takes_y = "y" in names and m["op"] in Y_OPS
     takes_w = "sample_weight" in names and (is_fit or m["op"] == "SCORE")
     given = ("_given(_D%s, (%s%s), _K%s)" % (slot, ", ".join(p["name"] for p in kw), "," if len(kw) == 1 else "",
                                              slot)) if kw else "None"
-    call = "self.%s(%s, X, %s, %s, %s)" % ("_fit" if is_fit else "_apply", slot, "y" if takes_y else "None",
-                                          "sample_weight" if takes_w else "None", given)
+    x_arg = "X" if "X" in m["positional"] else "None"
+    runtime = {"fit": "_fit", "named": "_named", "apply": "_apply"}[form]
+    extra = ", classes_given=classes" if (form == "fit" and "classes" in m["positional"]) else ""
+    call = "self.%s(%s, %s, %s, %s, %s%s)" % (runtime, slot, x_arg, "y" if takes_y else "None",
+                                             "sample_weight" if takes_w else "None", given, extra)
     doc = wrap(METHOD_DOCS.get(m["name"], GENERIC_DOC % m["name"]), "        ")
     doc += ["", "        Parameters", "        ----------"]
     for n in m["positional"]:
+        if n in index:
+            continue  # a positional keyword: documented with the keywords below
         key = n if n in names else ("y_ignored" if n == "y" else n)
         for line in INPUT_DOCS.get(key, "%s : array-like" % n).split("\n"):
             doc.append("        " + line)
@@ -534,12 +785,22 @@ def method_lines(e, m):
         doc += wrap(p["doc"], "            ")
     doc += ["", "        Returns", "        -------"]
     form = m["output"]["form"]
+    outs = [o["name"] for o in m.get("outputs", [])]
     if form == "self":
         doc += ["        self", "            The fitted estimator."]
     elif form == "scalar":
         doc += ["        float"]
+    elif form == "result" and tuple(outs) == ("train", "train_ends", "test", "test_ends"):
+        doc += ["        generator of (train, test)", "            The row numbers of each fold's training and test "
+                "rows."]
+    elif form == "result" and len(outs) > 1:
+        doc += ["        tuple (%s)" % ", ".join(outs), "            Also readable by name (`result.%s`)." % outs[0]]
+    elif form == "result":
+        doc += ["        %s" % (outs[0] if outs else "the method's output")]
     else:
         doc += ["        array of shape %s" % m["output"]["shape"]]
+    if m.get("output_key"):
+        doc += ["            Returned as a dict with the one key %r." % m["output_key"]]
     head = ['        """' + doc_text(doc[0].strip())] + [doc_text(x) for x in doc[1:]] + ['        """']
     return ["    def %s(%s):" % (m["name"], ", ".join(args))] + head + ["        return %s" % call]
 
@@ -547,13 +808,27 @@ def method_lines(e, m):
 def slot_lines(e, m):
     slot = slot_name(e, m)
     shape = output_shape(m["output"]["shape"]) if m["output"]["form"] == "rows" else 0
-    lines = ["%s = _Method(%r, %r, %d)" % (slot, e["name"], m["name"], shape)]
+    extra = []
+    if m["output"]["form"] == "result":
+        outs = tuple(o["name"] for o in m.get("outputs", []))
+        extra.append("outputs=%s" % py_value(outs))
+    if m.get("protocol"):
+        extra.append("protocol=%r" % m["protocol"])
+    if m.get("output_key"):
+        extra.append("output_key=%r" % m["output_key"])
+    x = next((i for i in m["inputs"] if i["name"] == "X"), None)
+    if x is not None and x.get("optional"):
+        extra.append("x_optional=True")
+    lines = ["%s = _Method(%r, %r, %d%s)" % (slot, e["name"], m["name"], shape,
+                                            "".join(", " + t for t in extra))]
     kw = m.get("params", [])
     if kw:
         # the keywords' default objects (the signature's defaults: a keyword not passed IS its default and is not
-        # sent) and their (name, value type) for the runtime's `_given` / `_pack`
+        # sent; a required one's is _REQUIRED, so it is always sent) and their (name, value type) for the runtime's
+        # `_given` / `_pack`
         types = special_types(kw)
-        lines.append("_D%s = (%s%s)" % (slot, ", ".join(default_literal(p) for p in kw), "," if len(kw) == 1 else ""))
+        lines.append("_D%s = (%s%s)" % (slot, ", ".join("_REQUIRED" if p.get("required") else default_literal(p)
+                                                         for p in kw), "," if len(kw) == 1 else ""))
         lines.append("_K%s = (%s%s)" % (slot, ", ".join("(%r, %r)" % (p["name"].encode("utf-8"),
                                                                       types.get(p["name"], "")) for p in kw),
                                         "," if len(kw) == 1 else ""))
@@ -563,7 +838,9 @@ def slot_lines(e, m):
 def attribute_entry(a):
     """(rank, dtype code wanted or -1): rank -1 for a list attribute; the dtype the attribute is presented in (its
     "as", e.g. an iteration count stored as float64 and read as an int), else -1 (as stored)."""
-    rank = -1 if a.get("list") else int(a.get("rank", 2))
+    # ABI 10 (decision (f)): -2 for an attribute whose rank a setting decides (the manifest's "shape_by_state"),
+    # read through mojolearn_estimator_attribute_shape
+    rank = -1 if a.get("list") else (-2 if a.get("shape_by_state") else int(a.get("rank", 2)))
     return rank, ATTR_DTYPES.get(a.get("as", ""), -1)
 
 
@@ -580,6 +857,9 @@ def class_lines(e):
     grids = [p["name"] for p in params if p.get("reading") == "param_grid"]
     if grids:
         out.append("    _GRID_PARAMS = frozenset((%s,))" % ", ".join(repr(g) for g in grids))
+    folds = [p["name"] for p in params if p.get("reading") == "folds"]
+    if folds:
+        out.append("    _FOLD_PARAMS = frozenset((%s,))" % ", ".join(repr(g) for g in folds))
     if e.get("role") in ESTIMATOR_TYPES:
         out.append("    _estimator_type = %r" % ESTIMATOR_TYPES[e["role"]])
     attrs = e["offered_attributes"]
@@ -588,9 +868,13 @@ def class_lines(e):
     fit = next((m for m in e["offered_methods"] if m["name"] == "fit"), None)
     if fit is not None:
         out.append("    _FIT = %s" % slot_name(e, fit))
+    kwargs = bool(e.get("kwargs"))
+    if kwargs:
+        out.append("    _KWARGS = True")
     out.append("")
-    out.append("    def __init__(%s):" % constructor_signature(params))
-    out.append("        self._construct((%s%s))" % (", ".join(p["name"] for p in params), "," if len(params) == 1 else ""))
+    out.append("    def __init__(%s):" % constructor_signature(params, kwargs))
+    out.append("        self._construct((%s%s)%s)" % (", ".join(p["name"] for p in params), "," if len(params) == 1 else "",
+                                                     ", kwargs" if kwargs else ""))
     for m in e["offered_methods"]:
         out.append("")
         out += method_lines(e, m)
@@ -611,7 +895,7 @@ def estimators_py(manifest):
            "# import (python_capi/mojolearn_capi/__init__.py).", REGEN, "#"]
     out += offer.header_lines(left, "#")
     out += ['"""The estimators of mojolearn_capi (generated from the Mojolearn core\'s schema)."""', "",
-            "from ._runtime import _Attribute, _Estimator, _Method, _given", "",
+            "from ._runtime import _REQUIRED, _Attribute, _Estimator, _Method, _given  # noqa: F401", "",
             "_INF = float(\"inf\")", "_NAN = float(\"nan\")", ""]
     slots = []
     for e in estimators:
@@ -629,6 +913,17 @@ def estimators_py(manifest):
             "ESTIMATORS = (%s%s)" % (", ".join(repr(e["name"]) for e in estimators), "," if len(estimators) == 1 else ""),
             "#: every method slot, resolved once at import",
             "_METHODS = (%s%s)" % (", ".join(slots), "," if len(slots) == 1 else "")]
+    # the public submodules of the package this one replaces, and the offered estimators each holds (every estimator
+    # is also top-level): the manifest's "modules", else (until the schema carries them) bindings/mojolearn's layout
+    names = {e["name"] for e in estimators}
+    layout = public_layout(manifest)
+    out += ["#: {public submodule: the estimators it holds} (the import paths of the package this one replaces:",
+            "#: mojolearn_capi.linear_model.Ridge as mojolearn.linear_model.Ridge)", "MODULES = {"]
+    for module in sorted(layout):
+        held = sorted(n for n in layout[module] if n in names)
+        if held:
+            out.append("    %r: (%s%s)," % (module, ", ".join(repr(n) for n in held), "," if len(held) == 1 else ""))
+    out.append("}")
     return "\n".join(out) + "\n"
 
 
@@ -684,8 +979,19 @@ def function_lines(f):
     order = [s["name"] for s in f["signature"] if not s["array"]]
     by_name = {p["name"]: p for p in f["params"]}
     defaults = [default_literal(by_name[n]) for n in order if not by_name[n].get("required")]
-    lines = ["%s = _Function(%r, {%s})" % (slot, f["path"], ", ".join(
-        "%r: %r" % kv for kv in special_types(f["params"]).items()))]
+    # S-DST-OF (audit-p3-f3a): a parameter with "dst_of" names an output whose dst it is (matmul's `out`): the
+    # caller's array is written in place and returned, never sent as a named value
+    outs = [(by_name[n]["dst_of"], n) for n in order if by_name[n].get("dst_of")]
+    dst_params = {n for _, n in outs}
+    values = [v for v in values if v[0] not in dst_params]
+    # lane AUDIT-A3-PYTHON: an output whose U8 bytes are a JSON document (the manifest's output "text": "json", lane
+    # P3-F9 SN 5: numeric_mode, vendor, runtime_report, ...) is returned as the Python value it encodes, as the old
+    # package's function returns it ('identical', a dict), never as an array of byte values
+    json_outputs = tuple(o["name"] for o in f["outputs"] if o.get("text") == "json")
+    lines = ["%s = _Function(%r, {%s}%s%s)" % (slot, f["path"], ", ".join(
+        "%r: %r" % kv for kv in special_types(f["params"]).items()),
+        ", result_object=True" if f.get("result_object") else "",
+        (", json_outputs=%s" % py_value(json_outputs)) if json_outputs else "")]
     if defaults:
         lines.append("_FD%s = (%s%s)" % (slot, ", ".join(defaults), "," if len(defaults) == 1 else ""))
     doc = wrap(f["doc"], "    ") or ["    The function %s." % f["path"]]
@@ -696,12 +1002,18 @@ def function_lines(f):
     for p in f["params"]:
         doc.append("    %s : %s%s" % (p["name"], value_doc(p), param_default_doc(p)))
         doc += wrap(p["doc"], "        ")
-    doc += ["", "    Returns", "    -------",
-            "    %s" % ("its output" if len(f["outputs"]) == 1 else "dict of its outputs by name (%s)" % ", ".join(
-                o["name"] for o in f["outputs"]))]
-    body = "    return _function_call(%s, (%s%s), (%s%s))" % (
+    names = ", ".join(o["name"] for o in f["outputs"])
+    if len(f["outputs"]) == 1:
+        returned = "its output"
+    elif f.get("result_object"):
+        returned = "one result object with the attributes %s" % names
+    else:
+        returned = "a tuple of its outputs (%s); an output given only for some arguments is left out otherwise" % names
+    doc += ["", "    Returns", "    -------", "    %s" % returned]
+    body = "    return _function_call(%s, (%s%s), (%s%s)%s)" % (
         slot, ", ".join("(%r, %s)" % a for a in arrays), "," if len(arrays) == 1 else "",
-        ", ".join("(%r, %s, %s)" % v for v in values), "," if len(values) == 1 else "")
+        ", ".join("(%r, %s, %s)" % v for v in values), "," if len(values) == 1 else "",
+        (", (%s,)" % ", ".join("(%r, %s)" % o for o in outs)) if outs else "")
     lines += ["", "", "def %s(%s):" % (f["name"], ", ".join(args))]
     lines += ['    """' + doc_text(doc[0].strip())] + [doc_text(x) for x in doc[1:]] + ['    """', body]
     return lines
@@ -761,7 +1073,7 @@ def case_value(kind, value):
 def conformance_py(conformance, manifest, function_conformance):
     estimators, _ = python_offered(manifest)
     served = {e["name"]: e for e in estimators}
-    reasons = {e["name"]: offer.estimator_reason(e) for e in manifest["estimators"]}
+    reasons = {e["name"]: python_estimator_reason(e) for e in manifest["estimators"]}
     fixtures = conformance.get("fixtures", {"shared": conformance["fixture"]})
     skipped = []
     for e in conformance["estimators"]:
@@ -817,8 +1129,10 @@ def conformance_py(conformance, manifest, function_conformance):
             e["unknown_keyword"], bool(e["labels"]), e["targets"], bool(e.get("digest"))))
         out.append("     'device': %s," % ("{'param': %r, 'stage': %r, 'on_cpu': %r, 'on_gpu': %r}" % (
             dev["param"], dev["stage"], dev["on_cpu"]["text"], dev["on_gpu"]["text"]) if dev else "None"))
-        out.append("     'mode': %s}," % ("{'param': %r, 'stage': %r, 'on_fast': %r}" % (
+        out.append("     'mode': %s," % ("{'param': %r, 'stage': %r, 'on_fast': %r}" % (
             md["param"], md["stage"], md["on_fast"]["text"]) if md else "None"))
+        # lane W1C-GEN RESULT 3 (6): the fit's form (xy, y_only, label_counts) and a GPU-only estimator
+        out.append("     'fit_form': %r, 'gpu_only': %r}," % (e.get("fit_form", "xy"), bool(e.get("gpu_only"))))
     out += ["]", ""]
     # the estimators with a nested-estimator parameter (pass 3, spec 3.3): the runtime's handle path is replayed on them
     nested = [(e["name"], p["name"]) for e in estimators for p in e["params"]

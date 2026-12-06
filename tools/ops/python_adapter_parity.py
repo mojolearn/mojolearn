@@ -51,7 +51,14 @@ CLASS_KINDS = ("MS", "MP", "META", "NM", "CU")
 # what the generated adapter's runtime gives every estimator (python_capi/mojolearn_capi/_runtime.py `_Estimator`):
 # the old class's method of that name is not a lack
 RUNTIME_METHODS = {"get_params", "set_params", "close", "fitted_digest", "digest_", "fitted_training_digest",
+                   # lane A3-PYTHON (ABI 10): mojolearn_member_used, mojolearn_model_save / _load, scikit-learn's clone
+                   "numeric_mode_used", "vendor_used", "save", "load", "save_bytes", "load_bytes", "__sklearn_clone__",
                    "training_digest_"}
+# lane AUDIT-A3-PYTHON: the model-file methods are the runtime's on every class, but the CORE writes and reads only
+# the formats it serves (core/archive_member_entry.mojo; another is refused in words naming the lane that owes it).
+# They count as served only for an estimator whose manifest entry names its model file ("model_file": its format tag;
+# SHARED NEED: the schema has no such key yet), never optimistically: until then an old save / load is a lack.
+MODEL_FILE_METHODS = {"save", "load", "save_bytes", "load_bytes"}
 # lane M-DIGEST: training_digest_ is the core's training digest (mojolearn_member_training_digest)
 RUNTIME_ATTRIBUTES = {"digest_", "training_digest_"}
 
@@ -110,6 +117,22 @@ def static_all(init_text):
         if isinstance(node, ast.Assign) and any(isinstance(t, ast.Name) and t.id == "__all__" for t in node.targets):
             if isinstance(node.value, (ast.List, ast.Tuple)):
                 return [e.value for e in node.value.elts if isinstance(e, ast.Constant) and isinstance(e.value, str)]
+    return []
+
+
+def lazy_expansion_names(init_text):
+    """The names bindings/mojolearn/__init__.py adds to `__all__` from `_LAZY_NAMES` (those routed to an
+    `._expansion_*` door), read statically (ast; no import)."""
+    tree = ast.parse(init_text)
+    for node in tree.body:
+        if isinstance(node, ast.Assign) and any(isinstance(t, ast.Name) and t.id == "_LAZY_NAMES"
+                                                for t in node.targets) and isinstance(node.value, ast.Dict):
+            out = []
+            for k, v in zip(node.value.keys, node.value.values):
+                if isinstance(k, ast.Constant) and isinstance(v, ast.Constant) and isinstance(v.value, str) \
+                        and v.value.startswith("._expansion_"):
+                    out.append(k.value)
+            return out
     return []
 
 
@@ -269,10 +292,17 @@ def self_attributes(fn):
     return out
 
 
+class _Arguments(list):
+    """A def's named arguments, with `positional`: those a caller may pass by position (lane AUDIT-A3-PYTHON)."""
+    positional = ()
+
+
 def call_arguments(fn):
-    """The named arguments of a def (no self / cls, no *args / **kwargs)."""
+    """The named arguments of a def (no self / cls, no *args / **kwargs); `.positional` the ones taken by position."""
     a = fn.args
-    return [x.arg for x in a.posonlyargs + a.args + a.kwonlyargs if x.arg not in ("self", "cls")]
+    out = _Arguments(x.arg for x in a.posonlyargs + a.args + a.kwonlyargs if x.arg not in ("self", "cls"))
+    out.positional = tuple(x.arg for x in a.posonlyargs + a.args if x.arg not in ("self", "cls"))
+    return out
 
 
 def init_defaults(fn):
@@ -406,6 +436,8 @@ def describe(rows, manifest, source, lanes):
     const_paths = {("%s.%s" % (c["module"], c["name"]) if c["module"] else c["name"]) for c in constants}
     modules = {f["module"].split(".")[0] for f in functions if f["module"]} | {
         c["module"].split(".")[0] for c in constants if c["module"]}
+    # lane AUDIT-A3-PYTHON: a public submodule holding an offered estimator is laid out too (generated MODULES)
+    modules |= {m for m, names in python_template.public_layout(manifest).items() if set(names) & set(by_offered)}
     reasons = {}
     for est, member, why in left:
         reasons.setdefault(est, []).append((member, why))
@@ -433,6 +465,15 @@ def describe(rows, manifest, source, lanes):
         elif kind == "MOD":
             served = "yes (module)" if name in modules else "namespace: each adapter lays out its own; nothing in it " \
                                                             "is served yet"
+            if name in modules:
+                # lane AUDIT-A3-PYTHON: a module counts as whole only when every name the old module holds is laid out
+                # in the generated one (never "yes" with nothing lacking because ONE of its names is served)
+                laid = {f["name"] for f in functions if f["module"] == name} | {
+                    c["name"] for c in constants if c["module"] == name} | (
+                    set(python_template.public_layout(manifest).get(name, ())) & set(by_offered))
+                missing = sorted(set(python_template.old_layout().get(name, ())) - laid)
+                if missing:
+                    lacks.append("names not laid out in it: %s" % ", ".join(missing))
         elif kind == "AO":
             served = "adapter-only: a Python idiom kept in the Python adapter (spec 1.2 AO)"
         else:
@@ -464,8 +505,14 @@ def describe(rows, manifest, source, lanes):
                     return "%s (%s)" % (m, why_of[m]) if m in why_of else m
 
                 p_lack = [p for p in params if p not in new_params]
-                m_lack = [named(m) for m in sorted(methods) if m not in new_methods and m not in RUNTIME_METHODS]
-                a_lack = [named(a) for a in sorted(attrs) if a not in new_attrs and a not in RUNTIME_ATTRIBUTES]
+                runtime_methods = RUNTIME_METHODS if e.get("model_file") else RUNTIME_METHODS - MODEL_FILE_METHODS
+                if not offered_e:
+                    runtime_methods = set()  # an estimator not offered has none of the runtime's methods either
+                m_lack = [named(m) if m not in MODEL_FILE_METHODS or e.get("model_file") else
+                          "%s (the manifest does not name this estimator's model file: the core may refuse it)" % m
+                          for m in sorted(methods) if m not in new_methods and m not in runtime_methods]
+                a_lack = [named(a) for a in sorted(attrs)
+                          if a not in new_attrs and (a not in RUNTIME_ATTRIBUTES or not offered_e)]
                 if p_lack:
                     lacks.append("parameters: %s" % ", ".join(p_lack))
                 # a parameter both have: a different default, or keyword-only here where the old class takes it by
@@ -488,7 +535,7 @@ def describe(rows, manifest, source, lanes):
                     lacks.append("methods: %s" % ", ".join(m_lack))
                 # an offered method whose old form takes an argument the manifest's method does not (KMeans.score's
                 # sample_weight): the method is there, that capability is not
-                arg_lack = []
+                arg_lack, kw_lack = [], []
                 for m in (offered_e["offered_methods"] if offered_e else []):
                     old_args = method_args.get(m["name"])
                     if old_args is None:
@@ -498,8 +545,19 @@ def describe(rows, manifest, source, lanes):
                     missing = [x for x in old_args if x not in new_args]
                     if missing:
                         arg_lack.append("%s(%s)" % (m["name"], ", ".join(missing)))
+                    # lane AUDIT-A3-PYTHON: an argument the old method takes BY POSITION that is keyword-only here
+                    # (split(X, y, groups), transform(X, copy)): a caller passing it by position breaks
+                    new_positional = list(m.get("positional", ()))
+                    old_positional = list(getattr(old_args, "positional", ()))
+                    moved = [x for i, x in enumerate(old_positional) if x in new_args and (
+                        x not in new_positional or new_positional.index(x) != i)]
+                    if moved:
+                        kw_lack.append("%s(%s)" % (m["name"], ", ".join(moved)))
                 if arg_lack:
                     lacks.append("method arguments: %s" % "; ".join(arg_lack))
+                if kw_lack:
+                    lacks.append("method arguments keyword-only or moved here, positional in the old method: %s"
+                                 % "; ".join(kw_lack))
                 if a_lack:
                     lacks.append("attributes: %s" % ", ".join(a_lack))
             elif served.startswith("not in C") or served.startswith("adapter"):
@@ -515,6 +573,13 @@ def describe(rows, manifest, source, lanes):
                 missing = [p for p in function_params(node) if p not in new and p not in ("self",)]
                 if missing:
                     lacks.append("arguments: %s" % ", ".join(missing))
+                # lane AUDIT-A3-PYTHON: a U8 output the manifest gives no decoding for ("text": "json") comes back as
+                # an array of byte values, not the str / dict the old function returns: never "yes" with nothing
+                undecoded = [o["name"] for o in f["outputs"] if o.get("dtype") == "U8" and o.get("kind") == "data"
+                             and not o.get("text")]
+                if undecoded:
+                    lacks.append("return form: %s comes back as byte values (the manifest's output has no \"text\" "
+                                 "decoding)" % ", ".join(undecoded))
         elif kind in CLASS_KINDS + ("FN", "?") and node is not None:
             lacks.append("definition not compared (%s:%s is a %s, not the %s this row names)" % (
                 path, line, type(node).__name__, "class" if kind in CLASS_KINDS else "function"))
@@ -578,10 +643,18 @@ def build():
     manifest = json.loads(MANIFEST.read_text())
     rows = inventory(spec_text)
     known = {r[0] for r in rows}
-    for name in static_all(INIT.read_text()):
+    init_text = INIT.read_text()
+    # lane AUDIT-A3-PYTHON: the whole public __all__, its static list AND what it extends with (the doors' names,
+    # `__all__.extend(name for name, where in _LAZY_NAMES.items() if where.startswith("._expansion_"))`): 65 public
+    # functions of spec groups with no kind column (chi2, the medimg / neuralops / scorecard names) had no row
+    for name in static_all(init_text) + lazy_expansion_names(init_text):
         if name not in known:
             rows.append((name, "?", "not in the spec's inventory", None, None))
             known.add(name)
+    # a "?" row naming a public module of the old package (parallel_classical, metrics, ...) is a module row: served
+    # when the generated package lays out a module of that name, never "not in C" for ever
+    rows = [(n, "MOD" if k == "?" and ((PKG / (n + ".py")).is_file() or (PKG / n / "__init__.py").is_file()) else k,
+             g, p, l) for n, k, g, p, l in rows]
     return render(describe(rows, manifest, Source(), lane_table(spec_text)))
 
 

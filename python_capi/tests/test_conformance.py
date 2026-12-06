@@ -5,6 +5,7 @@ estimator and function: construction with the defaults, the generic refusal at i
 labels (numeric and text) through the core, a target axis, the fitted digest, the device and numeric_mode rules.
 
 One test per case: independent, no shared state (pytest -n <cores>)."""
+import json
 import math
 
 import pytest
@@ -58,8 +59,35 @@ def make(case, **extra):
     return estimator_class(case["estimator"])(**params_of(case, **extra))
 
 
+FIT_FORMS = {c["estimator"]: (c.get("fit_form", "xy"), c.get("gpu_only", False)) for c in C.CASES}
+
+
 def fit_case(model, X, y, **kw):
+    """The case's fit in its conformance form (lane W1C-GEN `fit_form`): xy, y_only (a fit without X: a label
+    transformer, a forecaster), label_counts (X a column of ones); a gpu_only estimator's fit on a CPU library is
+    refused in the core's words (checked), and the case's later steps are skipped."""
+    form, gpu_only = FIT_FORMS.get(model._NAME, ("xy", False))
+    if gpu_only and COLUMN["device"] == "cpu":
+        refuses(lambda: model.fit(X, y, **kw) if y is not None else model.fit(X, **kw), "GPU")
+        pytest.skip("gpu_only: %s's fit is refused on a CPU library (checked)" % model._NAME)
+    if form == "y_only":
+        slot = model._FIT
+        if not slot.inputs & (rt._IN["y_codes"] | rt._IN["y_labels"]):
+            y = np.asarray(y).reshape(1, -1)  # a forecaster's series-major y: ONE series of the fixture's rows
+        return model.fit(y, **kw)
+    if form == "label_counts":
+        X = np.ones((np.asarray(X).shape[0], 1))
+    X = as_x(model._FIT, X)
     return model.fit(X, **kw) if y is None else model.fit(X, y, **kw)
+
+
+def as_x(slot, X):
+    """X as the method takes it: a method of rank-3 X (MOJOLEARN_INPUT_X3) reads the fixture as n sequences of cols
+    steps of one feature (capi/tests/capi_smoke.c case_fit_of, lane PASS2-WIRE)."""
+    if slot is not None and slot.inputs & rt._IN["x3"]:
+        X = np.asarray(X)
+        return X.reshape(X.shape[0], X.shape[1], 1)
+    return X
 
 
 def slots_of(name):
@@ -73,9 +101,9 @@ OP_FIT = 3  # capi/mojolearn_core.h MOJOLEARN_OP_FIT (fit, fit_predict, fit_tran
 def first_call(model, X):
     """The first offered call of a fitted estimator with a rows output (a call-stage refusal is raised there)."""
     for s in slots_of(model._NAME):
-        if s.op in (OP_FIT, rt.OP_PARTIAL_FIT) or s.output != rt._OUT["rows"]:
+        if s.op in (OP_FIT, rt.OP_PARTIAL_FIT) or s.output != rt._OUT["rows"] or not s.inputs & rt._IN["X"]:
             continue
-        return getattr(model, s.name.decode())(X)
+        return getattr(model, s.name.decode())(as_x(s, X))
     pytest.fail("%s offers no call" % model._NAME)
 
 
@@ -135,7 +163,7 @@ def test_unknown_fit_keyword(case):
                                                                            if c["labels"]])
 def test_labels_go_to_the_core_as_they_are(case):
     fx = C.FIXTURES[case["fixture"]]
-    X = fixture_x(case["fixture"])
+    X = as_x(estimator_class(case["estimator"])._FIT, fixture_x(case["fixture"]))
     codes = np.asarray(fx["y_codes"])
     # numeric labels: the core encodes them, predicts them back in their dtype and keeps classes_
     for labels in (codes.astype(np.float64) * 10, codes.astype(np.int32) * 10):
@@ -167,7 +195,7 @@ def test_labels_go_to_the_core_as_they_are(case):
                                                                                 if c["targets"] > 0])
 def test_a_target_axis(case):
     fx = C.FIXTURES[case["fixture"]]
-    X = fixture_x(case["fixture"])
+    X = as_x(estimator_class(case["estimator"])._FIT, fixture_x(case["fixture"]))
     y = np.asarray(fx["y"], dtype=np.float64)
     Y = np.stack([y, 2 * y], axis=1)
     model = make(case).fit(X, Y)
@@ -279,6 +307,25 @@ def same(got, want, tolerance):
     return bool(np.allclose(got, want, rtol=tolerance, atol=tolerance, equal_nan=True))
 
 
+def slot_of(path):
+    """The function's slot (its outputs' names, its JSON outputs)."""
+    from mojolearn_capi import _generated_functions as gf
+    return getattr(gf, "_F_" + "".join(ch if ch.isalnum() or ch == "_" else "_" for ch in path))
+
+
+def by_name(path, out):
+    """A function's return as {output name: value} for the expectations (lane A3-PYTHON: a function returns its
+    outputs as the Python function does: one itself, several a tuple of those present, a result object by attribute):
+    a tuple of every output is read by position; a shorter one holds the outputs present, in order."""
+    slot = slot_of(path)
+    names = slot.out_names
+    if hasattr(out, "_fields"):
+        return {n: getattr(out, f) for n, f in zip(names, out._fields)}
+    if isinstance(out, tuple):
+        return dict(zip(names, out))
+    return out if len(names) == 1 else {names[0]: out}
+
+
 FUNCTION_CASES = [f for f in C.FUNCTION_CASES if not f.get("skip")]
 
 
@@ -300,15 +347,25 @@ def test_function_cases(entry):
         if case.get("refusal"):
             refuses(lambda: fn(**kwargs), case["refusal"])
             continue
-        out = fn(**kwargs)
-        again = fn(**kwargs)
+        out = by_name(entry["function"], fn(**kwargs))
+        again = by_name(entry["function"], fn(**kwargs))
+        json_outputs = slot_of(entry["function"]).json_outputs
         for expect in case.get("expect", []):
-            got = out if not isinstance(out, dict) else out[expect["name"]]
+            got = out if not isinstance(out, dict) or not set(out) <= set(slot_of(entry["function"]).out_names) \
+                else out[expect["name"]]
+            if expect["name"] in json_outputs:
+                # lane AUDIT-A3-PYTHON: a JSON output is returned as the value it encodes; the case gives its bytes
+                want = json.loads(bytes(int(v) for v in expect["values"]).decode("utf-8"))
+                assert got == want, (entry["function"], expect["name"], got, want)
+                continue
             assert same(got, expect["values"], expect.get("tolerance", 0)), (entry["function"], expect["name"])
-        if entry.get("twice"):
+        if entry.get("twice") and json_outputs:
+            assert again == out  # a JSON output's decoded value: the same value twice
+        elif entry.get("twice"):
             if isinstance(out, dict):
                 for k in out:
-                    assert same(again[k], np.ravel(np.asarray(out[k], dtype=np.float64)).tolist(), 0)
+                    if out[k] is not None:
+                        assert same(again[k], np.ravel(np.asarray(out[k], dtype=np.float64)).tolist(), 0)
             elif out is not None and not (isinstance(out, float) and math.isnan(out)):
                 assert same(again, np.ravel(np.asarray(out, dtype=np.float64)).tolist(), 0)
     passable = [c for c in entry["cases"] if not case_left(c)]
