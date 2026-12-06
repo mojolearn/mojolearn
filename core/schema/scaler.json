@@ -127,7 +127,16 @@
           "inputs": [
             "X:F32[n,d]"
           ],
-          "output": "F32[n,d]"
+          "output": "F32[n,d]",
+          "call_params": [
+            {
+              "name": "copy",
+              "default": null,
+              "value": "bool|None",
+              "read": "None: the constructor's copy; else checked as copy is (`_bool`: 'copy, with_mean and with_std must be bools'); False writes the result back into X when X is a writable C-contiguous float32 buffer (bindings/scaler_standard_public_door.mojo:466, `_write_back`)",
+              "in_place": "the C path: dst may be X's own buffer (doubt: the member's NaN fill / restore of X, core/scaler_member.mojo, must stay correct when dst aliases X)"
+            }
+          ]
         },
         {
           "name": "fit_transform",
@@ -145,7 +154,15 @@
           "inputs": [
             "X:F32[n,d]"
           ],
-          "output": "F32[n,d]"
+          "output": "F32[n,d]",
+          "call_params": [
+            {
+              "name": "copy",
+              "default": null,
+              "value": "bool|None",
+              "read": "as transform's copy (bindings/scaler_standard_public_door.mojo:466)"
+            }
+          ]
         },
         {
           "name": "partial_fit",
