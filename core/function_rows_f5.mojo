@@ -13,17 +13,22 @@ from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_MODE, 
 from core.astro_fn_entry import astro_fn_entry_v1, ASTRO_FN_ABI, ASTRO_FN_OPERATION_COUNT
 from astro.host.native import astro_native_v1 as astro_table_host_v1
 from astro.native import astro_native_v1 as astro_table_device_v1
+# pde (core/pde_fn_entry.mojo; the family tables pde/host/native_entry.mojo and pde/native_entry.mojo)
+from core.pde_fn_entry import pde_fn_entry_v1, PDE_FN_ABI, PDE_FN_OPERATION_COUNT
+from pde.host.native_entry import pde_host_native_v1
+from pde.native_entry import pde_native_v1
 
 #: the tables this file routes, for the refusal's words (one line)
-comptime FN_F5_ROUTE_TABLES = "mojolearn.astro.functions.v1"
+comptime FN_F5_ROUTE_TABLES = "mojolearn.astro.functions.v1, mojolearn.pde.functions.v1"
 
 #: the companion slot of each typed entry (its request's address of the column's family table)
 comptime _ASTRO_TABLE_SLOT = 12
+comptime _PDE_TABLE_SLOT = 7
 
 
 def fn_f5_route_serves(table: String) -> Bool:
     """One compare per table; no state."""
-    return table == ASTRO_FN_ABI
+    return table == ASTRO_FN_ABI or table == PDE_FN_ABI
 
 
 def fn_f5_route(table: String) raises -> FunctionRoute:
@@ -37,5 +42,12 @@ def fn_f5_route(table: String) raises -> FunctionRoute:
             route.companion(_ASTRO_TABLE_SLOT, astro_table_host_v1)
         else:
             route.companion(_ASTRO_TABLE_SLOT, astro_table_device_v1)
+        return route^
+    if table == PDE_FN_ABI:
+        var route = FunctionRoute(EntryRef(pde_fn_entry_v1, entry_ref_word(m, v, PDE_FN_OPERATION_COUNT)))
+        comptime if MEMBER_ROUTE_COLUMN_HOST:
+            route.companion(_PDE_TABLE_SLOT, pde_host_native_v1)
+        else:
+            route.companion(_PDE_TABLE_SLOT, pde_native_v1)
         return route^
     raise Error("RuntimeError: mojolearn core: no P3-F5 row for table '" + table + "'")
