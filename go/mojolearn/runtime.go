@@ -2326,9 +2326,10 @@ func CoreVersion() (string, error) {
 }
 
 // Param returns scikit-learn's get_params()[key]: the value the model was made with, else the parameter's default,
-// as the core answers it (mojolearn_estimator_get_param): an int64, a float64, a bool, a string or nil (None). A
-// value of another kind (a tuple, an array, a dict, an estimator) is refused in words: the C call answers its
-// element count, not its elements. An unknown key is refused in Python's KeyError words.
+// as the core answers it (mojolearn_estimator_get_param): an int64, a float64, a bool, a string or nil (None); a
+// tuple or an array as []float64, a dict as map[string]float64 or map[float64]float64, Integers as []int64, Texts as
+// []string (their elements: mojolearn_estimator_get_param_items), an estimator as an EstimatorRef, a list of them as
+// []EstimatorRef. An unknown key is refused in Python's KeyError words.
 func (m *Model) Param(key string) (any, error) {
 	if m == nil {
 		return nil, nilModel()
@@ -2359,9 +2360,24 @@ func (m *Model) Param(key string) (any, error) {
 	case C.MOJOLEARN_VALUE_NONE:
 		return nil, nil
 	case C.MOJOLEARN_VALUE_ESTIMATOR:
-		return EstimatorRef{Handle: integer}, nil
+		return m.paramHandle(key)
 	}
 	return m.paramItems(key, kind, integer)
+}
+
+// paramHandle is an ESTIMATOR value's handle as given (get_param's *handle). The caller holds m.mu.
+func (m *Model) paramHandle(key string) (any, error) {
+	ckey := C.CString(key)
+	defer C.free(unsafe.Pointer(ckey))
+	state := C.int64_t(m.state.Load())
+	var handle C.int64_t
+	err := m.do("get_param", func() C.int64_t {
+		return C.mojolearn_estimator_get_param(state, ckey, nil, nil, nil, nil, 0, nil, &handle)
+	})
+	if err != nil {
+		return nil, err
+	}
+	return EstimatorRef{Handle: int64(handle)}, nil
 }
 
 // EstimatorRef is a nested estimator as Param answers it: the state handle it was given as (the core keeps its own
