@@ -19,8 +19,12 @@ from bincache import EXTERNAL_TOP, parse_imports, resolve  # noqa: E402
 ADAPTER_TOPS = ("bindings", "providers", "capi")
 
 
-def sources(root, entries):
+def sources(root, entries, adapter_tops=None):
     """Resolve every local import, including parent initializers and conditional imports."""
+    # `adapter_tops`: the top-level trees this closure may not reach (default ADAPTER_TOPS). The C API library's own
+    # build passes the set without "capi": capi/ is the root being built there, and may import core but no adapter.
+    if adapter_tops is None:
+        adapter_tops = ADAPTER_TOPS
     pending = [root / entry for entry in entries]
     seen = set()
     while pending:
@@ -36,7 +40,7 @@ def sources(root, entries):
                 raise ValueError(f"Python runtime dependency in {path.relative_to(root)}: std.python")
             # The core never imports the Python adapter (bindings/, where providers/python/ folded in; lane SPLIT,
             # 2026-12-05): a native distribution that reached it would carry adapter code.
-            if module.split(".")[0] in ADAPTER_TOPS:
+            if module.split(".")[0] in adapter_tops:
                 raise ValueError(f"adapter dependency in {path.relative_to(root)}: {module}")
             # bincache's conservative resolver can return a parent initializer
             # even when the final module is absent. A distributor must refuse

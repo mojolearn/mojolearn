@@ -28,7 +28,7 @@ import stage  # noqa: E402
 
 root = Path(".").resolve()
 dest = Path(sys.argv[1])
-paths = stage.sources(root, sys.argv[2:])
+paths = stage.sources(root, sys.argv[2:], adapter_tops=set(stage.ADAPTER_TOPS) - {"capi"})
 for p in paths:
     rel = p.relative_to(root)
     (dest / rel).parent.mkdir(parents=True, exist_ok=True)
