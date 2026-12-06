@@ -30,7 +30,7 @@ from core.member_abi import (
 from core.member_families import MEMBER_FAMILY_LOGISTIC, MEMBER_FAMILY_LINEAR
 from core.device_route import DEVICE_CPU
 from core.member_abi import MemberPlan
-from core.device_work_lock import device_work_word_address
+from core.device_work_lock import device_work_at
 from causal.nuisance import LogitSpec, LinearSpec, REG_RIDGE
 
 
@@ -144,8 +144,10 @@ def causal_work_at(gpu: Bool) raises -> Int:
     """The process's device-work word for a door that releases the GIL around member fits on a GPU route
     (core/device_work_lock.mojo THE RULE; lane TFIX4, 2026-12-06: the msel door holds it since f1cb613b11, the causal
     doors did not, so a causal fit and another Python thread's GPU work enqueued on one process context at once);
-    0 for host routes, which take nothing. Read once per public call with the GIL held."""
-    return device_work_word_address() if gpu else 0
+    0 for host routes, which take nothing. Read once per public call with the GIL held. Lane device-lock: the
+    per-device re-entrant table of core/device_work_lock.mojo; a door-level hold (these doors drive the member fits
+    themselves; they move to core with the Python pass)."""
+    return device_work_at(1) if gpu else 0
 
 
 def linear_member(mut spec: LinearSpec, device: PythonObject, who: String, context: PythonObject, b: PythonObject,

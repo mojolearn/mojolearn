@@ -95,7 +95,10 @@ from core.neural_context import process_ctx
 # at once (test_msel_search_repeat_threads: AGX useResource under check_indices_i64_device_run, exit 139). Each holds
 # the process's device-work word for its device call: the address read with the GIL held, taken after the release,
 # given back before the GIL returns, on the raising exit too. One slot read and one atomic word per public call.
-from core.device_work_lock import device_work_word_address, device_work_take, device_work_give
+# Lane device-lock: the per-device re-entrant lock (core/device_work_lock.mojo). A door-level hold: these exports
+# call the core device runs directly, with no core entry of their own (the base helper table's entry holds it for
+# every other adapter); they move to core with the Python pass.
+from core.device_work_lock import device_work_at, device_work_take, device_work_give
 from core.label_device_steps import (
     LABELS_DEVICE_BASE as _HPDEV_BASE, LABELS_DEVICE_ELEM as IDN_HPDEV_ELEM,
     LABELS_DEVICE_REDUCE as IDN_HPDEV_REDUCE, LABELS_DEVICE_ISUM as IDN_HPDEV_ISUM,
@@ -159,13 +162,13 @@ def equal_elements_binding(
     var b = Int(py=b_addr)
     var d = Int(py=dst_addr)
     var status = 0
-    var work = device_work_word_address()
+    var work = device_work_at(1)
     with GILReleased(Python()):
-        device_work_take(work)
+        var token = device_work_take(work)
         try:
             status = equal_elements_device_run(a, b, c, count, d)
         finally:
-            device_work_give(work)
+            device_work_give(token)
     return PythonObject(status)
 
 
@@ -180,13 +183,13 @@ def gather_i32_binding(table_addr: PythonObject, n_table: PythonObject, codes_ad
     var codes = Int(py=codes_addr)
     var dst = Int(py=dst_addr)
     var result = 0
-    var work = device_work_word_address()
+    var work = device_work_at(1)
     with GILReleased(Python()):
-        device_work_take(work)
+        var token = device_work_take(work)
         try:
             result = msel_gather_device_run(0, table, classes, codes, count, dst)
         finally:
-            device_work_give(work)
+            device_work_give(token)
     return PythonObject(result)
 
 
@@ -205,13 +208,13 @@ def threshold_labels_i64_binding(
             var st = Int(py=strict) != 0
             var lo = Int64(Int(py=below))
             var hi = Int64(Int(py=above))
-            var work = device_work_word_address()
+            var work = device_work_at(1)
             with GILReleased(Python()):
-                device_work_take(work)
+                var token = device_work_take(work)
                 try:
                     _ = labels_device_threshold(s, c, count, t, st, lo, hi, d)
                 finally:
-                    device_work_give(work)
+                    device_work_give(token)
             return PythonObject(0)
     return host_threshold_labels_i64_binding(src_addr, code, n, thr, strict, below, above, dst_addr)
 
@@ -230,13 +233,13 @@ def bincount_i64_binding(
     var ca = Int(py=counts_addr)
     var acc = Int(py=accumulate) != 0
     var status = 0
-    var work = device_work_word_address()
+    var work = device_work_at(1)
     with GILReleased(Python()):
-        device_work_take(work)
+        var token = device_work_take(work)
         try:
             status = bincount_i64_device_run(s, c, count, kk, ca, acc)
         finally:
-            device_work_give(work)
+            device_work_give(token)
     return PythonObject(status)
 
 
@@ -246,13 +249,13 @@ def count_mask_u8_binding(mask_addr: PythonObject, n: PythonObject) raises -> Py
     var rows = Int(py=n)
     var m = Int(py=mask_addr)
     var c = 0
-    var work = device_work_word_address()
+    var work = device_work_at(1)
     with GILReleased(Python()):
-        device_work_take(work)
+        var token = device_work_take(work)
         try:
             c = count_mask_u8_device_run(m, rows)
         finally:
-            device_work_give(work)
+            device_work_give(token)
     return PythonObject(c)
 
 
@@ -281,13 +284,13 @@ def fold_ids_binding(
     var fa = Int(py=fold_addr)
     var fca = Int(py=fold_counts_addr)
     var status = 0
-    var work = device_work_word_address()
+    var work = device_work_at(1)
     with GILReleased(Python()):
-        device_work_take(work)
+        var token = device_work_take(work)
         try:
             status = fold_ids_device_run(ca, rows, k, splits, na, fa, fca)
         finally:
-            device_work_give(work)
+            device_work_give(token)
     return PythonObject(status)
 
 
@@ -303,13 +306,13 @@ def select_fold_i64_binding(
     var ra = Int(py=train_addr)
     var want = Int(py=fold)
     var n_test = 0
-    var work = device_work_word_address()
+    var work = device_work_at(1)
     with GILReleased(Python()):
-        device_work_take(work)
+        var token = device_work_take(work)
         try:
             n_test = select_fold_i64_device_run(fa, rows, want, ta, ra)
         finally:
-            device_work_give(work)
+            device_work_give(token)
     return PythonObject(n_test)
 
 
@@ -326,13 +329,13 @@ def select_folds_i64_binding(
     var ta = Int(py=test_addrs_addr)
     var ra = Int(py=train_addrs_addr)
     var bad = -1
-    var work = device_work_word_address()
+    var work = device_work_at(1)
     with GILReleased(Python()):
-        device_work_take(work)
+        var token = device_work_take(work)
         try:
             bad = select_folds_i64_device_run(fa, rows, splits, sa, ta, ra)
         finally:
-            device_work_give(work)
+            device_work_give(token)
     return PythonObject(bad)
 
 
@@ -346,13 +349,13 @@ def select_mask_u8_i64_binding(
     var ta = Int(py=test_addr)
     var ra = Int(py=train_addr)
     var n_test = 0
-    var work = device_work_word_address()
+    var work = device_work_at(1)
     with GILReleased(Python()):
-        device_work_take(work)
+        var token = device_work_take(work)
         try:
             n_test = select_mask_u8_i64_device_run(ma, rows, ta, ra)
         finally:
-            device_work_give(work)
+            device_work_give(token)
     return PythonObject(n_test)
 
 
@@ -366,13 +369,13 @@ def mask_from_indices_u8_binding(
     var ia = Int(py=idx_addr)
     var ma = Int(py=mask_addr)
     var set = 0
-    var work = device_work_word_address()
+    var work = device_work_at(1)
     with GILReleased(Python()):
-        device_work_take(work)
+        var token = device_work_take(work)
         try:
             set = mask_from_indices_u8_device_run(ia, count, rows, ma)
         finally:
-            device_work_give(work)
+            device_work_give(token)
     return PythonObject(set)
 
 
@@ -385,13 +388,13 @@ def arange_i64_binding(
     var d = Int(py=dst_addr)
     var lo = Int(py=start)
     var status = 0
-    var work = device_work_word_address()
+    var work = device_work_at(1)
     with GILReleased(Python()):
-        device_work_take(work)
+        var token = device_work_take(work)
         try:
             status = arange_i64_device_run(d, lo, count)
         finally:
-            device_work_give(work)
+            device_work_give(token)
     return PythonObject(status)
 
 
@@ -407,13 +410,13 @@ def leave_range_i64_binding(
     var ta = Int(py=test_addr)
     var ra = Int(py=train_addr)
     var held = 0
-    var work = device_work_word_address()
+    var work = device_work_at(1)
     with GILReleased(Python()):
-        device_work_take(work)
+        var token = device_work_take(work)
         try:
             held = leave_range_i64_device_run(rows, a, b, ra, ta)
         finally:
-            device_work_give(work)
+            device_work_give(token)
     return PythonObject(held)
 
 
@@ -427,13 +430,13 @@ def check_indices_i64_binding(
     var limit = Int(py=bound)
     var a = Int(py=addr)
     var status = 0
-    var work = device_work_word_address()
+    var work = device_work_at(1)
     with GILReleased(Python()):
-        device_work_take(work)
+        var token = device_work_take(work)
         try:
             status = check_indices_i64_device_run(a, count, limit)
         finally:
-            device_work_give(work)
+            device_work_give(token)
     return PythonObject(status)
 
 
@@ -465,13 +468,13 @@ def reduce_stat_binding(addr: PythonObject, code: PythonObject, n: PythonObject,
         native_code = Int(py=code)
         address = Int(py=addr)
     var result = HpStat(0, 0, 0.0, 0, 0, 0)
-    var work = device_work_word_address()
+    var work = device_work_at(1)
     with GILReleased(Python()):
-        device_work_take(work)
+        var token = device_work_take(work)
         try:
             result = labels_device_reduce(address, native_code, count, operation)
         finally:
-            device_work_give(work)
+            device_work_give(token)
     return labels_stat_pack(result)
 
 
@@ -495,13 +498,13 @@ def uniform_init_f32_binding(
             var seed = (UInt64(Int(py=seed_hi)) << 32) | UInt64(Int(py=seed_lo))
             var off = UInt64(Int(py=offset))
             var ctx = process_ctx[_HPDEV_SLOT]()
-            var work = device_work_word_address()
+            var work = device_work_at(1)
             with GILReleased(Python()):
-                device_work_take(work)
+                var token = device_work_take(work)
                 try:
                     device_uniform_init_f32(ctx, d, count, lo, hi, seed, off)
                 finally:
-                    device_work_give(work)
+                    device_work_give(token)
             return PythonObject(0)
     return host_uniform_init_f32_binding(dst_addr, n, low, high, seed_lo, seed_hi, offset)
 
@@ -522,13 +525,13 @@ def normal_init_f32_binding(
             var seed = (UInt64(Int(py=seed_hi)) << 32) | UInt64(Int(py=seed_lo))
             var off = UInt64(Int(py=offset))
             var ctx = process_ctx[_HPDEV_SLOT]()
-            var work = device_work_word_address()
+            var work = device_work_at(1)
             with GILReleased(Python()):
-                device_work_take(work)
+                var token = device_work_take(work)
                 try:
                     device_normal_init_f32(ctx, d, count, mu, sd, seed, off)
                 finally:
-                    device_work_give(work)
+                    device_work_give(token)
             return PythonObject(0)
     return host_normal_init_f32_binding(dst_addr, n, mean, std, seed_lo, seed_hi, offset)
 
@@ -559,13 +562,13 @@ def cast_elements_binding(src_addr: PythonObject, src_code: PythonObject, dst_ad
         source_code = Int(py=src_code)
         target_code = Int(py=dst_code)
     var result = 0
-    var work = device_work_word_address()
+    var work = device_work_at(1)
     with GILReleased(Python()):
-        device_work_take(work)
+        var token = device_work_take(work)
         try:
             result = labels_device_cast(source, source_code, target, target_code, count)
         finally:
-            device_work_give(work)
+            device_work_give(token)
     return PythonObject(result)
 
 
@@ -590,13 +593,13 @@ def strided_copy_bytes_binding(
         var src = Int(py=src_addr)
         var dst = Int(py=dst_addr)
         var total = -1
-        var work = device_work_word_address()
+        var work = device_work_at(1)
         with GILReleased(Python()):
-            device_work_take(work)
+            var token = device_work_take(work)
             try:
                 total = hpdev_strided_copy_run(src, dst, dims, nd, isz)
             finally:
-                device_work_give(work)
+                device_work_give(token)
         if total >= 0:
             return PythonObject(total)
     return host_strided_copy_bytes_binding(src_addr, dst_addr, dims_addr, ndim, itemsize)
@@ -614,13 +617,13 @@ def check_lengths_i64_binding(
             var hi = Int(py=length)
             var ctx = process_ctx[_HPDEV_SLOT]()
             var first = -1
-            var work = device_work_word_address()
+            var work = device_work_at(1)
             with GILReleased(Python()):
-                device_work_take(work)
+                var token = device_work_take(work)
                 try:
                     first = device_check_lengths(ctx, la, n, hi)
                 finally:
-                    device_work_give(work)
+                    device_work_give(token)
             return PythonObject(first)
     return host_check_lengths_i64_binding(lengths_addr, b, length)
 
@@ -643,13 +646,13 @@ def ragged_rows_bytes_binding(
         if n >= 1 and row >= 1 and pos >= 1 and d != 0 and la != 0 and (m == 1 or s != 0):
             var ctx = process_ctx[_HPDEV_SLOT]()
             var done = False
-            var work = device_work_word_address()
+            var work = device_work_at(1)
             with GILReleased(Python()):
-                device_work_take(work)
+                var token = device_work_take(work)
                 try:
                     done = device_ragged_rows(ctx, s, d, la, n, row, pos, m)
                 finally:
-                    device_work_give(work)
+                    device_work_give(token)
             if done:
                 return PythonObject(0)
     return host_ragged_rows_bytes_binding(src_addr, dst_addr, lengths_addr, b, row_bytes, pos_bytes, mode)

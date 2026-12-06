@@ -54,13 +54,13 @@ def _fits(release: Bool, xn: F32P, d: Int, yp: F64P, tp: F64P, n: Int, k: Int, s
     if release:
         var work = causal_work_at(member_on_gpu(logit.plan) or member_on_gpu(reg.plan))
         with GILReleased(Python()):
-            device_work_take(work)
+            var token = device_work_take(work)
             try:
                 folds = crossfit_folds(tp, n, k, seed)
                 coefs = dr_nuisance_fits(xn, d, yp, tp, n, folds, k, logit, reg)
             except error:
                 failure = String(error)
-            device_work_give(work)
+            device_work_give(token)
     else:
         folds = crossfit_folds(tp, n, k, seed)
         coefs = dr_nuisance_fits(xn, d, yp, tp, n, folds, k, logit, reg)
@@ -74,12 +74,12 @@ def _finish(release: Bool, mut r: DrResult, n: Int, xf: F32P, df: Int, final: Li
     if release:
         var work = causal_work_at(member_on_gpu(final.plan))
         with GILReleased(Python()):
-            device_work_take(work)
+            var token = device_work_take(work)
             try:
                 dr_finish(r, n, 0.05, xf, df, final)
             except error:
                 failure = String(error)
-            device_work_give(work)
+            device_work_give(token)
     else:
         dr_finish(r, n, 0.05, xf, df, final)
     if failure != "":

@@ -72,12 +72,12 @@ def _stage1(kind: Int, release: Bool, xp: F32P, d: Int, yp: F64P, tp: F64P, n: I
     if release:
         var work = causal_work_at(member_on_gpu(spec0.plan) or member_on_gpu(spec1.plan) or member_on_gpu(logit.plan))
         with GILReleased(Python()):
-            device_work_take(work)
+            var token = device_work_take(work)
             try:
                 meta_fit_stage1(kind, xp, d, yp, tp, n, spec0, spec1, logit, cfp)
             except error:
                 failure = String(error)
-            device_work_give(work)
+            device_work_give(token)
     else:
         meta_fit_stage1(kind, xp, d, yp, tp, n, spec0, spec1, logit, cfp)
     if failure != "":
@@ -90,12 +90,12 @@ def _stage2(release: Bool, xp: F32P, d: Int, tp: F64P, n: Int, ip: F64P, cate0: 
     if release:
         var work = causal_work_at(member_on_gpu(cate0.plan) or member_on_gpu(cate1.plan))
         with GILReleased(Python()):
-            device_work_take(work)
+            var token = device_work_take(work)
             try:
                 meta_fit_stage2(xp, d, tp, n, ip, cate0, cate1, cfp)
             except error:
                 failure = String(error)
-            device_work_give(work)
+            device_work_give(token)
     else:
         meta_fit_stage2(xp, d, tp, n, ip, cate0, cate1, cfp)
     if failure != "":

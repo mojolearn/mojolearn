@@ -49,12 +49,12 @@ def fit_propensity(xp: F32P, tp: F64P, n: Int, d: Int, spec: LogitSpec) raises -
     if spec.release:
         var work = causal_work_at(member_on_gpu(spec.plan))
         with GILReleased(Python()):
-            device_work_take(work)
+            var token = device_work_take(work)
             try:
                 fit = propensity_fit(xp, tp, n, d, spec)
             except error:
                 failure = String(error)
-            device_work_give(work)
+            device_work_give(token)
     else:
         fit = propensity_fit(xp, tp, n, d, spec)
     if failure != "":

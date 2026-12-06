@@ -21,6 +21,7 @@ from core.native_descriptor_abi import NativeDescriptorCall
 from core.native_descriptor_call import native_descriptor_call_spans, native_descriptor_leased_call
 from core.native_call_output import NativeCallWorkspace, NativeCallWorkspaceLease
 from core.shared_slot import SharedSlot
+from core.device_work_lock import DeviceWorkHold
 
 
 struct NeuralDescriptorRecord(Movable):
@@ -58,12 +59,19 @@ def neural_descriptor_record_admit(provider_id: Int, operation: Int) raises:
 
 def neural_descriptor_record_call(
     provider_id: Int, operation: Int, addresses: List[Int], ints: List[Int], floats: List[Float64],
+    work: Int = 0,
 ) raises -> Int:
     """One synchronous call of an admitted operation under the record's
-    workspace lease. Safe with the GIL released; counts nothing."""
+    workspace lease. Safe with the GIL released; counts nothing. `work`: the
+    device-work table address of a GPU provider's request
+    (core/device_work_lock.mojo `device_work_at`), held around the call here,
+    in core (lane device-lock); 0 takes nothing."""
     var record = neural_descriptor_record(provider_id)
-    return native_descriptor_leased_call(record[].entry, Int(record[].workspace.unsafe_ptr()),
+    var hold = DeviceWorkHold(work)
+    var result = native_descriptor_leased_call(record[].entry, Int(record[].workspace.unsafe_ptr()),
         operation, addresses, ints, floats)
+    hold.give()
+    return result
 
 
 def neural_descriptor_record_execute(

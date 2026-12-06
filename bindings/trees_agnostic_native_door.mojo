@@ -38,7 +38,7 @@ from core.member_abi import (
 )
 from core.trees_public_inputs_run import trees_finite_f32
 from core.device_route import DEVICE_CPU
-from core.device_work_lock import device_work_word_address, device_work_take, device_work_give
+from core.device_work_lock import device_work_at, device_work_take, device_work_give
 from bindings.trees_public_inputs_door import trees_table, trees_address, trees_reshape
 from bindings.metrics_native_support_door import metric_is_real
 from bindings.classifier_public_lifecycle_door import classifier_label_list
@@ -1311,7 +1311,9 @@ def _shap_work(em: _Member, gpu_glue: Bool) raises -> Int:
         for i in range(len(em.meta_opened)):  # driver-loop: over the opened members (one route word each)
             if not em.meta_opened[i].host:
                 gpu = True
-    return device_work_word_address() if gpu else 0
+    # lane device-lock: the per-device re-entrant table (a door-level hold: this door drives the SHAP RUN itself; it
+    # moves to core with the Python pass)
+    return device_work_at(1) if gpu else 0
 
 
 def _expected_with[M: AgnModel](mut model: M, gil_free: Bool, work: Int, glue: EntryRef, nb: Int, k: Int,
@@ -1320,11 +1322,11 @@ def _expected_with[M: AgnModel](mut model: M, gil_free: Bool, work: Int, glue: E
     member may run without it, holding the device-work word `work` then), its mean and link into `ev`."""
     if gil_free:
         with GILReleased(Python()):
-            device_work_take(work)
+            var token = device_work_take(work)
             try:
                 agn_expected_run(glue, model.explained(), nb, k, logit, ev)
             finally:
-                device_work_give(work)
+                device_work_give(token)
     else:
         agn_expected_run(glue, model.explained(), nb, k, logit, ev)
 
@@ -1354,11 +1356,11 @@ def _kernel_with[M: AgnModel](mut model: M, gil_free: Bool, work: Int, glue: Ent
     without it (holding the device-work word `work` then, `_shap_work`). A member refusal raises its own words."""
     if gil_free:
         with GILReleased(Python()):
-            device_work_take(work)
+            var token = device_work_take(work)
             try:
                 agn_kernel_values_run(glue, req, ns, nl, logit, wb, wb_link, model)
             finally:
-                device_work_give(work)
+                device_work_give(token)
     else:
         agn_kernel_values_run(glue, req, ns, nl, logit, wb, wb_link, model)
 
@@ -1540,11 +1542,11 @@ def _permutation_with[M: AgnModel](mut model: M, gil_free: Bool, work: Int, glue
     without it (holding the device-work word `work` then, `_shap_work`). A member refusal raises its own words."""
     if gil_free:
         with GILReleased(Python()):
-            device_work_take(work)
+            var token = device_work_take(work)
             try:
                 agn_permutation_values_run(glue, req, npm, wb, wb_link, model)
             finally:
-                device_work_give(work)
+                device_work_give(token)
     else:
         agn_permutation_values_run(glue, req, npm, wb, wb_link, model)
 
