@@ -148,7 +148,7 @@ host workers. Serial by nature: the
 store's bookkeeping.
 """
 from std.sys.info import size_of
-from std.memory import unsafe_memcpy, bitcast
+from std.memory import unsafe_memcpy, unsafe_memset_zero, bitcast
 from core.entry_table import EntryRef, entry_ref_unresolved, entry_ref_gil_free
 from core.forest_calls import (
     xf_caps, xf_export_sizes, xf_export_into, xf_export_release, xf_predict, xf_resident_prepare,
@@ -2206,7 +2206,8 @@ def _rte_fit(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], e
             # call (core/member_host_door.mojo out_blocks; SHARED NEED: the fit side of that copy). The same
             # `_rte_transform` body writes it; once per such fit, held until the state's next fit or its release.
             var width = Int(slot[].rte_width[0]) if len(slot[].rte_width) > 0 else 0
-            slot[].rte_embedding = List[Float64](length=max(rows * width, 1), fill=0.0)
+            # zeroed by `_rte_transform` (one memset, not two)
+            slot[].rte_embedding = List[Float64](unsafe_uninit_length=max(rows * width, 1))
             slot[].rte_rows = rows
             var held = call[].dst
             call[].dst = MemberMatrix(Int(slot[].rte_embedding.unsafe_ptr()), rows, width, MEMBER_F64)
@@ -2233,6 +2234,10 @@ def _rte_transform(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrig
         raise Error("ValueError: the embedding buffer holds rows x n_output_features_ float64 values")
     var trees = slot[].trees
     var leaves = List[Int32](length=max(rows * trees, 1), fill=0)
+    # XT_ONEHOT_LEAVES writes only the ones (its contract: `res` zeroed, the door's `np.zeros`); the caller's dst is
+    # not, so the zeros are written here, once per call (sfix-trees: 90 smoke FAILs read uninitialized words).
+    if rows * width > 0:
+        unsafe_memset_zero(_F64P(unsafe_from_address=call[].dst.data), rows * width)
     rte_transform_run(glue, _model_addresses(slot), call[].x.data, Int(leaves.unsafe_ptr()),
                       Int(slot[].tree_base.unsafe_ptr()), Int(slot[].node_col.unsafe_ptr()), call[].dst.data, rows,
                       call[].x.cols, trees, width)
