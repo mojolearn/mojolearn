@@ -13,7 +13,7 @@ from ._geostat_door import (CALL as _CALL, CONTEXT as _CONTEXT, VARIO, STANDARD_
 # through `variogram` / `covariance` / `execute`, not `predict` / `transform`, so `check` could not run them.
 # `_digest_rows_geostat` names the fields that decide their answers. Nothing here runs at fit or at a call: one
 # declaration per class, at import (bottom of the module).
-from ._mode import CheckMixin as _CheckMixin
+from ._mode import CheckMixin as _CheckMixin, ParamsMixin as _ParamsMixin, SklearnTagsMixin as _SklearnTagsMixin
 from . import _digest_fields
 from . import _digest_rows_geostat  # noqa: F401  (import-time: the family's rows of the digest tables)
 _DIGEST = vars(_CheckMixin)["digest_"]
@@ -182,6 +182,17 @@ class VariogramModel:
 
     digest_ = _DIGEST
     training_digest_ = _TRAINING_DIGEST
+
+    # scikit-learn's estimator surface (lane tfix-c, 2026-12-05, Andrew: every public class with fit has it): the
+    # constructor-signature `get_params` / `set_params` of _mode.ParamsMixin (its native parameter schema, connected
+    # when this module loads; `set_params` rebuilds through the constructor and drops a fit, as every package
+    # estimator's does) and the tag methods of _mode.SklearnTagsMixin, taken as the digest properties are taken from
+    # CheckMixin. Nothing per call.
+    _get_param_names = vars(_ParamsMixin)["_get_param_names"]
+    get_params = vars(_ParamsMixin)["get_params"]
+    set_params = vars(_ParamsMixin)["set_params"]
+    __sklearn_tags__ = vars(_SklearnTagsMixin)["__sklearn_tags__"]
+    __sklearn_is_fitted__ = vars(_SklearnTagsMixin)["__sklearn_is_fitted__"]
 
     def __init__(self, model="spherical", psill=1.0, range=1.0, nugget=0.0, nu=1.5, weight=False,
                  loss="soft_l1", *, device=None):

@@ -11,7 +11,7 @@ from ._causal_door import (
     CALL as _CALL, CONTEXT as _CONTEXT, PROPENSITY_FIT, PROPENSITY_PREDICT, TRIM, OVERLAP, IPW_FIT, INTERVAL,
     DR_FIT, DR_EFFECT, MATCH, META_FIT, META_EFFECT, UPLIFT_CURVE, UPLIFT_SCORE,
 )
-from ._mode import CheckMixin as _CheckMixin
+from ._mode import CheckMixin as _CheckMixin, ParamsMixin as _ParamsMixin, SklearnTagsMixin as _SklearnTagsMixin
 from . import _digest_fields
 
 # DIGESTS (lane cov-nf-c, 2026-12-01). Every fitted causal object and the overlap result take `digest_` and
@@ -104,6 +104,17 @@ class LogisticRegressionPropensityModel(_CheckMixin):
     # `check` hands that state to its other-device twin (bindings/mojolearn/_check_both.py `on_device`; lane
     # fault-verify, 2026-12-02: without it `check` looked for a save and compared nothing)
     _mojolearn_device = True
+
+    # scikit-learn's estimator surface (lane tfix-c, 2026-12-05, Andrew: every public class with fit has it): the
+    # constructor-signature `get_params` / `set_params` of _mode.ParamsMixin (its native parameter schema, connected
+    # when this module loads; `set_params` rebuilds through the constructor and drops a fit, as every package
+    # estimator's does) and the tag methods of _mode.SklearnTagsMixin, taken as the digest properties are taken from
+    # CheckMixin. Nothing per call.
+    _get_param_names = vars(_ParamsMixin)["_get_param_names"]
+    get_params = vars(_ParamsMixin)["get_params"]
+    set_params = vars(_ParamsMixin)["set_params"]
+    __sklearn_tags__ = vars(_SklearnTagsMixin)["__sklearn_tags__"]
+    __sklearn_is_fitted__ = vars(_SklearnTagsMixin)["__sklearn_is_fitted__"]
 
     def __init__(self, C=1.0, penalty="l2", tol=1e-4, max_iter=1000, fit_intercept=True, clip_bounds=_DEFAULT_CLIP,
                  device=None):
@@ -354,6 +365,17 @@ class IPWEstimator(_CheckMixin):
     _mojolearn_check_fit = ("fit", ("propensity_", "weights_", "kept_", "n_kept_", "effect_", "stderr_", "mu1_",
                                     "mu0_", "n_iter_"))
 
+    # scikit-learn's estimator surface (lane tfix-c, 2026-12-05, Andrew: every public class with fit has it): the
+    # constructor-signature `get_params` / `set_params` of _mode.ParamsMixin (its native parameter schema, connected
+    # when this module loads; `set_params` rebuilds through the constructor and drops a fit, as every package
+    # estimator's does) and the tag methods of _mode.SklearnTagsMixin, taken as the digest properties are taken from
+    # CheckMixin. Nothing per call.
+    _get_param_names = vars(_ParamsMixin)["_get_param_names"]
+    get_params = vars(_ParamsMixin)["get_params"]
+    set_params = vars(_ParamsMixin)["set_params"]
+    __sklearn_tags__ = vars(_SklearnTagsMixin)["__sklearn_tags__"]
+    __sklearn_is_fitted__ = vars(_SklearnTagsMixin)["__sklearn_is_fitted__"]
+
     def __init__(self, estimand="ate", weighting="hajek", propensity_model=None, clip_bounds=_DEFAULT_CLIP, trim=None,
                  alpha=0.05, device=None):
         self.estimand = estimand
@@ -466,6 +488,17 @@ class DRLearner(_CheckMixin):
     # `check` hands that state to its other-device twin (bindings/mojolearn/_check_both.py `on_device`; lane
     # fault-verify, 2026-12-02: without it `check` looked for a save and compared nothing)
     _mojolearn_device = True
+
+    # scikit-learn's estimator surface (lane tfix-c, 2026-12-05, Andrew: every public class with fit has it): the
+    # constructor-signature `get_params` / `set_params` of _mode.ParamsMixin (its native parameter schema, connected
+    # when this module loads; `set_params` rebuilds through the constructor and drops a fit, as every package
+    # estimator's does) and the tag methods of _mode.SklearnTagsMixin, taken as the digest properties are taken from
+    # CheckMixin. Nothing per call.
+    _get_param_names = vars(_ParamsMixin)["_get_param_names"]
+    get_params = vars(_ParamsMixin)["get_params"]
+    set_params = vars(_ParamsMixin)["set_params"]
+    __sklearn_tags__ = vars(_SklearnTagsMixin)["__sklearn_tags__"]
+    __sklearn_is_fitted__ = vars(_SklearnTagsMixin)["__sklearn_is_fitted__"]
 
     def __init__(self, *, model_propensity="auto", model_regression="auto", model_final=None, featurizer=None,
                  min_propensity=1e-6, categories="auto", cv=2, mc_iters=None, random_state=None, device=None):
@@ -650,6 +683,17 @@ class _MetaLearner(_CheckMixin):
     _mojolearn_device = True
 
     _kind = _META_S
+
+    # scikit-learn's estimator surface (lane tfix-c, 2026-12-05, Andrew: every public class with fit has it): the
+    # constructor-signature `get_params` / `set_params` of _mode.ParamsMixin (its native parameter schema, connected
+    # when this module loads; `set_params` rebuilds through the constructor and drops a fit, as every package
+    # estimator's does) and the tag methods of _mode.SklearnTagsMixin, taken as the digest properties are taken from
+    # CheckMixin. Nothing per call.
+    _get_param_names = vars(_ParamsMixin)["_get_param_names"]
+    get_params = vars(_ParamsMixin)["get_params"]
+    set_params = vars(_ParamsMixin)["set_params"]
+    __sklearn_tags__ = vars(_SklearnTagsMixin)["__sklearn_tags__"]
+    __sklearn_is_fitted__ = vars(_SklearnTagsMixin)["__sklearn_is_fitted__"]
 
     def fit(self, Y, T, *, X, inference=None):
         """Fit the learner.
