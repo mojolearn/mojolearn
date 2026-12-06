@@ -804,6 +804,14 @@ func TimesValue(t ...time.Time) Value {
 	return Value{kind: C.MOJOLEARN_VALUE_DATETIMES, integer: int64(len(ns)), ints: ns}
 }
 
+// Callable is a Go function given where the Python parameter takes a callable (a metric, a kernel, a scorer function):
+// MOJOLEARN_VALUE_CALLABLE (ABI 11) with its type as the text. The core never calls it (no callbacks): it refuses the
+// value in the parameter's own words, naming the native alternative, so this package passes it through instead of
+// deciding the refusal itself.
+func Callable(f any) Value {
+	return Value{kind: C.MOJOLEARN_VALUE_CALLABLE, text: fmt.Sprintf("%T", f), hasText: true}
+}
+
 // Classes is a partial fit's `classes` keyword (Python's partial_fit(X, y, classes=...)): every class the fits will
 // see, given at the first call (numbers as Integers or Numbers, text labels as Texts).
 func Classes(v Value) CallOption { return Keyword("classes", v) }
@@ -2924,7 +2932,8 @@ func CoreVersion() (string, error) {
 
 // Param returns scikit-learn's get_params()[key]: the value the model was made with, else the parameter's default,
 // as the core answers it (mojolearn_estimator_get_param): an int64, a float64, a bool, a string or nil (None); a
-// tuple or an array as []float64, a dict as map[string]float64 or map[float64]float64, Integers as []int64, Texts as
+// tuple or a vector as []float64 (a matrix as *Matrix[float64]), a dict as map[string]float64 or
+// map[float64]float64, Integers as []int64 (a matrix as *Matrix[int64]), datetimes as []time.Time, Texts as
 // []string (their elements: mojolearn_estimator_get_param_items), an estimator as an EstimatorRef, a list of them as
 // []EstimatorRef. An unknown key is refused in Python's KeyError words.
 func (m *Model) Param(key string) (any, error) {
@@ -2959,7 +2968,25 @@ func (m *Model) Param(key string) (any, error) {
 	case C.MOJOLEARN_VALUE_ESTIMATOR:
 		return m.paramHandle(key)
 	}
-	return m.paramItems(key, kind, integer)
+	items, err := m.paramItems(key, kind, integer)
+	if err != nil {
+		return nil, err
+	}
+	// ABI 11 (audit-a3-rust SHARED NEED 2): *number is an ARRAY's (or a matrix INTEGERS value's) column count, 0 for a
+	// vector: a matrix comes back as the matrix it was given as
+	if cols := int(number); cols > 0 && (kind == C.MOJOLEARN_VALUE_ARRAY || kind == C.MOJOLEARN_VALUE_INTEGERS) {
+		switch v := items.(type) {
+		case []float64:
+			if len(v)%cols == 0 {
+				return &Matrix[float64]{Rows: len(v) / cols, Cols: cols, Data: v}, nil
+			}
+		case []int64:
+			if len(v)%cols == 0 {
+				return &Matrix[int64]{Rows: len(v) / cols, Cols: cols, Data: v}, nil
+			}
+		}
+	}
+	return items, nil
 }
 
 // paramHandle is an ESTIMATOR value's handle as given (get_param's *handle). The caller holds m.mu.
@@ -3001,7 +3028,8 @@ func (m *Model) paramItems(key string, kind, count int64) (any, error) {
 		numbers = make([]float64, count)
 	case C.MOJOLEARN_VALUE_DICT:
 		numbers = make([]float64, 2*count)
-	case C.MOJOLEARN_VALUE_INTEGERS, C.MOJOLEARN_VALUE_ESTIMATOR_LIST:
+	case C.MOJOLEARN_VALUE_INTEGERS, C.MOJOLEARN_VALUE_ESTIMATOR_LIST, C.MOJOLEARN_VALUE_DATETIMES:
+		// DATETIMES (ABI 11) are laid out as INTEGERS: their int64 nanoseconds
 		integers = make([]int64, count)
 	case C.MOJOLEARN_VALUE_TEXTS:
 	default:
@@ -3044,6 +3072,12 @@ func (m *Model) paramItems(key string, kind, count int64) (any, error) {
 		return numbers, nil
 	case C.MOJOLEARN_VALUE_INTEGERS:
 		return integers, nil
+	case C.MOJOLEARN_VALUE_DATETIMES:
+		times := make([]time.Time, len(integers))
+		for i, ns := range integers {
+			times[i] = time.Unix(0, ns).UTC()
+		}
+		return times, nil
 	case C.MOJOLEARN_VALUE_TEXTS:
 		return words, nil
 	case C.MOJOLEARN_VALUE_ESTIMATOR_LIST:
