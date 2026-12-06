@@ -5,6 +5,8 @@
 # are one allocation and one native downcast at a public operation's UNPACK.
 from std.python import Python, PythonObject
 from std.python._cpython import GILReleased
+# THE DEVICE-WORK LOCK (audit-device-lock; core/device_work_lock.mojo): door-level, inside every GIL release here
+from bindings.device_work_released import DeviceWorkReleased
 from std.python.bindings import PythonModuleBuilder, lookup_py_type_object
 from bindings.py_type_registry import py_type_absent, py_type_attach
 from core.entry_table import EntryRef, entry_ref_call
@@ -82,7 +84,7 @@ def transformer_block_session_run_words(entry: EntryRef, handle: Int, operation:
     _ = entry_ref_call(entry, NEURAL_BLOCK_RESERVE, List[Int](), slot, List[Float64]())
     var result = 0
     try:
-        with GILReleased(Python()):
+        with DeviceWorkReleased():
             result = entry_ref_call(entry, operation, addresses, words, List[Float64]())
     except problem:
         _ = entry_ref_call(entry, NEURAL_BLOCK_RELEASE, List[Int](), slot, List[Float64]())

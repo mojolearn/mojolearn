@@ -25,6 +25,8 @@ from std.python import Python, PythonObject
 from bindings.native_loaded_module_door import native_loaded_module, NativeModules
 from bindings.p3_guard_records_unpack import guard_row_admitted, guard_row_admit
 from std.python._cpython import PyObjectPtr, GILReleased
+# THE DEVICE-WORK LOCK (audit-device-lock; core/device_work_lock.mojo): door-level, inside every GIL release here
+from bindings.device_work_released import DeviceWorkReleased
 from bindings.py_error_raise import native_error_raise, ERR_RUNTIME, ERR_TYPE, ERR_IMPORT, ERR_OS, ERR_ZERO_DIVISION, ERR_EXCEPTION
 from bindings.py_balanced import py_call, py_get, py_setitem, py_type, py_item, py_fields
 from bindings.optimizer_keys_unpack import optimizer_keys
@@ -268,7 +270,7 @@ def _generator_emit(entry: EntryRef, shape: PythonObject, count: PythonObject,
             entry, Int(py=target._addr), Int(py=source._addr), total, Int(py=first),
             Int(py=low), Int(py=high), Int(py=which), kind, Float64(py=pa), Float64(py=pb))
         # RUN, with the GIL released as the former entry ran it.
-        with GILReleased(Python()):
+        with DeviceWorkReleased():
             _ = generator_draw_run(request)
     except error:
         # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
