@@ -1,7 +1,7 @@
 {
   "generated": "tools/ops/gen_member_schema.py from core/schema/*.json; do not edit",
   "abi_version": 9,
-  "schema_hash": 944799813528532527,
+  "schema_hash": 231369801489402573,
   "value_kinds": {
     "int": 0,
     "float": 1,
@@ -38,7 +38,8 @@
     "lengths": 128,
     "no_x": 256,
     "x3": 512,
-    "scalars": 1024
+    "scalars": 1024,
+    "y_optional": 2048
   },
   "outputs": {
     "self": 0,
@@ -238,7 +239,12 @@
             "dtype": null,
             "shape": null,
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y",
+            "sample_weight"
+          ]
         },
         {
           "name": "predict",
@@ -259,7 +265,10 @@
             "dtype": "F32",
             "shape": "[n]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         },
         {
           "name": "score",
@@ -288,7 +297,11 @@
             "dtype": "F64",
             "shape": null,
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y"
+          ]
         }
       ],
       "attributes": [
@@ -483,7 +496,12 @@
             "dtype": null,
             "shape": null,
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y",
+            "sample_weight"
+          ]
         },
         {
           "name": "predict",
@@ -504,7 +522,10 @@
             "dtype": "F32",
             "shape": "[n]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         },
         {
           "name": "score",
@@ -533,7 +554,11 @@
             "dtype": "F64",
             "shape": null,
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y"
+          ]
         }
       ],
       "attributes": [
@@ -637,7 +662,11 @@
             "dtype": null,
             "shape": null,
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y"
+          ]
         },
         {
           "name": "solve",
@@ -658,7 +687,10 @@
             "dtype": "F32",
             "shape": "[n,r]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         }
       ],
       "attributes": [
@@ -918,7 +950,11 @@
             "dtype": null,
             "shape": null,
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y"
+          ]
         },
         {
           "name": "predict",
@@ -939,7 +975,10 @@
             "dtype": "I32",
             "shape": "[n]",
             "role": "class_codes"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         },
         {
           "name": "predict_proba",
@@ -960,7 +999,10 @@
             "dtype": "F32",
             "shape": "[n,c]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         }
       ],
       "attributes": [
@@ -1239,7 +1281,11 @@
             "dtype": null,
             "shape": null,
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y"
+          ]
         },
         {
           "name": "predict",
@@ -1260,7 +1306,10 @@
             "dtype": "F64",
             "shape": "[n]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         },
         {
           "name": "score",
@@ -1298,6 +1347,11 @@
             "shape": null,
             "role": "values"
           },
+          "positional": [
+            "X",
+            "y",
+            "sample_weight"
+          ],
           "score": "r2_weighted"
         }
       ],
@@ -1563,7 +1617,11 @@
             "dtype": null,
             "shape": null,
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y"
+          ]
         },
         {
           "name": "predict",
@@ -1584,7 +1642,10 @@
             "dtype": "I32",
             "shape": "[n]",
             "role": "class_codes"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         },
         {
           "name": "predict_proba",
@@ -1605,7 +1666,10 @@
             "dtype": "F64",
             "shape": "[n,c]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         },
         {
           "name": "decision_function",
@@ -1626,7 +1690,10 @@
             "dtype": "F64",
             "shape": "[n,k]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         },
         {
           "name": "score",
@@ -1655,7 +1722,11 @@
             "dtype": "F64",
             "shape": null,
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y"
+          ]
         }
       ],
       "attributes": [
@@ -1839,7 +1910,11 @@
             "dtype": null,
             "shape": null,
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y"
+          ]
         },
         {
           "name": "transform",
@@ -1860,7 +1935,10 @@
             "dtype": "F32",
             "shape": "[n,c]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         },
         {
           "name": "fit_transform",
@@ -1881,7 +1959,11 @@
             "dtype": "F32",
             "shape": "[n,c]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y"
+          ]
         },
         {
           "name": "inverse_transform",
@@ -1902,7 +1984,10 @@
             "dtype": "F32",
             "shape": "[n,d]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         }
       ],
       "attributes": [
@@ -2103,7 +2188,11 @@
             "dtype": null,
             "shape": null,
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y"
+          ]
         },
         {
           "name": "transform",
@@ -2124,7 +2213,10 @@
             "dtype": "F32",
             "shape": "[n,c]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         },
         {
           "name": "fit_transform",
@@ -2145,7 +2237,11 @@
             "dtype": "F32",
             "shape": "[n,c]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y"
+          ]
         },
         {
           "name": "inverse_transform",
@@ -2166,7 +2262,10 @@
             "dtype": "F32",
             "shape": "[n,d]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         }
       ],
       "attributes": [
@@ -2359,7 +2458,12 @@
             "dtype": null,
             "shape": null,
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y",
+            "sample_weight"
+          ]
         },
         {
           "name": "score_samples",
@@ -2380,7 +2484,10 @@
             "dtype": "F32",
             "shape": "[n]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         },
         {
           "name": "score",
@@ -2401,7 +2508,11 @@
             "dtype": "F64",
             "shape": null,
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y"
+          ]
         },
         {
           "name": "sample",
@@ -2414,6 +2525,7 @@
             "shape": "[s,d]",
             "role": "values"
           },
+          "positional": [],
           "c_pending": "NotImplementedError: mojolearn core C API: KernelDensity.sample is not served yet (its n_samples and random_state arguments: a query keyword method, 4.2)"
         }
       ],
@@ -2573,7 +2685,12 @@
             "dtype": null,
             "shape": null,
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y",
+            "sample_weight"
+          ]
         },
         {
           "name": "fit_predict",
@@ -2602,7 +2719,12 @@
             "dtype": "I32",
             "shape": "[n]",
             "role": "cluster_labels"
-          }
+          },
+          "positional": [
+            "X",
+            "y",
+            "sample_weight"
+          ]
         },
         {
           "name": "predict",
@@ -2623,7 +2745,10 @@
             "dtype": "I32",
             "shape": "[n]",
             "role": "cluster_labels"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         }
       ],
       "attributes": [
@@ -2779,7 +2904,11 @@
             "dtype": null,
             "shape": null,
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y"
+          ]
         },
         {
           "name": "predict",
@@ -2800,7 +2929,10 @@
             "dtype": "I32",
             "shape": "[n]",
             "role": "class_codes"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         },
         {
           "name": "predict_proba",
@@ -2821,7 +2953,10 @@
             "dtype": "F32",
             "shape": "[n,k]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         },
         {
           "name": "predict_log_proba",
@@ -2843,6 +2978,9 @@
             "shape": "[n,k]",
             "role": "values"
           },
+          "positional": [
+            "X"
+          ],
           "query": 1
         },
         {
@@ -2865,6 +3003,9 @@
             "shape": "[n,k]",
             "role": "values"
           },
+          "positional": [
+            "X"
+          ],
           "query": 2
         },
         {
@@ -2886,7 +3027,10 @@
             "dtype": "F32",
             "shape": "[n,c]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         },
         {
           "name": "transform",
@@ -2907,7 +3051,10 @@
             "dtype": "F32",
             "shape": "[n,c]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         },
         {
           "name": "fit_transform",
@@ -2936,7 +3083,11 @@
             "dtype": "F32",
             "shape": "[n,c]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y"
+          ]
         },
         {
           "name": "score",
@@ -2966,6 +3117,10 @@
             "shape": null,
             "role": "values"
           },
+          "positional": [
+            "X",
+            "y"
+          ],
           "score": "accuracy"
         }
       ],
@@ -3163,7 +3318,11 @@
             "dtype": null,
             "shape": null,
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y"
+          ]
         },
         {
           "name": "predict",
@@ -3184,7 +3343,10 @@
             "dtype": "I32",
             "shape": "[n]",
             "role": "class_codes"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         },
         {
           "name": "predict_proba",
@@ -3205,7 +3367,10 @@
             "dtype": "F32",
             "shape": "[n,k]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         },
         {
           "name": "predict_log_proba",
@@ -3227,6 +3392,9 @@
             "shape": "[n,k]",
             "role": "values"
           },
+          "positional": [
+            "X"
+          ],
           "query": 1
         },
         {
@@ -3249,6 +3417,9 @@
             "shape": "[n,k]",
             "role": "values"
           },
+          "positional": [
+            "X"
+          ],
           "query": 2
         },
         {
@@ -3270,7 +3441,10 @@
             "dtype": "F32",
             "shape": "[n,c]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         },
         {
           "name": "score",
@@ -3300,6 +3474,10 @@
             "shape": null,
             "role": "values"
           },
+          "positional": [
+            "X",
+            "y"
+          ],
           "score": "accuracy"
         }
       ],
@@ -3607,7 +3785,12 @@
             "dtype": null,
             "shape": null,
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y",
+            "sample_weight"
+          ]
         },
         {
           "name": "predict",
@@ -3628,7 +3811,10 @@
             "dtype": "I32",
             "shape": "[n]",
             "role": "class_codes"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         },
         {
           "name": "predict_proba",
@@ -3649,7 +3835,10 @@
             "dtype": "F32",
             "shape": "[n,c]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         },
         {
           "name": "score",
@@ -3678,7 +3867,11 @@
             "dtype": "F64",
             "shape": null,
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y"
+          ]
         }
       ],
       "attributes": [
@@ -3946,7 +4139,12 @@
             "dtype": null,
             "shape": null,
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y",
+            "sample_weight"
+          ]
         },
         {
           "name": "predict",
@@ -3967,7 +4165,10 @@
             "dtype": "F32",
             "shape": "[n]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         },
         {
           "name": "score",
@@ -4005,6 +4206,11 @@
             "shape": null,
             "role": "values"
           },
+          "positional": [
+            "X",
+            "y",
+            "sample_weight"
+          ],
           "score": "r2_weighted"
         }
       ],
@@ -4160,7 +4366,11 @@
             "dtype": null,
             "shape": null,
             "role": "values"
-          }
+          },
+          "positional": [
+            "y",
+            "exog"
+          ]
         },
         {
           "name": "forecast",
@@ -4191,6 +4401,10 @@
             "shape": "[s,h]",
             "role": "values"
           },
+          "positional": [
+            "steps",
+            "exog"
+          ],
           "c_pending": "NotImplementedError: mojolearn core C API: ARIMA.forecast is not served yet (a forecaster's scalar arguments on mojolearn_member_call: open question Q4)"
         },
         {
@@ -4231,6 +4445,11 @@
             "shape": "[s,h]",
             "role": "values"
           },
+          "positional": [
+            "start",
+            "end",
+            "exog"
+          ],
           "c_pending": "NotImplementedError: mojolearn core C API: ARIMA.predict is not served yet (a forecaster's scalar arguments on mojolearn_member_call: open question Q4)"
         }
       ],
@@ -4442,7 +4661,10 @@
             "dtype": null,
             "shape": null,
             "role": "values"
-          }
+          },
+          "positional": [
+            "y"
+          ]
         },
         {
           "name": "predict",
@@ -4465,6 +4687,9 @@
             "shape": "[s,h]",
             "role": "values"
           },
+          "positional": [
+            "h"
+          ],
           "c_pending": "NotImplementedError: mojolearn core C API: predict(h) of a forecaster is not served yet (a forecaster's scalar arguments on mojolearn_member_call: open question Q4)",
           "output_key": "mean"
         }
@@ -4608,7 +4833,10 @@
             "dtype": null,
             "shape": null,
             "role": "values"
-          }
+          },
+          "positional": [
+            "y"
+          ]
         },
         {
           "name": "predict",
@@ -4631,6 +4859,9 @@
             "shape": "[s,h]",
             "role": "values"
           },
+          "positional": [
+            "h"
+          ],
           "c_pending": "NotImplementedError: mojolearn core C API: predict(h) of a forecaster is not served yet (a forecaster's scalar arguments on mojolearn_member_call: open question Q4)",
           "output_key": "mean"
         }
@@ -4774,7 +5005,10 @@
             "dtype": null,
             "shape": null,
             "role": "values"
-          }
+          },
+          "positional": [
+            "y"
+          ]
         },
         {
           "name": "predict",
@@ -4797,6 +5031,9 @@
             "shape": "[s,h]",
             "role": "values"
           },
+          "positional": [
+            "h"
+          ],
           "c_pending": "NotImplementedError: mojolearn core C API: predict(h) of a forecaster is not served yet (a forecaster's scalar arguments on mojolearn_member_call: open question Q4)",
           "output_key": "mean"
         }
@@ -4940,7 +5177,10 @@
             "dtype": null,
             "shape": null,
             "role": "values"
-          }
+          },
+          "positional": [
+            "y"
+          ]
         },
         {
           "name": "predict",
@@ -4963,6 +5203,9 @@
             "shape": "[s,h]",
             "role": "values"
           },
+          "positional": [
+            "h"
+          ],
           "c_pending": "NotImplementedError: mojolearn core C API: predict(h) of a forecaster is not served yet (a forecaster's scalar arguments on mojolearn_member_call: open question Q4)",
           "output_key": "mean"
         }
@@ -5106,7 +5349,10 @@
             "dtype": null,
             "shape": null,
             "role": "values"
-          }
+          },
+          "positional": [
+            "y"
+          ]
         },
         {
           "name": "predict",
@@ -5129,6 +5375,9 @@
             "shape": "[s,h]",
             "role": "values"
           },
+          "positional": [
+            "h"
+          ],
           "c_pending": "NotImplementedError: mojolearn core C API: predict(h) of a forecaster is not served yet (a forecaster's scalar arguments on mojolearn_member_call: open question Q4)",
           "output_key": "mean"
         }
@@ -5270,7 +5519,10 @@
             "dtype": null,
             "shape": null,
             "role": "values"
-          }
+          },
+          "positional": [
+            "y"
+          ]
         },
         {
           "name": "predict",
@@ -5293,6 +5545,9 @@
             "shape": "[s,h]",
             "role": "values"
           },
+          "positional": [
+            "h"
+          ],
           "c_pending": "NotImplementedError: mojolearn core C API: predict(h) of a forecaster is not served yet (a forecaster's scalar arguments on mojolearn_member_call: open question Q4)",
           "output_key": "mean"
         }
@@ -5417,7 +5672,10 @@
             "dtype": null,
             "shape": null,
             "role": "values"
-          }
+          },
+          "positional": [
+            "y"
+          ]
         },
         {
           "name": "predict",
@@ -5440,6 +5698,9 @@
             "shape": "[s,h]",
             "role": "values"
           },
+          "positional": [
+            "h"
+          ],
           "c_pending": "NotImplementedError: mojolearn core C API: predict(h) of a forecaster is not served yet (a forecaster's scalar arguments on mojolearn_member_call: open question Q4)",
           "output_key": "mean"
         }
@@ -5731,6 +5992,11 @@
             "shape": null,
             "role": "values"
           },
+          "positional": [
+            "X",
+            "y",
+            "sample_weight"
+          ],
           "params": [
             {
               "name": "feature_importances",
@@ -5761,7 +6027,10 @@
             "dtype": "I32",
             "shape": "[n]",
             "role": "class_codes"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         },
         {
           "name": "predict_proba",
@@ -5782,7 +6051,10 @@
             "dtype": "F32",
             "shape": "[n,c]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         },
         {
           "name": "score",
@@ -5811,7 +6083,11 @@
             "dtype": "F64",
             "shape": null,
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y"
+          ]
         }
       ],
       "attributes": [
@@ -6126,6 +6402,11 @@
             "shape": null,
             "role": "values"
           },
+          "positional": [
+            "X",
+            "y",
+            "sample_weight"
+          ],
           "params": [
             {
               "name": "feature_importances",
@@ -6156,7 +6437,10 @@
             "dtype": "F32",
             "shape": "[n]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         },
         {
           "name": "score",
@@ -6194,6 +6478,11 @@
             "shape": null,
             "role": "values"
           },
+          "positional": [
+            "X",
+            "y",
+            "sample_weight"
+          ],
           "score": "r2_weighted"
         }
       ],
@@ -6786,7 +7075,12 @@
             "dtype": null,
             "shape": null,
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y",
+            "sample_weight"
+          ]
         },
         {
           "name": "predict",
@@ -6807,7 +7101,10 @@
             "dtype": "F32",
             "shape": "[n,k]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         },
         {
           "name": "predict_proba",
@@ -6828,7 +7125,10 @@
             "dtype": "F64",
             "shape": "[n,c]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         }
       ],
       "attributes": [
@@ -7337,7 +7637,12 @@
             "dtype": null,
             "shape": null,
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y",
+            "sample_weight"
+          ]
         },
         {
           "name": "predict",
@@ -7358,7 +7663,10 @@
             "dtype": "I32",
             "shape": "[n]",
             "role": "class_codes"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         },
         {
           "name": "predict_proba",
@@ -7379,7 +7687,10 @@
             "dtype": "F32",
             "shape": "[n,c]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         },
         {
           "name": "decision_function",
@@ -7400,7 +7711,10 @@
             "dtype": "F32",
             "shape": "[n]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         },
         {
           "name": "score",
@@ -7429,7 +7743,11 @@
             "dtype": "F64",
             "shape": null,
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y"
+          ]
         }
       ],
       "attributes": [
@@ -7945,7 +8263,12 @@
             "dtype": null,
             "shape": null,
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y",
+            "sample_weight"
+          ]
         },
         {
           "name": "predict",
@@ -7966,7 +8289,10 @@
             "dtype": "F32",
             "shape": "[n]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         },
         {
           "name": "score",
@@ -8004,6 +8330,11 @@
             "shape": null,
             "role": "values"
           },
+          "positional": [
+            "X",
+            "y",
+            "sample_weight"
+          ],
           "score": "r2_weighted"
         }
       ],
@@ -8177,7 +8508,12 @@
             "dtype": null,
             "shape": null,
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y",
+            "sample_weight"
+          ]
         },
         {
           "name": "predict",
@@ -8198,7 +8534,10 @@
             "dtype": "F32",
             "shape": "[n]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         }
       ],
       "attributes": [
@@ -8322,7 +8661,12 @@
             "dtype": null,
             "shape": null,
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y",
+            "sample_weight"
+          ]
         },
         {
           "name": "predict",
@@ -8343,7 +8687,10 @@
             "dtype": "F32",
             "shape": "[n]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         }
       ],
       "attributes": [
@@ -8509,7 +8856,11 @@
             "dtype": null,
             "shape": null,
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y"
+          ]
         },
         {
           "name": "predict",
@@ -8530,7 +8881,10 @@
             "dtype": "F32",
             "shape": "[n]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         },
         {
           "name": "predict_std",
@@ -8551,7 +8905,10 @@
             "dtype": "F32",
             "shape": "[n]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         },
         {
           "name": "predict_cov",
@@ -8573,6 +8930,9 @@
             "shape": "[n,n]",
             "role": "values"
           },
+          "positional": [
+            "X"
+          ],
           "query": 1,
           "c_pending": "NotImplementedError: mojolearn core C API: GaussianProcessRegressor.predict_cov is not served yet (the covariance query also writes the mean: a second output)"
         },
@@ -8596,6 +8956,9 @@
             "shape": "[n,s]",
             "role": "values"
           },
+          "positional": [
+            "X"
+          ],
           "query": 2,
           "c_pending": "NotImplementedError: mojolearn core C API: GaussianProcessRegressor.sample_y is not served yet (its n_samples and random_state keywords: a GP query keyword method)"
         },
@@ -8610,6 +8973,7 @@
             "shape": null,
             "role": "values"
           },
+          "positional": [],
           "query": 3,
           "c_pending": "NotImplementedError: mojolearn core C API: GaussianProcessRegressor.log_marginal_likelihood is not served yet (its theta argument: a GP query keyword method)"
         },
@@ -8641,6 +9005,10 @@
             "shape": null,
             "role": "values"
           },
+          "positional": [
+            "X",
+            "y"
+          ],
           "score": "r2"
         }
       ],
@@ -8875,7 +9243,11 @@
             "dtype": null,
             "shape": null,
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y"
+          ]
         },
         {
           "name": "predict",
@@ -8896,7 +9268,10 @@
             "dtype": "I32",
             "shape": "[n]",
             "role": "class_codes"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         },
         {
           "name": "predict_proba",
@@ -8917,7 +9292,10 @@
             "dtype": "F64",
             "shape": "[n,k]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         },
         {
           "name": "latent_mean_and_variance",
@@ -8939,6 +9317,9 @@
             "shape": "[n,d]",
             "role": "values"
           },
+          "positional": [
+            "X"
+          ],
           "query": 4,
           "c_pending": "NotImplementedError: mojolearn core C API: GaussianProcessClassifier.latent_mean_and_variance is not served yet (the query writes the mean into dst and the variance into y: a tuple, gaussian_process/gp_member.mojo:1327-1331)"
         },
@@ -8953,6 +9334,7 @@
             "shape": null,
             "role": "values"
           },
+          "positional": [],
           "query": 3,
           "c_pending": "NotImplementedError: mojolearn core C API: GaussianProcessClassifier.log_marginal_likelihood is not served yet (its theta argument: a GP query keyword method)"
         },
@@ -8984,6 +9366,10 @@
             "shape": null,
             "role": "values"
           },
+          "positional": [
+            "X",
+            "y"
+          ],
           "score": "accuracy"
         }
       ],
@@ -9176,7 +9562,11 @@
             "dtype": null,
             "shape": null,
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y"
+          ]
         },
         {
           "name": "fit_predict",
@@ -9197,7 +9587,11 @@
             "dtype": "I32",
             "shape": "[n]",
             "role": "cluster_labels"
-          }
+          },
+          "positional": [
+            "X",
+            "y"
+          ]
         }
       ],
       "attributes": [
@@ -9382,7 +9776,11 @@
             "dtype": null,
             "shape": null,
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y"
+          ]
         },
         {
           "name": "fit_predict",
@@ -9403,7 +9801,11 @@
             "dtype": "I32",
             "shape": "[n]",
             "role": "cluster_labels"
-          }
+          },
+          "positional": [
+            "X",
+            "y"
+          ]
         },
         {
           "name": "predict",
@@ -9424,7 +9826,10 @@
             "dtype": "I32",
             "shape": "[n]",
             "role": "cluster_labels"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         }
       ],
       "attributes": [
@@ -9638,7 +10043,11 @@
             "dtype": null,
             "shape": null,
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y"
+          ]
         },
         {
           "name": "score_samples",
@@ -9659,7 +10068,10 @@
             "dtype": "F32",
             "shape": "[n]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         },
         {
           "name": "decision_function",
@@ -9680,7 +10092,10 @@
             "dtype": "F32",
             "shape": "[n]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         },
         {
           "name": "predict",
@@ -9701,7 +10116,10 @@
             "dtype": "I32",
             "shape": "[n]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         },
         {
           "name": "fit_predict",
@@ -9722,7 +10140,11 @@
             "dtype": "I32",
             "shape": "[n]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y"
+          ]
         }
       ],
       "attributes": [
@@ -9866,7 +10288,11 @@
             "dtype": null,
             "shape": null,
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y"
+          ]
         },
         {
           "name": "transform",
@@ -9887,7 +10313,10 @@
             "dtype": "F32",
             "shape": "[n,q]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         },
         {
           "name": "fit_transform",
@@ -9908,7 +10337,11 @@
             "dtype": "F32",
             "shape": "[n,q]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y"
+          ]
         }
       ],
       "attributes": [
@@ -10041,7 +10474,11 @@
             "dtype": null,
             "shape": null,
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y"
+          ]
         },
         {
           "name": "transform",
@@ -10062,7 +10499,10 @@
             "dtype": "F32",
             "shape": "[n,q]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         },
         {
           "name": "fit_transform",
@@ -10083,7 +10523,11 @@
             "dtype": "F32",
             "shape": "[n,q]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y"
+          ]
         }
       ],
       "attributes": [
@@ -10242,7 +10686,12 @@
             "dtype": null,
             "shape": null,
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y",
+            "sample_weight"
+          ]
         },
         {
           "name": "predict",
@@ -10263,7 +10712,10 @@
             "dtype": "F32",
             "shape": "[n,t]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         },
         {
           "name": "score",
@@ -10301,6 +10753,11 @@
             "shape": null,
             "role": "values"
           },
+          "positional": [
+            "X",
+            "y",
+            "sample_weight"
+          ],
           "score": "r2_weighted"
         }
       ],
@@ -10557,7 +11014,12 @@
             "dtype": null,
             "shape": null,
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y",
+            "sample_weight"
+          ]
         },
         {
           "name": "decision_function",
@@ -10578,7 +11040,10 @@
             "dtype": "F32",
             "shape": "[n,c]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         },
         {
           "name": "predict",
@@ -10599,7 +11064,10 @@
             "dtype": "I32",
             "shape": "[n]",
             "role": "class_codes"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         },
         {
           "name": "predict_proba",
@@ -10620,7 +11088,10 @@
             "dtype": "F64",
             "shape": "[n,k]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         },
         {
           "name": "predict_log_proba",
@@ -10642,6 +11113,9 @@
             "shape": "[n,k]",
             "role": "values"
           },
+          "positional": [
+            "X"
+          ],
           "query": 4,
           "c_pending": "NotImplementedError: mojolearn core C API: SVC.predict_log_proba is not served yet (the member's per-call words combine the log mode with decision_function_shape and break_ties: call.block = KSVM_QUERY_WORDS - (ovo | ties | log), svm/kernel_svm_member.mojo:122-126; not one MEMBER_FAMILY_QUERY code)"
         },
@@ -10672,7 +11146,11 @@
             "dtype": "F64",
             "shape": null,
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y"
+          ]
         }
       ],
       "attributes": [
@@ -10930,7 +11408,12 @@
             "dtype": null,
             "shape": null,
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y",
+            "sample_weight"
+          ]
         },
         {
           "name": "predict",
@@ -10951,7 +11434,10 @@
             "dtype": "F32",
             "shape": "[n]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         },
         {
           "name": "score",
@@ -10981,6 +11467,10 @@
             "shape": null,
             "role": "values"
           },
+          "positional": [
+            "X",
+            "y"
+          ],
           "score": "r2"
         }
       ],
@@ -11211,7 +11701,12 @@
             "dtype": null,
             "shape": null,
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y",
+            "sample_weight"
+          ]
         },
         {
           "name": "predict",
@@ -11232,7 +11727,10 @@
             "dtype": "I32",
             "shape": "[n]",
             "role": "cluster_labels"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         },
         {
           "name": "fit_predict",
@@ -11261,7 +11759,12 @@
             "dtype": "I32",
             "shape": "[n]",
             "role": "cluster_labels"
-          }
+          },
+          "positional": [
+            "X",
+            "y",
+            "sample_weight"
+          ]
         },
         {
           "name": "transform",
@@ -11282,7 +11785,10 @@
             "dtype": "F32",
             "shape": "[n,k]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         },
         {
           "name": "fit_transform",
@@ -11311,7 +11817,12 @@
             "dtype": "F32",
             "shape": "[n,k]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y",
+            "sample_weight"
+          ]
         },
         {
           "name": "score",
@@ -11332,7 +11843,11 @@
             "dtype": "F64",
             "shape": null,
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y"
+          ]
         }
       ],
       "attributes": [
@@ -11460,7 +11975,12 @@
             "dtype": null,
             "shape": null,
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y",
+            "sample_weight"
+          ]
         },
         {
           "name": "predict",
@@ -11481,7 +12001,10 @@
             "dtype": "F32",
             "shape": "[n]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         }
       ],
       "attributes": [
@@ -11622,7 +12145,12 @@
             "dtype": null,
             "shape": null,
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y",
+            "sample_weight"
+          ]
         },
         {
           "name": "predict",
@@ -11643,7 +12171,10 @@
             "dtype": "F32",
             "shape": "[n,t]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         }
       ],
       "attributes": [
@@ -11846,7 +12377,12 @@
             "dtype": null,
             "shape": null,
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y",
+            "sample_weight"
+          ]
         },
         {
           "name": "decision_function",
@@ -11867,7 +12403,10 @@
             "dtype": "F32",
             "shape": "[n,t]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         },
         {
           "name": "predict",
@@ -11888,7 +12427,10 @@
             "dtype": "I32",
             "shape": "[n]",
             "role": "class_codes"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         },
         {
           "name": "score",
@@ -11917,7 +12459,11 @@
             "dtype": "F64",
             "shape": null,
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y"
+          ]
         }
       ],
       "attributes": [
@@ -12134,7 +12680,12 @@
             "dtype": null,
             "shape": null,
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y",
+            "sample_weight"
+          ]
         },
         {
           "name": "predict",
@@ -12155,7 +12706,10 @@
             "dtype": "F32",
             "shape": "[n]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         },
         {
           "name": "score",
@@ -12184,7 +12738,11 @@
             "dtype": "F64",
             "shape": null,
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y"
+          ]
         }
       ],
       "attributes": [
@@ -12393,7 +12951,12 @@
             "dtype": null,
             "shape": null,
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y",
+            "sample_weight"
+          ]
         },
         {
           "name": "decision_function",
@@ -12414,7 +12977,10 @@
             "dtype": "F32",
             "shape": "[n,t]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         },
         {
           "name": "predict",
@@ -12435,7 +13001,10 @@
             "dtype": "I64",
             "shape": "[n]",
             "role": "class_codes"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         },
         {
           "name": "predict_proba",
@@ -12456,7 +13025,10 @@
             "dtype": "F64",
             "shape": "[n,c]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         },
         {
           "name": "score",
@@ -12485,7 +13057,11 @@
             "dtype": "F64",
             "shape": null,
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y"
+          ]
         }
       ],
       "attributes": [
@@ -12710,7 +13286,12 @@
             "dtype": null,
             "shape": null,
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y",
+            "sample_weight"
+          ]
         },
         {
           "name": "predict",
@@ -12731,7 +13312,10 @@
             "dtype": "F32",
             "shape": "[n]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         },
         {
           "name": "score",
@@ -12760,7 +13344,11 @@
             "dtype": "F64",
             "shape": null,
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y"
+          ]
         }
       ],
       "attributes": [
@@ -13089,6 +13677,10 @@
             "shape": null,
             "role": "values"
           },
+          "positional": [
+            "X",
+            "y"
+          ],
           "params": [
             {
               "name": "graph",
@@ -13127,7 +13719,11 @@
             "dtype": "F32",
             "shape": "[n,c]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y"
+          ]
         },
         {
           "name": "transform",
@@ -13148,7 +13744,10 @@
             "dtype": "F32",
             "shape": "[n,c]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         }
       ],
       "attributes": [
@@ -13376,7 +13975,11 @@
             "dtype": null,
             "shape": null,
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y"
+          ]
         },
         {
           "name": "fit_predict",
@@ -13397,7 +14000,11 @@
             "dtype": "I32",
             "shape": "[n]",
             "role": "cluster_labels"
-          }
+          },
+          "positional": [
+            "X",
+            "y"
+          ]
         },
         {
           "name": "predict",
@@ -13418,7 +14025,10 @@
             "dtype": "I32",
             "shape": "[n]",
             "role": "cluster_labels"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         },
         {
           "name": "predict_proba",
@@ -13439,7 +14049,10 @@
             "dtype": "F32",
             "shape": "[n,k]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         },
         {
           "name": "score_samples",
@@ -13460,7 +14073,10 @@
             "dtype": "F32",
             "shape": "[n]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         },
         {
           "name": "score",
@@ -13481,7 +14097,11 @@
             "dtype": "F64",
             "shape": null,
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y"
+          ]
         },
         {
           "name": "bic",
@@ -13503,6 +14123,10 @@
             "shape": null,
             "role": "values"
           },
+          "positional": [
+            "X",
+            "y"
+          ],
           "query": 69,
           "c_pending": "NotImplementedError: mojolearn core C API: GaussianMixture.bic and GaussianMixture.aic are not served yet (score words 1 and 2 of the member's SCORE query 69, one call for both: 4.2)"
         },
@@ -13526,6 +14150,10 @@
             "shape": null,
             "role": "values"
           },
+          "positional": [
+            "X",
+            "y"
+          ],
           "query": 69,
           "c_pending": "NotImplementedError: mojolearn core C API: GaussianMixture.bic and GaussianMixture.aic are not served yet (score words 1 and 2 of the member's SCORE query 69, one call for both: 4.2)"
         },
@@ -13540,6 +14168,7 @@
             "shape": "[s,d]",
             "role": "values"
           },
+          "positional": [],
           "query": 70,
           "c_pending": "NotImplementedError: mojolearn core C API: GaussianMixture.sample is not served yet (its n_samples argument and second output, the component of each draw: 4.2)"
         }
@@ -13887,7 +14516,11 @@
             "dtype": null,
             "shape": null,
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y"
+          ]
         },
         {
           "name": "partial_fit",
@@ -13916,7 +14549,11 @@
             "dtype": null,
             "shape": null,
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y"
+          ]
         },
         {
           "name": "predict",
@@ -13937,7 +14574,10 @@
             "dtype": "F32",
             "shape": "[n,t]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         },
         {
           "name": "score",
@@ -13974,7 +14614,12 @@
             "dtype": "F64",
             "shape": null,
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y",
+            "sample_weight"
+          ]
         }
       ],
       "attributes": [
@@ -14343,7 +14988,11 @@
             "dtype": null,
             "shape": null,
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y"
+          ]
         },
         {
           "name": "partial_fit",
@@ -14373,6 +15022,10 @@
             "shape": null,
             "role": "values"
           },
+          "positional": [
+            "X",
+            "y"
+          ],
           "c_pending": "NotImplementedError: mojolearn core C API: MLPClassifier.partial_fit is not served yet (its classes= argument, the classes every batch is coded against, has no C form: a partial fit takes class codes only)"
         },
         {
@@ -14394,7 +15047,10 @@
             "dtype": "I32",
             "shape": "[n]",
             "role": "class_codes"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         },
         {
           "name": "predict_proba",
@@ -14415,7 +15071,10 @@
             "dtype": "F32",
             "shape": "[n,c]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         },
         {
           "name": "score",
@@ -14453,6 +15112,11 @@
             "shape": null,
             "role": "values"
           },
+          "positional": [
+            "X",
+            "y",
+            "sample_weight"
+          ],
           "score": "accuracy"
         }
       ],
@@ -14648,7 +15312,12 @@
             "dtype": null,
             "shape": null,
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y",
+            "sample_weight"
+          ]
         },
         {
           "name": "partial_fit",
@@ -14694,6 +15363,12 @@
             "shape": null,
             "role": "values"
           },
+          "positional": [
+            "X",
+            "y",
+            "classes",
+            "sample_weight"
+          ],
           "c_pending": "NotImplementedError: mojolearn core C API: partial_fit of a naive Bayes classifier is not served yet (its classes= argument, the classes every batch is coded against, has no C form: a partial fit takes class codes only)"
         },
         {
@@ -14715,7 +15390,10 @@
             "dtype": "I32",
             "shape": "[n]",
             "role": "class_codes"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         },
         {
           "name": "predict_proba",
@@ -14736,7 +15414,10 @@
             "dtype": "F32",
             "shape": "[n,k]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         },
         {
           "name": "predict_log_proba",
@@ -14758,6 +15439,9 @@
             "shape": "[n,k]",
             "role": "values"
           },
+          "positional": [
+            "X"
+          ],
           "query": 1
         },
         {
@@ -14780,6 +15464,9 @@
             "shape": "[n,k]",
             "role": "values"
           },
+          "positional": [
+            "X"
+          ],
           "query": 2
         },
         {
@@ -14810,6 +15497,10 @@
             "shape": null,
             "role": "values"
           },
+          "positional": [
+            "X",
+            "y"
+          ],
           "score": "accuracy"
         }
       ],
@@ -14963,7 +15654,12 @@
             "dtype": null,
             "shape": null,
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y",
+            "sample_weight"
+          ]
         },
         {
           "name": "partial_fit",
@@ -15009,6 +15705,12 @@
             "shape": null,
             "role": "values"
           },
+          "positional": [
+            "X",
+            "y",
+            "classes",
+            "sample_weight"
+          ],
           "c_pending": "NotImplementedError: mojolearn core C API: partial_fit of a naive Bayes classifier is not served yet (its classes= argument, the classes every batch is coded against, has no C form: a partial fit takes class codes only)"
         },
         {
@@ -15030,7 +15732,10 @@
             "dtype": "I32",
             "shape": "[n]",
             "role": "class_codes"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         },
         {
           "name": "predict_proba",
@@ -15051,7 +15756,10 @@
             "dtype": "F32",
             "shape": "[n,k]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         },
         {
           "name": "predict_log_proba",
@@ -15073,6 +15781,9 @@
             "shape": "[n,k]",
             "role": "values"
           },
+          "positional": [
+            "X"
+          ],
           "query": 1
         },
         {
@@ -15095,6 +15806,9 @@
             "shape": "[n,k]",
             "role": "values"
           },
+          "positional": [
+            "X"
+          ],
           "query": 2
         },
         {
@@ -15125,6 +15839,10 @@
             "shape": null,
             "role": "values"
           },
+          "positional": [
+            "X",
+            "y"
+          ],
           "score": "accuracy"
         }
       ],
@@ -15280,7 +15998,12 @@
             "dtype": null,
             "shape": null,
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y",
+            "sample_weight"
+          ]
         },
         {
           "name": "partial_fit",
@@ -15326,6 +16049,12 @@
             "shape": null,
             "role": "values"
           },
+          "positional": [
+            "X",
+            "y",
+            "classes",
+            "sample_weight"
+          ],
           "c_pending": "NotImplementedError: mojolearn core C API: partial_fit of a naive Bayes classifier is not served yet (its classes= argument, the classes every batch is coded against, has no C form: a partial fit takes class codes only)"
         },
         {
@@ -15347,7 +16076,10 @@
             "dtype": "I32",
             "shape": "[n]",
             "role": "class_codes"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         },
         {
           "name": "predict_proba",
@@ -15368,7 +16100,10 @@
             "dtype": "F32",
             "shape": "[n,k]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         },
         {
           "name": "predict_log_proba",
@@ -15390,6 +16125,9 @@
             "shape": "[n,k]",
             "role": "values"
           },
+          "positional": [
+            "X"
+          ],
           "query": 1
         },
         {
@@ -15412,6 +16150,9 @@
             "shape": "[n,k]",
             "role": "values"
           },
+          "positional": [
+            "X"
+          ],
           "query": 2
         },
         {
@@ -15442,6 +16183,10 @@
             "shape": null,
             "role": "values"
           },
+          "positional": [
+            "X",
+            "y"
+          ],
           "score": "accuracy"
         }
       ],
@@ -15596,7 +16341,12 @@
             "dtype": null,
             "shape": null,
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y",
+            "sample_weight"
+          ]
         },
         {
           "name": "partial_fit",
@@ -15642,6 +16392,12 @@
             "shape": null,
             "role": "values"
           },
+          "positional": [
+            "X",
+            "y",
+            "classes",
+            "sample_weight"
+          ],
           "c_pending": "NotImplementedError: mojolearn core C API: partial_fit of a naive Bayes classifier is not served yet (its classes= argument, the classes every batch is coded against, has no C form: a partial fit takes class codes only)"
         },
         {
@@ -15663,7 +16419,10 @@
             "dtype": "I32",
             "shape": "[n]",
             "role": "class_codes"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         },
         {
           "name": "predict_proba",
@@ -15684,7 +16443,10 @@
             "dtype": "F32",
             "shape": "[n,k]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         },
         {
           "name": "predict_log_proba",
@@ -15706,6 +16468,9 @@
             "shape": "[n,k]",
             "role": "values"
           },
+          "positional": [
+            "X"
+          ],
           "query": 1
         },
         {
@@ -15728,6 +16493,9 @@
             "shape": "[n,k]",
             "role": "values"
           },
+          "positional": [
+            "X"
+          ],
           "query": 2
         },
         {
@@ -15758,6 +16526,10 @@
             "shape": null,
             "role": "values"
           },
+          "positional": [
+            "X",
+            "y"
+          ],
           "score": "accuracy"
         }
       ],
@@ -15913,7 +16685,12 @@
             "dtype": null,
             "shape": null,
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y",
+            "sample_weight"
+          ]
         },
         {
           "name": "partial_fit",
@@ -15959,6 +16736,12 @@
             "shape": null,
             "role": "values"
           },
+          "positional": [
+            "X",
+            "y",
+            "classes",
+            "sample_weight"
+          ],
           "c_pending": "NotImplementedError: mojolearn core C API: partial_fit of a naive Bayes classifier is not served yet (its classes= argument, the classes every batch is coded against, has no C form: a partial fit takes class codes only)"
         },
         {
@@ -15980,7 +16763,10 @@
             "dtype": "I32",
             "shape": "[n]",
             "role": "class_codes"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         },
         {
           "name": "predict_proba",
@@ -16001,7 +16787,10 @@
             "dtype": "F32",
             "shape": "[n,k]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         },
         {
           "name": "predict_log_proba",
@@ -16023,6 +16812,9 @@
             "shape": "[n,k]",
             "role": "values"
           },
+          "positional": [
+            "X"
+          ],
           "query": 1
         },
         {
@@ -16045,6 +16837,9 @@
             "shape": "[n,k]",
             "role": "values"
           },
+          "positional": [
+            "X"
+          ],
           "query": 2
         },
         {
@@ -16075,6 +16870,10 @@
             "shape": null,
             "role": "values"
           },
+          "positional": [
+            "X",
+            "y"
+          ],
           "score": "accuracy"
         }
       ],
@@ -16275,7 +17074,11 @@
             "dtype": null,
             "shape": null,
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y"
+          ]
         },
         {
           "name": "kneighbors",
@@ -16297,8 +17100,11 @@
             "shape": "[n,k]",
             "role": "values"
           },
+          "positional": [
+            "X"
+          ],
           "query": 1,
-          "c_pending": "NotImplementedError: mojolearn core C API: kneighbors is not served yet (its second output, the neighbor indices I64[n,k]: NB_QUERY_KNEIGHBORS writes two arrays)"
+          "c_pending": "NotImplementedError: mojolearn core C API: kneighbors is not served yet: the neighbors member answers its query (NB_QUERY_KNEIGHBORS) only on a state fitted in the Python door's form, from the door's query words, with 32-bit ids on the brute and ball-cover routes; a state fitted through the C library needs the member's own kneighbors (n_neighbors from the call or the state, int64 ids, its two outputs distances and indices)"
         }
       ],
       "attributes": [
@@ -16470,7 +17276,11 @@
             "dtype": null,
             "shape": null,
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y"
+          ]
         },
         {
           "name": "predict",
@@ -16491,7 +17301,10 @@
             "dtype": "I32",
             "shape": "[n]",
             "role": "class_codes"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         },
         {
           "name": "predict_proba",
@@ -16512,7 +17325,10 @@
             "dtype": "F32",
             "shape": "[n,c]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         },
         {
           "name": "score",
@@ -16550,6 +17366,11 @@
             "shape": null,
             "role": "values"
           },
+          "positional": [
+            "X",
+            "y",
+            "sample_weight"
+          ],
           "score": "accuracy"
         },
         {
@@ -16572,8 +17393,11 @@
             "shape": "[n,k]",
             "role": "values"
           },
+          "positional": [
+            "X"
+          ],
           "query": 1,
-          "c_pending": "NotImplementedError: mojolearn core C API: kneighbors is not served yet (its second output, the neighbor indices I64[n,k]: NB_QUERY_KNEIGHBORS writes two arrays)"
+          "c_pending": "NotImplementedError: mojolearn core C API: kneighbors is not served yet: the neighbors member answers its query (NB_QUERY_KNEIGHBORS) only on a state fitted in the Python door's form, from the door's query words, with 32-bit ids on the brute and ball-cover routes; a state fitted through the C library needs the member's own kneighbors (n_neighbors from the call or the state, int64 ids, its two outputs distances and indices)"
         }
       ],
       "attributes": [
@@ -16752,7 +17576,11 @@
             "dtype": null,
             "shape": null,
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y"
+          ]
         },
         {
           "name": "predict",
@@ -16773,7 +17601,10 @@
             "dtype": "F32",
             "shape": "[n,t]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         },
         {
           "name": "score",
@@ -16811,6 +17642,11 @@
             "shape": null,
             "role": "values"
           },
+          "positional": [
+            "X",
+            "y",
+            "sample_weight"
+          ],
           "score": "r2_weighted"
         },
         {
@@ -16833,8 +17669,11 @@
             "shape": "[n,k]",
             "role": "values"
           },
+          "positional": [
+            "X"
+          ],
           "query": 1,
-          "c_pending": "NotImplementedError: mojolearn core C API: kneighbors is not served yet (its second output, the neighbor indices I64[n,k]: NB_QUERY_KNEIGHBORS writes two arrays)"
+          "c_pending": "NotImplementedError: mojolearn core C API: kneighbors is not served yet: the neighbors member answers its query (NB_QUERY_KNEIGHBORS) only on a state fitted in the Python door's form, from the door's query words, with 32-bit ids on the brute and ball-cover routes; a state fitted through the C library needs the member's own kneighbors (n_neighbors from the call or the state, int64 ids, its two outputs distances and indices)"
         }
       ],
       "attributes": [
@@ -16955,7 +17794,11 @@
             "dtype": null,
             "shape": null,
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y"
+          ]
         }
       ],
       "attributes": [
@@ -17134,7 +17977,11 @@
             "dtype": null,
             "shape": null,
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y"
+          ]
         },
         {
           "name": "predict",
@@ -17155,7 +18002,10 @@
             "dtype": "I32",
             "shape": "[n]",
             "role": "class_codes"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         },
         {
           "name": "predict_proba",
@@ -17176,7 +18026,10 @@
             "dtype": "F32",
             "shape": "[n,c]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         },
         {
           "name": "score",
@@ -17214,6 +18067,11 @@
             "shape": null,
             "role": "values"
           },
+          "positional": [
+            "X",
+            "y",
+            "sample_weight"
+          ],
           "score": "accuracy"
         }
       ],
@@ -17389,7 +18247,11 @@
             "dtype": null,
             "shape": null,
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y"
+          ]
         },
         {
           "name": "predict",
@@ -17410,7 +18272,10 @@
             "dtype": "F32",
             "shape": "[n,t]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         },
         {
           "name": "score",
@@ -17448,6 +18313,11 @@
             "shape": null,
             "role": "values"
           },
+          "positional": [
+            "X",
+            "y",
+            "sample_weight"
+          ],
           "score": "r2_weighted"
         }
       ],
@@ -17574,7 +18444,11 @@
             "dtype": null,
             "shape": null,
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y"
+          ]
         },
         {
           "name": "search",
@@ -17596,6 +18470,9 @@
             "shape": "[n,k]",
             "role": "values"
           },
+          "positional": [
+            "X"
+          ],
           "query": 5,
           "c_pending": "NotImplementedError: mojolearn core C API: IVFIndex.search is not served yet (its second output, the neighbor indices I32[n,k], and the member's IVF search entry)"
         }
@@ -17720,7 +18597,11 @@
             "dtype": null,
             "shape": null,
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y"
+          ]
         },
         {
           "name": "predict",
@@ -17741,7 +18622,10 @@
             "dtype": "F32",
             "shape": "[n,t]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         },
         {
           "name": "transform",
@@ -17762,7 +18646,10 @@
             "dtype": "F32",
             "shape": "[n,c]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         },
         {
           "name": "inverse_transform",
@@ -17783,7 +18670,10 @@
             "dtype": "F32",
             "shape": "[n,d]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         },
         {
           "name": "score",
@@ -17821,6 +18711,11 @@
             "shape": null,
             "role": "values"
           },
+          "positional": [
+            "X",
+            "y",
+            "sample_weight"
+          ],
           "score": "r2_weighted"
         }
       ],
@@ -18033,7 +18928,11 @@
             "dtype": null,
             "shape": null,
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y"
+          ]
         },
         {
           "name": "predict",
@@ -18054,7 +18953,10 @@
             "dtype": "F32",
             "shape": "[n,t]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         },
         {
           "name": "transform",
@@ -18075,7 +18977,10 @@
             "dtype": "F32",
             "shape": "[n,c]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         },
         {
           "name": "inverse_transform",
@@ -18096,7 +19001,10 @@
             "dtype": "F32",
             "shape": "[n,d]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         },
         {
           "name": "score",
@@ -18134,6 +19042,11 @@
             "shape": null,
             "role": "values"
           },
+          "positional": [
+            "X",
+            "y",
+            "sample_weight"
+          ],
           "score": "r2_weighted"
         }
       ],
@@ -18320,7 +19233,11 @@
             "dtype": null,
             "shape": null,
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y"
+          ]
         },
         {
           "name": "predict",
@@ -18341,7 +19258,10 @@
             "dtype": "F32",
             "shape": "[n,t]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         },
         {
           "name": "transform",
@@ -18362,7 +19282,10 @@
             "dtype": "F32",
             "shape": "[n,c]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         },
         {
           "name": "inverse_transform",
@@ -18383,7 +19306,10 @@
             "dtype": "F32",
             "shape": "[n,d]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         },
         {
           "name": "score",
@@ -18421,6 +19347,11 @@
             "shape": null,
             "role": "values"
           },
+          "positional": [
+            "X",
+            "y",
+            "sample_weight"
+          ],
           "score": "r2_weighted"
         }
       ],
@@ -18603,7 +19534,11 @@
             "dtype": null,
             "shape": null,
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y"
+          ]
         },
         {
           "name": "transform",
@@ -18624,7 +19559,10 @@
             "dtype": "F32",
             "shape": "[n,d]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         },
         {
           "name": "fit_transform",
@@ -18645,7 +19583,11 @@
             "dtype": "F32",
             "shape": "[n,d]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y"
+          ]
         }
       ],
       "attributes": [
@@ -18742,7 +19684,11 @@
             "dtype": null,
             "shape": null,
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y"
+          ]
         },
         {
           "name": "transform",
@@ -18763,7 +19709,10 @@
             "dtype": "F32",
             "shape": "[n,d]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         },
         {
           "name": "fit_transform",
@@ -18784,7 +19733,11 @@
             "dtype": "F32",
             "shape": "[n,d]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y"
+          ]
         }
       ],
       "attributes": [
@@ -18884,7 +19837,11 @@
             "dtype": null,
             "shape": null,
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y"
+          ]
         },
         {
           "name": "transform",
@@ -18906,6 +19863,9 @@
             "shape": "[n,d]",
             "role": "values"
           },
+          "positional": [
+            "X"
+          ],
           "params": [
             {
               "name": "copy",
@@ -18936,7 +19896,11 @@
             "dtype": "F32",
             "shape": "[n,d]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y"
+          ]
         }
       ],
       "attributes": [
@@ -19020,7 +19984,11 @@
             "dtype": null,
             "shape": null,
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y"
+          ]
         },
         {
           "name": "transform",
@@ -19042,6 +20010,9 @@
             "shape": "[n,d]",
             "role": "values"
           },
+          "positional": [
+            "X"
+          ],
           "params": [
             {
               "name": "copy",
@@ -19072,7 +20043,11 @@
             "dtype": "F32",
             "shape": "[n,d]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y"
+          ]
         }
       ],
       "attributes": [
@@ -19171,7 +20146,11 @@
             "dtype": null,
             "shape": null,
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y"
+          ]
         },
         {
           "name": "transform",
@@ -19192,7 +20171,10 @@
             "dtype": "F32",
             "shape": "[n,p]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         },
         {
           "name": "fit_transform",
@@ -19213,7 +20195,11 @@
             "dtype": "F32",
             "shape": "[n,p]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y"
+          ]
         }
       ],
       "attributes": [
@@ -19335,7 +20321,11 @@
             "dtype": null,
             "shape": null,
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y"
+          ]
         },
         {
           "name": "transform",
@@ -19356,7 +20346,10 @@
             "dtype": "F32",
             "shape": "[n,d]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         },
         {
           "name": "fit_transform",
@@ -19377,7 +20370,11 @@
             "dtype": "F32",
             "shape": "[n,d]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y"
+          ]
         },
         {
           "name": "inverse_transform",
@@ -19398,7 +20395,10 @@
             "dtype": "F32",
             "shape": "[n,d]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         }
       ],
       "attributes": [
@@ -19510,7 +20510,11 @@
             "dtype": null,
             "shape": null,
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y"
+          ]
         },
         {
           "name": "transform",
@@ -19531,7 +20535,10 @@
             "dtype": "F32",
             "shape": "[n,d]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         },
         {
           "name": "fit_transform",
@@ -19552,7 +20559,11 @@
             "dtype": "F32",
             "shape": "[n,d]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y"
+          ]
         },
         {
           "name": "inverse_transform",
@@ -19573,7 +20584,10 @@
             "dtype": "F32",
             "shape": "[n,d]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         }
       ],
       "attributes": [
@@ -19697,7 +20711,11 @@
             "dtype": null,
             "shape": null,
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y"
+          ]
         },
         {
           "name": "transform",
@@ -19718,7 +20736,10 @@
             "dtype": "F32",
             "shape": "[n,k]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         },
         {
           "name": "fit_transform",
@@ -19739,7 +20760,11 @@
             "dtype": "F32",
             "shape": "[n,k]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y"
+          ]
         }
       ],
       "attributes": [
@@ -19894,7 +20919,12 @@
             "dtype": null,
             "shape": null,
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y",
+            "sample_weight"
+          ]
         },
         {
           "name": "transform",
@@ -19915,7 +20945,10 @@
             "dtype": "F32",
             "shape": "[n,k]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         },
         {
           "name": "fit_transform",
@@ -19944,7 +20977,12 @@
             "dtype": "F32",
             "shape": "[n,k]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y",
+            "sample_weight"
+          ]
         },
         {
           "name": "inverse_transform",
@@ -19965,7 +21003,10 @@
             "dtype": "F32",
             "shape": "[n,d]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         }
       ],
       "attributes": [
@@ -20119,7 +21160,12 @@
             "dtype": null,
             "shape": null,
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y",
+            "sample_weight"
+          ]
         },
         {
           "name": "transform",
@@ -20140,7 +21186,10 @@
             "dtype": "F32",
             "shape": "[n,p]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         },
         {
           "name": "fit_transform",
@@ -20169,7 +21218,12 @@
             "dtype": "F32",
             "shape": "[n,p]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y",
+            "sample_weight"
+          ]
         }
       ],
       "attributes": [
@@ -20302,7 +21356,11 @@
             "dtype": null,
             "shape": null,
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y"
+          ]
         },
         {
           "name": "transform",
@@ -20323,7 +21381,10 @@
             "dtype": "F32",
             "shape": "[n,d]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         },
         {
           "name": "fit_transform",
@@ -20344,7 +21405,11 @@
             "dtype": "F32",
             "shape": "[n,d]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y"
+          ]
         },
         {
           "name": "inverse_transform",
@@ -20365,7 +21430,10 @@
             "dtype": "F32",
             "shape": "[n,d]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         }
       ],
       "attributes": [
@@ -20505,7 +21573,11 @@
             "dtype": null,
             "shape": null,
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y"
+          ]
         },
         {
           "name": "transform",
@@ -20526,7 +21598,10 @@
             "dtype": "F32",
             "shape": "[n,k]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         },
         {
           "name": "fit_transform",
@@ -20547,7 +21622,11 @@
             "dtype": "F32",
             "shape": "[n,k]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y"
+          ]
         },
         {
           "name": "inverse_transform",
@@ -20568,7 +21647,10 @@
             "dtype": "F32",
             "shape": "[n,d]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         }
       ],
       "attributes": [
@@ -20699,7 +21781,11 @@
             "dtype": null,
             "shape": null,
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y"
+          ]
         },
         {
           "name": "transform",
@@ -20720,7 +21806,10 @@
             "dtype": "F32",
             "shape": "[n,k]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         },
         {
           "name": "fit_transform",
@@ -20749,7 +21838,11 @@
             "dtype": "F32",
             "shape": "[n,k]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y"
+          ]
         }
       ],
       "attributes": [
@@ -20827,7 +21920,11 @@
             "dtype": null,
             "shape": null,
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y"
+          ]
         },
         {
           "name": "transform",
@@ -20848,7 +21945,10 @@
             "dtype": "F32",
             "shape": "[n,d]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         },
         {
           "name": "fit_transform",
@@ -20869,7 +21969,11 @@
             "dtype": "F32",
             "shape": "[n,d]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y"
+          ]
         }
       ],
       "attributes": [
@@ -20940,7 +22044,11 @@
             "dtype": null,
             "shape": null,
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y"
+          ]
         },
         {
           "name": "transform",
@@ -20961,7 +22069,10 @@
             "dtype": "F32",
             "shape": "[n,d]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         },
         {
           "name": "fit_transform",
@@ -20982,7 +22093,11 @@
             "dtype": "F32",
             "shape": "[n,d]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y"
+          ]
         },
         {
           "name": "inverse_transform",
@@ -21003,7 +22118,10 @@
             "dtype": "F32",
             "shape": "[n,d]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         }
       ],
       "attributes": [
@@ -21098,7 +22216,11 @@
             "dtype": null,
             "shape": null,
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y"
+          ]
         },
         {
           "name": "transform",
@@ -21119,7 +22241,10 @@
             "dtype": "F32",
             "shape": "[n,d]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         },
         {
           "name": "fit_transform",
@@ -21140,7 +22265,11 @@
             "dtype": "F32",
             "shape": "[n,d]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y"
+          ]
         }
       ],
       "attributes": [
@@ -21233,7 +22362,11 @@
             "dtype": null,
             "shape": null,
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y"
+          ]
         },
         {
           "name": "transform",
@@ -21254,7 +22387,10 @@
             "dtype": "F32",
             "shape": "[n,d]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         },
         {
           "name": "fit_transform",
@@ -21275,7 +22411,11 @@
             "dtype": "F32",
             "shape": "[n,d]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y"
+          ]
         }
       ],
       "attributes": [
@@ -21381,7 +22521,11 @@
             "dtype": null,
             "shape": null,
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y"
+          ]
         },
         {
           "name": "transform",
@@ -21410,7 +22554,11 @@
             "dtype": "F32",
             "shape": "[n,d]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y"
+          ]
         },
         {
           "name": "fit_transform",
@@ -21439,7 +22587,11 @@
             "dtype": "F32",
             "shape": "[n,d]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y"
+          ]
         }
       ],
       "attributes": [
@@ -21614,7 +22766,11 @@
             "dtype": null,
             "shape": null,
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y"
+          ]
         },
         {
           "name": "transform",
@@ -21635,7 +22791,10 @@
             "dtype": "F32",
             "shape": "[n,k]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         },
         {
           "name": "fit_transform",
@@ -21664,7 +22823,11 @@
             "dtype": "F32",
             "shape": "[n,k]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y"
+          ]
         }
       ],
       "attributes": [
@@ -21792,7 +22955,10 @@
             "dtype": null,
             "shape": null,
             "role": "values"
-          }
+          },
+          "positional": [
+            "y"
+          ]
         },
         {
           "name": "transform",
@@ -21813,7 +22979,10 @@
             "dtype": "I32",
             "shape": "[n]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "y"
+          ]
         },
         {
           "name": "fit_transform",
@@ -21834,7 +23003,10 @@
             "dtype": "I32",
             "shape": "[n]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "y"
+          ]
         },
         {
           "name": "inverse_transform",
@@ -21855,7 +23027,10 @@
             "dtype": "labels",
             "shape": "[n]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "y"
+          ]
         }
       ],
       "attributes": [
@@ -21942,7 +23117,10 @@
             "dtype": null,
             "shape": null,
             "role": "values"
-          }
+          },
+          "positional": [
+            "y"
+          ]
         },
         {
           "name": "transform",
@@ -21963,7 +23141,10 @@
             "dtype": "I32",
             "shape": "[n,k]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "y"
+          ]
         },
         {
           "name": "fit_transform",
@@ -21984,7 +23165,10 @@
             "dtype": "I32",
             "shape": "[n,k]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "y"
+          ]
         },
         {
           "name": "inverse_transform",
@@ -22006,6 +23190,9 @@
             "shape": "[n]",
             "role": "values"
           },
+          "positional": [
+            "X"
+          ],
           "params": [
             {
               "name": "threshold",
@@ -22122,7 +23309,12 @@
             "dtype": null,
             "shape": null,
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y",
+            "sample_weight"
+          ]
         },
         {
           "name": "transform",
@@ -22144,6 +23336,9 @@
             "shape": "[n,d]",
             "role": "values"
           },
+          "positional": [
+            "X"
+          ],
           "params": [
             {
               "name": "copy",
@@ -22182,7 +23377,12 @@
             "dtype": "F32",
             "shape": "[n,d]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y",
+            "sample_weight"
+          ]
         },
         {
           "name": "inverse_transform",
@@ -22204,6 +23404,9 @@
             "shape": "[n,d]",
             "role": "values"
           },
+          "positional": [
+            "X"
+          ],
           "params": [
             {
               "name": "copy",
@@ -22242,7 +23445,12 @@
             "dtype": null,
             "shape": null,
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y",
+            "sample_weight"
+          ]
         }
       ],
       "attributes": [
@@ -22366,7 +23574,11 @@
             "dtype": null,
             "shape": null,
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y"
+          ]
         },
         {
           "name": "transform",
@@ -22387,7 +23599,10 @@
             "dtype": "F32",
             "shape": "[n,d]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         },
         {
           "name": "fit_transform",
@@ -22408,7 +23623,11 @@
             "dtype": "F32",
             "shape": "[n,d]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y"
+          ]
         },
         {
           "name": "inverse_transform",
@@ -22429,7 +23648,10 @@
             "dtype": "F32",
             "shape": "[n,d]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         },
         {
           "name": "partial_fit",
@@ -22450,7 +23672,11 @@
             "dtype": null,
             "shape": null,
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y"
+          ]
         }
       ],
       "attributes": [
@@ -22575,7 +23801,12 @@
             "dtype": null,
             "shape": null,
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y",
+            "sample_weight"
+          ]
         },
         {
           "name": "transform",
@@ -22597,6 +23828,9 @@
             "shape": "[n,d]",
             "role": "values"
           },
+          "positional": [
+            "X"
+          ],
           "params": [
             {
               "name": "copy",
@@ -22635,7 +23869,12 @@
             "dtype": "F32",
             "shape": "[n,d]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y",
+            "sample_weight"
+          ]
         },
         {
           "name": "inverse_transform",
@@ -22657,6 +23896,9 @@
             "shape": "[n,d]",
             "role": "values"
           },
+          "positional": [
+            "X"
+          ],
           "params": [
             {
               "name": "copy",
@@ -22695,7 +23937,12 @@
             "dtype": null,
             "shape": null,
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y",
+            "sample_weight"
+          ]
         }
       ],
       "attributes": [
@@ -22796,7 +24043,11 @@
             "dtype": null,
             "shape": null,
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y"
+          ]
         },
         {
           "name": "transform",
@@ -22817,7 +24068,10 @@
             "dtype": "F32",
             "shape": "[n,d]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         },
         {
           "name": "fit_transform",
@@ -22838,7 +24092,11 @@
             "dtype": "F32",
             "shape": "[n,d]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y"
+          ]
         },
         {
           "name": "inverse_transform",
@@ -22859,7 +24117,10 @@
             "dtype": "F32",
             "shape": "[n,d]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         },
         {
           "name": "partial_fit",
@@ -22880,7 +24141,11 @@
             "dtype": null,
             "shape": null,
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y"
+          ]
         }
       ],
       "attributes": [
@@ -22994,7 +24259,11 @@
             "dtype": null,
             "shape": null,
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y"
+          ]
         },
         {
           "name": "transform",
@@ -23015,7 +24284,10 @@
             "dtype": "F32",
             "shape": "[n,k]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         },
         {
           "name": "fit_transform",
@@ -23036,7 +24308,11 @@
             "dtype": "F32",
             "shape": "[n,k]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y"
+          ]
         }
       ],
       "attributes": [
@@ -23141,7 +24417,11 @@
             "dtype": null,
             "shape": null,
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y"
+          ]
         },
         {
           "name": "transform",
@@ -23162,7 +24442,10 @@
             "dtype": "F32",
             "shape": "[n,k]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         },
         {
           "name": "fit_transform",
@@ -23191,7 +24474,11 @@
             "dtype": "F32",
             "shape": "[n,k]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y"
+          ]
         }
       ],
       "attributes": [
@@ -23498,7 +24785,11 @@
             "dtype": null,
             "shape": null,
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y"
+          ]
         },
         {
           "name": "partial_fit",
@@ -23527,7 +24818,11 @@
             "dtype": null,
             "shape": null,
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y"
+          ]
         },
         {
           "name": "predict",
@@ -23548,7 +24843,10 @@
             "dtype": "F32",
             "shape": "[n,o]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         },
         {
           "name": "score",
@@ -23585,7 +24883,12 @@
             "dtype": "F64",
             "shape": null,
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y",
+            "sample_weight"
+          ]
         }
       ],
       "attributes": [
@@ -23916,7 +25219,11 @@
             "dtype": null,
             "shape": null,
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y"
+          ]
         },
         {
           "name": "partial_fit",
@@ -23946,6 +25253,10 @@
             "shape": null,
             "role": "values"
           },
+          "positional": [
+            "X",
+            "y"
+          ],
           "c_pending": "NotImplementedError: mojolearn core C API: partial_fit of a recurrent classifier is not served yet (the classes every batch is coded against have no C form: a partial fit takes class codes only)"
         },
         {
@@ -23967,7 +25278,10 @@
             "dtype": "I32",
             "shape": "[n]",
             "role": "class_codes"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         },
         {
           "name": "predict_proba",
@@ -23988,7 +25302,10 @@
             "dtype": "F32",
             "shape": "[n,c]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         },
         {
           "name": "score",
@@ -24026,6 +25343,11 @@
             "shape": null,
             "role": "values"
           },
+          "positional": [
+            "X",
+            "y",
+            "sample_weight"
+          ],
           "score": "accuracy"
         }
       ],
@@ -24364,7 +25686,11 @@
             "dtype": null,
             "shape": null,
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y"
+          ]
         },
         {
           "name": "partial_fit",
@@ -24393,7 +25719,11 @@
             "dtype": null,
             "shape": null,
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y"
+          ]
         },
         {
           "name": "predict",
@@ -24414,7 +25744,10 @@
             "dtype": "F32",
             "shape": "[n,o]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         },
         {
           "name": "score",
@@ -24451,7 +25784,12 @@
             "dtype": "F64",
             "shape": null,
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y",
+            "sample_weight"
+          ]
         }
       ],
       "attributes": [
@@ -24782,7 +26120,11 @@
             "dtype": null,
             "shape": null,
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y"
+          ]
         },
         {
           "name": "partial_fit",
@@ -24812,6 +26154,10 @@
             "shape": null,
             "role": "values"
           },
+          "positional": [
+            "X",
+            "y"
+          ],
           "c_pending": "NotImplementedError: mojolearn core C API: partial_fit of a recurrent classifier is not served yet (the classes every batch is coded against have no C form: a partial fit takes class codes only)"
         },
         {
@@ -24833,7 +26179,10 @@
             "dtype": "I32",
             "shape": "[n]",
             "role": "class_codes"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         },
         {
           "name": "predict_proba",
@@ -24854,7 +26203,10 @@
             "dtype": "F32",
             "shape": "[n,c]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         },
         {
           "name": "score",
@@ -24892,6 +26244,11 @@
             "shape": null,
             "role": "values"
           },
+          "positional": [
+            "X",
+            "y",
+            "sample_weight"
+          ],
           "score": "accuracy"
         }
       ],
@@ -25234,7 +26591,11 @@
             "dtype": null,
             "shape": null,
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y"
+          ]
         },
         {
           "name": "partial_fit",
@@ -25263,7 +26624,11 @@
             "dtype": null,
             "shape": null,
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y"
+          ]
         },
         {
           "name": "predict",
@@ -25284,7 +26649,10 @@
             "dtype": "F32",
             "shape": "[n,o]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         },
         {
           "name": "score",
@@ -25321,7 +26689,12 @@
             "dtype": "F64",
             "shape": null,
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y",
+            "sample_weight"
+          ]
         }
       ],
       "attributes": [
@@ -25656,7 +27029,11 @@
             "dtype": null,
             "shape": null,
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y"
+          ]
         },
         {
           "name": "partial_fit",
@@ -25686,6 +27063,10 @@
             "shape": null,
             "role": "values"
           },
+          "positional": [
+            "X",
+            "y"
+          ],
           "c_pending": "NotImplementedError: mojolearn core C API: partial_fit of a recurrent classifier is not served yet (the classes every batch is coded against have no C form: a partial fit takes class codes only)"
         },
         {
@@ -25707,7 +27088,10 @@
             "dtype": "I32",
             "shape": "[n]",
             "role": "class_codes"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         },
         {
           "name": "predict_proba",
@@ -25728,7 +27112,10 @@
             "dtype": "F32",
             "shape": "[n,c]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         },
         {
           "name": "score",
@@ -25766,6 +27153,11 @@
             "shape": null,
             "role": "values"
           },
+          "positional": [
+            "X",
+            "y",
+            "sample_weight"
+          ],
           "score": "accuracy"
         }
       ],
@@ -26107,7 +27499,12 @@
             "dtype": null,
             "shape": null,
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y",
+            "sample_weight"
+          ]
         },
         {
           "name": "decision_function",
@@ -26128,7 +27525,10 @@
             "dtype": "F32",
             "shape": "[n,t]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         },
         {
           "name": "predict",
@@ -26149,7 +27549,10 @@
             "dtype": "I32",
             "shape": "[n]",
             "role": "class_codes"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         },
         {
           "name": "predict_proba",
@@ -26170,7 +27573,10 @@
             "dtype": "F32",
             "shape": "[n,c]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         },
         {
           "name": "score",
@@ -26199,7 +27605,11 @@
             "dtype": "F64",
             "shape": null,
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y"
+          ]
         }
       ],
       "attributes": [
@@ -26506,7 +27916,12 @@
             "dtype": null,
             "shape": null,
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y",
+            "sample_weight"
+          ]
         },
         {
           "name": "predict",
@@ -26527,7 +27942,10 @@
             "dtype": "F32",
             "shape": "[n]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         },
         {
           "name": "score",
@@ -26556,7 +27974,11 @@
             "dtype": "F64",
             "shape": null,
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y"
+          ]
         }
       ],
       "attributes": [
@@ -26829,7 +28251,12 @@
             "dtype": null,
             "shape": null,
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y",
+            "sample_weight"
+          ]
         },
         {
           "name": "decision_function",
@@ -26850,7 +28277,10 @@
             "dtype": "F32",
             "shape": "[n,t]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         },
         {
           "name": "predict",
@@ -26871,7 +28301,10 @@
             "dtype": "I32",
             "shape": "[n]",
             "role": "class_codes"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         },
         {
           "name": "score",
@@ -26900,7 +28333,11 @@
             "dtype": "F64",
             "shape": null,
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y"
+          ]
         }
       ],
       "attributes": [
@@ -27163,7 +28600,11 @@
             "dtype": null,
             "shape": null,
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y"
+          ]
         },
         {
           "name": "decision_function",
@@ -27184,7 +28625,10 @@
             "dtype": "F32",
             "shape": "[n,t]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         },
         {
           "name": "predict",
@@ -27205,7 +28649,10 @@
             "dtype": "I32",
             "shape": "[n]",
             "role": "class_codes"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         },
         {
           "name": "score",
@@ -27234,7 +28681,11 @@
             "dtype": "F64",
             "shape": null,
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y"
+          ]
         }
       ],
       "attributes": [
@@ -27486,7 +28937,11 @@
             "dtype": null,
             "shape": null,
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y"
+          ]
         },
         {
           "name": "predict",
@@ -27507,7 +28962,10 @@
             "dtype": "F32",
             "shape": "[n]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         },
         {
           "name": "score",
@@ -27536,7 +28994,11 @@
             "dtype": "F64",
             "shape": null,
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y"
+          ]
         }
       ],
       "attributes": [
@@ -27755,7 +29217,12 @@
             "dtype": null,
             "shape": null,
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y",
+            "sample_weight"
+          ]
         },
         {
           "name": "decision_function",
@@ -27776,7 +29243,10 @@
             "dtype": "F32",
             "shape": "[n]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         },
         {
           "name": "score_samples",
@@ -27797,7 +29267,10 @@
             "dtype": "F32",
             "shape": "[n]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         },
         {
           "name": "predict",
@@ -27818,7 +29291,10 @@
             "dtype": "I32",
             "shape": "[n]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         }
       ],
       "attributes": [
@@ -28043,7 +29519,11 @@
             "dtype": null,
             "shape": null,
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y"
+          ]
         },
         {
           "name": "fit_predict",
@@ -28064,7 +29544,11 @@
             "dtype": "I32",
             "shape": "[n]",
             "role": "cluster_labels"
-          }
+          },
+          "positional": [
+            "X",
+            "y"
+          ]
         },
         {
           "name": "predict",
@@ -28085,7 +29569,10 @@
             "dtype": "I32",
             "shape": "[n]",
             "role": "cluster_labels"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         }
       ],
       "attributes": [
@@ -28231,7 +29718,11 @@
             "dtype": null,
             "shape": null,
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y"
+          ]
         },
         {
           "name": "fit_transform",
@@ -28252,7 +29743,11 @@
             "dtype": "F32",
             "shape": "[n,c]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y"
+          ]
         }
       ],
       "attributes": [
@@ -28491,7 +29986,12 @@
             "dtype": null,
             "shape": null,
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y",
+            "sample_weight"
+          ]
         },
         {
           "name": "predict",
@@ -28512,7 +30012,10 @@
             "dtype": "I32",
             "shape": "[n]",
             "role": "class_codes"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         },
         {
           "name": "predict_proba",
@@ -28533,7 +30036,10 @@
             "dtype": "F32",
             "shape": "[n,c]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         },
         {
           "name": "score",
@@ -28562,7 +30068,11 @@
             "dtype": "F64",
             "shape": null,
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y"
+          ]
         }
       ],
       "attributes": [
@@ -28799,7 +30309,12 @@
             "dtype": null,
             "shape": null,
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y",
+            "sample_weight"
+          ]
         },
         {
           "name": "predict",
@@ -28820,7 +30335,10 @@
             "dtype": "F32",
             "shape": "[n]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         },
         {
           "name": "score",
@@ -28858,6 +30376,11 @@
             "shape": null,
             "role": "values"
           },
+          "positional": [
+            "X",
+            "y",
+            "sample_weight"
+          ],
           "score": "r2_weighted"
         }
       ],
@@ -29020,7 +30543,11 @@
             "dtype": null,
             "shape": null,
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y"
+          ]
         },
         {
           "name": "fit_transform",
@@ -29041,7 +30568,11 @@
             "dtype": "F32",
             "shape": "[n,c]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y"
+          ]
         }
       ],
       "attributes": [
@@ -29255,7 +30786,12 @@
             "dtype": null,
             "shape": null,
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y",
+            "sample_weight"
+          ]
         },
         {
           "name": "partial_fit",
@@ -29285,6 +30821,11 @@
             "shape": null,
             "role": "values"
           },
+          "positional": [
+            "X",
+            "y",
+            "sample_weight"
+          ],
           "c_pending": "NotImplementedError: mojolearn core C API: MiniBatchKMeans.partial_fit is not served yet (the member's step takes the stream state its public door keeps on the model, nine step words and the lent previous centres, counts and weights: x_cluster/xcluster_member.mojo MEMBER_OP_PARTIAL_FIT of kind 0; that state is not kept by the core)"
         },
         {
@@ -29314,7 +30855,12 @@
             "dtype": "I32",
             "shape": "[n]",
             "role": "cluster_labels"
-          }
+          },
+          "positional": [
+            "X",
+            "y",
+            "sample_weight"
+          ]
         },
         {
           "name": "fit_transform",
@@ -29343,7 +30889,12 @@
             "dtype": "F32",
             "shape": "[n,k]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y",
+            "sample_weight"
+          ]
         },
         {
           "name": "predict",
@@ -29364,7 +30915,10 @@
             "dtype": "I32",
             "shape": "[n]",
             "role": "cluster_labels"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         },
         {
           "name": "transform",
@@ -29385,7 +30939,10 @@
             "dtype": "F32",
             "shape": "[n,k]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         },
         {
           "name": "score",
@@ -29414,7 +30971,12 @@
             "dtype": "F64",
             "shape": null,
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y",
+            "sample_weight"
+          ]
         }
       ],
       "attributes": [
@@ -29633,7 +31195,12 @@
             "dtype": null,
             "shape": null,
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y",
+            "sample_weight"
+          ]
         },
         {
           "name": "fit_predict",
@@ -29662,7 +31229,12 @@
             "dtype": "I32",
             "shape": "[n]",
             "role": "cluster_labels"
-          }
+          },
+          "positional": [
+            "X",
+            "y",
+            "sample_weight"
+          ]
         },
         {
           "name": "fit_transform",
@@ -29691,7 +31263,12 @@
             "dtype": "F32",
             "shape": "[n,k]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y",
+            "sample_weight"
+          ]
         },
         {
           "name": "predict",
@@ -29712,7 +31289,10 @@
             "dtype": "I32",
             "shape": "[n]",
             "role": "cluster_labels"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         },
         {
           "name": "transform",
@@ -29733,7 +31313,10 @@
             "dtype": "F32",
             "shape": "[n,k]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         },
         {
           "name": "score",
@@ -29762,7 +31345,12 @@
             "dtype": "F64",
             "shape": null,
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y",
+            "sample_weight"
+          ]
         }
       ],
       "attributes": [
@@ -29914,7 +31502,11 @@
             "dtype": null,
             "shape": null,
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y"
+          ]
         },
         {
           "name": "fit_predict",
@@ -29935,7 +31527,11 @@
             "dtype": "I32",
             "shape": "[n]",
             "role": "cluster_labels"
-          }
+          },
+          "positional": [
+            "X",
+            "y"
+          ]
         },
         {
           "name": "predict",
@@ -29956,7 +31552,10 @@
             "dtype": "I32",
             "shape": "[n]",
             "role": "cluster_labels"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         }
       ],
       "attributes": [
@@ -30170,7 +31769,11 @@
             "dtype": null,
             "shape": null,
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y"
+          ]
         },
         {
           "name": "fit_predict",
@@ -30191,7 +31794,11 @@
             "dtype": "I32",
             "shape": "[n]",
             "role": "cluster_labels"
-          }
+          },
+          "positional": [
+            "X",
+            "y"
+          ]
         }
       ],
       "attributes": [
@@ -30376,7 +31983,11 @@
             "dtype": null,
             "shape": null,
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y"
+          ]
         },
         {
           "name": "fit_predict",
@@ -30397,7 +32008,11 @@
             "dtype": "I32",
             "shape": "[n]",
             "role": "cluster_labels"
-          }
+          },
+          "positional": [
+            "X",
+            "y"
+          ]
         },
         {
           "name": "predict",
@@ -30418,7 +32033,10 @@
             "dtype": "I32",
             "shape": "[n]",
             "role": "cluster_labels"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         }
       ],
       "attributes": [
@@ -30681,7 +32299,11 @@
             "dtype": null,
             "shape": null,
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y"
+          ]
         },
         {
           "name": "fit_predict",
@@ -30702,7 +32324,11 @@
             "dtype": "I32",
             "shape": "[n]",
             "role": "cluster_labels"
-          }
+          },
+          "positional": [
+            "X",
+            "y"
+          ]
         },
         {
           "name": "predict",
@@ -30723,7 +32349,10 @@
             "dtype": "I32",
             "shape": "[n]",
             "role": "cluster_labels"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         },
         {
           "name": "predict_proba",
@@ -30744,7 +32373,10 @@
             "dtype": "F32",
             "shape": "[n,k]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         },
         {
           "name": "score_samples",
@@ -30765,7 +32397,10 @@
             "dtype": "F32",
             "shape": "[n]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         },
         {
           "name": "score",
@@ -30786,7 +32421,11 @@
             "dtype": "F64",
             "shape": null,
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y"
+          ]
         }
       ],
       "attributes": [
@@ -30937,7 +32576,11 @@
             "dtype": null,
             "shape": null,
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y"
+          ]
         },
         {
           "name": "partial_fit",
@@ -30958,7 +32601,11 @@
             "dtype": null,
             "shape": null,
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y"
+          ]
         },
         {
           "name": "transform",
@@ -30979,7 +32626,10 @@
             "dtype": "F32",
             "shape": "[n,c]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         },
         {
           "name": "fit_transform",
@@ -31000,7 +32650,11 @@
             "dtype": "F32",
             "shape": "[n,c]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y"
+          ]
         },
         {
           "name": "inverse_transform",
@@ -31021,7 +32675,10 @@
             "dtype": "F32",
             "shape": "[n,d]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         }
       ],
       "attributes": [
@@ -31283,7 +32940,11 @@
             "dtype": null,
             "shape": null,
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y"
+          ]
         },
         {
           "name": "fit_transform",
@@ -31304,7 +32965,11 @@
             "dtype": "F32",
             "shape": "[n,c]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y"
+          ]
         },
         {
           "name": "transform",
@@ -31325,7 +32990,10 @@
             "dtype": "F32",
             "shape": "[n,c]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         },
         {
           "name": "inverse_transform",
@@ -31346,7 +33014,10 @@
             "dtype": "F32",
             "shape": "[n,d]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         }
       ],
       "attributes": [
@@ -31493,7 +33164,11 @@
             "dtype": null,
             "shape": null,
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y"
+          ]
         },
         {
           "name": "transform",
@@ -31514,7 +33189,10 @@
             "dtype": "F32",
             "shape": "[n,c]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         },
         {
           "name": "fit_transform",
@@ -31535,7 +33213,11 @@
             "dtype": "F32",
             "shape": "[n,c]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y"
+          ]
         },
         {
           "name": "inverse_transform",
@@ -31556,7 +33238,10 @@
             "dtype": "F32",
             "shape": "[n,d]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         }
       ],
       "attributes": [
@@ -31706,7 +33391,11 @@
             "dtype": null,
             "shape": null,
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y"
+          ]
         },
         {
           "name": "transform",
@@ -31727,7 +33416,10 @@
             "dtype": "F32",
             "shape": "[n,c]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         },
         {
           "name": "fit_transform",
@@ -31748,7 +33440,11 @@
             "dtype": "F32",
             "shape": "[n,c]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y"
+          ]
         },
         {
           "name": "inverse_transform",
@@ -31769,7 +33465,10 @@
             "dtype": "F32",
             "shape": "[n,d]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         }
       ],
       "attributes": [
@@ -31965,7 +33664,11 @@
             "dtype": null,
             "shape": null,
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y"
+          ]
         },
         {
           "name": "fit_transform",
@@ -31986,7 +33689,11 @@
             "dtype": "F32",
             "shape": "[n,c]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y"
+          ]
         },
         {
           "name": "transform",
@@ -32007,7 +33714,10 @@
             "dtype": "F32",
             "shape": "[n,c]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         },
         {
           "name": "inverse_transform",
@@ -32028,7 +33738,10 @@
             "dtype": "F32",
             "shape": "[n,d]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         }
       ],
       "attributes": [
@@ -32226,7 +33939,11 @@
             "dtype": null,
             "shape": null,
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y"
+          ]
         },
         {
           "name": "fit_transform",
@@ -32247,7 +33964,11 @@
             "dtype": "F32",
             "shape": "[n,c]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y"
+          ]
         },
         {
           "name": "transform",
@@ -32268,7 +33989,10 @@
             "dtype": "F32",
             "shape": "[n,c]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         },
         {
           "name": "score_samples",
@@ -32289,7 +34013,10 @@
             "dtype": "F32",
             "shape": "[n,o]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         },
         {
           "name": "score",
@@ -32310,7 +34037,11 @@
             "dtype": "F64",
             "shape": null,
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y"
+          ]
         }
       ],
       "attributes": [
@@ -32576,7 +34307,11 @@
             "dtype": null,
             "shape": null,
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y"
+          ]
         },
         {
           "name": "fit_transform",
@@ -32597,7 +34332,11 @@
             "dtype": "F32",
             "shape": "[n,c]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y"
+          ]
         },
         {
           "name": "transform",
@@ -32618,7 +34357,10 @@
             "dtype": "F32",
             "shape": "[n,c]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         },
         {
           "name": "inverse_transform",
@@ -32639,7 +34381,10 @@
             "dtype": "F32",
             "shape": "[n,d]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         }
       ],
       "attributes": [
@@ -32906,7 +34651,11 @@
             "dtype": null,
             "shape": null,
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y"
+          ]
         },
         {
           "name": "fit_transform",
@@ -32927,7 +34676,11 @@
             "dtype": "F32",
             "shape": "[n,c]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y"
+          ]
         },
         {
           "name": "transform",
@@ -32948,7 +34701,10 @@
             "dtype": "F32",
             "shape": "[n,c]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         },
         {
           "name": "inverse_transform",
@@ -32969,7 +34725,10 @@
             "dtype": "F32",
             "shape": "[n,d]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         }
       ],
       "attributes": [
@@ -33137,7 +34896,11 @@
             "dtype": null,
             "shape": null,
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y"
+          ]
         },
         {
           "name": "fit_transform",
@@ -33158,7 +34921,11 @@
             "dtype": "F32",
             "shape": "[n,c]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y"
+          ]
         },
         {
           "name": "transform",
@@ -33179,7 +34946,10 @@
             "dtype": "F32",
             "shape": "[n,c]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         },
         {
           "name": "inverse_transform",
@@ -33200,7 +34970,10 @@
             "dtype": "F32",
             "shape": "[n,d]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         }
       ],
       "attributes": [
@@ -33381,7 +35154,11 @@
             "dtype": null,
             "shape": null,
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y"
+          ]
         },
         {
           "name": "fit_transform",
@@ -33402,7 +35179,11 @@
             "dtype": "F32",
             "shape": "[n,c]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y"
+          ]
         },
         {
           "name": "transform",
@@ -33423,7 +35204,10 @@
             "dtype": "F32",
             "shape": "[n,c]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         },
         {
           "name": "inverse_transform",
@@ -33444,7 +35228,10 @@
             "dtype": "F32",
             "shape": "[n,d]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         }
       ],
       "attributes": [
@@ -33662,7 +35449,11 @@
             "dtype": null,
             "shape": null,
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y"
+          ]
         },
         {
           "name": "fit_transform",
@@ -33683,7 +35474,11 @@
             "dtype": "F32",
             "shape": "[n,c]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y"
+          ]
         },
         {
           "name": "transform",
@@ -33704,7 +35499,10 @@
             "dtype": "F32",
             "shape": "[n,c]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         },
         {
           "name": "inverse_transform",
@@ -33725,7 +35523,10 @@
             "dtype": "F32",
             "shape": "[n,d]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         }
       ],
       "attributes": [
@@ -33860,7 +35661,11 @@
             "dtype": null,
             "shape": null,
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y"
+          ]
         },
         {
           "name": "score",
@@ -33881,7 +35686,11 @@
             "dtype": "F64",
             "shape": null,
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y"
+          ]
         }
       ],
       "attributes": [
@@ -34054,7 +35863,11 @@
             "dtype": null,
             "shape": null,
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y"
+          ]
         },
         {
           "name": "predict",
@@ -34075,7 +35888,10 @@
             "dtype": "I32",
             "shape": "[n]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         },
         {
           "name": "fit_predict",
@@ -34096,7 +35912,11 @@
             "dtype": "I32",
             "shape": "[n]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y"
+          ]
         },
         {
           "name": "decision_function",
@@ -34117,7 +35937,10 @@
             "dtype": "F32",
             "shape": "[n,o]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         },
         {
           "name": "score_samples",
@@ -34138,7 +35961,10 @@
             "dtype": "F32",
             "shape": "[n,o]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         },
         {
           "name": "score",
@@ -34168,6 +35994,10 @@
             "shape": null,
             "role": "values"
           },
+          "positional": [
+            "X",
+            "y"
+          ],
           "score": "accuracy"
         }
       ],
@@ -34440,7 +36270,11 @@
             "dtype": null,
             "shape": null,
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y"
+          ]
         },
         {
           "name": "partial_fit",
@@ -34462,6 +36296,10 @@
             "shape": null,
             "role": "values"
           },
+          "positional": [
+            "X",
+            "y"
+          ],
           "c_pending": "NotImplementedError: mojolearn core C API: LatentDirichletAllocation.partial_fit is not served yet (its nineteen call words are read from the estimator per call: batch_size, which the NEW words carry only for learning_method='online', the fitted priors, the draw counter and n_batch_iter_, and the previous state: bindings/member_xdecomp_boundary_door.mojo `lda_public_partial_fit`, core/xdecomp_member.mojo `_partial_lda`; a state's own partial fit needs those words kept in the state)"
         },
         {
@@ -34483,7 +36321,10 @@
             "dtype": "F32",
             "shape": "[n,c]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         },
         {
           "name": "fit_transform",
@@ -34504,7 +36345,11 @@
             "dtype": "F32",
             "shape": "[n,c]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y"
+          ]
         },
         {
           "name": "score",
@@ -34525,7 +36370,11 @@
             "dtype": "F64",
             "shape": null,
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y"
+          ]
         }
       ],
       "attributes": [
@@ -34755,7 +36604,11 @@
             "dtype": null,
             "shape": null,
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y"
+          ]
         },
         {
           "name": "fit_transform",
@@ -34776,7 +36629,11 @@
             "dtype": "F32",
             "shape": "[n,c]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y"
+          ]
         },
         {
           "name": "transform",
@@ -34797,7 +36654,10 @@
             "dtype": "F32",
             "shape": "[n,c]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         }
       ],
       "attributes": [
@@ -34999,7 +36859,11 @@
             "dtype": null,
             "shape": null,
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y"
+          ]
         },
         {
           "name": "fit_transform",
@@ -35020,7 +36884,11 @@
             "dtype": "F32",
             "shape": "[n,c]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y"
+          ]
         },
         {
           "name": "transform",
@@ -35041,7 +36909,10 @@
             "dtype": "F32",
             "shape": "[n,c]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         }
       ],
       "attributes": [
@@ -35233,7 +37104,11 @@
             "dtype": null,
             "shape": null,
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y"
+          ]
         },
         {
           "name": "fit_transform",
@@ -35254,7 +37129,11 @@
             "dtype": "F32",
             "shape": "[n,c]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y"
+          ]
         }
       ],
       "attributes": [
@@ -35374,7 +37253,11 @@
             "dtype": null,
             "shape": null,
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y"
+          ]
         },
         {
           "name": "fit_transform",
@@ -35395,7 +37278,11 @@
             "dtype": "F32",
             "shape": "[n,c]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y"
+          ]
         }
       ],
       "attributes": [
@@ -35555,7 +37442,11 @@
             "dtype": null,
             "shape": null,
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y"
+          ]
         }
       ],
       "attributes": [
@@ -35736,7 +37627,12 @@
             "dtype": null,
             "shape": null,
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y",
+            "sample_weight"
+          ]
         },
         {
           "name": "predict",
@@ -35757,7 +37653,10 @@
             "dtype": "F32",
             "shape": "[n]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         },
         {
           "name": "score",
@@ -35786,7 +37685,11 @@
             "dtype": "F64",
             "shape": null,
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y"
+          ]
         }
       ],
       "attributes": [
@@ -35958,7 +37861,12 @@
             "dtype": null,
             "shape": null,
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y",
+            "sample_weight"
+          ]
         },
         {
           "name": "predict",
@@ -35979,7 +37887,10 @@
             "dtype": "F32",
             "shape": "[n]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         },
         {
           "name": "score",
@@ -36008,7 +37919,11 @@
             "dtype": "F64",
             "shape": null,
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y"
+          ]
         }
       ],
       "attributes": [
@@ -36202,7 +38117,12 @@
             "dtype": null,
             "shape": null,
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y",
+            "sample_weight"
+          ]
         },
         {
           "name": "predict",
@@ -36223,7 +38143,10 @@
             "dtype": "F32",
             "shape": "[n]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         },
         {
           "name": "score",
@@ -36252,7 +38175,11 @@
             "dtype": "F64",
             "shape": null,
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y"
+          ]
         }
       ],
       "attributes": [
@@ -36412,7 +38339,12 @@
             "dtype": null,
             "shape": null,
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y",
+            "sample_weight"
+          ]
         },
         {
           "name": "predict",
@@ -36433,7 +38365,10 @@
             "dtype": "F32",
             "shape": "[n]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         },
         {
           "name": "score",
@@ -36462,7 +38397,11 @@
             "dtype": "F64",
             "shape": null,
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y"
+          ]
         }
       ],
       "attributes": [
@@ -36684,7 +38623,12 @@
             "dtype": null,
             "shape": null,
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y",
+            "sample_weight"
+          ]
         },
         {
           "name": "predict",
@@ -36705,7 +38649,10 @@
             "dtype": "F32",
             "shape": "[n]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         },
         {
           "name": "score",
@@ -36734,7 +38681,11 @@
             "dtype": "F64",
             "shape": null,
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y"
+          ]
         }
       ],
       "attributes": [
@@ -36947,7 +38898,11 @@
             "dtype": null,
             "shape": null,
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y"
+          ]
         },
         {
           "name": "predict",
@@ -36968,7 +38923,10 @@
             "dtype": "F32",
             "shape": "[n]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         },
         {
           "name": "score",
@@ -36997,7 +38955,11 @@
             "dtype": "F64",
             "shape": null,
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y"
+          ]
         }
       ],
       "attributes": [
@@ -37201,7 +39163,11 @@
             "dtype": null,
             "shape": null,
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y"
+          ]
         },
         {
           "name": "predict",
@@ -37222,7 +39188,10 @@
             "dtype": "F32",
             "shape": "[n]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         },
         {
           "name": "score",
@@ -37251,7 +39220,11 @@
             "dtype": "F64",
             "shape": null,
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y"
+          ]
         }
       ],
       "attributes": [
@@ -37457,7 +39430,11 @@
             "dtype": null,
             "shape": null,
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y"
+          ]
         },
         {
           "name": "predict",
@@ -37478,7 +39455,10 @@
             "dtype": "F32",
             "shape": "[n]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         },
         {
           "name": "score",
@@ -37507,7 +39487,11 @@
             "dtype": "F64",
             "shape": null,
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y"
+          ]
         }
       ],
       "attributes": [
@@ -37689,7 +39673,12 @@
             "dtype": null,
             "shape": null,
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y",
+            "sample_weight"
+          ]
         },
         {
           "name": "predict",
@@ -37710,7 +39699,10 @@
             "dtype": "F32",
             "shape": "[n]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         },
         {
           "name": "score",
@@ -37739,7 +39731,11 @@
             "dtype": "F64",
             "shape": null,
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y"
+          ]
         }
       ],
       "attributes": [
@@ -37930,7 +39926,12 @@
             "dtype": null,
             "shape": null,
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y",
+            "sample_weight"
+          ]
         },
         {
           "name": "decision_function",
@@ -37951,7 +39952,10 @@
             "dtype": "F32",
             "shape": "[n,t]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         },
         {
           "name": "predict",
@@ -37972,7 +39976,10 @@
             "dtype": "I32",
             "shape": "[n]",
             "role": "class_codes"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         },
         {
           "name": "score",
@@ -38001,7 +40008,11 @@
             "dtype": "F64",
             "shape": null,
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y"
+          ]
         }
       ],
       "attributes": [
@@ -38173,7 +40184,12 @@
             "dtype": null,
             "shape": null,
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y",
+            "sample_weight"
+          ]
         },
         {
           "name": "predict",
@@ -38194,7 +40210,10 @@
             "dtype": "F32",
             "shape": "[n]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         },
         {
           "name": "score",
@@ -38223,7 +40242,11 @@
             "dtype": "F64",
             "shape": null,
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y"
+          ]
         }
       ],
       "attributes": [
@@ -38468,7 +40491,12 @@
             "dtype": null,
             "shape": null,
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y",
+            "sample_weight"
+          ]
         },
         {
           "name": "predict",
@@ -38489,7 +40517,10 @@
             "dtype": "F32",
             "shape": "[n]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         },
         {
           "name": "score",
@@ -38518,7 +40549,11 @@
             "dtype": "F64",
             "shape": null,
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y"
+          ]
         }
       ],
       "attributes": [
@@ -38778,7 +40813,12 @@
             "dtype": null,
             "shape": null,
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y",
+            "sample_weight"
+          ]
         },
         {
           "name": "predict",
@@ -38799,7 +40839,10 @@
             "dtype": "F32",
             "shape": "[n]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         },
         {
           "name": "score",
@@ -38828,7 +40871,11 @@
             "dtype": "F64",
             "shape": null,
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y"
+          ]
         }
       ],
       "attributes": [
@@ -39107,7 +41154,12 @@
             "dtype": null,
             "shape": null,
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y",
+            "sample_weight"
+          ]
         },
         {
           "name": "decision_function",
@@ -39128,7 +41180,10 @@
             "dtype": "F32",
             "shape": "[n,t]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         },
         {
           "name": "predict",
@@ -39149,7 +41204,10 @@
             "dtype": "I32",
             "shape": "[n]",
             "role": "class_codes"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         },
         {
           "name": "predict_proba",
@@ -39170,7 +41228,10 @@
             "dtype": "F32",
             "shape": "[n,c]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         },
         {
           "name": "score",
@@ -39199,7 +41260,11 @@
             "dtype": "F64",
             "shape": null,
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y"
+          ]
         }
       ],
       "attributes": [
@@ -39368,7 +41433,12 @@
             "dtype": null,
             "shape": null,
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y",
+            "sample_weight"
+          ]
         },
         {
           "name": "predict",
@@ -39389,7 +41459,10 @@
             "dtype": "F32",
             "shape": "[n]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         },
         {
           "name": "transform",
@@ -39410,7 +41483,10 @@
             "dtype": "F32",
             "shape": "[n]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         },
         {
           "name": "fit_transform",
@@ -39447,7 +41523,12 @@
             "dtype": "F32",
             "shape": "[n]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y",
+            "sample_weight"
+          ]
         },
         {
           "name": "score",
@@ -39485,6 +41566,11 @@
             "shape": null,
             "role": "values"
           },
+          "positional": [
+            "X",
+            "y",
+            "sample_weight"
+          ],
           "score": "r2_weighted"
         }
       ],
@@ -39624,7 +41710,11 @@
             "dtype": null,
             "shape": null,
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y"
+          ]
         },
         {
           "name": "predict",
@@ -39645,7 +41735,10 @@
             "dtype": "I32",
             "shape": "[n]",
             "role": "class_codes"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         },
         {
           "name": "decision_function",
@@ -39666,7 +41759,10 @@
             "dtype": "F32",
             "shape": "[n,c]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         },
         {
           "name": "predict_proba",
@@ -39687,7 +41783,10 @@
             "dtype": "F32",
             "shape": "[n,c]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         },
         {
           "name": "score",
@@ -39725,6 +41824,11 @@
             "shape": null,
             "role": "values"
           },
+          "positional": [
+            "X",
+            "y",
+            "sample_weight"
+          ],
           "score": "accuracy"
         }
       ],
@@ -39902,7 +42006,11 @@
             "dtype": null,
             "shape": null,
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y"
+          ]
         },
         {
           "name": "fit_predict",
@@ -39924,6 +42032,10 @@
             "shape": "[n]",
             "role": "values"
           },
+          "positional": [
+            "X",
+            "y"
+          ],
           "c_pending": "AttributeError: fit_predict is not available when novelty=True; use predict on new data"
         },
         {
@@ -39946,6 +42058,9 @@
             "shape": "[n]",
             "role": "values"
           },
+          "positional": [
+            "X"
+          ],
           "c_pending": "AttributeError: predict is not available when novelty=False; use fit_predict"
         },
         {
@@ -39967,7 +42082,10 @@
             "dtype": "F32",
             "shape": "[n]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         },
         {
           "name": "score_samples",
@@ -39988,7 +42106,10 @@
             "dtype": "F32",
             "shape": "[n]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         }
       ],
       "attributes": [
@@ -40178,7 +42299,12 @@
             "dtype": null,
             "shape": null,
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y",
+            "sample_weight"
+          ]
         },
         {
           "name": "fit_predict",
@@ -40207,7 +42333,12 @@
             "dtype": "I64",
             "shape": "[n]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y",
+            "sample_weight"
+          ]
         },
         {
           "name": "predict",
@@ -40228,7 +42359,10 @@
             "dtype": "I64",
             "shape": "[n]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         },
         {
           "name": "decision_function",
@@ -40249,7 +42383,10 @@
             "dtype": "F32",
             "shape": "[n]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         },
         {
           "name": "score_samples",
@@ -40270,7 +42407,10 @@
             "dtype": "F32",
             "shape": "[n]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         }
       ],
       "attributes": [
@@ -40526,7 +42666,11 @@
             "dtype": null,
             "shape": null,
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y"
+          ]
         },
         {
           "name": "fit_transform",
@@ -40547,7 +42691,11 @@
             "dtype": "F32",
             "shape": "[n,c]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y"
+          ]
         },
         {
           "name": "transform",
@@ -40568,7 +42716,10 @@
             "dtype": "F32",
             "shape": "[n,c]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         }
       ],
       "attributes": [
@@ -40673,7 +42824,11 @@
             "dtype": null,
             "shape": null,
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y"
+          ]
         },
         {
           "name": "fit_transform",
@@ -40694,7 +42849,11 @@
             "dtype": "F32",
             "shape": "[n,c]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y"
+          ]
         },
         {
           "name": "transform",
@@ -40715,7 +42874,10 @@
             "dtype": "F32",
             "shape": "[n,c]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         }
       ],
       "attributes": [
@@ -40820,7 +42982,11 @@
             "dtype": null,
             "shape": null,
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y"
+          ]
         },
         {
           "name": "fit_transform",
@@ -40841,7 +43007,11 @@
             "dtype": "F32",
             "shape": "[n,c]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y"
+          ]
         },
         {
           "name": "transform",
@@ -40862,7 +43032,10 @@
             "dtype": "F32",
             "shape": "[n,c]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         }
       ],
       "attributes": [
@@ -40962,7 +43135,11 @@
             "dtype": null,
             "shape": null,
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y"
+          ]
         },
         {
           "name": "fit_transform",
@@ -40983,7 +43160,11 @@
             "dtype": "F32",
             "shape": "[n,c]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y"
+          ]
         },
         {
           "name": "transform",
@@ -41004,7 +43185,10 @@
             "dtype": "F32",
             "shape": "[n,c]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         }
       ],
       "attributes": [
@@ -41153,7 +43337,11 @@
             "dtype": null,
             "shape": null,
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y"
+          ]
         },
         {
           "name": "predict",
@@ -41174,7 +43362,10 @@
             "dtype": "I32",
             "shape": "[n]",
             "role": "class_codes"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         },
         {
           "name": "predict_proba",
@@ -41195,7 +43386,10 @@
             "dtype": "F32",
             "shape": "[n,c]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         },
         {
           "name": "score",
@@ -41233,6 +43427,11 @@
             "shape": null,
             "role": "values"
           },
+          "positional": [
+            "X",
+            "y",
+            "sample_weight"
+          ],
           "score": "accuracy"
         }
       ],
@@ -41412,7 +43611,11 @@
             "dtype": null,
             "shape": null,
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y"
+          ]
         },
         {
           "name": "predict",
@@ -41433,7 +43636,10 @@
             "dtype": "I32",
             "shape": "[n]",
             "role": "class_codes"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         },
         {
           "name": "predict_proba",
@@ -41454,7 +43660,10 @@
             "dtype": "F32",
             "shape": "[n,c]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         },
         {
           "name": "score",
@@ -41492,6 +43701,11 @@
             "shape": null,
             "role": "values"
           },
+          "positional": [
+            "X",
+            "y",
+            "sample_weight"
+          ],
           "score": "accuracy"
         }
       ],
@@ -41655,7 +43869,11 @@
             "dtype": null,
             "shape": null,
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y"
+          ]
         },
         {
           "name": "fit_transform",
@@ -41676,7 +43894,11 @@
             "dtype": "F32",
             "shape": "[n,c]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y"
+          ]
         },
         {
           "name": "transform",
@@ -41697,7 +43919,10 @@
             "dtype": "F32",
             "shape": "[n,c]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         }
       ],
       "attributes": [
@@ -41828,7 +44053,11 @@
             "dtype": null,
             "shape": null,
             "role": "values"
-          }
+          },
+          "positional": [
+            "X",
+            "y"
+          ]
         },
         {
           "name": "predict",
@@ -41849,7 +44078,10 @@
             "dtype": "F32",
             "shape": "[n]",
             "role": "values"
-          }
+          },
+          "positional": [
+            "X"
+          ]
         },
         {
           "name": "score",
@@ -41887,6 +44119,11 @@
             "shape": null,
             "role": "values"
           },
+          "positional": [
+            "X",
+            "y",
+            "sample_weight"
+          ],
           "score": "r2"
         }
       ],
