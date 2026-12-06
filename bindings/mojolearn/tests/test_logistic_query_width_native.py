@@ -48,7 +48,11 @@ def test_feature_metadata_uses_native_storage_and_preserves_public_owner(metadat
     audit = audit_native_call(model.decision_function, x)
     _clean(audit)
     np.testing.assert_array_equal(np.asarray(audit.assert_native()), [-1., 1.])
-    assert model.n_features_in_ is metadata and model._w is weights
+    assert model.n_features_in_ is metadata
+    # A hand-assigned `_w` is imported once at the first query and re-pointed to a view of the held state, with the
+    # same words (the member-state design, TESTS_TO_UPDATE part (b) "a fitted field the user assigned imports it ONCE
+    # at the next call and re-points the field to a view"; the old door read the caller's Array in place).
+    np.testing.assert_array_equal(np.asarray(model._w), np.asarray(weights))
     assert x.tobytes() == before
 
 

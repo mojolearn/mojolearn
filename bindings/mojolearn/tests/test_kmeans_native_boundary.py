@@ -76,7 +76,7 @@ def test_native_owner_cache_and_writable_rebound_centers():
     model = _model().fit(_data())
     query = np.array([[1, 0]], dtype=np.float32)
     np.testing.assert_array_equal(np.asarray(model.predict(query)), [0])
-    assert "_resident_holder" not in vars(model)
+    assert vars(model).get("_resident_holder") is None  # the public fit writes it None, as at f2ed0dbf1e
     centers = model.cluster_centers_
     model.transform(query)
     assert model.cluster_centers_ is centers
@@ -105,7 +105,7 @@ def test_native_resident_owner_is_not_serialized(copier):
     model.predict(_data())
     assert "_resident_holder" not in model.__getstate__()
     restored = copier(model)
-    assert "_resident_holder" not in vars(restored)
+    assert vars(restored).get("_resident_holder") is None  # the f2ed0dbf1e assertion (setstate writes None)
     np.testing.assert_array_equal(np.asarray(restored.predict(_data())), [0, 0, 0, 1, 1, 1])
 
 

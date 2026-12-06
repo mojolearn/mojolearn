@@ -237,6 +237,9 @@ def test_kpca_rebound_storage_and_borrowed_fit_source_remain_live(monkeypatch):
     np.testing.assert_array_equal(np.asarray(model.eigenvectors_), vectors)
     vectors *= 2
     np.testing.assert_array_equal(np.asarray(model.transform(query)), before)
+    # Metamorphic public-storage seam: a rebound field reaches the next query.
+    model.eigenvectors_ = vectors
+    np.testing.assert_allclose(np.asarray(model.transform(query)), before * 2, rtol=2e-5, atol=2e-5)
 
 
 def test_kpca_kernel_table_admits_keys_before_hash_collision_comparison(monkeypatch):

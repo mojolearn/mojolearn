@@ -24,6 +24,7 @@ operation is one pool bookkeeping update and one copy or one gather launch on th
 """
 from max.gpu.host import DeviceBuffer
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
+from core.admitted_rows_plan import admitted_rows_range_refusal
 from core.device_store import _store_take_kernel, _store_grid, STORE_TPB
 from core.device_zero import enqueue_fill
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
@@ -117,7 +118,7 @@ def xd_store_take_rows(src_id: Int, row_words: Int, idx_addr: Int, n_idx: Int) r
     _ = out^
     if bad != 0:
         pool_free(out_id)
-        raise Error("IndexError: a row index is out of range for X's " + String(n_src) + " rows")
+        raise Error(admitted_rows_range_refusal(n_src))
     _words_set(out_id, total)
     return out_id
 

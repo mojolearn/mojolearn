@@ -4,8 +4,9 @@ against the installed package (moved from tools/test_gp_svm_resident_state.py,
 whose source checks stay there).
 
 Per family: fit, predict twice (one upload), write a fitted array in place
-(NumPy's read-only error), replace it (the record is dropped; the predict
-still returns the same bits), refit (a new lease, one more upload) and delete
+(NumPy's read-only error), replace it (the old state's lease closes, the
+new state holds one, the field is re-pointed read-only; the predict still
+returns the same bits), refit (a new lease, one more upload) and delete
 the model (the live lease count falls). Skips where the device bindings are
 not built.
 """
@@ -72,12 +73,22 @@ class _ResidentLifecycle:
             # In place: NumPy's read-only error, the device copy never diverges.
             with self.assertRaises(ValueError):
                 np.asarray(getattr(model, self.ARRAY))[...] = 0
-            # Replaced by a caller ndarray: not freezable, the record is
-            # dropped and the predict uploads per call, with the same bits.
-            setattr(model, self.ARRAY, np.array(getattr(model, self.ARRAY), copy=True))
+            # Replaced by a caller ndarray: the next query misses the held
+            # state, imports the fields into a NEW state (the old state's
+            # owner loses its last reference and its lease closes) and opens
+            # ONE lease for it, so the count is unchanged; the field is
+            # re-pointed to a read-only view of the new state, not the
+            # caller's array; same bits. (The member-state design accepted in
+            # TESTS_TO_UPDATE row 9, 2026-12-05: the old form asserted
+            # `live2 - 1`, the per-call upload of the deleted resident table.)
+            replacement = np.array(getattr(model, self.ARRAY), copy=True)
+            setattr(model, self.ARRAY, replacement)
             third = np.asarray(self.predict(model, X))
             live3 = self.stats()[0]
-            self.assertEqual(live3, live2 - 1, "a replaced array drops the lease")
+            self.assertEqual(live3, live2, "a replaced array closes the old lease and opens one for the new state")
+            published = getattr(model, self.ARRAY)
+            self.assertIsNot(published, replacement, "the replaced field is re-pointed to the new state")
+            self.assertFalse(np.asarray(published).flags.writeable, "the re-pointed field is read-only")
             np.testing.assert_array_equal(first, third)
         # Refit: a new lease, one more upload. The model holds one lease again: the new one replaces its
         # record (live3 == live2 where the copies mirror arrays the public attribute is not).

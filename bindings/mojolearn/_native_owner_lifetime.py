@@ -31,14 +31,23 @@ def _buffer_wrapper_class():
         view = memoryview(probe)
     except TypeError:
         return None
-    holder = view.obj
-    view.release()
-    wrapper = type(holder)
-    if holder is None or holder is probe or wrapper.__flags__ & _HEAPTYPE:  # glue: a static C type only
-        return None
-    if not any(item is probe for item in gc.get_referents(holder)):  # glue: it must reference its exporter
-        return None
-    return wrapper
+    # The wrapper's references are read while the view still holds its buffer (lane TFIX2-OWNERS): the first
+    # form released the view first; a released wrapper need not keep (or traverse) its inner memoryview and
+    # exporter, and a probe that finds no exporter returns None, which refuses every public fitted view published
+    # as `numpy.asarray(Array)` at the next refit or set_params (the 3.14 suite run of 87f80f3c20: LinearRegression
+    # / Ridge refit, GRUClassifier, RFE(Ridge), "cannot release Python-owned metadata (<class '_buffer_wrapper'>)").
+    # A fitted view's wrapper is never released while NumPy holds it, which is the state the release walk reads,
+    # so the probe reads the same state.
+    try:
+        holder = view.obj
+        wrapper = type(holder)
+        if holder is None or holder is probe or wrapper.__flags__ & _HEAPTYPE:  # glue: a static C type only
+            return None
+        if not any(item is probe for item in gc.get_referents(holder)):  # glue: it must reference its exporter
+            return None
+        return wrapper
+    finally:
+        view.release()
 
 
 def connect_owner_context(context):

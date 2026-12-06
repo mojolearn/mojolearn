@@ -277,12 +277,18 @@ def test_public_rms_uses_no_python_preparation_or_loader(monkeypatch):
 
 @pytest.mark.parametrize("operation", ["rms_norm_forward", "rms_norm_backward"])
 def test_public_rms_refuses_replaced_native_entry(monkeypatch, operation):
+    # The by-name rms_norm entry cells are no longer connected: the host route runs the image's typed primitive
+    # table (3e6aa28ebc, lane typed-core-L8 wave 4e, which removed the cells from the bridge), so a cell added under
+    # that name is never read, never called, and the call returns the kernel's result (TESTS_TO_UPDATE row 7's
+    # decision for a context cell nothing reads; this test expected the old by-name admission's TypeError).
     x, weight, gradient = inputs()
+    expected = kernel_oracle(operation, x, weight, gradient, 1e-5)
     calls = []
     def callback(*args):
         calls.append("entry")
     monkeypatch.setitem(T._OPT_CONTEXT["bindings"]["identical"], operation, callback)
-    assert_refused(audit_native_call(getattr(T, operation), *arguments(operation, x, weight, gradient, 1e-5), numeric_mode="identical"), TypeError)
+    result = audit_native_call(getattr(T, operation), *arguments(operation, x, weight, gradient, 1e-5), numeric_mode="identical")
+    assert_outputs(result.assert_native(), expected)
     assert not calls
 
 

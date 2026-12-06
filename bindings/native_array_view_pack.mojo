@@ -9,6 +9,7 @@ from bindings.native_class_admission_door import class_record, class_admit
 from bindings.native_buffer_owner_pack import native_buffer_view, native_storage_allocate
 from bindings.native_owner_registry_unpack import registered_native_owner_pins
 from bindings.native_array_storage_admission_door import array_storage_context
+from bindings.native_numpy_metadata_pack import native_numpy_asarray
 from bindings.sequential_admission_door import sequential_admit_value, _one_of, _ctypes_array_owner
 from bindings.py_balanced import py_call, py_type, py_get, py_contains, py_setitem, py_setattr
 from bindings.native_keys_unpack import native_keys
@@ -215,6 +216,8 @@ def _pinned_ndarray(array: PythonObject, built: PythonObject, slots: PythonObjec
     var carrier = native_storage_allocate(carrier_class)
     py_setattr(carrier, "_owner", array)
     py_setattr(carrier, "__array_interface__", built.__array_interface__)
-    var result = py_call(numpy.asarray, carrier)
+    # NumPy's C asarray from its extension module, resolved once into the Array context (never the public
+    # `numpy.asarray` binding a monkeypatch can replace: no Python callback; lane TFIX2-OWNERS).
+    var result = py_call(native_numpy_asarray(array_context, modules), carrier)
     _ = built  # the words are the state's, kept by `array`; `built` only lends its interface
     return result^

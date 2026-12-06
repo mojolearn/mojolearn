@@ -48,7 +48,8 @@ from bindings.ipca_descriptor_boundary_door import ipca_connection
 from bindings.admitted_input_unpack import AdmittedX
 from bindings.classical_arrays_door import classical_numpy
 from core.ipca_native_state import ipca_output_shape
-from x_decomp.ipca_run import ipca_batch_size, ipca_reads_previous
+from x_decomp.ipca_run import ipca_batch_size, ipca_check_features, ipca_reads_previous
+from core.rp_native_run import rp_check_features
 from core.xdecomp_member import XDECOMP_IPCA_PARTIAL_WORDS, XDECOMP_IPCA_PARAM_COUNT
 from core.member_abi import MEMBER_OP_PARTIAL_FIT
 from bindings.ipca_keys_unpack import IpcaKeys
@@ -2644,6 +2645,14 @@ def rp_public_query(model: PythonObject, source: PythonObject, kind: Int, invers
     if inverse and not py_contains(fields, "inverse_components_"):
         # the old door's refusal, before the hold (it also sizes the output below)
         raise Error("inverse_transform needs compute_inverse_components=True")
+    if not inverse:
+        # The old transform's per-call width check (f2ed0dbf1e bindings/rp_native_door.mojo :162-164), before the
+        # components were read, as it ran: n_features_in_ is no key of the hold, so on a hit only this read sees a
+        # rebound value. One field read per call; the name is built on the refusal path only (lane TFIX2-OWNERS,
+        # the sibling of IncrementalPCA's restored check).
+        var fitted = decomp_int(decomp_attr(model, fields, "n_features_in_"))
+        if admitted.cols != fitted:
+            rp_check_features(admitted.cols, fitted, est)
     var held = _rp_hold(model, fields, kind, entries, mode, context,
                         _RP_READS_INVERSE if inverse else _RP_READS_TRANSFORM)
     # The output's width: the held matrix's rows (the old door read the admitted matrix's first axis per call).
@@ -4348,6 +4357,13 @@ def ipca_public_query(model: PythonObject, x: AdmittedX, inverse: Bool, context:
     lifecycle_admit_fields(fields)
     var connection = ipca_connection(model, fields, context)
     var held = _ipca_hold(model, fields, connection, context, _IPCA_READS_QUERY)
+    if not inverse:
+        # The old `_project`'s per-call width check (f2ed0dbf1e bindings/ipca_native_door.mojo :284), after
+        # components_ and before mean_ / explained_variance_ / whiten, as it ran: n_features_in_ is no key of the
+        # hold, so on a hit only this read sees a rebound value (a hook object is refused by `ipca_int` before any
+        # conversion; a changed width refuses X in scikit-learn's words). One field read per call (lane
+        # TFIX2-OWNERS; test_ipca_native_boundary's rebound n_features_in_ cases).
+        ipca_check_features(ipca_int(_ipca_attr(model, fields, nk[].k_n_features_in_), context), x.cols)
     var shape = py_item(fields, nk[].k_components_).shape
     var count = Int(py=shape[0])
     var features = Int(py=shape[1])

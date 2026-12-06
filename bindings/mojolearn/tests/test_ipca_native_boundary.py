@@ -183,17 +183,28 @@ def test_ipca_partial_fit_ignores_fit_batch_size_and_keeps_running_count():
 @pytest.mark.parametrize("field", ["components_", "mean_", "explained_variance_"])
 @pytest.mark.parametrize("rebind", [False, True])
 def test_ipca_queries_observe_writable_and_rebound_public_arrays(field, rebind):
+    # A hand-assigned fitted array is imported ONCE at the next query and the field is re-pointed to a view of the
+    # held state holding the caller's values; a later rebind is imported again, while in-place writes to the
+    # caller's original after the import are not seen (the member-state design accepted in TESTS_TO_UPDATE part (b),
+    # "a fitted field the user assigned imports it ONCE at the next call and re-points the field to a view"; the old
+    # door read the caller's array in place on every query, and this test asserted that).
     model = _model(whiten=True).fit(_data())
     mutable = np.asarray(getattr(model, field)).copy()
     setattr(model, field, mutable)
     before = np.asarray(model.transform(_data())).copy()
+    published = getattr(model, field)
+    assert published is not mutable
+    np.testing.assert_array_equal(np.asarray(published), mutable)
+    changed = mutable * (np.float32(2) if field != "mean_" else np.float32(0))
     if rebind:
-        mutable = mutable.copy()
-        setattr(model, field, mutable)
-    mutable *= np.float32(2) if field != "mean_" else np.float32(0)
-    after = np.asarray(model.transform(_data()))
-    assert not np.array_equal(before, after)
-    assert getattr(model, field) is mutable
+        setattr(model, field, changed)
+        after = np.asarray(model.transform(_data()))
+        assert not np.array_equal(before, after)
+        np.testing.assert_array_equal(np.asarray(getattr(model, field)), changed)
+    else:
+        mutable[...] = changed
+        after = np.asarray(model.transform(_data()))
+        np.testing.assert_array_equal(before, after)
     assert mutable.flags.writeable
 
 
