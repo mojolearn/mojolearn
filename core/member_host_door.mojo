@@ -75,7 +75,8 @@ from core.admitted_input import admitted_cast_f32
 from core.cast_in import CAST_KIND_SIGNED, CAST_KIND_FLOAT
 from core.member_convert import member_convert
 from core.member_host_surface import (
-    member_host_admit, member_host_admit_weights, member_host_estimator, member_host_shape,
+    member_host_admit, member_host_admit_weights, member_host_estimator, member_host_shape, member_host_x_deferred,
+    member_host_x_flags, member_host_entry_refuse,
 )
 from core.member_labels import (
     MemberLabels, MEMBER_CLASSES_LABELS, member_labels_encode, member_labels_put, member_labels_get,
@@ -290,16 +291,22 @@ def _fit_steps(plan: MemberPlan, mut call: MemberCall, named: Int, keys: List[St
     var mask = member_host_mask(plan, call.state)
     var est = member_host_estimator(plan.family, mask)
     var classes = List[MemberLabels]()
+    # X's finite test where the Python GPU door makes it (a GPU column: the member or its device entry; compile-time
+    # False on the CPU column, whose scan is unchanged; lane AUDIT-CAPIDEV)
+    var deferred = member_host_x_deferred(plan, MEMBER_OP_FIT)
+    call.flags |= member_host_x_flags(plan.family, deferred)
     if labels:
         # X first (the Python door admits X, then reads the labels), then the labels encoded by the core
-        member_host_admit(plan.family, mask, MEMBER_OP_PREDICT, call.x, MemberMatrix(), MemberMatrix(), 0, est)
+        member_host_admit(plan.family, mask, MEMBER_OP_PREDICT, call.x, MemberMatrix(), MemberMatrix(), 0, est,
+                          deferred)
         if (mask & MEMBER_CAN_CLASSIFIER) == 0:
             raise Error("ValueError: mojolearn core: " + est + " is not a classifier: its y is not class labels")
         classes.append(member_labels_encode(call.y, est, codes))
         call.y = MemberMatrix(Int(codes.unsafe_ptr()), len(codes), 1, MEMBER_I32)
         call.classes = classes[0].count()
     else:
-        member_host_admit(plan.family, mask, MEMBER_OP_FIT, call.x, call.y, MemberMatrix(), call.classes, est)
+        member_host_admit(plan.family, mask, MEMBER_OP_FIT, call.x, call.y, MemberMatrix(), call.classes, est,
+                          deferred)
     if named >= 0:
         schema_check_on(e, keys, values, SCHEMA_STAGE_FIT_XY, True)
     if keywords:
@@ -320,7 +327,12 @@ def _fit_steps(plan: MemberPlan, mut call: MemberCall, named: Int, keys: List[St
             call.param_count = len(options)
     var sink = _out_open(call.dst, False)
     call.dst = sink.member
-    _ = member_call(plan.member, MEMBER_OP_FIT, call)
+    try:
+        _ = member_call(plan.member, MEMBER_OP_FIT, call)
+    except error:
+        if deferred:
+            member_host_entry_refuse(error, est)  # the deferred test's refusal in the door's words
+        raise error^
     _out_close(sink, classes)
     if labels:
         member_labels_put(plan.family, call.state, classes[0])
@@ -377,10 +389,18 @@ def member_host_apply(plan: MemberPlan, operation: Int, mut call: MemberCall) ra
         call.y = MemberMatrix(Int(codes.unsafe_ptr()), len(codes), 1, MEMBER_I32)
     else:
         call.y = member_host_cast(call.y, False, y_held)
-    member_host_admit(plan.family, mask, operation, call.x, call.y, MemberMatrix(), 0, est)
+    # X's finite test where the Python GPU door makes it (`member_host_x_deferred`; CPU column: unchanged)
+    var deferred = member_host_x_deferred(plan, operation)
+    call.flags |= member_host_x_flags(plan.family, deferred)
+    member_host_admit(plan.family, mask, operation, call.x, call.y, MemberMatrix(), 0, est, deferred)
     var sink = _out_open(call.dst, labels and operation == MEMBER_OP_PREDICT)
     call.dst = sink.member
-    _ = member_call(plan.member, operation, call)
+    try:
+        _ = member_call(plan.member, operation, call)
+    except error:
+        if deferred:
+            member_host_entry_refuse(error, est)  # the deferred test's refusal in the door's words
+        raise error^
     _out_close(sink, classes)
     _ = len(x_held)  # read through call's views: keep them alive past the operation
     _ = len(y_held)
