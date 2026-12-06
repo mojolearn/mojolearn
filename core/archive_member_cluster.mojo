@@ -12,17 +12,27 @@ Each save reads the state's exported blocks in place and its NEW words (core/mem
 each load the reader's plan; nothing per row. Once per save or load.
 """
 from core.native_archive_read import NativeArchiveDecoded
-from core.native_archive_reader import native_archive_kmeans_plan, NativeArchivePlan, ARCHIVE_KMEANS_CENTERS, ARCHIVE_KMEANS_LABELS
-from core.native_archive_writer import native_archive_kmeans_members
+from core.native_archive_reader import (
+    native_archive_kmeans_plan, NativeArchivePlan, ARCHIVE_KMEANS_CENTERS, ARCHIVE_KMEANS_LABELS,
+    native_archive_dbscan_plan, native_archive_kde_plan, native_archive_mixture_plan,
+    native_archive_agglomerative_plan, native_archive_spectral_plan,
+)
+from core.native_archive_writer import (
+    native_archive_kmeans_members, native_archive_dbscan_members, native_archive_kde_members,
+    native_archive_gmm_members, native_archive_agglomerative_members, native_archive_spectral_members,
+)
 from core.native_archive_write import NativeArchiveMember, archive_string
 from core.member_abi import MemberPlan, MemberMatrix, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_F32, MEMBER_I32
+from core.member_families import MEMBER_FAMILY_MIXTURE
 from core.member_schema_state import MemberSchemaRecord
-from core.member_schema_types import SCHEMA_VALUE_TEXT, SCHEMA_VALUE_INT, SCHEMA_VALUE_ARRAY
+from core.member_schema_types import SCHEMA_VALUE_TEXT, SCHEMA_VALUE_INT, SCHEMA_VALUE_ARRAY, SCHEMA_VALUE_NONE
+from core.member_schema_text import schema_repr_text
 from core.archive_member_common import (
     ArchiveLoad, ArchiveBlock, archive_block, archive_view_member, archive_named_value, archive_word,
     archive_word_int, archive_word_bits, archive_is_fast, archive_f64_at, archive_fitted, archive_enum_table,
     archive_c_refusal, archive_c_ancestry, archive_saved_text, archive_block_of, archive_block_f64,
-    archive_mode_of_plan, archive_value_int, archive_value_float, archive_value_text,
+    archive_mode_of_plan, archive_value_int, archive_value_float, archive_value_text, archive_value_bool,
+    archive_value_none,
 )
 
 
@@ -129,4 +139,355 @@ def archive_load_kmeans(members: List[NativeArchiveDecoded], index: Int) raises 
     if n > 0:
         load.block(archive_block_of(_KMEANS_LABELS, members[plan.blocks[ARCHIVE_KMEANS_LABELS]], 1, n))
     load.fitted_shape(d, 1, 0)
+    return load^
+
+
+def _no_tables() -> List[List[String]]:
+    return List[List[String]]()
+
+
+def _one_table(var table: List[String]) -> List[List[String]]:
+    var tables = List[List[String]]()
+    tables.append(table^)
+    return tables^
+
+
+def _given_text(record: MemberSchemaRecord, name: String) raises -> String:
+    """A text parameter as given (the save's `str` / `_typed_text` step); an int code by its schema spelling."""
+    var value = archive_named_value(record, name)
+    if value.kind == SCHEMA_VALUE_TEXT:
+        return value.text.copy()
+    if value.kind == SCHEMA_VALUE_INT:
+        var names = List[String]()
+        var codes = List[Int]()
+        archive_enum_table(record.index, name, names, codes)
+        for k in range(len(names)):  # small-loop(a fixed name table)
+            if codes[k] == Int(value.integer):
+                return names[k].copy()
+    raise Error("ValueError: mojolearn " + record.name + ".save: " + name + " holds a value whose saved text the "
+        + "format does not give")
+
+
+def _names_of(index: Int, name: String) raises -> List[String]:
+    var names = List[String]()
+    var codes = List[Int]()
+    archive_enum_table(index, name, names, codes)
+    return names^
+
+
+# ---- DBSCAN (`mojolearn-dbscan-1`; bindings/archive_schema_native_door.mojo `_typed_save_dbscan`) ----
+#
+# The member (dbscan/density_member.mojo, kind 1): NEW words [1] eps, [2] min_samples, [7] prediction_data (absent:
+# 1); blocks FAMILY labels int32 1 x n, + 1 core sample indices int32 1 x m, + 2 components float32 m x features,
+# + 3 core labels int32 1 x m, SCALARS float64 [n_iter, features].
+
+def archive_save_dbscan(plan: MemberPlan, record: MemberSchemaRecord, state: Int) raises -> List[NativeArchiveMember]:
+    archive_fitted(plan, state, String("RuntimeError: this estimator is not fitted yet"))
+    if len(record.words) > 7 and archive_word(record, 7) == 0.0:
+        raise Error("ValueError: mojolearn DBSCAN.save: prediction data was not stored; fit with "
+            + "DBSCAN(prediction_data=True). A model without it can label no new row, so there is nothing a saved "
+            + "file could serve")
+    var est = record.name.copy()
+    var labels = archive_block(plan, state, MEMBER_BLOCK_FAMILY, est)
+    var indices = archive_block(plan, state, MEMBER_BLOCK_FAMILY + 1, est)
+    var components = archive_block(plan, state, MEMBER_BLOCK_FAMILY + 2, est)
+    var core_labels = archive_block(plan, state, MEMBER_BLOCK_FAMILY + 3, est)
+    var scalars = archive_block(plan, state, MEMBER_BLOCK_SCALARS, est)
+    var n = labels.rows * labels.cols if labels.given() else 0
+    var m = indices.rows * indices.cols if indices.given() else 0
+    var nf = Int(archive_f64_at(scalars, 1, est))
+    var admitted = List[NativeArchiveMember]()
+    admitted.append(archive_string(String("algorithm"), _given_text(record, String("algorithm"))))
+    admitted.append(archive_view_member(String("components"), components, [m, nf]))
+    admitted.append(archive_view_member(String("core_labels"), core_labels, [m]))
+    admitted.append(archive_view_member(String("core_sample_indices"), indices, [m]))
+    admitted.append(archive_view_member(String("labels"), labels, [n]))
+    admitted.append(archive_string(String("metric"), _given_text(record, String("metric")).lower()))
+    var meta: List[Int] = [nf, n, archive_word_int(record, 2)]
+    return native_archive_dbscan_members(admitted^, est, archive_is_fast(plan), archive_word(record, 1), meta)
+
+
+def archive_load_dbscan(members: List[NativeArchiveDecoded], index: Int) raises -> ArchiveLoad:
+    var metrics = _names_of(index, String("metric"))
+    var plan = NativeArchivePlan()
+    try:
+        plan = native_archive_dbscan_plan(members, False, 0, metrics, archive_c_ancestry(members))
+    except error:
+        raise Error(archive_c_refusal(String(error), members, _one_table(metrics^)))
+    var load = ArchiveLoad(archive_saved_text(members, String("estimator")))
+    load.mode = archive_mode_of_plan(plan.flags)
+    var nf = plan.ints[0]
+    var n = plan.ints[1]
+    load.put(String("eps"), archive_value_float(plan.reals[0]))
+    load.put(String("min_samples"), archive_value_int(plan.ints[2]))
+    load.put(String("metric"), archive_value_text(archive_saved_text(members, String("metric"))))
+    load.put(String("algorithm"), archive_value_text(archive_saved_text(members, String("algorithm"))))
+    load.put(String("prediction_data"), archive_value_bool(True))
+    ref components = members[plan.blocks[0]]
+    var m = members[plan.blocks[1]].layout.count
+    if n > 0:
+        load.block(archive_block_of(MEMBER_BLOCK_FAMILY, members[plan.blocks[3]], 1, n))
+    load.block(archive_block_of(MEMBER_BLOCK_FAMILY + 1, members[plan.blocks[1]], 1, m))
+    load.block(archive_block_of(MEMBER_BLOCK_FAMILY + 2, components, m, nf))
+    load.block(archive_block_of(MEMBER_BLOCK_FAMILY + 3, members[plan.blocks[2]], 1, m))
+    var scalars: List[Float64] = [0.0, Float64(nf)]  # n_iter is not in the file (DBSCAN.load sets none)
+    load.block(archive_block_f64(MEMBER_BLOCK_SCALARS, scalars))
+    load.fitted_shape(nf, 1, 0)
+    return load^
+
+
+# ---- KernelDensity (`mojolearn-kde-1`; `_typed_save_kde`) ----
+#
+# The member (kind 0): NEW word [1] bandwidth; blocks FAMILY + 4 the training rows float32 n x features (its first
+# export copies the borrowed X into the state), FAMILY + 5 the weights float32 1 x n (empty: none), SCALARS float64
+# [rows, features].
+
+def archive_save_kde(plan: MemberPlan, record: MemberSchemaRecord, state: Int) raises -> List[NativeArchiveMember]:
+    archive_fitted(plan, state, String("RuntimeError: this estimator is not fitted yet"))
+    var est = record.name.copy()
+    var x = archive_block(plan, state, MEMBER_BLOCK_FAMILY + 4, est)
+    var weights = archive_block(plan, state, MEMBER_BLOCK_FAMILY + 5, est)
+    var n = x.rows
+    var nf = x.cols
+    var weighted = weights.given() and weights.rows * weights.cols > 0
+    var admitted = List[NativeArchiveMember]()
+    admitted.append(archive_string(String("kernel"), _given_text(record, String("kernel"))))
+    admitted.append(archive_string(String("metric"), _given_text(record, String("metric"))))
+    if weighted:
+        admitted.append(archive_view_member(String("weights"), weights, [n]))
+    admitted.append(archive_view_member(String("x"), x, [n, nf]))
+    var meta: List[Int] = [nf, n, 1 if weighted else 0]
+    return native_archive_kde_members(admitted^, est, archive_is_fast(plan), archive_word(record, 1), meta)
+
+
+def archive_load_kde(members: List[NativeArchiveDecoded]) raises -> ArchiveLoad:
+    var plan = NativeArchivePlan()
+    try:
+        plan = native_archive_kde_plan(members, False, 0, archive_c_ancestry(members))
+    except error:
+        raise Error(archive_c_refusal(String(error), members, _no_tables()))
+    var saved = archive_saved_text(members, String("estimator"))
+    if saved == "HostKernelDensity":
+        saved = String("KernelDensity")  # the historical explicit CPU save's class name (the Python loader's alias)
+    var load = ArchiveLoad(saved^)
+    load.mode = archive_mode_of_plan(plan.flags)
+    var nf = plan.ints[0]
+    var n = plan.ints[1]
+    load.put(String("bandwidth"), archive_value_float(plan.reals[0]))
+    load.put(String("kernel"), archive_value_text(archive_saved_text(members, String("kernel"))))
+    load.put(String("metric"), archive_value_text(archive_saved_text(members, String("metric"))))
+    load.block(archive_block_of(MEMBER_BLOCK_FAMILY + 4, members[plan.blocks[0]], n, nf))
+    if plan.blocks[1] >= 0:
+        load.block(archive_block_of(MEMBER_BLOCK_FAMILY + 5, members[plan.blocks[1]], 1, n))
+    var scalars: List[Float64] = [Float64(n), Float64(nf)]
+    load.block(archive_block_f64(MEMBER_BLOCK_SCALARS, scalars))
+    load.fitted_shape(nf, 1, 0)
+    return load^
+
+
+# ---- GaussianMixture (`mojolearn-gmm-1`; `_typed_save_gmm`) ----
+#
+# The member (mixture/mixture_member.mojo): NEW words [0] n_components, [1] max_iter, [2] tol, [3] reg_covar, [4]
+# random_state's int64 bits, [5] init_params; blocks FAMILY weights float32 1 x k, + 1 means k x d, + 2 covariances
+# k x d*d, + 3 precision Cholesky factors k x d*d, + 4 log-determinants 1 x k, SCALARS float64 [n_iter, converged,
+# lower_bound].
+
+def archive_save_gmm(plan: MemberPlan, record: MemberSchemaRecord, state: Int) raises -> List[NativeArchiveMember]:
+    archive_fitted(plan, state, String("RuntimeError: this estimator is not fitted yet"))
+    if plan.family != MEMBER_FAMILY_MIXTURE:
+        raise Error("NotImplementedError: mojolearn GaussianMixture: save() carries the default fit's model format "
+            + "only; a fit with the options routed to x_cluster is not saved (x_cluster/NOT_IMPLEMENTED.tsv)")
+    var est = record.name.copy()
+    var weights = archive_block(plan, state, MEMBER_BLOCK_FAMILY, est)
+    var means = archive_block(plan, state, MEMBER_BLOCK_FAMILY + 1, est)
+    var covariances = archive_block(plan, state, MEMBER_BLOCK_FAMILY + 2, est)
+    var precisions = archive_block(plan, state, MEMBER_BLOCK_FAMILY + 3, est)
+    var log_det = archive_block(plan, state, MEMBER_BLOCK_FAMILY + 4, est)
+    var scalars = archive_block(plan, state, MEMBER_BLOCK_SCALARS, est)
+    var k = means.rows
+    var d = means.cols
+    var admitted = List[NativeArchiveMember]()
+    admitted.append(archive_string(String("covariance_type"), _given_text(record, String("covariance_type"))))
+    admitted.append(archive_view_member(String("covariances"), covariances, [k * d * d]))
+    admitted.append(archive_string(String("init_params"), _given_text(record, String("init_params"))))
+    admitted.append(archive_view_member(String("log_det_chol"), log_det, [k]))
+    admitted.append(archive_view_member(String("means"), means, [k * d]))
+    admitted.append(archive_view_member(String("precisions_cholesky"), precisions, [k * d * d]))
+    admitted.append(archive_view_member(String("weights"), weights, [k]))
+    var ints: List[Int] = [k, d, Int(archive_f64_at(scalars, 0, est)), 1 if archive_f64_at(scalars, 1, est) != 0.0 else 0,
+                           archive_word_int(record, 1), archive_word_bits(record, 4)]
+    var reals: List[Float64] = [archive_f64_at(scalars, 2, est), archive_word(record, 2), archive_word(record, 3)]
+    return native_archive_gmm_members(admitted^, est, archive_is_fast(plan), ints, reals)
+
+
+def archive_load_gmm(members: List[NativeArchiveDecoded]) raises -> ArchiveLoad:
+    var plan = NativeArchivePlan()
+    try:
+        plan = native_archive_mixture_plan(members, False, 0, archive_c_ancestry(members))
+    except error:
+        raise Error(archive_c_refusal(String(error), members, _no_tables()))
+    var load = ArchiveLoad(archive_saved_text(members, String("estimator")))
+    load.mode = archive_mode_of_plan(plan.flags)
+    var k = plan.ints[0]
+    var d = plan.ints[1]
+    load.put(String("n_components"), archive_value_int(k))
+    load.put(String("covariance_type"), archive_value_text(archive_saved_text(members, String("covariance_type"))))
+    load.put(String("tol"), archive_value_float(plan.reals[1]))
+    load.put(String("reg_covar"), archive_value_float(plan.reals[2]))
+    load.put(String("max_iter"), archive_value_int(plan.ints[4]))
+    load.put(String("init_params"), archive_value_text(archive_saved_text(members, String("init_params"))))
+    load.put(String("random_state"), archive_value_int(plan.ints[5]))
+    load.block(archive_block_of(MEMBER_BLOCK_FAMILY, members[plan.blocks[0]], 1, k))
+    load.block(archive_block_of(MEMBER_BLOCK_FAMILY + 1, members[plan.blocks[1]], k, d))
+    load.block(archive_block_of(MEMBER_BLOCK_FAMILY + 2, members[plan.blocks[2]], k, d * d))
+    load.block(archive_block_of(MEMBER_BLOCK_FAMILY + 3, members[plan.blocks[3]], k, d * d))
+    load.block(archive_block_of(MEMBER_BLOCK_FAMILY + 4, members[plan.blocks[4]], 1, k))
+    var scalars: List[Float64] = [Float64(plan.ints[2]), Float64(plan.ints[3]), plan.reals[0]]
+    load.block(archive_block_f64(MEMBER_BLOCK_SCALARS, scalars))
+    load.fitted_shape(d, 1, 0)
+    return load^
+
+
+# ---- AgglomerativeClustering (`mojolearn-agglomerative-1`; bindings/mojolearn/_hierarchy_impl.py) ----
+#
+# The member (hierarchy/hierarchy_member.mojo): NEW words [3] linkage code (3 'single'), [8] prediction_data;
+# blocks FAMILY labels int32 1 x n, + 1 the merge tree, + 2 the reference rows float32 n x features (0 x features
+# when the fit keeps none), SCALARS float64 [n_clusters_, n_boruvka_rounds_, n_connected_components_].
+
+comptime _AGGLO_SAVED_METRICS: StaticString = "euclidean,l2"  # _hierarchy_impl.py _METRICS (the predict rule's)
+
+
+def archive_save_agglomerative(plan: MemberPlan, record: MemberSchemaRecord,
+                               state: Int) raises -> List[NativeArchiveMember]:
+    archive_fitted(plan, state, String("RuntimeError: this estimator is not fitted yet"))
+    var est = record.name.copy()
+    var linkage = _given_text(record, String("linkage"))
+    var metric = _given_text(record, String("metric"))
+    var refusal = ("NotImplementedError: mojolearn AgglomerativeClustering.save: linkage=" + schema_repr_text(linkage)
+        + ", metric=" + schema_repr_text(metric) + " has no predict rule to save (DEVIATION 2740); only "
+        + "linkage='single' with metric='euclidean' or 'l2' saves")
+    if linkage != "single":
+        raise Error(refusal)
+    var listed = False
+    var saved = _saved_names(_AGGLO_SAVED_METRICS)
+    for i in range(len(saved)):  # small-loop(a fixed name table)
+        listed = listed or saved[i] == metric
+    if not listed:
+        raise Error(refusal)
+    var x = archive_block(plan, state, MEMBER_BLOCK_FAMILY + 2, est)
+    if not x.given() or x.rows == 0:
+        raise Error("ValueError: mojolearn AgglomerativeClustering.save: prediction data was not stored; fit with "
+            + "AgglomerativeClustering(linkage='single', prediction_data=True)")
+    var labels = archive_block(plan, state, MEMBER_BLOCK_FAMILY, est)
+    var scalars = archive_block(plan, state, MEMBER_BLOCK_SCALARS, est)
+    var n = x.rows
+    var admitted = List[NativeArchiveMember]()
+    admitted.append(archive_view_member(String("labels"), labels, [n]))
+    admitted.append(archive_string(String("metric"), metric))
+    admitted.append(archive_view_member(String("x"), x, [n, x.cols]))
+    var meta: List[Int] = [Int(archive_f64_at(scalars, 0, est)), x.cols, n]
+    return native_archive_agglomerative_members(admitted^, est, archive_is_fast(plan), meta)
+
+
+def archive_load_agglomerative(members: List[NativeArchiveDecoded], index: Int) raises -> ArchiveLoad:
+    var metrics = _names_of(index, String("metric"))
+    var plan = NativeArchivePlan()
+    try:
+        plan = native_archive_agglomerative_plan(members, False, 0, metrics, archive_c_ancestry(members))
+    except error:
+        raise Error(archive_c_refusal(String(error), members, _one_table(metrics^)))
+    var load = ArchiveLoad(archive_saved_text(members, String("estimator")))
+    load.mode = archive_mode_of_plan(plan.flags)
+    var k = plan.ints[0]
+    var nf = plan.ints[1]
+    var n = plan.ints[2]
+    load.put(String("n_clusters"), archive_value_int(k))
+    load.put(String("metric"), archive_value_text(archive_saved_text(members, String("metric"))))
+    load.put(String("linkage"), archive_value_text(String("single")))
+    load.put(String("prediction_data"), archive_value_bool(True))
+    load.block(archive_block_of(MEMBER_BLOCK_FAMILY, members[plan.blocks[1]], 1, n))
+    load.block(archive_block_of(MEMBER_BLOCK_FAMILY + 2, members[plan.blocks[0]], n, nf))
+    # n_boruvka_rounds_ and n_connected_components_ are not in the file (AgglomerativeClustering.load sets neither)
+    var scalars: List[Float64] = [Float64(k), 0.0, 0.0]
+    load.block(archive_block_f64(MEMBER_BLOCK_SCALARS, scalars))
+    load.fitted_shape(nf, 1, 0)
+    return load^
+
+
+# ---- SpectralClustering (`mojolearn-spectral-1`; bindings/mojolearn/_spectral_impl.py) ----
+#
+# The member (spectral/spectral_member.mojo, kind 0): NEW words [1] n_clusters, [2] n_components (resolved), [3]
+# n_init, [4] n_neighbors, [5] eigen_tol, [6] the seed's int64 bits, [8] affinity code, [9] prediction_data;
+# blocks FAMILY labels int32 1 x n, + 1 the embedding, + 2 eigenvalues float32 1 x k, + 3 eigenvectors n x k, + 4
+# the degree diagonal 1 x n, + 5 centroids clusters x k, + 6 the training rows n x features (0 x features without),
+# SCALARS float64 [n_components_, n_iter_assign_].
+
+def archive_save_spectral(plan: MemberPlan, record: MemberSchemaRecord, state: Int) raises -> List[NativeArchiveMember]:
+    archive_fitted(plan, state, String("RuntimeError: this estimator is not fitted yet"))
+    if archive_word(record, 9) == 0.0:
+        raise Error("ValueError: mojolearn SpectralClustering.save: prediction data was not stored; fit with "
+            + "SpectralClustering(prediction_data=True). A model without it can label no new row, so there is "
+            + "nothing a saved file could serve")
+    var est = record.name.copy()
+    var affinity = _given_text(record, String("affinity"))
+    var labels = archive_block(plan, state, MEMBER_BLOCK_FAMILY, est)
+    var values = archive_block(plan, state, MEMBER_BLOCK_FAMILY + 2, est)
+    var vectors = archive_block(plan, state, MEMBER_BLOCK_FAMILY + 3, est)
+    var diag = archive_block(plan, state, MEMBER_BLOCK_FAMILY + 4, est)
+    var centroids = archive_block(plan, state, MEMBER_BLOCK_FAMILY + 5, est)
+    var scalars = archive_block(plan, state, MEMBER_BLOCK_SCALARS, est)
+    var n = diag.rows * diag.cols
+    var k = values.rows * values.cols
+    var nearest = affinity == "nearest_neighbors"
+    var admitted = List[NativeArchiveMember]()
+    admitted.append(archive_string(String("affinity"), affinity))
+    admitted.append(archive_view_member(String("centroids"), centroids, [centroids.rows, centroids.cols]))
+    admitted.append(archive_view_member(String("diag"), diag, [n]))
+    admitted.append(archive_view_member(String("eigenvalues"), values, [k]))
+    admitted.append(archive_view_member(String("eigenvectors"), vectors, [vectors.rows, vectors.cols]))
+    admitted.append(archive_view_member(String("labels"), labels, [labels.rows * labels.cols]))
+    var nf = 0
+    if nearest:
+        var x = archive_block(plan, state, MEMBER_BLOCK_FAMILY + 6, est)
+        nf = x.cols
+        admitted.append(archive_view_member(String("x"), x, [x.rows, x.cols]))
+    var seed_none = archive_named_value(record, String("random_state")).kind == SCHEMA_VALUE_NONE
+    var meta: List[Int] = [archive_word_int(record, 1), Int(archive_f64_at(scalars, 0, est)), archive_word_int(record, 4),
+                           archive_word_int(record, 3), archive_word_bits(record, 6), 1 if seed_none else 0, n, nf]
+    return native_archive_spectral_members(admitted^, est, archive_is_fast(plan), archive_word(record, 5), meta)
+
+
+def archive_load_spectral(members: List[NativeArchiveDecoded], index: Int) raises -> ArchiveLoad:
+    var affinities = _names_of(index, String("affinity"))
+    var plan = NativeArchivePlan()
+    try:
+        plan = native_archive_spectral_plan(members, False, 0, affinities, archive_c_ancestry(members))
+    except error:
+        raise Error(archive_c_refusal(String(error), members, _one_table(affinities^)))
+    var load = ArchiveLoad(archive_saved_text(members, String("estimator")))
+    load.mode = archive_mode_of_plan(plan.flags)
+    ref w = plan.ints
+    var clusters = w[0]
+    var k = w[1]
+    var n = w[6]
+    var nf = w[7]
+    load.put(String("n_clusters"), archive_value_int(clusters))
+    load.put(String("n_components"), archive_value_int(k))
+    load.put(String("n_neighbors"), archive_value_int(w[2]))
+    load.put(String("n_init"), archive_value_int(w[3]))
+    load.put(String("random_state"), archive_value_none() if w[5] != 0 else archive_value_int(w[4]))
+    load.put(String("eigen_tol"), archive_value_float(plan.reals[0]))
+    var affinity = archive_saved_text(members, String("affinity"))
+    load.put(String("affinity"), archive_value_text(affinity))
+    load.put(String("prediction_data"), archive_value_bool(True))
+    load.block(archive_block_of(MEMBER_BLOCK_FAMILY, members[plan.blocks[4]], 1, n))
+    load.block(archive_block_of(MEMBER_BLOCK_FAMILY + 2, members[plan.blocks[0]], 1, k))
+    load.block(archive_block_of(MEMBER_BLOCK_FAMILY + 3, members[plan.blocks[1]], n, k))
+    load.block(archive_block_of(MEMBER_BLOCK_FAMILY + 4, members[plan.blocks[2]], 1, n))
+    load.block(archive_block_of(MEMBER_BLOCK_FAMILY + 5, members[plan.blocks[3]], clusters, k))
+    if plan.blocks[5] >= 0:
+        load.block(archive_block_of(MEMBER_BLOCK_FAMILY + 6, members[plan.blocks[5]], n, nf))
+    var scalars: List[Float64] = [Float64(k), -1.0]
+    load.block(archive_block_f64(MEMBER_BLOCK_SCALARS, scalars))
+    load.fitted_shape(nf, 1, 0)
     return load^
