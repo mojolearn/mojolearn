@@ -462,6 +462,8 @@ typedef struct mojolearn_sparse {
 #define MOJOLEARN_BLOCK_BY_INDEX 1
 /* flags of mojolearn_member_import: this is the last block; the state is checked and marked fitted */
 #define MOJOLEARN_IMPORT_DONE 2
+/* the name of the fitted-shape block the core adds to a SAVE walk (mojolearn_member_export; never a member's block) */
+#define MOJOLEARN_BLOCK_FITTED_SHAPE 63
 
 /* ---- capability bits (core/member_abi.mojo MEMBER_CAN_* and the kind words) ------------------- */
 
@@ -824,7 +826,12 @@ int64_t mojolearn_member_outputs(int64_t family, int64_t state, int64_t op, int6
  * into dst, which must hold dst_bytes >= rows * cols * element size (else refused, nothing written).
  * Call with dst NULL to size, then again to copy. flags 0 (block is a name) or MOJOLEARN_BLOCK_BY_INDEX
  * (block is an index 0 .. count-1). *name receives the block's name (with BY_INDEX: the name to import it
- * under), *count the state's block count (each may be NULL). SAVE = for i in 0 .. count-1: export by index. */
+ * under), *count the state's block count (each may be NULL). SAVE = for i in 0 .. count-1: export by index.
+ * THE FITTED SHAPE (lane SFIX-CORE, ABI 10 amended): a state made by name whose family keeps the shape its last fit
+ * saw (no reading of its own: naive Bayes, trees, neighbors, GP, SGD, ...) answers it as index 0 of that walk, block
+ * MOJOLEARN_BLOCK_FITTED_SHAPE, int64 1 x 3 (features, outputs, classes); its member's blocks follow. A RESTORE that
+ * imports every exported (name, block) gives it back, so the restored state answers n_features_in_, its shape and
+ * mojolearn_member_labels_restore as the saved one did. A walk needs no change for it. */
 int64_t mojolearn_member_export(int64_t family, int64_t state, int64_t block, int64_t flags,
                                 void *dst, int64_t dst_bytes,
                                 int64_t *rows, int64_t *cols, int64_t *dtype, int64_t *name, int64_t *count);

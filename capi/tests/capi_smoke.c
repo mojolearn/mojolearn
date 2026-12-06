@@ -1611,6 +1611,144 @@ static void devices_case(void) {
     OK(mojolearn_member_free(family, state));
 }
 
+/* ---- lane SFIX-CORE: THE GENERIC SAVE / RESTORE KEEPS THE FITTED SHAPE, one estimator of every family
+ *
+ * mojolearn_core.h "SAVE = for i in 0 .. count-1: export by index" and "RESTORE = new, then import every exported (name,
+ * block), the last with MOJOLEARN_IMPORT_DONE", as every generated adapter walks it (rust/mojolearn/src/runtime.rs
+ * save_state / restore_state). For the first served conformance estimator of each member family: its fixture fitted
+ * with its construct values and conformance fit, saved by the walk, restored into a NEW state made by name with the
+ * same values; the restored state answers mojolearn_member_shape and n_features_in_ (when the schema serves it) as the
+ * fitted one did, and its predict (else transform) writes the fitted state's values. Before, a family without a
+ * fitted-shape reading of its own (naive Bayes, trees, Dart, GP, neighbors, SGD, ...: 21 estimators in the Rust
+ * adapter's run) refused every shape read of a restored state ("no fitted-shape reading for the <family> member
+ * family"); the walk now carries block MOJOLEARN_BLOCK_FITTED_SHAPE. A family whose class has no save (its member
+ * exports by name only) is skipped with the member's words printed. */
+#define RESTORE_MAX_BLOCKS 64
+
+static int64_t restore_bytes(int64_t rows, int64_t cols, int64_t dtype) {
+    int64_t width = (dtype == MOJOLEARN_DTYPE_F64 || dtype == MOJOLEARN_DTYPE_I64) ? 8
+                    : (dtype == MOJOLEARN_DTYPE_U8 || dtype == MOJOLEARN_DTYPE_TEXT) ? 1
+                    : (dtype == MOJOLEARN_DTYPE_F16 || dtype == MOJOLEARN_DTYPE_BF16) ? 2 : 4;
+    return rows * cols * width;
+}
+
+/* the fitted state's predict (else transform) into a malloc'ed float64 buffer (*n its values); NULL: neither */
+static double *restore_answer(const char *est, int64_t family, int64_t state, const case_fit *fit, int64_t *n) {
+    int64_t op = -1;
+    *n = 0;
+    if (mojolearn_estimator_method(est, "predict", 0, NULL, 0, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL) == 0)
+        op = MOJOLEARN_OP_PREDICT;
+    else if (mojolearn_estimator_method(est, "transform", 0, NULL, 0, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL) == 0)
+        op = MOJOLEARN_OP_TRANSFORM;
+    if (op < 0 || fit->x == NULL) return NULL;
+    int64_t orows = 0, ocols = 0, odtype = -1;
+    if (mojolearn_member_outputs(family, state, op, fit->x_flags, fit->x_rows, fit->x_cols, 1, &orows, &ocols,
+                                 &odtype) != 0) {
+        CHECK(0, "%s restore: sizing its %s: %s", est, op == MOJOLEARN_OP_PREDICT ? "predict" : "transform",
+              last_error());
+        return NULL;
+    }
+    double *out = (double *)calloc((size_t)(orows * ocols > 0 ? orows * ocols : 1), sizeof(double));
+    int64_t rc = mojolearn_member_call(family, state, op, fit->x, fit->x_rows, fit->x_cols, MOJOLEARN_DTYPE_F32, NULL,
+                                       0, 0, 0, NULL, 0, 0, out, orows, ocols, MOJOLEARN_DTYPE_F64, fit->x_flags, NULL);
+    CHECK(rc == 0, "%s restore: its %s: %s", est, op == MOJOLEARN_OP_PREDICT ? "predict" : "transform", last_error());
+    if (rc != 0) {
+        free(out);
+        return NULL;
+    }
+    *n = orows * ocols;
+    return out;
+}
+
+static void restore_one(const mojolearn_conformance_case *k) {
+    const char *est = k->estimator;
+    int64_t family = -1, state = 0;
+    case_named v;
+    case_values(k, NULL, 0, 0.0, 0, NULL, &v);
+    OK(case_new(k, &v, &family, &state));
+    if (state == 0) return;
+    case_fit fit = case_fit_of(k);
+    int64_t rc = case_fit_call(family, state, &fit, 0, NULL, NULL, NULL);
+    CHECK(rc == 0, "%s restore: fixture fit: %s", est, last_error());
+    int64_t br = 0, bc = 0, bt = -1, name = 0, count = 0;
+    if (rc == 0 && mojolearn_member_export(family, state, 0, MOJOLEARN_BLOCK_BY_INDEX, NULL, 0, &br, &bc, &bt, &name,
+                                           &count) != 0) {
+        printf("capi_smoke: SKIP restore %s: its SAVE walk is refused: %s\n", est, last_error());
+        rc = 1;
+    }
+    if (rc != 0) {
+        OK(mojolearn_member_free(family, state));
+        return;
+    }
+    CHECK(count > 0 && count <= RESTORE_MAX_BLOCKS, "%s restore: %lld blocks", est, (long long)count);
+    int64_t f0 = -1, o0 = -1, c0 = -1;
+    OK(mojolearn_member_shape(family, state, &f0, &o0, &c0));
+    int64_t n0 = 0;
+    double *before = restore_answer(est, family, state, &fit, &n0);
+    int64_t rf = -1, restored = 0;
+    OK(case_new(k, &v, &rf, &restored));
+    for (int64_t i = 0; restored && i < count && i < RESTORE_MAX_BLOCKS; i++) {
+        OK(mojolearn_member_export(family, state, i, MOJOLEARN_BLOCK_BY_INDEX, NULL, 0, &br, &bc, &bt, &name, NULL));
+        int64_t bytes = restore_bytes(br, bc, bt);
+        void *block = malloc((size_t)(bytes > 0 ? bytes : 1));
+        OK(mojolearn_member_export(family, state, i, MOJOLEARN_BLOCK_BY_INDEX, block, bytes, &br, &bc, &bt, &name, NULL));
+        int64_t ri = mojolearn_member_import(rf, restored, name, i == count - 1 ? MOJOLEARN_IMPORT_DONE : 0, block, br,
+                                             bc, bt, i == count - 1 ? fit.classes : 0);
+        CHECK(ri == 0, "%s restore: import of block %lld (name %lld): %s", est, (long long)i, (long long)name,
+              last_error());
+        free(block);
+    }
+    if (restored) {
+        int64_t f1 = -2, o1 = -2, c1 = -2;
+        OK(mojolearn_member_shape(rf, restored, &f1, &o1, &c1));
+        CHECK(f1 == f0 && o1 == o0 && c1 == c0, "%s restore: shape (%lld, %lld, %lld), fitted (%lld, %lld, %lld)", est,
+              (long long)f1, (long long)o1, (long long)c1, (long long)f0, (long long)o0, (long long)c0);
+        /* n_features_in_ where the fitted state answers it (a c_pending attribute is refused on both alike) */
+        int64_t r = 0, cc = 0, t = -1, fitted_in = -1;
+        if (mojolearn_estimator_attribute(est, state, "n_features_in_", &fitted_in, (int64_t)sizeof fitted_in, -1, &r,
+                                          &cc, &t) == 0) {
+            int64_t at = attr_i64(est, restored, "n_features_in_");
+            CHECK(at == fitted_in, "%s restore: n_features_in_ %lld, the fitted state's %lld", est, (long long)at,
+                  (long long)fitted_in);
+        }
+        int64_t n1 = 0;
+        double *after = restore_answer(est, rf, restored, &fit, &n1);
+        if (before != NULL) {
+            CHECK(after != NULL && n1 == n0, "%s restore: the restored state answers %lld values, the fitted %lld", est,
+                  (long long)n1, (long long)n0);
+            int64_t wrong = 0;
+            for (int64_t i = 0; after != NULL && i < n0 && i < n1; i++)
+                if (!(after[i] == before[i]) && !(after[i] != after[i] && before[i] != before[i])) wrong++;
+            CHECK(wrong == 0, "%s restore: %lld of %lld answers differ from the fitted state's", est, (long long)wrong,
+                  (long long)n0);
+        }
+        free(after);
+        printf("capi_smoke: restore %s: %lld blocks, shape (%lld, %lld, %lld)\n", est, (long long)count, (long long)f1,
+               (long long)o1, (long long)c1);
+        OK(mojolearn_member_free(rf, restored));
+    }
+    free(before);
+    OK(mojolearn_member_free(family, state));
+}
+
+static void restore_case(void) {
+    int64_t seen[128];
+    int n_seen = 0;
+    for (int c = 0; c < MOJOLEARN_CONFORMANCE_COUNT; c++) {
+        const mojolearn_conformance_case *k = &MOJOLEARN_CONFORMANCE[c];
+        if (smoke_only && strcmp(smoke_only, k->estimator)) continue;
+        if (case_refused_by_name(k) || case_spec_only(k) || case_nested_only(k) || case_gpu_only_here(k)) continue;
+        int64_t family = -1, kind = -1, n_params = 0;
+        if (mojolearn_estimator_describe(k->estimator, &family, &kind, &n_params) != 0) continue;
+        int known = 0;
+        for (int i = 0; i < n_seen; i++) known = known || seen[i] == family;
+        if (known || n_seen >= 128) continue;
+        seen[n_seen++] = family;
+        restore_one(k);
+    }
+    printf("capi_smoke: restore covered %d member families\n", n_seen);
+}
+
 /* the pass 2 family lanes' cases (each uses OK / CHECK / REFUSED / EXPECT_TEXT / last_error / is_hex64 / attr_i64 /
  * column_mode defined above, and conformance.h) */
 #include "smoke_fam2a.h"
@@ -1732,7 +1870,10 @@ int main(int argc, char **argv) {
     if (!part || !strcmp(part, "p3xdec")) smoke_p3xdec();
     if (!part || !strcmp(part, "p3gp")) smoke_p3gp();
     if (!part || !strcmp(part, "p3mlpseq")) smoke_p3mlpseq();
-    if (!part || !strcmp(part, "save")) smoke_p3save();
+    if (!part || !strcmp(part, "save")) {
+        smoke_p3save();
+        restore_case();  /* lane SFIX-CORE: the generic SAVE / RESTORE walk keeps the fitted shape */
+    }
     if (!part || !strcmp(part, "p3prep")) smoke_p3prep();
     if (!part || !strcmp(part, "p3gbdt")) smoke_p3gbdt();
     if (!part || !strcmp(part, "p3split")) smoke_p3split();
