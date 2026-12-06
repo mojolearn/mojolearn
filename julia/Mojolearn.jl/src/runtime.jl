@@ -384,6 +384,9 @@ function _push!(v::_Named, key::String, kind::Integer; number::Float64 = 0.0, in
                 text::Union{Nothing,String} = nothing, tuple::Union{Nothing,Vector{Float64}} = nothing,
                 handles::Union{Nothing,Vector{Int64}} = nothing)
     occursin('\0', key) && throw(ArgumentError("a parameter name holds a NUL character"))
+    # every text travels as a NUL-terminated C string (a TEXT value, a dict's or an estimator list's joined names): a
+    # NUL inside would cut it short without a word
+    text !== nothing && occursin('\0', text) && throw(ArgumentError("$key holds a NUL character"))
     push!(v.keys, key)
     push!(v.kinds, Int64(kind))
     push!(v.numbers, number)
@@ -428,9 +431,7 @@ function _pack!(v::_Named, key::String, x, vtype::AbstractString)
     elseif x isa Real
         _push!(v, key, _VALUE.float; number = Float64(x))
     elseif x isa _TextLike
-        s = String(x)
-        occursin('\0', s) && throw(ArgumentError("$key holds a NUL character"))
-        _push!(v, key, _VALUE.str; text = s)
+        _push!(v, key, _VALUE.str; text = String(x))
     elseif x isa AbstractEstimator
         push!(v.nested, x)
         _push!(v, key, _VALUE.estimator; integer = _live(x))   # the core clones its settings at once
