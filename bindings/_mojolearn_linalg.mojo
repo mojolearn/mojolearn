@@ -63,6 +63,8 @@ from std.os import abort, getenv
 from std.time import perf_counter_ns
 from std.python import Python, PythonObject
 from std.python._cpython import GILReleased
+# THE DEVICE-WORK LOCK (audit-device-lock; core/device_work_lock.mojo): door-level, inside every GIL release here
+from bindings.device_work_released import DeviceWorkReleased
 from std.python.bindings import PythonModuleBuilder
 from bindings.py_entry_common import entry_numeric_mode, entry_vendor
 from bindings.neural_descriptor_pyapi_door import neural_descriptor_capsule
@@ -192,7 +194,7 @@ def gemm_binding(
     for i in range(4):  # driver-loop: over 4 fixed scalar descriptor words (constant count, never data-sized)
         native_params.append(Int(py=params[i]))
     var result = 0
-    with GILReleased(Python()):
+    with DeviceWorkReleased():
         result = gemm_native(native_c_addr, native_a_addr, native_b_addr, native_params)
     return PythonObject(result)
 
@@ -234,7 +236,7 @@ def gemm_bf16_binding(
     for i in range(5):  # driver-loop: over 5 fixed scalar descriptor words (constant count, never data-sized)
         native_params.append(Int(py=params[i]))
     var result = 0
-    with GILReleased(Python()):
+    with DeviceWorkReleased():
         result = gemm_bf16_native(native_c_addr, native_a_addr, native_b_addr, native_params)
     return PythonObject(result)
 
@@ -263,7 +265,7 @@ def gemm_int8_binding(
     for i in range(3):  # driver-loop: over 3 fixed scalar descriptor words (constant count, never data-sized)
         native_params.append(Int(py=params[i]))
     var result = 0
-    with GILReleased(Python()):
+    with DeviceWorkReleased():
         result = gemm_int8_native(native_c_addr, native_qa_addr, native_ea_addr, native_qb_addr, native_eb_addr, native_params)
     return PythonObject(result)
 
@@ -308,7 +310,7 @@ def gemm_fused_binding(
     comptime if not AFN_GEMM_EPILOGUE:
         raise Error("gemm_fused: this binding was built without MOJOLEARN_AFN_GEMM_EPILOGUE")
     else:
-        with GILReleased(Python()):
+        with DeviceWorkReleased():
             gemm_fused_run(c_address, a_address, b_address, bias_address, resid_address, m, n, k, op, epi)
         return PythonObject(m * n)
 
@@ -332,7 +334,7 @@ def quantize_int8_binding(
     for i in range(2):  # driver-loop: over 2 fixed scalar descriptor words (constant count, never data-sized)
         native_params.append(Int(py=params[i]))
     var result = 0
-    with GILReleased(Python()):
+    with DeviceWorkReleased():
         result = quantize_int8_native(native_q_addr, native_e_addr, native_x_addr, native_params)
     return PythonObject(result)
 
@@ -355,7 +357,7 @@ def dequantize_int8_binding(
     for i in range(2):  # driver-loop: over 2 fixed scalar descriptor words (constant count, never data-sized)
         native_params.append(Int(py=params[i]))
     var result = 0
-    with GILReleased(Python()):
+    with DeviceWorkReleased():
         result = dequantize_int8_native(native_y_addr, native_q_addr, native_e_addr, native_params)
     return PythonObject(result)
 
@@ -397,7 +399,7 @@ def gemm_int15_binding(addrs: PythonObject, params: PythonObject) raises -> Pyth
     for i in range(3):  # driver-loop: over 3 fixed scalar descriptor words (constant count, never data-sized)
         native_params.append(Int(py=params[i]))
     var result = 0
-    with GILReleased(Python()):
+    with DeviceWorkReleased():
         result = gemm_int15_native(native_addrs, native_params)
     return PythonObject(result)
 
@@ -418,7 +420,7 @@ def quantize_int15_binding(addrs: PythonObject, params: PythonObject) raises -> 
     for i in range(2):  # driver-loop: over 2 fixed scalar descriptor words (constant count, never data-sized)
         native_params.append(Int(py=params[i]))
     var result = 0
-    with GILReleased(Python()):
+    with DeviceWorkReleased():
         result = quantize_int15_native(native_addrs, native_params)
     return PythonObject(result)
 
@@ -438,7 +440,7 @@ def dequantize_int15_binding(addrs: PythonObject, params: PythonObject) raises -
     for i in range(2):  # driver-loop: over 2 fixed scalar descriptor words (constant count, never data-sized)
         native_params.append(Int(py=params[i]))
     var result = 0
-    with GILReleased(Python()):
+    with DeviceWorkReleased():
         result = dequantize_int15_native(native_addrs, native_params)
     return PythonObject(result)
 
@@ -457,7 +459,7 @@ def to_bf16_binding(
     for i in range(1):  # driver-loop: over 1 fixed scalar descriptor words (constant count, never data-sized)
         native_params.append(Int(py=params[i]))
     var result = 0
-    with GILReleased(Python()):
+    with DeviceWorkReleased():
         result = to_bf16_native(native_dst_addr, native_src_addr, native_params)
     return PythonObject(result)
 
@@ -476,7 +478,7 @@ def from_bf16_binding(
     for i in range(1):  # driver-loop: over 1 fixed scalar descriptor words (constant count, never data-sized)
         native_params.append(Int(py=params[i]))
     var result = 0
-    with GILReleased(Python()):
+    with DeviceWorkReleased():
         result = from_bf16_native(native_dst_addr, native_src_addr, native_params)
     return PythonObject(result)
 
@@ -497,7 +499,7 @@ def from_f16_binding(
     for i in range(1):  # driver-loop: over 1 fixed scalar descriptor words (constant count, never data-sized)
         native_params.append(Int(py=params[i]))
     var result = 0
-    with GILReleased(Python()):
+    with DeviceWorkReleased():
         result = from_f16_native(native_dst_addr, native_src_addr, native_params)
     return PythonObject(result)
 
