@@ -33,7 +33,8 @@ from core.member_abi import (
     MEMBER_BORROWS_FIT, MEMBER_EXPORT_OWN, MEMBER_BLOCK_BY_INDEX, MEMBER_F32, MEMBER_OP_IMPORT,
     MEMBER_IMPORT_DONE,
 )
-from core.member_host_surface import member_host_estimator, member_host_admit, member_host_defaults, member_host_shape
+from core.member_host_surface import member_host_defaults, member_host_shape
+from core.member_host_door import member_host_fit, member_host_apply
 from core.member_route_resolve import member_route_host, member_route_refusal
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from capi.capi_abi import CAPI_ABI_VERSION, CAPI_OK, CAPI_REFUSED, CAPI_ARGUMENTS
@@ -175,19 +176,10 @@ def mojolearn_member_fit(family: Int, state: Int, x: Int, rows: Int, cols: Int, 
         call.fit_output = fit_output
         if fit_output != 0:
             call.dst = _view(dst, dst_rows, dst_cols, dst_dtype)
-        # The kind's mask, once per fit (kind-exact: fixed at NEW): the admission's estimator name and
-        # THE LIFETIME RULE below both read it.
-        var probe = MemberCall(plan.route, state)
-        var mask = member_call(plan.member, MEMBER_OP_CAPABILITIES, probe)
-        member_host_admit(family, mask, MEMBER_OP_FIT, call.x, call.y, call.weights, classes,
-                          member_host_estimator(family, mask))
-        _ = member_call(plan.member, MEMBER_OP_FIT, call)
-        # THE LIFETIME RULE: the caller's arrays are borrowed for this call only, so a kind whose fitted
-        # state still reads them copies them now (once per fit; a kind without the bit is sent nothing).
-        if (mask & MEMBER_BORROWS_FIT) != 0:
-            var held = MemberCall(plan.route, state)
-            held.flags = MEMBER_EXPORT_OWN
-            _ = member_call(plan.member, MEMBER_OP_EXPORT, held)
+        # Admission (the estimator named by the kind's mask), FIT, then THE LIFETIME RULE: the caller's arrays
+        # are borrowed for this call only, so a kind whose fitted state still reads them copies them now. One
+        # copy of these steps, shared with the Mojo adapter (core/member_host_door.mojo, lane MOJOAPI).
+        member_host_fit(plan, call)
         return CAPI_OK
     except error:
         return _refused(String(error))
@@ -221,10 +213,7 @@ def mojolearn_member_call(family: Int, state: Int, op: Int, x: Int, rows: Int, c
         call.y = _view(y, y_rows, y_cols, y_dtype)
         call.dst = _view(dst, dst_rows, dst_cols, dst_dtype)
         call.flags = flags
-        var probe = MemberCall(plan.route, state)
-        var mask = member_call(plan.member, MEMBER_OP_CAPABILITIES, probe)
-        member_host_admit(family, mask, op, call.x, call.y, MemberMatrix(), 0, member_host_estimator(family, mask))
-        _ = member_call(plan.member, op, call)
+        member_host_apply(plan, op, call)
         if value != 0:
             MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=value)[] = call.value
         return CAPI_OK
