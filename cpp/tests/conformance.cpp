@@ -159,7 +159,9 @@ void one_case(const Case &c, const mojolearn::Column &col) {
             est + ": numeric labels");
     }
 
-    // a target axis: one prediction column per target, one intercept per target where there is an intercept_
+    // a target axis: the fit takes two targets; one prediction column per target where the estimator has a predict
+    // (`targets` is set from the fit's y alone, tools/ops/gen_member_schema.py admit_cases: UMAP's supervised fit takes
+    // a target axis and UMAP has no predict, as in Python); one intercept per target where there is an intercept_
     if (c.targets > 0) {
         check::expect_ok(
             __LINE__,
@@ -172,8 +174,13 @@ void one_case(const Case &c, const mojolearn::Column &col) {
                 }
                 Estimator m(est, c.construct);
                 m.fit(X, Input(Y.data(), n, 2));
-                const mojolearn::Matrix<double> p = m.call<double>("predict", X);
-                CHECK(p.rows() == c.fixture->rows && p.cols() == 2);
+                const bool predicts = mojolearn_estimator_method(c.estimator, "predict", 0, nullptr, 0, nullptr, nullptr,
+                                                                 nullptr, nullptr, nullptr, nullptr, nullptr,
+                                                                 nullptr) == 0;
+                if (predicts) {
+                    const mojolearn::Matrix<double> p = m.call<double>("predict", X);
+                    CHECK(p.rows() == c.fixture->rows && p.cols() == 2);
+                }
                 if (c.intercept == Served::served) {
                     CHECK(m.attribute<double>("intercept_").size() == 2);
                 } else if (c.intercept == Served::absent) {
