@@ -159,7 +159,7 @@ from core.arena_cache_run import arena_cache_free
 from core.neighbors_entry_table_umap import umap_rows_read_call
 from core.neighbors_entry_table_umap import UMAP_METRIC_PRECOMPUTED, UMAP_OP_FIT_KNN
 from umap.graph_out import umap_graph_capacity
-from core.member_csr_input import member_csr_given, member_csr_read
+from core.member_csr_input import member_csr_given, member_csr_admit
 from core.label_words_impl import label_dense_codes
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
@@ -1011,13 +1011,17 @@ def _fit_csr(slot: _SlotPtr, call: _CallPtr) raises:
     if Int(slot[].params[12]) != UMAP_METRIC_PRECOMPUTED:
         raise Error("TypeError: Sparse data was passed for X, but dense data is required. Use '.toarray()' to convert "
             + "to a dense numpy array. (UMAP takes dense X only.)")
-    var g = member_csr_read(call[].x)
-    var n = g.rows
-    if g.rows != g.cols:
+    # the Python unpack's order: the square shape and the row count (bindings/umap_graph_input_unpack.mojo :74-79),
+    # then the admission of the three vectors with the offsets' words (core/member_csr_input.mojo, held through FIT)
+    var rows = call[].x.rows
+    var cols = call[].x.cols
+    if rows != cols:
         raise Error("ValueError: UMAP graph must be square, n_samples x n_samples, with n_samples + 1 offsets; got "
-            + String(g.rows) + " x " + String(g.cols))
+            + String(rows) + " x " + String(cols))
+    var n = rows
     if n < 2:
         raise Error("ValueError: UMAP graph needs at least 2 rows")
+    var g = member_csr_admit(call[].x, _EST)
     var coded = _c_coded(slot, call)
     var y = call[].y
     if coded:
@@ -1033,8 +1037,9 @@ def _fit_csr(slot: _SlotPtr, call: _CallPtr) raises:
     var indptr = List[Int64](length=n + 1, fill=Int64(0))
     var indices = List[Int32](unsafe_uninit_length=max(cap, 1))   # the entry writes the first nnz; nnz are read
     var data = List[Float32](unsafe_uninit_length=max(cap, 1))
-    _fit_supplied(slot, call, UMAP_OP_FIT_KNN, g.indptr, g.indices, g.data, g.nnz, n, Int(indptr.unsafe_ptr()),
-                  Int(indices.unsafe_ptr()), Int(data.unsafe_ptr()), False, y, coded)
+    _fit_supplied(slot, call, UMAP_OP_FIT_KNN, g.words[0], g.words[1], g.words[2], g.words[3], n,
+                  Int(indptr.unsafe_ptr()), Int(indices.unsafe_ptr()), Int(data.unsafe_ptr()), False, y, coded)
+    _ = g.nnz  # the admitted vectors (borrowed or converted) are held through the fit above
     var nnz = Int(indptr[n])
     if nnz < 0 or nnz > cap:
         raise Error("RuntimeError: UMAP fitted graph exceeds its output capacity")
@@ -1153,6 +1158,11 @@ def _transform(slot: _SlotPtr, call: _CallPtr) raises:
         raise Error("UMAP transform requires a successful fit")
     if slot[].graph_only:
         raise Error(MF_NO_X_TRANSFORM)  # (lane M-MANI) a C fit from a CSR graph alone: Python's words for that model
+    if member_csr_given(call[].x):
+        # (lane M-MANI) a CSR X to transform: Python's words for a sparse X (bindings/admitted_input_unpack.mojo
+        # `classical_refuse_sparse`); one compare per transform call
+        raise Error("TypeError: Sparse data was passed for X, but dense data is required. Use '.toarray()' to convert "
+            + "to a dense numpy array. (UMAP takes dense X only.)")
     _no_columns(call)
     if call[].row_index.rows == 0:
         _dense(call[].x, "X")

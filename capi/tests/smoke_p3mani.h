@@ -18,10 +18,11 @@
  *   input_copied_ False on the C path (C_LIBRARY_PASS3_SPEC.md 2.3: C26 constant)
  *   metric_kwds  minkowski with {'p': 3} fits; the door's three refusals at construction, word for word
  *                (bindings/umap_parameters_native_door.mojo :210-221)
- *   precomputed  refused at construction in its "is not supported yet" words until the CSR X lands; with
- *                MOJOLEARN_DTYPE_CSR defined and the schema serving it, a k-NN distance CSR X (4 neighbors a row, as
+ *   precomputed  a dense X is refused in words; a k-NN distance CSR X (MOJOLEARN_DTYPE_CSR, 4 neighbors a row, as
  *                _umap_impl.py :269-274 asks for n_neighbors=5) fits, graph_ is read, transform is refused in Python's
- *                words (bindings/mani_umap_native_door.mojo :372-373) and n_features_in_ is n (Python's d = n)
+ *                words (bindings/mani_umap_native_door.mojo :372-373) and n_features_in_ is n (Python's d = n,
+ *                bindings/member_manifold_boundary_door.mojo :886, :972); a CSR X with another metric is refused in
+ *                Python's sparse-X words (bindings/admitted_input_unpack.mojo `classical_refuse_sparse`)
  *   tsne         TSNE.fit_loop_ is (n_iter_, milliseconds >= 0) (bindings/mani_tsne_native_unpack.mojo :265-267);
  *                TSNE(init=<array>) fits twice to the same bits, and a wrong-shaped array is refused at the fit in the
  *                door's words (x_ann/mani_tsne_run.mojo :85-87 `tsne_init_shape_refusal`)
@@ -38,6 +39,12 @@
 #include <string.h>
 
 enum { P3M_N = MOJOLEARN_CONFORMANCE_ROWS, P3M_D = MOJOLEARN_CONFORMANCE_COLS, P3M_C = 2 };
+
+#ifndef MOJOLEARN_DTYPE_CSR
+/* the core's CSR X dtype word (core/member_csr_input.mojo MEMBER_CSR); the header constant is W1's to add
+   (p3-m-mani-RESULT.md SHARED NEED 1): until then the case names the core's value */
+#define MOJOLEARN_DTYPE_CSR 8
+#endif
 
 /* a UMAP made by name with n_neighbors=5, n_epochs=30, random_state=7 and up to three more values */
 static int64_t p3m_umap(int n_more, const char **more_keys, const int64_t *more_kinds, const double *more_numbers,
@@ -195,7 +202,6 @@ static void p3m_metric_kwds_case(void) {
     EXPECT_TEXT("ValueError: UMAP minkowski p must be positive");
 }
 
-#ifdef MOJOLEARN_DTYPE_CSR
 /* the k-NN distance graph of the fixture: each row's 4 nearest other rows (ties by index), columns ascending */
 static void p3m_knn_csr(int64_t *indptr, int32_t *indices, float *data) {
     const float *x = MOJOLEARN_CONFORMANCE_X;
@@ -235,21 +241,15 @@ static void p3m_knn_csr(int64_t *indptr, int32_t *indices, float *data) {
     }
     indptr[P3M_N] = at;
 }
-#endif
 
 static void p3m_precomputed_case(void) {
     int64_t family = -1, state = 0;
     const char *keys[1] = {"metric"};
     int64_t kinds[1] = {MOJOLEARN_VALUE_TEXT};
     const char *pre[1] = {"precomputed"};
-    int64_t rc = p3m_umap(1, keys, kinds, NULL, NULL, pre, NULL, &family, &state);
-    if (rc != 0) {
-        /* the C form of the k-NN distances (a CSR X) is owed: refused in its words (core/schema/manifold.json) */
-        CHECK(strstr(last_error(), "is not supported yet") != NULL, "UMAP(metric='precomputed'): %s", last_error());
-        printf("capi_smoke: p3mani: metric='precomputed' waits for the CSR X (MOJOLEARN_DTYPE_CSR): %s\n", last_error());
-        return;
-    }
-#ifdef MOJOLEARN_DTYPE_CSR
+    OK(p3m_umap(1, keys, kinds, NULL, NULL, pre, NULL, &family, &state));
+    /* dense rows with metric='precomputed': refused in words (the k-NN distances are a CSR X) */
+    REFUSED(p3m_fit(family, state, NULL, MOJOLEARN_DTYPE_F32, 0), "a dense X with metric='precomputed'");
     int64_t indptr[P3M_N + 1];
     int32_t indices[P3M_N * 4];
     float data[P3M_N * 4];
@@ -289,10 +289,6 @@ static void p3m_precomputed_case(void) {
     EXPECT_TEXT("TypeError: Sparse data was passed for X, but dense data is required. Use '.toarray()' to convert to "
                 "a dense numpy array. (UMAP takes dense X only.)");
     OK(mojolearn_member_free(family, state));
-#else
-    printf("capi_smoke: p3mani: metric='precomputed' constructed but this header has no MOJOLEARN_DTYPE_CSR\n");
-    OK(mojolearn_member_free(family, state));
-#endif
 }
 
 static int64_t p3m_tsne(int with_init, const double *init, int64_t init_cols, int64_t *family, int64_t *state) {

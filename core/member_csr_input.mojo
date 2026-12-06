@@ -5,18 +5,19 @@ and the ONE form a member reads it in. Python-free; the Python package's own CSR
 umap_graph_input_unpack.mojo `umap_graph_input`: scipy's csr_matrix / csr_array, or an (indptr, indices, data)
 tuple) admits the same three vectors to the same three types, so the member body sees the same words from both.
 
-THE C FORM (the C library's header, W1's file: SHARED NEED of lane M-MANI, ~/mojolearn-evidence/briefs-20261206/
+THE C FORM (the header constant is W1's file: SHARED NEED 1 of lane M-MANI, ~/mojolearn-evidence/briefs-20261206/
 p3-m-mani-RESULT.md): `x_dtype` MOJOLEARN_DTYPE_CSR (8, `MEMBER_CSR` below); `x` the address of SEVEN int64 words
 [indptr address, indptr dtype (MOJOLEARN_DTYPE_I32 / _I64), indices address, indices dtype (_I32 / _I64), data
 address, data dtype (_F32 / _F64), nnz]; `rows` x `cols` the matrix's shape. Every array is borrowed for the call
 (as every other input). A word array, not a struct: every adapter language builds an int64 array.
 
-THE MEMBER FORM (`member_csr_view`): a MemberMatrix of dtype `MEMBER_CSR` whose `data` is the address of FOUR Int
-words [indptr (int64, rows + 1), indices (int32, nnz), data (float32, nnz), nnz] and whose rows x cols is the
-shape; the four words and every array they name are held by the caller's `MemberCsr` through the member call (the
-caller names it again after the call: AGENTS.md part 6, "Mojo frees a local at its last named use"). A member reads
-them with `member_csr_read`. A member that takes a CSR X says so in its module docstring and refuses MEMBER_CSR in
-every other operation in its own words (core/manifold_member.mojo: UMAP's metric='precomputed').
+THE PATH: the C library hands the view on as the caller gave it (capi/mojolearn_core_capi.mojo `_view`), and the
+host door passes a view of a dtype it does not cast through to the member unchanged (core/member_host_door.mojo
+`member_host_cast`: "a view of another dtype passes through for the member to take or refuse in its own words"); a
+member that takes a CSR X ADMITS it itself with `member_csr_admit` (the one admission, here) and holds the returned
+`MemberCsr` through its kernels' calls (AGENTS.md part 6, "Mojo frees a local at its last named use"); every other
+member refuses the dtype in its own words, as it refuses any dtype it does not take. A member that takes it says so
+in its module docstring (core/manifold_member.mojo: UMAP's metric='precomputed', `_fit_csr`).
 
 THE ADMISSION (`member_csr_admit`), in the Python unpack's order after its square / row-count tests (which are the
 member's, in its own words): the three vectors in the three member types, BORROWED when the caller's already are
@@ -26,9 +27,9 @@ door's float32 cast, `admitted_cast_f32`, which refuses a finite value outside f
 first and last words against nnz (the unpack's words). Every row's own contents are checked by the member's kernels,
 as on the Python path (the unpack's docstring: "every row is checked by the kernels").
 
-COST: only a caller that hands a CSR X pays anything; a dense caller pays one dtype compare in the host door (the
-SHARED NEED's two lines). The conversions are split over the host's cores (`host_parallelize`); the two offset
-reads are O(1). Once per public call.
+COST: only a caller that hands a CSR X pays anything; a dense fit of a member that takes one pays one dtype compare
+(`member_csr_given`). The conversions are split over the host's cores (`host_parallelize`); the two offset reads
+are O(1). Once per public call.
 """
 from core.member_abi import MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_HOME_HOST
 from core.admitted_input import admitted_cast_f32
@@ -38,7 +39,8 @@ from core.host_predict_threads import host_predict_task_count_work, host_predict
 
 #: The dtype word of a CSR X (the C library's MOJOLEARN_DTYPE_CSR; the next code after MOJOLEARN_DTYPE_BF16 7).
 comptime MEMBER_CSR = 8
-#: The C form's seven int64 words and the member form's four Int words (module docstring).
+#: The C form's seven int64 words (module docstring) and the admitted form's four Int words (`MemberCsr.words`:
+#: indptr int64, indices int32, data float32 addresses, nnz).
 comptime MEMBER_CSR_C_WORDS = 7
 comptime MEMBER_CSR_WORDS = 4
 comptime _I64P = MutPointer[Int64, MutUntrackedOrigin]
@@ -50,7 +52,8 @@ comptime _I32_MIN = -2147483648
 
 struct MemberCsr(Movable):
     """An admitted CSR X: its shape and nnz, the converted vectors it holds (empty: the caller's are borrowed) and
-    the member form's four words. Held by the caller through the member call."""
+    the four words a kernel reads (`words`: indptr int64, indices int32, data float32 addresses, nnz). Held by the
+    admitting member through its kernels' calls."""
 
     var rows: Int
     var cols: Int
@@ -68,19 +71,6 @@ struct MemberCsr(Movable):
         self.indices = List[Int32]()
         self.data = List[Float32]()
         self.words = List[Int](length=MEMBER_CSR_WORDS, fill=0)
-
-
-@fieldwise_init
-struct MemberCsrRead(Copyable, Movable):
-    """The member form read back (`member_csr_read`): the three host addresses (int64 offsets, int32 columns,
-    float32 values), nnz and the shape."""
-
-    var indptr: Int
-    var indices: Int
-    var data: Int
-    var nnz: Int
-    var rows: Int
-    var cols: Int
 
 
 def member_csr_given(view: MemberMatrix) -> Bool:
@@ -212,18 +202,3 @@ def member_csr_admit(view: MemberMatrix, est: String) raises -> MemberCsr:
     held.words[2] = values
     held.words[3] = nnz
     return held^
-
-
-def member_csr_view(csr: MemberCsr) -> MemberMatrix:
-    """The member form of an admitted CSR X (module docstring): its four words by address, its shape. The caller
-    holds `csr` through the member call."""
-    return MemberMatrix(Int(csr.words.unsafe_ptr()), csr.rows, csr.cols, MEMBER_CSR)
-
-
-def member_csr_read(view: MemberMatrix) raises -> MemberCsrRead:
-    """A member's read of the member form: the three host addresses, nnz and the shape. Refused in words for a view
-    that is not one."""
-    if not member_csr_given(view) or view.data == 0:
-        raise Error("member ABI: a CSR X is the four member words (indptr, indices, data, nnz) by address")
-    var w = _INTP(unsafe_from_address=view.data)
-    return MemberCsrRead(w[0], w[1], w[2], w[3], view.rows, view.cols)
