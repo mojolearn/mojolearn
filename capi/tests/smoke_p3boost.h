@@ -30,6 +30,12 @@
  *               one of ('linear', 'square', 'exponential'), got 'huber'" (bindings/trees_meta_validate_unpack.mojo:
  *               218-221); AdaBoostClassifier(algorithm='SAMME.R') (:213-216); a BaggingClassifier over a
  *               StandardScaler handle, `meta_require_tree`'s words (:272-278)
+ *   settings    (audit p3-e1b) each Bagging / AdaBoost settings refusal is accepted at construction and raised by the
+ *               FIT, in its words and in the Python check order (oob before n_estimators, algorithm before
+ *               n_estimators; n_estimators=0 / 'abc', n_jobs=0, random_state=-1, max_samples=1.5,
+ *               max_features=None, learning_rate=0.0: file:line beside each case)
+ *   unserved    (audit p3-e1b) a base the C path does not serve is refused at CONSTRUCTION in the C library's words
+ *               (a DecisionTreeRegressor under BaggingClassifier; criterion='poisson' under BaggingRegressor)
  *
  * One small part, serial by nature (its cases share one library load).
  */
@@ -223,6 +229,107 @@ static void bst_refusal_cases(void) {
     OK(mojolearn_member_free(sf, scaler));
 #endif
 }
+
+/* audit p3-e1b: one BaggingClassifier made with the given value, whose FIT is refused with `words` (every settings
+ * check is THE DOOR'S REFUSAL: accepted at construction, raised by the fit, where the Python class raises it) */
+static void bst_bag_fit_refused(int64_t n, const char **k, const int64_t *kk, const double *nn, const int64_t *ii,
+                                const char **tt, const char *words, const char *what) {
+    int64_t family = -1, state = 0;
+    OK(mojolearn_estimator_new_with_handles(MOJOLEARN_EST_BAGGINGCLASSIFIER, n, k, kk, nn, ii, tt, NULL, NULL, &family,
+                                            &state));
+    if (state == 0)
+        return;
+    REFUSED(bst_fit_codes_rc(family, state), what);
+    CHECK(strstr(last_error(), words) != NULL, "%s: expected words \"%s\", got: %s", what, words, last_error());
+    OK(mojolearn_member_free(family, state));
+}
+
+static void bst_bag_settings_cases(void) {
+    /* ORDER: `_BaggingBase._validate_params` runs the flag checks before n_estimators
+     * (bindings/trees_meta_validate_unpack.mojo:200-206; xtrees/trees_boost_run.mojo:33-34 before :44-46) */
+    const char *ok_k[3] = {"oob_score", "bootstrap", "n_estimators"};
+    int64_t ok_kk[3] = {MOJOLEARN_VALUE_BOOL, MOJOLEARN_VALUE_BOOL, MOJOLEARN_VALUE_INT};
+    double ok_nn[3] = {1, 0, 0};
+    int64_t ok_ii[3] = {1, 0, 0};
+    bst_bag_fit_refused(3, ok_k, ok_kk, ok_nn, ok_ii, NULL, "Out of bag estimation only available if bootstrap=True",
+                        "oob without bootstrap before n_estimators=0");
+    /* n_estimators=0 alone (xtrees/trees_boost_run.mojo:44-46) */
+    const char *n_k[1] = {"n_estimators"};
+    int64_t n_kk[1] = {MOJOLEARN_VALUE_INT};
+    double n_nn[1] = {0};
+    int64_t n_ii[1] = {0};
+    bst_bag_fit_refused(1, n_k, n_kk, n_nn, n_ii, NULL, "n_estimators must be >= 1", "n_estimators=0");
+    /* n_estimators='abc': Python's int('abc') (bindings/trees_public_forest_door.mojo:145-147 `_int`) */
+    int64_t t_kk[1] = {MOJOLEARN_VALUE_TEXT};
+    const char *t_tt[1] = {"abc"};
+    bst_bag_fit_refused(1, n_k, t_kk, n_nn, NULL, t_tt, "ValueError: invalid literal for int() with base 10: 'abc'",
+                        "n_estimators='abc'");
+    /* n_jobs=0 (bindings/native_unit_threads_unpack.mojo:66-67 `native_unit_jobs`) */
+    const char *j_k[1] = {"n_jobs"};
+    bst_bag_fit_refused(1, j_k, n_kk, n_nn, n_ii, NULL, "ValueError: n_jobs == 0 in Parallel has no meaning",
+                        "n_jobs=0");
+    /* random_state=-1 (bindings/trees_meta_validate_unpack.mojo:192-194 `meta_seed`) */
+    const char *s_k[1] = {"random_state"};
+    double s_nn[1] = {-1};
+    int64_t s_ii[1] = {-1};
+    bst_bag_fit_refused(1, s_k, n_kk, s_nn, s_ii, NULL, "random_state must be None or a nonnegative int",
+                        "random_state=-1");
+    /* max_samples=1.5 (bindings/trees_meta_validate_unpack.mojo:252-255 `meta_count_reading`) */
+    const char *m_k[1] = {"max_samples"};
+    int64_t m_kk[1] = {MOJOLEARN_VALUE_FLOAT};
+    double m_nn[1] = {1.5};
+    bst_bag_fit_refused(1, m_k, m_kk, m_nn, NULL, NULL, "max_samples=1.5 is outside (0, 1]", "max_samples=1.5");
+    /* max_features=None: not an int or a float (:257) */
+    const char *f_k[1] = {"max_features"};
+    int64_t f_kk[1] = {MOJOLEARN_VALUE_NONE};
+    double f_nn[1] = {0};
+    bst_bag_fit_refused(1, f_k, f_kk, f_nn, NULL, NULL, "max_features must be an int or a float", "max_features=None");
+}
+
+/* audit p3-e1b: a base the C path does not serve (core/meta_admit_boost.mojo C_PENDING) is refused at CONSTRUCTION
+ * in the C library's words, never fitted otherwise (Python falls back to its class's own door here, which C does not
+ * have: spec 3.2 item 4) */
+static void bst_bag_unserved_cases(void) {
+#ifdef MOJOLEARN_EST_DECISIONTREEREGRESSOR
+    int64_t tf = -1, tree = 0, family = -1, state = 0;
+    OK(mojolearn_estimator_new_named(MOJOLEARN_EST_DECISIONTREEREGRESSOR, 0, NULL, NULL, NULL, NULL, NULL, NULL, &tf,
+                                     &tree));
+    const char *ek[1] = {"estimator"};
+    int64_t ekk[1] = {MOJOLEARN_VALUE_ESTIMATOR};
+    double enn[1] = {0};
+    int64_t eii[1] = {tree};
+    /* a regressor tree under BaggingClassifier: the class type is not the META's (`_admit_nested` False) */
+    int64_t rc = mojolearn_estimator_new_with_handles(MOJOLEARN_EST_BAGGINGCLASSIFIER, 1, ek, ekk, enn, eii, NULL, NULL,
+                                                      NULL, &family, &state);
+    CHECK(rc != 0, "BaggingClassifier over a DecisionTreeRegressor was not refused at construction");
+    if (rc != 0)
+        CHECK(strstr(last_error(), "is not served by the C path yet") != NULL, "a regressor base's words: %s",
+              last_error());
+    else
+        OK(mojolearn_member_free(family, state));
+    OK(mojolearn_member_free(tf, tree));
+#ifdef MOJOLEARN_EST_BAGGINGREGRESSOR
+    /* a deviance criterion under BaggingRegressor: no target check on a bag's members */
+    const char *pk[1] = {"criterion"};
+    int64_t pkk[1] = {MOJOLEARN_VALUE_TEXT};
+    double pnn[1] = {0};
+    const char *ptt[1] = {"poisson"};
+    tree = 0;
+    OK(mojolearn_estimator_new_named(MOJOLEARN_EST_DECISIONTREEREGRESSOR, 1, pk, pkk, pnn, NULL, ptt, NULL, &tf, &tree));
+    eii[0] = tree;
+    family = -1;
+    state = 0;
+    rc = mojolearn_estimator_new_with_handles(MOJOLEARN_EST_BAGGINGREGRESSOR, 1, ek, ekk, enn, eii, NULL, NULL, NULL,
+                                              &family, &state);
+    CHECK(rc != 0, "BaggingRegressor over DecisionTreeRegressor(criterion='poisson') was not refused at construction");
+    if (rc != 0)
+        CHECK(strstr(last_error(), "a deviance criterion") != NULL, "a poisson base's words: %s", last_error());
+    else
+        OK(mojolearn_member_free(family, state));
+    OK(mojolearn_member_free(tf, tree));
+#endif
+#endif
+}
 #endif
 
 #ifdef MOJOLEARN_EST_BAGGINGREGRESSOR
@@ -280,6 +387,28 @@ static void bst_ada_cls_case(void) {
     CHECK(strstr(last_error(), "NotImplementedError: algorithm='SAMME.R' is not implemented: SAMME.R was removed from "
                  "the reference (sklearn 1.6); SAMME is the algorithm.") != NULL, "SAMME.R words: %s", last_error());
     OK(mojolearn_member_free(family, state));
+    /* audit p3-e1b: ORDER, algorithm before n_estimators (bindings/trees_meta_validate_unpack.mojo:212-222
+     * `meta_ada_validate`): SAMME.R with n_estimators=0 raises the SAMME.R words */
+    const char *ok_k[2] = {"algorithm", "n_estimators"};
+    int64_t ok_kk[2] = {MOJOLEARN_VALUE_TEXT, MOJOLEARN_VALUE_INT};
+    double ok_nn[2] = {0, 0};
+    int64_t ok_ii[2] = {0, 0};
+    const char *ok_tt[2] = {"SAMME.R", NULL};
+    OK(mojolearn_estimator_new_with_handles(MOJOLEARN_EST_ADABOOSTCLASSIFIER, 2, ok_k, ok_kk, ok_nn, ok_ii, ok_tt, NULL,
+                                            NULL, &family, &state));
+    REFUSED(bst_fit_codes_rc(family, state), "algorithm='SAMME.R' with n_estimators=0");
+    CHECK(strstr(last_error(), "algorithm='SAMME.R' is not implemented") != NULL,
+          "algorithm is checked before n_estimators: %s", last_error());
+    OK(mojolearn_member_free(family, state));
+    /* learning_rate=0.0 (xtrees/trees_boost_run.mojo:49-51 `boost_check_learning_rate`) */
+    const char *lk[1] = {"learning_rate"};
+    int64_t lkk[1] = {MOJOLEARN_VALUE_FLOAT};
+    double lnn[1] = {0.0};
+    OK(mojolearn_estimator_new_with_handles(MOJOLEARN_EST_ADABOOSTCLASSIFIER, 1, lk, lkk, lnn, NULL, NULL, NULL, NULL,
+                                            &family, &state));
+    REFUSED(bst_fit_codes_rc(family, state), "learning_rate=0.0");
+    CHECK(strstr(last_error(), "learning_rate must be > 0") != NULL, "learning_rate words: %s", last_error());
+    OK(mojolearn_member_free(family, state));
 }
 #endif
 
@@ -316,6 +445,8 @@ static void smoke_p3boost(void) {
     bst_bag_cls_case();
     bst_bag_nested_case();
     bst_refusal_cases();
+    bst_bag_settings_cases();
+    bst_bag_unserved_cases();
 #else
     printf("capi_smoke: p3boost: no BaggingClassifier in this schema (core/schema/ensemble_boost.json not generated)\n");
 #endif
