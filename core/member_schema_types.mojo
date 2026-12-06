@@ -35,6 +35,17 @@ comptime SCHEMA_VALUE_ESTIMATOR = 8
 # 'passthrough'), `keys` their n names (empty: an unnamed list), `integer` n, `nested` one description per handle
 comptime SCHEMA_VALUE_ESTIMATOR_LIST = 9
 comptime SCHEMA_VALUE_KINDS = 10
+# ---- pass 3 second wiring (lane W2-CORE; W2-CAPI decodes the wire kinds MOJOLEARN_VALUE_DATETIMES 13 / _CALLABLE 14
+# into these; they are NOT indexes of a param's kind_texts, which stay SCHEMA_VALUE_KINDS long):
+#: an int64 array of NANOSECONDS since 1970 (numpy datetime64[ns]; audit-p3-n-prophet X3): `numbers` the float64 of each
+#: element, `exact` the int64 words, `cols` its columns (0 a vector). Read only by a parameter whose times may be
+#: datetimes (`SchemaParam.datetime_word` >= 0: ProphetForecaster's changepoints); any other parameter refuses it in
+#: its ARRAY kind words (core/member_schema.mojo `_kind_phase`).
+comptime SCHEMA_VALUE_DATETIMES = 13
+#: a callable (a Python function, an R closure, a Go func; decision (s)): `text` its repr. The core accepts none: the
+#: reader refuses it in the parameter's own words for the kind the value would be in Python (a callable is no number,
+#: text or array: the param's first non-empty kind text of INT / FLOAT / TEXT, or Python's TypeError words naming it).
+comptime SCHEMA_VALUE_CALLABLE = 14
 #: The handle words of an ESTIMATOR_LIST entry that is no estimator (scikit-learn's 'drop' / 'passthrough').
 comptime SCHEMA_HANDLE_DROP = -1
 comptime SCHEMA_HANDLE_PASSTHROUGH = -2
@@ -78,6 +89,7 @@ comptime SCHEMA_STAGE_FIT_XY = 2           # fit, after X and y were admitted, b
 comptime SCHEMA_STAGE_FIT_DATA = 3         # fit, after every data check (labels, weights, finiteness)
 comptime SCHEMA_STAGE_FIT_X = 4            # fit, after X's shape admission, before the other fit-stage params (C11)
 comptime SCHEMA_STAGE_CALL = 5             # once after a successful fit; refused at the state's next non-fit call (C11)
+comptime SCHEMA_STAGE_UNFITTED_CALL = 6    # checked at construction; its refusal is the state's call refusal until its first fit replaces it (audit-p3-n-geo S-A)
 
 #: Where it lands in the NEW words.
 comptime SCHEMA_PACK_NONE = 0
@@ -222,6 +234,7 @@ comptime SCHEMA_OP_NAMES = 64
 comptime SCHEMA_SIZE_UNKNOWN = -1   # its shape names a symbol the inputs do not give (kneighbors' k, sample's s)
 comptime SCHEMA_SIZE_BASE = 0       # the base operation's method's shape (predict_log_proba: predict_proba's)
 comptime SCHEMA_SIZE_SCALAR = 1     # one number (a score query)
+comptime SCHEMA_SIZE_SQUARE = 2     # d x d, d = the member's OUTPUTS width of the method's op (get_precision; audit-new-finance 2)
 #: ABI 9's text dtype (C_LIBRARY_PASS3_SPEC.md 2.6: MOJOLEARN_DTYPE_TEXT 5): UTF-8 values, each ended by a NUL byte
 comptime SCHEMA_DTYPE_TEXT = 5
 comptime SCHEMA_ROLE_VALUES = 0            # numbers as they are
@@ -273,6 +286,9 @@ comptime SCHEMA_ATTR_FIT_COPIED = 20
 # KIND, the rest its NEW words; a list's item i at block + i * list_step), made by core/member_host_door.mojo
 # `member_host_attribute_state` and minted by the C library (mojolearn_estimator_result's int64 field)
 comptime SCHEMA_ATTR_STATE = 21
+# Python's None (audit-p3-n-rand N-1; the copulas' nine attributes): no value, nothing to copy, fitted or not; the read
+# answers `SchemaAttributeRead.none` (capi: rows 0, cols 0, MOJOLEARN_DTYPE_NONE 14)
+comptime SCHEMA_ATTR_NONE = 22
 #: SchemaAttribute.as_dtype: -1 none, MEMBER_I64 (a float64 word given as a Python int), MEMBER_I32 (a float32
 #: block's slots holding int32 words, relabelled: lane AUDIT-RSCE, HighlyVariableGenes' highly_variable_), or this (a
 #: float64 word, or a float32 0 / 1 word, given as a Python bool: one byte 0 / 1). The generator writes -2 for "as":
@@ -355,6 +371,14 @@ struct SchemaValue(Copyable, Movable):
     # a TEXTS value (C MOJOLEARN_VALUE_TEXTS): kind SCHEMA_VALUE_TEXT, `text` the items joined by "\x1f" (the joined
     # form every TEXT-list reader takes) and `texts` the items; empty for every other value
     var texts: List[String]
+    # THE LENT FORM (decision (q), capi MOJOLEARN_VALUE_LENT; lane W2-CORE): an ARRAY / INTEGERS / DATETIMES value whose
+    # `lent_count` elements of `lent_dtype` (MEMBER_F64 / MEMBER_I64) at `lent_data` the adapter keeps alive for the
+    # state's life. DECLARED, not yet TAKEN by the reader in this pass (every reading reads `numbers`): the C library
+    # decodes a lent value as a copy until the reader, the record and the members read the lent words in place (the
+    # owed design: W2-CORE's RESULT). 0 / -1 / 0: not lent
+    var lent_data: Int
+    var lent_dtype: Int
+    var lent_count: Int
 
     def __init__(out self, kind: Int, number: Float64, var text: String):
         """A value from its float64 view: an INT or BOOL takes `integer` from it (exact within 2**53; a larger
@@ -372,6 +396,9 @@ struct SchemaValue(Copyable, Movable):
         self.nested = List[SchemaNested]()
         self.exact = List[Int64]()
         self.texts = List[String]()
+        self.lent_data = 0
+        self.lent_dtype = -1
+        self.lent_count = 0
 
     def __init__(out self, kind: Int, number: Float64, integer: Int64, var text: String):
         """A value with its exact integer: an INT's `number` is set to the float64 view of `integer` here."""
@@ -386,6 +413,9 @@ struct SchemaValue(Copyable, Movable):
         self.nested = List[SchemaNested]()
         self.exact = List[Int64]()
         self.texts = List[String]()
+        self.lent_data = 0
+        self.lent_dtype = -1
+        self.lent_count = 0
 
     def __init__(out self, var numbers: List[Float64]):
         """A NUMBERS value (a tuple of numbers), owning its elements."""
@@ -400,6 +430,9 @@ struct SchemaValue(Copyable, Movable):
         self.nested = List[SchemaNested]()
         self.exact = List[Int64]()
         self.texts = List[String]()
+        self.lent_data = 0
+        self.lent_dtype = -1
+        self.lent_count = 0
 
     def __init__(out self, kind: Int, var numbers: List[Float64], cols: Int, var keys: List[String]):
         """An ARRAY (`numbers` row-major, `cols` columns, 0 a vector) or a DICT (`keys` text keys and their values
@@ -415,6 +448,9 @@ struct SchemaValue(Copyable, Movable):
         self.nested = List[SchemaNested]()
         self.exact = List[Int64]()
         self.texts = List[String]()
+        self.lent_data = 0
+        self.lent_dtype = -1
+        self.lent_count = 0
 
     def __init__(out self, kind: Int, var handles: List[Int64], var keys: List[String]):
         """An ESTIMATOR (`kind` SCHEMA_VALUE_ESTIMATOR, one handle) or an ESTIMATOR_LIST (n handles; `keys` the n
@@ -433,6 +469,9 @@ struct SchemaValue(Copyable, Movable):
         self.nested = List[SchemaNested]()
         self.exact = List[Int64]()
         self.texts = List[String]()
+        self.lent_data = 0
+        self.lent_dtype = -1
+        self.lent_count = 0
 
 
 struct SchemaParam(Copyable, Movable):
@@ -533,7 +572,11 @@ struct SchemaParam(Copyable, Movable):
     var element_min: Float64
     var element_min_inclusive: Bool
     var element_min_text: String
-    var scalar_as_list: Int    # C6: 0 no, 1 an int / float / bool is a one-element list, 2 only a float
+    var scalar_as_list: Int    # C6: 0 no, 1 an int / float / bool is a one-element list, 2 only a float, 3 only an int (a float / bool keeps its kind text; audit-p3-n-rand R1-8)
+    # ---- pass 3 second wiring (lane W2-CORE; GEN's keys, wiring-contracts.md W2-GEN B)
+    var also_stage: Int        # -1, or a second stage this param's checks also run at (audit-p3-n-geo S-A)
+    var cols_word: Int         # -1, or the word that receives an ARRAY value's columns beside its count_tail (audit-p3-n-mixbayes R1-A)
+    var datetime_word: Int     # -1, or the word set to 1 by a DATETIMES value (audit-p3-n-prophet X3: datetime changepoints)
     var dict_text_keys: Bool   # C5: dict_keys "text" (else "labels")
     var required: Bool         # C7: no default; refused at construction when not given
     var python_pending: Bool   # C8
@@ -685,6 +728,9 @@ struct SchemaParam(Copyable, Movable):
         self.element_min_inclusive = True
         self.element_min_text = String("")
         self.scalar_as_list = 0
+        self.also_stage = -1
+        self.cols_word = -1
+        self.datetime_word = -1
         self.dict_text_keys = False
         self.required = False
         self.python_pending = False
@@ -1025,6 +1071,17 @@ struct SchemaAttribute(Copyable, Movable):
     # covariances_ by covariance_type); core/member_schema_run.mojo `schema_attribute_rank` / `schema_attribute_shape`
     var rank_at: Int
     var rank_by: List[Int]
+    # ---- pass 3 second wiring (lane W2-CORE; GEN's keys, wiring-contracts.md W2-GEN B)
+    # the block's OWN dtype (F64 / I64, or U8 = TEXT values NUL-ended), not the schema's (audit-p3-n-mixbayes R1-G:
+    # mixed models' groups_ in the labels' dtype)
+    var dtype_from_block: Bool
+    # list_dtypes repeat: item i's dtype is list_dtypes[i % len] (a dict's name, value items; audit-p3-n-prophet X5)
+    var list_cycle: Bool
+    # a SCHEMA_ATTR_STATE attribute whose new states are of ANOTHER family (-1: the state's own): its item's block
+    # holds the new state's kind and NEW words, then `state_fitted` fitted blocks imported into it (audit-p3-n-surv
+    # SN-STATE: CoxPHFitter's fitters_ of a survival model)
+    var state_family: Int
+    var state_fitted: Int
 
     def __init__(out self, var name: String, source: Int, block: Int, index: Int, rank: Int, dtype: Int):
         self.name = name^
@@ -1049,6 +1106,10 @@ struct SchemaAttribute(Copyable, Movable):
         self.when_in = List[Int]()
         self.rank_at = -1
         self.rank_by = List[Int]()
+        self.dtype_from_block = False
+        self.list_cycle = False
+        self.state_family = -1
+        self.state_fitted = 0
 
 
 # TOMBSTONE (lane W1C-CORE, M-DIGEST's owed deletion): spec C45's schema digest (SCHEMA_DIGEST_*, SchemaDigestItem,

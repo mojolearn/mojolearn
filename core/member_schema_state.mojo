@@ -131,9 +131,13 @@ struct MemberSchemaRecord(Copyable, Movable, Defaultable):
     var call_scoped_ops: List[List[Int]]
     # M-MANI SN3: the aux words are lent in `call.eval_x` (the estimator's "aux_slot": "eval_x")
     var aux_eval_x: Bool
-    # audit-p3-n-split R1-7: a state that is never fitted (a splitter / a spec: role SPLITTER or SPEC) with CALL-stage
-    # params checks them at each non-fit call (there is no fit to check them after); set at construction
-    var call_stage_unfitted: Bool
+    # TOMBSTONE (lane W2-CORE, audit-p3-n-rand R1-7 = audit-p3-n-seqss SN3, which REPLACE audit-p3-n-split R1-7's
+    # per-call recheck): `call_stage_unfitted` is gone; a state with no fit checks its CALL stage ONCE at construction
+    # into `call_refusal` (core/member_host_door.mojo `_new_made`), set_params remakes the record. Recoverable at
+    # a506095879.
+    # audit-p3-n-seqss SN2: the class of the state that COPIED this specification when it was made (a ParticleFilter
+    # given this model): set_params of this specification is refused in words naming it ("" none)
+    var lent_to: String
     # audit-p3-m-xcl X3: the fit hands y to the member AS GIVEN (its fit method's input "y:batch[n,c]",
     # SCHEMA_INPUT_Y_RAW): no float32 cast, no label encoding
     var y_raw: Bool
@@ -191,7 +195,7 @@ struct MemberSchemaRecord(Copyable, Movable, Defaultable):
         self.call_scoped_texts = List[String]()
         self.call_scoped_ops = List[List[Int]]()
         self.aux_eval_x = False
-        self.call_stage_unfitted = False
+        self.lent_to = String("")
         self.y_raw = False
         self.shape_imported = False
 
