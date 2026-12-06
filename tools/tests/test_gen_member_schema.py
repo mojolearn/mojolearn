@@ -1025,10 +1025,10 @@ def test_pass3_several_outputs():
     assert not any("outputs[2]" in x for x in found)  # a data output needs no shape
     words = gen.method_words(KNEIGHBORS, dict(ABI, OP_PREDICT=4))
     assert words[3] == gen.OUTPUT_FORMS["rows"] and words[4] == ABI["F32"]
-    assert gen.output_words(KNEIGHBORS, ABI) == [("distances", 0, 0, 2, -1), ("indices", 0, 3, 2, 0)]
+    assert gen.output_words(KNEIGHBORS, ABI) == [("distances", 1, 0, 2, -1), ("indices", 1, 3, 2, 0)]
     assert gen.output_words({"outputs": [{"name": "r", "kind": "data", "dtype": "labels"},
                                          {"name": "v", "kind": "scalar", "dtype": "F64"}]}, ABI) == \
-        [("r", 2, -1, -1, -1), ("v", 1, 1, 0, -1)]
+        [("r", 2, -1, -1, -1), ("v", 0, 1, 0, -1)]
 
 
 def test_pass3_outputs_emission_and_manifest():
@@ -1037,7 +1037,7 @@ def test_pass3_outputs_emission_and_manifest():
     e["_outputs"] = {"kneighbors": gen.output_words(KNEIGHBORS, ABI)}
     lines = gen.estimator_lines(0, e, gen.Texts(), [], [])
     for want in ('    m0.output_names.append("distances")', '    m0.output_names.append("indices")',
-                 "    m0.output_kinds.append(0)", "    m0.output_dtypes.append(3)", "    m0.output_ranks.append(2)",
+                 "    m0.output_kinds.append(1)", "    m0.output_dtypes.append(3)", "    m0.output_ranks.append(2)",
                  "    m0.output_when.append(0)", "    m0.output_when.append(-1)"):
         assert want in lines, want
     m = gen.manifest_method(KNEIGHBORS)

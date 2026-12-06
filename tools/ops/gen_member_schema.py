@@ -35,10 +35,12 @@ import argparse
 import ast
 import copy
 import hashlib
+import importlib.util
 import json
 import math
 import re
 import sys
+import types
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
@@ -108,7 +110,12 @@ PACKS = {"word": "SCHEMA_PACK_WORD", "word_bits": "SCHEMA_PACK_WORD_BITS", "slot
 PACK_CODES = {"SCHEMA_PACK_NONE": 0, "SCHEMA_PACK_WORD": 1, "SCHEMA_PACK_WORD_BITS": 2, "SCHEMA_PACK_SLOT": 3,
               "SCHEMA_PACK_APPEND_SLOT": 4, "SCHEMA_PACK_WORDS": 5, "SCHEMA_PACK_SPLIT32": 6,
               "SCHEMA_PACK_WORD_AND_BITS": 7, "SCHEMA_PACK_COUNT_TAIL": 8, "SCHEMA_PACK_MATRIX_WORDS": 9,
-              "SCHEMA_PACK_AUX": 10, "SCHEMA_PACK_FIT_OPTION": 11, "SCHEMA_PACK_CALL_OPTION": 12}
+              "SCHEMA_PACK_AUX": 10, "SCHEMA_PACK_FIT_OPTION": 11, "SCHEMA_PACK_CALL_OPTION": 12,
+              # pass 3 (C_LIBRARY_PASS3_SPEC.md 4.3): a function param packs into its entry's request (descriptor
+              # layout: an int, a float or an address word; the words layout packs SCHEMA_PACK_WORD)
+              "SCHEMA_PACK_INT": 13, "SCHEMA_PACK_FLOAT": 14, "SCHEMA_PACK_ADDRESS": 15}
+#: pass 3: the function packs (tools/ops/gen_function_schema.py; never an estimator param's)
+FUNCTION_PACKS = {"int": "SCHEMA_PACK_INT", "float": "SCHEMA_PACK_FLOAT", "address": "SCHEMA_PACK_ADDRESS"}
 COND_CODES = {"SCHEMA_COND_IN": 0, "SCHEMA_COND_NOT_IN": 1, "SCHEMA_COND_CODES": 2, "SCHEMA_COND_NOT_CODES": 3,
               "SCHEMA_COND_TRUTHY": 4, "SCHEMA_COND_FALSY": 5, "SCHEMA_COND_NONE": 6, "SCHEMA_COND_NOT_NONE": 7,
               "SCHEMA_COND_DIFFERS": 8, "SCHEMA_COND_EQUALS": 9, "SCHEMA_COND_NOT_EQUALS": 10,
@@ -131,7 +138,7 @@ INPUT_BITS = {"X": 1, "y": 2, "codes": 4, "sample_weight": 8, "labels": 16, "cla
               "sparse": 2048}
 #: pass 3 (2.6 "several outputs"): a method's named outputs, each an array whose shape follows from the inputs, one
 #: scalar, or data-sized (kept by the core in a RESULT handle and read by name)
-OUTPUT_KINDS = {"array": 0, "scalar": 1, "data": 2}
+OUTPUT_KINDS = {"scalar": 0, "array": 1, "data": 2}  # the order of spec 4.2 `mojolearn_function_output` "kind"
 METHOD_OUTPUT_KEYS = {"name", "kind", "dtype", "shape", "role", "when_keyword", "doc"}
 OUTPUT_DTYPES = ("F32", "F64", "I32", "I64", "labels")
 OUTPUT_FORMS = {"self": 0, "rows": 1, "scalar": 2}
@@ -753,12 +760,20 @@ def check_range(r, where, e, allowed):
         check_text(r.get("text"), where + " text", e, allowed)
 
 
-def check_pack_object(pack, where, method):
-    """One pack object {kind: index} (spec 0.8). Returns (kind, index) or None."""
+def check_pack_object(pack, where, method, kinds=None):
+    """One pack object {kind: index} (spec 0.8). Returns (kind, index) or None. `kinds`: a function param's pack
+    kinds (pass 3, C_LIBRARY_PASS3_SPEC.md 4.3: its entry layout's), which replace the estimator's."""
     if not isinstance(pack, dict) or len(pack) != 1:
         problem(where, "pack %r is one {kind: index} object" % (pack,))
         return None
     kind, index = next(iter(pack.items()))
+    if kinds is not None:
+        if kind not in kinds:
+            problem(where, "a function param of this entry layout packs %s, not %r" % (" / ".join(kinds), kind))
+            return None
+        if not _is_int(index) or index < 0:
+            problem(where, "pack %s takes a word index" % kind)
+        return kind, index
     if kind == "option":
         if not method:
             problem(where, "pack \"option\" is a method keyword's (a constructor param packs \"fit_option\")")
@@ -884,9 +899,9 @@ def check_param(e, p, j, where, ctx):
     if isinstance(pack, list):
         if len(pack) != 2 or not all(isinstance(x, dict) and set(x) == {"split32"} for x in pack):
             problem(where, "\"pack\" is a list only of two split32 packs (the CNN seed, spec 0.8)")
-        packs = [check_pack_object(x, where + " pack", ctx["method"]) for x in pack]
+        packs = [check_pack_object(x, where + " pack", ctx["method"], ctx.get("pack_kinds")) for x in pack]
     elif pack is not None:
-        packs = [check_pack_object(pack, where + " pack", ctx["method"])]
+        packs = [check_pack_object(pack, where + " pack", ctx["method"], ctx.get("pack_kinds"))]
     kinds = [x[0] for x in packs if x]
     if "slot" in kinds and "slots" not in e:
         problem(where, "a slot pack needs the estimator's slots")
@@ -1795,6 +1810,27 @@ def manifest_constants(constants):
     return out
 
 
+_FUNCTION_SCHEMA = []
+
+
+def function_schema_module():
+    """tools/ops/gen_function_schema.py (pass 3: the function schemas), imported once beside this file."""
+    if not _FUNCTION_SCHEMA:
+        spec = importlib.util.spec_from_file_location("gen_function_schema",
+                                                      Path(__file__).resolve().parent / "gen_function_schema.py")
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        _FUNCTION_SCHEMA.append(module)
+    return _FUNCTION_SCHEMA[0]
+
+
+def module_view():
+    """This module's names as one object (gen_function_schema.py `load_functions(gen, ...)` checks with this module's
+    grammar and collects into this module's `_PROBLEMS`), whether it runs as __main__, is imported, or was loaded by
+    a test from its file."""
+    return types.SimpleNamespace(**globals())
+
+
 def load():
     """Every file and estimator, every rule-zero problem collected; raises SchemaError listing them all."""
     estimators, _functions, _constants, digest = load_all()
@@ -1835,7 +1871,7 @@ def load_all():
     for e in estimators:
         check_estimator(e, e.pop("_file_doc", {"devices": e.get("_devices", [])}))
         e["_routed"] = e.get("_family") in routed
-    functions = []
+    functions = function_schema_module().load_functions(module_view(), estimators, abi)
     check_estimator_refs(estimators, functions)
     constants = load_constants()
     if not _PROBLEMS:
@@ -2436,7 +2472,7 @@ def mojo_param(lines, p, v, e, j, texts, target, hooks):
         if n == 1:  # the second split32 target (the CNN layout seed)
             lines.append("    %s.packs2.append(%d)" % (v, index))
             continue
-        lines.append("    %s.pack = %s" % (v, PACKS["word" if kind == "option" else kind]))
+        lines.append("    %s.pack = %s" % (v, PACKS.get("word" if kind == "option" else kind) or FUNCTION_PACKS[kind]))
         if kind == "word_and_bits":
             lines.append("    %s.index = %d" % (v, index[0]))
             lines.append("    %s.index2 = %d" % (v, index[1]))
