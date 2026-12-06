@@ -94,6 +94,10 @@ from x_metrics.descriptor_device import metrics_program_device_v1
 # ---- the rows files' imports (W1 / W2 add one line per core/function_rows_<lane>.mojo)
 # lane FORMATS (wired by P3-W1-AUDIT, p3-formats-RESULT.md SHARED NEED 3): `supported_formats`' table
 from core.function_rows_formats import fn_formats_route_serves, fn_formats_route, FN_FORMATS_ROUTE_TABLES
+# lane F9 (wired by W1C-CAPI, p3-f9-RESULT.md WIRING LINES): the runtime and tsa stationarity tables
+from core.function_rows_f9 import fn_f9_route_serves, fn_f9_route, FN_F9_ROUTE_TABLES
+# lane M-GBDT (wired by W1C-CAPI, audit-p3-m-gbdt-RESULT.md WIRING LINES): catboost_auto_learning_rate's table
+from core.function_rows_p3gbdt import fn_p3gbdt_route_serves, fn_p3gbdt_route, FN_P3GBDT_ROUTE_TABLES
 
 #: The tables this file routes itself (the refusal's words name them with every rows file's).
 comptime FUNCTION_ROUTE_OWN_TABLES = "mojolearn.metrics.regression.v1, mojolearn.metrics.classification.v1, mojolearn.metrics.clustering.v1, mojolearn.metrics.curves.v1, mojolearn.metrics.ranking.v1"
@@ -163,9 +167,13 @@ def _rows_route(table: String) raises -> FunctionRoute:
     #         return fn_<lane>_route(table)
     if fn_formats_route_serves(table):
         return fn_formats_route(table)
+    if fn_f9_route_serves(table):
+        return fn_f9_route(table)
+    if fn_p3gbdt_route_serves(table):
+        return fn_p3gbdt_route(table)
     return FunctionRoute.refused("NotImplementedError: mojolearn core: the function entry table '" + table
         + "' has no route in this library (" + member_route_column_name() + "); routed: " + FUNCTION_ROUTE_OWN_TABLES
-        + ", " + FN_FORMATS_ROUTE_TABLES)
+        + ", " + FN_FORMATS_ROUTE_TABLES + ", " + FN_F9_ROUTE_TABLES + ", " + FN_P3GBDT_ROUTE_TABLES)
 
 
 def _column_refusal(layout: FunctionLayout) -> String:
