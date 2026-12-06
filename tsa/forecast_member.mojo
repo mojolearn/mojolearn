@@ -58,6 +58,13 @@ observations and `x` (series * observations) x n_exog BORROWED in place
 (`_fit_major`); the fitted blocks are the state's, which the door publishes
 as views (params_, x_, x0_).
 
+THE LIFETIME RULE (lane fam2-g): the kind answers MEMBER_BORROWS_FIT, since a
+series-major FIT borrows `y` (and `x`); EXPORT with MEMBER_EXPORT_OWN copies
+every block the state still borrows into words it owns, once (a caller that
+does not pin the fit's buffers, the C library and the Mojo API through
+core/member_host_door.mojo, asks it right after FIT; the Python door pins its
+arrays and never asks). A state that borrows nothing copies nothing.
+
 RESIDENT STATE: on a route with the resident operations (a GPU image), the
 first PREDICT of a fitted state uploads it once (`arima_resident_prepare_run`)
 and every predict queries it, as the estimator's own predict record does;
@@ -78,6 +85,7 @@ from core.member_abi import (
     MEMBER_CAN_FIT, MEMBER_CAN_PREDICT, MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT, MEMBER_CAN_MULTI_OUTPUT,
     MEMBER_CAN_FORECAST, MEMBER_SERIES_MAJOR, MEMBER_PREDICT_SPAN, MEMBER_HOME_HOST,
     MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE,
+    MEMBER_BORROWS_FIT, MEMBER_EXPORT_OWN,
     member_publish, member_call_from_spans, member_unsupported,
 )
 from core.member_families import MEMBER_FAMILY_FORECAST
@@ -583,11 +591,37 @@ def _predict(slot: _SlotP, call: _CallP) raises:
     _ = staged^
 
 
+def _borrowed_copy(address: Int, count: Int) -> List[Float32]:
+    var words = List[Float32](length=count, fill=0.0)
+    if count:
+        unsafe_memcpy(dest=words.unsafe_ptr(), src=_F32P(unsafe_from_address=address), count=count)
+    return words^
+
+
+def _own_borrowed(slot: _SlotP):
+    """THE LIFETIME RULE (MEMBER_EXPORT_OWN, module note): every block this state borrows (the series, the
+    regressors, params_) copied into words it owns, once; then the state reads no caller buffer. Owned blocks are
+    frozen (they cannot change under a resident copy); the resident copy, made from the same values, stays."""
+    if slot[].series_at != 0:
+        slot[].series = _borrowed_copy(slot[].series_at, slot[].series_count)
+        slot[].series_at = 0
+    if slot[].exog_at != 0:
+        slot[].exog = _borrowed_copy(slot[].exog_at, slot[].exog_count)
+        slot[].exog_at = 0
+    if slot[].params_at != 0:
+        slot[].params = _borrowed_copy(slot[].params_at, slot[].params_count)
+        slot[].params_at = 0
+    slot[].frozen = True
+
+
 def _export(slot: _SlotP, call: _CallP) raises:
     """A view of one fitted block, valid until this state's next fit,
-    import or free."""
+    import or free. With MEMBER_EXPORT_OWN alone: THE LIFETIME RULE (`_own_borrowed`)."""
     if not slot[].fitted:
         raise Error("NotFittedError: this ARIMA member is not fitted yet")
+    if (call[].flags & MEMBER_EXPORT_OWN) != 0:
+        _own_borrowed(slot)
+        return
     var block = call[].block
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
         if block < 0 or block > 8:
@@ -718,8 +752,9 @@ def _import(slot: _SlotP, call: _CallP) raises:
 
 
 def _capabilities() -> Int:
+    # MEMBER_BORROWS_FIT: a series-major FIT borrows y and x (THE LIFETIME RULE, module note).
     return (MEMBER_CAN_FIT | MEMBER_CAN_PREDICT | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT | MEMBER_CAN_MULTI_OUTPUT
-        | MEMBER_CAN_FORECAST)
+        | MEMBER_CAN_FORECAST | MEMBER_BORROWS_FIT)
 
 
 def _new(call: _CallP) raises:

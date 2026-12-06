@@ -11,6 +11,7 @@
       "python": "bindings/mojolearn/_cnn_classifier.py",
       "doc": "A small convolutional image classifier with the scikit-learn interface.",
       "signature": ["input_shape", "conv_channels", "kernel_size", "pool_size", "learning_rate", "momentum", "weight_decay", "batch_size", "max_iter", "shuffle", "random_state", "numeric_mode", "optimizer", "dampening", "nesterov", "betas", "eps", "device"],
+      "fit_flag": "core/member_abi.mojo MEMBER_FIT_CHECKPOINT",
       "words": 24,
       "fixed": {"0": 0.0},
       "params": [

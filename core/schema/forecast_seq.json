@@ -11,6 +11,7 @@
       "python": "bindings/mojolearn/_x_sequence_theta.py",
       "doc": "Automatic theta model selection.",
       "signature": ["season_length", "decomposition_type", "model", "initial_smoothed", "alpha", "theta", "numeric_mode", "device"],
+      "fit_flag": "core/member_abi.mojo MEMBER_SERIES_MAJOR",
       "words": 8,
       "fixed": {"0": 0.0, "2": -1.0},
       "params": [
@@ -40,6 +41,7 @@
       "python": "bindings/mojolearn/_x_sequence_theta.py",
       "doc": "The standard theta model (STM).",
       "signature": ["season_length", "decomposition_type", "model", "initial_smoothed", "alpha", "theta", "numeric_mode", "device"],
+      "fit_flag": "core/member_abi.mojo MEMBER_SERIES_MAJOR",
       "words": 8,
       "fixed": {"0": 0.0, "2": 0.0},
       "params": [
@@ -69,6 +71,7 @@
       "python": "bindings/mojolearn/_x_sequence_theta.py",
       "doc": "The optimized theta model (OTM).",
       "signature": ["season_length", "decomposition_type", "model", "initial_smoothed", "alpha", "theta", "numeric_mode", "device"],
+      "fit_flag": "core/member_abi.mojo MEMBER_SERIES_MAJOR",
       "words": 8,
       "fixed": {"0": 0.0, "2": 1.0},
       "params": [
@@ -98,6 +101,7 @@
       "python": "bindings/mojolearn/_x_sequence_theta.py",
       "doc": "The dynamic standard theta model (DSTM).",
       "signature": ["season_length", "decomposition_type", "model", "initial_smoothed", "alpha", "theta", "numeric_mode", "device"],
+      "fit_flag": "core/member_abi.mojo MEMBER_SERIES_MAJOR",
       "words": 8,
       "fixed": {"0": 0.0, "2": 2.0},
       "params": [
@@ -127,6 +131,7 @@
       "python": "bindings/mojolearn/_x_sequence_theta.py",
       "doc": "The dynamic optimized theta model (DOTM).",
       "signature": ["season_length", "decomposition_type", "model", "initial_smoothed", "alpha", "theta", "numeric_mode", "device"],
+      "fit_flag": "core/member_abi.mojo MEMBER_SERIES_MAJOR",
       "words": 8,
       "fixed": {"0": 0.0, "2": 3.0},
       "params": [
@@ -155,6 +160,7 @@
       "python": "bindings/mojolearn/_x_sequence_ets.py",
       "doc": "Exponential smoothing (ETS) with a fixed model.",
       "signature": ["season_length", "model", "damped", "alpha", "beta", "phi", "gamma", "numeric_mode", "device"],
+      "fit_flag": "core/member_abi.mojo MEMBER_SERIES_MAJOR",
       "words": 14,
       "fixed": {"0": 1.0},
       "params": [
@@ -184,6 +190,7 @@
       "python": "bindings/mojolearn/_x_sequence_ets.py",
       "doc": "Holt's damped additive trend model, ETS(A,Ad,N).",
       "signature": ["season_length", "error", "alpha", "beta", "phi", "numeric_mode", "device"],
+      "fit_flag": "core/member_abi.mojo MEMBER_SERIES_MAJOR",
       "words": 14,
       "fixed": {"0": 1.0, "3": 1.0, "4": 0.0, "5": 1.0},
       "params": [
