@@ -10,7 +10,7 @@
 
 #define MOJOLEARN_ESTIMATOR_COUNT 160
 /* the schema hash (mojolearn_core_schema_hash() of a library built from the same schema) */
-#define MOJOLEARN_SCHEMA_HASH 231369801489402573LL
+#define MOJOLEARN_SCHEMA_HASH 478723978998431777LL
 
 /* the fit notices of a state (core/member_notices.mojo): the codes of MOJOLEARN_BLOCK_NOTICES' triples
  * [code, a, b]; mojolearn_estimator_notice gives each warning's category and text (core/member_notice_text
@@ -2108,7 +2108,7 @@
  *   copy                       ignored                fit       default true
  *   device                     device                 construct default null
  * PLSRegression methods:
- *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], y:F32[n,t]) -> self
+ *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], y:F32[n,t]?) -> self
  *   predict            MOJOLEARN_OP_PREDICT (X:F32[n,d]) -> F32[n,t]
  *   transform          MOJOLEARN_OP_TRANSFORM (X:F32[n,d]) -> F32[n,c]
  *   inverse_transform  MOJOLEARN_OP_INVERSE_TRANSFORM (X:F32[n,c]) -> F32[n,d]
@@ -2577,9 +2577,9 @@
 /* RegressOut parameters:
  *   device                     device                 fit       default null
  * RegressOut methods:
- *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], y:F32[n,c]) -> self
+ *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], y:F32[n,c]?) -> self
  *   transform          MOJOLEARN_OP_TRANSFORM (X:F32[n,d], y:F32[n,c]) -> F32[n,d]
- *   fit_transform      MOJOLEARN_OP_FIT fit_output TRANSFORM (X:F32[n,d], y:F32[n,c]) -> F32[n,d]
+ *   fit_transform      MOJOLEARN_OP_FIT fit_output TRANSFORM (X:F32[n,d], y:F32[n,c]?) -> F32[n,d]
  * RegressOut attributes:
  *   n_features_in_         mojolearn_member_shape features scalar I64
  *   n_covariates_          MOJOLEARN_BLOCK_SCALARS scalar F64
@@ -2796,9 +2796,9 @@
  *   score_func                 enum                   fit_xy    default "f_classif"
  *   k                          union                  fit_xy    default 10
  * SelectKBest methods:
- *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], y:F32[n]) -> self
+ *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], y:F32[n]?) -> self
  *   transform          MOJOLEARN_OP_TRANSFORM (X:F32[n,d]) -> F32[n,k]
- *   fit_transform      MOJOLEARN_OP_FIT fit_output TRANSFORM (X:F32[n,d], y:F32[n]) -> F32[n,k]
+ *   fit_transform      MOJOLEARN_OP_FIT fit_output TRANSFORM (X:F32[n,d], y:F32[n]?) -> F32[n,k]
  * SelectKBest attributes:
  *   n_features_in_         mojolearn_member_shape features scalar I64
  *   scores_                MOJOLEARN_BLOCK_FAMILY [d] F32
@@ -2838,8 +2838,8 @@
  *   learning_rate              number                 fit_data  default 0.001
  *   predict_chunk              number                 call      default 4096
  * LSTMRegressor methods:
- *   fit                MOJOLEARN_OP_FIT (X:F32[n,t,f], y:F32[n,o]) -> self
- *   partial_fit        MOJOLEARN_OP_PARTIAL_FIT (X:F32[n,t,f], y:F32[n,o]) -> self
+ *   fit                MOJOLEARN_OP_FIT (X:F32[n,t,f], y:F32[n,o]?) -> self
+ *   partial_fit        MOJOLEARN_OP_PARTIAL_FIT (X:F32[n,t,f], y:F32[n,o]?) -> self
  *   predict            MOJOLEARN_OP_PREDICT (X:F32[n,t,f]) -> F32[n,o]
  *   score              MOJOLEARN_OP_SCORE (X:F32[n,t,f], y:F32[n,o], sample_weight:F32[n]?) -> F64
  * LSTMRegressor attributes:
@@ -2886,8 +2886,8 @@
  *   learning_rate              number                 fit_data  default 0.001
  *   predict_chunk              number                 call      default 4096
  * LSTMClassifier methods:
- *   fit                MOJOLEARN_OP_FIT (X:F32[n,t,f], y:labels[n]) -> self
- *   partial_fit        MOJOLEARN_OP_PARTIAL_FIT (X:F32[n,t,f], y:labels[n]) -> self (not served yet)
+ *   fit                MOJOLEARN_OP_FIT (X:F32[n,t,f], y:labels[n]?) -> self
+ *   partial_fit        MOJOLEARN_OP_PARTIAL_FIT (X:F32[n,t,f], y:labels[n]?) -> self (not served yet)
  *   predict            MOJOLEARN_OP_PREDICT (X:F32[n,t,f]) -> I32[n]
  *   predict_proba      MOJOLEARN_OP_PREDICT_PROBA (X:F32[n,t,f]) -> F32[n,c]
  *   score              MOJOLEARN_OP_SCORE (X:F32[n,t,f], y:labels[n], sample_weight:F32[n]?) -> F64
@@ -2936,8 +2936,8 @@
  *   learning_rate              number                 fit_data  default 0.001
  *   predict_chunk              number                 call      default 4096
  * GRURegressor methods:
- *   fit                MOJOLEARN_OP_FIT (X:F32[n,t,f], y:F32[n,o]) -> self
- *   partial_fit        MOJOLEARN_OP_PARTIAL_FIT (X:F32[n,t,f], y:F32[n,o]) -> self
+ *   fit                MOJOLEARN_OP_FIT (X:F32[n,t,f], y:F32[n,o]?) -> self
+ *   partial_fit        MOJOLEARN_OP_PARTIAL_FIT (X:F32[n,t,f], y:F32[n,o]?) -> self
  *   predict            MOJOLEARN_OP_PREDICT (X:F32[n,t,f]) -> F32[n,o]
  *   score              MOJOLEARN_OP_SCORE (X:F32[n,t,f], y:F32[n,o], sample_weight:F32[n]?) -> F64
  * GRURegressor attributes:
@@ -2984,8 +2984,8 @@
  *   learning_rate              number                 fit_data  default 0.001
  *   predict_chunk              number                 call      default 4096
  * GRUClassifier methods:
- *   fit                MOJOLEARN_OP_FIT (X:F32[n,t,f], y:labels[n]) -> self
- *   partial_fit        MOJOLEARN_OP_PARTIAL_FIT (X:F32[n,t,f], y:labels[n]) -> self (not served yet)
+ *   fit                MOJOLEARN_OP_FIT (X:F32[n,t,f], y:labels[n]?) -> self
+ *   partial_fit        MOJOLEARN_OP_PARTIAL_FIT (X:F32[n,t,f], y:labels[n]?) -> self (not served yet)
  *   predict            MOJOLEARN_OP_PREDICT (X:F32[n,t,f]) -> I32[n]
  *   predict_proba      MOJOLEARN_OP_PREDICT_PROBA (X:F32[n,t,f]) -> F32[n,c]
  *   score              MOJOLEARN_OP_SCORE (X:F32[n,t,f], y:labels[n], sample_weight:F32[n]?) -> F64
@@ -3034,8 +3034,8 @@
  *   learning_rate              number                 fit_data  default 0.001
  *   predict_chunk              number                 call      default 4096
  * RNNRegressor methods:
- *   fit                MOJOLEARN_OP_FIT (X:F32[n,t,f], y:F32[n,o]) -> self
- *   partial_fit        MOJOLEARN_OP_PARTIAL_FIT (X:F32[n,t,f], y:F32[n,o]) -> self
+ *   fit                MOJOLEARN_OP_FIT (X:F32[n,t,f], y:F32[n,o]?) -> self
+ *   partial_fit        MOJOLEARN_OP_PARTIAL_FIT (X:F32[n,t,f], y:F32[n,o]?) -> self
  *   predict            MOJOLEARN_OP_PREDICT (X:F32[n,t,f]) -> F32[n,o]
  *   score              MOJOLEARN_OP_SCORE (X:F32[n,t,f], y:F32[n,o], sample_weight:F32[n]?) -> F64
  * RNNRegressor attributes:
@@ -3082,8 +3082,8 @@
  *   learning_rate              number                 fit_data  default 0.001
  *   predict_chunk              number                 call      default 4096
  * RNNClassifier methods:
- *   fit                MOJOLEARN_OP_FIT (X:F32[n,t,f], y:labels[n]) -> self
- *   partial_fit        MOJOLEARN_OP_PARTIAL_FIT (X:F32[n,t,f], y:labels[n]) -> self (not served yet)
+ *   fit                MOJOLEARN_OP_FIT (X:F32[n,t,f], y:labels[n]?) -> self
+ *   partial_fit        MOJOLEARN_OP_PARTIAL_FIT (X:F32[n,t,f], y:labels[n]?) -> self (not served yet)
  *   predict            MOJOLEARN_OP_PREDICT (X:F32[n,t,f]) -> I32[n]
  *   predict_proba      MOJOLEARN_OP_PREDICT_PROBA (X:F32[n,t,f]) -> F32[n,c]
  *   score              MOJOLEARN_OP_SCORE (X:F32[n,t,f], y:labels[n], sample_weight:F32[n]?) -> F64

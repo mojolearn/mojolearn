@@ -69,17 +69,49 @@ pub struct Case {
     pub mode: Option<ModeCase>,
 }
 
-/// One function's generic case.
+/// An array of a function case: its key, dtype word (F32 / F64 / I32 / I64), rows, cols (0: a vector) and elements.
+#[derive(Debug)]
+pub struct FnArray {
+    pub key: &'static str,
+    pub dtype: &'static str,
+    pub rows: usize,
+    pub cols: usize,
+    pub data: &'static [f64],
+}
+
+/// An expected output: its name, values and tolerance (0: the same bits).
+#[derive(Debug)]
+pub struct FnExpect {
+    pub name: &'static str,
+    pub values: &'static [f64],
+    pub tolerance: f64,
+}
+
+/// One inline case of a function: its values and arrays, then its expectations or its exact refusal text.
+#[derive(Debug)]
+pub struct FnCase {
+    pub source: &'static str,
+    pub values: &'static [(&'static str, CaseValue)],
+    pub arrays: &'static [FnArray],
+    pub expect: &'static [FnExpect],
+    pub refusal: Option<&'static str>,
+}
+
+/// One function's generic case: the unknown keyword, the schema's refusal, its inline cases (none: owes_case), and
+/// whether the same call twice gives the same outputs.
 #[derive(Debug)]
 pub struct FunctionCase {
     pub path: &'static str,
     pub skip: Option<&'static str>,
     pub unknown_keyword: &'static str,
     pub required_arrays: usize,
-    pub owes_fixture: bool,
+    pub owes_case: bool,
+    pub refusal: Option<Refusal>,
+    pub twice: bool,
+    pub cases: &'static [FnCase],
 }
 
-pub const SCHEMA_HASH: i64 = 231369801489402573;
+pub const SCHEMA_HASH: i64 = 478723978998431777;
 
 pub static FIXTURES: &[Fixture] = &[
     Fixture {
