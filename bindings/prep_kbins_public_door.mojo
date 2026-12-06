@@ -40,7 +40,7 @@ from bindings.py_scalars import builtin_types
 from bindings.member_owner_unpack import MemberOwner
 from bindings.member_held_owner_unpack import member_held_type_ready
 from bindings.member_held_view_door import (
-    member_held_object_keep, member_held_view_identify, member_held_object_view, member_held_key,
+    member_held_object_keep, member_held_view_identify, member_held_object_view_head, member_held_key,
     member_held_route_plan,
 )
 from bindings.member_view_array_pack import member_view_array
@@ -258,7 +258,7 @@ def kbins_public_transform(model: PythonObject, values: PythonObject, run: Pytho
     var encode = fields["encode"]
     var onehot = not (enc_is_str(encode) and String(encode) == "ordinal")
     var words: List[Float64] = [Float64(x.cols), Float64(stride)]
-    var held = member_held_object_view(model, entries, run, keys, words)
+    var held = member_held_object_view_head(model, entries, run, keys, words, PREP_KBINS_HEADER)
     _ = edges_field
     _ = counts_field
     var plan = MemberPlan()
@@ -357,7 +357,7 @@ def kbins_public_inverse(model: PythonObject, values: PythonObject, run: PythonO
     member_held_key(keys, edges_field, held_field_address(edges_field))
     member_held_key(keys, counts_field, held_field_address(counts_field))
     var words: List[Float64] = [Float64(features), Float64(stride)]
-    var held = member_held_object_view(model, entries, run, keys, words)
+    var held = member_held_object_view_head(model, entries, run, keys, words, PREP_KBINS_HEADER)
     _ = edges_field
     _ = counts_field
     var plan = MemberPlan()

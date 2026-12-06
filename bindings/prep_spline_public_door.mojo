@@ -45,7 +45,7 @@ from bindings.py_scalars import builtin_types
 from bindings.member_owner_unpack import MemberOwner
 from bindings.member_held_owner_unpack import member_held_type_ready
 from bindings.member_held_view_door import (
-    member_held_object_keep, member_held_view_identify, member_held_object_view, member_held_key,
+    member_held_object_keep, member_held_view_identify, member_held_object_view_head, member_held_key,
     member_held_route_plan,
 )
 from bindings.member_view_array_pack import member_view_array
@@ -311,7 +311,7 @@ def spline_public_transform(model: PythonObject, values: PythonObject, run: Pyth
     var keys = List[Int](capacity=2)
     member_held_key(keys, knots_field, knots_address)
     var words: List[Float64] = [Float64(x.cols), Float64(nk), Float64(k), Float64(features)]
-    var held = member_held_object_view(model, entries, run, keys, words)
+    var held = member_held_object_view_head(model, entries, run, keys, words, 0)  # params rebuilt below
     _ = knots_field
     var plan = MemberPlan()
     swap(plan, held.plan)  # moved out of the view: no second copy (SHR-B)
