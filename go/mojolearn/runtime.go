@@ -1139,6 +1139,9 @@ func (m *Model) EstimatorName() string {
 	if m == nil {
 		return ""
 	}
+	// under m.mu: WithEstimatorName may name the model from another goroutine
+	m.mu.Lock()
+	defer m.mu.Unlock()
 	return m.name
 }
 
@@ -1696,13 +1699,14 @@ func (m *Model) callResult(md *methodInfo, x, y Array, opts []CallOption) (Outpu
 	if m == nil {
 		return nil, nilModel()
 	}
-	op, err := md.callOp(m.name)
-	if err != nil {
-		return nil, err
-	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if err := m.live(); err != nil {
+		return nil, err
+	}
+	// m.name is read under m.mu (WithEstimatorName writes it there); callOp takes no model lock
+	op, err := md.callOp(m.name)
+	if err != nil {
 		return nil, err
 	}
 	xv, err := viewOf(x)
@@ -1869,6 +1873,12 @@ func attributeAs[T Number](m *Model, name string) (*Matrix[T], error) {
 	if err := m.live(); err != nil {
 		return nil, err
 	}
+	return attributeAsLocked[T](m, name)
+}
+
+// attributeAsLocked is attributeAs with m.mu held by the caller (attributeTensor reads the words and the shape under
+// one hold, so a refit between the two cannot pair one fit's words with another's shape).
+func attributeAsLocked[T Number](m *Model, name string) (*Matrix[T], error) {
 	cn := C.CString(name)
 	defer C.free(unsafe.Pointer(cn))
 	state := C.int64_t(m.state.Load())
@@ -2203,13 +2213,13 @@ func attributeTensor[T Number](m *Model, name string) (*Tensor[T], error) {
 	if m == nil {
 		return nil, nilModel()
 	}
-	flat, err := attributeAs[T](m, name)
-	if err != nil {
-		return nil, err
-	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if err := m.live(); err != nil {
+		return nil, err
+	}
+	flat, err := attributeAsLocked[T](m, name)
+	if err != nil {
 		return nil, err
 	}
 	shape, err := m.attributeShape(name)
@@ -2276,6 +2286,9 @@ func (m *Model) Estimators(name string) ([]*Model, error) {
 // WithEstimatorName names the class of a model Estimators returned (the core names its family only), so its
 // attributes can be read by name; it returns the model.
 func (m *Model) WithEstimatorName(name string) *Model {
+	if m == nil {
+		return nil
+	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if m.cname != nil {
