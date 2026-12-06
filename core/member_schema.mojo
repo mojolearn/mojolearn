@@ -1201,7 +1201,14 @@ def _value_phase(e: SchemaEstimator, j: Int, value: SchemaValue, finals: List[Sc
     elif p.reads == SCHEMA_ARRAY:
         if value.kind == SCHEMA_VALUE_NONE:
             if p.pack == SCHEMA_PACK_MATRIX_WORDS:
+                # an absent matrix that IS read: its whole header, given 0, rows 0, cols 0, as the Python door packs it
+                # (bindings/member_kmeans_boundary_door.mojo:174-178 `_start_words`); the member then refuses the
+                # absent array at FIT in the door's words (core/kmeans_member.mojo `_start_check`). Lane AUDIT-WIRE:
+                # one word was written, which KMeans' NEW refused by its word count. An UNREAD one packs nothing
+                # (`_param`, read_when false).
                 _put_at(sink, p.index, 0.0)
+                _put_at(sink, p.index + 1, 0.0)
+                _put_at(sink, p.index + 2, 0.0)
         else:
             refused = validate and _rows_checks(e, p, value, finals, at, validate)
             if not refused:
@@ -1416,6 +1423,13 @@ def _param(e: SchemaEstimator, j: Int, value: SchemaValue, finals: List[SchemaVa
         if phase == _PHASE_TRUNC:
             return False
         # the default is packed and nothing is examined (read_when false)
+        ref q = e.params[j]
+        if q.reads == SCHEMA_ARRAY and q.pack == SCHEMA_PACK_MATRIX_WORDS and q.default_value.kind == SCHEMA_VALUE_NONE:
+            # an unread absent matrix packs NO words (lane AUDIT-WIRE): the member's word count has no header for a
+            # matrix its settings do not read, as the Python door packs none (bindings/member_kmeans_boundary_door.mojo
+            # :114-115: KMeans' init_centroids only with init='array'); one word here made a default KMeans' NEW
+            # refuse "takes 8 parameter words, got 9" (orchestrator's C run, lane/fam1-integ f049f32821)
+            return False
         return _value_phase(e, j, e.params[j].default_value, finals, at, sink, False, c_path, _PHASE_ALL)
     return _value_phase(e, j, kind_read.value, finals, at, sink, validate, c_path, phase)
 
