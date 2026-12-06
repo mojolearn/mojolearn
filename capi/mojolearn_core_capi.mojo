@@ -798,6 +798,9 @@ def _copy_name(text: String, buf: Int, cap: Int, what: String) raises:
 
 
 def _estimator_index(name: Int) raises -> Int:
+    if name == 0:
+        # the NULL rules (lane P3-W1B): a NULL name is refused as NULL, not looked up as ''
+        raise Error("ValueError: mojolearn core C API: the estimator name is NULL")
     var text = _c_text(name)
     var index = schema_find(text)
     if index < 0:
@@ -1799,6 +1802,9 @@ def mojolearn_function_call(function: Int, n: Int, keys: Int, kinds: Int, number
     if n_arrays > 0 and (array_keys == 0 or arrays == 0):
         return _arguments("mojolearn_function_call: array_keys and arrays must hold n_arrays = " + String(n_arrays)
             + " entries")
+    if n_values < 0 or (n_values > 0 and values == 0):
+        # the NULL rules (lane P3-W1B): values may be NULL only when n_values is 0
+        return _arguments("mojolearn_function_call: values must hold n_values = " + String(n_values) + " doubles")
     if n_dst > 0 and dsts == 0:
         return _arguments("mojolearn_function_call: dsts must hold n_dst = " + String(n_dst) + " entries")
     try:
@@ -1877,9 +1883,10 @@ def mojolearn_result_name(result: Int, index: Int, buf: Int, cap: Int, length: I
         if index < 0 or index >= len(kept[].arrays):
             return _arguments("mojolearn_result_name: index " + String(index) + " is not in 0 .. "
                 + String(len(kept[].arrays) - 1))
-        _copy_name(kept[].arrays[index].name, buf, cap, "the field name")
+        # the text buffer protocol (lane P3-W1B): *length first, so a refused buffer still answers the length
         if length != 0:
             _put(length, kept[].arrays[index].name.byte_length())
+        _copy_name(kept[].arrays[index].name, buf, cap, "the field name")
         return CAPI_OK
     except error:
         return _refused(String(error))

@@ -40,6 +40,7 @@ from core.member_schema_types import (
     SCHEMA_ATTR_SHAPE, SCHEMA_ATTR_BLOCK_LEAD, SCHEMA_ATTR_LABELS, SCHEMA_ATTR_COLUMN, SCHEMA_ATTR_STRIDE,
     SCHEMA_ATTR_COLUMNS, SCHEMA_ATTR_BLOCK_DIM, SCHEMA_ATTR_CONSTANT, SCHEMA_ATTR_CODES_AS_LABELS, SCHEMA_ATTR_PART,
     SCHEMA_ATTR_PENDING, SCHEMA_ATTR_LIST_FROM, SCHEMA_AS_BOOL, SCHEMA_ATTR_LIST, SCHEMA_ATTR_TEXT_CODES,
+    SCHEMA_DTYPE_TEXT,
 )
 from core.member_convert import member_convert
 
@@ -470,8 +471,12 @@ def schema_attribute_copy(attr: SchemaAttributeRead, dst: Int, dst_bytes: Int, d
     """The attribute as dense row-major elements into `dst` (`dst_bytes` must hold `attr.bytes()`). `dst_dtype`
     (lane CORE-ADMIT, ABI 6): -1 (every caller before it) the stored dtype, row-major; else the dtype the caller
     wants (float32 / float64 / int32 / int64), or-ed with MEMBER_LAYOUT_COLUMN_MAJOR for a column-major dst, written
-    once by core/member_convert.mojo (`dst_bytes` must then hold rows x cols of that dtype)."""
-    if dst_dtype >= 0:
+    once by core/member_convert.mojo (`dst_bytes` must then hold rows x cols of that dtype). A TEXT attribute (lane
+    P3-W1B) is copied as stored only: dst_dtype -1 or SCHEMA_DTYPE_TEXT; any other is refused in words."""
+    if attr.text and dst_dtype >= 0 and dst_dtype != SCHEMA_DTYPE_TEXT:
+        raise Error("TypeError: mojolearn core: a TEXT attribute (NUL-ended UTF-8 values) is copied as stored: pass "
+            + "dst_dtype -1 or MOJOLEARN_DTYPE_TEXT, not " + String(dst_dtype))
+    if dst_dtype >= 0 and not attr.text:
         _copy_converted(attr, dst, dst_bytes, dst_dtype)
         return
     var need = attr.bytes()
