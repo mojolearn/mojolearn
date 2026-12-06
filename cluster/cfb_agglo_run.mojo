@@ -27,6 +27,18 @@ comptime AGGLO_LINKAGE_WARD = 0
 comptime AGGLO_SOLVER_METRIC = 1
 #: The x_cluster fit's Minkowski power (unused by its metrics, fixed by its ABI).
 comptime AGGLO_CLUSTER_MINKOWSKI = 2.0
+#: predict's refusals, ONE text for every surface (the member, both Python doors, the C path; core/schema/
+#: hierarchy.json's predict note). The default linkage is 'ward' (Andrew, 2026-12-06) and ward has no predict rule
+#: (DEVIATION 2740 is single linkage's nearest-training-row criterion), so both texts name the supported setting.
+comptime AGGLO_PREDICT_RULE_TEXT = (
+    "NotImplementedError: mojolearn AgglomerativeClustering.predict: only linkage='single' with metric='euclidean'"
+    " or 'l2' has a predict rule (the cluster of the nearest training row, DEVIATION 2740); fit with"
+    " AgglomerativeClustering(linkage='single', prediction_data=True) to predict"
+)
+comptime AGGLO_NO_PREDICTION_DATA_TEXT = (
+    "mojolearn AgglomerativeClustering.predict: prediction data was not stored. Fit with"
+    " AgglomerativeClustering(linkage='single', prediction_data=True)"
+)
 
 
 def agglo_linkage_refusal(linkage_repr: String) -> Error:
