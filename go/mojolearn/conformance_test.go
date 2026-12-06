@@ -208,19 +208,54 @@ func TestConformanceConstructAndRefuse(t *testing.T) {
 				return
 			}
 			params := withParam(c.construct, c.refusal.param, c.refusal.value)
-			if c.refusal.stage == "construct" {
-				m, err := newModel(c.estimator, params)
-				if err == nil {
-					_ = m.Close()
-				}
-				expectRefusal(t, err, c.refusal.text)
-				return
-			}
-			m := mustModel(t, c.estimator, params)
-			_, err := m.fit(info.fit, fx.X(), caseY(info, fx), nil)
-			expectRefusal(t, err, c.refusal.text)
+			refusedAtStage(t, c.estimator, info, fx, params, c.refusal.stage, c.refusal.text)
 		})
 	}
+}
+
+// refusedAtStage makes the model of opts and expects the refusal text where its stage raises it: "construct" at the
+// construction; "call" at the first call after a successful fit (a call-stage refusal is kept by the fit and raised
+// by the state's next mojolearn_member_call, capi/mojolearn_core.h:536-538 and :624, as Python's first predict
+// raises it); every other stage (fit, fit_x, fit_xy, fit_data) at the fit.
+func refusedAtStage(t *testing.T, estimator string, info *estimatorInfo, fx conformanceFixture, opts []Option, stage,
+	text string) {
+	t.Helper()
+	if stage == "construct" {
+		m, err := newModel(estimator, opts)
+		if err == nil {
+			_ = m.Close()
+		}
+		expectRefusal(t, err, text)
+		return
+	}
+	m := mustModel(t, estimator, opts)
+	x, y := fx.X(), caseY(info, fx)
+	_, err := m.fit(info.fit, x, y, nil)
+	if stage != "call" {
+		expectRefusal(t, err, text)
+		return
+	}
+	if err != nil {
+		t.Fatalf("%s: the refusal %q is staged at the call, but the fit refused: %v", estimator, text, err)
+	}
+	for _, md := range info.methods {
+		switch {
+		case md.op == opFit || md.op == opPartialFit:
+			continue
+		case md.op == opScore:
+			var sy Array
+			if md.takesY {
+				sy = y
+			}
+			_, err = m.score(md, x, sy, nil)
+		default:
+			_, err = m.call(md, x, nil)
+		}
+		expectRefusal(t, err, text)
+		return
+	}
+	t.Skipf("%s: the refusal %q is staged at the call, and Go offers no call of it (estimators_generated.go lists why)",
+		estimator, text)
 }
 
 func TestConformanceRefusedByName(t *testing.T) {
@@ -288,7 +323,16 @@ func TestConformanceKeywordLabelsTargets(t *testing.T) {
 						hits++
 					}
 				}
-				if sm := info.method("score"); sm != nil {
+				// score where the class has one, as the core answers it (R's .ml_has asks the model, not the
+				// generated list: a score Go leaves out is still the class's); elsewhere the core's AttributeError
+				sm := info.method("score")
+				if sm == nil {
+					var err error
+					if sm, err = coreMethod(c.estimator, "score"); err != nil {
+						expectRefusal(t, err, "AttributeError: '"+c.estimator+"' object has no attribute 'score'")
+					}
+				}
+				if sm != nil {
 					s, err := fitted.score(sm, x, Vector(labels), nil)
 					if err != nil {
 						t.Fatalf("score: %v", err)
@@ -296,9 +340,6 @@ func TestConformanceKeywordLabelsTargets(t *testing.T) {
 					if want := float64(hits) / float64(len(labels)); math.Abs(s-want) > 1e-12 {
 						t.Errorf("score = %v, want the accuracy %v", s, want)
 					}
-				} else {
-					_, err := coreMethod(c.estimator, "score")
-					expectRefusal(t, err, "AttributeError: '"+c.estimator+"' object has no attribute 'score'")
 				}
 			}
 			if c.targets > 0 {
@@ -357,13 +398,13 @@ func TestConformanceColumnDigestDeviceMode(t *testing.T) {
 			info := infoOf(t, c.estimator)
 			fx := fixtureOf(t, c.fixture)
 			x, y := fx.X(), caseY(info, fx)
-			fitted := func(opts []Option) (*Model, error) {
+			fitted := func(t *testing.T, opts []Option) (*Model, error) {
 				m := mustModel(t, c.estimator, opts)
 				_, err := m.fit(info.fit, x, y, nil)
 				return m, err
 			}
 			if c.digest {
-				a, err := fitted(c.construct)
+				a, err := fitted(t, c.construct)
 				if err != nil {
 					t.Fatalf("fit: %v", err)
 				}
@@ -375,7 +416,7 @@ func TestConformanceColumnDigestDeviceMode(t *testing.T) {
 					if err != nil {
 						t.Fatalf("Digest: %v", err)
 					}
-					b, err := fitted(c.construct)
+					b, err := fitted(t, c.construct)
 					if err != nil {
 						t.Fatalf("fit: %v", err)
 					}
@@ -392,44 +433,30 @@ func TestConformanceColumnDigestDeviceMode(t *testing.T) {
 				}
 			}
 			if c.device != nil {
-				mustModel(t, c.estimator, withParam(c.construct, c.device.param, Str(col.Device)))
-				other, text := "gpu", c.device.onCPU
-				if col.Device == "gpu" {
-					other, text = "cpu", c.device.onGPU
-				}
-				bad := withParam(c.construct, c.device.param, Str(other))
-				if c.device.stage == "construct" {
-					m, err := newModel(c.estimator, bad)
-					if err == nil {
-						_ = m.Close()
+				t.Run("device", func(t *testing.T) {
+					mustModel(t, c.estimator, withParam(c.construct, c.device.param, Str(col.Device)))
+					other, text := "gpu", c.device.onCPU
+					if col.Device == "gpu" {
+						other, text = "cpu", c.device.onGPU
 					}
-					expectRefusal(t, err, text)
-				} else {
-					_, err := fitted(bad)
-					expectRefusal(t, err, text)
-				}
+					bad := withParam(c.construct, c.device.param, Str(other))
+					refusedAtStage(t, c.estimator, info, fx, bad, c.device.stage, text)
+				})
 			}
 			if c.mode != nil {
-				other := "fast"
-				if col.NumericMode == "fast" {
-					other = "identical"
-				}
-				params := withParam(c.construct, c.mode.param, Str(other))
-				if col.NumericMode == "fast" {
-					if c.mode.stage == "construct" {
-						m, err := newModel(c.estimator, params)
-						if err == nil {
-							_ = m.Close()
-						}
-						expectRefusal(t, err, c.mode.onFast)
-					} else {
-						_, err := fitted(params)
-						expectRefusal(t, err, c.mode.onFast)
+				t.Run("mode", func(t *testing.T) {
+					other := "fast"
+					if col.NumericMode == "fast" {
+						other = "identical"
 					}
-				} else if _, err := fitted(params); err != nil {
-					// an identical library answers `fast` with its identical kernels, on every platform
-					t.Errorf("numeric_mode=%q on an identical library: %v", other, err)
-				}
+					params := withParam(c.construct, c.mode.param, Str(other))
+					if col.NumericMode == "fast" {
+						refusedAtStage(t, c.estimator, info, fx, params, c.mode.stage, c.mode.onFast)
+					} else if _, err := fitted(t, params); err != nil {
+						// an identical library answers `fast` with its identical kernels, on every platform
+						t.Errorf("numeric_mode=%q on an identical library: %v", other, err)
+					}
+				})
 			}
 		})
 	}
