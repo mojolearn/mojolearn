@@ -18,7 +18,8 @@ No other route slot is read by the kinds published here. No kernel is touched.
 
 Kinds (MEMBER_OP_NEW word [0]): 0 MiniBatchKMeans, 1 BisectingKMeans,
 2 MeanShift, 3 OPTICS (lane mf-member8: fit, export and import; the class
-has no predict), 4 AffinityPropagation, 5 BayesianGaussianMixture.
+has no predict; fit with fit_output MEMBER_OP_PREDICT writes the training
+labels, scikit-learn's fit_predict, lane cfix-d), 4 AffinityPropagation, 5 BayesianGaussianMixture.
 
 MEMBER_OP_NEW parameters (Float64 words):
   kind 0 MiniBatchKMeans (11 words, 13 + data with an array init): [0] 0,
@@ -902,8 +903,13 @@ def _optics_fit(slot: _Slot, call: _Call) raises:
     _whole_x(call, kind)
     if call[].weights.rows > 0:
         raise Error("TypeError: OPTICS takes no sample_weight")
-    if call[].fit_output != 0:
-        member_unsupported(_name(kind), call[].fit_output)
+    # fit_predict (scikit-learn's ClusterMixin.fit_predict: fit, then labels_): the training labels into the
+    # caller's int32 buffer, as every other kind of this member writes them (`_fit_done`); OPTICS has no predict.
+    var output = call[].fit_output
+    if output == MEMBER_OP_PREDICT:
+        _destination(call, call[].x.rows, 1, MEMBER_I32, "the label buffer")
+    elif output != 0:
+        member_unsupported(_name(kind), output)
     if not call[].route.has_third:
         raise Error("member ABI: an OPTICS member's route holds no OPTICS entry")
     var rows = call[].x.rows
@@ -936,6 +942,7 @@ def _optics_fit(slot: _Slot, call: _Call) raises:
     slot[].scalars = scalars^
     slot[].features = cols
     slot[].fitted = True
+    _fit_done(slot, call, output, rows)
 
 
 def _optics_block_at(index: Int) raises -> Int:
