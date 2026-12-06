@@ -969,10 +969,11 @@ type Model struct {
 	// opts are the options the model was made with (a SavedState makes the restored model from them)
 	opts []Option
 
-	// labels: the last fit took class labels (MOJOLEARN_CLASSES_LABELS), so a save keeps classes_; classes holds
-	// classes_ of a fit on TEXT labels, read ONCE after that fit (or a restore): predict maps its class indices
-	// through it
+	// labels: the last fit took class labels (MOJOLEARN_CLASSES_LABELS), so a save keeps classes_; text: they were
+	// TEXT labels, so predict answers class indices; classes holds classes_ of that fit, read ONCE after it (or a
+	// restore): predict maps its class indices through it (an index outside it is refused, never returned as a number)
 	labels  bool
+	text    bool
 	classes Labels
 }
 
@@ -1269,13 +1270,19 @@ func (m *Model) fit(md *methodInfo, x, y Array, opts []CallOption) (Array, error
 	if md.op != opPartialFit {
 		// a fit on TEXT labels: classes_ read ONCE here (predict maps its class indices through it)
 		m.labels = classes == C.MOJOLEARN_CLASSES_LABELS
+		m.text = m.labels && yv.dtype == int64(Text)
 		m.classes = nil
-		if m.labels && yv.dtype == int64(Text) {
+		if m.text {
 			c, err := m.attribute("classes_")
 			if err != nil {
 				return nil, err
 			}
-			m.classes, _ = c.(Labels)
+			labels, ok := c.(Labels)
+			if !ok {
+				return nil, newError("RuntimeError", fmt.Sprintf("mojolearn: classes_ of this %s fitted on text "+
+					"labels is %T, not text", m.name, c))
+			}
+			m.classes = labels
 		}
 	}
 	if err := m.readWarnings(state); err != nil {
@@ -1329,7 +1336,7 @@ func (m *Model) output(md *methodInfo, op int64, flags C.int64_t, xv arrayView, 
 // labelsOf maps a labels output of a model fitted on TEXT labels (int32 class indices into classes_) to its Labels:
 // an index lookup per row, the one map this package makes; every other output as it is.
 func (m *Model) labelsOf(md *methodInfo, out Array) (Array, error) {
-	if md.outDType != dtypeLabels || m.classes == nil {
+	if md.outDType != dtypeLabels || !m.text {
 		return out, nil
 	}
 	idx, ok := out.(*Matrix[int32])
@@ -1927,7 +1934,8 @@ func (m *Model) restore(s *SavedState) error {
 		return err
 	}
 	m.labels = true
-	if s.LabelsDType == Text {
+	m.text = s.LabelsDType == Text
+	if m.text {
 		m.classes = splitText(s.Labels)
 	}
 	return nil
