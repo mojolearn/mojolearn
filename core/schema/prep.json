@@ -1140,7 +1140,8 @@
       "words": 11,
       "fixed": {"0": 17.0, "9": 1.0, "10": 1.0},
       "route_words": {"10": "R3 work region: xprep_r3(\"work\")"},
-      "note": "data_words (C33, READER): word 9 is the number of batches: len(classes) of y's labels, y re-encoded to the codes 0 .. K-1 (Python: bindings/prep_scprep_native_door.mojo:556-563 `classical_encode_labels`); 1 without y. REQUIRED, not a hint: the member sizes its batch blocks by word 9 and reads y's codes against it (core/prep_member.mojo:4771-4783), so the fixed 1 with a y of several batches is wrong. The C path must encode y as a classifier's labels are (core/member_host_door.mojo:293-299 encodes labels for classifiers only today: a transformer's labels y is a reader need) and write call.classes here (lane afam1-f)"},
+      "classes_option": 0,
+      "note": "classes_option 0 (spec C42, respelling C33's data_words: a NEW word cannot be written after NEW, so the class count of a labelled fit travels as fit option word 0; the member's reading of it is pass 2's). Was: data_words (C33, READER): word 9 is the number of batches: len(classes) of y's labels, y re-encoded to the codes 0 .. K-1 (Python: bindings/prep_scprep_native_door.mojo:556-563 `classical_encode_labels`); 1 without y. REQUIRED, not a hint: the member sizes its batch blocks by word 9 and reads y's codes against it (core/prep_member.mojo:4771-4783), so the fixed 1 with a y of several batches is wrong. The C path must encode y as a classifier's labels are (core/member_host_door.mojo:293-299 encodes labels for classifiers only today: a transformer's labels y is a reader need) and write call.classes here (lane afam1-f)"},
       "params": [
         {
           "name": "device", "type": "device", "default": null,

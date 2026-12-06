@@ -576,6 +576,7 @@
       "doc": "Semi-supervised label propagation over a similarity graph.",
       "signature": ["kernel", "*", "gamma", "n_neighbors", "max_iter", "tol", "n_jobs", "numeric_mode", "device"],
       "words": 8,
+      "unlabeled": true,
       "fixed": {"0": 7.0},
       "params": [
         {
@@ -639,6 +640,7 @@
       "doc": "Semi-supervised label spreading over a normalized similarity graph.",
       "signature": ["kernel", "*", "gamma", "n_neighbors", "alpha", "max_iter", "tol", "n_jobs", "numeric_mode", "device"],
       "words": 8,
+      "unlabeled": true,
       "fixed": {"0": 8.0},
       "params": [
         {

@@ -143,7 +143,9 @@
         {"name": "embedding_", "block": "FAMILY+1", "shape": "[n,c]", "dtype": "F32", "doc": "The embedding of the training rows."},
         {"name": "a_", "block": "FAMILY+2", "at": 0, "shape": "scalar", "dtype": "F64", "doc": "Curve parameter a the layout used (given, or derived from min_dist and spread)."},
         {"name": "b_", "block": "FAMILY+2", "at": 1, "shape": "scalar", "dtype": "F64", "doc": "Curve parameter b the layout used (given, or derived from min_dist and spread)."},
-        {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen during `fit`."}
+        {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen during `fit`."},
+        {"name": "input_copied_", "c_pending": "AttributeError: mojolearn core C API: input_copied_ is not served yet (a door record: whether the Python door copied X to C-order float32)", "shape": "scalar", "dtype": "U8", "doc": "Whether X had to be copied to C-order float32."},
+        {"name": "graph_", "c_pending": "AttributeError: mojolearn core C API: graph_ is not served yet (a CSR tuple of three arrays: spec 4.1 attribute forms)", "shape": "[n,n]", "dtype": "F32", "doc": "The fuzzy simplicial set of the training rows in CSR form (indptr, indices, data)."}
       ]
     }
   ],

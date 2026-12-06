@@ -81,8 +81,8 @@
          "stage": "fit_xy", "value": "str|float", "doc": "The beta divergence: 'frobenius' (2), 'kullback-leibler' (1), 'itakura-saito' (0), or that number."},
         {"name": "solver", "type": "enum", "default": "cd", "pack": {"word": 3},
          "spellings": {"cd": 0, "mu": 1},
-         "refuse_when": [{"if": {"all": [{"param": "@self", "not_in": ["mu"]}, {"param": "beta_loss", "not_codes": [2]}]}, "text": "Invalid beta_loss parameter: solver 'cd' does not handle beta_loss other than 'frobenius'"}],
-         "note": "FILE FIX cross_refuse {beta_loss unless_codes [2], when_not_spellings [mu], before_spelling}: a refuse_when entry, the kind phase, before the spelling check.",
+         "refuse_when": [{"if": {"all": [{"param": "@self", "not_in": ["mu"]}, {"param": "beta_loss", "not_codes": [2]}]}, "text": "Invalid beta_loss parameter: solver 'cd' does not handle beta_loss other than 'frobenius'", "before_kind": true}],
+         "note": "FILE FIX cross_refuse {beta_loss unless_codes [2], when_not_spellings [mu], before_spelling}: a refuse_when entry, the kind phase, before the spelling check; before the kind texts too (spec C40, afam1-e2 A14: solver=1 with beta_loss 'kullback-leibler' is the beta refusal, nmf_native_door.mojo:95).",
          "enum_text": "Invalid solver parameter: got {repr} instead of one of {'cd', 'mu'}",
          "kind_texts": ["Invalid solver parameter: got {repr} instead of one of {'cd', 'mu'}", "Invalid solver parameter: got {repr} instead of one of {'cd', 'mu'}", "Invalid solver parameter: got {repr} instead of one of {'cd', 'mu'}", "", "Invalid solver parameter: got {repr} instead of one of {'cd', 'mu'}"],
          "stage": "fit_xy", "value": "str", "doc": "'cd' (coordinate descent) or 'mu' (multiplicative update)."},
@@ -144,6 +144,7 @@
         {"name": "n_components_", "block": "SCALARS", "at": 0, "shape": "scalar", "dtype": "F64", "doc": "Number of components."},
         {"name": "n_iter_", "block": "SCALARS", "at": 2, "shape": "scalar", "dtype": "F64", "doc": "Number of iterations run."},
         {"name": "reconstruction_err_", "block": "SCALARS", "at": 3, "shape": "scalar", "dtype": "F64", "doc": "The beta divergence between X and W @ H."},
+        {"name": "fit_loop_", "c_pending": "AttributeError: mojolearn core C API: fit_loop_ is not served yet (a tuple of the iteration count and the loop's milliseconds, measured by the Python door)", "shape": "[k]", "dtype": "F64", "doc": "The iterations the last fit ran and the milliseconds its iteration loop took."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen during `fit`."}
       ]
     },
@@ -331,6 +332,7 @@
         {"name": "whitening_", "block": "FAMILY+2", "shape": "[c,d]", "dtype": "F32", "doc": "The whitening matrix (whitening only)."},
         {"name": "mean_", "block": "FAMILY+3", "shape": "[d]", "dtype": "F32", "doc": "Per-feature mean (whitening only)."},
         {"name": "n_iter_", "block": "SCALARS", "at": 2, "shape": "scalar", "dtype": "F64", "doc": "Number of iterations run."},
+        {"name": "fit_loop_", "c_pending": "AttributeError: mojolearn core C API: fit_loop_ is not served yet (a tuple of the iteration count and the loop's milliseconds, measured by the Python door)", "shape": "[k]", "dtype": "F64", "doc": "The iterations the last fit ran and the milliseconds its iteration loop took."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen during `fit`."}
       ]
     },
@@ -394,6 +396,7 @@
         {"name": "noise_variance_", "block": "FAMILY+1", "shape": "[d]", "dtype": "F32", "doc": "Estimated noise variance per feature."},
         {"name": "mean_", "block": "FAMILY+2", "shape": "[d]", "dtype": "F32", "doc": "Per-feature mean."},
         {"name": "n_iter_", "block": "SCALARS", "at": 2, "shape": "scalar", "dtype": "F64", "doc": "Number of EM iterations run."},
+        {"name": "fit_loop_", "c_pending": "AttributeError: mojolearn core C API: fit_loop_ is not served yet (a tuple of the iteration count and the loop's milliseconds, measured by the Python door)", "shape": "[k]", "dtype": "F64", "doc": "The iterations the last fit ran and the milliseconds its iteration loop took."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen during `fit`."}
       ]
     },
@@ -896,7 +899,9 @@
         {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "I32[n]"},
         {"name": "fit_predict", "op": "FIT", "fit_output": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "I32[n]"},
         {"name": "decision_function", "op": "DECISION", "inputs": ["X:F32[n,d]"], "output": "F32[n,o]"},
-        {"name": "score_samples", "op": "SCORE_SAMPLES", "inputs": ["X:F32[n,d]"], "output": "F32[n,o]"}
+        {"name": "score_samples", "op": "SCORE_SAMPLES", "inputs": ["X:F32[n,d]"], "output": "F32[n,o]"},
+        {"name": "score", "op": "SCORE", "score": "accuracy", "inputs": ["X:F32[n,d]", "y:I32codes[n]"], "output": "F64",
+         "note": "spec 2.5 Also / afam1-e2 A9: the accuracy of predict's +1 / -1 against y given as int32 (C25; bindings/mcd_native_door.mojo `elliptic_score`), not the member's SCORE (MinCovDet's log-likelihood). The door's sample_weight is not offered here: the composed accuracy is unweighted (core/member_host_door.mojo `_score_composed`)."}
       ],
       "attributes": [
         {"name": "location_", "block": "FAMILY", "shape": "[d]", "dtype": "F32", "doc": "The robust location."},
@@ -1328,7 +1333,8 @@
         {"name": "user_factors", "block": "FAMILY", "shape": "[n,f]", "dtype": "F32", "doc": "The user factors."},
         {"name": "user_factors_", "block": "FAMILY", "shape": "[n,f]", "dtype": "F32", "doc": "The user factors (scikit-learn style name)."},
         {"name": "item_factors", "block": "FAMILY+1", "shape": "[d,f]", "dtype": "F32", "doc": "The item factors."},
-        {"name": "item_factors_", "block": "FAMILY+1", "shape": "[d,f]", "dtype": "F32", "doc": "The item factors (scikit-learn style name)."}
+        {"name": "item_factors_", "block": "FAMILY+1", "shape": "[d,f]", "dtype": "F32", "doc": "The item factors (scikit-learn style name)."},
+        {"name": "fit_loop_", "c_pending": "AttributeError: mojolearn core C API: fit_loop_ is not served yet (a tuple of the iteration count and the loop's milliseconds, measured by the Python door)", "shape": "[k]", "dtype": "F64", "doc": "The iterations the last fit ran and the milliseconds its iteration loop took."}
       ]
     }
   ],
