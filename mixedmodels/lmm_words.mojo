@@ -378,14 +378,14 @@ def lmm_hess_group_w(st: WP, sat: Int, p: Int, q: Int, lw: WP, beta: WP, xinv: W
         for c in range(p):  # small-loop
             hv = dsub(hv, dmul(ws[g_at + a * p + c], beta[c]))
         ws[h_at + a] = hv
-    var k = lmm_re_count(q)
+    var kre = lmm_re_count(q)
     var hf = aat
-    var bb = hf + k * p
-    var dd = bb + k
-    var rr = dd + k * k
-    var xa = rr + k * k
-    var ft = xa + k * p * p
-    for j1 in range(k):  # small-loop(over the covariance parameters)
+    var bb = hf + kre * p
+    var dd = bb + kre
+    var rr = dd + kre * kre
+    var xa = rr + kre * kre
+    var ft = xa + kre * p * p
+    for j1 in range(kre):  # small-loop(over the covariance parameters)
         var a1 = _pair_row(j1)
         var b1 = j1 - (a1 * (a1 + 1)) // 2
         var s1 = a1 == b1
@@ -442,10 +442,10 @@ def lmm_hess_group_w(st: WP, sat: Int, p: Int, q: Int, lw: WP, beta: WP, xinv: W
                             u = dadd(u, dmul(ws[s_at + a2 * q + b1], ws[g_at + a1 * p + e]))
                         ws[x_at + e] = u
                     fv = dadd(fv, _xinv_form(ws, g_at + b2 * p, xinv, x_at, p))
-            acc[dd + j1 * k + j2] = dadd(acc[dd + j1 * k + j2], vt)
-            acc[rr + j1 * k + j2] = dadd(acc[rr + j1 * k + j2], dmul(D64_HALF, r1))
+            acc[dd + j1 * kre + j2] = dadd(acc[dd + j1 * kre + j2], vt)
+            acc[rr + j1 * kre + j2] = dadd(acc[rr + j1 * kre + j2], dmul(D64_HALF, r1))
             if reml:
-                acc[ft + j1 * k + j2] = dadd(acc[ft + j1 * k + j2], fv)
+                acc[ft + j1 * kre + j2] = dadd(acc[ft + j1 * kre + j2], fv)
 
 
 @always_inline
