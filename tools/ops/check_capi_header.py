@@ -71,6 +71,8 @@ SOURCES = {
     "function": "core/function_call.mojo",
     # pass 3 wave 1 (decision (g), wired by W1C-GEN): the sparse input's words (docs/plans/C_LIBRARY_SPARSE_INPUT.md)
     "csr": "core/member_csr_input.mojo",
+    # lane LENT (wiring-contracts.md "## LENT" FOR GENFIX; lane GENFIX3): the size from which an ARRAY may be lent
+    "lent": "core/member_lent.mojo",
 }
 
 #: pass 3 wave 1 (W1C-GEN; ~/mojolearn-evidence/briefs-20261206/wiring-contracts.md): the C entries the generated
@@ -135,7 +137,9 @@ def mojo_name(define):
              "MOJOLEARN_OP_NAMES": ("schema", "SCHEMA_OP_NAMES"),
              # W2 (W2-CAPI's words, wired by W2-GEN): the LENT flag of decision (q) is a flag or-ed into a kind (the
              # core has no SCHEMA_VALUE_ of it)
-             "MOJOLEARN_VALUE_LENT": ("capi", "CAPI_VALUE_LENT")}
+             "MOJOLEARN_VALUE_LENT": ("capi", "CAPI_VALUE_LENT"),
+             # lane LENT (FOR GENFIX; lane GENFIX3): the element count from which a float64 ARRAY may be lent
+             "MOJOLEARN_LENT_MIN_ELEMENTS": ("lent", "LENT_MIN_ELEMENTS")}
     if define in named:
         return named[define]
     for prefix, key, target in (("MOJOLEARN_VENDOR_", "device", "VENDOR_"),("MOJOLEARN_FAMILY_", "families", "MEMBER_FAMILY_"),
