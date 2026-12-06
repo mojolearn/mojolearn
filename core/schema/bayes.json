@@ -45,7 +45,7 @@
         {"name": "jit_model_args", "type": "ignored", "default": false, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "bool", "doc": "Accepted for NumPyro compatibility; it changes nothing."}
       ],
       "methods": [
-        {"name": "fit", "python_name": "run", "op": "FIT", "inputs": [], "output": "self",
+        {"name": "fit", "python_name": "run", "python_positional": ["rng_key"], "op": "FIT", "inputs": [], "output": "self",
          "note": "MCMC.run (NumPyro's name: \"python_name\", SHARED NEED R2-F, REQUIRED: every generated adapter presents this method as run, with rng_key its one positional parameter; the C method is the fit, found by the name fit). Option words (bayes/bayes_member.mojo): 0-1 rng_key (split32), 2 extra_fields' bit mask, 3-5 init_params given / count / columns, its values from word 6. *args / **kwargs (model arguments) have no C form: an unknown keyword is refused in Python's call words (the door's own text: bindings/bayes_mcmc_door.mojo:318-320).",
          "params": [
           {"name": "rng_key", "type": "number", "default": 0, "pack": {"split32": 0},
@@ -59,7 +59,7 @@
            "kind_texts": ["TypeError: object of type '{type}' has no len()", "TypeError: object of type '{type}' has no len()", "TypeError: object of type '{type}' has no len()", "", "TypeError: object of type 'NoneType' has no len()", "", "", ""],
            "stage": "fit", "value": "tuple|list|str", "note": "served (audit-p3-n-mixbayes; the lane refused a non-empty value): the door's loop (bindings/bayes_mcmc_door.mojo:404-413: Python's len() of the value, each item's str a field name, a non-str item refused with its str()) in the hook, packed as the fields' bit mask; Python's default () packs 0", "doc": "The per-draw fields get_extra_fields returns besides 'diverging': any of 'accept_prob', 'potential_energy', 'num_steps' and 'tree_depth'."}
          ]},
-        {"name": "get_samples", "op": "PREDICT", "query": 1, "inputs": [],
+        {"name": "get_samples", "op": "PREDICT", "query": 1, "inputs": [], "python_positional": ["group_by_chain"],
          "note": "The kept draws by name (Python's dict keys; a name the target has not is absent: the member answers its export block -1, SHARED NEED R1-E). bindings/bayes_mcmc_door.mojo `bayes_get_samples` :552-565. Every output's rank is the member's (\"shape\": \"member\", SHARED NEED R1-I / R2-I): group_by_chain=False (num_chains * num_draws, size) for a vector site and (num_chains * num_draws,) for a scalar one; True (num_chains, num_draws, size) and (num_chains, num_draws) (served by audit-p3-n-mixbayes; the lane refused True).",
          "params": [
           {"name": "group_by_chain", "type": "truthy", "default": false, "pack": {"option": 0},
@@ -79,7 +79,7 @@
           {"name": "theta_2", "kind": "data", "dtype": "F32", "shape": "member", "block": "FAMILY+10", "doc": "A UserModel's input 2."},
           {"name": "theta_3", "kind": "data", "dtype": "F32", "shape": "member", "block": "FAMILY+11", "doc": "A UserModel's input 3."}
          ]},
-        {"name": "get_extra_fields", "op": "PREDICT", "query": 2, "inputs": [],
+        {"name": "get_extra_fields", "op": "PREDICT", "query": 2, "inputs": [], "python_positional": ["group_by_chain"],
          "note": "bindings/bayes_mcmc_door.mojo `bayes_get_extra` :568-592: the fields in its fixed order, 'diverging' always (NumPyro's default) and each one run(extra_fields=...) named (absent otherwise: export block -1, R1-E). Ranks as get_samples' (R1-I).",
          "params": [
           {"name": "group_by_chain", "type": "truthy", "default": false, "pack": {"option": 0},
@@ -92,7 +92,7 @@
           {"name": "num_steps", "kind": "data", "dtype": "I64", "shape": "member", "block": "FAMILY+15", "doc": "Leapfrog steps."},
           {"name": "tree_depth", "kind": "data", "dtype": "I64", "shape": "member", "block": "FAMILY+16", "doc": "NUTS doublings."}
          ]},
-        {"name": "summary", "op": "PREDICT", "query": 3, "inputs": [],
+        {"name": "summary", "op": "PREDICT", "query": 3, "inputs": [], "python_positional": ["var_names"],
          "note": "MCMC.summary (bindings/bayes_diag_door.mojo `bayes_summary` with from_mcmc :274-314; served by audit-p3-n-mixbayes, the lane left it c_pending): the family's one summary body (bayes/diagnostics.mojo `diag_run`, on the device column its typed table operation BAYES_OP_DEVICE_DIAG: lane F6b's function entry calls the same) over each site's stored draws. Python answers a dict of dicts {site: {column: value}}; the RESULT names each value <site>__<column> (SHARED NEED R2-J: the adapters rebuild the nested dict by splitting at '__'; no site or column name holds it). Ranks (R1-I): 0 for a scalar site (Python's float), 1 for a vector site (its parameters). A site var_names does not name, or the target has not, is absent (R1-E). RESULT order is the schema's, not var_names' (doubt).",
          "params": [
           {"name": "var_names", "type": "hook", "hook": "bayes/bayes_schema.mojo bayes_var_names_hook", "default": null, "pack": {"option": 0},

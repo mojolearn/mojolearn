@@ -51,7 +51,7 @@
          "stage": "fit", "value": "array|list|None", "doc": "Positive; its logarithm is added to the linear predictor."}
       ],
       "methods": [
-        {"name": "fit", "op": "FIT", "inputs": [], "output": "self",
+        {"name": "fit", "op": "FIT", "inputs": [], "output": "self", "python_positional": ["maxiter", "ctol", "start_params", "params_niter", "first_dep_update", "cov_type", "ddof_scale", "scaling_factor", "scale"],
          "note": "No data: the model's arrays are its constructor's (statsmodels' form). Option words (mixedmodels/mixedmodels_member.mojo): 0 maxiter, 1 ctol, 2 cov_type, 3 ddof_scale given, 4 ddof_scale, 5 scaling_factor, 6 start_params given, 7 its count, 8 its columns, its values from word 9. Keywords in Python's signature order; the door checks cov_type, ddof_scale and scaling_factor before params_niter and first_dep_update (bindings/mixedmodels_gee_door.mojo:85-126): only a call wrong in two places sees another order.",
          "params": [
           {"name": "maxiter", "type": "number", "default": 60, "pack": {"option": 0},
@@ -91,7 +91,7 @@
            "stage": "fit", "value": "float", "note": "bindings/mixedmodels_gee_door.mojo:119", "doc": "Multiplies both covariances."},
           {"name": "scale", "type": "refuse_unless_default", "default": null, "refuse_text": "ValueError: GEE: scale is estimated (statsmodels' default); a fixed scale is not available", "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "fit", "value": "None|float|int", "note": "bindings/mixedmodels_gee_door.mojo:125-126", "doc": "Must be None: the scale is estimated."}
          ]},
-        {"name": "conf_int", "op": "PREDICT", "query": 1, "inputs": [],
+        {"name": "conf_int", "op": "PREDICT", "query": 1, "inputs": [], "python_positional": ["alpha"],
          "note": "GEEResults.conf_int (bindings/mixedmodels_results_door.mojo `mm_conf_int`): CONF_INT on the route's table, a RESULT block",
          "params": [
           {"name": "alpha", "type": "number", "default": 0.05, "pack": {"option": 0}, "text_read": "float",
@@ -105,7 +105,7 @@
         {"name": "cov_params", "op": "PREDICT", "query": 2, "inputs": [],
          "note": "Results.cov_params() returns cov_params_default (bindings/mojolearn/mixedmodels.py:98-105)",
          "outputs": [{"name": "cov_params", "kind": "data", "dtype": "F64", "shape": "[p,p]", "block": "FAMILY+4", "doc": "The covariance matrix of the coefficients."}]},
-        {"name": "predict", "op": "PREDICT", "query": 3, "inputs": [],
+        {"name": "predict", "op": "PREDICT", "query": 3, "inputs": [], "python_positional": ["exog", "offset", "exposure"],
          "note": "Results.predict (bindings/mixedmodels_results_door.mojo `mm_predict`): exog None uses the model's own exog, offset and exposure; option words 0-2 exog, 3-5 offset, 6-8 exposure (given, count, columns), their values from word 9. Needs M-GP's R2-1 / R2-2 and SHARED NEED R1-A / R2-A.",
          "params": [
           {"name": "exog", "type": "number_list", "default": null, "pack": {"count_tail": 1}, "none_flag_word": 0, "cols_word": 2,
@@ -176,7 +176,7 @@
          "stage": "fit", "value": "str", "note": "bindings/mixedmodels_lmm_door.mojo:134-136", "doc": "Must be 'none': rows with missing values are refused."}
       ],
       "methods": [
-        {"name": "fit", "op": "FIT", "inputs": [], "output": "self",
+        {"name": "fit", "op": "FIT", "inputs": [], "output": "self", "python_positional": ["start_params", "reml", "niter_sa", "do_cg", "fe_pen", "cov_pen", "free", "full_output", "method"],
          "note": "No data. Option words: 0 reml, 1 maxiter, 2 xatol, 3 fatol (mixedmodels/mixedmodels_member.mojo). The rows against the fixed effects (n - p for REML, n for ML) are the member's (bindings/mixedmodels_lmm_door.mojo:148-151).",
          "params": [
           {"name": "start_params", "type": "refuse_unless_default", "default": null, "refuse_text": "ValueError: MixedLM: start_params is not available; the optimizer starts at Psi = I", "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "fit", "value": "None|array|list|float|int|str|bool|dict|tuple", "note": "bindings/mixedmodels_lmm_door.mojo:137-138", "doc": "Must be None: the optimizer starts at cov_re = scale * I."},
@@ -210,7 +210,7 @@
            "min": {"value": 0.0, "inclusive": true, "text": "ValueError: MixedLM: xatol and fatol must be non-negative"},
            "stage": "fit", "value": "float", "doc": "See xatol."}
          ]},
-        {"name": "conf_int", "op": "PREDICT", "query": 1, "inputs": [],
+        {"name": "conf_int", "op": "PREDICT", "query": 1, "inputs": [], "python_positional": ["alpha"],
          "params": [
           {"name": "alpha", "type": "number", "default": 0.05, "pack": {"option": 0}, "text_read": "float",
            "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'", "TypeError: float() argument must be a string or a real number, not 'tuple'", "", "TypeError: float() argument must be a string or a real number, not 'dict'"],
@@ -222,7 +222,7 @@
          "outputs": [{"name": "conf_int", "kind": "data", "dtype": "F64", "shape": "[p,2]", "block": "FAMILY+13", "doc": "Lower and upper bounds of the fixed effects."}]},
         {"name": "cov_params", "op": "PREDICT", "query": 2, "inputs": [],
          "outputs": [{"name": "cov_params", "kind": "data", "dtype": "F64", "shape": "[p,p]", "block": "FAMILY+4", "doc": "scale * (X' V^-1 X)^-1."}]},
-        {"name": "predict", "op": "PREDICT", "query": 3, "inputs": [],
+        {"name": "predict", "op": "PREDICT", "query": 3, "inputs": [], "python_positional": ["exog", "offset", "exposure"],
          "params": [
           {"name": "exog", "type": "number_list", "default": null, "pack": {"count_tail": 1}, "none_flag_word": 0, "cols_word": 2,
            "kind_texts": ["ValueError: predict: exog must be one- or two-dimensional", "ValueError: predict: exog must be one- or two-dimensional", "ValueError: predict: exog must be one- or two-dimensional", "TypeError: inputs must contain numeric scalars", "", "", "", "TypeError: inputs must contain numeric scalars"],
@@ -301,7 +301,7 @@
          "stage": "fit", "value": "str", "note": "bindings/mixedmodels_lmm_door.mojo:238-240", "doc": "Must be 'none'."}
       ],
       "methods": [
-        {"name": "fit", "op": "FIT", "inputs": [], "output": "self",
+        {"name": "fit", "op": "FIT", "inputs": [], "output": "self", "python_positional": ["method"],
          "note": "No data. Option words: 0 maxiter, 1 xatol, 2 fatol (mixedmodels/mixedmodels_member.mojo); the response's range is the member's (bindings/mixedmodels_lmm_door.mojo:243-246).",
          "params": [
           {"name": "method", "type": "enum", "default": null, "fold": "lower", "spellings": {"nm": 0, "nelder-mead": 0},
@@ -323,7 +323,7 @@
            "min": {"value": 0.0, "inclusive": true, "text": "ValueError: MixedGLM: xatol and fatol must be non-negative"},
            "stage": "fit", "value": "float", "doc": "See xatol."}
          ]},
-        {"name": "conf_int", "op": "PREDICT", "query": 1, "inputs": [],
+        {"name": "conf_int", "op": "PREDICT", "query": 1, "inputs": [], "python_positional": ["alpha"],
          "params": [
           {"name": "alpha", "type": "number", "default": 0.05, "pack": {"option": 0}, "text_read": "float",
            "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'", "TypeError: float() argument must be a string or a real number, not 'tuple'", "", "TypeError: float() argument must be a string or a real number, not 'dict'"],
@@ -335,7 +335,7 @@
          "outputs": [{"name": "conf_int", "kind": "data", "dtype": "F64", "shape": "[p,2]", "block": "FAMILY+13", "doc": "Lower and upper bounds of the fixed effects."}]},
         {"name": "cov_params", "op": "PREDICT", "query": 2, "inputs": [],
          "outputs": [{"name": "cov_params", "kind": "data", "dtype": "F64", "shape": "[p,p]", "block": "FAMILY+4", "doc": "The inverse of the fixed effects' information with the random effects integrated out at their modes."}]},
-        {"name": "predict", "op": "PREDICT", "query": 3, "inputs": [],
+        {"name": "predict", "op": "PREDICT", "query": 3, "inputs": [], "python_positional": ["exog", "offset", "exposure"],
          "params": [
           {"name": "exog", "type": "number_list", "default": null, "pack": {"count_tail": 1}, "none_flag_word": 0, "cols_word": 2,
            "kind_texts": ["ValueError: predict: exog must be one- or two-dimensional", "ValueError: predict: exog must be one- or two-dimensional", "ValueError: predict: exog must be one- or two-dimensional", "TypeError: inputs must contain numeric scalars", "", "", "", "TypeError: inputs must contain numeric scalars"],
