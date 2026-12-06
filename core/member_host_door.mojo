@@ -17,7 +17,7 @@ each:
                                            a state of schema estimator `index` from NAMED values (lane ADAPTER-GEN:
                                            the C library's `mojolearn_estimator_new_named` and the Mojo API share it):
                                            the construct-stage checks, the NEW words (core/member_schema.mojo
-                                           `schema_words`), the host route of the device the values name, NEW
+                                           `schema_words_staged`), the host route of the device the values name, NEW
   member_host_fit_named(plan, call, index, keys, values)
                                            `member_host_fit` of such a state with its fit-stage checks
 
@@ -33,7 +33,7 @@ from core.member_abi import (
     MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FIT, MEMBER_OP_EXPORT, MEMBER_BORROWS_FIT, MEMBER_EXPORT_OWN,
 )
 from core.member_host_surface import member_host_admit, member_host_admit_weights, member_host_estimator
-from core.member_schema import schema_check_on, schema_words
+from core.member_schema import schema_check_on, schema_words_staged
 from core.member_schema_types import (
     SchemaValue, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT_XY, SCHEMA_STAGE_FIT_DATA,
 )
@@ -103,11 +103,11 @@ def member_host_new_named(index: Int, keys: List[String], values: List[SchemaVal
     """A state of schema estimator `index` from named values (moved here from the C library root, lane
     ADAPTER-GEN, so the C and Mojo adapters run one copy). Refuses only what the Python constructor refuses: an
     unknown or repeated name and the construct-stage checks; the packed words never refuse (a value a later stage
-    refuses packs its default; core/member_schema.mojo `schema_words`). The plan is the host route of the device
+    refuses packs its default; core/member_schema.mojo `schema_words_staged`). The plan is the host route of the device
     the values name, in this binary's numeric mode. Once per construction."""
     var e = schema_estimator(index)
     schema_check_on(e, keys, values, SCHEMA_STAGE_CONSTRUCT, True)
-    var packed = schema_words(index, keys, values)
+    var packed = schema_words_staged(index, keys, values)
     var plan = member_route_host(e.family, packed.device, Int(GLOBAL_NUMERIC_MODE), 0)
     var call = MemberCall(plan.route)
     call.params = Int(packed.words.unsafe_ptr())

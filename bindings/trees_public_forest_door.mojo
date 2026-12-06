@@ -342,7 +342,8 @@ def _max_leaves_slot(mut e: SchemaEstimator, value: PythonObject, context: Pytho
     if _is_bool(value) or not _is_integral(value, context):
         _rf_check(e, "max_leaves", SchemaValue(SCHEMA_VALUE_BOOL if _is_bool(value) else SCHEMA_VALUE_TEXT, 0.0, _repr(value)))
     var v = _int(value)
-    _rf_check(e, "max_leaves", SchemaValue(SCHEMA_VALUE_INT, Float64(Int(py=v)), _str(v)))
+    var leaves = Int(py=v)
+    _rf_check(e, "max_leaves", SchemaValue(SCHEMA_VALUE_INT, Float64(leaves), Int64(leaves), _str(v)))
     return v
 
 

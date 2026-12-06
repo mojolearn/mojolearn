@@ -214,8 +214,9 @@ extern "C" {
 #define MOJOLEARN_FAMILY_COUNT 46
 
 /* ---- named parameter values (core/member_schema_types.mojo SCHEMA_VALUE_*) ------------------- */
-/* A value is (kind, number, text): INT / FLOAT / BOOL read `number` (a bool is 0 or 1), TEXT reads `text`
- * (UTF-8, NUL-terminated), NONE reads neither (Python's None). Python's int / float / bool / str / None. */
+/* A value is (kind, number, integer, text): INT reads `integer` (an exact int64; `number` when no integers are
+ * given), FLOAT / BOOL read `number` (a bool is 0 or 1), TEXT reads `text` (UTF-8, NUL-terminated), NONE reads
+ * neither (Python's None). Python's int / float / bool / str / None. */
 
 #define MOJOLEARN_VALUE_INT 0
 #define MOJOLEARN_VALUE_FLOAT 1
@@ -357,13 +358,16 @@ int64_t mojolearn_estimator_param(const char *name, int64_t index, char *name_bu
 /* STAGES: each parameter's checks run where the Python surface raises them (capi/mojolearn_estimators.h
  * lists the stage per parameter): construct here; fit, fit_xy (after X and y) and fit_data (after the weights)
  * in mojolearn_member_fit of this state. */
-/* NEW from named parameters: keys[i] is a parameter name, its value (kinds[i], numbers[i], texts[i]);
- * texts may be NULL when no value is TEXT; every array is borrowed for the call. A parameter not given takes
- * its default. Refusals HERE: an unknown or repeated name (Python's TypeError words), then each construct-stage
+/* NEW from named parameters: keys[i] is a parameter name, its value (kinds[i], numbers[i], integers[i], texts[i]);
+ * an INT value is integers[i], EXACT (an int64: a random_state above 2**53 keeps every bit), when integers is not
+ * NULL, else numbers[i] (exact up to 2**53); a FLOAT or BOOL is numbers[i]; texts may be NULL when no value is
+ * TEXT; every array is borrowed for the call. A parameter not given takes its default. A whole number a member
+ * reads as a float64 word (KMeans n_clusters, ...) is refused at its stage beyond 2**53 in magnitude, never
+ * rounded. Refusals HERE: an unknown or repeated name (Python's TypeError words), then each construct-stage
  * check in the door's order; the fit stages refuse at mojolearn_member_fit (ABI 4). *family receives the member family, *state the new state (as mojolearn_member_new). */
 int64_t mojolearn_estimator_new_named(const char *name, int64_t n, const char *const *keys,
-                                      const int64_t *kinds, const double *numbers, const char *const *texts,
-                                      int64_t *family, int64_t *state);
+                                      const int64_t *kinds, const double *numbers, const int64_t *integers,
+                                      const char *const *texts, int64_t *family, int64_t *state);
 
 /* ---- methods and attributes by name (core/member_schema_run.mojo; ABI 5) ----------------------- */
 /* Everything an adapter needs to know about a method or a fitted attribute is the core's: a dynamic language

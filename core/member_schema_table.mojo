@@ -159,6 +159,7 @@ comptime SCHEMA_TEXT_KMEANS_N_CLUSTERS_KIND1: StaticString = "TypeError: 'float'
 comptime SCHEMA_TEXT_KMEANS_N_CLUSTERS_KIND2: StaticString = "core host: integers expected, not booleans"
 comptime SCHEMA_TEXT_KMEANS_N_CLUSTERS_KIND3: StaticString = "TypeError: 'str' object cannot be interpreted as an integer"
 comptime SCHEMA_TEXT_KMEANS_N_CLUSTERS_KIND4: StaticString = "TypeError: 'NoneType' object cannot be interpreted as an integer"
+comptime SCHEMA_TEXT_KMEANS_N_CLUSTERS_LOW: StaticString = "ValueError: n_clusters must be at least 1, got {repr}"
 comptime SCHEMA_TEXT_KMEANS_MAX_ITER_KIND1: StaticString = "TypeError: 'float' object cannot be interpreted as an integer"
 comptime SCHEMA_TEXT_KMEANS_MAX_ITER_KIND2: StaticString = "core host: integers expected, not booleans"
 comptime SCHEMA_TEXT_KMEANS_MAX_ITER_KIND3: StaticString = "TypeError: 'str' object cannot be interpreted as an integer"
@@ -951,6 +952,10 @@ def _estimator_2() -> SchemaEstimator:
     p6.kind_texts[4] = String(SCHEMA_TEXT_KMEANS_N_CLUSTERS_KIND4)
     p6.pack = SCHEMA_PACK_WORD
     p6.index = 0
+    p6.has_low = True
+    p6.low = 1.0
+    p6.low_inclusive = True
+    p6.low_text = String(SCHEMA_TEXT_KMEANS_N_CLUSTERS_LOW)
     p6.stage = SCHEMA_STAGE_FIT_XY
     e.params.append(p6^)
     # max_iter

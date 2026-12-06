@@ -192,8 +192,10 @@ def forest_member_words(config: ForestConfig, classifier: Bool, et: Bool, mode: 
 
 
 def _int_slot(mut keys: List[String], mut values: List[SchemaValue], name: String, value: Int):
+    """An int slot's admitted value, exact (core/member_schema_types.mojo SchemaValue.integer: a random_state above
+    2**53 keeps every bit, as the door's own int64 slot word did before the schema; lane ADAPTER-GEN item 2)."""
     keys.append(name)
-    values.append(SchemaValue(SCHEMA_VALUE_INT, Float64(value), String("")))
+    values.append(SchemaValue(SCHEMA_VALUE_INT, Float64(value), Int64(value), String("")))
 
 
 def _float_slot(mut keys: List[String], mut values: List[SchemaValue], name: String, value: Float64):
@@ -236,7 +238,8 @@ def _rf_schema_words(config: ForestConfig, classifier: Bool, engine: String) rai
     elif config.features.form == FOREST_FEATURES_LOG2:
         values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("log2")))
     elif config.features.form == FOREST_FEATURES_COUNT:
-        values.append(SchemaValue(SCHEMA_VALUE_INT, Float64(config.features.count), String("")))
+        values.append(SchemaValue(SCHEMA_VALUE_INT, Float64(config.features.count), Int64(config.features.count),
+                                  String("")))
     elif config.features.form == FOREST_FEATURES_FRACTION:
         values.append(SchemaValue(SCHEMA_VALUE_FLOAT, config.features.fraction, String("")))
     else:

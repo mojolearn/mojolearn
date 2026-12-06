@@ -132,7 +132,12 @@
             "TypeError: 'str' object cannot be interpreted as an integer",
             "TypeError: 'NoneType' object cannot be interpreted as an integer"
           ],
-          "stage": "fit_xy"
+          "stage": "fit_xy",
+          "min": {
+            "value": 1,
+            "inclusive": true,
+            "text": "ValueError: n_clusters must be at least 1, got {repr}"
+          }
         },
         {
           "name": "max_iter",
@@ -284,5 +289,5 @@
       ]
     }
   ],
-  "stages": "init / init_centroids / metric / oversampling_factor: fit, before X (`kmeans_fit_init`); tol / random_state / n_clusters / max_iter / n_init: fit_xy, after X (`kmeans_fit_scalars`, member_kmeans_boundary_door.mojo public fit); device: construct."
+  "stages": "init / init_centroids / metric / oversampling_factor: fit, before X (`kmeans_fit_init`); tol / random_state / n_clusters / max_iter / n_init: fit_xy, after X (`kmeans_fit_scalars`, member_kmeans_boundary_door.mojo public fit); device: construct. n_clusters < 1: the member's own refusal (core/kmeans_member.mojo NEW: \"ValueError: n_clusters must be at least 1, got <n>\"), which the Python door reaches at its member NEW in fit; the schema states it with the same text so the staged C / Mojo path refuses it at fit_xy, not at construction (lane ADAPTER-GEN)."
 }

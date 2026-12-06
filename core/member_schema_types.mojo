@@ -70,13 +70,28 @@ comptime SCHEMA_ATTR_SHAPE = 3             # entry `index` of the fitted shape (
 
 
 struct SchemaValue(Copyable, Movable):
+    """A named value. `integer` is the EXACT value of an INT (and the 0 / 1 of a BOOL): an int64 travels whole
+    (lane ADAPTER-GEN item 2: a float64 alone rounds a whole number above 2**53); `number` is its float64 view."""
     var kind: Int
     var number: Float64
+    var integer: Int64
     var text: String
 
     def __init__(out self, kind: Int, number: Float64, var text: String):
+        """A value from its float64 view: an INT or BOOL takes `integer` from it (exact within 2**53; a larger
+        integer is given exactly with the form below)."""
         self.kind = kind
         self.number = number
+        self.integer = Int64(0)
+        if (kind == SCHEMA_VALUE_INT or kind == SCHEMA_VALUE_BOOL) and number > -9.2e18 and number < 9.2e18:
+            self.integer = Int64(Int(number))
+        self.text = text^
+
+    def __init__(out self, kind: Int, number: Float64, integer: Int64, var text: String):
+        """A value with its exact integer: an INT's `number` is set to the float64 view of `integer` here."""
+        self.kind = kind
+        self.number = Float64(Int(integer)) if kind == SCHEMA_VALUE_INT else number
+        self.integer = integer
         self.text = text^
 
 

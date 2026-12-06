@@ -39,7 +39,7 @@ from capi.capi_named import capi_named_put, capi_named_get, capi_named_drop
 from core.member_route_resolve import member_route_host, member_route_refusal
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from core.member_schema import schema_find
-from core.member_schema_types import SchemaValue, SCHEMA_VALUE_TEXT
+from core.member_schema_types import SchemaValue, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_INT
 from core.member_schema_run import (
     schema_method_find, schema_attribute_find, schema_attribute_read, schema_attribute_copy,
 )
@@ -450,8 +450,8 @@ def mojolearn_estimator_param(name: Int, index: Int, name_buf: Int, name_cap: In
 
 
 @export
-def mojolearn_estimator_new_named(name: Int, n: Int, keys: Int, kinds: Int, numbers: Int, texts: Int, family: Int,
-                                  state: Int) abi("C") -> Int:
+def mojolearn_estimator_new_named(name: Int, n: Int, keys: Int, kinds: Int, numbers: Int, integers: Int, texts: Int,
+                                  family: Int, state: Int) abi("C") -> Int:
     if family == 0 or state == 0:
         return _arguments("mojolearn_estimator_new_named: family and state must not be NULL")
     if n < 0 or (n > 0 and (keys == 0 or kinds == 0 or numbers == 0)):
@@ -462,6 +462,7 @@ def mojolearn_estimator_new_named(name: Int, n: Int, keys: Int, kinds: Int, numb
         var key_words = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=keys)
         var kind_words = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=kinds)
         var number_words = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=numbers)
+        var integer_words = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=integers)
         var named = List[String](capacity=n)
         var values = List[SchemaValue](capacity=n)
         for i in range(n):  # small-loop(the caller's named parameters, once per construction)
@@ -472,7 +473,11 @@ def mojolearn_estimator_new_named(name: Int, n: Int, keys: Int, kinds: Int, numb
                 if texts == 0 or MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=texts)[i] == 0:
                     return _arguments("mojolearn_estimator_new_named: " + named[i] + " is TEXT with no text")
                 text = _c_text(MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=texts)[i])
-            values.append(SchemaValue(kind, number_words[i], text^))
+            if kind == SCHEMA_VALUE_INT and integers != 0:
+                # INTEGERS STAY INTEGERS (ABI 5): the exact int64, never its float64 view
+                values.append(SchemaValue(kind, 0.0, integer_words[i], text^))
+            else:
+                values.append(SchemaValue(kind, number_words[i], text^))
         # ONE TIMING: only the construct stage refuses here (an unknown name, the constructor's checks); the
         # words are packed without refusing; the fit stages are checked by mojolearn_member_fit. One copy of these
         # steps, shared with the Mojo adapter (core/member_host_door.mojo `member_host_new_named`).

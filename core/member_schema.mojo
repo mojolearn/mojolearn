@@ -21,6 +21,16 @@ stages in `mojolearn_member_fit`, core/member_host_door.mojo `member_host_fit_na
      fixed words and (the forests) its slot block.
 The result is the words and the device the `device` parameter names (DEVICE_CPU for None / 'cpu').
 
+INTEGERS STAY INTEGERS (lane ADAPTER-GEN item 2): an INT value carries its exact int64 (`SchemaValue.integer`) and
+is packed from it: an int64-bits word (a seed: SCHEMA_PACK_WORD_BITS, a forest slot's int word) holds it whole. A
+member word that is a float64 (SCHEMA_PACK_WORD) holds a whole number exactly only up to 2**53 in magnitude: a
+larger INT is REFUSED at its stage, in words, never rounded. A FLOAT read as an integer (`truncate`: Python's
+int()) refuses NaN and infinity with Python's words and a value outside int64 with ours.
+
+On the staged path (`schema_words_staged`, the C library and the Mojo API) a refused value packs its DEFAULT: the
+words a member is made with are words it accepts, and the refusal comes at the parameter's stage (one timing for
+every adapter). A door's packing (`schema_words` / `schema_pack`) is unchanged for the values it admitted.
+
 Cost: once per construction (a few dozen parameters, no loop over data). Serial by nature.
 """
 from std.memory import bitcast
@@ -61,7 +71,7 @@ def schema_repr(value: SchemaValue) -> String:
     if value.kind != SCHEMA_VALUE_TEXT and value.text.byte_length() > 0:
         return value.text.copy()
     if value.kind == SCHEMA_VALUE_INT:
-        return String(Int(value.number))
+        return String(Int(value.integer))
     if value.kind == SCHEMA_VALUE_FLOAT:
         return String(value.number)
     if value.kind == SCHEMA_VALUE_BOOL:
@@ -110,21 +120,39 @@ def _truthy(value: SchemaValue) -> Bool:
     return value.number != 0.0
 
 
-def _put(e: SchemaEstimator, p: SchemaParam, mut words: List[Float64], x: Float64):
+comptime _EXACT_FLOAT_INT = Int64(9007199254740992)  # 2**53: a float64 word holds every whole number up to it
+comptime _INT64_BOUND = 9223372036854775808.0     # 2**63: a float outside [-2**63, 2**63) is no int64
+
+
+def _int64_of(x: Float64) -> Int64:
+    """Python's int() of a finite float inside int64 (0 otherwise: a value the caller refused or never reads)."""
+    if x == x and x >= -_INT64_BOUND and x < _INT64_BOUND:
+        return Int64(Int(x))
+    return Int64(0)
+
+
+def _put(e: SchemaEstimator, p: SchemaParam, mut words: List[Float64], x: Float64, integer: Int64):
+    """Pack one accepted value: `x` its float64 view (a float word, a slot's float word), `integer` its exact
+    integer (an int64-bits word, a slot's int word)."""
     if p.pack == SCHEMA_PACK_WORD:
         words[p.index] = x
     elif p.pack == SCHEMA_PACK_WORD_BITS:
-        words[p.index] = bitcast[DType.float64](Int64(Int(x)))
+        words[p.index] = bitcast[DType.float64](integer)
     elif p.pack == SCHEMA_PACK_SLOT:
         var at = e.slot_head + 3 * p.index
-        words[at] = bitcast[DType.float64](Int64(Int(x)))
+        words[at] = bitcast[DType.float64](integer)
         words[at + 1] = x
         words[at + 2] = 0.0
     elif p.pack == SCHEMA_PACK_APPEND_SLOT and x != 0.0:
-        words.append(bitcast[DType.float64](Int64(Int(x))))
+        words.append(bitcast[DType.float64](integer))
         words.append(x)
         words.append(0.0)
         words[e.count_word] = words[e.count_word] + 1.0
+
+
+def _packs_int64(p: SchemaParam) -> Bool:
+    """The parameter lands in an int64 word (a seed's bits, a forest slot's int word)."""
+    return p.pack == SCHEMA_PACK_WORD_BITS or p.pack == SCHEMA_PACK_SLOT or p.pack == SCHEMA_PACK_APPEND_SLOT
 
 
 def _refuse(validate: Bool, text: String) raises -> Bool:
@@ -136,9 +164,10 @@ def _refuse(validate: Bool, text: String) raises -> Bool:
 
 def _param(e: SchemaEstimator, p: SchemaParam, value: SchemaValue, values: List[SchemaValue],
            mut words: List[Float64], mut device: Int, validate: Bool, c_path: Bool) raises:
-    """Check one parameter's value (`validate`) and pack it. With `validate` False nothing raises: a value
-    a check would refuse packs nothing (its word keeps the fixed / default layout), so the words can be
-    made whenever an adapter needs them and the refusal comes at the parameter's stage."""
+    """Check one parameter's value (`validate`) and pack it. With `validate` False a value a kind or spelling
+    check would refuse packs nothing and one a range check would refuse packs as given; only an integer its
+    float64 word cannot hold raises (never rounded). `schema_words_staged` validates and, on a refusal, packs the
+    parameter's default instead, so the refusal comes at the parameter's stage."""
     var kind_text = p.kind_texts[value.kind]
     if kind_text.byte_length() > 0:
         _ = _refuse(validate, schema_format(kind_text, value, e.name))
@@ -151,31 +180,55 @@ def _param(e: SchemaEstimator, p: SchemaParam, value: SchemaValue, values: List[
             for j in range(len(e.params)):  # small-loop(the estimator's parameters, once per check)
                 if e.params[j].name == p.requires and not _truthy(values[j]):
                     _ = _refuse(validate, schema_format(p.requires_text, value, e.name))
-        _put(e, p, words, 1.0 if on else 0.0)
+        _put(e, p, words, 1.0 if on else 0.0, Int64(1) if on else Int64(0))
         return
     if p.reads == SCHEMA_NUMBER:
         if value.kind == SCHEMA_VALUE_NONE:
-            _put(e, p, words, p.none_number)
+            _put(e, p, words, p.none_number, _int64_of(p.none_number))
             return
         var x = value.number
-        if p.truncate:
-            x = Float64(Int(x))
-        if p.nan_refused and x != x:
-            _ = _refuse(validate, schema_format(p.low_text if p.has_low else p.high_text, value, e.name))
-            return
-        if p.has_low and (x < p.low or (not p.low_inclusive and x == p.low)):
-            _ = _refuse(validate, schema_format(p.low_text, value, e.name))
-            return
-        if p.has_high and (x > p.high or (not p.high_inclusive and x == p.high)):
-            _ = _refuse(validate, schema_format(p.high_text, value, e.name))
-            return
-        _put(e, p, words, x)
+        var integer = value.integer
+        if value.kind == SCHEMA_VALUE_FLOAT:
+            if p.truncate:
+                # Python's int() of a float: its own words for NaN and infinity; outside int64 ours (the door's
+                # int64 read fails there too)
+                if x != x:
+                    _ = _refuse(validate, "ValueError: cannot convert float NaN to integer")
+                    return
+                var spread = x - x  # NaN exactly for an infinity (NaN itself is refused above)
+                if spread != spread:
+                    _ = _refuse(validate, "OverflowError: cannot convert float infinity to integer")
+                    return
+                if x < -_INT64_BOUND or x >= _INT64_BOUND:
+                    _ = _refuse(validate, "OverflowError: mojolearn core: " + p.name + "=" + schema_repr(value)
+                        + " does not fit the member's int64 word")
+                    return
+                x = Float64(Int(x))
+            integer = _int64_of(x)
+        # A range refusal raises when validating; when packing, the value is packed AS GIVEN (a door packs values
+        # it checked already; a member that refuses it does so in its own words: KMeans n_clusters < 1).
+        if validate:
+            if p.nan_refused and x != x:
+                raise Error(schema_format(p.low_text if p.has_low else p.high_text, value, e.name))
+            if p.has_low and (x < p.low or (not p.low_inclusive and x == p.low)):
+                raise Error(schema_format(p.low_text, value, e.name))
+            if p.has_high and (x > p.high or (not p.high_inclusive and x == p.high)):
+                raise Error(schema_format(p.high_text, value, e.name))
+        if (value.kind == SCHEMA_VALUE_INT and not _packs_int64(p) and p.pack != SCHEMA_PACK_NONE
+                and (integer > _EXACT_FLOAT_INT or integer < -_EXACT_FLOAT_INT)):
+            # never rounded, in either mode: a door's admitted int64 that its float64 word cannot hold is refused
+            # at its packing point; the staged C / Mojo path refuses it at the parameter's stage
+            raise Error("ValueError: mojolearn core: " + p.name + "=" + schema_repr(value)
+                + " is not exactly representable: the member reads " + p.name
+                + " as a float64 word, exact for whole numbers up to 2**53 in magnitude")
+        _put(e, p, words, x, integer)
         return
     if p.reads == SCHEMA_ENUM:
         if value.kind == SCHEMA_VALUE_NONE:
             return
         if value.kind != SCHEMA_VALUE_TEXT:
-            _put(e, p, words, Float64(Int(value.number)))
+            var code = value.integer if value.kind != SCHEMA_VALUE_FLOAT else _int64_of(value.number)
+            _put(e, p, words, Float64(Int(code)), code)
             return
         if c_path:
             for k in range(len(p.c_refused)):  # small-loop(the spellings the C path cannot serve yet)
@@ -184,7 +237,7 @@ def _param(e: SchemaEstimator, p: SchemaParam, value: SchemaValue, values: List[
                     return
         for k in range(len(p.spellings)):  # small-loop(the spellings of one parameter)
             if p.spellings[k] == value.text:
-                _put(e, p, words, p.codes[k])
+                _put(e, p, words, p.codes[k], _int64_of(p.codes[k]))
                 return
         for k in range(len(p.refused)):  # small-loop(the refused spellings of one parameter)
             if p.refused[k] == value.text:
@@ -215,17 +268,18 @@ def _param(e: SchemaEstimator, p: SchemaParam, value: SchemaValue, values: List[
         return
     if p.reads == SCHEMA_MAX_LEAVES:
         if value.kind == SCHEMA_VALUE_NONE:
-            _put(e, p, words, -1.0)
+            _put(e, p, words, -1.0, Int64(-1))
             return
-        if value.kind == SCHEMA_VALUE_FLOAT and Float64(Int(value.number)) != value.number:
+        if value.kind == SCHEMA_VALUE_FLOAT and (value.number != value.number
+                or Float64(Int(_int64_of(value.number))) != value.number):
             _ = _refuse(validate, schema_format(p.enum_text, value, e.name))
             return
-        var leaves = Int(value.number)
+        var leaves = value.integer if value.kind != SCHEMA_VALUE_FLOAT else _int64_of(value.number)
         if leaves != -1 and leaves <= 0:
-            _ = _refuse(validate, schema_format(p.low_text, SchemaValue(SCHEMA_VALUE_INT, Float64(leaves), String("")),
-                e.name))
+            _ = _refuse(validate, schema_format(p.low_text, SchemaValue(SCHEMA_VALUE_INT, Float64(Int(leaves)), leaves,
+                String("")), e.name))
             return
-        _put(e, p, words, Float64(leaves))
+        _put(e, p, words, Float64(Int(leaves)), leaves)
         return
     if p.reads == SCHEMA_MAX_FEATURES:
         # core/forest_config_run.mojo FOREST_FEATURES_*: 0 all, 1 sqrt, 2 log2, 3 count, 4 fraction; the words
@@ -243,7 +297,7 @@ def _param(e: SchemaEstimator, p: SchemaParam, value: SchemaValue, values: List[
                 return
         elif value.kind == SCHEMA_VALUE_INT:
             form = 3
-            count = Int(value.number)
+            count = Int(value.integer)
         elif value.kind != SCHEMA_VALUE_NONE:
             var f = value.number
             if not (f > 0.0 and f <= 1.0):
@@ -329,9 +383,10 @@ def schema_check(index: Int, keys: List[String], values: List[SchemaValue]) rais
 
 
 def schema_words(index: Int, keys: List[String], values: List[SchemaValue]) raises -> SchemaPacked:
-    """The NEW words (and the device) from named values: PACKING NEVER REFUSES (only an unknown or repeated name,
-    which Python refuses at construction): a value its stage will refuse packs nothing. The C path packs at
-    construction (a member state needs its words then) and checks each later stage at fit."""
+    """The NEW words (and the device) from named values a DOOR admitted already: a value a check refuses packs
+    nothing (a kind or spelling refusal) or packs as given (a range refusal: the member refuses it in its own
+    words); refused here only: an unknown or repeated name, and an integer the member's float64 word cannot hold
+    exactly (item 2: never rounded)."""
     var e = schema_estimator(index)
     var given = _given(e, keys, values)
     var finals = _finals(e, given, values)
@@ -339,6 +394,26 @@ def schema_words(index: Int, keys: List[String], values: List[SchemaValue]) rais
     var device = DEVICE_CPU
     for j in range(len(e.params)):  # small-loop(the estimator's parameters)
         _param(e, e.params[j], finals[j], finals, words, device, False, False)
+    return SchemaPacked(words^, device)
+
+
+def schema_words_staged(index: Int, keys: List[String], values: List[SchemaValue]) raises -> SchemaPacked:
+    """The NEW words of the STAGED path (the C library and the Mojo API make the member state at construction and
+    check each later stage at fit: core/member_host_door.mojo `member_host_new_named`): every value is checked and
+    a value its stage will refuse packs the parameter's DEFAULT, so the member is made with words it accepts and
+    the refusal comes at the parameter's stage with its own text (lane ADAPTER-GEN; packing nothing left a word
+    at 0, which a member's NEW refused at construction: KMeans n_clusters). Refused here: only an unknown or
+    repeated name (Python refuses it at construction)."""
+    var e = schema_estimator(index)
+    var given = _given(e, keys, values)
+    var finals = _finals(e, given, values)
+    var words = _layout(e)
+    var device = DEVICE_CPU
+    for j in range(len(e.params)):  # small-loop(the estimator's parameters, once per construction)
+        try:
+            _param(e, e.params[j], finals[j], finals, words, device, True, True)
+        except:
+            _param(e, e.params[j], e.params[j].default_value, finals, words, device, False, True)
     return SchemaPacked(words^, device)
 
 

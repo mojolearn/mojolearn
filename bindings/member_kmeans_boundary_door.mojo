@@ -121,23 +121,24 @@ def kmeans_member_words(scalars: KMeansFitScalars, settings: KMeansFitInit) rais
     """The member's eight NEW words packed by the core schema (core/schema/kmeans.json through
     core/member_schema.mojo `schema_pack`, the C path's packing): n_clusters, init code, n_init, max_iter, tol,
     random_state's bits, metric code, oversampling_factor, every value admitted by this door already (its
-    Python conversions), so nothing is refused here. Once per fit / plan."""
+    Python conversions), so nothing is refused here. The integers travel exact (SchemaValue.integer): a
+    random_state above 2**53 keeps every bit of its int64 word (lane ADAPTER-GEN item 2). Once per fit / plan."""
     var keys = List[String]()
     var values = List[SchemaValue]()
     keys.append(String("n_clusters"))
-    values.append(SchemaValue(SCHEMA_VALUE_INT, Float64(scalars.clusters), String("")))
+    values.append(SchemaValue(SCHEMA_VALUE_INT, Float64(scalars.clusters), Int64(scalars.clusters), String("")))
     keys.append(String("init"))
-    values.append(SchemaValue(SCHEMA_VALUE_INT, Float64(settings.init_code), String("")))
+    values.append(SchemaValue(SCHEMA_VALUE_INT, Float64(settings.init_code), Int64(settings.init_code), String("")))
     keys.append(String("n_init"))
-    values.append(SchemaValue(SCHEMA_VALUE_INT, Float64(scalars.restarts), String("")))
+    values.append(SchemaValue(SCHEMA_VALUE_INT, Float64(scalars.restarts), Int64(scalars.restarts), String("")))
     keys.append(String("max_iter"))
-    values.append(SchemaValue(SCHEMA_VALUE_INT, Float64(scalars.iterations), String("")))
+    values.append(SchemaValue(SCHEMA_VALUE_INT, Float64(scalars.iterations), Int64(scalars.iterations), String("")))
     keys.append(String("tol"))
     values.append(SchemaValue(SCHEMA_VALUE_FLOAT, scalars.tolerance, String("")))
     keys.append(String("random_state"))
-    values.append(SchemaValue(SCHEMA_VALUE_INT, Float64(scalars.seed), String("")))
+    values.append(SchemaValue(SCHEMA_VALUE_INT, Float64(scalars.seed), Int64(scalars.seed), String("")))
     keys.append(String("metric"))
-    values.append(SchemaValue(SCHEMA_VALUE_INT, Float64(settings.metric_code), String("")))
+    values.append(SchemaValue(SCHEMA_VALUE_INT, Float64(settings.metric_code), Int64(settings.metric_code), String("")))
     keys.append(String("oversampling_factor"))
     values.append(SchemaValue(SCHEMA_VALUE_FLOAT, settings.oversampling, String("")))
     var packed = schema_pack(SCHEMA_INDEX_KMEANS, keys, values)
