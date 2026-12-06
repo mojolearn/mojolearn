@@ -1,0 +1,88 @@
+# Mojolearn for Go
+
+The Go package `mojolearn` gives Go programs the estimators and functions of the Mojolearn core library
+(`libmojolearn_core`) through its C interface, with cgo and the standard library only.
+
+In `identical` mode, Mojolearn returns the same bits on Apple, NVIDIA and AMD GPUs.
+
+## Example
+
+```go
+x := mojolearn.NewMatrix[float32](100, 3) // fill x.Data, row after row
+km, err := mojolearn.NewKMeans(mojolearn.KMeansNClusters(3), mojolearn.KMeansRandomState(0))
+if err != nil {
+	log.Fatal(err)
+}
+defer km.Close()
+if err := km.Fit(x); err != nil {
+	log.Fatal(err)
+}
+labels, _ := km.Predict(x) // *mojolearn.Matrix[int32]: the cluster of each row
+digest, _ := km.Digest()   // 64 hex digits identifying the fitted model
+fmt.Println(labels.Data[:5], digest)
+```
+
+The package documentation (`go doc mojolearn.org/go/mojolearn`, from `doc.go`) describes estimators, arrays,
+errors, `Close` and goroutines.
+
+## Building
+
+Go 1.21 or later (generics, `runtime.Pinner`), a C compiler for cgo, and a built core library. cgo cannot read
+environment variables inside `#cgo` lines, so the core library's directories reach the compiler and the linker
+through the standard `CGO_CFLAGS` and `CGO_LDFLAGS`, built from the same three variables the R package reads:
+
+```
+export MOJOLEARN_CAPI_DIR="$REPO/capi"                            # mojolearn_core.h
+export MOJOLEARN_LIB_DIR="$REPO/build/capi"                       # libmojolearn_core.so / .dylib
+export MOJOLEARN_RUNTIME_LIB_DIR="$REPO/.pixi/envs/default/lib"   # libKGENCompilerRTShared, libAsyncRTMojoBindings
+. go/mojolearn/mojolearn_env.sh                                   # checks the three, then exports:
+#   CGO_ENABLED=1
+#   CGO_CFLAGS="-I$MOJOLEARN_CAPI_DIR"
+#   CGO_LDFLAGS="-L$MOJOLEARN_LIB_DIR -lmojolearn_core -Wl,-rpath,$MOJOLEARN_LIB_DIR -Wl,-rpath,$MOJOLEARN_RUNTIME_LIB_DIR"
+#   (on Linux with -Wl,--disable-new-dtags before the rpaths)
+cd go/mojolearn && go vet ./... && go test ./...
+```
+
+`mojolearn_env.sh` names a missing directory and exports nothing; without it, a build without `CGO_CFLAGS` stops at
+`#error "mojolearn: mojolearn_core.h was not found ..."`. The two rpaths let the program find the core library and
+the Mojo runtime libraries it links (`@rpath`) with no `DYLD_LIBRARY_PATH` / `LD_LIBRARY_PATH`. On Linux they are
+written as `DT_RPATH` (`--disable-new-dtags`), which also serves the core library's own dependencies; the default
+`DT_RUNPATH` serves only the program's. No header is copied into the package: `#include "mojolearn_core.h"` is found
+through `CGO_CFLAGS`.
+
+A GPU column: build its library (`pixi run capi-build --target sm_89 --mode identical`, or `--target metal` on
+macOS) and set `MOJOLEARN_LIB_NAME=mojolearn_core_sm_89_identical` before sourcing `mojolearn_env.sh`: the program
+then runs every model on that GPU in that numeric mode (`mojolearn.Column()` says which).
+
+The estimator types, options, methods, accessors, functions and constants are generated
+(`estimators_generated.go`, `functions_generated.go`, `constants_generated.go`, `conformance_generated_test.go`)
+from the core's description of itself by `python3 tools/ops/gen_adapters.py --lang go`; never edit them. The
+hand-written part is `runtime.go`. When the core library and the generated files come from different schemas, the
+first call returns an `ImportError` naming both.
+
+## What is copied, and when
+
+- An input array (X, y, sample weights, an array or tuple parameter, a function's arrays) is passed where it is,
+  for the one call that reads it: the library keeps no pointer to it after the call returns. A float32 X is read as
+  it is; float64, int32 or int64 data is converted once inside the library, for that call. Nothing is copied on
+  the Go side; the per-call allocations are the C copies of the names (strings), a few small argument lists (one
+  word per named value given) and the output arrays.
+- Each output (a prediction, a transform, a fit's training output, an attribute, a function's array) is allocated
+  once on the Go side in its element type and written by the library. A function output whose size is known only
+  after the call is copied once out of the library's result.
+- `NumberDict` copies its keys and values once into one list (the form the library reads).
+
+## Threads
+
+A model may be used from several goroutines: its calls run one at a time, since the library uses a model's state
+from one thread at a time. Models of an estimator family the library marks as free of a global lock run at the
+same time on different goroutines; the other families and every construction run one at a time in the process, as
+the library requires, and so does every function call, since the library does not yet say which functions may run
+at the same time. A model given as another estimator's parameter (`Nested`) is read during that one call, so it is
+not used by another goroutine meanwhile. The library's error text is kept per thread, so each call that may fail
+runs with its goroutine locked to one OS thread until its text is read.
+
+## Module path
+
+`mojolearn.org/go/mojolearn` (in `go.mod`) is a placeholder under the project's domain; it is confirmed before the
+package is published.
