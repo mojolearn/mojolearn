@@ -124,7 +124,7 @@ from core.member_abi import (
     MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE,
     member_publish, member_call_from_spans, member_unsupported,
 )
-from core.member_abi import MEMBER_BORROWS_FIT, MEMBER_EXPORT_OWN, MEMBER_GIL_DOOR
+from core.member_abi import MEMBER_BORROWS_FIT, MEMBER_EXPORT_OWN, MEMBER_GIL_DOOR, MEMBER_SEEDS_LENT
 from core.member_families import MEMBER_FAMILY_MANIFOLD
 from core.member_notices import MEMBER_NOTICE_UMAP_INIT, MEMBER_NOTICE_WORDS, MEMBER_NOTICE_UMAP_NEIGHBORS
 from umap.spectral_init_notice import umap_neighbors_kept, UMAP_ONE_ROW_TRANSFORM
@@ -577,6 +577,15 @@ def _start(slot: _SlotPtr, call: _CallPtr, x_word: Int, d: Int, n: Int, nc: Int,
         var address = Int(slot[].params[MF_INIT_WORD + 1])
         var rows = Int(slot[].params[MF_INIT_WORD + 2])
         var cols = Int(slot[].params[MF_INIT_WORD + 3])
+        if address == 0 and (call[].flags & MEMBER_SEEDS_LENT) != 0 and call[].eval_x.given():
+            # (pass 3, lane M-MANI) the C library's init array: no address in the NEW words (the schema packs the
+            # code alone); the state's own float32 copy, made at construction, LENT at this fit in `call.eval_x`
+            # (core/member_host_door.mojo `_aux_lend`; eval_x, never y: y is this estimator's target). Then the
+            # door's shape refusal and finite test below, unchanged
+            _dense(call[].eval_x, "the init array")
+            address = call[].eval_x.data
+            rows = call[].eval_x.rows
+            cols = call[].eval_x.cols
         if not umap_init_shape_matches(rows, cols, n, nc):
             var refusal = umap_init_shape_refusal("(" + String(rows) + ", " + String(cols) + ")", n, nc)
             raise refusal^
