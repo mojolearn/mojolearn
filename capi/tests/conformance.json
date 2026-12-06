@@ -159,10 +159,6 @@
         "on_fast": {
           "value": "identical",
           "text": "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None"
-        },
-        "on_identical_macos": {
-          "value": "fast",
-          "text": "ValueError: this library has no fast kernels; load the fast library of this column (libmojolearn_core_<target>_fast) or use numeric_mode='identical'"
         }
       }
     },
@@ -198,10 +194,6 @@
         "on_fast": {
           "value": "identical",
           "text": "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None"
-        },
-        "on_identical_macos": {
-          "value": "fast",
-          "text": "ValueError: this library has no fast kernels; load the fast library of this column (libmojolearn_core_<target>_fast) or use numeric_mode='identical'"
         }
       }
     },
@@ -237,10 +229,6 @@
         "on_fast": {
           "value": "identical",
           "text": "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None"
-        },
-        "on_identical_macos": {
-          "value": "fast",
-          "text": "ValueError: this library has no fast kernels; load the fast library of this column (libmojolearn_core_<target>_fast) or use numeric_mode='identical'"
         }
       }
     },
@@ -276,10 +264,6 @@
         "on_fast": {
           "value": "identical",
           "text": "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None"
-        },
-        "on_identical_macos": {
-          "value": "fast",
-          "text": "ValueError: this library has no fast kernels; load the fast library of this column (libmojolearn_core_<target>_fast) or use numeric_mode='identical'"
         }
       }
     },
@@ -315,10 +299,6 @@
         "on_fast": {
           "value": "identical",
           "text": "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None"
-        },
-        "on_identical_macos": {
-          "value": "fast",
-          "text": "ValueError: this library has no fast kernels; load the fast library of this column (libmojolearn_core_<target>_fast) or use numeric_mode='identical'"
         }
       }
     }
