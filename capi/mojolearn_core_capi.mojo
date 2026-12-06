@@ -1218,8 +1218,11 @@ def _c_named(n: Int, keys: Int, kinds: Int, numbers: Int, integers: Int, texts: 
                 for k in range(count):  # small-loop(the elements of one integer list value, once per call)
                     exact.append(src[k])
                     views.append(Float64(src[k]))
-                var whole = (SchemaValue(views^) if columns == 0
-                             else SchemaValue(SCHEMA_VALUE_ARRAY, views^, columns, List[String]()))
+                var whole: SchemaValue
+                if columns == 0:
+                    whole = SchemaValue(views^)
+                else:
+                    whole = SchemaValue(SCHEMA_VALUE_ARRAY, views^, columns, List[String]())
                 whole.exact = exact^
                 values.append(whole^)
             else:
