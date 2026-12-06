@@ -171,11 +171,31 @@ def encode_state_of(plan: MemberPlan, mut call: MemberCall, d: Int, kmax: Int) r
 
 def encode_state_of(plan: MemberPlan, mut call: MemberCall, d: Int, kmax: Int, flags: Int) raises -> CatAuto:
     # `encode_state_of` exporting under `flags` (lane pyout-w5-L6: a refused fit's blocks, PREP_EXPORT_REFUSED).
+    # The encoders' third block is the NaN slots (`_missing`, block 3 of OrdinalEncoder / OneHotEncoder).
+    var state = encode_categories_of(plan, call, d, kmax, flags)
+    var missing = prep_block_export(plan, call, PREP_BLOCK_EXTRA, flags)
+    if missing.rows * missing.cols != d:
+        raise Error("RuntimeError: mojolearn: a fitted encoder block has the wrong size")
+    var mp = f32_ptr(missing.data)
+    for j in range(d):  # driver-loop: over the per-column NaN slots (feature metadata)
+        state.missing.append(Int(mp[j]))
+    return state^
+
+
+def encode_categories_of(plan: MemberPlan, mut call: MemberCall, d: Int, kmax: Int) raises -> CatAuto:
+    """The fitted category block and sizes only (`missing` left empty): TargetEncoder's state, whose block 3
+    (PREP_BLOCK_EXTRA) is `_enc`, not the NaN slots (core/prep_member.mojo's block table). Lane TFIX2-NEIGH
+    (2026-12-05): its PACK read block 3 through `encode_state_of` as d NaN-slot words, so every fit whose
+    d x cmax x T differs from d refused with "a fitted encoder block has the wrong size" (since pyout-w5-L6b,
+    c559b6bc78)."""
+    return encode_categories_of(plan, call, d, kmax, 0)
+
+
+def encode_categories_of(plan: MemberPlan, mut call: MemberCall, d: Int, kmax: Int, flags: Int) raises -> CatAuto:
+    # The category block (CENTER) and sizes (SCALE), exported under `flags`: the part every category state shares.
     var block = prep_block_export(plan, call, PREP_BLOCK_CENTER, flags)
     var sizes = prep_block_export(plan, call, PREP_BLOCK_SCALE, flags)
-    var missing = prep_block_export(plan, call, PREP_BLOCK_EXTRA, flags)
-    if (block.rows * block.cols != max(d * kmax, 1) or sizes.rows * sizes.cols != d
-            or missing.rows * missing.cols != d):
+    if block.rows * block.cols != max(d * kmax, 1) or sizes.rows * sizes.cols != d:
         raise Error("RuntimeError: mojolearn: a fitted encoder block has the wrong size")
     var state = CatAuto()
     state.d = d
@@ -183,10 +203,8 @@ def encode_state_of(plan: MemberPlan, mut call: MemberCall, d: Int, kmax: Int, f
     state.block = List[Float32](length=block.rows * block.cols, fill=Float32(0))
     unsafe_memcpy(dest=f32_ptr(Int(state.block.unsafe_ptr())), src=f32_ptr(block.data), count=len(state.block))
     var sp = f32_ptr(sizes.data)
-    var mp = f32_ptr(missing.data)
     for j in range(d):  # driver-loop: over the per-column category counts (feature metadata)
         state.sizes.append(Int(sp[j]))
-        state.missing.append(Int(mp[j]))
     return state^
 
 
