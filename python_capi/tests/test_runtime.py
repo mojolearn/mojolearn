@@ -113,7 +113,10 @@ def test_an_unfitted_attribute_is_not_there():
     m = kmeans()
     with pytest.raises(Exception) as info:
         m.cluster_centers_
-    assert "fit" in rt.core_text(info.value).lower() or isinstance(info.value, AttributeError)
+    assert isinstance(info.value, AttributeError)  # NotFittedError is an AttributeError: hasattr answers False
+    assert rt.core_text(info.value).startswith("NotFittedError: ")
+    assert not hasattr(m, "cluster_centers_")
+    assert hasattr(m.fit(X), "cluster_centers_")
 
 
 # ---- arrays: the copy rule
@@ -138,10 +141,24 @@ def test_view_or_copy():
     assert rt._matrix_in(big_endian).copied
     with pytest.raises(ValueError, match="2D"):
         rt._matrix_in(X[:, 0])
+    reversed_rows = X[::-1]  # negative strides: copied once into C order, never read backwards
+    a = rt._matrix_in(reversed_rows)
+    assert a.copied and a.dtype == rt.DTYPE_F64
+    every_other_column = np.asfortranarray(X)[:, ::2]  # Fortran order with gaps: copied once
+    assert rt._matrix_in(every_other_column).copied
+    read_only = X.copy()
+    read_only.setflags(write=False)  # X is const for the core: a read-only array passes by pointer
+    a = rt._matrix_in(read_only)
+    assert not a.copied and a.addr == read_only.__array_interface__["data"][0]
+    a = rt._matrix_in(X)
+    assert a.addr == X.__array_interface__["data"][0]  # the very buffer, no copy
+    one_row = np.asfortranarray(X[:1])  # one row in either order is the same layout: no layout bit
+    assert rt._matrix_in(one_row).dtype == rt.DTYPE_F64
     m = kmeans().fit(X)
     p = m.predict(X)
     assert p.dtype == np.int32 and p.shape == (X.shape[0],)
-    for form in (f, X.astype(np.float32), tall[::2], X.tolist(), big_endian):
+    assert np.array_equal(m.predict(reversed_rows), p[::-1])
+    for form in (f, X.astype(np.float32), tall[::2], X.tolist(), big_endian, read_only):
         assert np.array_equal(m.predict(form), p)
     # the training rows' output of fit_predict is the fit's labels_
     assert np.array_equal(kmeans().fit_predict(X), m.labels_)
@@ -184,6 +201,10 @@ def test_text_labels_and_pickling():
     assert np.array_equal(r.predict(X), p)
     with pytest.raises(ValueError, match="NUL"):
         make(case).fit(X, ["a\0b" if c else "c" for c in CODES])
+    # no labels at all: the core's refusal of the empty y, not the runtime's NUL refusal
+    with pytest.raises(Exception) as info:
+        make(case).fit(X, np.asarray([], dtype=str))
+    assert "NUL" not in rt.core_text(info.value)
 
 
 def test_numeric_label_dtypes_round_trip():
@@ -233,6 +254,22 @@ def test_parameters():
     with pytest.raises(Exception) as info:
         m.set_params(no_such_parameter=1)
     assert "no_such_parameter" in rt.core_text(info.value)
+    with pytest.raises(ValueError) as info:
+        m.set_params(no_such_parameter=object())  # a value the runtime cannot pack: still the core's words
+    assert "no_such_parameter" in rt.core_text(info.value)
+    # a CONSTRUCT-stage value refused when the fitted estimator is made again keeps it usable (its fitted state is
+    # kept, never freed into a "closed" handle) and the next fit refuses again (KMeans' device: capi/mojolearn_estimators.h
+    # "construct"; another column's device is refused in words)
+    fitted = kmeans().fit(X)
+    want = fitted.predict(X)
+    fitted.device = "gpu" if COLUMN["device"] == "cpu" else "cpu"
+    with pytest.raises(Exception):
+        fitted.fit(X)
+    assert fitted._handle != 0 and np.array_equal(fitted.predict(X), want)
+    with pytest.raises(Exception):
+        fitted.fit(X)
+    fitted.device = None
+    assert fitted.fit(X).cluster_centers_.shape == (2, X.shape[1])
     assert repr(kmeans()) == "KMeans(n_clusters=2, random_state=7)"
     assert repr(gen.KMeans()) == "KMeans()"
 
