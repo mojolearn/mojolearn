@@ -14,7 +14,7 @@
       "words": 33,
       "fixed": {"0": 0.0, "16": 0.0, "17": 0.0, "18": 0.5},
       "mode_word": {"word": 19, "identical": 1.0, "fast": 0.0},
-      "route_words": [24, 25, 26, 27, 28, 29],
+      "route_words": {"24": "a route word (pass 2's route row)", "25": "a route word", "26": "a route word", "27": "a route word", "28": "a route word", "29": "a route word"},
       "params": [
         {"name": "n_neighbors", "type": "number", "default": 15, "pack": {"word_and_bits": [1, 30]},
          "min": {"value": 2, "inclusive": true, "text": "ValueError: UMAP n_neighbors must be in [2, 9223372036854775807]"},
