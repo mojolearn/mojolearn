@@ -200,7 +200,9 @@ comptime SCHEMA_INPUT_LENGTHS = 128        # a sequence fit's per-row lengths (o
 comptime SCHEMA_INPUT_NO_X = 256           # a method without X (a forecaster's fit, a y-only transformer)
 comptime SCHEMA_INPUT_X3 = 512             # X of rank 3 (rows x steps x features: x.steps = steps)
 comptime SCHEMA_INPUT_SCALARS = 1024       # scalar arguments (steps / h / start / end)
-comptime SCHEMA_INPUT_Y_RAW = 4096         # audit-p3-m-xcl X3 ("y:batch[n,c]"): y handed to the member AS GIVEN (no
+comptime SCHEMA_INPUT_SPARSE = 4096        # X may be a sparse descriptor (decision (g), C_LIBRARY_SPARSE_INPUT.md: the
+                                           # manifest's "sparse", capi MOJOLEARN_INPUT_SPARSE; lane W1C-GEN's number)
+comptime SCHEMA_INPUT_Y_RAW = 8192         # audit-p3-m-xcl X3 ("y:batch[n,c]"): y handed to the member AS GIVEN (no
                                            # float32 cast, no label encoding; any of F32 / F64 / I32 / I64 / TEXT, n x
                                            # c): Harmony's batch covariates; GEN's input form (lane W1C-CORE)
 comptime SCHEMA_INPUT_Y_OPTIONAL = 2048    # y may be left out ("y:...?", Python's y=None); without it a method that
@@ -1045,94 +1047,10 @@ struct SchemaAttribute(Copyable, Movable):
         self.rank_by = List[Int]()
 
 
-# ---- THE DIGEST'S MEMBERS (lane CAPI-STATE, 2026-12-06; JSON "digest", docs/plans/SCHEMA_READER_SPEC.md C45):
-# the members Python's `digest_` hashes for the estimator (bindings/fitted_digest_door.mojo: the save schema's answer
-# members, or the public fitted attributes), each built by core/member_digest.mojo from what the C state exports, so
-# `mojolearn_member_digest` gives the SAME 64 hex digits as `model.digest_` for the same fit. The generator writes
-# the members in NAME order (the order `digest_` hashes them). An estimator with no members is refused in words.
-comptime SCHEMA_DIGEST_TEXT = 0         # a constant text (`text`): "<U<n>", shape [1]
-comptime SCHEMA_DIGEST_CLASS = 1        # the class name (the save schema's `estimator`)
-comptime SCHEMA_DIGEST_MODE = 2         # the numeric mode word: "identical" (a fast state has no digest)
-comptime SCHEMA_DIGEST_PARAM_TEXT = 3   # parameter `param`'s text as given (or its default); an int given: codes[int]
-comptime SCHEMA_DIGEST_ATTRIBUTE = 4    # fitted attribute `attribute` (an index of `attributes`), in `form`
-comptime SCHEMA_DIGEST_BLOCK = 5        # the whole export block `block` of MEMBER dtype `dtype`, in `form`
-comptime SCHEMA_DIGEST_PACK = 6         # one vector of dtype `dtype` (MEMBER_I64 / MEMBER_F64 / SCHEMA_AS_BOOL), `items`
-comptime SCHEMA_DIGEST_CLASSES = 7      # the class table: the fit's numeric labels (int64 / float64), or int64 0 .. k-1
-                                        # of a fit on class codes (k: the fitted shape's classes)
-comptime SCHEMA_DIGEST_FORM_SCALAR = 0  # shape [1] (one element)
-comptime SCHEMA_DIGEST_FORM_VECTOR = 1  # shape [n] (a 1 x n or n x 1 view, or a dense one flattened)
-comptime SCHEMA_DIGEST_FORM_MATRIX = 2  # shape [rows, cols]
-comptime SCHEMA_DIGEST_FORM_SQUEEZE = 3  # [cols] when the view has one row, else [rows, cols]
-comptime SCHEMA_DIGEST_ITEM_WORD = 0      # NEW word `index` (a float64)
-comptime SCHEMA_DIGEST_ITEM_WORD_BITS = 1  # NEW word `index`'s int64 bits (a seed packed whole: SCHEMA_PACK_WORD_BITS)
-comptime SCHEMA_DIGEST_ITEM_WORD_F32 = 2  # NEW word `index` rounded to float32 (a float32-checked parameter)
-comptime SCHEMA_DIGEST_ITEM_BLOCK_AT = 3  # element `index` (row-major) of export block `block`
-comptime SCHEMA_DIGEST_ITEM_BLOCK_DIM = 4  # export block `block`'s rows (`index` 0), cols (1) or size (2)
-comptime SCHEMA_DIGEST_ITEM_SHAPE = 5     # entry `index` of the fitted shape (0 features, 1 outputs, 2 classes)
-comptime SCHEMA_DIGEST_ITEM_CONST = 6     # the number `constant`
-
-
-struct SchemaDigestItem(Copyable, Movable):
-    """One element of a packed digest member (SCHEMA_DIGEST_ITEM_*)."""
-    var source: Int
-    var block: Int
-    var index: Int
-    var constant: Float64
-
-    def __init__(out self, source: Int, block: Int, index: Int, constant: Float64):
-        self.source = source
-        self.block = block
-        self.index = index
-        self.constant = constant
-
-
-struct SchemaDigestMember(Copyable, Movable):
-    """One member of the estimator's digest (SCHEMA_DIGEST_*), and when it is present: always (`when_words` empty),
-    else when some (`when_nonzero`) or none (not `when_nonzero`) of the NEW words `when_words` is nonzero."""
-    var name: String
-    var source: Int
-    var text: String
-    var param: Int
-    var codes: List[String]
-    var attribute: Int
-    var block: Int
-    var dtype: Int
-    var form: Int
-    var items: List[SchemaDigestItem]
-    var when_words: List[Int]
-    var when_nonzero: Bool
-
-    def __init__(out self, var name: String, source: Int):
-        self.name = name^
-        self.source = source
-        self.text = String("")
-        self.param = -1
-        self.codes = List[String]()
-        self.attribute = -1
-        self.block = 0
-        self.dtype = 0
-        self.form = SCHEMA_DIGEST_FORM_SCALAR
-        self.items = List[SchemaDigestItem]()
-        self.when_words = List[Int]()
-        self.when_nonzero = True
-
-
-struct SchemaDigestGuard(Copyable, Movable):
-    """A condition of the digest as a whole: element `at` of export block `block` (or, `dim` >= 0, its rows 0 / cols
-    1 / size 2) must equal `equals`, else the digest is refused with `text` (a fitted form the members do not
-    describe: a weighted StandardScaler's n_samples_seen_, a multi-target LinearRegression's intercept_)."""
-    var block: Int
-    var at: Int
-    var dim: Int
-    var equals: Float64
-    var text: String
-
-    def __init__(out self, block: Int, at: Int, dim: Int, equals: Float64, var text: String):
-        self.block = block
-        self.at = at
-        self.dim = dim
-        self.equals = equals
-        self.text = text^
+# TOMBSTONE (lane W1C-CORE, M-DIGEST's owed deletion): spec C45's schema digest (SCHEMA_DIGEST_*, SchemaDigestItem,
+# SchemaDigestMember, SchemaDigestGuard, SchemaEstimator.digest*) is gone: the digest is the core's one rule
+# (core/member_digest.mojo, Andrew's decision of 2026-12-06 in lane M-DIGEST), and the generator no longer writes
+# them (lane W1C-GEN). Code recoverable at ab450870a9.
 
 
 struct SchemaEstimator(Movable):
@@ -1185,14 +1103,6 @@ struct SchemaEstimator(Movable):
     var classes_option: Int    # C42 (C33's data_words): -1, or the fit option word the staged fit writes the class
                                # count of a labelled fit into (HighlyVariableGenes' batch count)
     var unlabeled: Bool        # C43: a label -1 is "unlabeled" (LabelPropagation / LabelSpreading): pass 2
-    # C45 (lane CAPI-STATE): the members of Python's `digest_` in name order (empty: the C digest is refused), the
-    # guards of the whole digest, and the estimator's own refusal words when it has no members ("": the generic one)
-    var digest: List[SchemaDigestMember]
-    var digest_guards: List[SchemaDigestGuard]
-    var digest_refused: String
-    # lane AUDIT-STATE: the params (indexes of `params`) whose value given as text makes Python's digest_ hash the
-    # public fitted attributes (its save schema's int() refuses a str field): the C digest is then refused
-    var digest_refuse_text: List[Int]
     # lane R1 READER-3 (C_LIBRARY_PASS3_SPEC.md 2.5): the estimator's member reads the C path's aux lending (JSON
     # "aux_lent": true, set by the member's lane with its reading): its array parameters packed {"aux": k} are copied
     # into the state once and lent at every fit (core/member_host_door.mojo `_aux_lend`); False: such a value is
@@ -1239,9 +1149,5 @@ struct SchemaEstimator(Movable):
         self.y_labels_spellings = List[String]()
         self.classes_option = -1
         self.unlabeled = False
-        self.digest = List[SchemaDigestMember]()
-        self.digest_guards = List[SchemaDigestGuard]()
-        self.digest_refused = String("")
-        self.digest_refuse_text = List[Int]()
         self.aux_lent = False
         self.aux_eval_x = False
