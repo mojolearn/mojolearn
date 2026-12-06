@@ -166,7 +166,7 @@ from sequence.xseq_neural_run import (
     xseq_run_rnn_layout_dirs, xseq_run_rnn_param_count_dirs, xseq_run_rnn_fit_stream,
 )
 from autograd.batch_source import SOURCE_PART_WORDS, RNN_STREAM_MONITOR_WORDS, RNN_STREAM_POSITION_WORDS
-from sequence.fit_loop_words import fit_loop_words
+from sequence.fit_loop_words import fit_loop_words, fit_loop_ms_words
 from sequence.xseq_score_run import xseq_run_vector_finite, xseq_run_weights_check
 from sequence.lr_table import LrSpec
 from sequence.sequence_admit import sequence_admit_x, sequence_admit_target
@@ -181,6 +181,9 @@ comptime _BLOCK_CURVE = MEMBER_BLOCK_FAMILY + 1
 comptime _BLOCK_VCURVE = MEMBER_BLOCK_FAMILY + 2
 comptime _BLOCK_OPT = MEMBER_BLOCK_FAMILY + 3
 comptime _BLOCK_LOOP = MEMBER_BLOCK_FAMILY + 4096
+# `fit_loop_` itself, float64 (iterations, milliseconds) from the record above
+# (EXPORT only; the C / Mojo / R attribute, core/schema/sequence.json; lane cfix-g).
+comptime _BLOCK_LOOP_MS = MEMBER_BLOCK_FAMILY + 4097
 comptime _FIT_WORDS = 20
 comptime _FIT_STREAM_WORDS = 32
 comptime _C_FIT_WORDS = 23
@@ -208,6 +211,9 @@ struct SequenceMemberSlot(Copyable, Movable, Defaultable):
     var vcurve: List[Float32]
     var opt: List[Float32]
     var loop: List[Int64]
+    # `fit_loop_` as float64 (iterations, milliseconds), filled from `loop`
+    # when `_BLOCK_LOOP_MS` is exported (never on a fit; V5).
+    var loop_ms: List[Float64]
     # The streamed fit's saved source part then its position words.
     var stream: List[Int64]
     # The device-resident fitted block: owner word = this slot's address,
@@ -232,6 +238,7 @@ struct SequenceMemberSlot(Copyable, Movable, Defaultable):
         self.vcurve = List[Float32]()
         self.opt = List[Float32]()
         self.loop = List[Int64]()
+        self.loop_ms = List[Float64]()
         self.stream = List[Int64]()
         self.stamp = 0
         self.token = 0
@@ -254,8 +261,8 @@ struct SequenceMemberStore(Defaultable, Movable):
 
 
 # V3 (audit XC, wave 6): SequenceMemberSlot gained `loop`, `opt`, `stream`, `vcurve` this wave (THE RULE,
-# core/shared_slot.mojo). V4 (lane fam2-g): it gained `dirs`.
-comptime _STORE = SharedSlot[SequenceMemberStore, "MojolearnSequenceMemberStoreV4", 4]
+# core/shared_slot.mojo). V4 (lane fam2-g): it gained `dirs`. V5 (lane cfix-g, 2026-12-06): `loop_ms`.
+comptime _STORE = SharedSlot[SequenceMemberStore, "MojolearnSequenceMemberStoreV5", 5]
 
 comptime _SlotP = MutPointer[SequenceMemberSlot, MutUntrackedOrigin]
 comptime _CallP = MutPointer[MemberCall, MutUntrackedOrigin]
@@ -1002,6 +1009,13 @@ def _export(slot: _SlotP, call: _CallP) raises:
         call[].dst = MemberMatrix(Int(slot[].opt.unsafe_ptr()), 1, len(slot[].opt))
     elif block == _BLOCK_LOOP:
         call[].dst = MemberMatrix(Int(slot[].loop.unsafe_ptr()), 1, len(slot[].loop), MEMBER_I64)
+    elif block == _BLOCK_LOOP_MS:
+        # `fit_loop_` (lane cfix-g): the Python door's pair from the record words, owned until the next export.
+        slot[].loop_ms = fit_loop_ms_words(slot[].loop)
+        if len(slot[].loop_ms) == 0:
+            raise Error("AttributeError: this " + _name(slot)
+                + " state has no fit loop record (an imported state; fit it to record one)")
+        call[].dst = MemberMatrix(Int(slot[].loop_ms.unsafe_ptr()), 1, len(slot[].loop_ms), MEMBER_F64)
     elif block == _BLOCK_STREAM:
         call[].dst = MemberMatrix(Int(slot[].stream.unsafe_ptr()), 1, len(slot[].stream), MEMBER_I64)
     else:

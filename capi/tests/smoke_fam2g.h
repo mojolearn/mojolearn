@@ -112,10 +112,13 @@ static void fam2g_mlp_regressor_case(void) {
     CHECK(n_iter >= 1 && n_iter <= 5, "MLPRegressor n_iter_ %g (max_iter 5)", n_iter);
     CHECK(fam2g_attr_size("MLPRegressor", state, "loss_curve_") == (int64_t)n_iter, "MLPRegressor loss_curve_ size");
     CHECK(attr_i64("MLPRegressor", state, "n_features_in_") == F2G_D, "MLPRegressor n_features_in_");
-    int64_t loop[2] = {-1, -1}, r = 0, c = 0, t = -1;
-    OK(mojolearn_estimator_attribute("MLPRegressor", state, "fit_loop_", loop, (int64_t)sizeof loop, MOJOLEARN_DTYPE_I64,
+    /* fit_loop_: (epochs, the loop's milliseconds), the Python door's tuple (mlp.json fit_loop_, float64 [2]) */
+    double loop[2] = {-1, -1};
+    int64_t r = 0, c = 0, t = -1;
+    OK(mojolearn_estimator_attribute("MLPRegressor", state, "fit_loop_", loop, (int64_t)sizeof loop, MOJOLEARN_DTYPE_F64,
                                      &r, &c, &t));
-    CHECK(r * c == 2 && loop[0] == (int64_t)n_iter, "MLPRegressor fit_loop_ %lld (n_iter_ %g)", (long long)loop[0], n_iter);
+    CHECK(r * c == 2 && loop[0] == n_iter && loop[1] >= 0.0, "MLPRegressor fit_loop_ (%g, %g ms) (n_iter_ %g)", loop[0],
+          loop[1], n_iter);
     /* the member's R^2 (the route's metrics entry) is the R^2 of its own predict */
     double value = NAN;
     OK(mojolearn_member_call(family, state, MOJOLEARN_OP_SCORE, MOJOLEARN_CONFORMANCE_X, F2G_N, F2G_D,
