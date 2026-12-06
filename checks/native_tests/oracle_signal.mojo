@@ -121,8 +121,11 @@ struct _Job(Movable):
         self.words[at + word] = Int64(Int(bitcast[DType.uint64](value)))
 
     def run(mut self) raises:
-        """RUN on the host column: every program in order (the door's `sig_run_host_words`)."""
-        sig_run_host_words(Int(self.words.unsafe_ptr()), len(self.words))
+        """RUN on the host column: every program in order (the door's `sig_run_host_words`); a job with no program
+        (wavedec at level 0: the data itself) runs nothing, as the door (bindings/_mojolearn_x_signal_host.mojo
+        x_signal_c runs only when there are words)."""
+        if len(self.words) > 0:
+            sig_run_host_words(Int(self.words.unsafe_ptr()), len(self.words))
 
     def out32(self, k: Int, count: Int) -> List[Float64]:
         var v = List[Float64](length=count, fill=0.0)
