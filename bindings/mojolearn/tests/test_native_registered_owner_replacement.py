@@ -93,7 +93,7 @@ def _hidden_array_pin():
     owner = centers._pin
     if owner is None:
         pytest.skip("kmeans held member owner requires a member-capable installed image")
-    assert type(owner).__name__ == "MemberHeldOwner"
+    assert type(owner).__name__ == "_MemberHeldOwner"  # registered under this name (bindings/member_held_owner_unpack.mojo `register_member_held_owner`)
     return model, owner, "cluster_centers_", "max_iter", 5, centers
 
 
