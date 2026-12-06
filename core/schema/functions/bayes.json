@@ -1,0 +1,100 @@
+{
+  "module": "bayes",
+  "source": "lane P3-F6B FN-BAYESCHEM (2026-12-06): the convergence diagnostics of bindings/mojolearn/bayes.py, served through the typed entry bayes/host_entry.mojo (the door's sequence of bindings/bayes_diag_door.mojo moved into core; the family's bodies bayes/diagnostics.mojo).",
+  "note": "C takes ONE (chain, draw, *shape) array a call, given as rank 3 (m, n, k) with the parameter axes flattened row-major (a (chain, draw) array is (m, n, 1)); Python's dict of arrays is one call per key, so var_names (the dict's keys) is refused unless None, in the door's words for one array. The answer is the k values of the parameters (Python's float for a (chain, draw) array is the one element; its Array of the parameter shape the same values in C order).",
+  "functions": [
+    {
+      "name": "rhat",
+      "python": "bindings/mojolearn/bayes.py",
+      "doc": "The potential scale reduction factor R-hat of each parameter (ArviZ's definitions).",
+      "signature": ["data", "*", "var_names", "method", "device"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.bayes.functions.v1", "operation": 0, "host": "bayes/host_entry.mojo bayes_fn_v1", "layout": "descriptor", "addresses": 11, "ints": 7, "floats": 2},
+      "dims": {"m": {"int": 0}, "n": {"int": 1}, "k": {"int": 2}},
+      "arrays": [
+        {"name": "data", "role": "data", "dtypes": ["F64"], "cast": "F64", "shape": "[m,n,k]", "pack": {"address": 0}, "shape_text": "ValueError: mojolearn.bayes.rhat: data must have shape (chain, draw, *shape)", "doc": "The draws, (chains, draws, parameters) in C order (the parameter axes flattened)."}
+      ],
+      "params": [
+        {"name": "method", "type": "enum", "default": "rank", "pack": {"int": 3}, "spellings": {"rank": 0, "split": 1, "folded": 2, "z_scale": 3, "identity": 4}, "enum_text": "ValueError: mojolearn.bayes.rhat: method must be 'rank', 'split', 'folded', 'z_scale' or 'identity', not {repr}", "kind_texts": ["TypeError: mojolearn.bayes.rhat: method must be a string", "TypeError: mojolearn.bayes.rhat: method must be a string", "TypeError: mojolearn.bayes.rhat: method must be a string", "", "TypeError: mojolearn.bayes.rhat: method must be a string", "TypeError: mojolearn.bayes.rhat: method must be a string"], "stage": "construct", "value": "str", "doc": "'rank' (the larger of the bulk and folded rank-normalized split R-hat), 'split', 'folded', 'z_scale' or 'identity'."},
+        {"name": "var_names", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", "", ""], "refuse_when": [{"if": {"param": "var_names", "none": false}, "text": "ValueError: mojolearn.bayes.rhat: var_names selects keys of a dict of arrays; leave it None for one array"}], "stage": "fit", "value": "list|tuple|str|None", "doc": "The keys of a dict of arrays; C takes one array a call, so only None."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the diagnostics run: None uses this library's column."}
+      ],
+      "outputs": [
+        {"name": "rhat", "kind": "array", "dtype": "F64", "shape": "[k]", "pack": {"address": 1}, "doc": "R-hat of each parameter (NaN for a single chain, as ArviZ)."}
+      ],
+      "conformance": {"refusal": {"param": "method", "kind": "str", "value": "bulk", "text": "ValueError: mojolearn.bayes.rhat: method must be 'rank', 'split', 'folded', 'z_scale' or 'identity', not 'bulk'"}}
+    },
+    {
+      "name": "ess",
+      "python": "bindings/mojolearn/bayes.py",
+      "doc": "The effective sample size of each parameter (ArviZ's definitions, Geyer's initial monotone sequence).",
+      "signature": ["data", "*", "var_names", "method", "relative", "prob", "device"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.bayes.functions.v1", "operation": 1, "host": "bayes/host_entry.mojo bayes_fn_v1", "layout": "descriptor", "addresses": 11, "ints": 7, "floats": 2},
+      "dims": {"m": {"int": 0}, "n": {"int": 1}, "k": {"int": 2}},
+      "aux_counts": [{"address": 9, "count": {"int": 6}}],
+      "arrays": [
+        {"name": "data", "role": "data", "dtypes": ["F64"], "cast": "F64", "shape": "[m,n,k]", "pack": {"address": 0}, "shape_text": "ValueError: mojolearn.bayes.ess: data must have shape (chain, draw, *shape)", "doc": "The draws, (chains, draws, parameters) in C order (the parameter axes flattened)."}
+      ],
+      "params": [
+        {"name": "method", "type": "enum", "default": "bulk", "pack": {"int": 3}, "spellings": {"bulk": 0, "tail": 1, "mean": 2, "sd": 3, "median": 4, "identity": 5, "quantile": 6, "local": 7, "z_scale": 8, "folded": 9, "mad": 10}, "enum_text": "ValueError: mojolearn.bayes.ess: method must be 'bulk', 'tail', 'quantile', 'local', 'mean', 'sd', 'median', 'mad', 'z_scale', 'folded' or 'identity', not {repr}", "kind_texts": ["TypeError: mojolearn.bayes.ess: method must be a string", "TypeError: mojolearn.bayes.ess: method must be a string", "TypeError: mojolearn.bayes.ess: method must be a string", "", "TypeError: mojolearn.bayes.ess: method must be a string", "TypeError: mojolearn.bayes.ess: method must be a string"], "stage": "construct", "value": "str", "doc": "Which effective sample size: 'bulk', 'tail', 'quantile', 'local', 'mean', 'sd', 'median', 'mad', 'z_scale', 'folded' or 'identity'."},
+        {"name": "relative", "type": "truthy", "default": false, "pack": {"int": 4}, "kind_texts": ["", "", "", "", "", ""], "stage": "construct", "value": "bool|int|float|str|None", "doc": "Divide by the number of draws (Python's truth value of the argument)."},
+        {"name": "prob", "type": "union", "default": null, "pack": {"address": 9}, "forms": [{"accept": "none", "words": {"7": 0}}, {"accept": "number", "words": {"7": 1, "8": "value"}}, {"accept": "array", "words": {"7": 2}}], "kind_texts": ["", "", "TypeError: mojolearn.bayes.ess: prob must be a number or a pair of numbers", "TypeError: mojolearn.bayes.ess: prob must be a number or a pair of numbers", "", "", "", "TypeError: mojolearn.bayes.ess: prob must be a number or a pair of numbers"], "stage": "construct", "value": "float|int|tuple|list|None", "doc": "The probability of 'tail', 'quantile' and 'local' (ArviZ's): None, one number, or a pair (low, high). Its form goes to float word 0 (flat word 7: a union form's words write plain floats, p3-f1 SHARED NEED S4), one number to float 1, a pair lent at address 9 with its count in int 6; the entry checks it with bayes/diagnostics.mojo ess_prob_words."},
+        {"name": "var_names", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", "", ""], "refuse_when": [{"if": {"param": "var_names", "none": false}, "text": "ValueError: mojolearn.bayes.ess: var_names selects keys of a dict of arrays; leave it None for one array"}], "stage": "fit", "value": "list|tuple|str|None", "doc": "The keys of a dict of arrays; C takes one array a call, so only None."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the diagnostics run: None uses this library's column."}
+      ],
+      "outputs": [
+        {"name": "ess", "kind": "array", "dtype": "F64", "shape": "[k]", "pack": {"address": 1}, "doc": "The effective sample size of each parameter (relative=True: divided by the draws)."}
+      ],
+      "conformance": {"refusal": {"param": "prob", "kind": "str", "value": "0.9", "text": "TypeError: mojolearn.bayes.ess: prob must be a number or a pair of numbers"}}
+    },
+    {
+      "name": "mcse",
+      "python": "bindings/mojolearn/bayes.py",
+      "doc": "The Monte Carlo standard error of the mean or of the standard deviation of each parameter.",
+      "signature": ["data", "*", "var_names", "method", "device"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.bayes.functions.v1", "operation": 2, "host": "bayes/host_entry.mojo bayes_fn_v1", "layout": "descriptor", "addresses": 11, "ints": 7, "floats": 2},
+      "dims": {"m": {"int": 0}, "n": {"int": 1}, "k": {"int": 2}},
+      "arrays": [
+        {"name": "data", "role": "data", "dtypes": ["F64"], "cast": "F64", "shape": "[m,n,k]", "pack": {"address": 0}, "shape_text": "ValueError: mojolearn.bayes.mcse: data must have shape (chain, draw, *shape)", "doc": "The draws, (chains, draws, parameters) in C order (the parameter axes flattened)."}
+      ],
+      "params": [
+        {"name": "method", "type": "enum", "default": "mean", "pack": {"int": 3}, "spellings": {"mean": 0, "sd": 1}, "enum_text": "ValueError: mojolearn.bayes.mcse: method must be 'mean' or 'sd' ('median' and 'quantile' are not available), not {repr}", "kind_texts": ["TypeError: mojolearn.bayes.mcse: method must be a string", "TypeError: mojolearn.bayes.mcse: method must be a string", "TypeError: mojolearn.bayes.mcse: method must be a string", "", "TypeError: mojolearn.bayes.mcse: method must be a string", "TypeError: mojolearn.bayes.mcse: method must be a string"], "stage": "construct", "value": "str", "doc": "'mean' or 'sd': which estimate's standard error."},
+        {"name": "var_names", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", "", ""], "refuse_when": [{"if": {"param": "var_names", "none": false}, "text": "ValueError: mojolearn.bayes.mcse: var_names selects keys of a dict of arrays; leave it None for one array"}], "stage": "fit", "value": "list|tuple|str|None", "doc": "The keys of a dict of arrays; C takes one array a call, so only None."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the diagnostics run: None uses this library's column."}
+      ],
+      "outputs": [
+        {"name": "mcse", "kind": "array", "dtype": "F64", "shape": "[k]", "pack": {"address": 1}, "doc": "The Monte Carlo standard error of each parameter."}
+      ],
+      "conformance": {"refusal": {"param": "method", "kind": "str", "value": "median", "text": "ValueError: mojolearn.bayes.mcse: method must be 'mean' or 'sd' ('median' and 'quantile' are not available), not 'median'"}}
+    },
+    {
+      "name": "summary",
+      "python": "bindings/mojolearn/bayes.py",
+      "doc": "ArviZ's summary columns of each parameter: mean, sd, mcse_mean, mcse_sd, ess_bulk, ess_tail and r_hat.",
+      "signature": ["data", "*", "var_names", "device"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.bayes.functions.v1", "operation": 3, "host": "bayes/host_entry.mojo bayes_fn_v1", "layout": "descriptor", "addresses": 11, "ints": 7, "floats": 2},
+      "dims": {"m": {"int": 0}, "n": {"int": 1}, "k": {"int": 2}},
+      "result_object": true,
+      "arrays": [
+        {"name": "data", "role": "data", "dtypes": ["F64"], "cast": "F64", "shape": "[m,n,k]", "pack": {"address": 0}, "shape_text": "ValueError: mojolearn.bayes.summary: data must have shape (chain, draw, *shape)", "doc": "The draws, (chains, draws, parameters) in C order (the parameter axes flattened). Python reports one array under the name 'x'."}
+      ],
+      "params": [
+        {"name": "var_names", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", "", ""], "refuse_when": [{"if": {"param": "var_names", "none": false}, "text": "ValueError: mojolearn.bayes.summary: var_names selects keys of a dict of arrays; leave it None for one array"}], "stage": "fit", "value": "list|tuple|str|None", "doc": "The keys of a dict of arrays; C takes one array a call, so only None."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the diagnostics run: None uses this library's column."}
+      ],
+      "outputs": [
+        {"name": "mean", "kind": "array", "dtype": "F64", "shape": "[k]", "pack": {"address": 2}, "doc": "The mean of the draws."},
+        {"name": "sd", "kind": "array", "dtype": "F64", "shape": "[k]", "pack": {"address": 3}, "doc": "The standard deviation (ddof 1)."},
+        {"name": "mcse_mean", "kind": "array", "dtype": "F64", "shape": "[k]", "pack": {"address": 4}, "doc": "The Monte Carlo standard error of the mean."},
+        {"name": "mcse_sd", "kind": "array", "dtype": "F64", "shape": "[k]", "pack": {"address": 5}, "doc": "The Monte Carlo standard error of the standard deviation."},
+        {"name": "ess_bulk", "kind": "array", "dtype": "F64", "shape": "[k]", "pack": {"address": 6}, "doc": "The bulk effective sample size."},
+        {"name": "ess_tail", "kind": "array", "dtype": "F64", "shape": "[k]", "pack": {"address": 7}, "doc": "The tail effective sample size (quantiles 0.11 and 0.89)."},
+        {"name": "r_hat", "kind": "array", "dtype": "F64", "shape": "[k]", "pack": {"address": 8}, "doc": "The rank-normalized split R-hat."}
+      ],
+      "conformance": {"refusal": {"param": "var_names", "kind": "str", "value": "x", "text": "ValueError: mojolearn.bayes.summary: var_names selects keys of a dict of arrays; leave it None for one array"}}
+    }
+  ]
+}
