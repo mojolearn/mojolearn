@@ -1,0 +1,437 @@
+# SPDX-License-Identifier: Apache-2.0
+"""Self-tests of the function schema generator (tools/ops/gen_function_schema.py; lane R2 GEN-3; spec
+docs/plans/C_LIBRARY_PASS3_SPEC.md section 4 with lane F0's call layout, p3-f0-RESULT.md CONTRACT DEVIATIONS 1-2):
+rule zero of a function file, the entry check against the entry file's machine-read lines, the request's words, the
+table / header / conformance / manifest emission, the lanes' cases header, the Python signature check. Pure functions
+of their inputs over files written into a temporary repository; one test loads the repository's own files.
+
+    python3 -m pytest -q tools/tests/test_gen_function_schema.py
+
+The cases are independent: pytest-xdist splits them (`-n auto`) when it is installed.
+"""
+import importlib.util
+import json
+import sys
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[2]
+OPS = ROOT / "tools" / "ops"
+sys.path.insert(0, str(OPS))
+
+_spec = importlib.util.spec_from_file_location("gen_member_schema", OPS / "gen_member_schema.py")
+gen = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(gen)
+_fspec = importlib.util.spec_from_file_location("gen_function_schema", OPS / "gen_function_schema.py")
+fn = importlib.util.module_from_spec(_fspec)
+_fspec.loader.exec_module(fn)
+
+ENTRY = '''comptime XFAM_ABI = "mojolearn.xfam.v1"
+comptime XFAM_OPERATIONS = "0 alpha -;1 beta p"
+comptime XFAM_ADDRESSES = 4
+comptime XFAM_INTS = 3
+comptime XFAM_FLOATS = 1
+
+
+def xfam_entry_v1(operation: Int) -> Int:
+    return 0
+'''
+# the counts under a shorter prefix, in a file the entry imports from (astro: ASTRO_NATIVE_ABI_NAME, ASTRO_OPERATIONS)
+PLAN = '''comptime ASTRO_NATIVE_ABI_NAME = "mojolearn.astro.v1"
+comptime ASTRO_OPERATIONS = 24
+'''
+WORDS_ENTRY = '''from core.astro_plan import ASTRO_NATIVE_ABI_NAME
+
+
+def astro_run_v1(address: Int, count: Int) -> Int:
+    return 0
+'''
+ABI = {"F32": 0, "F64": 1, "I32": 2, "I64": 3}
+
+
+@pytest.fixture
+def repo(tmp_path, monkeypatch):
+    (tmp_path / "core").mkdir()
+    (tmp_path / "core" / "x_entry.mojo").write_text(ENTRY)
+    (tmp_path / "core" / "astro_plan.mojo").write_text(PLAN)
+    (tmp_path / "core" / "astro_run.mojo").write_text(WORDS_ENTRY)
+    (tmp_path / "capi" / "tests").mkdir(parents=True)
+    monkeypatch.setattr(gen, "REPO", tmp_path)
+    monkeypatch.setattr(fn, "REPO", tmp_path)
+    monkeypatch.setattr(fn, "FUNCTION_DIR", tmp_path / "core" / "schema" / "functions")
+    monkeypatch.setattr(fn, "CASES_DIR", tmp_path / "capi" / "tests")
+    return tmp_path
+
+
+def value(name="p", **kw):
+    p = {"name": name, "type": "number", "default": 2.0, "stage": "construct", "value": "float", "doc": "P.",
+         "kind_texts": ["", "", "TypeError: p", "TypeError: no {repr}", "TypeError: no None"], "pack": {"float": 0}}
+    p.update(kw)
+    return p
+
+
+def beta(**kw):
+    """r2_score-like: two arrays over symbols n (int 0) and k (int 1), one float value, a scalar, an array output and
+    a data output counted by a hidden one."""
+    f = {"name": "beta", "python": "metrics.beta", "doc": "B.", "signature": ["y_true", "y_pred", "*", "p"],
+         "devices": ["cpu", "gpu"], "modes": ["identical"],
+         "entry": {"table": "mojolearn.xfam.v1", "operation": 1, "host": "core/x_entry.mojo xfam_entry_v1",
+                   "layout": "descriptor"},
+         "dims": {"n": {"int": 0}, "k": {"int": 1}},
+         "arrays": [{"name": "y_true", "role": "y_true", "dtypes": ["F64", "labels"], "cast": "F64", "shape": "[n]",
+                     "pack": {"address": 0}, "dtype_pack": {"int": 2},
+                     "finite_text": "ValueError: {fn}(): {name} has NaN"},
+                    {"name": "y_pred", "role": "y_pred", "dtypes": ["F32"], "shape": "[n] or [n,k]",
+                     "pack": {"address": 1}, "cast": "F32"}],
+         "params": [value()],
+         "outputs": [{"name": "score", "kind": "scalar", "dtype": "F64", "pack": {"address": 2}},
+                     {"name": "curve", "kind": "data", "dtype": "F64", "pack": {"address": 3}, "bound": "n + 1",
+                      "count": {"output": "count", "at": 0}, "count_minus": 1},
+                     {"name": "count", "kind": "scalar", "dtype": "I64", "result": True, "hidden": True,
+                      "elements": 1}]}
+    f.update(kw)
+    f.update({"_file": "metrics.json", "_module": "metrics", "_path": "metrics.beta"})
+    return f
+
+
+def checked(f):
+    del gen._PROBLEMS[:]
+    ok = fn.check_function(gen, f)
+    return ok, list(gen._PROBLEMS)
+
+
+def test_a_count_source_sits_on_the_frame(repo):
+    # F0 `function_plan_make`: a data output's count comes from a hidden output held on the call's frame, never from
+    # one that goes to the result word
+    _, found = checked(beta())
+    assert any("count names a hidden, non-data output on the call's frame" in x for x in found), found
+
+
+def good():
+    """beta with a count output on the frame, every word apart."""
+    f = beta()
+    f["outputs"] = [{"name": "score", "kind": "scalar", "dtype": "F64", "pack": {"address": 2}},
+                    {"name": "curve", "kind": "data", "dtype": "F64", "pack": {"address": 3}, "bound": "n + 1",
+                     "count": "result", "count_minus": 1},
+                    {"name": "per_row", "kind": "array", "dtype": "F32", "shape": "[n]", "result": True,
+                     "capacity": {"int": 1}}]
+    f["dims"] = {"n": {"int": 0}, "k": None}
+    return f
+
+
+def test_a_good_function(repo):
+    f = good()
+    ok, found = checked(f)
+    assert ok and found == [], found
+    assert f["_request"]["prefix"] == "XFAM" and (f["_request"]["addresses"], f["_request"]["ints"],
+                                                  f["_request"]["floats"]) == (4, 3, 1)
+
+
+RULE_ZERO = [
+    ("unknown function key", {"aliases": []}, "unknown key 'aliases'"),
+    ("operation not listed", {"entry": {"table": "mojolearn.xfam.v1", "operation": 2,
+                                        "host": "core/x_entry.mojo xfam_entry_v1", "layout": "descriptor"}},
+     "operation 2 is not listed by XFAM_OPERATIONS"),
+    ("counts disagree", {"entry": {"table": "mojolearn.xfam.v1", "operation": 1, "ints": 5,
+                                   "host": "core/x_entry.mojo xfam_entry_v1", "layout": "descriptor"}},
+     "ints 5, the entry file's XFAM_INTS 3"),
+    ("unknown table", {"entry": {"table": "mojolearn.nope.v1", "operation": 0,
+                                 "host": "core/x_entry.mojo xfam_entry_v1", "layout": "descriptor"}},
+     "no `comptime <PREFIX>_ABI = \"mojolearn.nope.v1\"`"),
+    ("entry function missing", {"entry": {"table": "mojolearn.xfam.v1", "operation": 0,
+                                          "host": "core/x_entry.mojo xfam_entry_v2", "layout": "descriptor"}},
+     "defines no `def xfam_entry_v2(`"),
+    ("unknown layout", {"entry": {"table": "mojolearn.xfam.v1", "operation": 0,
+                                  "host": "core/x_entry.mojo xfam_entry_v1", "layout": "stack"}}, "layout 'stack'"),
+    ("float word past the request", {"params": [value(pack={"float": 1})]}, "float word 1; the request has 1"),
+    ("dim and value in one word", {"params": [value(pack={"int": 0}, value="int", default=2,
+                                                    kind_texts=["", "x", "x", "x", "x"])]}, "both go to int word 0"),
+    ("a stage of the call", {"params": [value(stage="call")]}, "a function param's stage is"),
+    ("estimator pack kind", {"params": [value(pack={"word": 3})]}, "packs int / float / address, not 'word'"),
+    ("estimator-only keys", {"params": [value(none_flag_word=1)]}, "none_flag_word is an estimator param's"),
+    ("array dtypes", {"arrays": [dict(good()["arrays"][0], dtypes=["U8"]), good()["arrays"][1]]},
+     "dtypes is a nonempty list"),
+    ("labels need dtype_pack", {"arrays": [{k: v for k, v in good()["arrays"][0].items() if k != "dtype_pack"},
+                                           good()["arrays"][1]]}, "gives dtype_pack"),
+    ("shape symbol", {"arrays": [dict(good()["arrays"][0], shape="[m]"), good()["arrays"][1]]},
+     "shape names 'm', not a symbol of dims"),
+    ("array needs its address", {"arrays": [{k: v for k, v in good()["arrays"][0].items() if k != "pack"},
+                                            good()["arrays"][1]]}, "packs its address"),
+    ("surface placeholders", {"mismatch_text": "ValueError: {fn} {bogus}"}, "placeholder {bogus}"),
+    ("scalar output shape", {"outputs": [{"name": "score", "kind": "scalar", "dtype": "F64", "shape": "[n]",
+                                          "pack": {"address": 2}}]}, "a scalar output has no shape"),
+    ("output pack or result", {"outputs": [{"name": "score", "kind": "scalar", "dtype": "F64"}]},
+     "goes to its \"pack\""),
+    ("data needs bound and count", {"outputs": [{"name": "c", "kind": "data", "dtype": "F64",
+                                                 "pack": {"address": 3}}]}, "gives its \"bound\""),
+    ("bound form", {"outputs": [{"name": "c", "kind": "data", "dtype": "F64", "pack": {"address": 3},
+                                 "bound": "n plus 1", "count": "result"}]}, "bound is"),
+    ("output kind", {"outputs": [{"name": "score", "kind": "tuple", "dtype": "F64"}]}, "kind 'tuple'"),
+    ("output dtype", {"outputs": [{"name": "score", "kind": "scalar", "dtype": "labels", "result": True}]},
+     "dtype 'labels'"),
+    ("signature names", {"signature": ["y_true", "*", "p"]}, "names other values than the arrays and params"),
+    ("takes_estimator", {"takes_estimator": True}, "takes_estimator is true exactly when"),
+    ("missing fixture", {"fixture": "checks/oracle_fixtures/metrics/beta.oracle"}, "does not exist"),
+    ("conformance refusal", {"conformance": {"refusal": {"param": "q", "kind": "str", "value": "x", "text": "t"}}},
+     "refusal.param names a param"),
+    ("python form", {"python": "beta()"}, "python is the defining file"),
+    ("fixed word kind", {"fixed": [{"word": 2, "value": 1}]}, "fixed word is {\"int\": k} / {\"float\": k}"),
+    ("mode_word form", {"mode_word": {"int": 2}}, "mode_word is"),
+]
+
+
+@pytest.mark.parametrize("what,change,want", RULE_ZERO, ids=[c[0] for c in RULE_ZERO])
+def test_rule_zero_refuses(repo, what, change, want):
+    f = good()
+    f.update(change)
+    _, found = checked(f)
+    assert any(want in x for x in found), found
+
+
+def words_function(**kw):
+    f = good()
+    f.update(entry={"table": "mojolearn.astro.v1", "operation": 23, "host": "core/astro_run.mojo astro_run_v1",
+                    "layout": "words", "words": 8},
+             dims={"n": {"word": 2}},
+             params=[value(pack={"word": 4})],
+             arrays=[{"name": "y_true", "role": "data", "dtypes": ["F64"], "shape": "[n]", "pack": {"word": 0}},
+                     {"name": "y_pred", "role": "data", "dtypes": ["F64"], "shape": "[n]", "pack": {"word": 1}}],
+             outputs=[{"name": "score", "kind": "scalar", "dtype": "F64", "pack": {"word": 3}}])
+    f.update(kw)
+    return f
+
+
+def test_words_layout_and_counts_under_a_shorter_prefix(repo):
+    f = words_function()
+    ok, found = checked(f)
+    assert found == [] and f["_request"]["prefix"] == "ASTRO" and f["_request"]["ints"] == 8
+    _, found = checked(words_function(entry=dict(f["entry"], operation=24)))
+    assert any("operation 24 is not below ASTRO's operation count 24" in x for x in found)
+    _, found = checked(words_function(params=[value(pack={"int": 0})]))
+    assert any("packs word, not 'int'" in x for x in found)
+    _, found = checked(words_function(entry=dict(f["entry"], ints=3)))
+    assert any("ints is a descriptor entry's count" in x for x in found)
+    _, found = checked(words_function(params=[value(pack={"word": 8})]))
+    assert any("word word 8; the request has 8" in x for x in found)
+
+
+def test_estimator_packs_of_the_params(repo):
+    # F0 CONTRACT DEVIATIONS 2: int k -> WORD_BITS k; float k -> WORD ints + k; word -> by its reading; address -> AUX
+    req = {"ints": 3, "floats": 1, "layout": "descriptor"}
+    assert fn.estimator_pack(value(pack={"int": 1}), req) == {"word_bits": 1}
+    assert fn.estimator_pack(value(pack={"float": 0}), req) == {"word": 3}
+    assert fn.estimator_pack(value(pack={"address": 2}), req) == {"aux": 2}
+    assert fn.estimator_pack(value(pack={"word": 4}), req) == {"word": 4}
+    assert fn.estimator_pack(value(pack={"word": 4}, value="int"), req) == {"word_bits": 4}
+    assert fn.estimator_pack(value(pack={"word": 4}, truncate=True), req) == {"word_bits": 4}
+    assert fn.estimator_pack({"name": "x"}, req) is None
+    assert fn.param_words(req) == 4 and fn.param_words({"ints": 8, "floats": 0, "layout": "words"}) == 8
+
+
+def write_file(repo, name, module, functions):
+    d = repo / "core" / "schema" / "functions"
+    d.mkdir(parents=True, exist_ok=True)
+    clean = [{k: v for k, v in f.items() if not k.startswith("_")} for f in functions]
+    (d / name).write_text(json.dumps({"module": module, "functions": clean}))
+
+
+def test_several_files_one_module_and_a_path_twice(repo):
+    alpha = dict(good(), name="alpha", entry=dict(good()["entry"], operation=0), python="metrics.alpha")
+    write_file(repo, "metrics_a.json", "metrics", [good()])
+    write_file(repo, "metrics_b.json", "metrics", [alpha])
+    del gen._PROBLEMS[:]
+    out = fn.load_functions(gen, [], ABI)
+    assert gen._PROBLEMS == [] and [f["_path"] for f in out] == ["metrics.beta", "metrics.alpha"]
+    assert out[0]["_manifest"]["path"] == "metrics.beta"
+    write_file(repo, "metrics_c.json", "metrics", [good()])
+    del gen._PROBLEMS[:]
+    fn.load_functions(gen, [], ABI)
+    assert any("the public path metrics.beta is given twice" in x for x in gen._PROBLEMS)
+    write_file(repo, "zz.json", "Metrics", [])
+    del gen._PROBLEMS[:]
+    fn.load_functions(gen, [], ABI)
+    assert any("module is the public module" in x for x in gen._PROBLEMS)
+
+
+def test_table_emission(repo):
+    f = good()
+    f["params"] = [value(pack={"int": 1}, value="int", default=2, kind_texts=["", "x", "x", "x", "x"])]
+    f["outputs"][2] = {k: v for k, v in f["outputs"][2].items() if k != "capacity"}  # int 1 is the param's
+    f["fixed"] = [{"float": 0, "value": 0.5}]
+    ok, found = checked(f)
+    assert found == [], found
+    texts = gen.Texts()
+    params = fn.params_lines(gen, 0, f, texts)
+    for want in ('    var e = SchemaEstimator("beta", -1, 0, 4)', '    e.function = String("")',
+                 "    e.devices = 3", "    e.modes = 2", "    e.fixed_index.append(3)", "    e.fixed_value.append(0.5)",
+                 "    p0.pack = SCHEMA_PACK_WORD_BITS", "    p0.index = 1", "    e.params.append(p0^)"):
+        assert want in params, want
+    layout = fn.layout_lines(gen, 0, f, ABI, texts)
+    for want in ('    var lay = FunctionLayout(String("beta"), String("metrics.beta"), String("mojolearn.xfam.v1"), '
+                 "1, 0, 4, 3, 1)",
+                 '    lay.dims.append(String("n"))', "    lay.dim_slots.append(0)", "    lay.dim_slots.append(-1)",
+                 '    var a0 = FunctionArraySpec(String("y_true"), FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_LABELS, 1, 1, 0)',
+                 "    a0.dim0 = 0",
+                 "    a0.dtype_slot = 2", "    a0.finite_text = String(SCHEMA_TEXT_FN_METRICS_BETA_Y_TRUE_FINITE_TEXT)",
+                 '    var a1 = FunctionArraySpec(String("y_pred"), FUNCTION_DTYPE_F32, 0, 3, 1)', "    a1.dim1 = 1",
+                 '    var o0 = FunctionOutputSpec(String("score"), 0, 1, 0, 2)',
+                 '    var o1 = FunctionOutputSpec(String("curve"), 2, 1, 1, 3)', "    o1.bound_dim = 0",
+                 "    o1.bound_add = 1", "    o1.count_output = -1", "    o1.count_minus = 1",
+                 '    var o2 = FunctionOutputSpec(String("per_row"), 1, 0, 1, -1)', "    o2.from_result = True",
+                 "    o2.dim0 = 0", "    lay.devices = 3", "    return lay^"):
+        assert want in layout, want
+    assert "    a1.dim0 = 0" in layout and "    lay.result_object = True" not in layout
+    text = fn.mojo_text(gen, [f], ABI, 7)
+    for want in ("comptime FUNCTION_SCHEMA_COUNT = 1", "comptime FUNCTION_SCHEMA_HASH = 7",
+                 "comptime FUNCTION_INDEX_METRICS_BETA = 0", 'return String("metrics.beta")',
+                 "def function_schema_params(index: Int) raises -> SchemaEstimator:",
+                 "def function_schema_layout(index: Int) raises -> FunctionLayout:",
+                 "from core.function_call import FunctionLayout, FunctionArraySpec, FunctionOutputSpec"):
+        assert want in text, want
+    header = fn.c_text(gen, [f], 7)
+    assert '#define MOJOLEARN_FN_METRICS_BETA "metrics.beta"' in header and " *   output curve " in header
+
+
+def test_fixed_int_bits_and_mode_word(repo):
+    f = good()
+    f["fixed"] = [{"int": 2, "value": -1}]
+    f["arrays"][0] = {k: v for k, v in f["arrays"][0].items() if k != "dtype_pack"}
+    f["arrays"][0]["dtypes"] = ["F64"]
+    f["mode_word"] = {"int": 2, "identical": 1, "fast": 0}
+    _, found = checked(f)
+    assert any("both go to int word 2" in x for x in found)
+    f["fixed"] = [{"int": 1, "value": -1}]
+    f["outputs"][2] = {k: v for k, v in f["outputs"][2].items() if k != "capacity"}
+    _, found = checked(f)
+    assert found == [], found
+    lines = fn.params_lines(gen, 0, f, gen.Texts())
+    assert "    e.fixed_value.append(bitcast[DType.float64](Int64(-1)))" in lines
+    assert "    e.mode_word = 2" in lines and "    e.mode_identical = bitcast[DType.float64](Int64(1))" in lines
+
+
+def test_path_names_refuse_a_collision():
+    a = {"_path": "a_b.c"}
+    b = {"_path": "a.b_c"}
+    with pytest.raises(gen.SchemaError):
+        fn.path_names(gen, [a, b])
+    assert fn.path_names(gen, [a]) == ["A_B_C"]
+
+
+def test_manifest_and_conformance(repo):
+    f = good()
+    checked(f)
+    m = fn.manifest_function(gen, f)
+    assert [s["name"] for s in m["signature"]] == ["y_true", "y_pred", "p"]
+    assert m["signature"][2] == {"name": "p", "array": False, "keyword_only": True}
+    assert m["params"][0]["keyword_only"] is True and m["params"][0]["name"] == "p"
+    assert m["arrays"][1] == {"name": "y_pred", "role": "y_pred", "dtypes": ["F32"], "cast": "F32",
+                              "shape": "[n] or [n,k]", "rank": 3, "optional": False}
+    assert [o["name"] for o in m["outputs"]] == ["score", "curve", "per_row"]
+    assert m["outputs"][1] == {"name": "curve", "kind": "data", "dtype": "F64", "shape": None, "rank": 1}
+    case = fn.conformance_entry(gen, f)
+    assert case["owes_fixture"] is True and case["fixture"] is None and case["twice"] is True
+    assert case["refusal"] == {"param": "p", "kind": "str", "value": "bogus", "stage": "construct",
+                               "text": "TypeError: no 'bogus'"}
+    assert case["unknown_keyword"] == "TypeError: beta() got an unexpected keyword argument 'bogus'"
+    assert case["data_outputs"] == ["curve"]
+    assert fn.conformance_entry(gen, dict(f, c_pending="NotImplementedError: later")) == {
+        "function": "metrics.beta", "skip": "c_pending"}
+
+
+def test_hidden_outputs(repo):
+    # the curves' totals (F0 SHARED NEEDS F1): a hidden output on the frame counts a data output; it is no output of
+    # the function's (manifest, header) but is in the layout
+    f = good()
+    f["outputs"][0] = {"name": "score", "kind": "scalar", "dtype": "F64", "result": True}
+    f["outputs"][1] = dict(f["outputs"][1], count={"output": "totals", "at": 1})
+    f["outputs"].append({"name": "totals", "kind": "scalar", "dtype": "I64", "pack": {"address": 2},
+                         "hidden": True, "elements": 2})
+    _, found = checked(f)
+    assert found == [], found
+    assert [o["name"] for o in fn.manifest_function(gen, f)["outputs"]] == ["score", "curve", "per_row"]
+    assert " *   output totals" not in fn.c_text(gen, [f], 7)
+    layout = fn.layout_lines(gen, 0, f, ABI, gen.Texts())
+    for want in ("    o1.count_output = 3", "    o1.count_at = 1", "    o3.hidden = True", "    o3.elements = 2",
+                 "    o0.from_result = True"):
+        assert want in layout, want
+    f["outputs"][1]["count"] = {"output": "totals", "at": 2}
+    _, found = checked(f)
+    assert any("holding element 2" in x for x in found)
+    f["outputs"][1]["count"] = {"output": "totals", "at": 0}
+    f["outputs"][3]["pack"] = {"address": 0}
+    _, found = checked(f)
+    assert any("both go to address word 0" in x for x in found)
+
+
+def test_lanes_cases_header(repo):
+    f = good()
+    checked(f)
+    (repo / "capi" / "tests" / "function_conformance_f1.json").write_text(json.dumps({"cases": [
+        {"function": "metrics.beta", "fixture": "sklearn r2_score docstring",
+         "values": [{"key": "p", "kind": "float", "number": 2.0},
+                    {"key": "w", "kind": "numbers", "tuple": [1, 2]}],
+         "arrays": [{"key": "y_true", "dtype": "F64", "rows": 2, "cols": 0, "data": [3.0, "nan"]},
+                    {"key": "y_pred", "dtype": "F32", "rows": 2, "data": [2.5, 0.0]}],
+         "expect": [{"name": "score", "values": [0.948608137044967], "tolerance": 1e-6}]},
+        {"function": "metrics.beta", "fixture": "x.py:1", "refusal": "ValueError: no"}]}))
+    del gen._PROBLEMS[:]
+    cases = fn.load_cases(gen, [f])
+    assert gen._PROBLEMS == [] and len(cases) == 2
+    text = fn.cases_c_text(gen, cases, 7)
+    for want in ('static const double MOJOLEARN_FC0_A0[] = {3.0, NAN};',
+                 'static const float MOJOLEARN_FC0_A1[] = {2.5f, 0.0f};',
+                 'static const int64_t MOJOLEARN_FC0_INTEGERS[] = {0LL, 2LL};',
+                 'static const double MOJOLEARN_FC0_T1[] = {1.0, 2.0};',
+                 'static const int64_t MOJOLEARN_FC0_KINDS[] = {1, 5};',
+                 'static const int64_t MOJOLEARN_FC0_DTYPES[] = {MOJOLEARN_DTYPE_F64, MOJOLEARN_DTYPE_F32};',
+                 # 21 fields: capi/tests/function_smoke.c mojolearn_function_case
+                 '    {"metrics.beta", "x.py:1", %s, "ValueError: no"},' % ", ".join(["0"] * 18),
+                 "#define MOJOLEARN_FUNCTION_CASE_COUNT 2"):
+        assert want in text, want
+    (repo / "capi" / "tests" / "function_conformance_f9.json").write_text(json.dumps({"cases": [
+        {"function": "metrics.nope", "fixture": "x"},
+        {"function": "metrics.beta", "fixture": "x", "arrays": [{"key": "a", "dtype": "F64", "rows": 3,
+                                                                 "data": [1.0]}]}]}))
+    del gen._PROBLEMS[:]
+    fn.load_cases(gen, [f])
+    assert any("metrics.nope" in x for x in gen._PROBLEMS)
+    assert any("holds 1 elements, rows x cols is 3" in x for x in gen._PROBLEMS)
+    assert "#define MOJOLEARN_FUNCTION_CASE_COUNT 0" in fn.cases_c_text(gen, [], 7)
+
+
+def test_signature_check(repo):
+    py = repo / "bindings" / "mojolearn"
+    py.mkdir(parents=True)
+    (py / "m.py").write_text("def beta(y_true, y_pred, *, p=2.0):\n    pass\n\n\n"
+                             "def gamma(y_true, y_pred=None, *, p=3.0):\n    pass\n")
+    f = good()
+    f["python"] = "bindings/mojolearn/m.py"
+    assert fn.signature_problems(gen, [f]) == []
+    g = dict(f, python="bindings/mojolearn/m.py gamma")
+    found = fn.signature_problems(gen, [g])
+    assert any("(y_pred): optional False, Python default None" in x for x in found)
+    assert any("(p): Python default 3.0, schema 2.0" in x for x in found)
+    assert fn.signature_problems(gen, [dict(f, python="bindings/mojolearn/m.py delta")]) == [
+        "metrics.beta: no module-level def delta in bindings/mojolearn/m.py"]
+    assert fn.unchecked([good(), f]) == ["metrics.beta"]
+
+
+def test_function_params_take_the_pass3_readings(repo):
+    est = {"name": "estimator", "type": "estimator", "value": "estimator", "default": None, "required": True,
+           "stage": "construct", "doc": "E.", "kind_texts": ["TypeError: e"] * 4 + ["TypeError: none"],
+           "roles": ["regressor"], "role_text": "ValueError: {nested} is no {role}"}
+    f = good()
+    f.update(params=[value(), est], signature=["estimator", "y_true", "y_pred", "*", "p"], takes_estimator=True)
+    _, found = checked(f)
+    assert found == [], found
+    m = fn.manifest_function(gen, f)
+    assert m["takes_estimator"] is True and m["params"][0]["reading"] == "estimator"
+
+
+def test_repository_function_schemas_load():
+    # the repository's own core/schema/functions/*.json (none before the F lanes merge) and the lanes' cases
+    estimators, functions, constants, digest = gen.load_all()
+    assert isinstance(functions, list) and len(constants) == 48 and isinstance(digest, int)
+    assert fn.signature_problems(gen, functions) == []
+    fn.outputs_of(gen, functions, gen.abi_numbers(), digest)

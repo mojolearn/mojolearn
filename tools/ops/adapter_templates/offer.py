@@ -17,6 +17,12 @@ def method_reason(m):
     """Why the method is not offered in this pass, or None (offered)."""
     if m.get("c_pending"):
         return "C path: %s" % m["c_pending"]
+    outputs = m.get("outputs", [])
+    if len(outputs) > 1 or any(o["kind"] == "data" for o in outputs):
+        # pass 3 (docs/plans/C_LIBRARY_PASS3_SPEC.md 2.6): several outputs and data-sized ones are read through
+        # mojolearn_member_call_named and RESULT handles (ABI 9, lane W1); the runtimes gain them with it
+        return "gives %s: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)" % ", ".join(
+            o["name"] for o in outputs)
     names = [i["name"] for i in m["inputs"]]
     if any(i.get("scalar") for i in m["inputs"]):
         return "takes a scalar argument (%s): its C encoding is open (spec C23, Q4)" % ", ".join(
@@ -44,6 +50,10 @@ def estimator_reason(e):
             e["alias_of"])
     if not e.get("routed", True):
         return "its family has no core route yet"
+    if e.get("role") in ("spec", "splitter"):
+        # pass 3 (docs/plans/C_LIBRARY_PASS3_SPEC.md 5.1): a SPEC value has no fit; it is made by name and passed to
+        # another estimator's ESTIMATOR parameter, so its constructor is offered
+        return None
     fit = next((m for m in e["methods"] if m["name"] == "fit"), None)
     if fit is None:
         return "no fit method"
