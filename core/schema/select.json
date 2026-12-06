@@ -46,6 +46,7 @@
       "python": "bindings/mojolearn/_prep_encode.py",
       "doc": "Select the features with the ``k`` highest scores.",
       "signature": ["score_func", "*", "k", "device"],
+      "y_by_param": {"score_func": {"f_classif": "labels", "chi2": "labels", "mutual_info_classif": "labels", "f_regression": "F32", "r_regression": "F32", "mutual_info_regression": "F32"}},
       "words": 7,
       "fixed": {"0": 1.0, "3": 0.0, "4": 1.0, "6": 0.0},
       "route_words": {"3": "x_prep_idn_fam on the identical image (0 on fast)", "4": "R3 work region: xprep_r3(\"work\")", "6": "the mutual-information work words as scratch: select_mi_work on the fast tier (bindings/member_select_route_unpack.mojo:126)"},
@@ -59,7 +60,8 @@
         },
         {
           "name": "score_func", "type": "enum", "default": "f_classif", "pack": {"word": 1},
-          "default_python": "f_classif (the function bindings/mojolearn/_prep_encode.py defines; the C path names it)",
+          "default_python": "f_classif",
+          "note": "default_python: the function bindings/mojolearn/_prep_encode.py defines; the C path names it.",
           "spellings": {"f_classif": 0, "chi2": 1, "f_regression": 2, "r_regression": 3, "mutual_info_classif": 4, "mutual_info_regression": 5},
           "enum_text": "TypeError: mojolearn: SelectKBest score_func must be f_classif, chi2, f_regression, r_regression, mutual_info_classif or mutual_info_regression; a user callable is not supported",
           "kind_texts": ["TypeError: mojolearn: SelectKBest score_func must be f_classif, chi2, f_regression, r_regression, mutual_info_classif or mutual_info_regression; a user callable is not supported", "TypeError: mojolearn: SelectKBest score_func must be f_classif, chi2, f_regression, r_regression, mutual_info_classif or mutual_info_regression; a user callable is not supported", "TypeError: mojolearn: SelectKBest score_func must be f_classif, chi2, f_regression, r_regression, mutual_info_classif or mutual_info_regression; a user callable is not supported", "", "TypeError: mojolearn: SelectKBest score_func must be f_classif, chi2, f_regression, r_regression, mutual_info_classif or mutual_info_regression; a user callable is not supported"],
@@ -67,15 +69,16 @@
           "doc": "One of the scoring functions above, called as ``score_func(X, y)`` with its defaults."
         },
         {
-          "name": "k", "type": "count_or_all", "default": 10, "pack": {"word": 2},
-          "all_flag_word": 5,
+          "name": "k", "type": "union", "default": 10,
+          "forms": [{"accept": "spelling", "spellings": {"all": 1}, "words": {"5": 1}}, {"accept": "int", "words": {"5": 0, "2": "value"}}],
+          "note": "FILE FIX count_or_all (all_flag_word 5, value word 2): 'all' sets word 5; an int (another str int()'d: text_read, after the spelling) is the count in word 2; its range against n_features is the member's.",
           "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"],
           "stage": "fit_xy", "value": "int|str",
           "doc": "Number of columns to keep, ``0 <= k <= n_features`` (``ValueError`` otherwise), or ``'all'``."
         }
       ],
       "methods": [
-        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:F32[n]"], "output": "self", "y_by_param": {"score_func": {"f_classif": "labels", "chi2": "labels", "mutual_info_classif": "labels", "f_regression": "F32", "r_regression": "F32", "mutual_info_regression": "F32"}, "note": "labels, not caller codes: the door encodes any labels (bindings/select_public_door.mojo:378 `classical_encode_labels`) and hands the member the codes and the class count (lane afam1-f)"}},
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:F32[n]"], "output": "self", "note": "y_by_param (the estimator's, C32): labels, not caller codes: the door encodes any labels (bindings/select_public_door.mojo:378 `classical_encode_labels`) and hands the member the codes and the class count (lane afam1-f)"},
         {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,k]"},
         {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]", "y:F32[n]"], "output": "F32[n,k]"}
       ],
