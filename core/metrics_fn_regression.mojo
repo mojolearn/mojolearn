@@ -41,7 +41,7 @@ from core.metrics_reg_entry import (
     metrics_reg_entry_v1, METRICS_REG_ADDRESSES, METRICS_REG_INTS, METRICS_REG_FLOATS, METRICS_REG_FLAG_FORCE_FINITE,
 )
 from core.metrics_reg_run import (
-    reg_check_weights, REG_R2, REG_MSE, REG_MAE, REG_RMSE, REG_MO_UNIFORM, REG_MO_RAW,
+    reg_check_weights, reg_check_custom, REG_R2, REG_MSE, REG_MAE, REG_RMSE, REG_MO_UNIFORM, REG_MO_RAW,
 )
 from core.metrics_fn_request import (
     FnWords, FnFloats, fn_companion,
@@ -174,6 +174,10 @@ def metrics_fn_regression(op: Int, a: FnWords, q: FnWords, f: FnFloats) raises -
     if n != q[FI_PRED_ROWS] or d != dp:
         raise Error("mojolearn " + caller + ": y_true and y_pred have different shapes (" + String(n) + ", " + String(d)
                     + ") and (" + String(q[FI_PRED_ROWS]) + ", " + String(dp) + ")")
+    if f[FF_ZD] == 2.0:
+        # F1 DOUBT 3: multioutput a number (or bool) is one custom weight to the door (metrics_reg_door.mojo:236-243
+        # `float(v)` of the flattened value), refused by `reg_check_custom(1, d)` in its words
+        reg_check_custom(1, d)
     var metric = REG_R2 if op == FN_R2 else (REG_MSE if op == FN_MSE else (REG_MAE if op == FN_MAE else REG_RMSE))
     var raw = mo == REG_MO_RAW
     var values = List[Float64](length=max(d, 1), fill=0.0)
