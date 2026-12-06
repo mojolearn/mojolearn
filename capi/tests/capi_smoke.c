@@ -1464,12 +1464,16 @@ static void devices_case(void) {
 /* pass 3 (lane P3-W1): ABI 9's wiring; the wave-1 member lanes' capi/tests/smoke_p3<lane>.h are included here by the
    wiring lane, one line and one part each */
 #include "smoke_p3w1.h"
+/* lane P3-W1B: the C interface changes the language adapters need (text labels, the length and two-call protocols, a
+   missing required y) */
+#include "smoke_p3w1b.h"
 
 /* capi_smoke                 the whole smoke (the deciding run)
    capi_smoke base            the hand-written cases of the first families
    capi_smoke est NAME        the two conformance cases of one estimator
    capi_smoke fam2a .. fam2g  one family lane's cases
    capi_smoke abi9            ABI 9's wiring (notices, the named call, parameters, handles, a nested estimator)
+   capi_smoke w1b             text labels, the length and two-call protocols, a missing required y (lane P3-W1B)
    (the parts exist so that tools/ops/capi_smoke_each.sh can run each in its own process) */
 int main(int argc, char **argv) {
     /* line-buffered stdout: a FAIL on stderr (2>&1 into one log) lands between whole lines, never inside one
@@ -1517,6 +1521,7 @@ int main(int argc, char **argv) {
     if (!part || !strcmp(part, "fam2g")) smoke_fam2g();
     /* pass 3 (ABI 9): the wiring's cases (capi/tests/smoke_p3w1.h); the member lanes' parts join here */
     if (!part || !strcmp(part, "abi9")) smoke_p3w1();
+    if (!part || !strcmp(part, "w1b")) smoke_p3w1b();
     if (failures) {
         fprintf(stderr, "capi_smoke: %d failures\n", failures);
         return 1;
