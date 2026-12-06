@@ -52,11 +52,13 @@ so the nested handle's free cannot reach the copy.
 
 C_PENDING (refused in words, never silently different): a nested state whose construction packed fit-stage option
 words or fit flags (spec C19 / C21: the sequence and neighbors families' fit options; the member set of a META fits
-its nested members without them) or call-stage option words (C22); a nested state made by raw words
+its nested members without them) or call-stage option words (C22); a nested state with lent array parameters
+(`record.aux`, an aux_lent estimator's own copy: spec 9.1 D11, 9.4); a nested state made by raw words
 (`mojolearn_member_new`: its words are not kept). THE NESTED FIT-STAGE CHECKS: the Python door admits each nested
-estimator at the META's fit (its fit-stage refusals run there); a C META's nested fit-stage checks (the schema's
-SCHEMA_STAGE_FIT_* checks over `MetaNested.keys` / `values`) belong to the META's fit in the C host door (R1's
-core/member_host_door.mojo), RESULT p3-e0 SHARED NEEDS.
+estimator at the META's fit (its fit-stage refusals run there); a C META's nested fit-stage checks run in the META's
+fit (core/member_host_door.mojo `_fit_steps` -> `_nested_stage`, lane RECONCILE) over what the META's C owner keeps
+at construction: `member_host_nested_fit(record, nested.index, nested.keys, nested.values)` once per MetaNested,
+into the META state's record before it is minted (the E1 kind lanes' admission; W1 MUST DO).
 
 PREFIT (spec 3.3 `fitted: prefit`) IS NOT HERE (CONTRACT DEVIATION, RESULT p3-e0): the spec's form, "EXPORT by
 index into a new state of the same library, IMPORT DONE", is not a copy for every member: an index walk hands out
@@ -101,6 +103,10 @@ comptime META_NESTED_NOT_NAMED = (
 comptime META_NESTED_OPTIONS = (
     "NotImplementedError: mojolearn core C API: a meta-estimator does not yet hand a nested estimator's fit- or"
     " call-stage options to its nested fits and calls (c_pending, spec 3.5): "
+)
+comptime META_NESTED_AUX = (
+    "NotImplementedError: mojolearn core C API: a meta-estimator does not yet lend a nested estimator's array"
+    " parameters (the member's auxiliary buffer) to its nested fits (c_pending, spec 3.5, 9.4): "
 )
 
 
@@ -198,6 +204,12 @@ def meta_nested_of_state(entry: MemberStatePtr) raises -> MetaNested:
         raise Error(META_NESTED_NOT_NAMED)
     if len(entry[].record.fit_words) > 0 or entry[].record.fit_flags != 0 or len(entry[].record.call_words) > 0:
         raise Error(String(META_NESTED_OPTIONS) + entry[].record.name)
+    if len(entry[].record.aux) > 0:
+        # spec 9.4 E0 item (lane RECONCILE): a state with LENT ARRAYS (aux_lent, D11: its own float32 copy lent at
+        # every fit) would be cloned from `record.words` alone, and the META's member set fits its nested members
+        # with NEW words only, so its fits would read no aux words: silently different. Refused until the member set
+        # lends them (c_pending)
+        raise Error(String(META_NESTED_AUX) + entry[].record.name)
     var plan = MemberPlan()
     if family == MEMBER_FAMILY_ENSEMBLE:
         plan = meta_route(family, MEMBER_ROUTE_DEVICE_DEFAULT, MEMBER_ROUTE_MODE_DEFAULT, -1)

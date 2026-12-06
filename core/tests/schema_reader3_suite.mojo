@@ -4,8 +4,8 @@ core_member_smoke.mojo gains one case per new reading"), run by core/tests/core_
 (`run_checks`). One case per new reading of ABI 9: an ESTIMATOR value (3.3: role, need, an unresolved handle, a
 nested value given to a number), an ESTIMATOR_LIST (named, 'drop'), param_grid (given by name; required but never a
 missing argument), scorer and cv (several names, the fold-count range, 'prefit', the kind words), program,
-`available_when` (2.2), the function schema reader (4.2-4.5: Python's TypeError words for a function, the int /
-float request, the arrays' shapes and the samples' count, the output shapes), the unlabeled -1 (C43), a RESULT's
+`available_when` (2.2), a function's params read as lane F0's call body reads them (4.2-4.5, 9.5: Python's
+TypeError words for a function, the int / float request as one word list), the unlabeled -1 (C43), a RESULT's
 arrays (2.6); lane P3-R1-AUDIT added the one-parameter check ahead of its stage (P35, SelectKBest's score_func) and
 the capability names of `needs`. Each case builds its own small schema by hand (the spec's fields), so it reads the READER and nothing
 the generator emits; expectations come from the cited Python source or are properties.
@@ -16,6 +16,7 @@ call, a grid entry checked by a nested estimator's generated schema) are decided
 
 No Python; serial (a handful of values per case).
 """
+from std.memory import bitcast
 from core.member_schema import (
     schema_check_at, schema_words_staged_on, schema_cond_holds, schema_check_param, schema_need_mask, SchemaAt,
 )
@@ -24,7 +25,7 @@ from core.member_schema_types import (
     SCHEMA_VALUE_TEXT, SCHEMA_VALUE_INT, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_NONE, SCHEMA_VALUE_ESTIMATOR,
     SCHEMA_VALUE_ESTIMATOR_LIST, SCHEMA_VALUE_FLOAT,
     SCHEMA_NUMBER, SCHEMA_ESTIMATOR, SCHEMA_ESTIMATOR_LIST, SCHEMA_PARAM_GRID, SCHEMA_SCORER, SCHEMA_CV,
-    SCHEMA_PROGRAM, SCHEMA_PACK_WORD, SCHEMA_PACK_INT, SCHEMA_PACK_FLOAT,
+    SCHEMA_PROGRAM, SCHEMA_PACK_WORD, SCHEMA_PACK_WORD_BITS,
     SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_FIT_XY, SCHEMA_COND_TRUTHY, SCHEMA_ENUM,
     SCHEMA_ESTIMATOR_CLASSIFIER, SCHEMA_ESTIMATOR_REGRESSOR, SCHEMA_ESTIMATOR_SPLITTER,
 )
@@ -33,10 +34,9 @@ from core.member_abi import (
 )
 from core.member_labels import member_labels_encode_unlabeled
 from core.member_result import member_result_array
-from core.function_schema import (
-    FunctionSchema, FunctionArray, FunctionOutput, function_check, function_pack, function_arrays_admit,
-    function_output_shape, FUNCTION_STAGE_CALL, FUNCTION_DTYPE_F32, FUNCTION_DTYPE_F64, FUNCTION_OUTPUT_SCALAR,
-    FUNCTION_OUTPUT_ARRAY,
+from core.member_schema_text import schema_float_g
+from core.member_notice_text import (
+    member_notice_texts, MEMBER_NOTICE_CATEGORY_RUNTIME, MEMBER_NOTICE_CATEGORY_USER,
 )
 
 
@@ -201,75 +201,43 @@ def available_when_case() raises:
 
 
 def function_case() raises:
-    """4.2-4.5: a function's keywords are refused in Python's words for a FUNCTION ("TypeError: r2_score() got an
-    unexpected keyword argument 'foo'"), its int / float slots packed, its arrays admitted (an unknown one, a dtype
-    it does not take, y_true and y_pred of different lengths in scikit-learn's check_consistent_length words), its
-    outputs sized from the bound names."""
-    var f = FunctionSchema(String("metrics.r2_score"), String("metrics"), String("r2_score"))
+    """4.2-4.5 and 9.5 (one function description, lane F0's; lane RECONCILE): a function's params are an ordinary
+    SchemaEstimator read by this reader AS core/function_call.mojo `function_call_body` calls it: `function` "" so
+    an unknown keyword is refused in Python's words for a FUNCTION ("TypeError: r2_score() got an unexpected keyword
+    argument 'foo'"), and `schema_words_staged_on` packs ONE word list that IS the request's spans: {"int": k} as
+    SCHEMA_PACK_WORD_BITS k (the entry reads the word's bits as Int64), {"float": k} as SCHEMA_PACK_WORD at ints + k,
+    a fixed int word as the float64 bitcast of its Int64 (tools/ops/gen_function_schema.py `estimator_pack`,
+    `bits_value`). The arrays, dims and outputs are the call body's (capi/tests/function_smoke.c decides them)."""
+    # r2_score's request (core/metrics_reg_entry.mojo:24-41): 9 ints, 1 float; multioutput's code in int 2
+    var e = SchemaEstimator(String("r2_score"), -1, 0, 10)
+    e.function = String("")
     var p = SchemaParam(String("multioutput"), SCHEMA_NUMBER)
     p.stage = SCHEMA_STAGE_CONSTRUCT
-    p.pack = SCHEMA_PACK_INT
-    p.index = 1
+    p.pack = SCHEMA_PACK_WORD_BITS
+    p.index = 2
     p.default_value = SchemaValue(SCHEMA_VALUE_INT, 0.0, String(""))
-    f.params.params.append(p^)
+    e.params.append(p^)
     var q = SchemaParam(String("eps"), SCHEMA_NUMBER)
     q.stage = SCHEMA_STAGE_CONSTRUCT
-    q.pack = SCHEMA_PACK_FLOAT
-    q.index = 0
+    q.pack = SCHEMA_PACK_WORD
+    q.index = 9 + 0
     q.default_value = SchemaValue(SCHEMA_VALUE_FLOAT, 0.5, String(""))
-    f.params.params.append(q^)
-    f.ints = 2
-    f.floats = 1
-    f.arrays.append(FunctionArray(String("y_true"), FUNCTION_DTYPE_F32 | FUNCTION_DTYPE_F64, String("[n]"), False))
-    f.arrays.append(FunctionArray(String("y_pred"), FUNCTION_DTYPE_F32 | FUNCTION_DTYPE_F64, String("[n] or [n,k]"),
-                                  False))
-    f.outputs.append(FunctionOutput(String("score"), FUNCTION_OUTPUT_SCALAR, 1, String("")))
-    f.outputs.append(FunctionOutput(String("residual"), FUNCTION_OUTPUT_ARRAY, 0, String("[n]")))
+    e.params.append(q^)
+    e.fixed_index.append(6)
+    e.fixed_value.append(bitcast[DType.float64](Int64(-1)))
     var raised = String("")
     try:
-        function_check(f, _one("foo"), _value(SchemaValue(SCHEMA_VALUE_INT, 1.0, String(""))), FUNCTION_STAGE_CALL,
-                       SchemaAt())
+        schema_check_at(e, _one("foo"), _value(SchemaValue(SCHEMA_VALUE_INT, 1.0, String(""))),
+                        SCHEMA_STAGE_CONSTRUCT, True, SchemaAt())
     except error:
         raised = String(error)
     _require(raised == "TypeError: r2_score() got an unexpected keyword argument 'foo'", "a function's words: " + raised)
-    var packed = function_pack(f, _one("multioutput"), _value(SchemaValue(SCHEMA_VALUE_INT, 3.0, String(""))))
-    _require(len(packed.ints) == 2 and packed.ints[1] == Int64(3) and packed.ints[0] == Int64(0), "the int slots")
-    _require(len(packed.floats) == 1 and packed.floats[0] == 0.5, "the float slot (its default)")
-    var names: List[String] = ["y_true", "y_pred"]
-    var rows: List[Int] = [5, 5]
-    var cols: List[Int] = [1, 1]
-    var dtypes: List[Int] = [0, 1]
-    var bound = function_arrays_admit(f, names, rows, cols, dtypes)
-    _require(bound.get("n") == 5, "n bound to 5")
-    var shape = function_output_shape(f, 1, bound)
-    _require(shape[0] == 5 and shape[1] == 1, "the residual is [n]")
-    _require(function_output_shape(f, 0, bound)[0] == 1, "the score is a scalar")
-    rows[1] = 4
-    raised = String("")
-    try:
-        _ = function_arrays_admit(f, names, rows, cols, dtypes)
-    except error:
-        raised = String(error)
-    _require(raised == "ValueError: Found input variables with inconsistent numbers of samples: [5, 4]",
-             "the samples' count: " + raised)
-    rows[1] = 5
-    dtypes[1] = MEMBER_I64
-    raised = String("")
-    try:
-        _ = function_arrays_admit(f, names, rows, cols, dtypes)
-    except error:
-        raised = String(error)
-    _require(raised.startswith("TypeError: mojolearn core: r2_score: y_pred of dtype 3"), "a dtype: " + raised)
-    var missing: List[String] = ["y_true"]
-    var one_row: List[Int] = [5]
-    var one_col: List[Int] = [1]
-    var one_dtype: List[Int] = [0]
-    raised = String("")
-    try:
-        _ = function_arrays_admit(f, missing, one_row, one_col, one_dtype)
-    except error:
-        raised = String(error)
-    _require(raised == "TypeError: r2_score() missing 1 required positional argument: 'y_pred'", "missing: " + raised)
+    var packed = schema_words_staged_on(e, _one("multioutput"), _value(SchemaValue(SCHEMA_VALUE_INT, 3.0, String(""))))
+    _require(len(packed.words) == 10, "one word list of ints + floats words, got " + String(len(packed.words)))
+    _require(bitcast[DType.int64](packed.words[2]) == Int64(3), "int slot 2 holds the bits of Int64(3)")
+    _require(packed.words[9] == 0.5, "float slot 0 (word ints + 0) holds eps's default")
+    _require(bitcast[DType.int64](packed.words[6]) == Int64(-1), "the fixed int word -1 as its Int64 bits")
+    _require(len(packed.aux_index) == 0, "nothing lent by address")
 
 
 def unlabeled_case() raises:
@@ -367,6 +335,43 @@ def need_mask_case() raises:
     _require(schema_need_mask(String("predict_log_proba")) == 0, "an unknown capability is 0")
 
 
+def notice_text_case() raises:
+    """The C notice text channel (lane RECONCILE, core/member_notice_text.mojo): Python's format(x, 'g') (its
+    documented 'g' rule: 6 significant digits, exponent form below 1e-4 or from 1e6, trailing zeros removed), and the
+    Python PACK's words, category and number per notice (bindings/member_fit_notices_pack.mojo: the GP ridge retries
+    :29-41 one RuntimeWarning per tenfold step, OneHotEncoder's consecutive columns :104-117 one warning, the forest's
+    bits :118-119 in the fit's order, UMAP's truncation :171-175 with umap/spectral_init_notice.mojo:34-38's words)."""
+    _require(schema_float_g(0.001) == "0.001", "g 0.001: " + schema_float_g(0.001))
+    _require(schema_float_g(1e-05) == "1e-05", "g 1e-05: " + schema_float_g(1e-05))
+    _require(schema_float_g(123456789.0) == "1.23457e+08", "g 123456789: " + schema_float_g(123456789.0))
+    _require(schema_float_g(100.0) == "100", "g 100: " + schema_float_g(100.0))
+    _require(schema_float_g(0.5) == "0.5", "g 0.5: " + schema_float_g(0.5))
+    _require(schema_float_g(999999.5) == "1e+06", "g 999999.5 (half to even): " + schema_float_g(999999.5))
+    _require(schema_float_g(-0.0) == "-0", "g -0.0: " + schema_float_g(-0.0))
+    var words: List[Float64] = [3.0, 0.01, 1.0, 13.0, 2.0, 1.0, 13.0, 5.0, 1.0, 1.0, 5.0, 0.0, 20.0, 8.0, 5.0]
+    var notes = member_notice_texts(words)
+    _require(notes.count() == 6, "six warnings, got " + String(notes.count()))
+    _require(notes.categories[0] == MEMBER_NOTICE_CATEGORY_RUNTIME and notes.texts[0] == String(
+        "mojolearn GaussianProcessRegressor: K + alpha*I is not positive definite in float32 with alpha=0.01; ")
+        + "refitting with alpha=0.1. Pass a larger alpha to skip this step.", "the first ridge step: " + notes.texts[0])
+    _require(notes.texts[1].endswith("with alpha=0.1; refitting with alpha=1. Pass a larger alpha to skip this step."),
+             "the second ridge step: " + notes.texts[1])
+    _require(notes.categories[2] == MEMBER_NOTICE_CATEGORY_USER and notes.texts[2] == String(
+        "Found unknown categories in columns [2, 5] during transform. These unknown categories will be encoded as ")
+        + "all zeros.", "one OneHotEncoder warning over the run: " + notes.texts[2])
+    _require(notes.texts[3].startswith("If bootstrap sampling is disabled") and notes.texts[4].startswith(
+        "Some inputs do not have OOB scores"), "the forest's two bits in the fit's order")
+    _require(notes.texts[5] == "n_neighbors is larger than the dataset size; truncating to 4 (n_neighbors=8, 5 samples)",
+             "UMAP's truncation: " + notes.texts[5])
+    var unknown: List[Float64] = [99.0, 0.0, 0.0]
+    var raised = String("")
+    try:
+        _ = member_notice_texts(unknown)
+    except error:
+        raised = String(error)
+    _require(raised == "member ABI: unknown fit notice code 99", "an unknown code: " + raised)
+
+
 def run_checks() raises:
     y_by_param_first_case()
     need_mask_case()
@@ -377,3 +382,4 @@ def run_checks() raises:
     function_case()
     unlabeled_case()
     result_case()
+    notice_text_case()

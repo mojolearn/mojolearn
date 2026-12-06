@@ -1052,6 +1052,23 @@ def test_pass3_several_outputs():
     abi = dict(ABI, BLOCK_SCALARS=70)
     assert gen.output_words(RADIUS, abi) == [("distances", 1, 1, 71), ("indices", 3, 1, 72)]
     assert gen.output_words({"outputs": [{"name": "v", "kind": "scalar", "dtype": "F64"}]}, ABI) == [("v", 1, 0, -1)]
+    # lane RECONCILE: the second dst output is written in a MEMBER dtype (core/member_host_door.mojo `_second_open`
+    # refuses -1), and a member output has at most two axes (a MemberMatrix)
+    labels2 = dict(KNEIGHBORS, outputs=[KNEIGHBORS["outputs"][0], dict(KNEIGHBORS["outputs"][1], dtype="labels")])
+    assert any("the second output is written in a dtype" in x for x in method_problems(e, labels2))
+    cube = dict(KNEIGHBORS, outputs=[dict(KNEIGHBORS["outputs"][0], shape="[n,k,j]")])
+    assert any("at most two axes" in x for x in method_problems(e, cube))
+
+
+def test_notice_constants_from_the_core():
+    # lane RECONCILE: the C notice channel's constants are read from core/member_notices.mojo and
+    # core/member_notice_text.mojo (the repository's own files), never written by hand
+    lines = gen.notice_lines()
+    for want in ("#define MOJOLEARN_NOTICE_WORDS 3", "#define MOJOLEARN_NOTICE_UMAP_NEIGHBORS 20",
+                 "#define MOJOLEARN_NOTICE_FOREST 1", "#define MOJOLEARN_NOTICE_CATEGORY_USER 1",
+                 "#define MOJOLEARN_NOTICE_CATEGORY_RUNTIME 2", "#define MOJOLEARN_NOTICE_CATEGORY_UNDEFINED_METRIC 3"):
+        assert want in lines, want
+    assert not any("MOJOLEARN_NOTICE_CATEGORY_" in x and "CATEGORY_CATEGORY" in x for x in lines)
 
 
 def test_pass3_outputs_emission_and_manifest():

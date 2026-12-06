@@ -148,6 +148,27 @@ def member_state_at(family: Int, handle: Int) raises -> MemberStatePtr:
     return entry
 
 
+def member_state_find(handle: Int) raises -> MemberStatePtr:
+    """The live entry of `handle` of ANY family (NO lock, as `member_state_at`), for a caller that holds a handle
+    without its family: a nested estimator handed to a meta-estimator (core/meta_admit.mojo, spec 3.3). A stale or
+    made-up handle is refused in words. Once per nested estimator per construction (lane E0 SHARED NEED 1, applied
+    by lane RECONCILE)."""
+    if handle <= 0:
+        raise Error("ValueError: mojolearn core C API: state " + String(handle) + " is not a live member state")
+    var index = handle % _INDEX_SPAN - 1
+    var generation = handle // _INDEX_SPAN
+    if index < 0 or index >= _CHUNKS * _CHUNK:
+        raise Error("ValueError: mojolearn core C API: state " + String(handle) + " is not a live member state")
+    var table = _TABLE.get_or_create_ptr()
+    var base = table[].addresses.unsafe_ptr()[index // _CHUNK]
+    if base == 0:
+        raise Error("ValueError: mojolearn core C API: state " + String(handle) + " is not a live member state")
+    var entry = MemberStatePtr(unsafe_from_address=base + (index % _CHUNK) * size_of[MemberStateEntry]())
+    if not entry[].live or entry[].generation != generation:
+        raise Error("ValueError: mojolearn core C API: state " + String(handle) + " is not a live member state")
+    return entry
+
+
 def member_state_release(handle: Int):
     """Forget `handle`'s entry (its plan and its record) and free its slot for a later mint. Never raises; a handle
     that is not live is left alone. Once per free."""

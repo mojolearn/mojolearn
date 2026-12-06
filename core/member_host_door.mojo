@@ -398,6 +398,44 @@ def _has_stage(e: SchemaEstimator, stage: Int) -> Bool:
     return False
 
 
+def member_host_nested_fit(mut record: MemberSchemaRecord, index: Int, keys: List[String], values: List[SchemaValue]):
+    """A META's nested estimator, kept in the META's `record` at its construction (lane RECONCILE; E0 SHARED NEED 2,
+    spec 3.5): its schema `index` (core/member_schema_table.mojo; -1, a state not made by name, keeps nothing), the
+    fit stages its params are checked at (read once here, so a fit builds the nested schema only for a stage it
+    uses) and a COPY of its named values (the caller may free the nested handle at once). The META's fit then runs
+    the nested fit-stage checks (`_nested_stage`), as the Python door admits each nested estimator at the META's
+    fit. Called by the C owner of a META state (the E1 kind lanes' admission, W1) once per nested estimator per
+    construction, with core/meta_admit.mojo `MetaNested.index` / `.keys` / `.values`."""
+    if index < 0:
+        return
+    var e = schema_estimator(index)
+    var stages = 0
+    for j in range(len(e.params)):  # small-loop(the nested estimator's parameters, once per construction)
+        ref p = e.params[j]
+        if p.stage >= 0:
+            stages |= 1 << p.stage
+        if p.value_stage >= 0:
+            stages |= 1 << p.value_stage
+        if p.truncate_stage >= 0:
+            stages |= 1 << p.truncate_stage
+    record.nested_index.append(index)
+    record.nested_stages.append(stages)
+    record.nested_keys.append(keys.copy())
+    record.nested_values.append(values.copy())
+
+
+def _nested_stage(record: MemberSchemaRecord, stage: Int, at: SchemaAt) raises:
+    """THE NESTED FIT-STAGE CHECKS (lane RECONCILE; E0 SHARED NEED 2): each nested estimator of a META checked at
+    `stage` of the META's fit, right after the META's own check of that stage, against the META's data (`at`), in
+    the nested estimator's own words. A state with no nested estimator pays one length test; a nested estimator
+    whose params use no fit stage builds nothing. Once per stage per fit (never per row)."""
+    for n in range(len(record.nested_index)):  # small-loop(the nested estimators of one META: a handful)
+        if (record.nested_stages[n] & (1 << stage)) == 0:
+            continue
+        var nested_e = schema_estimator(record.nested_index[n])
+        schema_check_at(nested_e, record.nested_keys[n], record.nested_values[n], stage, True, at)
+
+
 def _precomputed(e: SchemaEstimator, keys: List[String], values: List[SchemaValue]) -> Bool:
     """The estimator's affinity / metric / kernel is 'precomputed' (given; spec C30's Spectral and OneClassSVM
     rows: X is then a square matrix). A default of 'precomputed' is read too."""
@@ -462,6 +500,8 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
         schema_check_at(e, keys, values, SCHEMA_STAGE_FIT, True, at)
     if keywords:
         schema_check_at(fit_e, fit_keys, fit_values, SCHEMA_STAGE_FIT, True, at)
+    # a META's nested estimators at each fit stage, after the META's own (lane RECONCILE; one length test otherwise)
+    _nested_stage(record, SCHEMA_STAGE_FIT, at)
     # X (and a regressor's y) are cast where the Python door admits them: after the FIT stage (a bad fit-stage
     # value is refused before an overflowing float64 X, as in Python)
     var labels = call.classes == MEMBER_CLASSES_LABELS
@@ -510,6 +550,7 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
         schema_check_at(e, keys, values, SCHEMA_STAGE_FIT_X, True, at)
     if keywords:
         schema_check_at(fit_e, fit_keys, fit_values, SCHEMA_STAGE_FIT_X, True, at)
+    _nested_stage(record, SCHEMA_STAGE_FIT_X, at)
     if labels:
         # X first (the Python door admits X, then reads the labels), then the labels encoded by the core: a
         # classifier's, or a transformer's whose fit takes y as labels (spec C32: HVG batches, TargetEncoder, ...)
@@ -546,6 +587,7 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
         schema_check_at(e, keys, values, SCHEMA_STAGE_FIT_XY, True, at)
     if keywords:
         schema_check_at(fit_e, fit_keys, fit_values, SCHEMA_STAGE_FIT_XY, True, at)
+    _nested_stage(record, SCHEMA_STAGE_FIT_XY, at)
     member_host_admit_after_xy(plan.family, kind, mask, MEMBER_OP_FIT, call.x, call.y, est, settings)
     # the sample weights, float64 (or float32) as the caller holds them, cast once (lane CORE-ADMIT: R's own
     # double -> float32 weight copy deleted), then admitted after X and y as the doors admit them
@@ -563,6 +605,7 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
     if keywords:
         schema_check_at(fit_e, fit_keys, fit_values, SCHEMA_STAGE_FIT_DATA, True, at)
         options = schema_words_on(fit_e, fit_keys, fit_values).words.copy()
+    _nested_stage(record, SCHEMA_STAGE_FIT_DATA, at)
     if len(record.fit_words) > 0:
         # the constructor's fit_option words (C21) merged with the keywords': the generator gives the two disjoint
         # option indexes (it refuses an index both use) and each list is 0 where the other writes, so the merge is

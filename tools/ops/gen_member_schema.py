@@ -912,6 +912,11 @@ def check_param(e, p, j, where, ctx):
     if "matrix_words" in kinds or "aux" in kinds:
         if not accepts(p, "array"):
             problem(where, "matrix_words / aux pack an array value (type array or a union with an array form)")
+    if "address" in kinds and not (accepts(p, "array") or t in ("numbers", "number_list", "int_list")):
+        # a FUNCTION param lent by address (pass 3, gen_function_schema.py: SCHEMA_PACK_AUX, read by the reader's
+        # array and list paths, core/member_schema.mojo; lane RECONCILE)
+        problem(where, "address packs an array or a list value (type array, a union with an array form, numbers, "
+                       "number_list or int_list)")
     if "count_tail" in kinds and t not in ("number_list", "int_list", "numbers", "union"):
         problem(where, "count_tail packs a list (number_list / int_list)")
     if "words" in kinds and not (t in ("numbers", "union", "hook")
@@ -956,8 +961,9 @@ def check_param(e, p, j, where, ctx):
         problem(where, "dict_keys is labels / text")
     if "dict_keys" in p and not accepts(p, "dict"):
         problem(where, "dict_keys belongs to a param taking a dict")
-    if t == "array" and not (kinds and set(kinds) <= {"matrix_words", "aux"}):
-        problem(where, "an array param packs matrix_words or aux (C5)")
+    if t == "array" and not (kinds and set(kinds) <= {"matrix_words", "aux", "address"}):
+        # ("address": a function param's array lent by address, SCHEMA_PACK_AUX: lane RECONCILE)
+        problem(where, "an array param packs matrix_words or aux (C5), a function's array param address")
     for key in ("truncate", "nan_refused", "float32", "integral_only", "text_of_any", "int_code", "truthy_otherwise",
                 "python_pending"):
         if key in p and p[key] is not True and not (key in ("truncate", "nan_refused", "float32") and p[key] is False):
@@ -1525,6 +1531,14 @@ def check_method_outputs(e, m, w, params):
         if kind == "data" and shape is not None and not (isinstance(shape, str)
                                                          and re.match(r"^\[[a-z0-9_,+*]+\]$", shape)):
             problem(wo, "a data output's shape, when given, is \"[a,b]\"")
+        if isinstance(shape, str) and len(shape.strip("[]").split(",")) > 2:
+            # lane RECONCILE: a member method's output is a member view or an export block (MemberMatrix: rows x
+            # cols); ABI 9's ranks above 2 reach a method with the NN array block (C_LIBRARY_NN_SURFACE.md D2)
+            problem(wo, "a method's output has at most two axes (a member writes a rows x cols view)")
+        if k == 1 and kind != "data" and o.get("dtype") == "labels":
+            # lane RECONCILE: the SECOND dst output is written by the member in a MEMBER dtype (core/member_host_door.mojo
+            # `_second_open` refuses -1 at every call); only the first output may be the fit's labels
+            problem(wo, "the second output is written in a dtype (F32 / F64 / I32 / I64), not the fit's labels")
         if o.get("role", "values") not in ROLES:
             problem(wo, "role %r (%s)" % (o.get("role"), " | ".join(ROLES)))
         if (kind == "data") != ("block" in o):
@@ -1813,7 +1827,9 @@ def constant_problems(constants):
             if not isinstance(python, dict):
                 problems.append("%s.%s: form pairs, Python's is not a dict" % (c["module"], c["name"]))
                 continue
-            python = [[k, v] for k, v in python.items()]
+            # tuples, so `_as_json` turns each pair AND a tuple value into JSON lists (a list here was returned
+            # as it is, its tuple values never compared equal to the schema's lists: lane RECONCILE)
+            python = tuple((k, v) for k, v in python.items())
         shown = _as_json(python, "omitted" in c)
         if not _same_json(shown, c["value"]):
             problems.append("%s.%s: Python %r, schema %r" % (c["module"], c["name"], shown, c["value"]))
@@ -3041,6 +3057,31 @@ def mojo_text(estimators, digest):
 # ---- THE C SECTION (capi/mojolearn_estimators.h)
 
 
+NOTICES = REPO / "core" / "member_notices.mojo"
+NOTICE_TEXT = REPO / "core" / "member_notice_text.mojo"
+
+
+def notice_lines():
+    """The fit notices' C constants (lane RECONCILE; the DECISIONS audit's NEED): MOJOLEARN_NOTICE_<CODE> from
+    core/member_notices.mojo (and MOJOLEARN_NOTICE_WORDS, the words of one notice in MOJOLEARN_BLOCK_NOTICES) and
+    MOJOLEARN_NOTICE_CATEGORY_<NAME> from core/member_notice_text.mojo, read from the core's own lines so the header
+    cannot drift; mojolearn_estimator_notice (W1) renders a state's notices as these categories and texts."""
+    out = ["/* the fit notices of a state (core/member_notices.mojo): the codes of MOJOLEARN_BLOCK_NOTICES' triples",
+           " * [code, a, b]; mojolearn_estimator_notice gives each warning's category and text (core/member_notice_text",
+           " * .mojo, the Python door's words) */"]
+    found = 0
+    for path, category in ((NOTICES, False), (NOTICE_TEXT, True)):
+        text = path.read_text() if path.exists() else ""
+        for m in re.finditer(r"^comptime MEMBER_(NOTICE_\w+) = (\d+)", text, re.M):
+            if m.group(1).startswith("NOTICE_CATEGORY_") != category:
+                continue
+            out.append("#define MOJOLEARN_%s %s" % (m.group(1), m.group(2)))
+            found += 1
+    if not found:
+        raise SchemaError("core/member_notices.mojo declares no MEMBER_NOTICE_* code")
+    return out + [""]
+
+
 def c_text(estimators, digest):
     out = ["/* SPDX-License-Identifier: Apache-2.0",
            " * GENERATED by tools/ops/gen_member_schema.py from core/schema/*.json; do not edit.",
@@ -3053,6 +3094,7 @@ def c_text(estimators, digest):
            "#define MOJOLEARN_ESTIMATOR_COUNT %d" % len(estimators),
            "/* the schema hash (mojolearn_core_schema_hash() of a library built from the same schema) */",
            "#define MOJOLEARN_SCHEMA_HASH %dLL" % digest, ""]
+    out += notice_lines()
     for e in estimators:
         n = c_name(e["name"])
         out.append('#define MOJOLEARN_EST_%s "%s"' % (n, e["name"]))

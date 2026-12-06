@@ -42,6 +42,9 @@ the state, so no call looks it up:
                      dict index, the key and its candidate values (`grid_counts` per entry, the values end to end)
   fold_*             explicit folds given through mojolearn_estimator_folds (spec 3.3 "cv"): each fold's train and test
                      row numbers end to end (`fold_*_ends`: where each fold's rows end)
+  nested_*           a META's nested estimators (lane RECONCILE): each one's schema index, the fit stages its params
+                     use, its named values, copied once at the META's construction (the caller may free the nested
+                     handle at once), read by the META's fit to run the nested fit-stage checks
 
 THE CHANGE (lane CAPI-STATE): until now the record, the named values and the labels each lived in a process-wide
 named slot under a lock word, and EVERY public call took the lock and scanned all live states' records to find
@@ -89,6 +92,13 @@ struct MemberSchemaRecord(Copyable, Movable, Defaultable):
     var fold_train_ends: List[Int]
     var fold_test: List[Int64]
     var fold_test_ends: List[Int]
+    # lane RECONCILE (E0 SHARED NEED 2 to R1): a META's nested estimators, kept at the META's construction so its
+    # fit runs each nested estimator's fit-stage checks (`member_host_nested_fit`, `_fit_steps`): the schema index,
+    # the stages its params are checked at (bits 1 << SCHEMA_STAGE_*), its named values. Empty for every other state
+    var nested_index: List[Int]
+    var nested_stages: List[Int]
+    var nested_keys: List[List[String]]
+    var nested_values: List[List[SchemaValue]]
 
     def __init__(out self):
         """The record of no state (a released table entry): empty lists allocate nothing."""
@@ -126,6 +136,10 @@ struct MemberSchemaRecord(Copyable, Movable, Defaultable):
         self.fold_train_ends = List[Int]()
         self.fold_test = List[Int64]()
         self.fold_test_ends = List[Int]()
+        self.nested_index = List[Int]()
+        self.nested_stages = List[Int]()
+        self.nested_keys = List[List[String]]()
+        self.nested_values = List[List[SchemaValue]]()
 
     def named(self) -> Bool:
         """The state was made by name (it has a schema estimator)."""

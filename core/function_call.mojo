@@ -107,8 +107,15 @@ comptime FUNCTION_DTYPE_F64 = 2
 comptime FUNCTION_DTYPE_I32 = 4
 comptime FUNCTION_DTYPE_I64 = 8
 comptime FUNCTION_DTYPE_LABELS = 64
-#: An array's rank: 1, 2, or FUNCTION_RANK_1_OR_2 ("[n] or [n,k]": a vector binds its second symbol to 1).
-comptime FUNCTION_RANK_1_OR_2 = 3
+#: ABI 9's array words carry a RANK and a SHAPE (lane RECONCILE; decided for fftn / image volumes and the neural
+#: surface, docs/plans/C_LIBRARY_NN_SURFACE.md 6.2 D2): an array's or an output's rank is 0 .. FUNCTION_RANK_MAX.
+#: Rows / cols stay the rank-2 case (a vector: cols 0), so a rank 0-2 call reads no shape array.
+comptime FUNCTION_RANK_MAX = 8
+#: An array spec's rank "[n] or [n,k]" (a vector binds its second symbol to 1): outside 0 .. FUNCTION_RANK_MAX, so
+#: it never reads as a real rank (it was 3, which is now a real rank: fftn's volumes).
+comptime FUNCTION_RANK_1_OR_2 = 12
+#: The words `function_sizes` answers per visible output: its rank, its dtype, then FUNCTION_RANK_MAX extents.
+comptime FUNCTION_SIZE_WORDS = 2 + FUNCTION_RANK_MAX
 #: Or-ed into an array's or a dst's dtype word: the matrix is column-major (capi MOJOLEARN_LAYOUT_COLUMN_MAJOR).
 comptime FUNCTION_LAYOUT_COLUMN_MAJOR = RESULT_LAYOUT_COLUMN_MAJOR
 #: The largest address count of a descriptor request (the address words live on the call's frame).
@@ -142,6 +149,9 @@ struct FunctionArraySpec(Copyable, Movable):
     var cast_from: Int
     var min_rows: Int
     var inplace: Bool
+    # lane RECONCILE (ABI 9 ranks): the symbol of each axis past the second (rank > 2: axes[k] is axis 2 + k's;
+    # empty for rank 0-2, which keep dim0 / dim1 alone)
+    var axes: List[Int]
 
     def __init__(out self, var name: String, dtypes: Int, cast: Int, rank: Int, slot: Int):
         self.name = name^
@@ -161,13 +171,15 @@ struct FunctionArraySpec(Copyable, Movable):
         self.cast_from = FUNCTION_DTYPE_F32 | FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64
         self.min_rows = 0
         self.inplace = False
+        self.axes = List[Int]()
 
 
 struct FunctionOutputSpec(Copyable, Movable):
-    """One output of a function (module note, THE CALL LAYOUT). `rank` 0 scalar, 1 vector, 2 matrix; ARRAY rows
-    `dims[dim0]` (1 when dim0 is -1) and cols `dims[dim1]` (0, a vector, when dim1 is -1); a DATA output's bound is
-    `dims[bound_dim] * bound_mul + bound_add` rows (bound_dim -1: bound_add rows); SCALAR and hidden outputs hold
-    `elements` elements on the call's frame."""
+    """One output of a function (module note, THE CALL LAYOUT). `rank` 0 scalar, 1 vector, 2 matrix, 3 ..
+    FUNCTION_RANK_MAX an array whose axes past the second are `axes` (lane RECONCILE); ARRAY rows `dims[dim0]` (1
+    when dim0 is -1) and cols `dims[dim1]` (0, a vector, when dim1 is -1; times every `axes` extent for rank > 2: the
+    row-major flat view); a DATA output's bound is `dims[bound_dim] * bound_mul + bound_add` rows (bound_dim -1:
+    bound_add rows); SCALAR and hidden outputs hold `elements` elements on the call's frame."""
     var name: String
     var kind: Int
     var dtype: Int
@@ -189,6 +201,7 @@ struct FunctionOutputSpec(Copyable, Movable):
     var when_slot: Int
     var when_value: Int
     var when_equal: Bool
+    var axes: List[Int]
 
     def __init__(out self, var name: String, kind: Int, dtype: Int, rank: Int, slot: Int):
         self.name = name^
@@ -213,6 +226,7 @@ struct FunctionOutputSpec(Copyable, Movable):
         self.when_slot = -1
         self.when_value = 0
         self.when_equal = True
+        self.axes = List[Int]()  # lane RECONCILE: rank > 2 only (FunctionArraySpec.axes)
 
 
 struct FunctionTextSpec(Copyable, Movable):
@@ -366,26 +380,85 @@ struct FunctionPlan(Movable):
 struct FunctionView(ImplicitlyCopyable, Movable):
     """A caller's array: `rows` x `cols` elements of `dtype` (MEMBER_*, or-ed with FUNCTION_LAYOUT_COLUMN_MAJOR), row-
     major unless that bit is set; `cols` 0 is a vector of `rows` elements (rank 1). Not given: address 0 and 0
-    rows."""
+    rows. ABI 9 RANKS (lane RECONCILE): `rank` 0 .. FUNCTION_RANK_MAX; a rank 0-2 array is its rows / cols as before
+    (rank 0: one element, rows 1, cols 0); a rank > 2 array is its row-major FLAT view, rows = extent 0 and cols =
+    the product of the other extents, and `shape_at` the address of the caller's `rank` int64 extents (borrowed for
+    the call, read only by `extent` for an axis of such an array; 0 for rank 0-2). A rank > 2 array is row-major."""
     var data: Int
     var rows: Int
     var cols: Int
     var dtype: Int
+    var rank: Int
+    var shape_at: Int
 
     def __init__(out self, data: Int, rows: Int, cols: Int, dtype: Int):
+        """The rank 1 (`cols` 0) or rank 2 form: what every caller before ABI 9's ranks passes (no shape read)."""
         self.data = data
         self.rows = rows
         self.cols = cols
         self.dtype = dtype
+        self.rank = 1 if cols == 0 else 2
+        self.shape_at = 0
+
+    @staticmethod
+    def ranked(data: Int, rank: Int, shape_at: Int, dtype: Int) raises -> Self:
+        """ABI 9's array words (docs/plans/C_LIBRARY_NN_SURFACE.md 6.2 D2): `rank` 0 .. FUNCTION_RANK_MAX and
+        `shape_at` the address of its `rank` int64 extents. A rank 0-2 array becomes the rows / cols form (its shape
+        array is not kept); a negative extent or a rank outside 0 .. 8 is refused in words. Once per array per call
+        (at most 8 reads)."""
+        if rank < 0 or rank > FUNCTION_RANK_MAX:
+            raise Error("ValueError: mojolearn core C API: an array's rank is 0 .. " + String(FUNCTION_RANK_MAX)
+                + ", got " + String(rank))
+        if rank > 0 and shape_at == 0:
+            raise Error("ValueError: mojolearn core C API: an array of rank " + String(rank) + " needs its shape")
+        var extents = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=shape_at)
+        var rows = 1
+        var cols = 0
+        for axis in range(rank):  # small-loop(one array's axes: at most 8, once per array per call)
+            var n = Int(extents[axis])
+            if n < 0:
+                raise Error("ValueError: mojolearn core C API: an array's extent " + String(axis) + " is " + String(n))
+            if axis == 0:
+                rows = n
+            elif axis == 1:
+                cols = n
+            else:
+                cols *= n
+        var view = FunctionView(data, rows, cols, dtype)
+        view.rank = rank
+        view.shape_at = shape_at if rank > 2 else 0
+        return view
 
     def given(self) -> Bool:
         return self.data != 0 or self.rows > 0
 
     def count(self) -> Int:
-        return self.rows * (self.cols if self.cols > 0 else 1)
+        if self.rank >= 2:
+            return self.rows * self.cols
+        return self.rows if self.rank == 1 else 1
+
+    def extent(self, axis: Int) -> Int:
+        """Axis `axis`'s extent (0 .. rank - 1): rows / cols for rank 0-2, the caller's shape word past them."""
+        if self.rank > 2:
+            return Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=self.shape_at)[axis])
+        return self.rows if axis == 0 else self.cols
 
 
 # ---- the plan's derived words (once per plan)
+
+
+def _check_rank(what: String, rank: Int, axes: List[Int], symbols: Int) raises:
+    """An array's or output's rank and its axes past the second (lane RECONCILE, ABI 9 ranks): rank 0 ..
+    FUNCTION_RANK_MAX (or FUNCTION_RANK_1_OR_2), exactly rank - 2 axes for rank > 2, each a symbol of the layout. A
+    generator defect, refused in words at the plan. Once per plan."""
+    if (rank < 0 or rank > FUNCTION_RANK_MAX) and rank != FUNCTION_RANK_1_OR_2:
+        raise Error(what + " the rank " + String(rank) + " (0 .. " + String(FUNCTION_RANK_MAX) + ")")
+    var wanted = rank - 2 if rank > 2 and rank != FUNCTION_RANK_1_OR_2 else 0
+    if len(axes) != wanted:
+        raise Error(what + " " + String(len(axes)) + " axes past the second for rank " + String(rank))
+    for k in range(len(axes)):  # small-loop(the axes past the second: at most 6)
+        if axes[k] < 0 or axes[k] >= symbols:
+            raise Error(what + " an axis symbol it does not have")
 
 
 def function_plan_make(id: Int, var params: SchemaEstimator, var layout: FunctionLayout,
@@ -406,6 +479,8 @@ def function_plan_make(id: Int, var params: SchemaEstimator, var layout: Functio
             raise Error(what + "puts array " + layout.arrays[i].name + " outside its request")
         if layout.arrays[i].dim0 >= len(layout.dims) or layout.arrays[i].dim1 >= len(layout.dims):
             raise Error(what + "names a shape symbol of array " + layout.arrays[i].name + " it does not have")
+        _check_rank(what + "gives array " + layout.arrays[i].name, layout.arrays[i].rank, layout.arrays[i].axes,
+                    len(layout.dims))
     var visible = List[Int]()
     var scalars = List[Int]()
     var scratch_at = List[Int]()
@@ -418,6 +493,9 @@ def function_plan_make(id: Int, var params: SchemaEstimator, var layout: Functio
             raise Error(what + "puts the capacity of " + o.name + " outside its ints")
         if o.dim0 >= len(layout.dims) or o.dim1 >= len(layout.dims) or o.bound_dim >= len(layout.dims):
             raise Error(what + "names a shape symbol of output " + o.name + " it does not have")
+        if o.rank == FUNCTION_RANK_1_OR_2 or (o.kind == FUNCTION_OUTPUT_SCALAR and o.rank != 0):
+            raise Error(what + "gives output " + o.name + " the rank " + String(o.rank))
+        _check_rank(what + "gives output " + o.name, o.rank, o.axes, len(layout.dims))
         if result_item_bytes(o.dtype) == 0:
             raise Error(what + "gives output " + o.name + " the dtype code " + String(o.dtype))
         if o.bound_div < 1 or o.when_slot >= layout.ints:
@@ -618,17 +696,25 @@ def function_bind_dims(plan: FunctionPlan, view_of: List[Int], arrays: List[Func
         if v.rows < 0 or v.cols < 0:
             raise Error("ValueError: mojolearn core C API: " + lay.name + "(): " + spec.name + " has a negative shape ("
                 + String(v.rows) + ", " + String(v.cols) + ")")
-        var rank = 1 if v.cols == 0 else 2
+        # the view's own rank (lane RECONCILE: ABI 9 ranks; the rows / cols form is rank 1 or 2 as before)
+        var rank = v.rank
         # the rank, then the emptiness rule (`min_rows`): the array's own words (`shape_text`), else ours. The
         # shape_text is never a mismatch's text (audit P3-F0-AUDIT: it was, so r2_score's "must be a nonempty (n,)
         # or (n, n_outputs) array" would have answered y_true and y_pred of different lengths)
-        if (spec.rank == 1 and rank != 1) or (spec.rank == 2 and rank != 2) or v.rows < spec.min_rows:
+        var wrong = (rank != 1 and rank != 2) if spec.rank == FUNCTION_RANK_1_OR_2 else rank != spec.rank
+        if wrong or v.rows < spec.min_rows:
             var text = spec.shape_text.copy() if spec.shape_text.byte_length() > 0 else String(_RANK_TEXT)
             raise Error(_fill(text, lay.name, spec.name).replace("{expected}", String(spec.rank))
                 .replace("{got}", String(rank)))
-        _bind(dims, bound_by, plan, view_of, arrays, i, spec.dim0, v.rows)
+        if rank >= 1:
+            _bind(dims, bound_by, plan, view_of, arrays, i, spec.dim0, v.rows)
         if rank == 2:
             _bind(dims, bound_by, plan, view_of, arrays, i, spec.dim1, v.cols)
+        elif rank > 2:
+            # a rank > 2 array (fftn's volumes): axis 1 and each axis past it bind their own symbols
+            _bind(dims, bound_by, plan, view_of, arrays, i, spec.dim1, v.extent(1))
+            for k in range(len(spec.axes)):  # small-loop(the axes past the second: at most 6)
+                _bind(dims, bound_by, plan, view_of, arrays, i, spec.axes[k], v.extent(2 + k))
         elif spec.rank == FUNCTION_RANK_1_OR_2:
             _bind(dims, bound_by, plan, view_of, arrays, i, spec.dim1, 1)  # "[n] or [n,k]": a vector is one column
     return dims^
@@ -636,8 +722,15 @@ def function_bind_dims(plan: FunctionPlan, view_of: List[Int], arrays: List[Func
 
 def _shape_words(plan: FunctionPlan, which: Int, v: FunctionView) -> String:
     """Array `which`'s shape as Python prints it: "(n,)", "(n, d)"; a "[n] or [n,k]" vector as "(n, 1)" (the
-    door reads (n,) as (n, 1) and prints that). Refusals only."""
-    if v.cols > 0:
+    door reads (n,) as (n, 1) and prints that); rank 0 "()", rank > 2 every extent. Refusals only."""
+    if v.rank == 0:
+        return String("()")
+    if v.rank > 2:
+        var text = String("(")
+        for axis in range(v.rank):  # small-loop(the axes, refusal only)
+            text += (", " if axis > 0 else "") + String(v.extent(axis))
+        return text + ")"
+    if v.rank == 2:
         return "(" + String(v.rows) + ", " + String(v.cols) + ")"
     if plan.layout.arrays[which].rank == FUNCTION_RANK_1_OR_2:
         return "(" + String(v.rows) + ", 1)"
@@ -698,17 +791,32 @@ def function_output_active(plan: FunctionPlan, which: Int, words: List[Float64])
 def function_output_shape(plan: FunctionPlan, which: Int, dims: List[Int]) -> Tuple[Int, Int]:
     """(rows, cols) of output `which` for these dims: cols 0 is a vector; a scalar (1, 0); an ARRAY
     dims[dim0] * bound_mul // bound_div + bound_add rows (dim0 -1: bound_add rows, at least 1); a DATA output its
-    BOUND rows, dims[bound_dim] * bound_mul // bound_div + bound_add (its real rows are known after the call)."""
+    BOUND rows, dims[bound_dim] * bound_mul // bound_div + bound_add (its real rows are known after the call). A
+    rank > 2 output (lane RECONCILE) answers its row-major FLAT view: cols the product of its extents past the first
+    (`function_output_extent` gives each)."""
     ref o = plan.layout.outputs[which]
-    var cols = dims[o.dim1] if o.dim1 >= 0 and dims[o.dim1] >= 0 else 0
     if o.kind == FUNCTION_OUTPUT_SCALAR:
         return (1, 0)
+    var cols = dims[o.dim1] if o.dim1 >= 0 and dims[o.dim1] >= 0 else 0
+    for k in range(len(o.axes)):  # small-loop(the axes past the second: none below rank 3)
+        cols *= dims[o.axes[k]] if dims[o.axes[k]] >= 0 else 0
     if o.kind == FUNCTION_OUTPUT_DATA:
         var base = dims[o.bound_dim] if o.bound_dim >= 0 and dims[o.bound_dim] >= 0 else 0
         return (max(base * o.bound_mul // o.bound_div + o.bound_add, 0), cols)
     if o.dim0 < 0 or dims[o.dim0] < 0:
         return (max(o.bound_add, 1), cols)
     return (max(dims[o.dim0] * o.bound_mul // o.bound_div + o.bound_add, 0), cols)
+
+
+def function_output_extent(plan: FunctionPlan, which: Int, dims: List[Int], axis: Int) -> Int:
+    """Extent `axis` (0 .. rank - 1) of output `which` for these dims (lane RECONCILE, ABI 9 ranks): axis 0 is
+    `function_output_shape`'s rows, axis 1 its symbol `dim1`, axis 2 + k the symbol `axes[k]` (0 when unbound).
+    For the sizes of a rank > 2 output and its dst check; a rank 0-2 output never needs it. No allocation."""
+    if axis == 0:
+        return function_output_shape(plan, which, dims)[0]
+    ref o = plan.layout.outputs[which]
+    var d = o.dim1 if axis == 1 else o.axes[axis - 2]
+    return dims[d] if d >= 0 and dims[d] >= 0 else 0
 
 
 # ---- the arrays' contents (step 4)
@@ -743,6 +851,11 @@ def _admit_contents(plan: FunctionPlan, view_of: List[Int], arrays: List[Functio
         ref spec = lay.arrays[i]
         var v = arrays[view_of[i]]
         var base = v.dtype & (FUNCTION_LAYOUT_COLUMN_MAJOR - 1)
+        if v.rank > 2 and (v.dtype & FUNCTION_LAYOUT_COLUMN_MAJOR) != 0:
+            # lane RECONCILE (ABI 9 ranks): an array of rank > 2 is row-major (its flat view below is rows x the
+            # other extents); a column-major volume has no flat row view
+            raise Error("TypeError: mojolearn core C API: " + lay.name + "(): " + spec.name + " has rank "
+                + String(v.rank) + "; an array of rank above 2 is given row-major (C order)")
         var cols = v.cols if v.cols > 0 else 1
         var column_major = (v.dtype & FUNCTION_LAYOUT_COLUMN_MAJOR) != 0 and v.rows > 1 and cols > 1
         var item = result_item_bytes(base)
@@ -846,6 +959,15 @@ def _check_dsts(plan: FunctionPlan, dims: List[Int], dsts: List[FunctionView], w
                 + "' does not exist for these arguments (mojolearn_function_outputs answers its dtype -1); pass"
                 + " NULL for it")
         var shape = function_output_shape(plan, plan.visible[k], dims)
+        if o.rank > 2:
+            # lane RECONCILE (ABI 9 ranks): a rank > 2 output's dst gives the same rank and every extent, row-major
+            var same = dsts[k].rank == o.rank and (dsts[k].dtype & FUNCTION_LAYOUT_COLUMN_MAJOR) == 0
+            for axis in range(o.rank if same else 0):  # small-loop(the output's axes: at most 8)
+                same = same and dsts[k].extent(axis) == function_output_extent(plan, plan.visible[k], dims, axis)
+            if not same:
+                raise Error("ValueError: mojolearn core C API: " + lay.name + "() output '" + o.name + "' has rank "
+                    + String(o.rank) + " (mojolearn_function_outputs gives its extents); the dst is rank "
+                    + String(dsts[k].rank) + ", row-major with the same extents")
         if dsts[k].rows != shape[0] or dsts[k].cols != shape[1] or dsts[k].data == 0:
             raise Error("ValueError: mojolearn core C API: " + lay.name + "() output '" + o.name + "' is "
                 + String(shape[0]) + " x " + String(shape[1]) + " (cols 0: a vector), the dst is "
@@ -1099,7 +1221,14 @@ def function_call_body(plan: FunctionPlan, keys: List[String], values: List[Sche
             continue
         var moved = List[UInt8]()
         swap(moved, buffers[buffer_of[i]])  # the buffer moves into the result: no copy
-        kept.append(ResultArray(o.name.copy(), o.dtype, o.rank, rows, shape[1], moved^))
+        var field = ResultArray(o.name.copy(), o.dtype, o.rank, rows, shape[1], moved^)
+        if o.rank > 2:
+            # lane RECONCILE (ABI 9 ranks): the field keeps every extent (rows: the reported count for a DATA output);
+            # a rank 0-2 output allocates nothing here
+            field.shape.append(rows)
+            for axis in range(1, o.rank):  # small-loop(the output's axes: at most 8)
+                field.shape.append(function_output_extent(plan, i, dims, axis))
+        kept.append(field^)
     _ = len(buffers)
     _ = frame
     if len(kept) == 0:
