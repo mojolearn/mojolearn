@@ -1271,3 +1271,39 @@ what people expect" (a documented or expected parameter is honoured or refused i
 
 (Q6 and Q8 were settled in the FILE FIX rows; numbers kept stable.)
 
+---------------------------------------------------------------------------------------------------------------------
+
+## 6. THE IMPORT FORMATS (lane FORMATS, 2026-12-06): core/schema/imports/*.json
+
+What Mojolearn imports from outside, as data in core: one file per kind, read by tools/ops/gen_import_formats.py
+(NOT by tools/ops/gen_member_schema.py, whose `core/schema/*.json` glob does not descend into `imports/`). It writes
+core/import_formats_table.mojo (the typed table the core reads), capi/mojolearn_import_formats.json (the manifest
+beside capi/mojolearn_api.json), bindings/mojolearn/_import_formats.py (the Python tables), the docs-site page
+user_guide/import_formats.md and r/mojolearn/man/import_formats.Rd. RULE ZERO as C1: every unknown key at every
+level, every missing required key (marked *), every unknown value of an enumerated key and every value of the
+wrong JSON shape is refused, all problems listed before it stops. Every file has `kind`* (its own name) and `doc`*.
+
+| file (`kind`) | level | key | value |
+|---|---|---|---|
+| onnx_ops | file | `ops`* | list of op rows; the listed rows, in this order, are `mojolearn.importers.supported_ops()` |
+| onnx_ops | op | `op`* | ONNX operation name (`[A-Z][A-Za-z0-9]*`), once |
+| onnx_ops | op | `subset` | the accepted subset, words; required when listed, absent when not |
+| onnx_ops | op | `listed` | bool, default true: false = lowered but not in the public table (nothing shows it) |
+| onnx_ops | op | `lowering` | "table" (default: autograd/import_lower.mojo `_in_table` accepts it) or "masked_idiom" (refused by the gate, imported only inside the boolean-mask rewrite) |
+| onnx_ops | op | `switch` | "IMPORT_NMS_PADDED": the comptime switch that decides whether the gate accepts it |
+| onnx_ops | op | `note` | engineering words, emitted nowhere |
+| hf_architectures | file | `position_ceiling`* | positive int |
+| hf_architectures | file | `interface_defaults`* / `fixed_today`* | object option -> null, bool, number or text; `fixed_today`'s keys are interface options |
+| hf_architectures | file | `families`* | list of {`model_type`*, `tokenizer`*, `note`*, `refused` (bool, default false: the planner refuses the family by name; the page omits it)}; model_type once |
+| hf_architectures | file | `layer_tables`* | object name -> list of [block key, checkpoint name] pairs; every checkpoint name holds `{i}` |
+| weight_formats | file | `safetensors`* | {`single_name`*, `index_name`*, `dtypes`* (list of {`dtype`*, `typestr`*, `view`* (one code letter), `itemsize`* (1, 2, 4, 8), `storage`* (the code the reader reads the stored words as)})} |
+| tokenizers | file | `patterns`* | list of {`name`*, `code`* (the core's PATTERN_*), `spellings`* (non-empty list; a spelling names one pattern)} |
+| own_formats | file | `byte_lm`* | {`format`*, `tokenizer`*, `note`*, `fixed`* (object field -> the one value the stack spells), `layer`* (pairs as a layer table)} |
+
+DRIFT (refused by the generator in both modes, and for the ONNX gate and the tokenizer codes also by
+checks/native_tests/import_formats_drift.mojo): every op `_unary_code` / `_is_unary` / `_is_binary` / `_is_reduce`
+/ `_in_table` compares with is a row whose `lowering` is "table", and every such row is compared with; every
+model_type bindings/causal_model_config_run.mojo branches on is a family row, and every `refused` row is one of
+them; tokenizer/impl/pretokenize.mojo's PATTERN_* codes are the rows' codes. The generated page names nothing
+docs-site/api_exclude.txt excludes.
+
