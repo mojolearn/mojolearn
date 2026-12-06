@@ -119,6 +119,10 @@ def spectral_dpss_decode(w: SpectralWords) raises -> DpssCall:
     c.m = w.q[0]
     var has_kmax = w.q[1] >= 0
     var nw = w.f[0]
+    if c.m > 1 and (w.q[3] < -1 or w.q[3] > DPSS_NORM_L2):
+        # SciPy's order: after `_len_guards`, before Kmax and NW; an int other than 2 (the schema reads an int as
+        # the raw code: int_code)
+        raise Error("ValueError: norm must be one of (2, 'approximate', 'subsample'), got " + String(w.q[3]))
     dpss_admit(c.m, nw, w.q[1], has_kmax)
     c.kmax = w.q[1] if has_kmax else 1
     c.nw = dw(nw)
