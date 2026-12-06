@@ -21,7 +21,7 @@
         {"name": "numeric_mode", "type": "mode", "default": null,
          "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""],
          "enum_text": "ValueError: numeric_mode must be fast, identical or None",
-         "stage": "construct", "value": "str|None", "doc": "Numeric mode for this estimator; None uses the package default."},
+         "stage": "fit", "kind_stage": "construct", "value": "str|None", "doc": "Numeric mode for this estimator; None uses the package default."},
         {"name": "device", "type": "device", "default": null,
          "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""],
          "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
@@ -36,10 +36,12 @@
         {"name": "n_", "block": "SCALARS", "at": 0, "shape": "scalar", "dtype": "F64", "doc": "Matrix size."},
         {"name": "info_", "block": "SCALARS", "at": 1, "shape": "scalar", "dtype": "F64", "doc": "LAPACK-style status: 0 for a complete factor."},
         {"name": "nb_", "block": "SCALARS", "at": 2, "shape": "scalar", "dtype": "F64", "doc": "Panel width used by the factorization."},
-        {"name": "logdet_", "block": "SCALARS", "at": 3, "shape": "scalar", "dtype": "F64", "doc": "log |A + jitter * I| (meaningful only when `info_` is 0)."},
+        {"name": "logdet_", "block": "SCALARS", "at": 3, "shape": "scalar", "dtype": "F64",
+         "refuse_unless_zero": {"at": 1, "text": "ValueError: mojolearn Cholesky: the factorization failed (info={value}), so there is no determinant to report (DEVIATION 1634)"},
+         "doc": "log |A + jitter * I|; refused after a failed fit (`info_` not 0)."},
         {"name": "jitter_", "block": "SCALARS", "at": 4, "shape": "scalar", "dtype": "F64", "doc": "The ridge that was added."}
       ]
     }
   ],
-  "stages": "jitter's type, numeric_mode's type and device: construct (`_chol_initialize`); numeric_mode's spelling: the binding route at fit; A (square: core/decomp_families_host_admit.mojo `cholesky_host_admit`), then jitter's value (None: the route image's profile ridge) at fit; B's rows and columns at solve. Non-finite and non-symmetric matrices: the entries' own refusals."
+  "stages": "jitter's type, numeric_mode's type and device: construct (`_chol_initialize` :221-241); numeric_mode's spelling: fit, BEFORE A (the public fit resolves the image first, bindings/linalg_native_door.mojo :713 `_chol_image` -> `estimator_binding` -> bindings/estimator_binding_pyapi_door.mojo `_selected_mode`, the same 'ValueError: numeric_mode must be fast, identical or None'; audit lane afam1-e: the param's stage is fit, its kind check construct: SCHEMA READER NEEDS `kind_stage`); A (square: core/decomp_families_host_admit.mojo `cholesky_host_admit`), then jitter's value (None: the route image's profile ridge) at fit; B's rows and columns at solve. Non-finite and non-symmetric matrices: the entries' own refusals."
 }
