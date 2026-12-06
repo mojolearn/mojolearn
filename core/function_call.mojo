@@ -692,8 +692,10 @@ def function_plan_make(id: Int, var params: SchemaEstimator, var layout: Functio
         _check_rank(what + "gives array " + layout.arrays[i].name, layout.arrays[i].rank, layout.arrays[i].axes,
                     len(layout.dims))
         # the shape words (audit-p3-f3b SN1): rank and the eight extents inside the ints
+        # lane AUDIT-W2-CORE: extents_slot -1 (none) made -1 + 8 > ints refuse every plan with fewer than 7 ints
         if (layout.arrays[i].rank_slot >= layout.ints
-                or layout.arrays[i].extents_slot + FUNCTION_RANK_MAX > layout.ints):
+                or (layout.arrays[i].extents_slot >= 0
+                    and layout.arrays[i].extents_slot + FUNCTION_RANK_MAX > layout.ints)):
             raise Error(what + "packs the shape of array " + layout.arrays[i].name + " outside its ints")
         if layout.arrays[i].list and (layout.arrays[i].min_items < 0 or (layout.arrays[i].max_items >= 0
                                       and layout.arrays[i].max_items < layout.arrays[i].min_items)):
