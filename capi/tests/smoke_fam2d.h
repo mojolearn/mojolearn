@@ -10,7 +10,8 @@
  * fixture (12 rows x 3: two groups of six around 0 and 10; y codes 0 x 6, 1 x 6; y values the row numbers), then
  * EVERY method by index (a fit form with its fit_output; every other over the fixture's X, its output sized by
  * mojolearn_member_outputs, every value finite; a method the C path does not serve yet must be refused in its
- * c_pending words: "... is not served yet" / LocalOutlierFactor's "... is not available when ..."), EVERY attribute
+ * c_pending words: "... is not served yet"; a method that does not exist under the case's settings or needs a second
+ * output is named in the case's skip list), EVERY attribute
  * by index (read as stored; float values finite; a c_pending attribute refused in its words), the fitted digest
  * (identical library: two equal fits, one digest, printed per estimator for the cross-column comparison), and one
  * refusal with its exact text (the schema's text, traced to the Python door by fam1-d / afam1-d: core/schema/*.json).
@@ -399,9 +400,11 @@ static void smoke_fam2d_xneighbors(const float *fx, const float *fpos) {
     }
     fam2d_params imb = {1, {"weights"}, {FAM2D_T}, {0}, {"bogus"}};
     fam2d_refusal("KNNImputer", &imb, fx, "NotImplementedError: KNNImputer: weights must be 'uniform' or 'distance'");
-    /* SVGP(n_inducing=4) on y = the row numbers */
+    /* SVGP(n_inducing=4) on y = the row numbers (predict_f / predict_y write two outputs, the mean and the variance:
+     * mojolearn_member_call_named's, run by capi/tests/smoke_p3xnb.h; the method loop's one dst is refused by the
+     * member's variance-buffer check) */
     fam2d_params sv = {1, {"n_inducing"}, {FAM2D_I}, {4}, {NULL}};
-    fam2d_run("SVGP", &sv, fx, NULL, &family, &state);
+    fam2d_run("SVGP", &sv, fx, "predict_f,predict_y", &family, &state);
     if (state) OK(mojolearn_member_free(family, state));
     fam2d_params svb = {1, {"n_inducing"}, {FAM2D_T}, {0}, {"x"}};
     fam2d_refusal("SVGP", &svb, fx, "ValueError: invalid literal for int() with base 10: 'x'");
