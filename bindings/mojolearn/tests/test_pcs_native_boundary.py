@@ -62,8 +62,15 @@ def test_pcs_rebound_readonly_and_mutated_public_hashes_remain_live(monkeypatch)
     signs.flags.writeable = False
     model.indexHash_, model.bitHash_ = indices, signs
     np.testing.assert_array_equal(np.asarray(model.transform(_data())), before)
+    # The member-state design (TESTS_TO_UPDATE part (b) row "every converted estimator": an assigned fitted field
+    # is imported ONCE at the next call and re-pointed to a view; later in-place writes to the user's original are
+    # not seen; lane audit-t2misc): the fields are the state's views now, and mutating the caller's array changes
+    # nothing. A NEW sign table assigned is imported at the next call.
+    assert model.indexHash_ is not indices and model.bitHash_ is not signs
     signs.flags.writeable = True
     signs *= -1
+    np.testing.assert_array_equal(np.asarray(model.transform(_data())), before)
+    model.bitHash_ = signs.copy()
     # The odd-degree map reverses sign when every public sign table does.
     np.testing.assert_allclose(np.asarray(model.transform(_data())), -before, rtol=1e-4, atol=1e-4)
 
