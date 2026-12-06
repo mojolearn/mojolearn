@@ -6,8 +6,10 @@ Each has one file under checks/oracle_fixtures/decomposition_fit/ (written once,
 tools/oracle/gen_decomposition_fit.py; the file names the reference and its version). A case gives X and the
 request words the door builds (bindings/pca_fit_native_door.mojo: count, keep_mode, fraction, dense = svd_solver
 'full', whiten; bindings/tsvd_native_door.mojo: the randomized route, its oversamples / iterations / seed); this check
-runs the host column's fit (decomposition/pca_native_host.mojo `pca_host_native_v1`,
-decomposition/tsvd_native_host.mojo `tsvd_host_native_v1` through their typed drivers) and compares, each component
+runs the host column's fit (decomposition/pca_native_host.mojo `pca_host_native_v1`; for TruncatedSVD's
+algorithm='randomized', the door's route, the host decomposition provider x_decomp/tsvd_native_decomp.mojo
+`tsvd_decomp_native_v1[HostExec, NoRDev, False]` (bindings/_mojolearn_x_decomp_host.mojo), through their typed
+drivers) and compares, each component
 (and its transform column) signed by its largest-magnitude entry as the generator signs the reference.
 
     pixi run mojo run -I . checks/native_tests/oracle_decomposition_fit.mojo
@@ -21,7 +23,12 @@ from core.pca_native_api import PCANativeDriver, PCAFoldStore, PCAFitRequest, PC
 from core.pca_fit_run import pca_fit_route, pca_check_shape, pca_keep_mode, pca_keep_plan, pca_check_solver_count
 from decomposition.pca_native_host import pca_host_native_v1
 from core.tsvd_native_api import TSVDNativeDriver, TSVDFitRequest, TSVD_RANDOMIZED
-from decomposition.tsvd_native_host import tsvd_host_native_v1
+# The randomized route is the decomposition provider's (x_decomp_tsvd_randomized); the estimators image's
+# `tsvd_host_native_v1` serves the exact routes and refuses it (oracle-1, 2026-12-05: every TSVD case raised
+# "TruncatedSVD host estimator does not provide this fit route").
+from x_decomp.tsvd_native_decomp import tsvd_decomp_native_v1
+from x_decomp.host import HostExec
+from x_decomp.pca_randomized import NoRDev
 
 comptime DECOMPOSITION_FIT_ORACLE_FILES = 2
 
@@ -109,7 +116,7 @@ def _tsvd(c: OracleCase) raises -> List[List[Float64]]:
     var request = TSVDFitRequest(Int(x.unsafe_ptr()), Int(components.unsafe_ptr()), Int(singular.unsafe_ptr()),
         Int(variance.unsafe_ptr()), Int(ratio.unsafe_ptr()), rows, cols, count, c.word("OVERSAMPLES", 10),
         c.word("ITERATIONS", 0), c.word("AUTO", 1) != 0, c.word("SEED", 0), True, TSVD_RANDOMIZED, PCAFoldStore())
-    var answer = TSVDNativeDriver(tsvd_host_native_v1).fit(request)
+    var answer = TSVDNativeDriver(tsvd_decomp_native_v1[HostExec, NoRDev, False]).fit(request)
     if answer.finite != 0 or answer.in_range != 0:
         raise Error("TruncatedSVD fit status finite " + String(answer.finite) + " in_range " + String(answer.in_range))
     var signs = _component_signs(components, count, cols)
